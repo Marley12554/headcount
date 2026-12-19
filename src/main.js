@@ -91,8 +91,11 @@ async function boot() {
   new Director();
   game.init();
   await step('', 1);
-  // compile shaders up front so the first frames don't hitch
-  renderer.r.compile(scene, cam);
+  // warm everything up front, so nothing hitches the first time it comes into view (that was the freeze
+  // when a stair door opened onto a floor you hadn't seen yet): draw one frame with every floor, the
+  // stairwell, the elevator and the outside shown and nothing culled. That compiles every shader the way
+  // the game will use it, uploads every texture and builds the shadow casters. Then put it all back.
+  warmUp(renderer, scene, cam);
   $('loading').classList.add('hidden');
   game.showTitle();
   let last = performance.now();
@@ -103,6 +106,16 @@ async function boot() {
   };
   requestAnimationFrame(loop);
   window.__G = G;
+}
+
+export function warmUp(renderer, scene, cam) {
+  const undo = [];
+  scene.traverse((o) => {
+    if (o.isLight) return; // the light count stays exactly as in play
+    if (!o.visible) { undo.push(() => { o.visible = false; }); o.visible = true; }
+    if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.frustumCulled) { undo.push(() => { o.frustumCulled = true; }); o.frustumCulled = false; }
+  });
+  try { renderer.render(scene, cam, 0); } finally { for (const f of undo) f(); }
 }
 
 boot().catch((e) => {

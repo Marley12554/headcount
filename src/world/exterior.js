@@ -580,7 +580,9 @@ export class Exterior {
   }
   setVisible(ext, shell) {
     this.group.visible = ext; this.shell.visible = shell; this.rain.visible = ext; this.cloud.visible = ext;
-    for (const h of this.heads || []) h.visible = ext;
+    // the headlights stay in the scene and go dark instead: hiding a light changes the light count, and
+    // every material in view would recompile for it (a freeze the first time you pass between inside and out)
+    this.extVis = ext;
   }
   update(dt) {
     const t = (this.rainU.time.value += dt);
@@ -590,7 +592,7 @@ export class Exterior {
     if (fl) { this.rainU.fpos.value.copy(fl.pos); this.rainU.fdir.value.copy(fl.dir); this.rainU.fon.value = fl.level; }
     this.cloudMat.map.offset.x = t * 0.0012; this.cloudMat.map.offset.y = t * 0.0005;
     // headlights
-    for (const h of this.heads || []) h.intensity = G.flag('carOff') ? 0 : 110;
+    for (const h of this.heads || []) h.intensity = G.flag('carOff') || this.extVis === false ? 0 : 110;
     // lightning: a few flickers, thunder after a delay
     this.lightT -= dt;
     if (this.lightT <= 0) {

@@ -389,7 +389,10 @@ export class FloorGrid {
     if (sx < 0 || sz < 0 || sx >= this.SW || sz >= this.SH) return false;
     const i = this.si(sx, sz);
     if (!this.walk[i]) return false;
-    if (this.navBlock && this.navBlock(sx, sz)) return false;
+    // doors the monster can't use: a per-cell table (rebuilt at the start of every path search), so the
+    // search doesn't build a string key and look up a Map for every neighbour it tries
+    if (this.navCell) { if (this.navCell[((sz / SUB) | 0) * this.W + ((sx / SUB) | 0)]) return false; }
+    else if (this.navBlock && this.navBlock(sx, sz)) return false;
     return true;
   }
   nearestWalkable(x, z, maxR = 8) {
@@ -404,38 +407,44 @@ export class FloorGrid {
     return null;
   }
   findPath(x0, z0, x1, z1, maxNodes = 60000) {
+    if (this.navPrep) this.navPrep();
     const s = this.nearestWalkable(x0, z0, 2), g = this.nearestWalkable(x1, z1, 3);
     if (!s || !g) return null;
     const W = this.SW, N = W * this.SH;
-    if (!this._g || this._g.length !== N) { this._g = new Float32Array(N); this._p = new Int32Array(N); this._st = new Uint32Array(N); this._gen = 0; }
+    if (!this._g || this._g.length !== N) { this._g = new Float32Array(N); this._p = new Int32Array(N); this._st = new Uint32Array(N); this._gen = 0; this._hi = new Int32Array(1024); this._hf = new Float32Array(1024); }
     const gs = this._g, par = this._p, st = this._st;
     const gen = (this._gen += 2);
     const si = s[1] * W + s[0], gi = g[1] * W + g[0];
-    const heap = [], hf = [];
+    // binary heap in typed arrays: no garbage per step (the old one swapped through temporary arrays,
+    // which on a long search was most of its time and fed the garbage collector)
+    let heap = this._hi, hf = this._hf, hn = 0;
     const push = (i, f) => {
-      heap.push(i); hf.push(f);
-      let c = heap.length - 1;
-      while (c > 0) { const p = (c - 1) >> 1; if (hf[p] <= hf[c]) break; [heap[p], heap[c]] = [heap[c], heap[p]]; [hf[p], hf[c]] = [hf[c], hf[p]]; c = p; }
+      if (hn === heap.length) { const a = new Int32Array(hn * 2); a.set(heap); const b = new Float32Array(hn * 2); b.set(hf); heap = this._hi = a; hf = this._hf = b; }
+      let c = hn++;
+      while (c > 0) { const p = (c - 1) >> 1; if (hf[p] <= f) break; heap[c] = heap[p]; hf[c] = hf[p]; c = p; }
+      heap[c] = i; hf[c] = f;
     };
     const pop = () => {
-      const top = heap[0]; const lastI = heap.pop(), lastF = hf.pop();
-      if (heap.length) {
-        heap[0] = lastI; hf[0] = lastF; let c = 0;
-        for (;;) { const l = c * 2 + 1, r = l + 1; let m = c; if (l < heap.length && hf[l] < hf[m]) m = l; if (r < heap.length && hf[r] < hf[m]) m = r; if (m === c) break; [heap[m], heap[c]] = [heap[c], heap[m]]; [hf[m], hf[c]] = [hf[c], hf[m]]; c = m; }
+      const top = heap[0]; hn--;
+      if (hn > 0) {
+        const li = heap[hn], lf = hf[hn]; let c = 0;
+        for (;;) { const l = c * 2 + 1, r = l + 1; let m = -1, mf = lf; if (l < hn && hf[l] < mf) { m = l; mf = hf[l]; } if (r < hn && hf[r] < mf) m = r; if (m < 0) break; heap[c] = heap[m]; hf[c] = hf[m]; c = m; }
+        heap[c] = li; hf[c] = lf;
       }
       return top;
     };
     const h = (i) => { const x = i % W, z = (i / W) | 0; const ddx = Math.abs(x - g[0]), ddz = Math.abs(z - g[1]); return (ddx + ddz) + (1.414 - 2) * Math.min(ddx, ddz); };
     gs[si] = 0; par[si] = -1; st[si] = gen; push(si, h(si));
     let n = 0, found = false;
-    const dirs = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
-    while (heap.length && n++ < maxNodes) {
+    const DX = [1, -1, 0, 0, 1, 1, -1, -1], DZ = [0, 0, 1, -1, 1, -1, 1, -1], DC = [1, 1, 1, 1, 1.414, 1.414, 1.414, 1.414];
+    while (hn > 0 && n++ < maxNodes) {
       const c = pop();
       if (st[c] === gen + 1) continue;
       st[c] = gen + 1;
       if (c === gi) { found = true; break; }
       const cx = c % W, cz = (c / W) | 0;
-      for (const [ddx, ddz, cost] of dirs) {
+      for (let k = 0; k < 8; k++) {
+        const ddx = DX[k], ddz = DZ[k], cost = DC[k];
         const nx = cx + ddx, nz = cz + ddz;
         if (!this.navOk(nx, nz)) continue;
         if (ddx && ddz && (!this.navOk(cx + ddx, cz) || !this.navOk(cx, cz + ddz))) continue;

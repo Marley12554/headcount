@@ -185,6 +185,12 @@ export class Floor {
       if (!d) return false;
       return !d.monsterOk;
     };
+    // the same, as a per-cell table the path search rebuilds before each search (a handful of doors)
+    g.navPrep = () => {
+      const a = g.navCell || (g.navCell = new Uint8Array(g.W * g.Hc));
+      a.fill(0);
+      if (this._doorMap) for (const [k, d] of this._doorMap) if (!d.monsterOk) { const c = k.indexOf(','); a[(+k.slice(c + 1)) * g.W + (+k.slice(0, c))] = 1; }
+    };
     this.peeks = null;
     return this;
   }

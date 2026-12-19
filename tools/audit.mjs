@@ -11,6 +11,7 @@
 //   rooms      no restroom fixtures below ground
 //   turnstile  each lane's rotor turns as you push through and holds you to a slow walk
 //   flash      the flashlight stays on the crosshair walking through every doorway and stair door
+//   reveal     the first sight of each floor through its stair door compiles no shader, uploads no texture
 //   hitch      opening a door compiles no new shaders and costs no long frame
 // usage: npm run dev && CHROME_PATH=... node tools/audit.mjs [section ...]   (default: all)
 // exits non-zero when any section fails, so it can gate a push.
@@ -63,6 +64,32 @@ await ev(() => {
   // across: unit vector across the wall plane toward side s; along: unit vector along the opening
   H.frame = (d, s) => d.axis === 'x' ? { ax: 0, az: s, lx: 1, lz: 0 } : { ax: s, az: 0, lx: 0, lz: 1 };
 });
+
+// ---------- reveal ----------
+// runs first, on a fresh page: the first time each floor comes into view through its stair door must
+// compile no shader and upload no texture (that was the freeze when a door opened)
+if (run('reveal')) {
+  const res = await ev(async () => {
+    const G = __G, R = G.renderer.r, fail = [];
+    const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+    G.game.paused = false;
+    for (let i = 0; i < 4; i++) await frame();
+    let n = 0;
+    for (const [L, d] of G.world.stair.doors) {
+      if (d.barricade) continue;
+      G.game.tp(19.3, L * 4, 20.6, -Math.PI / 2, 0);
+      for (let i = 0; i < 3; i++) await frame();
+      const p0 = R.info.programs.length, t0 = R.info.memory.textures, lock = d.lock; d.lock = null;
+      d.open(19.3, 20.6);
+      for (let i = 0; i < 8; i++) await frame();
+      const dp = R.info.programs.length - p0, dt = R.info.memory.textures - t0;
+      if (dp || dt) fail.push(`L${L}: first sight of the floor through its stair door compiled ${dp} shader(s) and uploaded ${dt} texture(s)`);
+      d.lock = lock; d.setAngle(0); n++;
+    }
+    return { fail, summary: `${n} floors revealed through their stair doors` };
+  });
+  report('reveal', res);
+}
 
 // ---------- doors ----------
 if (run('doors')) {
