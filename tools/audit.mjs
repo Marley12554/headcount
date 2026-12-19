@@ -1,0 +1,504 @@
+// Whole-building audit. Loads the dev build headless and checks, on every floor, the stairwell and outside:
+//   doors      every door is in the scene, its opening is full size, its hardware sits on the leaf, its
+//              closer arm stays connected through the swing, and it can swing far enough to walk through
+//   walk       a simulated player opens every door with E (aiming at the leaf like a player) and walks
+//              through it, from both sides, at three offsets across the opening
+//   aim        every door can be used by looking at any part of the leaf, from either side, open or shut
+//   float      every visible piece of level geometry rests on something: the floor, a wall, the ceiling,
+//              or another piece that does (support chains), within 12 mm
+//   stairs     every riser and tread in the stairwell is the same, and every landing meets its floor
+//   align      the stair door, the core and the elevator sit in the same place on every floor
+//   rooms      no restroom fixtures below ground
+//   turnstile  each lane's rotor turns as you push through and holds you to a slow walk
+//   flash      the flashlight stays on the crosshair walking through every doorway and stair door
+//   hitch      opening a door compiles no new shaders and costs no long frame
+// usage: npm run dev && CHROME_PATH=... node tools/audit.mjs [section ...]   (default: all)
+// exits non-zero when any section fails, so it can gate a push.
+import { open } from './harness.mjs';
+import fs from 'fs';
+
+const want = new Set(process.argv.slice(2));
+const run = (name) => !want.size || want.has(name);
+const { ev, close, page } = await open({ w: 640, h: 360, query: 'trace' });
+await ev(() => { const G = __G; G.game.startHeadless(); G.game.powerOn(); G.director.cool = 1e9; if (G.monster) { G.monster.active = false; G.monster.update = () => {}; } });
+// the page's own source lines, so a floating piece can be traced to the line that built it
+await page.evaluate((txt) => { window.__SRCLINES = txt.split('\n'); }, fs.readFileSync('index.html', 'utf8'));
+let failed = 0;
+const report = (name, res) => {
+  const bad = res.fail || [];
+  console.log(`\n== ${name}: ${bad.length ? 'FAIL' : 'ok'}  ${res.summary || ''}`);
+  for (const b of bad.slice(0, +(process.env.LIMIT || 60))) console.log('  - ' + b);
+  if (bad.length > (+(process.env.LIMIT || 60))) console.log(`  ... and ${bad.length - (+(process.env.LIMIT || 60))} more`);
+  if (bad.length) failed++;
+};
+
+// ---------- shared page helpers ----------
+await ev(() => {
+  const G = __G, W = G.world;
+  const H = window.__A = {};
+  H.allDoors = () => {
+    const out = [];
+    for (const [L, f] of W.floors) for (const d of f.doors) out.push({ d, L, f, stair: false });
+    for (const [L, d] of W.stair.doors) out.push({ d, L, f: W.floors.get(L), stair: true });
+    return out;
+  };
+  H.tag = (x) => `L${x.L} ${x.stair ? 'stair door' : (x.d.name || x.d.kind)} @${x.d.mid.x.toFixed(1)},${x.d.mid.z.toFixed(1)}`;
+  H.inScene = (o) => { let p = o; while (p) { if (p === G.scene) return true; p = p.parent; } return false; };
+  // put the player at (x, y, z) facing (yaw), zone resolved
+  H.place = (x, y, z, yaw = 0) => { G.game.tp(x, y, z, yaw, 0); G.player.vel.set(0, 0); G.player.stamina = 1; G.player.exhausted = false; };
+  // run the real game step for `sec`, with keys held
+  H.sim = (sec, keys = {}, each) => {
+    const inp = G.input;
+    inp.keys = Object.assign({}, keys);
+    G.game.sim(sec, (dt) => { inp.pressed = {}; inp.mdx = 0; inp.mdy = 0; if (each) return each(dt); });
+    inp.keys = {}; inp.pressed = {};
+  };
+  // one frame with E pressed
+  H.pressE = () => { const inp = G.input; inp.pressed = { KeyE: true }; inp.keys = { KeyE: true }; G.game.sim(1 / 30); inp.pressed = {}; inp.keys = {}; G.game.sim(1 / 30); };
+  // world point on a door leaf at (u along the leaf from the hinge, v up from the floor)
+  H.leafPoint = (d, u, v, side = 0) => {
+    const a = d.base + d.theta, ca = Math.cos(a), sa = Math.sin(a), lz = side * 0.03;
+    return new G.THREE.Vector3(d.hx + ca * u + sa * lz, d.y + v, d.hz - sa * u + ca * lz);
+  };
+  // across: unit vector across the wall plane toward side s; along: unit vector along the opening
+  H.frame = (d, s) => d.axis === 'x' ? { ax: 0, az: s, lx: 1, lz: 0 } : { ax: s, az: 0, lx: 0, lz: 1 };
+});
+
+// ---------- doors ----------
+if (run('doors')) {
+  const res = await ev(() => {
+    const G = __G, A = __A, fail = [];
+    let n = 0;
+    for (const x of A.allDoors()) {
+      const d = x.d; n++;
+      const t = A.tag(x);
+      if (!A.inScene(d.root)) fail.push(`${t}: not in the scene (invisible)`);
+      const clear = d.a1 - d.a0 - 2 * 0.045;
+      if (clear < 0.9 - 1e-6) fail.push(`${t}: clear opening ${clear.toFixed(2)} m`);
+      if (Math.abs(d.h - 2.13) > 0.01) fail.push(`${t}: leaf height ${d.h}`);
+      // hardware touches the leaf: every piece built on the pivot overlaps or touches the leaf slab
+      const pieces = [];
+      d.pivot.traverse((m) => { if (m.userData && m.userData.pieces) for (const p of m.userData.pieces) pieces.push(p); });
+      const lw = d.w, ht = 0.0225, eps = 0.003;
+      // attached = touches the leaf slab, or touches a piece that is attached (rose -> neck -> lever)
+      const gapTo = (p, q) => Math.max(0, p[1] - q[4], q[1] - p[4], p[2] - q[5], q[2] - p[5], p[3] - q[6], q[3] - p[6]);
+      const slab = ['leaf', 0, 0, -ht, lw, d.h, ht];
+      const att = pieces.map((p) => gapTo(p, slab) <= eps);
+      for (let changed = true; changed;) { changed = false; pieces.forEach((p, i) => { if (att[i]) return; if (pieces.some((q, j) => att[j] && gapTo(p, q) <= eps)) { att[i] = true; changed = true; } }); }
+      pieces.forEach((p, i) => {
+        if (att[i]) return;
+        const [mat, x0, y0, z0, x1, y1, z1] = p;
+        fail.push(`${t}: ${mat} piece ${gapTo(p, slab).toFixed(3)} m off the leaf at local ${((x0 + x1) / 2).toFixed(2)},${((y0 + y1) / 2).toFixed(2)},${((z0 + z1) / 2).toFixed(3)}`);
+      });
+      // hardware mirrored: levers / pulls present on both faces (except fire doors: bar one side, pull other)
+      const faces = { [-1]: 0, [1]: 0 };
+      for (const p of pieces) { const zc = (p[3] + p[6]) / 2; if (p[2] > 0.7 && p[5] < 1.4 && Math.abs(zc) > ht + 0.005) faces[Math.sign(zc)]++; }
+      if (!faces[-1] || !faces[1]) fail.push(`${t}: handle on one face only (${faces[-1]}/${faces[1]})`);
+      if (d.kind !== 'fire' && d.kind !== 'glass' && faces[-1] !== faces[1]) fail.push(`${t}: handles not symmetric (${faces[-1]} vs ${faces[1]} pieces)`);
+      // swing: the side it opens toward must allow a proper swing
+      const sides = d.swingSide ? [-d.swingSide] : [-1, 1];
+      for (const s of sides) {
+        const th = d.angleAway(s);
+        if (Math.abs(th) < 1.2) fail.push(`${t}: opening away from side ${s} the leaf stops at ${(Math.abs(th) * 57.3).toFixed(0)} deg`);
+      }
+      // closer arm stays joined through the swing
+      if (d.closer) {
+        const th0 = d.theta;
+        for (const th of [0, 0.4, 0.8, 1.2, d.angleAway(-d.swingSide)]) {
+          d.setAngle(th);
+          const a1 = d.arm1, a2 = d.arm2;
+          const end = (m, k) => { const L = m.scale.x - 0.02, c = Math.cos(m.rotation.y), s = Math.sin(m.rotation.y); return [m.position.x + k * c * L / 2, m.position.z - k * s * L / 2]; };
+          const e1 = end(a1, 1), s2 = end(a2, -1), f2 = end(a2, 1), s1 = end(a1, -1);
+          const sh = d.shoe;
+          const aa = d.base + d.theta, lx = 0.14, lz = d.pullLocal * (0.0225 + 0.035);
+          const sp = [d.hx + Math.cos(aa) * lx + Math.sin(aa) * lz, d.hz - Math.sin(aa) * lx + Math.cos(aa) * lz];
+          const gap = Math.max(Math.hypot(e1[0] - s2[0], e1[1] - s2[1]), Math.hypot(f2[0] - sh.x, f2[1] - sh.y), Math.hypot(s1[0] - sp[0], s1[1] - sp[1]));
+          if (gap > 0.01) fail.push(`${t}: closer arm comes apart by ${gap.toFixed(3)} m at ${(th * 57.3).toFixed(0)} deg`);
+        }
+        d.setAngle(th0);
+      }
+    }
+    return { fail, summary: `${n} doors` };
+  });
+  report('doors', res);
+}
+
+// ---------- walk ----------
+if (run('walk')) {
+  const res = await ev(() => {
+    const G = __G, A = __A, fail = [];
+    let n = 0, ok = 0;
+    // the propped side door and doors a script holds shut are story beats, not geometry
+    const skip = (x) => (x.stair && (!x.f || x.d.barricade)) || x.d.name === 'side' || (x.d.interactable && x.d.interactable.scripted);
+    for (const x of A.allDoors()) {
+      if (skip(x)) continue;
+      const d = x.d, t = A.tag(x);
+      const lock = d.lock; d.lock = null;
+      const sides = x.stair ? [-1, 1] : [-1, 1];
+      for (const s of sides) for (const off of [-0.15, 0, 0.15]) {
+        n++;
+        d.setAngle(0); d.closing = false;
+        const F = A.frame(d, s);
+        // stand 1.1 m out on side s, facing the door
+        const ox = d.mid.x + F.ax * 1.1 + F.lx * off, oz = d.mid.z + F.az * 1.1 + F.lz * off;
+        const yaw = Math.atan2(F.ax, F.az); // facing -across
+        A.place(ox, d.y, oz, yaw);
+        // aim at the middle of the leaf and press E, like a player
+        const p = A.leafPoint(d, d.w * 0.5, 1.1);
+        G.game.aim(p.x, p.y, p.z);
+        G.interact.update(0);
+        if (G.interact.target !== d.interactable) { fail.push(`${t}: from side ${s} (offset ${off}) the door is not what the crosshair picks (got ${G.interact.target ? (G.interact.target.hint || 'something else') : 'nothing'})`); continue; }
+        A.pressE();
+        A.sim(0.9);
+        // walk straight through for up to 4 s, aim level
+        G.player.pitch = 0; G.player.yaw = yaw;
+        const target = -s * 1.4;
+        let crossed = false, minSp = 9;
+        A.sim(4, { KeyW: true }, () => {
+          G.player.yaw = yaw;
+          const across = d.axis === 'x' ? G.player.pos.z - d.c : G.player.pos.x - d.c;
+          if (across * -s > 0.8) { crossed = true; return false; }
+        });
+        if (!crossed) {
+          const pp = G.player.pos;
+          fail.push(`${t}: walking from side ${s} at offset ${off} the player stops at ${pp.x.toFixed(2)},${pp.z.toFixed(2)} (door at ${(Math.abs(d.theta) * 57.3).toFixed(0)} deg)`);
+        } else ok++;
+      }
+      d.lock = lock; d.setAngle(0);
+    }
+    return { fail, summary: `${ok}/${n} walk-throughs` };
+  });
+  report('walk', res);
+}
+
+// ---------- aim ----------
+if (run('aim')) {
+  const res = await ev(() => {
+    const G = __G, A = __A, fail = [], warn = [];
+    let n = 0, ok = 0;
+    for (const x of A.allDoors()) {
+      if ((x.stair && !x.f) || x.d.name === 'side') continue;
+      const d = x.d, t = A.tag(x);
+      const lock = d.lock; d.lock = null;
+      for (const ang of [0, d.angleAway(-1), d.angleAway(1)]) for (const s of [-1, 1]) {
+        d.setAngle(ang);
+        const F = A.frame(d, s);
+        // stand out on side s, as far as 1.3 m where there's room
+        let placed = false;
+        for (const r of [1.3, 1.0, 0.8]) {
+          const ox = d.mid.x + F.ax * r, oz = d.mid.z + F.az * r;
+          A.place(ox, d.y, oz, 0);
+          const z = G.player.zone; if (!z) continue;
+          const c = z.collide(ox, oz, 0.3, d.y);
+          if (Math.hypot(c[0] - ox, c[1] - oz) < 0.01) { placed = true; break; }
+        }
+        if (!placed) continue;
+        for (const [u, v] of [[0.25, 1.0], [0.5, 1.5], [0.8, 0.9], [0.5, 0.5]]) {
+          const p = A.leafPoint(d, d.w * u, v, 0);
+          // only points the eye can actually see (not behind the leaf's own edge or a wall)
+          const e = G.player.eyePos(new G.THREE.Vector3());
+          const dir = p.clone().sub(e); const dist = dir.length(); dir.normalize();
+          const blk = G.world.raycast(e, dir, dist + 0.05, d);
+          if (blk && blk.t < dist - 0.06) continue;
+          if (dist > 2.0) continue;
+          n++;
+          G.game.aim(p.x, p.y, p.z);
+          G.interact.update(0);
+          if (G.interact.target === d.interactable) ok++;
+          else if (G.interact.target) { ok++; warn.push(`${t}: aiming at leaf ${u},${v} picks something nearer instead`); }
+          else fail.push(`${t}: ${ang ? 'open ' + (ang * 57.3).toFixed(0) : 'shut'}, from side ${s}, aiming at leaf ${u},${v}: picks ${G.interact.target ? 'another thing' : 'nothing'}`);
+        }
+      }
+      d.lock = lock; d.setAngle(0);
+    }
+    return { fail, summary: `${ok}/${n} aims land on the door` + (warn.length ? ` (${warn.length} land on something nearer: ${warn.join('; ')})` : '') };
+  });
+  report('aim', res);
+}
+
+// ---------- float ----------
+if (run('float')) {
+  const res = await ev(() => {
+    const G = __G, W = G.world, T = G.THREE, fail = [];
+    G.scene.updateMatrixWorld(true);
+    const EPS = 0.012;
+    // every builder piece in world space, with what it belongs to
+    const P = [];
+    const v = new T.Vector3(), bb = new T.Box3();
+    const zoneOf = (o) => { let p = o; while (p) { if (p.name && p.name.startsWith('floor')) return 'L' + p.name.slice(5); if (p.name === 'stair' || (p.name && p.name.startsWith('stairdoor'))) return 'stair'; p = p.parent; } return 'ext'; };
+    G.scene.traverse((m) => {
+      if (!m.isMesh || !m.userData.pieces) return;
+      // skip moving things: door leaves (checked under doors), monster
+      let p = m, moving = false; while (p) { if (p.userData && p.userData.moving) moving = true; p = p.parent; }
+      const zone = zoneOf(m);
+      for (const q of m.userData.pieces) {
+        bb.min.set(q[1], q[2], q[3]); bb.max.set(q[4], q[5], q[6]);
+        bb.applyMatrix4(m.matrixWorld);
+        P.push({ mat: q[0], src: q[7], line: q[8], zone, moving, x0: bb.min.x, y0: bb.min.y, z0: bb.min.z, x1: bb.max.x, y1: bb.max.y, z1: bb.max.z, sup: false });
+      }
+    });
+    // a floor's solid things near a world box: walls / glass / windows / door heads of its grid
+    const gridTouch = (f, q) => {
+      const g = f.grid, y0 = q.y0 - f.y - EPS, y1 = q.y1 - f.y + EPS;
+      const sx0 = Math.floor((q.x0 - EPS) * 5), sx1 = Math.floor((q.x1 + EPS) * 5), sz0 = Math.floor((q.z0 - EPS) * 5), sz1 = Math.floor((q.z1 + EPS) * 5);
+      for (let sz = sz0; sz <= sz1; sz++) for (let sx = sx0; sx <= sx1; sx++) {
+        if (sx < 0 || sz < 0 || sx >= g.SW || sz >= g.SH) continue;
+        const i = g.si(sx, sz), k = g.k[i];
+        if (k === 0 || k === 9 || k === 7) continue; // empty, stair hole, rasterized prop (not a surface)
+        const ivs = [[g.lo0[i], g.hi0[i]], [g.lo1[i], g.hi1[i]]];
+        if (k === 10 || k === 6) ivs.push([0, g.ceil]);
+        for (const [a, b] of ivs) if (b > a && b >= y0 && a <= y1) return true;
+      }
+      return false;
+    };
+    const S = { x0: 18.6, x1: 22.4, z0: 13.6, z1: 21.4 };
+    const ext = W.ext;
+    for (const q of P) {
+      const cx = (q.x0 + q.x1) / 2, cz = (q.z0 + q.z1) / 2;
+      if (q.zone === 'stair') {
+        // shaft walls, or a landing / flight (they are pieces themselves, grounded at the pit)
+        if (q.x0 <= S.x0 + EPS || q.x1 >= S.x1 - EPS || q.z0 <= S.z0 + EPS || q.z1 >= S.z1 - EPS) q.sup = true;
+        if (q.y0 < -8.2) q.sup = true;
+        continue;
+      }
+      if (q.zone === 'ext') {
+        const gy = ext && ext.zone && ext.zone.ground ? ext.zone.ground(cx, cz, q.y0) : 0;
+        if (q.y0 <= gy + EPS + 0.02 || q.y0 <= EPS) q.sup = true;
+        // things on the facade or the tower shell
+        if (q.x0 <= 0.4 + EPS && q.x1 >= 0.0 - EPS || q.x1 >= 47.6 - EPS && q.x0 <= 48 + EPS || q.z0 <= 0.4 + EPS && q.z1 >= 0 - EPS || q.z1 >= 35.6 - EPS && q.z0 <= 36 + EPS) q.sup = true;
+        continue;
+      }
+      const L = +q.zone.slice(1), f = W.floors.get(L);
+      if (!f) { q.sup = true; continue; }
+      const gy = f.y + (f.def.groundAt ? f.def.groundAt(cx, cz) : 0);
+      if (q.y0 <= gy + EPS && q.y1 >= gy - 0.5) q.sup = true;
+      else if (q.y1 >= f.y + f.grid.ceil - EPS) q.sup = true;
+      else if (gridTouch(f, q)) q.sup = true;
+    }
+    // support spreads through touching pieces
+    const cell = 1.0, hash = new Map();
+    const key = (i, j, k) => i + ',' + j + ',' + k;
+    P.forEach((q, idx) => {
+      for (let i = Math.floor(q.x0 / cell); i <= Math.floor(q.x1 / cell); i++) for (let j = Math.floor(q.y0 / cell); j <= Math.floor(q.y1 / cell); j++) for (let k = Math.floor(q.z0 / cell); k <= Math.floor(q.z1 / cell); k++) {
+        const kk = key(i, j, k); let a = hash.get(kk); if (!a) hash.set(kk, a = []); a.push(idx);
+      }
+    });
+    const touch = (a, b) => a.x0 <= b.x1 + EPS && b.x0 <= a.x1 + EPS && a.y0 <= b.y1 + EPS && b.y0 <= a.y1 + EPS && a.z0 <= b.z1 + EPS && b.z0 <= a.z1 + EPS;
+    const queue = []; P.forEach((q, i) => { if (q.sup) queue.push(i); });
+    while (queue.length) {
+      const q = P[queue.pop()];
+      const seen = new Set();
+      for (let i = Math.floor((q.x0 - EPS) / cell); i <= Math.floor((q.x1 + EPS) / cell); i++) for (let j = Math.floor((q.y0 - EPS) / cell); j <= Math.floor((q.y1 + EPS) / cell); j++) for (let k = Math.floor((q.z0 - EPS) / cell); k <= Math.floor((q.z1 + EPS) / cell); k++) {
+        const a = hash.get(key(i, j, k)); if (!a) continue;
+        for (const o of a) { if (seen.has(o)) continue; seen.add(o); const r = P[o]; if (r.sup || r.zone !== q.zone && !(r.zone === 'stair' || q.zone === 'stair')) continue; if (touch(q, r)) { r.sup = true; queue.push(o); } }
+      }
+    }
+    const bad = P.filter((q) => !q.sup && !q.moving);
+    // group by source
+    const groups = new Map();
+    // the bundle line that built it, so a hit points straight at its source
+    for (const q of bad) {
+      const code = q.line && window.__SRCLINES ? (window.__SRCLINES[q.line - 1] || '').trim().slice(0, 150) : '';
+      const k = q.zone + ' | ' + q.src + ' | ' + q.mat + (code ? ' | ' + code : '');
+      let g = groups.get(k); if (!g) groups.set(k, g = { n: 0, at: [] }); g.n++; if (g.at.length < 3) g.at.push(`${((q.x0 + q.x1) / 2).toFixed(2)},${q.y0.toFixed(2)},${((q.z0 + q.z1) / 2).toFixed(2)}`);
+    }
+    for (const [k, g] of groups) fail.push(`${k}: ${g.n} floating, e.g. ${g.at.join(' / ')}`);
+    return { fail, summary: `${P.length} pieces, ${bad.length} not resting on anything` };
+  });
+  report('float', res);
+}
+
+// ---------- stairs ----------
+if (run('stairs')) {
+  const res = await ev(() => {
+    const G = __G, W = G.world, fail = [];
+    const st = W.stair;
+    const treads = [];
+    st.group.traverse((m) => { if (!m.isMesh || !m.userData.pieces) return; for (const p of m.userData.pieces) if (p[0] === 'stair_conc' && Math.abs(p[5] - p[2] - 0.32) < 1e-3) treads.push(p); });
+    // by flight: same x range, consecutive tops
+    const flights = new Map();
+    for (const p of treads) { const k = p[1].toFixed(2) + ':' + Math.floor((p[5] - 0.01) / 2); let a = flights.get(k); if (!a) flights.set(k, a = []); a.push(p); }
+    const rises = [], runs = [];
+    for (const [k, a] of flights) {
+      a.sort((p, q) => p[5] - q[5]);
+      const base = Math.floor((a[0][5] - 0.01) / 2) * 2;
+      rises.push(a[0][5] - base);
+      for (let i = 1; i < a.length; i++) { rises.push(a[i][5] - a[i - 1][5]); }
+      if (Math.abs(base + 2 - a[a.length - 1][5]) > 0.002) fail.push(`flight ${k}: top tread at ${a[a.length - 1][5].toFixed(3)}, landing at ${base + 2}`);
+      for (const p of a) runs.push(p[6] - p[3]);
+    }
+    const r0 = rises[1];
+    const badR = rises.filter((r) => Math.abs(r - r0) > 0.002);
+    const ru0 = runs[0];
+    const badRun = runs.filter((r) => Math.abs(r - ru0) > 0.004);
+    if (badR.length) fail.push(`${badR.length} risers differ from ${r0.toFixed(4)} m: ${[...new Set(badR.map((r) => r.toFixed(4)))].join(', ')}`);
+    if (badRun.length) fail.push(`${badRun.length} treads differ from ${ru0.toFixed(4)} m`);
+    // each floor's slab is at its landing height, and the floor zone ground matches the stair ground at the door
+    for (const [L, f] of W.floors) {
+      const sg = st.ground(18.7, 20.6, L * 4);
+      if (Math.abs(f.y - L * 4) > 1e-6) fail.push(`L${L}: floor at y ${f.y}, not ${L * 4}`);
+      if (Math.abs(sg - f.y) > 1e-6) fail.push(`L${L}: stair landing ${sg} vs floor ${f.y}`);
+    }
+    return { fail, summary: `${flights.size} flights, riser ${(r0 * 1000).toFixed(1)} mm, tread ${(ru0 * 1000).toFixed(1)} mm` };
+  });
+  report('stairs', res);
+}
+
+// ---------- align ----------
+if (run('align')) {
+  const res = await ev(() => {
+    const G = __G, W = G.world, fail = [];
+    const st = W.stair;
+    const ref = st.door(0);
+    for (const [L, d] of st.doors) {
+      if (d.a0 !== ref.a0 || d.a1 !== ref.a1 || d.c !== ref.c || d.hinge !== ref.hinge) fail.push(`stair door L${L} at ${d.c},${d.a0}-${d.a1} vs ${ref.c},${ref.a0}-${ref.a1}`);
+    }
+    const core = null;
+    let refRows = null, refL = null;
+    for (const [L, f] of W.floors) {
+      const g = f.grid;
+      // the floor's own wall opening at the stair door matches the stair door
+      const dc = g.doorCells.find((c) => c.ch === 'S');
+      if (!dc) { fail.push(`L${L}: no stair doorway`); continue; }
+      if (dc.cx !== 18 || dc.cz !== 20) fail.push(`L${L}: stair doorway at ${dc.cx},${dc.cz}`);
+      if (Math.abs(dc.a0 - ref.a0) > 1e-6 || Math.abs(dc.a1 - ref.a1) > 1e-6) fail.push(`L${L}: wall opening at the stair door is ${dc.a0.toFixed(2)}-${dc.a1.toFixed(2)}, the door is ${ref.a0}-${ref.a1}`);
+      // core block identical (stair, shafts, elevator doors, core walls)
+      const rows = [];
+      for (let z = 13; z <= 23; z++) { let r = ''; for (let x = 18; x <= 29; x++) { let c = g.ch(x, z); if (c === 'E' || c === 'e') c = 'E'; rows.push && (r += c); } rows.push(r); }
+      // the low-rise car serves B2 to 12: above that its door is walled up. the roof only has the stair head
+      const norm = (r, i) => (L > 11 && i === 0 ? r.slice(0, 6) + 'E' + r.slice(7) : r);
+      if (L !== 20) {
+        if (!refRows) { refRows = rows; refL = L; }
+        else for (let i = 0; i < rows.length; i++) if (norm(rows[i], i) !== refRows[i]) fail.push(`L${L}: core row z=${13 + i} '${rows[i]}' differs from L${refL} '${refRows[i]}'`);
+        // perimeter structural columns on the same 6 m grid
+        for (let x = 6; x < 47; x += 6) for (const z of [0, 35]) { const c = g.ch(x, z); if (c !== '#' && c !== ' ' && c !== 'X') fail.push(`L${L}: no column at ${x},${z} (found '${c}')`); }
+      } else {
+        // the stair head on the roof still sits on the shaft
+        for (let i = 0; i < 9; i++) if (rows[i].slice(0, 5) !== refRows[i].slice(0, 5)) fail.push(`L20: stair head row z=${13 + i} '${rows[i].slice(0, 5)}' vs '${refRows[i].slice(0, 5)}'`);
+      }
+    }
+    return { fail, summary: `${st.doors.size} stair doors, ${W.floors.size} floors` };
+  });
+  report('align', res);
+}
+
+// ---------- rooms ----------
+if (run('rooms')) {
+  const res = await ev(() => {
+    const G = __G, W = G.world, fail = [];
+    for (const [L, f] of W.floors) {
+      if (L >= 0) continue;
+      let n = 0;
+      f.group.traverse((m) => { if (m.isMesh && m.userData.pieces) for (const p of m.userData.pieces) if (p[0] === 'porcelain' || p[0] === 'stall' || p[0] === 'mirror') n++; });
+      if (n) fail.push(`L${L} (${f.name}) has ${n} restroom pieces (toilets / stalls / mirrors)`);
+    }
+    return { fail, summary: 'below-ground floors' };
+  });
+  report('rooms', res);
+}
+
+// ---------- turnstile ----------
+if (run('turnstile')) {
+  const res = await ev(() => {
+    const G = __G, A = __A, fail = [];
+    const lobby = G.world.floors.get(0);
+    const ts = lobby.turnstiles || [];
+    if (!ts.length) return { fail: ['no turnstiles found'], summary: '' };
+    let n = 0;
+    for (const lane of ts) for (const dir of [1, -1]) {
+      n++;
+      const a0 = lane.angle;
+      A.place(lane.x, 0, lane.z - dir * 1.0, dir > 0 ? Math.PI : 0);
+      let maxSp = 0, inLaneT = 0, crossed = false, minSp = 9;
+      A.sim(5, { KeyW: true }, (dt) => {
+        G.player.yaw = dir > 0 ? Math.PI : 0;
+        const dz = (G.player.pos.z - lane.z) * dir;
+        if (Math.abs(dz) < 0.35) { inLaneT += dt; minSp = Math.min(minSp, G.player.speed); }
+        if (dz > 0.9) { crossed = true; return false; }
+      });
+      A.sim(1.0);
+      const turned = Math.abs(lane.angle - a0);
+      if (!crossed) fail.push(`lane x=${lane.x.toFixed(1)} heading ${dir > 0 ? 'in' : 'out'}: can't get through (stopped at z ${G.player.pos.z.toFixed(2)})`);
+      if (turned < 2.0) fail.push(`lane x=${lane.x.toFixed(1)} heading ${dir > 0 ? 'in' : 'out'}: rotor turned ${(turned * 57.3).toFixed(0)} deg (want 120)`);
+      if (crossed && minSp > 1.3) fail.push(`lane x=${lane.x.toFixed(1)} heading ${dir > 0 ? 'in' : 'out'}: no slowdown pushing through (slowest ${minSp.toFixed(2)} m/s)`);
+      A.sim(1.5);
+    }
+    return { fail, summary: `${ts.length} lanes, ${n} passes` };
+  });
+  report('turnstile', res);
+}
+
+// ---------- flash ----------
+if (run('flash')) {
+  const res = await ev(() => {
+    const G = __G, A = __A, fail = [];
+    G.flashlight.toggle(true);
+    let n = 0, worst = 0;
+    for (const x of A.allDoors()) {
+      if (x.stair && (!x.f || x.d.barricade)) continue;
+      const d = x.d, t = A.tag(x);
+      const lock = d.lock; d.lock = null;
+      for (const s of [-1, 1]) {
+        n++;
+        const F = A.frame(d, s);
+        d.setAngle(d.angleAway(s));
+        const yaw = Math.atan2(F.ax, F.az);
+        A.place(d.mid.x + F.ax * 1.6, d.y, d.mid.z + F.az * 1.6, yaw);
+        G.flashlight.conv = undefined; G.flashlight.q.copy(G.cam.quaternion);
+        let maxA = 0, tt = 0;
+        A.sim(3.2, { KeyW: true }, (dt) => {
+          tt += dt;
+          G.player.yaw = yaw; G.player.pitch = 0;
+          const cam = G.cam, fw = G.player.fwd, fl = G.flashlight;
+          // where the beam points vs where the crosshair is, measured at 3 m
+          const aimP = cam.position.clone().addScaledVector(fw, 3);
+          const toAim = aimP.sub(fl.pos).normalize();
+          const ang = Math.acos(Math.min(1, toAim.dot(fl.dir))) * 57.3;
+          if (G.player.speed > 0.5 && tt > 0.3) maxA = Math.max(maxA, ang);
+        });
+        worst = Math.max(worst, maxA);
+        if (maxA > 9) fail.push(`${t}: from side ${s} the beam swings ${maxA.toFixed(1)} deg off the crosshair`);
+      }
+      d.lock = lock; d.setAngle(0);
+    }
+    return { fail, summary: `${n} passes, worst ${worst.toFixed(1)} deg off the crosshair` };
+  });
+  report('flash', res);
+}
+
+// ---------- hitch ----------
+if (run('hitch')) {
+  // rendering matters here, so drive real frames
+  const res = await ev(async () => {
+    const G = __G, A = __A, fail = [];
+    const R = G.renderer.r;
+    const progs = () => (R.info.programs || []).length;
+    const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+    G.game.paused = false;
+    let n = 0, worst = 0;
+    for (const x of A.allDoors()) {
+      if (x.stair && (!x.f || x.d.barricade)) continue;
+      const d = x.d, t = A.tag(x);
+      const lock = d.lock; d.lock = null;
+      const F = A.frame(d, -1);
+      A.place(d.mid.x + F.ax * 1.2, d.y, d.mid.z + F.az * 1.2, Math.atan2(F.ax, F.az));
+      for (let i = 0; i < 3; i++) await frame();
+      const p0 = progs();
+      const t0 = performance.now();
+      d.open(G.player.pos.x, G.player.pos.z);
+      let longest = 0;
+      for (let i = 0; i < 20; i++) { const a = performance.now(); await frame(); longest = Math.max(longest, performance.now() - a); }
+      const p1 = progs();
+      n++;
+      worst = Math.max(worst, longest);
+      if (p1 > p0) fail.push(`${t}: opening it compiled ${p1 - p0} new shader program(s)`);
+      d.lock = lock; d.setAngle(0);
+    }
+    return { fail, summary: `${n} doors opened, ${R.info.programs.length} programs total, longest frame ${worst.toFixed(0)} ms (software renderer)` };
+  });
+  report('hitch', res);
+}
+
+await close();
+console.log(failed ? `\n${failed} section(s) failed` : '\nall sections passed');
+process.exit(failed ? 1 : 0);

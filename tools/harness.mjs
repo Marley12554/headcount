@@ -3,9 +3,11 @@ import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 import path from 'path';
-export async function open({ w = 960, h = 540, touch = false } = {}) {
-  const file = 'file://' + path.resolve('index.html') + '?debug';
-  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+export async function open({ w = 960, h = 540, touch = false, query = '' } = {}) {
+  const file = 'file://' + path.resolve('index.html') + '?debug' + (query ? '&' + query : '');
+  // CHROME_PATH: use a specific Chromium build (e.g. one without Playwright's own browser download)
+  const executablePath = process.env.CHROME_PATH || undefined;
+  const browser = await chromium.launch({ executablePath, args: ['--no-sandbox', '--in-process-gpu', '--no-zygote', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
   const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
   const errs = [];
   page.on('console', (m) => { if (m.type() === 'error') errs.push('error: ' + m.text()); else if (m.text().startsWith('[t]')) console.log(m.text()); });
