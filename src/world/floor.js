@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { FloorGrid, buildGridMeshes, buildPlanes, K, SUB, SS } from './grid.js';
 import { Builder } from './builder.js';
 import { M } from '../render/materials.js';
-import { Door, doorInteract } from '../game/doors.js';
+import { Door, doorInteract, HEAD } from '../game/doors.js';
 import { G, levelY } from '../game/state.js';
 import * as P from './props.js';
 import { STAIR } from './mapdraw.js';
@@ -100,6 +100,8 @@ export class Floor {
     g.cellMat.fill(0); g.floorMat.fill(0); g.ceilMat.fill(0);
     for (const r of def.regions || []) g.region(r[0], r[1], r[2], r[3], r[4]);
     this.B = new Builder();
+    // distance from a point (floor-local) back along (dx, dz) to a wall of this floor, for seating signs
+    this.B.mount = (x, y, z, dx, dz, maxT) => { const h = this.grid.raycast(x, y, z, dx, 0, dz, maxT); return h && h.ny === 0 ? h.t : null; };
   }
   wx(x) { return x; }
   surfaceAt(x, z) {
@@ -118,6 +120,7 @@ export class Floor {
     const def = this.def, g = this.grid, B = this.B;
     if (def.excl) g.excl = def.excl;
     else if (def.core !== false) g.excl = [[STAIR.x0, STAIR.z0, STAIR.x1, STAIR.z1], [22.6, 13.6, 26.4, 17.4]];
+    this.prepareDoorways();
     if (def.build) def.build(this, B, g);
     // doors
     for (const dc of g.doorCells) {
@@ -126,9 +129,16 @@ export class Floor {
       if (ch === 'e') { this.deadElevator(dc); continue; }
       const o = (def.doors && def.doors[ch]) || {};
       if (o.skip) continue;
-      const d = new Door({ cx: dc.cx, cz: dc.cz, axis: dc.axis, y: this.y, level: this.level, kind: o.kind || def.doorKind || 'wood', hinge: o.hinge ?? ((dc.cx + dc.cz) % 2), lock: o.lock || null, swingSide: o.swingSide || 0, monsterOk: o.monsterOk !== false, name: o.name || '', reader: o.reader || null });
+      const d = new Door({ cx: dc.cx, cz: dc.cz, axis: dc.axis, a0: dc.a0, a1: dc.a1, y: this.y, level: this.level, kind: o.kind || def.doorKind || 'wood', hinge: dc.hinge, lock: o.lock || null, swingSide: o.swingSide || 0, monsterOk: o.monsterOk !== false, name: o.name || '', reader: o.reader || null });
       this.addDoor(d, o);
     }
+    // a widened opening that furniture now crowds goes back to the plain cell width
+    for (const d of this.doors) {
+      const dc = g.doorCells.find((c) => c.cx === Math.floor(d.axis === 'x' ? d.mid.x : d.c) && c.cz === Math.floor(d.axis === 'x' ? d.c : d.mid.z));
+      if (dc && dc.widened && !this.stripClear(dc)) this.unwiden(dc, d);
+    }
+    // each leaf swings only as far as the room lets it
+    for (const d of this.doors) d.limitSwing(g);
     // walls
     const pal = this.pal;
     const matFor = (kind, cm, outside, horiz) => {
@@ -182,7 +192,89 @@ export class Floor {
     if (!this._doorMap) { this._doorMap = new Map(); }
     return this._doorMap.get(cx + ',' + cz);
   }
+  // Doorways that get a real door: the header goes up to door height, and where the wall beside the
+  // hinge side is plain solid wall the opening is widened by one 0.2 m subcell into it (1.2 m opening,
+  // a 1.1 m leaf). Done before the level's own build, so furniture placed later sees the final walls.
+  prepareDoorways() {
+    const def = this.def, g = this.grid, H = g.ceil;
+    for (const dc of g.doorCells) {
+      const ch = dc.ch;
+      dc.a0 = dc.axis === 'x' ? dc.cx : dc.cz; dc.a1 = dc.a0 + 1;
+      if (ch === 'E' || ch === 'e') continue;
+      const o = (def.doors && def.doors[ch]) || {};
+      if (o.skip) continue;
+      dc.hinge = ch === 'S' ? 1 : (o.hinge ?? ((dc.cx + dc.cz) % 2));
+      // door header at frame height across the cell
+      for (let i = 0; i < SUB; i++) {
+        const sx = dc.axis === 'x' ? dc.cx * SUB + i : dc.cx * SUB + 2, sz = dc.axis === 'x' ? dc.cz * SUB + 2 : dc.cz * SUB + i;
+        g.setSub(sx, sz, K.DOOR, [[HEAD, H]], { mv: 0, occ: true });
+      }
+      if (o.narrow) continue;
+      // the arm subcell of the neighbouring wall cell that touches this doorway, on side s (-1 low, +1 high)
+      const armOf = (s) => {
+        const nx = dc.axis === 'x' ? dc.cx + s : dc.cx, nz = dc.axis === 'x' ? dc.cz : dc.cz + s;
+        if (g.ch(nx, nz) !== '#') return null;
+        const k = s < 0 ? SUB - 1 : 0;
+        const sx = dc.axis === 'x' ? nx * SUB + k : nx * SUB + 2, sz = dc.axis === 'x' ? nz * SUB + 2 : nz * SUB + k;
+        if (g.k[g.si(sx, sz)] !== K.WALL) return null;
+        // the next one in must be wall too, so the end of the wall stays a wall and not a stub
+        const sx2 = dc.axis === 'x' ? sx + s : sx, sz2 = dc.axis === 'x' ? sz : sz + s;
+        if (g.k[g.si(sx2, sz2)] !== K.WALL) return null;
+        // nothing already stands right beside the doorway there (both faces of the wall)
+        for (const off of [-1, 1]) {
+          const px = dc.axis === 'x' ? sx : sx + off, pz = dc.axis === 'x' ? sz + off : sz;
+          if (g.k[g.si(px, pz)] !== K.EMPTY) return null;
+        }
+        return { sx, sz };
+      };
+      const hs = dc.hinge ? 1 : -1;
+      let side = hs, arm = armOf(hs);
+      if (!arm) { side = -hs; arm = armOf(-hs); }
+      if (!arm) continue;
+      g.setSub(arm.sx, arm.sz, K.DOOR, [[HEAD, H]], { mv: 0, occ: true });
+      if (side < 0) dc.a0 -= SS; else dc.a1 += SS;
+      dc.widened = side;
+    }
+  }
+  // the 0.2 m strip a widening added, and 0.9 m either side of it, is free to walk through
+  stripClear(dc) {
+    const g = this.grid;
+    const lo = dc.widened < 0 ? dc.a0 : dc.a1 - SS, hi = lo + SS;
+    const c = dc.axis === 'x' ? dc.cz + 0.5 : dc.cx + 0.5;
+    return dc.axis === 'x' ? g.boxFree(lo, c - 0.9, hi, c + 0.9) || this.onlyDoorSub(lo, c - 0.9, hi, c + 0.9) : g.boxFree(c - 0.9, lo, c + 0.9, hi) || this.onlyDoorSub(c - 0.9, lo, c + 0.9, hi);
+  }
+  onlyDoorSub(x0, z0, x1, z1) {
+    const g = this.grid;
+    const sx0 = Math.ceil(x0 * SUB - 0.5 + 1e-4), sx1 = Math.floor(x1 * SUB - 0.5 - 1e-4);
+    const sz0 = Math.ceil(z0 * SUB - 0.5 + 1e-4), sz1 = Math.floor(z1 * SUB - 0.5 - 1e-4);
+    for (let sz = sz0; sz <= sz1; sz++) for (let sx = sx0; sx <= sx1; sx++) {
+      const i = g.si(sx, sz);
+      if (g.mv[i]) return false;
+      if (g.k[i] !== K.EMPTY && g.k[i] !== K.DOOR && g.k[i] !== K.STAIR) return false;
+    }
+    return true;
+  }
+  unwiden(dc, d) {
+    const g = this.grid, H = g.ceil;
+    const lo = dc.widened < 0 ? dc.a0 : dc.a1 - SS;
+    const sx = dc.axis === 'x' ? Math.round(lo * SUB) : dc.cx * SUB + 2, sz = dc.axis === 'x' ? dc.cz * SUB + 2 : Math.round(lo * SUB);
+    g.setSub(sx, sz, K.WALL, [[0, H]]);
+    if (dc.widened < 0) dc.a0 += SS; else dc.a1 -= SS;
+    dc.widened = 0;
+    // rebuild the door at the plain width
+    const i = this.doors.indexOf(d);
+    const nd = new Door({ cx: dc.cx, cz: dc.cz, axis: dc.axis, a0: dc.a0, a1: dc.a1, y: this.y, level: this.level, kind: d.kind, hinge: d.hinge, lock: d.lock, swingSide: d.swingSide, monsterOk: d.monsterOk, name: d.name, reader: d.reader });
+    this.group.remove(d.root);
+    this.grid.dyn = this.grid.dyn.filter((x) => x !== d);
+    this.doors.splice(i, 1);
+    this.items = this.items.filter((x) => x !== d.interactable);
+    const o = (this.def.doors && this.def.doors[dc.ch]) || {};
+    this.addDoor(nd, o);
+  }
   addDoor(d, o = {}) {
+    // the door lives in this floor's group (which sits at the floor's height); its own coordinates are world
+    d.root.position.y = -this.y;
+    this.group.add(d.root);
     this.doors.push(d);
     this.grid.dyn.push(d);
     if (!this._doorMap) this._doorMap = new Map();

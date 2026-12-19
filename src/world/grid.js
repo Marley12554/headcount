@@ -309,7 +309,9 @@ export class FloorGrid {
   }
 
   // raycast in floor-local coords; returns {t, nx, ny, nz} or null. includes floor and ceiling planes.
-  raycast(ox, oy, oz, dx, dy, dz, maxT = 30) {
+  raycast(ox, oy, oz, dx, dy, dz, maxT = 30, skip = null) {
+    // a component that is zero but for rounding (an axis-aligned ray turned by a rotation) must not step
+    if (Math.abs(dx) < 1e-9) dx = 0; if (Math.abs(dz) < 1e-9) dz = 0;
     let best = maxT, nx = 0, ny = 0, nz = 0;
     if (dy < -1e-6) { const t = (0 - oy) / dy; if (t > 0 && t < best) { best = t; ny = 1; } }
     if (dy > 1e-6) { const t = (this.ceil - oy) / dy; if (t > 0 && t < best) { best = t; ny = -1; nx = 0; nz = 0; } }
@@ -341,7 +343,7 @@ export class FloorGrid {
         if (tmx < tmz) { t0 = tmx; tmx += tdx; sx += stepX; lastAxis = 0; } else { t0 = tmz; tmz += tdz; sz += stepZ; lastAxis = 1; }
       }
     }
-    for (const o of this.dyn) if (o.raycast) {
+    for (const o of this.dyn) if (o.raycast && o !== skip) {
       const h = o.raycast(ox, oy, oz, dx, dy, dz, best);
       if (h && h.t < best) { best = h.t; nx = h.nx; ny = h.ny; nz = h.nz; }
     }

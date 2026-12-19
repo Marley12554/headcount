@@ -24,6 +24,18 @@ export class Interact {
       if (it.level !== undefined && it.level !== null && it.level !== lvl && !(it.anyLevel)) continue;
       if (it.zoneTest && !it.zoneTest(p.zone)) continue;
       const pos = typeof it.pos === 'function' ? it.pos() : it.pos;
+      if (it.hitTest) {
+        // things with a real shape (doors): the crosshair has to be on the thing itself
+        const tHit = it.hitTest(eye, fwd);
+        if (tHit < 0 || tHit > it.reach) continue;
+        if (G.world && !it.noOcclusion) {
+          const hit = G.world.raycast(eye, fwd, tHit + 0.01, it.door || null);
+          if (hit && hit.t < tHit - 0.03) continue;
+        }
+        const score = 0.15 * tHit;
+        if (score < bestT) { bestT = score; best = it; }
+        continue;
+      }
       _v.subVectors(pos, eye);
       const dist = _v.length();
       if (dist > it.reach + it.radius) continue;

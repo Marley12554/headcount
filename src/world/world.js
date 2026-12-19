@@ -153,19 +153,39 @@ export class World {
     const f = zone.floor;
     return f.grid.glassSeg(a.x, a.y - f.y, a.z, b.x, b.y - f.y, b.z);
   }
-  raycast(o, d, maxT = 30) {
+  raycast(o, d, maxT = 30, skip = null) {
     const zone = G.player && G.player.zone;
     const k = zone ? zone.kind : 'outside';
     if (k === 'floor' || k === 'plenum') {
       const f = zone.floor;
       if (k === 'plenum' && zone.raycast) return zone.raycast(o, d, maxT);
-      const h = f.grid.raycast(o.x, o.y - f.y, o.z, d.x, d.y, d.z, maxT);
+      const h = f.grid.raycast(o.x, o.y - f.y, o.z, d.x, d.y, d.z, maxT, skip);
       if (!h) return null;
       return { t: h.t, n: _n.set(h.nx, h.ny, h.nz) };
     }
     if (k === 'stair') {
       const g = this.stair.ground(o.x, o.z, o.y - 1.5);
-      return insideBoxRay(o, d, maxT, STAIR.x0, g, STAIR.z0, STAIR.x1, g + 3.6, STAIR.z1);
+      const h = insideBoxRay(o, d, maxT, STAIR.x0, g, STAIR.z0, STAIR.x1, g + 3.6, STAIR.z1);
+      let tt = h ? h.t : maxT, n = h ? [h.n.x, h.n.y, h.n.z] : [0, 0, 0];
+      // through an open stair door: the ray carries on into that floor
+      if (h && h.n.x === 1) {
+        const hy = o.y + d.y * h.t, hz = o.z + d.z * h.t, L = Math.round(hy / 4);
+        const sd = this.stair.door(L), f = this.floors.get(L);
+        if (sd && f && sd.openAmt > 0.05 && hz > sd.a0 + 0.04 && hz < sd.a1 - 0.04 && hy > L * 4 && hy < L * 4 + 2.15) {
+          const px = o.x + d.x * h.t;
+          const h2 = f.grid.raycast(px - 0.005, hy - f.y, hz, d.x, d.y, d.z, maxT - h.t, skip);
+          if (h2) { tt = h.t + h2.t; n = [h2.nx, h2.ny, h2.nz]; } else { tt = maxT; n = [0, 0, 0]; }
+        }
+      }
+      // the stair doors themselves (an open leaf stands in the stairwell)
+      for (const L of [Math.floor(o.y / 4), Math.ceil(o.y / 4)]) {
+        const sd = this.stair.door(L);
+        if (!sd || sd === skip) continue;
+        const hd = sd.raycast(o.x, o.y - L * 4, o.z, d.x, d.y, d.z, tt);
+        if (hd && hd.t < tt) { tt = hd.t; n = [hd.nx, hd.ny, hd.nz]; }
+      }
+      if (tt >= maxT) return null;
+      return { t: tt, n: _n.set(n[0], n[1], n[2]) };
     }
     if (k === 'elev') {
       const y = this.elev.y;
