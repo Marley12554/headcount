@@ -227,7 +227,19 @@ if (run('float')) {
     const v = new T.Vector3(), bb = new T.Box3();
     const zoneOf = (o) => { let p = o; while (p) { if (p.name && p.name.startsWith('floor')) return 'L' + p.name.slice(5); if (p.name === 'stair' || (p.name && p.name.startsWith('stairdoor'))) return 'stair'; p = p.parent; } return 'ext'; };
     G.scene.traverse((m) => {
-      if (!m.isMesh || !m.userData.pieces) return;
+      if (!m.isMesh) return;
+      if (!m.userData.pieces) {
+        // a loose mesh (notes, pickups, screens, LEDs, buttons...): one piece, its own world box
+        if (!m.visible || m.isInstancedMesh || m.isSkinnedMesh || !m.geometry) return;
+        let p = m, skip = false; while (p) { if (p.userData && (p.userData.moving || p.userData.fx)) skip = true; if (p.name === 'monster' || p.name === 'player') skip = true; p = p.parent; }
+        if (skip) return;
+        bb.setFromObject(m);
+        if (bb.isEmpty()) return;
+        const sz = bb.getSize(v); if (sz.x > 12 || sz.z > 12 || sz.y > 12) return;
+        const mat = Array.isArray(m.material) ? m.material[0] : m.material;
+        P.push({ mat: (mat && (mat.name || mat.type)) || '?', src: 'mesh:' + (m.name || (m.parent && m.parent.name) || '?'), line: 0, zone: zoneOf(m), moving: false, loose: true, x0: bb.min.x, y0: bb.min.y, z0: bb.min.z, x1: bb.max.x, y1: bb.max.y, z1: bb.max.z, sup: false });
+        return;
+      }
       // skip moving things: door leaves (checked under doors), monster
       let p = m, moving = false; while (p) { if (p.userData && p.userData.moving) moving = true; p = p.parent; }
       const zone = zoneOf(m);
@@ -246,7 +258,7 @@ if (run('float')) {
         const i = g.si(sx, sz), k = g.k[i];
         if (k === 0 || k === 9 || k === 7) continue; // empty, stair hole, rasterized prop (not a surface)
         const ivs = [[g.lo0[i], g.hi0[i]], [g.lo1[i], g.hi1[i]]];
-        if (k === 10 || k === 6) ivs.push([0, g.ceil]);
+        if (k === 10 || k === 6 || k === 3) ivs.push([0, g.ceil]); // shaft, fill, glass pane
         for (const [a, b] of ivs) if (b > a && b >= y0 && a <= y1) return true;
       }
       return false;
@@ -264,6 +276,10 @@ if (run('float')) {
       if (q.zone === 'ext') {
         const gy = ext && ext.zone && ext.zone.ground ? ext.zone.ground(cx, cz, q.y0) : 0;
         if (q.y0 <= gy + EPS + 0.02 || q.y0 <= EPS) q.sup = true;
+        for (const f of W.floors.values()) {
+          if (q.y1 < f.y - EPS || q.y0 > f.y + f.grid.ceil + EPS) continue;
+          if (Math.abs(q.y0 - f.y) <= EPS || gridTouch(f, q)) q.sup = true;
+        }
         // things on the facade or the tower shell
         if (q.x0 <= 0.4 + EPS && q.x1 >= 0.0 - EPS || q.x1 >= 47.6 - EPS && q.x0 <= 48 + EPS || q.z0 <= 0.4 + EPS && q.z1 >= 0 - EPS || q.z1 >= 35.6 - EPS && q.z0 <= 36 + EPS) q.sup = true;
         continue;

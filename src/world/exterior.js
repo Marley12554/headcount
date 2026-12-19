@@ -330,10 +330,10 @@ export class Exterior {
     for (let i = 0; i < 9; i++) {
       const x0 = -30 + i * 11, h = 7 + (i * 37 % 5) * 2.5;
       B.box(i % 2 ? 'brick' : 'wall_conc', x0 + 5.5, -0.15, -40, 11, h + 0.15, 14, 0, 0, 0, 0.5);
-      B.plane('storefront', x0 + 5.5, 1.8, -32.98, 9, 3.4, Math.PI);
+      B.plane('storefront', x0 + 5.5, 1.8, -32.995, 9, 3.4, Math.PI);
       B.box('steel_dark', x0 + 5.5, 3.6, -32.6, 10, 0.3, 0.8);
       const m = new THREE.MeshStandardMaterial({ map: cityWindows(i + 3, 0.02), roughness: 0.5, emissive: 0xffffff, emissiveMap: cityWindows(i + 3, 0.02), emissiveIntensity: 0.25 });
-      if (h > 6) B.plane(m, x0 + 5.5, 4.2 + (h - 4.2) / 2, -32.99, 10.4, h - 4.6, Math.PI);
+      if (h > 6) B.plane(m, x0 + 5.5, 4.2 + (h - 4.2) / 2, -32.995, 10.4, h - 4.6, Math.PI);
     }
     this.box(-40, -33.4, 90, -32.95, 20);
     // -------- west: parking lot --------

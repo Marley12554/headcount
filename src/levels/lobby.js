@@ -161,8 +161,9 @@ export const lobby = {
     }
     B.box('frame', 26.03, 0, 0.5, 0.06, 2.4, 0.14);
     for (const xc of [23, 25]) {
-      for (let k = 0; k < 9; k++) { B.push(xc, 1.0 + Math.sin(k * 0.7) * 0.06, 0.64, 0, 0, k * 0.9); B.box('steel_dark', -0.12 + k * 0.03, 0, 0, 0.04, 0.012, 0.02); B.pop(); }
-      B.box('yellow_metal', xc, 0.88, 0.66, 0.06, 0.07, 0.025);
+      // chain through both pull handles, sagging, links alternating flat and edge-on, padlock at the low point
+      for (let k = 0; k < 9; k++) { B.push(xc - 0.12 + k * 0.03, 1.0 - Math.sin(Math.PI * k / 8) * 0.05, 0.62, 0, (k % 2) * Math.PI / 2, 0); B.box('steel_dark', 0, -0.006, 0, 0.04, 0.012, 0.02); B.pop(); }
+      B.box('yellow_metal', xc, 0.874, 0.62, 0.06, 0.07, 0.025);
       floor.interact({ pos: new THREE.Vector3(xc, 1.0, 0.65), radius: 0.4, reach: 1.8, use() { G.audio.play('chain', { pos: { x: xc, y: 1, z: 0.6 } }); G.audio.play('rattle', { pos: { x: xc, y: 1, z: 0.6 }, vol: 0.4 }); } });
     }
     // ---------------- security office (x1..9, z13..19) ----------------
@@ -244,7 +245,7 @@ export const lobby = {
     B.box('led_red', 42.26, 1.43, 25.5, 0.005, 0.008, 0.008);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.02, 8, 30), M('plastic_gray')); ring.position.set(42.3, 1.42, 25.5); ring.rotation.y = Math.PI / 2; floor.group.add(ring);
     g.rasterBox(42.1, 25.3, 42.5, 25.7, 1.5, { occ: false });
-    sign(B, 'WELLNESS ROOM', 39.6, 1.6, 25.0, -Math.PI / 2, 0.4, 0.1, { bg: '#2c2a26' });
+    sign(B, 'WELLNESS ROOM', 40.398, 1.6, 24.55, -Math.PI / 2, 0.4, 0.1, { bg: '#2c2a26' });
     P.plant(B, g, 46.3, 27.2, { seed: 13, dead: true });
     // ---------------- service hall ----------------
     B.box('painted_metal', 2.6, 0, 34.7, 2.4, 2.4, 0.3);

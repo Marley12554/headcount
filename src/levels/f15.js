@@ -130,9 +130,9 @@ export const f15 = {
     const y = floor.y;
     coreDressing(floor, B, g, { seed: 15 });
     // ---------------- corridor ----------------
-    sign(B, 'DATA CENTER  ·  AUTHORIZED PERSONNEL ONLY', 28.38, 2.2, 10.5, -Math.PI / 2, 1.8, 0.14, { bg: '#26292c', fg: '#d8d2c2', font: 'bold 22px Arial' });
-    sign(B, '15', 18.38, 2.1, 11.2, -Math.PI / 2, 0.3, 0.26, { bg: '#26292c', fg: '#d8d2c2', font: 'bold 54px Arial' });
-    B.box('plastic_dark', 28.36, 1.2, 9.45, 0.06, 0.15, 0.1);
+    sign(B, 'DATA CENTER  ·  AUTHORIZED PERSONNEL ONLY', 29.398, 2.45, 10.5, -Math.PI / 2, 1.8, 0.14, { bg: '#26292c', fg: '#d8d2c2', font: 'bold 22px Arial' });
+    sign(B, '15', 19.4, 1.95, 13.398, Math.PI, 0.3, 0.26, { bg: '#26292c', fg: '#d8d2c2', font: 'bold 54px Arial' });
+    B.box('plastic_dark', 29.37, 1.2, 9.45, 0.06, 0.15, 0.1);
     P.cooler(B, g, 15.2, 11.9);
     // north staging bench: servers half built
     P.table(B, g, 19.0, 1.6, 0, { w: 2.4, d: 0.8, mat: 'laminate' });
@@ -159,14 +159,14 @@ export const f15 = {
       g.rasterBox(1.4, z - 0.42, 13.6, z + 0.42, 1.75);
     }
     sign(B, 'BATTERY ROOM · NO OPEN FLAME', 7.5, 2.2, 24.62, 0, 1.4, 0.14, { bg: '#c9a227', fg: '#111', font: 'bold 22px Arial' });
-    B.box('painted_metal', 14.36, 0.6, 33.0, 0.08, 1.4, 0.8);
+    B.box('painted_metal', 15.36, 0.6, 33.0, 0.08, 1.4, 0.8);
     emergency(floor, B, 0.65, 2.5, 33.0, FE, { dist: 7, flicker: 'buzz', intensity: 0.8 });
     // ---------------- staging (south) ----------------
     for (let i = 0; i < 5; i++) P.boxes(B, g, 17.5 + i * 1.8, 33.8 + r() * 0.6, { n: 3, seed: 1520 + i, spread: 0.6 });
     palletJack(B, g, 22.0, 30.0, 0.7);
     crashCart(B, g, 26.8, 26.4, 2.0);
-    for (const [x, z] of [[18.2, 27.4], [19.2, 27.6]]) { B.cyl('plywood', x, 0.42, z, 0.4, 0.4, 0.06, 14, Math.PI / 2, 0.3); B.cyl('plywood', x, 0.42, z + 0.0, 0.4, 0.4, 0.06, 14, Math.PI / 2, 0.3); B.cyl('cord_blue', x, 0.42, z, 0.3, 0.3, 0.3, 14, Math.PI / 2, 0.3); g.rasterBox(x - 0.45, z - 0.3, x + 0.45, z + 0.3, 0.85); }
-    emergency(floor, B, 28.35, 2.5, 30.0, FE, { dist: 7, flicker: 'dying', intensity: 0.8 });
+    for (const [x, z] of [[18.2, 27.4], [19.2, 27.6]]) { B.cyl('plywood', x - 0.044, 0.4, z - 0.143, 0.4, 0.4, 0.06, 14, Math.PI / 2, 0.3); B.cyl('plywood', x + 0.044, 0.4, z + 0.143, 0.4, 0.4, 0.06, 14, Math.PI / 2, 0.3); B.cyl('cord_blue', x, 0.4, z, 0.3, 0.3, 0.3, 14, Math.PI / 2, 0.3); g.rasterBox(x - 0.45, z - 0.3, x + 0.45, z + 0.3, 0.85); }
+    emergency(floor, B, 29.3, 2.5, 30.0, FE, { dist: 7, flicker: 'dying', intensity: 0.8 });
     // ---------------- the hall ----------------
     buildHall(floor, B, g, r);
   },
@@ -375,7 +375,7 @@ function buildD07(floor, B, g, frontM, rearM) {
     l.position.set(bx - 0.04, yy + 0.04, D07.z + 0.18); floor.group.add(l); psuLed.push(l);
     sign(B, k ? 'PSU B' : 'PSU A', bx - 0.04, yy + 0.04, D07.z - 0.12, FE, 0.08, 0.03, { bg: '#e6e0cc', fg: '#111', font: 'bold 30px Arial', grime: 0 });
   }
-  B.box('steel', bx - 0.03, 1.0, D07.z - 0.27, 0.03, 0.08, 0.03); // rear door lock
+  B.box('steel', bx - 0.014, 1.0, D07.z - 0.27, 0.03, 0.08, 0.03); // rear door lock
   floor.interact({
     pos: new THREE.Vector3(bx - 0.04, y + 1.1, D07.z), radius: 0.3, reach: 1.6,
     use() { G.audio.play('locked', { pos: { x: bx, y: y + 1.1, z: D07.z }, vol: 0.6 }); },
@@ -468,12 +468,12 @@ function path(B, mat, pts) { for (let i = 0; i < pts.length - 1; i++) B.pipe(mat
 function nocRoom(floor, B, g, r) {
   const y = floor.y;
   // video wall on the east wall
-  B.box('black', 13.32, 0.95, 4.6, 0.12, 1.72, 4.5);
+  B.box('black', 14.34, 0.95, 4.6, 0.12, 1.72, 4.5);
   const feeds = [
     { name: 'L · LOBBY', z: 3.1, yy: 2.1 }, { name: '4 · CLAIMS', z: 4.6, yy: 2.1 }, { name: '8 · RECORDS', z: 6.1, yy: 2.1 },
     { name: '11 · WC-2', z: 3.1, yy: 1.35 }, { name: 'STAIR A', z: 4.6, yy: 1.35 }, { name: 'ACX', z: 6.1, yy: 1.35 },
   ];
-  const scr = feeds.map((f) => screen(B, 1.42, 0.72, 13.25, f.yy, f.z, FE, null, { res: 128 }));
+  const scr = feeds.map((f) => screen(B, 1.42, 0.72, 14.278, f.yy, f.z, FE, null, { res: 128 }));
   floor.nocDraw = () => {
     feeds.forEach((f, i) => scr[i].draw((c, w, h) => {
       const rr = mulberry32(i * 13 + 5);
@@ -499,7 +499,7 @@ function nocRoom(floor, B, g, r) {
     }));
     for (const s of scr) s.on(G.flag('power') ? 0.75 : 0);
   };
-  floor.fixture({ x: 12.6, y: 1.7, z: 4.6, color: 0xb0c4cc, intensity: 1.6, dist: 6, on: () => G.flag('power'), flicker: 'steady' });
+  floor.fixture({ x: 13.6, y: 1.7, z: 4.6, color: 0xb0c4cc, intensity: 1.6, dist: 6, on: () => G.flag('power'), flicker: 'steady' });
   // the console desk facing the wall
   B.box('desk_dark', 10.2, 0, 4.6, 0.8, 0.74, 4.6); B.box('laminate', 10.2, 0.74, 4.6, 0.9, 0.03, 4.7);
   g.rasterBox(9.75, 2.25, 10.65, 6.95, 0.77);
@@ -520,7 +520,7 @@ function nocRoom(floor, B, g, r) {
   note(floor, 'f15_ref', 1.5, 0.85, 7.0, { ry: 0.05, kind: 'photo' });
   P.filing(B, g, 0.95, 5.2, FE, { h: 1.35 }); P.filing(B, g, 0.95, 5.65, FE, { h: 1.35 });
   P.plant(B, g, 1.2, 1.3, { seed: 151 });
-  sign(B, 'NOC', 8.6, 2.3, 9.62, 0, 0.4, 0.16, { bg: '#26292c', fg: '#d8d2c2', font: 'bold 40px Arial' });
+  sign(B, 'NOC', 8.6, 2.3, 9.602, 0, 0.4, 0.16, { bg: '#26292c', fg: '#d8d2c2', font: 'bold 40px Arial' });
   P.troffer(B, 4.5, H, 4.5); P.troffer(B, 7.5, H, 2.1);
 }
 
@@ -529,8 +529,8 @@ function itOffice(floor, B, g, r) {
   let i = 0;
   for (const [x, z, ry] of [[2.6, 14.6, FS], [6.6, 14.6, FS], [2.6, 18.0, FN], [6.6, 18.0, FN], [2.6, 21.4, FS], [6.6, 21.4, FS]]) {
     P.desk(B, g, x, z, ry, { seed: 1530 + i, w: 1.6 });
-    const pz = z + (ry === FS ? -0.42 : 0.42);
-    sign(B, names[i], x - 0.4, 0.8, pz, ry === FS ? FN : FS, 0.24, 0.06, { bg: '#c9c4b4', fg: '#222', font: 'bold 26px Arial', grime: 0.15 });
+    const pz = z + (ry === FS ? -0.361 : 0.361);
+    sign(B, names[i], x - 0.4, 0.6, pz, ry, 0.24, 0.06, { bg: '#c9c4b4', fg: '#222', font: 'bold 26px Arial', grime: 0.15 });
     P.chair(B, g, x + (r() - 0.5) * 0.4, z + (ry === FS ? 0.75 : -0.75), ry + Math.PI + (r() - 0.5) * 0.7, { seed: 1540 + i });
     i++;
   }
@@ -568,8 +568,8 @@ function crashCart(B, g, x, z, ry) {
 }
 function palletJack(B, g, x, z, ry) {
   B.push(x, 0, z, ry);
-  for (const s of [-0.28, 0.28]) B.box('yellow_metal', s, 0.03, 0.2, 0.16, 0.06, 1.15);
-  B.box('yellow_metal', 0, 0.03, -0.45, 0.7, 0.2, 0.2);
+  for (const s of [-0.28, 0.28]) B.box('yellow_metal', s, 0, 0.2, 0.16, 0.06, 1.15);
+  B.box('yellow_metal', 0, 0, -0.45, 0.7, 0.2, 0.2);
   B.pipe('yellow_metal', [0, 0.2, -0.5], [0, 1.15, -0.75], 0.02, 6);
   B.box('rubber', 0, 1.15, -0.76, 0.3, 0.04, 0.04);
   B.pop();

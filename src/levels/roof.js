@@ -218,7 +218,7 @@ function buildPlant(floor, B, g) {
   // satellite dishes on ballast frames, all pointed the same way
   for (const [x, z, s] of [[14, 33, 1.1], [17.2, 33.4, 0.8]]) {
     B.box('steel_dark', x, 0, z, 1.4, 0.12, 1.4); for (const dx of [-0.5, 0.5]) B.box('wall_conc', x + dx, 0.12, z, 0.35, 0.18, 1.2);
-    B.pipe('steel', [x, 0.12, z], [x, 1.2, z], 0.04, 8);
+    B.pipe('steel', [x, 0.12, z], [x, 1.32, z], 0.04, 8);
     const geo = new THREE.SphereGeometry(s, 18, 8, 0, Math.PI * 2, 0, 0.75); geo.rotateX(Math.PI / 2 - 0.5);
     B.geo('painted_metal', geo, x, 1.2 + s * 0.2, z - s * 0.3, Math.PI);
     B.pipe('steel', [x, 1.3, z], [x, 1.7, z - s * 0.9], 0.012, 4);
@@ -227,7 +227,7 @@ function buildPlant(floor, B, g) {
   // overhead pipe bridge from RTU-2 to the bulkhead: you walk under it
   for (const x of [30.4, 33.0]) { B.box('steel', x, 0, 24.6, 0.1, 2.35, 0.1); B.box('steel_dark', x, 0, 24.6, 0.3, 0.06, 0.3); g.rasterBox(x - 0.12, 24.48, x + 0.12, 24.72, 2.3, { occ: false }); }
   B.box('steel', 31.7, 2.3, 24.6, 3.0, 0.08, 0.5);
-  B.box('steel', 29.2, 2.3, 24.6, 0.5, 0.08, 0.5);
+  B.box('steel', 29.7, 2.3, 24.6, 1.0, 0.08, 0.5);
   for (const [dx, mat] of [[-0.12, 'pipe_green'], [0.12, 'pipe_red']]) {
     const zz = 24.6 + dx, xx = 28.9 + dx;
     B.pipe(mat, [xx, 2.48, zz], [33.3, 2.48, zz], 0.07, 10); B.sphere(mat, xx, 2.48, zz, 0.08);
@@ -282,7 +282,7 @@ function buildBulkhead(floor, B, g) {
   // ladder up the bulkhead to the cap, top section locked off
   for (let y = 0.3; y < 3.3; y += 0.3) B.box('steel', 29.69, y, 21.5, 0.04, 0.03, 0.45);
   for (const z of [21.28, 21.72]) B.box('steel', 29.69, 0, z, 0.04, H + 0.6, 0.04);
-  B.box('steel_dark', 29.75, 0.6, 21.5, 0.02, 1.6, 0.5);
+  B.box('steel_dark', 29.72, 0.6, 21.5, 0.02, 1.6, 0.5);
   g.rasterBox(29.6, 21.2, 29.85, 21.8, 2.0, { occ: false });
 }
 const r7 = (k) => { const x = Math.sin(k * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -383,11 +383,11 @@ function buildBMU(floor, B, g) {
     pb.box('yellow_metal', x, 1.3, 0, 0.1, 0.5, 0.06);
   }
   // building-side bump wheels
-  for (const x of [-1.0, 1.0]) { pb.cyl('rubber', x, 0.5, -0.47, 0.07, 0.07, 0.06, 12, Math.PI / 2); pb.box('steel_dark', x, 0.48, -0.42, 0.04, 0.04, 0.1); }
+  for (const x of [-1.0, 1.0]) { pb.cyl('rubber', x, 0.54, -0.47, 0.07, 0.07, 0.06, 12, Math.PI / 2); pb.box('steel_dark', x, 0.52, -0.42, 0.04, 0.04, 0.1); }
   sign(pb, 'RATED 500 LB · 2 PERSONS', 0, 0.3, 0.405, 0, 0.6, 0.05, { bg: '#c9a227', fg: '#111', font: 'bold 22px Arial' });
   pb.finish(plat);
   // pendant: hangs off the building-side top rail, right hand
-  const pend = new THREE.Group(); pend.position.set(0.42, 0.82, -0.3);
+  const pend = new THREE.Group(); pend.position.set(0.42, 0.82, -0.37);
   { const b = new Builder(); b.box('yellow_metal', 0, 0, 0, 0.09, 0.22, 0.06); b.cyl('cord', 0, 0.22 + 0.01, 0, 0.006, 0.006, 0.02, 6);
     b.cyl('em_go', 0, 0.15, 0.031, 0.016, 0.016, 0.012, 12, Math.PI / 2); b.cyl('plastic_dark', 0, 0.08, 0.031, 0.016, 0.016, 0.012, 12, Math.PI / 2);
     b.cyl('cord_red', 0, 0.205, 0.0, 0.022, 0.022, 0.02, 12); b.finish(pend); }
@@ -396,7 +396,7 @@ function buildBMU(floor, B, g) {
   const ropes = [];
   for (const x of [-1.0, 1.0]) {
     const m = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 1, 5, 1, true), M('rope'));
-    m.castShadow = false; piv.add(m); ropes.push({ m, x });
+    m.castShadow = false; m.userData.moving = true; piv.add(m); ropes.push({ m, x });
   }
   ST.piv = piv; ST.plat = plat; ST.ropes = ropes; ST.pend = pend;
   const placeRopes = () => {

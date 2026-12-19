@@ -172,7 +172,7 @@ function execDesk(B, g, x, z, rot, { w = 1.9, d = 0.92, mat = 'walnut', drawer =
   B.box('leather_blk', 0, 0.756, -0.05, w * 0.42, 0.004, d * 0.5); // blotter
   for (const s of [-1, 1]) {
     B.box(mat, s * (w / 2 - 0.24), 0, 0.02, 0.44, 0.71, d - 0.08);
-    for (let k = 0; k < 3; k++) B.box('brass', s * (w / 2 - 0.24), 0.16 + k * 0.2, -d / 2 + 0.035, 0.1, 0.012, 0.012);
+    for (let k = 0; k < 3; k++) B.box('brass', s * (w / 2 - 0.24), 0.16 + k * 0.2, -d / 2 + 0.054, 0.1, 0.012, 0.012);
   }
   B.box(mat, 0, 0.18, d / 2 - 0.05, w - 0.9, 0.5, 0.03); // modesty panel
   if (!drawer) B.box(mat, 0, 0.58, -d / 2 + 0.06, w - 0.94, 0.12, 0.04);
@@ -182,7 +182,7 @@ function execDesk(B, g, x, z, rot, { w = 1.9, d = 0.92, mat = 'walnut', drawer =
 function execChair(B, g, x, z, ry, { mat = 'leather_blk', tip = 0 } = {}) {
   // knocked over: it lies on its back and the edge of its base, lifted so nothing goes through the floor
   B.push(x, tip ? 0.316 : 0, z, ry, tip, 0);
-  B.cyl('steel_dark', 0, 0.22, 0, 0.028, 0.028, 0.3, 8);
+  B.cyl('steel_dark', 0, 0.23, 0, 0.028, 0.028, 0.34, 8);
   for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; B.box('steel', Math.cos(a) * 0.15, 0.04, Math.sin(a) * 0.15, 0.3, 0.03, 0.045, -a); B.sphere('rubber', Math.cos(a) * 0.29, 0.025, Math.sin(a) * 0.29, 0.026); }
   B.box(mat, 0, 0.4, 0, 0.56, 0.12, 0.54);
   B.box(mat, 0, 0.52, 0.26, 0.54, 0.74, 0.1, 0, -0.1);
@@ -279,7 +279,7 @@ function execOffice(floor, B, g, o) {
   rug(B, cx, deskZ + dir * 0.6, 3.0, 2.4, o.seed % 2 ? 'rug' : 'rug2');
   // nameplate on the glass beside the door
   const nx = o.door + (o.door + 1.6 < o.x1 && !wrecked ? 1.45 : -0.45);
-  const nz = o.fz + 0.5 + dir * 0.012;
+  const nz = o.fz + 0.5 + dir * 0.102; // on the glass face, not inside the pane
   sign(B, o.name, nx, 1.58, nz, dir > 0 ? FN : FS, 0.5, 0.07, { bg: '#d9d2c0', fg: '#2a2016', font: 'bold 26px Georgia', grime: 0.05 });
   sign(B, o.title, nx, 1.5, nz, dir > 0 ? FN : FS, 0.5, 0.05, { bg: '#d9d2c0', fg: '#5a4a38', font: '18px Georgia', grime: 0.05 });
   // how they left
@@ -301,7 +301,7 @@ function conference(floor, B, g, r) {
   for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.4 + r() * 0.3; execChair(B, g, cx + Math.cos(a) * 1.15, cz + Math.sin(a) * 1.15, Math.atan2(Math.cos(a), Math.sin(a)) + (r() - 0.5) * 0.4); }
   B.box('plastic_dark', 18.375, 1.0, 2.6, 0.05, 0.75, 1.3); B.plane('screen_off', 18.345, 1.375, 2.6, 1.26, 0.71, FE);
   P.whiteboard(B, 12.62, 1.0, 2.6, FE, 1.8, 1.0);
-  sign(B, '19A', 14.0, 1.58, 5.512, FN, 0.2, 0.08, { bg: '#d9d2c0', fg: '#2a2016', font: 'bold 30px Georgia', grime: 0.05 });
+  sign(B, '19A', 14.0, 1.58, 5.602, FN, 0.2, 0.08, { bg: '#d9d2c0', fg: '#2a2016', font: 'bold 30px Georgia', grime: 0.05 });
 }
 
 // ---------------- reception & lounge ----------------
@@ -365,7 +365,7 @@ function lounge(floor, B, g, r) {
   B.box('marble', 6.9, 0, 16.85, 3.2, 0.1, 0.5);
   g.rasterBox(5.3, 16.6, 8.5, 17.4, 1.2);
   P.frame(B, 6.9, 1.85, 17.375, FN, 1.5, 0.9, 'art2');
-  B.box('plastic_dark', 6.9, 1.1, 17.66, 2.0, 1.15, 0.05); B.plane('screen_off', 6.9, 1.675, 17.69, 1.94, 1.09, FN);
+  B.box('plastic_dark', 6.9, 1.1, 17.625, 2.0, 1.15, 0.05); B.plane('screen_off', 6.9, 1.675, 17.652, 1.94, 1.09, FN);
   // seating south: facing the screen
   rug(B, 7.0, 21.4, 6.0, 4.0, 'rug2');
   sofa(B, g, 6.9, 22.4, FN);
@@ -387,7 +387,7 @@ function lounge(floor, B, g, r) {
     }
   }
   g.rasterBox(17.95, 13.85, 18.4, 16.15, 2.1);
-  sign(B, 'HAPPIEST WORKPLACE · 2021 · 2022 · 2023', 17.96, 2.25, 15.0, FE, 1.6, 0.1, { bg: '#1a120c', fg: '#a08048', font: '24px Georgia', grime: 0 });
+  sign(B, 'HAPPIEST WORKPLACE · 2021 · 2022 · 2023', 18.398, 2.25, 15.0, FE, 1.6, 0.1, { bg: '#1a120c', fg: '#a08048', font: '24px Georgia', grime: 0 });
   P.plant(B, g, 1.2, 7.0, { seed: 1931, h: 1.7 });
   P.plant(B, g, 16.4, 27.4, { seed: 1932, h: 1.6 });
   P.plant(B, g, 1.1, 18.6, { seed: 1933, h: 1.4 });
@@ -445,9 +445,9 @@ function haverlyOffice(floor, B, g, r) {
   // the window: hand marks on the inside of the glass, too high and too long
   handprints(floor, B);
   // index console on the desk, facing his side
-  const scr = screen(B, 0.5, 0.29, 42.35, 1.03, 2.53, FS, null, { res: 256 });
+  const scr = screen(B, 0.5, 0.29, 42.35, 1.03, 2.558, FS, null, { res: 256 });
   B.box('plastic_dark', 42.35, 0.756, 2.62, 0.22, 0.015, 0.16); B.box('plastic_dark', 42.35, 0.756, 2.6, 0.04, 0.2, 0.03);
-  B.box('plastic_dark', 42.35, 0.87, 2.545, 0.53, 0.32, 0.025);
+  B.box('plastic_dark', 42.35, 0.87, 2.572, 0.53, 0.32, 0.025);
   B.box('plastic_dark', 42.3, 0.758, 2.32, 0.44, 0.018, 0.14);
   consoleSetup(floor, scr);
   drawerSetup(floor, B, dx, dz);
@@ -616,9 +616,9 @@ function anteroom(floor, B, g, r) {
   B.box('walnut_dark', dx + 0.1, 0.758, dz + 0.65, 0.16, 0.12, 0.02, FE, 0.2); // photo frame
   // the release: a black box screwed under the top, a red button
   const bx = dx + 0.34, bz = dz - 0.45;
-  B.box('plastic_dark', bx, 0.62, bz, 0.08, 0.06, 0.1);
+  B.box('plastic_dark', bx, 0.65, bz, 0.08, 0.06, 0.1);
   const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.012, 12), new THREE.MeshStandardMaterial({ color: 0x8a1410, roughness: 0.5 }));
-  btn.position.set(bx + 0.046, 0.65, bz); btn.rotation.z = Math.PI / 2; floor.group.add(btn);
+  btn.position.set(bx + 0.046, 0.68, bz); btn.rotation.z = Math.PI / 2; floor.group.add(btn);
   floor.interact({
     pos: new THREE.Vector3(bx + 0.04, y + 0.64, bz), radius: 0.16, reach: 1.7, looseAim: true,
     enabled: () => !ST.pressing,
@@ -677,8 +677,8 @@ function boardroom(floor, B, g, r) {
   // a conference phone in the middle
   B.cyl('plastic_dark', tx, 0.775, 19.4, 0.16, 0.18, 0.03, 3);
   // the display on the south wall, and what it shows with power
-  B.box('plastic_dark', tx, 0.9, 25.33, 2.6, 1.5, 0.06);
-  const scr = screen(B, 2.5, 1.4, tx, 1.65, 25.29, FS, null, { res: 256 });
+  B.box('plastic_dark', tx, 0.9, 26.37, 2.6, 1.5, 0.06);
+  const scr = screen(B, 2.5, 1.4, tx, 1.65, 26.338, FS, null, { res: 256 });
   const prev = floor.powerScreens;
   floor.powerScreens = () => {
     if (prev) prev();
@@ -710,7 +710,7 @@ function boardroom(floor, B, g, r) {
 function mediaRoom(floor, B, g, r) {
   const y = floor.y;
   // a seamless paper backdrop in front of the south windows
-  B.cyl('steel_dark', 18.0, 2.65, 34.6, 0.05, 0.05, 5.6, 10, 0, 0, Math.PI / 2);
+  B.cyl('steel_dark', 18.0, 2.65, 34.6, 0.05, 0.05, 5.84, 10, 0, 0, Math.PI / 2);
   for (const x of [15.1, 20.9]) { B.cyl('steel_dark', x, 1.35, 34.6, 0.02, 0.02, 2.7, 6); B.cyl('steel_dark', x, 0.01, 34.6, 0.3, 0.3, 0.02, 8); }
   const bd = new THREE.PlaneGeometry(5.4, 3.6, 1, 12);
   const pa = bd.attributes.position;
@@ -725,7 +725,7 @@ function mediaRoom(floor, B, g, r) {
   g.rasterBox(15.2, 33.0, 20.8, 35.0, 2.7);
   // stool on its mark, camera on sticks, teleprompter glass in front of the lens
   B.cyl('steel', 18.0, 0.36, 32.4, 0.02, 0.02, 0.72, 6); B.cyl('leather_blk', 18.0, 0.74, 32.4, 0.18, 0.17, 0.05, 14);
-  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.3; B.box('steel', 18.0 + Math.cos(a) * 0.14, 0.2, 32.4 + Math.sin(a) * 0.14, 0.015, 0.4, 0.015, -a, 0.25); }
+  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.3; B.box('steel', 18.0 + Math.cos(a) * 0.14, -0.005, 32.4 + Math.sin(a) * 0.14, 0.015, 0.72, 0.015, -a, 0.25); }
   B.box('paint_line', 17.9, 0.001, 32.4, 0.25, 0.002, 0.03); B.box('paint_line', 18.0, 0.001, 32.4, 0.03, 0.002, 0.25);
   g.rasterBox(17.8, 32.2, 18.2, 32.6, 0.78, { occ: false });
   const cx = 18.0, cz = 30.4;
@@ -736,8 +736,8 @@ function mediaRoom(floor, B, g, r) {
   const tally = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.012, 0.004), new THREE.MeshBasicMaterial({ color: 0x220000 }));
   tally.position.set(cx + 0.05, 1.43, cz + 0.181); floor.group.add(tally);
   // teleprompter: hood and a screen facing the stool
-  B.box('black', cx, 1.18, cz + 0.42, 0.42, 0.3, 0.04);
-  const tp = screen(B, 0.36, 0.22, cx, 1.31, cz + 0.445, FN, null, { res: 128 });
+  B.box('black', cx, 1.18, cz + 0.33, 0.42, 0.3, 0.04);
+  const tp = screen(B, 0.36, 0.22, cx, 1.31, cz + 0.352, FN, null, { res: 128 });
   const lines = ['Hi. I am part of', 'the Haverly family.', 'Every day', 'I choose to smile.', 'Smile.', 'Smile.', 'Keep smiling.', 'Do not stop.'];
   let li = -1;
   floor.updaters.push(() => {
@@ -763,7 +763,7 @@ function mediaRoom(floor, B, g, r) {
   }
   // clothes rack of company polos, a makeup mirror
   B.box('steel', 22.9, 1.6, 31.4, 0.03, 0.03, 2.2); for (const z of [30.4, 32.4]) B.box('steel', 22.9, 0, z, 0.03, 1.6, 0.03);
-  for (let i = 0; i < 8; i++) B.box('polo', 22.9, 0.95, 30.5 + i * 0.26, 0.42, 0.62, 0.04, 0, 0, (r() - 0.5) * 0.08);
+  for (let i = 0; i < 8; i++) B.box('polo', 22.9, 0.98, 30.5 + i * 0.26, 0.42, 0.62, 0.04, 0, 0, (r() - 0.5) * 0.08);
   g.rasterBox(22.6, 30.3, 23.2, 32.5, 1.6, { occ: false });
   B.box('desk_dark', 12.9, 0, 31.4, 0.5, 0.74, 1.4); g.rasterBox(12.65, 30.7, 13.15, 32.1, 0.76);
   B.plane('mirror', 12.615, 1.35, 31.4, 1.2, 0.8, FW);

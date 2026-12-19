@@ -103,11 +103,11 @@ export const f11 = {
     B.box('plywood', 23.5, 0.003, 10.5, 8.0, 0.006, 3.4);
     for (const x of [21.1, 23.5, 25.9]) B.box('yellow_metal', x, 0.007, 10.5, 0.05, 0.002, 3.4);
     // site board: permit, sign-in, the note about the stair door
-    B.box('plywood', 18.64, 0.95, 10.4, 0.025, 1.15, 1.7);
-    sign(B, 'BUILDING PERMIT', 18.66, 1.75, 9.95, FW, 0.42, 0.56, { bg: '#e6e0cc', fg: '#222', lines: ['CITY OF —', 'BUILDING PERMIT', 'INTERIOR ALT.', 'FLOOR 11', 'KESSLER & DAUGHTERS', 'PERMIT # 23-0417'], font: 'bold 18px Arial' });
-    sign(B, 'SIGN IN', 18.66, 1.35, 10.75, FW, 0.3, 0.4, { bg: '#ddd8ca', fg: '#333', lines: ['SITE SIGN-IN', 'R. OKAFOR   7:02', 'D. KESSLER  7:15', 'R. OKAFOR   7:01', 'R. OKAFOR   6:58', '—', '—'], font: '16px Courier New' });
-    sign(B, 'HARD HAT AREA', 18.66, 1.25, 9.85, FW, 0.34, 0.22, { bg: '#c9a227', fg: '#111', lines: ['HARD HAT', 'AREA'], font: 'bold 26px Arial' });
-    note(floor, 'f11_list', 18.67, 1.66, 10.95, { flat: false, ry: FW });
+    B.box('plywood', 18.613, 0.95, 10.4, 0.025, 1.15, 1.7);
+    sign(B, 'BUILDING PERMIT', 18.628, 1.75, 9.95, FW, 0.42, 0.56, { bg: '#e6e0cc', fg: '#222', lines: ['CITY OF —', 'BUILDING PERMIT', 'INTERIOR ALT.', 'FLOOR 11', 'KESSLER & DAUGHTERS', 'PERMIT # 23-0417'], font: 'bold 18px Arial' });
+    sign(B, 'SIGN IN', 18.628, 1.35, 10.75, FW, 0.3, 0.4, { bg: '#ddd8ca', fg: '#333', lines: ['SITE SIGN-IN', 'R. OKAFOR   7:02', 'D. KESSLER  7:15', 'R. OKAFOR   7:01', 'R. OKAFOR   6:58', '—', '—'], font: '16px Courier New' });
+    sign(B, 'HARD HAT AREA', 18.628, 1.25, 9.85, FW, 0.34, 0.22, { bg: '#c9a227', fg: '#111', lines: ['HARD HAT', 'AREA'], font: 'bold 26px Arial' });
+    note(floor, 'f11_list', 18.632, 1.66, 10.95, { flat: false, ry: FW });
     P.workLight(B, 27.6, 9.6, 1.7);
     floor.fixture({ x: 27.6, y: 1.55, z: 9.45, color: 0xfff0d8, intensity: 5, dist: 7, on: () => G.flag('power'), flicker: 'buzz' });
     cord(B, [[27.6, 0.02, 9.6], [28.4, 0.01, 10.6], [28.4, 0.01, 12.2]]);
@@ -117,7 +117,7 @@ export const f11 = {
     P.drywallStack(B, g, 8.6, 3.2, 0, { n: 9 });
     P.ladder(B, g, 3.6, 2.2, 0.4);
     P.bucket(B, g, 7.2, 1.3);
-    for (const [x, z] of [[2.6, 6.45], [7.4, 6.45], [12.4, 6.45], [6.45, 2.6], [11.45, 4.1]]) B.box('steel', x, 1.1, z, 0.1, 0.1, 0.05);
+    for (const [x, z, w, d] of [[2.51, 6.45, 0.1, 0.05], [7.4, 6.45, 0.1, 0.05], [12.4, 6.45, 0.1, 0.05], [6.45, 2.485, 0.05, 0.1], [11.45, 4.085, 0.05, 0.1]]) B.box('steel', x, 1.1, z, w, 0.1, d);
     B.box('yellow_metal', 9.8, 0, 5.1, 0.25, 0.08, 0.08, 0.6); B.box('plastic_dark', 9.75, 0.05, 5.15, 0.07, 0.18, 0.07, 0.6, 0.4);
     P.table(B, g, 13.6, 3.0, 0, { w: 1.8, d: 0.8, mat: 'plywood' });
     B.plane(M('blueprint'), 13.5, 0.75, 3.0, 0.9, 0.6, 0.1, -Math.PI / 2);
@@ -171,7 +171,7 @@ export const f11 = {
     for (let i = 0; i < 6; i++) B.box('ce_tile', 22.4, 0.13 + i * 0.016, 33.8, 0.6, 0.015, 1.2, -0.3 + (r() - 0.5) * 0.06);
     P.ladder(B, g, 26.0, 29.2, 1.1);
     P.sawhorse(B, g, 19.6, 26.9, 0); P.sawhorse(B, g, 19.6, 28.4, 0);
-    B.box('door_wood', 19.6, 0.79, 27.65, 0.9, 0.045, 2.1); g.rasterBox(19.1, 26.5, 20.1, 28.8, 0.85, { occ: false });
+    B.box('door_wood', 19.6, 0.83, 27.65, 0.9, 0.045, 2.1); g.rasterBox(19.1, 26.5, 20.1, 28.8, 0.85, { occ: false });
     P.toolChest(B, g, 27.8, 34.6, FS);
     P.bucket(B, g, 24.4, 34.8); P.bucket(B, g, 24.8, 34.6);
     P.workLight(B, 24.0, 27.6, 1.75);
@@ -191,8 +191,8 @@ export const f11 = {
     }
     // ---------------- abatement tent ----------------
     for (let i = 0; i < 9; i++) bag(B, g, 35 + r() * 8, 1.2 + r() * 2.5, r, 'wastebag');
-    sign(B, 'DANGER', 33.38, 1.55, 3.2, FE, 0.5, 0.5, { bg: '#e6e0cc', fg: '#8a1a10', lines: ['DANGER', 'ASBESTOS', 'CANCER AND LUNG', 'DISEASE HAZARD', 'AUTHORIZED', 'PERSONNEL ONLY'], font: 'bold 20px Arial' });
-    sign(B, 'DANGER', 39.5, 1.6, 10.36, FS, 0.5, 0.5, { bg: '#e6e0cc', fg: '#8a1a10', lines: ['DANGER', 'ASBESTOS', 'CANCER AND LUNG', 'DISEASE HAZARD', 'AUTHORIZED', 'PERSONNEL ONLY'], font: 'bold 20px Arial' });
+    sign(B, 'DANGER', 33.465, 1.55, 3.2, FE, 0.5, 0.5, { bg: '#e6e0cc', fg: '#8a1a10', lines: ['DANGER', 'ASBESTOS', 'CANCER AND LUNG', 'DISEASE HAZARD', 'AUTHORIZED', 'PERSONNEL ONLY'], font: 'bold 20px Arial' });
+    sign(B, 'DANGER', 40.5, 1.6, 10.465, FS, 0.5, 0.5, { bg: '#e6e0cc', fg: '#8a1a10', lines: ['DANGER', 'ASBESTOS', 'CANCER AND LUNG', 'DISEASE HAZARD', 'AUTHORIZED', 'PERSONNEL ONLY'], font: 'bold 20px Arial' });
     P.ladder(B, g, 38.6, 5.4, 2.2);
     tyvek(B, g, 44.0, 9.0);
     B.box('rubber', 40.6, 0, 7.7, 0.14, 0.08, 0.1, 0.6); B.cyl('plastic_beige', 40.68, 0.06, 7.76, 0.035, 0.035, 0.03, 8, Math.PI / 2, 0.6);
@@ -200,7 +200,7 @@ export const f11 = {
     for (let x = 34.2; x < 44.5; x += 1.2) B.box('frame_light', x, H - 0.02, 5.0, 0.024, 0.025, 8.8);
     for (let z = 1.2; z < 9.6; z += 1.2) B.box('frame_light', 39.3, H - 0.02, z, 10.2, 0.025, 0.024);
     for (let i = 0; i < 10; i++) { const x = 34.5 + r() * 9.5, z = 1.0 + r() * 8.2; B.pipe('steel', [x, H, z], [x + (r() - 0.5) * 0.2, H - 0.3 - r() * 0.8, z], 0.003, 3); }
-    B.push(41.3, H - 0.02, 3.6, 0.2, -0.7, 0.1); B.box('ce_tile_dirty', 0, -0.6, 0, 0.6, 0.012, 0.6); B.pop();
+    B.push(41.4, H - 0.02, 3.6, 0.2, -0.7, 0.1); B.box('ce_tile_dirty', 0, -0.006, -0.3, 0.6, 0.012, 0.6); B.pop();
     // ---------------- site office (the old training room) ----------------
     P.table(B, g, 32.6, 27.0, 0, { w: 2.2, d: 0.9, mat: 'laminate' });
     P.table(B, g, 34.9, 27.0, 0, { w: 2.2, d: 0.9, mat: 'laminate' });
@@ -269,8 +269,8 @@ function buildWC(floor, B, g, wc, r) {
   // inside: blinds down, a chair facing a screen
   const bm = blindsMat();
   bm.map.repeat.set(1, 3.4);
-  B.plane(bm, (wc.x0 + wc.x1) / 2, 1.7, 35.3, wc.x1 - wc.x0 - 0.1, 1.72, FS);
-  if (wc.n === 1) B.plane(bm, 0.7, 1.7, (28.6 + 35.4) / 2, 6.7, 1.72, FW);
+  B.plane(bm, (wc.x0 + wc.x1) / 2, 1.7, 35.39, wc.x1 - wc.x0 - 0.1, 1.72, FS);
+  if (wc.n === 1) B.plane(bm, 0.61, 1.7, (28.6 + 35.4) / 2, 6.7, 1.72, FW);
   const cz = 32.5, tz = 34.55;
   P.table(B, g, X, tz, 0, { w: 1.0, d: 0.5, mat: 'desk_dark' });
   // monitor, facing the chair
@@ -287,7 +287,7 @@ function buildWC(floor, B, g, wc, r) {
   B.box('plastic_dark', X, 1.2, tz + 0.06, 0.08, 0.04, 0.04); B.cyl('glass', X, 1.22, tz + 0.035, 0.012, 0.012, 0.01, 8, Math.PI / 2); B.box('led_cam', X + 0.03, 1.235, tz + 0.038, 0.006, 0.006, 0.004);
   // ring light on a stand behind the monitor
   if (!wc.broken) {
-    B.cyl('steel_dark', X, 0.8, tz + 0.55, 0.012, 0.012, 1.6, 6);
+    B.cyl('steel_dark', X, 0.8, tz + 0.52, 0.012, 0.012, 1.6, 6);
     B.geo('ringlight_off', new THREE.TorusGeometry(0.24, 0.025, 8, 28), X, 1.42, tz + 0.5, 0);
   } else {
     // knocked over
@@ -425,8 +425,8 @@ function breakVisual(floor, Bstatic, wc, dir, fromInside) {
     // scratches on the room side of the board, low and high
     const sc = new THREE.MeshStandardMaterial({ color: 0x7a746a, roughness: 1 });
     for (let i = 0; i < 18; i++) {
-      const sx = (r() < 0.5 ? -1 : 1) * (0.44 + r() * 0.5), sy = 0.3 + r() * 1.9;
-      B.box(sc, X + sx, sy, zc + 0.205, 0.006, 0.12 + r() * 0.3, 0.003, 0, 0, (r() - 0.5) * 0.5);
+      const sx = (r() < 0.5 ? -1 : 1) * (0.53 + r() * 0.41), sy = 0.3 + r() * 1.9;
+      B.box(sc, X + sx, sy, zc + 0.1015, 0.006, 0.12 + r() * 0.3, 0.003, 0, 0, (r() - 0.5) * 0.5);
     }
   }
   const grp = new THREE.Group();
@@ -549,8 +549,8 @@ function hepa(B, g, x, z) {
   g.rasterBox(x - 0.4, z - 0.35, x + 0.4, z + 0.35, 1.0);
 }
 function tyvek(B, g, x, z) {
-  g.rasterBox(x - 0.3, z - 0.05, x + 0.3, z + 0.2, 1.9, { occ: false });
-  B.box('steel', x, 1.8, z, 0.02, 0.02, 0.1);
+  g.rasterBox(x - 0.3, z - 0.1, x + 0.3, z + 0.2, 1.9, { occ: false });
+  B.box('steel', x, 1.8, z, 0.02, 0.02, 0.1); B.box('steel', x, 0, z - 0.07, 0.04, H, 0.04); // the tent's corner post, with the hook
   B.push(x, 0, z + 0.06, 0.1);
   B.box('tyvek', 0, 0.95, 0, 0.45, 0.85, 0.12); B.box('tyvek', -0.13, 0.15, 0, 0.16, 0.8, 0.1); B.box('tyvek', 0.13, 0.15, 0, 0.16, 0.8, 0.1);
   B.box('tyvek', -0.27, 1.05, 0, 0.1, 0.72, 0.09, 0, 0, 0.08); B.box('tyvek', 0.27, 1.05, 0, 0.1, 0.72, 0.09, 0, 0, -0.08);
@@ -591,8 +591,8 @@ function scheduleMat() {
 }
 function projector(floor, B, g) {
   // pull-down screen hung in front of the east windows
-  B.box('steel_dark', 46.9, 2.62, 30.0, 0.08, 0.08, 2.6);
-  B.box('emissive_white', 46.95, 1.0, 30.0, 0.005, 1.6, 2.4);
+  B.box('steel_dark', 46.9, H - 0.08, 30.0, 0.08, 0.08, 2.6);
+  B.box('emissive_white', 46.95, 1.0, 30.0, 0.005, H - 1.08, 2.4);
   B.box('steel_dark', 46.93, 0.98, 30.0, 0.03, 0.03, 2.45);
   B.box('plastic_beige', 40.2, 0.74, 30.0, 0.32, 0.12, 0.28);
   B.cyl('glass', 40.37, 0.8, 30.0, 0.035, 0.035, 0.02, 10, 0, 0, Math.PI / 2);

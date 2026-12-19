@@ -453,7 +453,7 @@ export function belt(B, x0, z0, x1, z1) { B.pipe('rubber', [x0, 0.95, z0], [x1, 
 export function sawhorse(B, g, x, z, rot) {
   B.push(x, 0, z, rot);
   B.box('yellow_metal', 0, 0.75, 0, 1.2, 0.08, 0.08);
-  for (const s of [-1, 1]) { B.box('yellow_metal', s * 0.5, 0, 0.15, 0.05, 0.8, 0.05, 0, -0.35); B.box('yellow_metal', s * 0.5, 0, -0.15, 0.05, 0.8, 0.05, 0, 0.35); }
+  for (const s of [-1, 1]) { B.box('yellow_metal', s * 0.5, -0.018, 0.15, 0.05, 0.8, 0.05, 0, -0.35); B.box('yellow_metal', s * 0.5, -0.018, -0.15, 0.05, 0.8, 0.05, 0, 0.35); }
   B.pop();
   foot(g, x, z, 1.2, 0.6, rot, 0.85, { occ: false });
 }

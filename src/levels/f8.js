@@ -83,7 +83,7 @@ export const f8 = {
     B.box('desk', 13.0, 0, 17.0, 0.7, 1.05, 3.0); B.box('desk_dark', 13.0, 1.05, 17.0, 0.8, 0.04, 3.1); g.rasterBox(12.6, 15.45, 13.4, 18.55, 1.1);
     P.chair(B, g, 12.1, 16.6, FE + 0.5);
     B.box('plastic_dark', 13.0, 1.09, 18.1, 0.3, 0.05, 0.24, 0.3);
-    sign(B, 'RECORDS CHECK-IN', 13.42, 0.8, 17.0, FW, 0.8, 0.12, { bg: '#2a2c2e', font: 'bold 26px Arial' });
+    sign(B, 'RECORDS CHECK-IN', 13.352, 0.8, 17.0, FW, 0.8, 0.12, { bg: '#2a2c2e', font: 'bold 26px Arial' });
     for (const [x, z] of [[15.4, 14.0], [16.6, 21.6], [11.4, 21.2]]) cart(B, g, x, z, r() * 3, r);
     P.bookshelf(B, g, 10.85, 14.3, FE, { w: 1.4, h: 2.0, seed: 86 }); P.bookshelf(B, g, 10.85, 20.5, FE, { w: 1.6, h: 2.0, seed: 87 });
     P.poster(B, 'index', 18.38, 1.55, 16.8, 0.5, 0.7, -Math.PI / 2);
@@ -94,8 +94,8 @@ export const f8 = {
     B.box('painted_metal', 1.5, 0, 21.55, 2.0, 0.9, 1.2); g.rasterBox(0.5, 20.95, 2.5, 22.15, 0.92); // plan chest
     for (let i = 0; i < 5; i++) B.box('steel', 1.5, 0.1 + i * 0.16, 20.94, 0.4, 0.02, 0.02);
     // the transfer log on its clipboard by the door
-    B.box('desk_dark', 9.62, 1.3, 16.0, 0.02, 0.34, 0.25);
-    note(floor, 'f8_log', 9.6, 1.47, 16.0, { flat: false, ry: -Math.PI / 2, w: 0.22, h: 0.3 });
+    B.box('desk_dark', 10.39, 1.3, 16.0, 0.02, 0.34, 0.25);
+    note(floor, 'f8_log', 10.372, 1.47, 16.0, { flat: false, ry: -Math.PI / 2, w: 0.22, h: 0.3 });
     P.papers(B, 5.5, 17.2, { n: 7, seed: 88, spread: 2 });
     P.plant(B, g, 1.2, 13.2, { seed: 89 });
     // ---------------- reading room ----------------
@@ -191,9 +191,9 @@ function buildMobile(floor, B, g) {
   // rails in the floor
   for (let s = 0; s <= 11; s++) for (const zz of [CS.z0 + 1.2, (CS.z0 + CS.z1) / 2, CS.z1 - 1.2]) B.box('steel', CS.x0 + 5.5, 0, zz, 11.2, 0.012, 0.05);
   // the instruction plate, and a warning sign
-  B.box('unit_end', 14.36, 1.1, 8.2, 0.02, 0.5, 0.38);
-  note(floor, 'f8_plate', 14.34, 1.35, 8.2, { flat: false, ry: -Math.PI / 2, kind: 'card', w: 0.3, h: 0.22 });
-  sign(B, 'MOBILE STORAGE  ·  KEEP AISLES CLEAR', 14.36, 2.15, 6.0, -Math.PI / 2, 1.6, 0.14, { bg: '#c9a227', fg: '#111', font: 'bold 24px Arial' });
+  B.box('unit_end', 14.39, 1.1, 8.2, 0.02, 0.5, 0.38);
+  note(floor, 'f8_plate', 14.372, 1.35, 8.2, { flat: false, ry: -Math.PI / 2, kind: 'card', w: 0.3, h: 0.22 });
+  sign(B, 'MOBILE STORAGE  ·  KEEP AISLES CLEAR', 14.398, 2.15, 6.0, -Math.PI / 2, 1.6, 0.14, { bg: '#c9a227', fg: '#111', font: 'bold 24px Arial' });
   const units = [];
   const slotOf = (i) => (i < st.gap ? i : i + 1);
   const rr = mulberry32(77);
@@ -234,7 +234,7 @@ function buildMobile(floor, B, g) {
     // handwheel: rim, three spokes, a knob. Unit 8 (i = 7) lost its spokes; they're on the floor.
     const wheel = new THREE.Group();
     wheel.position.set(0.5, 1.1, CS.z1 + 0.1);
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.06, 12), M('wheel')); hub.rotation.x = Math.PI / 2; wheel.add(hub);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.12, 12), M('wheel')); hub.rotation.x = Math.PI / 2; hub.position.z = -0.03; wheel.add(hub); // reaches back to the unit's end panel
     if (i !== CS.broken) {
       const rim = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.016, 8, 28), M('wheel')); wheel.add(rim);
       for (let k = 0; k < 3; k++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.2, 0.02), M('steel')); const a = (k / 3) * Math.PI * 2; sp.position.set(Math.sin(a) * 0.1, Math.cos(a) * 0.1, 0); sp.rotation.z = -a; wheel.add(sp); }
@@ -272,9 +272,9 @@ function buildMobile(floor, B, g) {
   const lanyardCols = [0x1a2a5a, 0x5a1a1a, 0x1a4a2a, 0x2a2a2a, 0x6a5a1a];
   for (let k = 0; k < 16; k++) {
     const c = new THREE.Mesh(new THREE.BoxGeometry(0.054, 0.003, 0.086), M('card_white'));
-    c.position.set(-0.16 + cr() * 0.32, 0.17 + cr() * 0.07, -0.12 + cr() * 0.24); c.rotation.set((cr() - 0.5) * 0.5, cr() * 6, (cr() - 0.5) * 0.5); body.add(c);
+    c.position.set(-0.16 + cr() * 0.32, 0.17 + cr() * 0.025, -0.12 + cr() * 0.24); c.rotation.set((cr() - 0.5) * 0.5, cr() * 6, (cr() - 0.5) * 0.5); body.add(c);
     const l = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.002, 0.22), new THREE.MeshStandardMaterial({ color: lanyardCols[k % 5], roughness: 0.85 }));
-    l.position.set(-0.16 + cr() * 0.32, 0.16 + cr() * 0.08, -0.1 + cr() * 0.2); l.rotation.set((cr() - 0.5) * 0.4, cr() * 6, 0); body.add(l);
+    l.position.set(-0.16 + cr() * 0.32, 0.17 + cr() * 0.025, -0.1 + cr() * 0.2); l.rotation.set((cr() - 0.5) * 0.4, cr() * 6, 0); body.add(l);
   }
   const fill = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.32), M('cardboard')); fill.position.y = 0.09; body.add(fill);
   const lid = new THREE.Group(); lid.position.set(0, 0.3, 0);

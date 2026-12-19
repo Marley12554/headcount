@@ -404,7 +404,7 @@ export class Floor {
     const stuck = (lowEdge) => {
       const SB = new Builder();
       for (let n = 0; n < 4; n++) {
-        const a = lowEdge ? 0.04 + Math.random() * 0.04 : 0.92 + Math.random() * 0.04;
+        const a = lowEdge ? 0.03 + Math.random() * 0.02 : 0.95 + Math.random() * 0.02; // against the frame post
         const y = p.y0 + Math.random() * (p.y1 - p.y0);
         const s = 0.05 + Math.random() * 0.12;
         if (p.axX) SB.box('glass_int', cx + a, y, cz + 0.5, s * 0.5, s, 0.008, 0, 0, Math.random() - 0.5);

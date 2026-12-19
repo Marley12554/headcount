@@ -86,18 +86,18 @@ export const b2 = {
     g.rasterBox(13.2, 21.65, 14.0, 22.35, 0.8, { occ: false });
     P.bucket(B, g, 16.6, 13.6);
     B.box('yellow_metal', 16.8, 0, 24.6, 0.5, 0.9, 0.4); g.rasterBox(16.5, 24.35, 17.1, 24.85, 0.9, { occ: false }); // mop cart
-    P.extinguisher(B, 12.7, 0.9, 16, [-1, 0]);
+    P.extinguisher(B, 11.71, 0.9, 16, [-1, 0]);
 
     // ---------------- electrical ----------------
     for (let i = 0; i < 4; i++) {
       const x = 2.4 + i * 2.0;
       B.box('painted_metal', x, 0, 1.3, 1.9, 2.2, 0.9);
-      B.box('steel_dark', x, 1.3, 0.84, 1.7, 0.02, 0.02);
-      for (let k = 0; k < 3; k++) B.cyl('glass_int', x - 0.5 + k * 0.5, 1.6, 0.84, 0.08, 0.08, 0.02, 12, Math.PI / 2);
-      B.box(i === 2 ? 'lamp_off_amber' : 'plastic_dark', x + 0.7, 1.9, 0.84, 0.05, 0.05, 0.01);
+      B.box('steel_dark', x, 1.3, 1.76, 1.7, 0.02, 0.02);
+      for (let k = 0; k < 3; k++) B.cyl('glass_int', x - 0.5 + k * 0.5, 1.6, 1.76, 0.08, 0.08, 0.02, 12, Math.PI / 2);
+      B.box(i === 2 ? 'lamp_off_amber' : 'plastic_dark', x + 0.7, 1.9, 1.755, 0.05, 0.05, 0.01);
     }
     g.rasterBox(1.4, 0.8, 9.4, 1.8, 2.2);
-    sign(B, 'MAIN SWITCHGEAR · 480V', 5.4, 2.4, 0.83, Math.PI, 1.2, 0.14, { bg: '#c9a227', fg: '#111' });
+    sign(B, 'MAIN SWITCHGEAR · 480V', 5.4, 2.05, 1.752, 0, 1.2, 0.14, { bg: '#c9a227', fg: '#111' });
     for (const z of [4.5, 7.0]) { B.box('painted_metal', 0.9, 0.8, z, 0.6, 1.5, 1.6); g.rasterBox(0.6, z - 0.8, 1.2, z + 0.8, 2.3); }
     // someone was sleeping down here
     B.box('couch', 8.2, 0, 8.4, 0.8, 0.08, 2.0, 0.15); P.footAny(g, 8.2, 8.4, 0.8, 2.0, 0.15, 0.13, { occ: false });
@@ -170,7 +170,7 @@ export const b2 = {
     sign(B, 'START', 32.143, 1.2, 5.25, -Math.PI / 2, 0.16, 0.045, { bg: '#25282a', font: 'bold 22px Arial' });
     note(floor, 'b2_panel', 32.143, 1.4, 5.47, { flat: false, ry: -Math.PI / 2, kind: 'card', w: 0.13, h: 0.18 });
     // prime lever
-    const lever = new THREE.Group(); lever.position.set(32.13, 1.12, 4.72);
+    const lever = new THREE.Group(); lever.position.set(32.15, 1.12, 4.72);
     const lm = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.03, 0.03), M('steel')); lm.position.x = -0.1; lever.add(lm);
     const knob = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), M('door_fire')); knob.position.x = -0.2; lever.add(knob);
     floor.group.add(lever);
@@ -266,6 +266,7 @@ export const b2 = {
     for (let k = 0; k < 3; k++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.3, 0.02), M('pipe_red')); sp.rotation.x = (k / 3) * Math.PI; wheel.add(sp); }
     wheel.position.y = 1.25; floor.group.add(wheel);
     B.box('pipe_yellow', 41.38, 1.15, 15.2, 0.12, 0.2, 0.16);
+    B.cyl('steel', 41.495, 1.25, 15.2, 0.015, 0.015, 0.12, 8, 0, 0, Math.PI / 2); // stem out to the wheel
     sign(B, 'FUEL SUPPLY VALVE · NORMALLY OPEN', 40.502, 1.65, 15.2, Math.PI / 2, 0.55, 0.06, { bg: '#e6e0cc', fg: '#111', font: 'bold 18px Arial' });
     B.box('steel_dark', 41.38, 1.0, 15.315, 0.02, 0.18, 0.07); // tag, wired to the valve body
     let turnS = 0;
@@ -337,8 +338,8 @@ export const b2 = {
     B.box('desk', 9.8, 0, 33.4, 1.2, 0.9, 0.6); g.rasterBox(9.2, 33.05, 10.4, 33.75, 0.95);
     P.ladder(B, g, 1.8, 20.5, 1.2);
     P.bucket(B, g, 8.6, 14.0);
-    sign(B, 'BOILER 1', 5.0, 2.45, 15.8, Math.PI, 0.4, 0.1, { bg: '#e6e0cc', fg: '#111' });
-    sign(B, 'BOILER 2', 5.0, 2.45, 22.3, Math.PI, 0.4, 0.1, { bg: '#e6e0cc', fg: '#111' });
+    sign(B, 'BOILER 1', 5.0, 1.15, 15.847, Math.PI, 0.4, 0.1, { bg: '#e6e0cc', fg: '#111' });
+    sign(B, 'BOILER 2', 5.0, 1.15, 22.347, Math.PI, 0.4, 0.1, { bg: '#e6e0cc', fg: '#111' });
 
     // ---------------- storage cages ----------------
     const cage = (x0, z0, x1, z1) => {
@@ -368,7 +369,7 @@ export const b2 = {
     pipeRun(B, 'rust', [[33, 1.6, 32.5], [33, H - 0.3, 32.5], [46.3, H - 0.3, 32.5]], 0.1);
     pipeRun(B, 'rust', [[37, 1.6, 32.5], [37, H - 0.5, 32.5], [37, H - 0.5, 29.2], [46.3, H - 0.5, 29.2]], 0.08);
     B.cyl('steel_dark', 42, 0.03, 31.5, 0.35, 0.35, 0.05, 16); // floor drain
-    sign(B, 'SUMP PUMP 1', 33, 1.3, 31.88, Math.PI, 0.4, 0.08, { bg: '#e6e0cc', fg: '#111' });
+    sign(B, 'SUMP PUMP 1', 33, 0.8, 31.898, Math.PI, 0.4, 0.08, { bg: '#e6e0cc', fg: '#111' });
     P.bucket(B, g, 44.8, 34.2);
     B.box('cardboard', 40.5, 0, 33.0, 0.5, 0.03, 0.4, 0.8); // sodden box, flattened
 

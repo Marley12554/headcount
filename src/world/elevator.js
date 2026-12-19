@@ -44,6 +44,12 @@ export class Elevator {
     B.pipe('steel', [x0 + 0.06, 0.92, z0 + 0.3], [x0 + 0.06, 0.92, z1 - 0.2], 0.022);
     B.pipe('steel', [x0 + 0.2, 0.92, z1 - 0.06], [x1 - 0.2, 0.92, z1 - 0.06], 0.022);
     B.pipe('steel', [x1 - 0.06, 0.92, z0 + 0.3], [x1 - 0.06, 0.92, z1 - 0.2], 0.022);
+    // wall brackets holding the rails
+    for (const t of [0.25, 0.75]) {
+      const zz = z0 + 0.3 + (z1 - 0.2 - z0 - 0.3) * t, xx = x0 + 0.2 + (x1 - 0.2 - x0 - 0.2) * t;
+      B.box('steel', x0 + 0.025, 0.91, zz, 0.05, 0.02, 0.02); B.box('steel', x1 - 0.025, 0.91, zz, 0.05, 0.02, 0.02);
+      B.box('steel', xx, 0.91, z1 - 0.025, 0.02, 0.02, 0.05);
+    }
     // panel on front-right inner wall
     const pnl = canvasTex(128, 320, (c, w, h) => {
       c.fillStyle = '#2a2c2e'; c.fillRect(0, 0, w, h);
@@ -110,7 +116,7 @@ export class Elevator {
     // frame
     B.box('steel', 23.92, y, z, 0.1, 2.25, 0.06); B.box('steel', 25.08, y, z, 0.1, 2.25, 0.06); B.box('steel', 24.5, y + 2.15, z, 1.26, 0.12, 0.06);
     // call panel
-    B.box('steel', 25.55, y + 0.95, z, 0.1, 0.3, 0.03);
+    B.box('steel', 25.55, y + 0.95, z + 0.035, 0.1, 0.3, 0.03);
     B.finish(grp);
     const panels = [];
     for (const s of [-1, 1]) {
@@ -121,11 +127,11 @@ export class Elevator {
     }
     const cmat = new THREE.MeshStandardMaterial({ color: 0x777777, emissive: 0xffb050, emissiveIntensity: 0, roughness: 0.3, metalness: 0.6 });
     const cb = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.015, 14), cmat);
-    cb.rotation.x = Math.PI / 2; cb.position.set(25.55, y + 1.1, z - 0.02);
+    cb.rotation.x = Math.PI / 2; cb.position.set(25.55, y + 1.1, z + 0.013);
     grp.add(cb);
     const ind = canvasTex(128, 48, (c) => { c.fillStyle = '#050505'; c.fillRect(0, 0, 128, 48); });
     const indm = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.11), new THREE.MeshBasicMaterial({ map: ind }));
-    indm.rotation.y = Math.PI; indm.position.set(24.5, y + 2.42, z - 0.04);
+    indm.rotation.y = Math.PI; indm.position.set(24.5, y + 2.42, 13.398);
     grp.add(indm);
     floor.group.parent ? floor.group.parent.add(grp) : this.scene.add(grp);
     grp.name = 'landing' + L;

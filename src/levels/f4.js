@@ -300,7 +300,7 @@ export const f4 = {
     floor.updaters.push(() => { vm.visible = (G.t % 2.2) < 0.25; });
     B.box('plastic_dark', 4.4, 0.765, 16.9, 0.24, 0.02, 0.33, 0.1);
     for (let i = 0; i < 3; i++) B.box('paper', 4.05 + i * 0.05, 0.766 + i * 0.002, 16.0, 0.21, 0.002, 0.297, 0.2 - i * 0.3);
-    sign(B, 'G. PRUITT  ·  CLAIMS MANAGER', 8.63, 1.55, 15.6, FW, 0.5, 0.07, { bg: '#c9c4b4', fg: '#222', font: 'bold 24px Arial' });
+    sign(B, 'G. PRUITT  ·  CLAIMS MANAGER', 8.602, 1.55, 15.6, FW, 0.5, 0.07, { bg: '#c9c4b4', fg: '#222', font: 'bold 24px Arial' });
     // the card
     pickup(floor, {
       id: 'card2', name: 'Elevator card', desc: 'G. Pruitt · Claims · Floors 8, 11',
@@ -334,7 +334,7 @@ export const f4 = {
     P.counter(B, g, 3.4, 26.92, FS, { w: 4.2 });
     B.box('laminate', 3.4, 1.42, 26.78, 4.2, 0.72, 0.34); B.box('steel_dark', 3.4, 1.41, 26.95, 4.2, 0.01, 0.01);
     P.fridge(B, g, 6.1, 27.02, FS);
-    sign(B, 'PLEASE LABEL YOUR FOOD', 6.1, 1.35, 27.43, 0, 0.36, 0.1, { bg: '#e8e2d0', fg: '#222', font: 'bold 20px Arial' });
+    sign(B, 'PLEASE LABEL YOUR FOOD', 6.1, 1.35, 27.372, 0, 0.36, 0.1, { bg: '#e8e2d0', fg: '#222', font: 'bold 20px Arial' });
     B.box('plastic_dark', 1.9, 0.92, 27.0, 0.22, 0.36, 0.25); B.cyl('glass_int', 1.9, 1.0, 26.93, 0.06, 0.06, 0.12, 12); // coffee maker
     mug(B, 2.4, 0.92, 27.1); mug(B, 2.55, 0.92, 26.95, 'plastic_beige'); mug(B, 4.9, 0.92, 27.12);
     P.vending(B, g, 12.47, 29.4, FW); P.vending(B, g, 12.47, 30.55, FW);
@@ -347,17 +347,17 @@ export const f4 = {
     }
     B.box('cardboard', 6.6, 0.74, 30.4, 0.42, 0.04, 0.42, 0.4); mug(B, 3.4, 0.74, 30.0); mug(B, 8.2, 0.74, 33.2, 'plastic_beige');
     P.couch(B, g, 10.0, 34.95, FN, { w: 2.0 });
-    B.box('cork', 9.4, 1.0, 26.63, 1.5, 0.9, 0.02);
-    for (let i = 0; i < 7; i++) B.plane('paper', 8.85 + (i % 4) * 0.36, 1.2 + Math.floor(i / 4) * 0.42 + r() * 0.05, 26.65, 0.2, 0.27, 0, 0, (r() - 0.5) * 0.2);
-    P.poster(B, 'smile', 12.88, 1.55, 33.6, 0.5, 0.7, -Math.PI / 2);
+    B.box('cork', 9.4, 1.0, 26.612, 1.5, 0.9, 0.02);
+    for (let i = 0; i < 7; i++) B.plane('paper', 8.85 + (i % 4) * 0.36, 1.2 + Math.floor(i / 4) * 0.42 + r() * 0.05, 26.624, 0.2, 0.27, 0, 0, (r() - 0.5) * 0.2);
+    P.poster(B, 'smile', 13.398, 1.55, 33.6, 0.5, 0.7, -Math.PI / 2);
     P.bin(B, g, 7.2, 27.0);
     emergency(floor, B, 12.86, 2.45, 28.6, -Math.PI / 2, { dist: 7, flicker: 'buzz', intensity: 1.3 });
     // the extinguisher, on its bracket by the door
-    B.box('steel_dark', 12.87, 1.0, 27.75, 0.03, 0.16, 0.12);
-    sign(B, 'FIRE EXTINGUISHER', 12.885, 1.82, 27.75, -Math.PI / 2, 0.34, 0.1, { bg: '#9e1c12', fg: '#f2ece0', font: 'bold 22px Arial' });
+    B.box('steel_dark', 13.385, 1.0, 27.75, 0.03, 0.16, 0.12);
+    sign(B, 'FIRE EXTINGUISHER', 13.398, 1.82, 27.75, -Math.PI / 2, 0.34, 0.1, { bg: '#9e1c12', fg: '#f2ece0', font: 'bold 22px Arial' });
     pickup(floor, {
       id: 'extinguisher', name: 'Fire extinguisher', desc: 'Heavy. Half full.',
-      x: 12.76, y: 0.62, z: 27.75, radius: 0.2, reach: 1.8,
+      x: 13.292, y: 0.62, z: 27.75, radius: 0.2, reach: 1.8,
       build(grp) {
         const body = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.48, 14), M('door_fire')); body.position.y = 0.24; grp.add(body);
         const top = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.06, 0.08, 10), M('steel_dark')); top.position.y = 0.52; grp.add(top);
@@ -386,8 +386,8 @@ export const f4 = {
       c.fillStyle = '#1f3f8a'; c.font = 'bold 62px Arial'; c.fillText('CONGRATULATIONS KAYLA!', 30, 70);
       c.fillStyle = '#b8401c'; c.font = 'bold 34px Arial'; c.fillText('97.2  ·  #1 ON FLOOR 4  ·  :)', 220, 116);
     });
-    B.plane(new THREE.MeshStandardMaterial({ map: kb, roughness: 0.8 }), 17.6, 2.15, 26.63, 4.4, 0.55, 0, 0, -0.015);
-    B.plane('paper', 17.6, 2.15, 26.615, 4.4, 0.55, Math.PI, 0, 0.015);
+    B.plane(new THREE.MeshStandardMaterial({ map: kb, roughness: 0.8 }), 17.6, 2.15, 26.612, 4.4, 0.55, 0, 0, -0.004);
+    B.plane('paper', 17.6, 2.15, 26.388, 4.4, 0.55, Math.PI, 0, 0.004);
     // balloons: three still up, sagging; two dead on the floor
     const balloons = [];
     for (const [bx, by, bz, mat, s] of [[22.8, 2.45, 29.4, 'mylar', 1], [16.4, 2.2, 33.6, 'balloon_red', 0.85], [25.9, 1.75, 32.9, 'balloon_red', 0.7]]) {
@@ -400,12 +400,12 @@ export const f4 = {
     B.sphere('balloon_red', 14.3, 0.06, 28.1, 0.11, 1.3, 0.45, 1); B.sphere('balloon_blue', 27.9, 0.05, 34.6, 0.1, 1.2, 0.4, 0.9);
     g.rasterBox(14.1, 27.95, 14.5, 28.25, 0.1, { occ: false }); g.rasterBox(27.7, 34.45, 28.1, 34.75, 0.1, { occ: false });
     // projector screen + projector, TV that wakes up when someone comes in
-    B.box('steel_dark', 13.15, 2.55, 31.0, 0.08, 0.08, 2.6); B.plane('card_white', 13.16, 1.75, 31.0, 2.4, 1.5, FW);
+    B.box('steel_dark', 13.64, 2.55, 31.0, 0.08, 0.08, 2.6); B.plane('card_white', 13.605, 1.75, 31.0, 2.4, 1.5, FW);
     B.box('plastic_gray', 20.6, 2.52, 31.0, 0.36, 0.12, 0.3); B.box('steel_dark', 20.6, 2.64, 31.0, 0.03, 0.16, 0.03);
-    B.box('plastic_dark', 28.86, 0.95, 31.0, 0.06, 1.0, 1.7);
-    const tv = screen(B, 1.6, 0.9, 28.825, 1.45, 31.0, FE, null, { res: 288 });
+    B.box('plastic_dark', 29.37, 0.95, 31.0, 0.06, 1.0, 1.7);
+    const tv = screen(B, 1.6, 0.9, 29.335, 1.45, 31.0, FE, null, { res: 288 });
     let tvOn = false;
-    const tvFx = floor.fixture({ x: 28.3, y: 1.45, z: 31.0, color: 0xa8c4ff, intensity: 2.2, dist: 6.5, on: () => tvOn, flicker: 'steady' });
+    const tvFx = floor.fixture({ x: 28.8, y: 1.45, z: 31.0, color: 0xa8c4ff, intensity: 2.2, dist: 6.5, on: () => tvOn, flicker: 'steady' });
     const drawTV = () => tv.draw((c, w, h) => {
       c.fillStyle = '#071019'; c.fillRect(0, 0, w, h);
       c.fillStyle = '#0f2a44'; c.fillRect(0, 0, w, 46);
