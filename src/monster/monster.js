@@ -858,7 +858,7 @@ export class Monster {
   move(dx, dz) {
     const f = this.floor;
     let x = this.pos.x + dx, z = this.pos.z + dz;
-    if (f) { const c = f.grid.collide(x, z, 0.26); x = c[0]; z = c[1]; }
+    if (f) { f.grid.agent = 'monster'; const c = f.grid.collide(x, z, 0.26); f.grid.agent = null; x = c[0]; z = c[1]; }
     this.pos.x = x; this.pos.z = z;
   }
   followPath(dt, speed, { stopAt = 0.5, quietDoors = true } = {}) {

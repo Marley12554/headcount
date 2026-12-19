@@ -107,8 +107,9 @@ export const lobby = {
       B.box('steel', x, 0, 8.5, 0.28, 1.0, 1.4); B.box('plastic_dark', x, 1.0, 8.5, 0.3, 0.02, 1.42);
       B.box('led_red', x, 1.02, 8.0, 0.04, 0.005, 0.02);
       g.rasterBox(x - 0.15, 7.8, x + 0.15, 9.2, 1.0, { occ: false });
-      if (x < 26.6) { B.push(x + 0.14, 0.95, 8.5, 0, 0, -1.45); B.box('steel', 0, 0, 0, 0.03, 0.6, 0.03); B.pop(); }
     }
+    // a tripod rotor on each cabinet, turning into the lane to its east
+    floor.turnstiles = buildTurnstiles(floor, g, cabs.slice(0, -1));
     const glassRun = (x0, z0, x1, z1) => {
       const w = Math.abs(x1 - x0), d = Math.abs(z1 - z0);
       B.box('glass_int', (x0 + x1) / 2, 0.02, (z0 + z1) / 2, Math.max(w, 0.02), 1.0, Math.max(d, 0.02));
@@ -121,7 +122,7 @@ export const lobby = {
     B.box('steel_dark', 18.3, 0, 7.2, 0.4, 1.1, 0.3);
     B.box('plastic_dark', 18.3, 1.1, 7.1, 0.5, 0.42, 0.06, 0, 0.25);
     const kiosk = screen(B, 0.44, 0.3, 18.3, 1.31, 7.05, Math.PI, null);
-    B.box('plastic_dark', 18.3, 1.55, 7.1, 0.06, 0.04, 0.04); B.box('led_cam', 18.32, 1.565, 7.075, 0.006, 0.006, 0.004);
+    B.box('plastic_dark', 18.3, 1.5, 7.1, 0.06, 0.04, 0.04); B.box('led_cam', 18.32, 1.515, 7.078, 0.006, 0.006, 0.004);
     g.rasterBox(18.05, 7.0, 18.55, 7.4, 1.5);
     floor.kiosk = kiosk;
     // seating clusters
@@ -143,19 +144,20 @@ export const lobby = {
     P.papers(B, 30, 6, { n: 10, seed: 9, spread: 6 });
     P.papers(B, 12, 6, { n: 6, seed: 10, spread: 4 });
     // directory board on the core
-    B.box('desk_dark', 20.2, 1.1, 13.36, 1.2, 1.2, 0.04);
+    B.box('desk_dark', 20.2, 1.1, 13.38, 1.2, 1.2, 0.04);
     note(floor, 'g_directory', 20.2, 1.7, 13.33, { flat: false, ry: Math.PI, w: 1.0, h: 1.0, kind: 'typed' });
     // all-staff memo pinned on the board next to it
-    B.box('cardboard', 26.4, 1.0, 13.37, 0.9, 0.8, 0.02);
+    B.box('cardboard', 26.4, 1.0, 13.39, 0.9, 0.8, 0.02);
     note(floor, 'g_memo', 26.3, 1.45, 13.34, { flat: false, ry: Math.PI + 0.03 });
     // index poster
-    P.poster(B, 'smile', 46.92, 1.7, 5.0, 0.7, 1.0, -Math.PI / 2);
-    P.poster(B, 'index', 1.08, 1.7, 9.0, 0.7, 1.0, Math.PI / 2);
+    P.poster(B, 'smile', 47.398, 1.7, 6.5, 0.7, 1.0, -Math.PI / 2);
+    P.poster(B, 'index', 0.602, 1.7, 6.5, 0.7, 1.0, Math.PI / 2);
     // front doors: chained (static glass doors in the curtain wall)
     for (const x of [22, 23, 24, 25]) {
       B.box('frame', x + 0.5, 0, 0.5, 1.0, 0.1, 0.14); B.box('frame', x + 0.03, 0, 0.5, 0.06, 2.4, 0.14);
       B.box('frame', x + 0.5, 2.35, 0.5, 1.0, 0.08, 0.14);
       B.box('steel', x + (x % 2 ? 0.12 : 0.88), 0.85, 0.62, 0.03, 0.6, 0.03);
+      for (const yy of [0.95, 1.35]) B.box('steel', x + (x % 2 ? 0.12 : 0.88), yy, 0.592, 0.02, 0.03, 0.05); // standoffs to the stile
     }
     B.box('frame', 26.03, 0, 0.5, 0.06, 2.4, 0.14);
     for (const xc of [23, 25]) {
@@ -178,24 +180,25 @@ export const lobby = {
     B.box('plastic_dark', 6.6, 0.94, 13.6, 0.08, 0.25, 0.05); // radio
     B.cyl('plastic_beige', 3.2, 0.99, 13.5, 0.04, 0.035, 0.1, 10);
     // lockdown panel + headcount display on the east wall
-    B.box('plastic_gray', 9.36, 1.1, 15.4, 0.08, 0.7, 1.0);
-    const panel = screen(B, 0.9, 0.55, 9.31, 1.48, 15.4, -Math.PI / 2, null);
+    B.box('plastic_gray', 10.36, 1.1, 15.4, 0.08, 0.7, 1.0);
+    const panel = screen(B, 0.9, 0.55, 10.318, 1.48, 15.4, -Math.PI / 2, null);
     floor.lockPanel = panel;
     floor.interact({
-      pos: new THREE.Vector3(9.3, 1.45, 15.4), radius: 0.4, reach: 1.8,
+      pos: new THREE.Vector3(10.3, 1.45, 15.4), radius: 0.4, reach: 1.8,
       use() {
-        G.audio.play(G.flag('power') ? 'beep' : 'clack', { pos: { x: 9.3, y: 1.4, z: 15.4 }, vol: 0.5 });
+        G.audio.play(G.flag('power') ? 'beep' : 'clack', { pos: { x: 10.3, y: 1.4, z: 15.4 }, vol: 0.5 });
         if (G.flag('power')) floor.drawLock(true);
       },
     });
-    const head = screen(B, 0.5, 0.2, 9.31, 2.15, 15.4, -Math.PI / 2, null);
+    B.box('plastic_dark', 10.375, 2.04, 15.4, 0.05, 0.22, 0.54);
+    const head = screen(B, 0.5, 0.2, 10.348, 2.15, 15.4, -Math.PI / 2, null);
     floor.headcount = head;
     // key cabinet with its door hanging open
-    B.box('door_steel', 9.34, 1.2, 17.6, 0.1, 0.7, 0.55);
-    B.push(9.27, 1.2, 17.33, -1.9); B.box('door_steel', 0.27, 0, 0, 0.55, 0.7, 0.02); B.pop();
-    for (let i = 0; i < 12; i++) { const hz = 17.4 + (i % 4) * 0.12, hy = 1.75 - Math.floor(i / 4) * 0.2; B.box('steel', 9.27, hy, hz, 0.04, 0.008, 0.008); if (i !== 6 && r() < 0.35) B.box('yellow_metal', 9.25, hy - 0.08, hz, 0.005, 0.06, 0.03); }
+    B.box('door_steel', 10.35, 1.2, 17.6, 0.1, 0.7, 0.55);
+    B.push(10.29, 1.2, 17.32, -1.9); B.box('door_steel', 0.27, 0, 0, 0.55, 0.7, 0.02); B.pop();
+    for (let i = 0; i < 12; i++) { const hz = 17.4 + (i % 4) * 0.12, hy = 1.75 - Math.floor(i / 4) * 0.2; B.box('steel', 10.28, hy, hz, 0.04, 0.008, 0.008); if (i !== 6 && r() < 0.35) B.box('yellow_metal', 10.27, hy - 0.074, hz, 0.005, 0.07, 0.03); }
     pickup(floor, {
-      id: 'genkey', name: 'Generator room key', desc: 'Brass. Red tag: GEN RM · B2', x: 9.22, y: 1.33, z: 17.64,
+      id: 'genkey', name: 'Generator room key', desc: 'Brass. Red tag: GEN RM · B2', x: 10.24, y: 1.33, z: 17.64,
       build(grp) {
         const k = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.06, 0.018), M('yellow_metal')); grp.add(k);
         const ring = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.003, 6, 14), M('steel')); ring.position.y = 0.04; ring.rotation.y = Math.PI / 2; grp.add(ring);
@@ -206,7 +209,7 @@ export const lobby = {
     P.filing(B, g, 1.45, 17.9, R90, { h: 1.3 });
     P.lockers(B, g, 3.5, 19.2, R180, { n: 4 });
     P.bin(B, g, 7.8, 14.0);
-    P.poster(B, 'safety', 1.08, 1.6, 15.4, 0.5, 0.7, Math.PI / 2);
+    P.poster(B, 'safety', 0.602, 1.6, 15.4, 0.5, 0.7, Math.PI / 2);
     // ---------------- mail room ----------------
     // two pigeonhole units flanking the back door, so the way from the door into the room stays clear
     for (const x of [2.5, 8.3]) {
@@ -227,7 +230,7 @@ export const lobby = {
     B.box('glass_int', 41, 1.09, 20.7, 1.6, 0.4, 0.5);
     note(floor, 'g_cafe', 39.4, 1.09, 20.7, { ry: 0.2 });
     const menu = canvasTex(512, 160, (c, w, h) => { c.fillStyle = '#151515'; c.fillRect(0, 0, w, h); c.fillStyle = '#ddd'; c.font = '22px Georgia'; ['DRIP 2.25', 'LATTE 4.10', 'SMILE SPECIAL 0.00 *'].forEach((t, i) => c.fillText(t, 30, 40 + i * 36)); c.font = '12px Arial'; c.fillText('* with Index over 90', 30, 148); });
-    B.plane(new THREE.MeshStandardMaterial({ map: menu, roughness: 0.5 }), 38, 2.4, 22.37, 3, 0.94, Math.PI);
+    B.plane(new THREE.MeshStandardMaterial({ map: menu, roughness: 0.5 }), 38, 2.4, 23.398, 3, 0.94, Math.PI);
     for (const [x, z] of [[33, 15], [37, 16], [41, 15], [44, 18], [34, 18.5]]) {
       B.cyl('steel_dark', x, 0.37, z, 0.04, 0.04, 0.74, 8); B.cyl('laminate', x, 0.74, z, 0.4, 0.4, 0.03, 18); B.cyl('steel_dark', x, 0.01, z, 0.25, 0.25, 0.02, 12);
       g.rasterBox(x - 0.4, z - 0.4, x + 0.4, z + 0.4, 0.76, { occ: false });
@@ -266,7 +269,7 @@ export const lobby = {
     B.box('yellow_metal', 42.5, 0, 33.2, 0.6, 0.15, 1.2); B.box('yellow_metal', 42.5, 0.15, 33.85, 0.5, 1.1, 0.1); g.rasterBox(42.1, 32.5, 42.9, 34, 1.2);
     // ---------------- lights ----------------
     for (const [x, z] of [[47 - 0.5, 9.4], [0.5, 12.9], [10, 30], [29.6, 31.5], [40.5, 24.4]]) exitFixture(floor, x, 2.4, z);
-    P.exitSign(B, 46.6, 2.4, 9.7, -Math.PI / 2);
+    P.exitSign(B, 47.375, 2.5, 8.5, Math.PI / 2); // over the side door, above the shutter box
     powerTroffers(floor, B, [[24, 10.5], [12, 6], [36, 6], [24, 2.4, 'dying'], [14, 25.5], [32, 25.5], [5, 16.5], [20, 31.5], [38, 31], [38, 17]], { dist: 8, intensity: 1.2 });
     floor.troffers(0, 0, 46, 34, { sx: 4, sz: 4, avoid: (x, z) => (x > 17 && x < 30 && z > 12 && z < 24) });
     // ---------------- shutters ----------------
@@ -357,7 +360,7 @@ function buildShutters(floor, B, g) {
     }
   }
   // side door
-  const door = add(1.1, 2.12, 47.2, 2.14, 8.5, Math.PI / 2, false);
+  const door = add(1.1, 2.2, 47.31, 2.22, 8.5, Math.PI / 2, false);
   door.door = true;
   floor.shutters = sections;
   floor.shutterDoor = door;
@@ -365,20 +368,20 @@ function buildShutters(floor, B, g) {
   g.dyn.push({
     collide(x, z, r) {
       if (door.k < 0.5) return null;
-      const res = pushBox(x, z, r, 47.1, 7.9, 47.3, 9.1);
+      const res = pushBox(x, z, r, 47.22, 7.9, 47.4, 9.1);
       if (res[0] === x && res[1] === z) return null;
       const dx = res[0] - x, dz = res[1] - z; return [dx, dz, Math.hypot(dx, dz)];
     },
     blocksSeg(ax, ay, az, bx, by, bz) {
-      if (door.k < 0.5 || (ax - 47.2) * (bx - 47.2) > 0) return false;
-      const t = (47.2 - ax) / (bx - ax); const zz = az + (bz - az) * t;
+      if (door.k < 0.5 || (ax - 47.31) * (bx - 47.31) > 0) return false;
+      const t = (47.31 - ax) / (bx - ax); const zz = az + (bz - az) * t;
       return zz > 7.9 && zz < 9.1;
     },
     raycast(ox, oy, oz, dx, dy, dz, maxT) {
       if (door.k < 0.5 || Math.abs(dx) < 1e-6) return null;
-      const t = (47.2 - ox) / dx; if (t < 0 || t > maxT) return null;
+      const t = (47.31 - ox) / dx; if (t < 0 || t > maxT) return null;
       const zz = oz + dz * t, yy = oy + dy * t;
-      if (zz < 7.9 || zz > 9.1 || yy > 2.12) return null;
+      if (zz < 7.9 || zz > 9.1 || yy > 2.22) return null;
       return { t, nx: -Math.sign(dx), ny: 0, nz: 0 };
     },
   });
@@ -406,4 +409,100 @@ function buildShutters(floor, B, g) {
     }
   };
   floor.sealInstant = () => { G.setFlag('sealed'); if (G.world.ext) G.world.ext.sideDoor.shut = true; for (const s of sections) { s.k = s.target = 1; s.mesh.scale.y = 1; s.m.map.repeat.y = s.h / 0.8; } };
+}
+
+// Tripod turnstiles. Each lane has a rotor on the cabinet to its west: three arms 120 degrees apart, the
+// one across the lane at rest. Pushing an arm turns the rotor (no faster than a slow walk), the turned arm
+// swings down out of the way and the next one comes round behind you; let go and it settles on the next
+// rest position. Arms are solid to the player and turn, without blocking, for the monster.
+function buildTurnstiles(floor, g, cabXs) {
+  const ARM = 0.6, HUB_Y = 1.06, Z = 8.5, STEP = Math.PI * 2 / 3, WMAX = 1.35;
+  // arm plane: across the lane, dipping slightly, and along the walk
+  const u = new THREE.Vector3(0.97, -0.24, 0).normalize(), up = new THREE.Vector3(0.24, 0.97, 0).normalize(), w = new THREE.Vector3(0, 0, 1);
+  const basis = new THREE.Matrix4().makeBasis(u, up, w);
+  const lanes = [];
+  const armGeo = new THREE.CylinderGeometry(0.02, 0.02, ARM, 10); armGeo.translate(0, ARM / 2, 0); armGeo.rotateZ(-Math.PI / 2); // along local +x from the hub
+  const hubGeo = new THREE.CylinderGeometry(0.055, 0.06, 0.09, 16);
+  for (const cx of cabXs) {
+    const hx = cx + 0.12;
+    const rotor = new THREE.Group();
+    rotor.position.set(hx, HUB_Y, Z);
+    rotor.quaternion.setFromRotationMatrix(basis);
+    const hub = new THREE.Mesh(hubGeo, M('steel')); hub.castShadow = true; rotor.add(hub);
+    const spin = new THREE.Group(); rotor.add(spin);
+    for (let k = 0; k < 3; k++) {
+      const a = new THREE.Mesh(armGeo, M('steel')); a.rotation.y = -k * STEP; a.castShadow = true; spin.add(a);
+    }
+    floor.group.add(rotor);
+    lanes.push({ x: cx + 0.6, z: Z, hx, x0: cx + 0.14, x1: cx + 1.2 - 0.14, angle: 0, rest: 0, spin, clicked: 0 });
+  }
+  // arm k's tip direction on the ground plane (x, z) at rotor angle a
+  const dirXZ = (a, k) => { const ph = a + k * STEP; return [Math.cos(ph) * u.x, Math.sin(ph)]; };
+  // distance from (x, z) to arm k's projected segment, clipped to the lane
+  const armDist = (L, k, x, z) => {
+    const [dx, dz] = dirXZ(L.angle, k);
+    const t = Math.max(0, Math.min(ARM, ((x - L.hx) * dx + (z - L.z) * dz) / (dx * dx + dz * dz)));
+    const px = L.hx + dx * t, pz = L.z + dz * t;
+    if (px < L.x0 - 0.02) return { d: 9 };
+    return { d: Math.hypot(x - px, z - pz), px, pz, t };
+  };
+  const R_ARM = 0.025;
+  g.dyn.push({
+    collide(x, z, r) {
+      if (g.agent === 'monster') return null;
+      let best = null, bd = 0;
+      for (const L of lanes) {
+        if (x < L.x0 - r || x > L.x1 + r || Math.abs(z - L.z) > ARM + r) continue;
+        for (let k = 0; k < 3; k++) {
+          const h = armDist(L, k, x, z);
+          const pen = r + R_ARM - h.d;
+          if (pen > bd && h.d > 1e-6) { bd = pen; best = [(x - h.px) / h.d * pen, (z - h.pz) / h.d * pen, pen]; }
+        }
+      }
+      return best;
+    },
+  });
+  floor.updaters.push((dt) => {
+    const agents = [];
+    const p = G.player;
+    if (p && p.zone && p.zone.floor === floor) agents.push({ x: p.pos.x, z: p.pos.z, vx: p.vel.x, vz: p.vel.y, r: p.r, solid: true });
+    const mo = G.monster;
+    if (mo && mo.active && mo.level === 0) agents.push({ x: mo.pos.x, z: mo.pos.z, vx: Math.sin(mo.yaw) * (mo.body.speed || 0), vz: Math.cos(mo.yaw) * (mo.body.speed || 0), r: 0.26, solid: false });
+    for (const L of lanes) {
+      let pushed = false, dir = 0;
+      for (const a of agents) {
+        if (a.x < L.x0 - 0.1 || a.x > L.x1 + 0.1 || Math.abs(a.z - L.z) > ARM + a.r + 0.05) continue;
+        for (let k = 0; k < 3; k++) {
+          const h = armDist(L, k, a.x, a.z);
+          if (h.d > a.r + R_ARM + 0.03) continue;
+          // turn the way the agent is pushing, no faster than WMAX, and only as fast as they move
+          const [dx, dz] = dirXZ(L.angle, k);
+          const tx = -dz, tz = dx; // tangent of increasing angle
+          const vt = a.vx * tx + a.vz * tz;
+          if (Math.abs(vt) < 0.05) continue;
+          const lever = Math.max(0.15, h.t);
+          const da = Math.sign(vt) * Math.min(WMAX * dt, Math.abs(vt) * dt / lever * 1.1);
+          L.angle += da; pushed = true; dir = Math.sign(da);
+          break;
+        }
+      }
+      // indexing: once an arm has been pushed a third of the way, the rotor carries on to the next stop
+      if (dir > 0 && L.angle - L.rest > STEP * 0.3) L.rest += STEP;
+      else if (dir < 0 && L.rest - L.angle > STEP * 0.3) L.rest -= STEP;
+      if (!pushed) {
+        // settle onto the rest position, unless that would push an arm into someone
+        const rest = L.rest, d = rest - L.angle;
+        if (Math.abs(d) > 1e-4) {
+          const old = L.angle;
+          L.angle += Math.sign(d) * Math.min(Math.abs(d), 3.0 * dt);
+          for (const a of agents) for (let k = 0; k < 3; k++) if (a.solid && armDist(L, k, a.x, a.z).d < a.r + R_ARM) L.angle = old;
+        } else L.angle = rest;
+      }
+      L.spin.rotation.y = -L.angle;
+      // a click each time an arm passes the detent
+      const idx = Math.floor((L.angle + STEP / 2) / STEP);
+      if (idx !== L.lastIdx) { if (L.lastIdx !== undefined && G.audio) G.audio.play('turnstile', { pos: { x: L.hx, y: 1, z: L.z }, vol: 0.6 }); L.lastIdx = idx; }
+    }
+  });
+  return lanes;
 }
