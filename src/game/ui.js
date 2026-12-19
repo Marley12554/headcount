@@ -4,6 +4,7 @@ import { refFaceURL } from '../monster/face.js';
 let refURL = null;
 
 const $ = (id) => document.getElementById(id);
+const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 export class UI {
   constructor() {
@@ -14,6 +15,22 @@ export class UI {
     this.vcx = 0.5; this.vcy = 0.5;
     this.invShow = false;
     this.black = $('black');
+    this.stam = $('stam'); this.stamW = -1; this.stamFullT = 9; this.stamShow = false; this.stamTired = false;
+  }
+  // stamina: a line under the reticle that closes in on the centre as it drains, pulses while it's
+  // too low to run on, and fades away once it's full again
+  updateStamina(dt) {
+    const p = G.player, el = this.stam;
+    if (!p || !el) return;
+    const s = clamp01(p.stamina);
+    this.stamFullT = s < 0.995 ? 0 : this.stamFullT + dt;
+    const show = G.state === 'play' && !this.reading && this.stamFullT < 0.45;
+    if (show !== this.stamShow) { this.stamShow = show; el.classList.toggle('show', show); }
+    const tired = show && !!p.exhausted;
+    if (tired !== this.stamTired) { this.stamTired = tired; el.classList.toggle('tired', tired); }
+    const max = input.touchMode ? 132 : 150, h = input.touchMode ? 6 : 5;
+    const w = Math.round((h + (max - h) * s) * 2) / 2;
+    if (w !== this.stamW) { this.stamW = w; el.style.width = w + 'px'; }
   }
   setReticle(on, prog) {
     this.ret.classList.toggle('on', !!on);
@@ -28,6 +45,7 @@ export class UI {
     this.capT = dur;
   }
   update(dt) {
+    this.updateStamina(dt);
     if (this.capT > 0) { this.capT -= dt; if (this.capT <= 0) this.cap.classList.remove('show'); }
     if (this.reading) {
       this.readT += dt;

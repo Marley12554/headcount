@@ -7,8 +7,8 @@ export const input = {
   sens: 1,
   invert: false,
   el: null,
-  // touch: analog stick in [-1,1] (y forward = -1), run when pushed past the rim, crouch latch
-  touchMode: false, joyX: 0, joyY: 0, joyRun: false, crouchLatch: false,
+  // touch: analog stick in [-1,1] (y forward = -1); run and crouch are toggles
+  touchMode: false, joyX: 0, joyY: 0, runLatch: false, crouchLatch: false,
   init(el) {
     this.el = el;
     this.initTouch();
@@ -66,8 +66,8 @@ export const input = {
     const placeBase = (x, y) => { base.style.left = x + 'px'; base.style.top = y + 'px'; };
     const setKnob = (dx, dy) => { knob.style.transform = `translate(${dx}px, ${dy}px)`; };
     const resetJoy = () => {
-      joy.id = null; this.joyX = this.joyY = 0; this.joyRun = false;
-      base.classList.remove('active', 'run'); base.style.left = base.style.top = ''; setKnob(0, 0);
+      joy.id = null; this.joyX = this.joyY = 0;
+      base.classList.remove('active'); base.style.left = base.style.top = ''; setKnob(0, 0);
     };
     const press = (b, down) => {
       const k = b.dataset.k;
@@ -78,7 +78,16 @@ export const input = {
       }
       if (!down) return;
       const act = b.dataset.act;
-      if (act === 'crouch') { this.crouchLatch = !this.crouchLatch; b.classList.toggle('on', this.crouchLatch); }
+      // run and crouch are toggles, and turning one on turns the other off
+      if (act === 'crouch' || act === 'run') {
+        const crouch = act === 'crouch';
+        if (crouch) this.crouchLatch = !this.crouchLatch; else this.runLatch = !this.runLatch;
+        if (crouch && this.crouchLatch) this.runLatch = false;
+        if (!crouch && this.runLatch) this.crouchLatch = false;
+        const rb = document.getElementById('tbRun'), cb = document.getElementById('tbCrouch');
+        if (rb) rb.classList.toggle('on', this.runLatch);
+        if (cb) cb.classList.toggle('on', this.crouchLatch);
+      }
       else if (act === 'inv') { this.keys.Tab = !this.keys.Tab; b.classList.toggle('on', this.keys.Tab); }
       else if (act === 'pause' && this.onPauseButton) this.onPauseButton();
     };
@@ -101,9 +110,6 @@ export const input = {
         if (t.identifier === joy.id) {
           let dx = t.clientX - joy.ox, dy = t.clientY - joy.oy;
           const d = Math.hypot(dx, dy);
-          // past the rim and mostly forward: run
-          this.joyRun = d > R * 1.45 && dy < -Math.abs(dx) * 0.8;
-          base.classList.toggle('run', this.joyRun);
           if (d > R) { dx *= R / d; dy *= R / d; }
           setKnob(dx, dy);
           // dead zone, then a straight ramp to full speed at the rim

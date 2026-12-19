@@ -10,6 +10,11 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; oversc
 #reticle.on .ring { stroke: rgba(235,228,212,.42); }
 #reticle.on .dot { fill: rgba(240,232,215,.75); }
 #reticle.hide { opacity: 0; }
+#stam { position: absolute; left: 50%; top: calc(50% + 36px); width: 150px; height: 5px; border-radius: 3px; transform: translateX(-50%); background: linear-gradient(90deg, rgba(236,226,204,.7), #efe6d2 50%, rgba(236,226,204,.7)); box-shadow: 0 0 7px rgba(236,226,204,.22); opacity: 0; transition: opacity .6s; }
+#stam.show { opacity: .6; transition: opacity .25s; }
+#stam.tired { animation: stamPulse .85s ease-in-out infinite; }
+@keyframes stamPulse { 0%, 100% { opacity: .14; } 50% { opacity: .6; } }
+body.touch #stam { top: calc(50% + 32px); height: 6px; }
 #caption { position: absolute; left: 0; right: 0; bottom: 11%; text-align: center; font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-size: 19px; color: rgba(225,218,200,.88); text-shadow: 0 0 6px #000, 0 0 2px #000; opacity: 0; transition: opacity .6s; padding: 0 20%; letter-spacing: .02em; }
 #caption.show { opacity: 1; transition: opacity .25s; }
 #vcursor { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; border: 1.5px solid rgba(240,232,215,.8); display: none; box-shadow: 0 0 4px #000; }
@@ -90,18 +95,22 @@ body.touch .ctl.tch { display: block; }
 #joy { position: absolute; left: max(110px, 14vw); top: auto; bottom: 0; width: 116px; height: 116px; margin: -58px 0 0 -58px; border-radius: 50%; border: 1px solid rgba(230,222,205,.12); transform: translateY(-120px); transition: opacity .3s, border-color .2s; opacity: .55; pointer-events: none; }
 #joy.active { transform: none; bottom: auto; opacity: 1; transition: none; border-color: rgba(230,222,205,.22); }
 #joy i { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(230,222,205,.1); border: 1px solid rgba(230,222,205,.22); }
-#joy.run i { background: rgba(230,222,205,.22); border-color: rgba(230,222,205,.45); }
 .tb { position: absolute; width: 66px; height: 66px; border-radius: 50%; border: 1px solid rgba(230,222,205,.16); background: rgba(10,10,10,.18); display: flex; align-items: center; justify-content: center; transition: background .15s, border-color .15s, opacity .2s; }
 .tb svg { width: 60%; height: 60%; fill: none; stroke: rgba(230,222,205,.45); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .tb.down { background: rgba(230,222,205,.14); border-color: rgba(230,222,205,.4); }
+.tb.on { background: rgba(230,222,205,.1); border-color: rgba(240,232,215,.42); }
 .tb.on svg { stroke: rgba(240,232,215,.85); }
 .tb.sm { width: 46px; height: 46px; }
-#tbUse { right: calc(26px + env(safe-area-inset-right)); bottom: 34px; width: 80px; height: 80px; }
+#tbUse { right: calc(26px + env(safe-area-inset-right)); bottom: calc(34px + env(safe-area-inset-bottom)); width: 80px; height: 80px; }
 #tbUse svg circle { stroke: rgba(230,222,205,.3); }
 #tbUse.live { border-color: rgba(240,232,215,.45); }
 #tbUse.live svg circle { stroke: rgba(240,232,215,.85); fill: rgba(240,232,215,.12); }
-#tbLight { right: calc(36px + env(safe-area-inset-right)); bottom: 136px; }
-#tbCrouch { right: calc(124px + env(safe-area-inset-right)); bottom: 30px; }
+#tbRun { right: calc(134px + env(safe-area-inset-right)); bottom: calc(34px + env(safe-area-inset-bottom)); width: 72px; height: 72px; }
+#tbRun svg { width: 66%; height: 66%; stroke-width: 2.3; }
+#tbRun svg .hd { fill: rgba(230,222,205,.45); stroke: none; }
+#tbRun.on svg .hd { fill: rgba(240,232,215,.85); }
+#tbCrouch { right: calc(108px + env(safe-area-inset-right)); bottom: calc(116px + env(safe-area-inset-bottom)); width: 64px; height: 64px; }
+#tbLight { right: calc(34px + env(safe-area-inset-right)); bottom: calc(146px + env(safe-area-inset-bottom)); width: 64px; height: 64px; }
 #tbInv { right: calc(84px + env(safe-area-inset-right)); top: 18px; }
 #tbPause { right: calc(22px + env(safe-area-inset-right)); top: 18px; }
 #rotate { position: fixed; inset: 0; z-index: 40; background: #000; display: none; align-items: center; justify-content: center; }

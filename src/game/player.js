@@ -65,15 +65,31 @@ export class Player {
     if (ml > 0) { mx /= ml; mz /= ml; }
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
     const wx = mx * cos + mz * sin, wz = -mx * sin + mz * cos;
-    const wantRun = (input.down('ShiftLeft') || input.down('ShiftRight') || input.joyRun) && mz < 0 && !this.crouching && !this.exhausted && !(zone && zone.noRun);
-    let target = this.crouching ? 1.05 : wantRun ? 4.1 : 1.95;
+    // shift is held; the touch button is a toggle. only roughly forwards
+    const runHeld = input.down('ShiftLeft') || input.down('ShiftRight') || input.runLatch;
+    const wantRun = runHeld && ml > 0 && mz < -0.3 && !this.crouching && !this.exhausted && !(zone && zone.noRun);
+    let target = (this.crouching ? 1.05 : wantRun ? 4.1 : 1.95) * Math.max(0.35, analog);
     if (zone && zone.speedMul) target *= zone.speedMul;
-    if (!wantRun) target *= Math.max(0.35, analog);
-    if (wantRun && ml > 0) { this.stamina -= dt / 7.5; if (this.stamina <= 0) { this.stamina = 0; this.exhausted = true; } this.restT = 0; }
-    else { this.restT = (this.restT || 0) + dt; if (this.restT > 0.8) this.stamina = Math.min(1, this.stamina + dt / 6); if (this.exhausted && this.stamina > 0.35) this.exhausted = false; }
-    const acc = ml > 0 ? 9 : 11;
-    this.vel.x = damp(this.vel.x, wx * target * (ml > 0 ? 1 : 0), acc, dt);
-    this.vel.y = damp(this.vel.y, wz * target * (ml > 0 ? 1 : 0), acc, dt);
+    // stamina drains only while actually sprinting and starts coming back the moment you stop. run it dry
+    // and it has to come back a quarter of the way before you can run again
+    this.sprinting = wantRun && target > 2.4;
+    if (this.sprinting) { this.stamina -= dt / 7.5; if (this.stamina <= 0) { this.stamina = 0; this.exhausted = true; } }
+    else { this.stamina = Math.min(1, this.stamina + dt / 6); if (this.exhausted && this.stamina >= 0.25) this.exhausted = false; }
+    // momentum. speed changes are limited along the direction of travel: walking pace comes and goes
+    // quickly, getting up to a sprint and back down from one takes a moment. turning stays responsive.
+    const tvx = ml > 0 ? wx * target : 0, tvz = ml > 0 ? wz * target : 0;
+    const cur = Math.hypot(this.vel.x, this.vel.y);
+    const e = 1 - Math.exp(-10 * dt);
+    let dvx = (tvx - this.vel.x) * e, dvz = (tvz - this.vel.y) * e;
+    let ux, uz;
+    if (cur > 0.05) { ux = this.vel.x / cur; uz = this.vel.y / cur; } else { const l = Math.hypot(tvx, tvz) || 1; ux = tvx / l; uz = tvz / l; }
+    const along = dvx * ux + dvz * uz;
+    const aLim = (along > 0 ? (cur > 2.0 ? 3.2 : 9) : (cur > 2.2 ? 5.5 : 12)) * dt;
+    const al = Math.max(-aLim, Math.min(aLim, along));
+    let px = dvx - along * ux, pz = dvz - along * uz;
+    const pl = Math.hypot(px, pz), pLim = 16 * dt;
+    if (pl > pLim) { px *= pLim / pl; pz *= pLim / pl; }
+    this.vel.x += al * ux + px; this.vel.y += al * uz + pz;
     let nx = this.pos.x + this.vel.x * dt, nz = this.pos.z + this.vel.y * dt;
     if (zone) {
       const c = zone.collide(nx, nz, this.r, this.pos.y);
@@ -87,7 +103,9 @@ export class Player {
       this.pos.y = zone.snap || Math.abs(gy - this.pos.y) > 1.5 ? gy : damp(this.pos.y, gy, 16, dt);
     }
     // steps & bob
-    const stride = this.crouching ? 0.55 : this.speed > 3 ? 0.95 : 0.72;
+    // stride lengthens with speed so the steps stay in time with how fast you're actually going
+    const runT = clamp((this.speed - 1.95) / (4.1 - 1.95), 0, 1);
+    const stride = lerp(lerp(0.72, 0.95, runT), 0.55, this.crouchT);
     if (this.speed > 0.15) {
       this.phase += (this.speed / stride) * Math.PI * dt;
       this.stillT = 0;
@@ -120,7 +138,7 @@ export class Player {
     const z = this.zone;
     const surf = z && z.surface ? z.surface(this.pos.x, this.pos.z, this.pos.y) : 'conc';
     const run = this.speed > 3;
-    const v = this.crouching ? 0.35 : run ? 1.25 : 0.8;
+    const v = this.crouching ? 0.35 : lerp(0.8, 1.25, clamp((this.speed - 1.95) / (4.1 - 1.95), 0, 1));
     if (G.audio) G.audio.play('step', { surface: surf, v, vol: 0.9, pos: { x: this.pos.x, y: this.pos.y + 0.05, z: this.pos.z }, rev: 0.6 });
     let r = this.crouching ? 1.5 : run ? 15 : 5;
     if (surf === 'water') r *= 2.2;
@@ -133,7 +151,7 @@ export class Player {
     const cam = this.cam;
     if (this.camAnim) { if (this.camAnim(dt)) return; this.camAnim = null; }
     const sp = Math.min(1, this.speed / 2);
-    const amp = (this.crouching ? 0.018 : this.speed > 3 ? 0.055 : 0.03) * sp;
+    const amp = lerp(lerp(0.03, 0.055, clamp((this.speed - 1.95) / (4.1 - 1.95), 0, 1)), 0.018, this.crouchT) * sp;
     const bobY = (Math.abs(Math.sin(this.phase)) - 0.6) * amp;
     const bobX = Math.sin(this.phase) * amp * 0.6;
     const strafe = this.vel.x * Math.cos(this.yaw) - this.vel.y * Math.sin(this.yaw);
