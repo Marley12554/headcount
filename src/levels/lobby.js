@@ -104,9 +104,12 @@ export const lobby = {
     // turnstile line z=8.5 with glass panels
     const cabs = [19.4, 20.6, 21.8, 23.0, 24.2, 25.4, 26.6];
     for (const x of cabs) {
-      B.box('steel', x, 0, 8.5, 0.28, 1.0, 1.4); B.box('plastic_dark', x, 1.0, 8.5, 0.3, 0.02, 1.42);
-      B.box('led_red', x, 1.02, 8.0, 0.04, 0.005, 0.02);
-      g.rasterBox(x - 0.15, 7.8, x + 0.15, 9.2, 1.0, { occ: false });
+      // free-standing stainless cabinets, 1 m high, 0.28 wide, 1.2 long, one each side of every lane
+      B.box('steel', x, 0, 8.5, 0.28, 1.0, 1.2); B.box('plastic_dark', x, 1.0, 8.5, 0.3, 0.02, 1.22);
+      B.box('led_red', x, 1.02, 8.05, 0.04, 0.005, 0.02);
+      // the rotor's mounting face, cut at 45 degrees across the lane-side top corner
+      if (x !== cabs[cabs.length - 1]) B.box('steel_dark', x + 0.128, 0.84, 8.5, 0.02, 0.2, 0.26, 0, 0, -Math.PI / 4);
+      g.rasterBox(x - 0.15, 7.9, x + 0.15, 9.1, 1.0, { occ: false });
     }
     // a tripod rotor on each cabinet, turning into the lane to its east
     floor.turnstiles = buildTurnstiles(floor, g, cabs.slice(0, -1));
@@ -419,38 +422,52 @@ function buildShutters(floor, B, g) {
 // let go. Past a third of a turn it indexes on to the next stop and the next arm comes round behind you.
 // Arms turn, without blocking, for the monster.
 function buildTurnstiles(floor, g, cabXs) {
-  const ARM = 0.6, HUB_Y = 1.06, Z = 8.5, STEP = Math.PI * 2 / 3, WMAX = 1.6;
+  // a real tripod turnstile: the rotor's axis leans 45 degrees out of the cabinet's top corner, down
+  // toward the lane, and the three arms sit on a cone round it at 45 degrees. So the arm at the top of
+  // the cone is level, across the lane at waist height, and the other two hang down along the cabinet.
+  // Push the level arm and it swings forward and down; the next one rises behind it and levels off.
+  const ARM = 0.6, HUB_Y = 0.93, Z = 8.5, STEP = Math.PI * 2 / 3, WMAX = 1.6;
   // how quickly a push spins the rotor up (1/s), and the bearing friction that slows it (rad/s^2)
   const COUPLE = 2.6, FRICTION = 2.4;
-  // arm plane: across the lane, dipping slightly, and along the walk
-  const u = new THREE.Vector3(0.97, -0.24, 0).normalize(), up = new THREE.Vector3(0.24, 0.97, 0).normalize(), w = new THREE.Vector3(0, 0, 1);
-  const basis = new THREE.Matrix4().makeBasis(u, up, w);
+  const S2 = Math.SQRT1_2;
+  const axis = new THREE.Vector3(S2, -S2, 0); // down and out over the lane
+  // arm direction at rotor angle ph (0: level, pointing across the lane): (x across, y up, z along the walk)
+  const armDir = (ph) => [0.5 + 0.5 * Math.cos(ph), -0.5 + 0.5 * Math.cos(ph), S2 * Math.sin(ph)];
   const lanes = [];
-  const armGeo = new THREE.CylinderGeometry(0.02, 0.02, ARM, 10); armGeo.translate(0, ARM / 2, 0); armGeo.rotateZ(-Math.PI / 2); // along local +x from the hub
-  const hubGeo = new THREE.CylinderGeometry(0.055, 0.06, 0.09, 16);
+  const armGeo = new THREE.CylinderGeometry(0.019, 0.019, ARM, 10); armGeo.translate(0, ARM / 2, 0); // along +y from the hub
+  const capGeo = new THREE.SphereGeometry(0.024, 10, 8); capGeo.translate(0, ARM, 0);
+  const hubGeo = new THREE.CylinderGeometry(0.075, 0.085, 0.07, 20); hubGeo.translate(0, 0.035, 0);
+  const up = new THREE.Vector3(0, 1, 0);
   for (const cx of cabXs) {
-    const hx = cx + 0.12;
+    // the hub sits on the cabinet's lane-side top corner, on a plate cut at 45 degrees
+    const hx = cx + 0.13;
     const rotor = new THREE.Group();
     rotor.position.set(hx, HUB_Y, Z);
-    rotor.quaternion.setFromRotationMatrix(basis);
-    const hub = new THREE.Mesh(hubGeo, M('steel')); hub.castShadow = true; rotor.add(hub);
+    const hub = new THREE.Mesh(hubGeo, M('steel')); hub.quaternion.setFromUnitVectors(up, axis); hub.castShadow = true; rotor.add(hub);
     const spin = new THREE.Group(); rotor.add(spin);
     for (let k = 0; k < 3; k++) {
-      const a = new THREE.Mesh(armGeo, M('steel')); a.rotation.y = -k * STEP; a.castShadow = true; spin.add(a);
+      const [dx, dy, dz] = armDir(k * STEP);
+      const a = new THREE.Mesh(armGeo, M('steel')); a.quaternion.setFromUnitVectors(up, new THREE.Vector3(dx, dy, dz)); a.castShadow = true; spin.add(a);
+      const c = new THREE.Mesh(capGeo, M('steel')); c.quaternion.copy(a.quaternion); spin.add(c);
     }
     floor.group.add(rotor);
     lanes.push({ x: cx + 0.6, z: Z, hx, x0: cx + 0.14, x1: cx + 1.2 - 0.14, angle: 0, rest: 0, w: 0, contact: false, spin, clicked: 0 });
   }
-  // arm k's tip direction on the ground plane (x, z) at rotor angle a
-  const dirXZ = (a, k) => { const ph = a + k * STEP; return [Math.cos(ph) * u.x, Math.sin(ph)]; };
-  // distance from (x, z) to arm k's projected segment, clipped to the lane
+  // arm k's direction projected on the ground (x, z) at rotor angle a; not unit length
+  const dirXZ = (a, k) => { const d = armDir(a + k * STEP); return [d[0], d[2]]; };
+  // distance from (x, z) to arm k's projected segment; s is how far along the arm (0 hub .. 1 tip)
   const armDist = (L, k, x, z) => {
     const [dx, dz] = dirXZ(L.angle, k);
-    const t = Math.max(0, Math.min(ARM, ((x - L.hx) * dx + (z - L.z) * dz) / (dx * dx + dz * dz)));
-    const px = L.hx + dx * t, pz = L.z + dz * t;
-    if (px < L.x0 - 0.02) return { d: 9 };
-    return { d: Math.hypot(x - px, z - pz), px, pz, t };
+    const ex = dx * ARM, ez = dz * ARM, ll = ex * ex + ez * ez;
+    const s = ll > 1e-6 ? Math.max(0, Math.min(1, ((x - L.hx) * ex + (z - L.z) * ez) / ll)) : 0;
+    const px = L.hx + ex * s, pz = L.z + ez * s;
+    return { d: Math.hypot(x - px, z - pz), px, pz, s };
   };
+  // an arm hanging down along the cabinet (past about 95 degrees from level) is tucked in against the
+  // cabinet's side, under hip height: you don't walk into it or push it
+  const hanging = (L, k) => armDir(L.angle + k * STEP)[1] < -0.55;
+  // how a point s along arm k moves on the ground per radian of turn
+  const armVel = (L, k, s) => { const ph = L.angle + k * STEP; return [-0.5 * Math.sin(ph) * ARM * s, S2 * Math.cos(ph) * ARM * s]; };
   const R_ARM = 0.025;
   g.dyn.push({
     collide(x, z, r) {
@@ -459,6 +476,7 @@ function buildTurnstiles(floor, g, cabXs) {
       for (const L of lanes) {
         if (x < L.x0 - r || x > L.x1 + r || Math.abs(z - L.z) > ARM + r) continue;
         for (let k = 0; k < 3; k++) {
+          if (hanging(L, k)) continue;
           const h = armDist(L, k, x, z);
           const pen = r + R_ARM - h.d;
           if (pen > bd && h.d > 1e-6) { bd = pen; best = [(x - h.px) / h.d * pen, (z - h.pz) / h.d * pen, pen]; }
@@ -479,16 +497,17 @@ function buildTurnstiles(floor, g, cabXs) {
       for (const a of agents) {
         if (a.x < L.x0 - 0.1 || a.x > L.x1 + 0.1 || Math.abs(a.z - L.z) > ARM + a.r + 0.05) continue;
         for (let k = 0; k < 3; k++) {
+          if (hanging(L, k)) continue;
           const h = armDist(L, k, a.x, a.z);
           if (h.d > a.r + R_ARM + 0.03) continue;
           if (a.solid) L.contact = true;
           // the push: what the agent's stride would turn the arm at, if it gave way completely
-          const [dx, dz] = dirXZ(L.angle, k);
-          const tx = -dz, tz = dx; // tangent of increasing angle
-          const vt = a.vx * tx + a.vz * tz;
-          if (Math.abs(vt) < 0.05) continue;
-          const lever = Math.max(0.15, h.t);
-          const want = Math.max(-WMAX, Math.min(WMAX, vt / lever));
+          // the turn that would carry the touched point of the arm along with them
+          const [gx, gz] = armVel(L, k, Math.max(0.25, h.s)), gg = gx * gx + gz * gz;
+          if (gg < 0.01) continue; // pushing an arm end-on (a hanging one, straight at it): it just holds
+          const vt = a.vx * gx + a.vz * gz;
+          if (Math.abs(vt) < 0.05 * Math.sqrt(gg)) continue;
+          const want = Math.max(-WMAX, Math.min(WMAX, vt / gg));
           // the rotor only gets there over a moment (its weight); until then the arm holds the agent back
           if (Math.sign(want) !== Math.sign(L.w) || Math.abs(want) > Math.abs(L.w)) L.w += (want - L.w) * Math.min(1, COUPLE * dt);
           pushed = true;
@@ -501,7 +520,7 @@ function buildTurnstiles(floor, g, cabXs) {
         const old = L.angle;
         L.angle += L.w * dt;
         // a coasting arm never swings into someone; it stops against them
-        if (!pushed) for (const a of agents) for (let k = 0; k < 3; k++) if (a.solid && armDist(L, k, a.x, a.z).d < a.r + R_ARM) { L.angle = old; L.w = 0; }
+        if (!pushed) for (const a of agents) for (let k = 0; k < 3; k++) if (a.solid && !hanging(L, k) && armDist(L, k, a.x, a.z).d < a.r + R_ARM) { L.angle = old; L.w = 0; }
       }
       // indexing: once an arm has been turned a third of the way, the rotor carries on to the next stop
       const dir = Math.sign(L.w);
@@ -514,10 +533,10 @@ function buildTurnstiles(floor, g, cabXs) {
         if (Math.abs(d) > 1e-4) {
           const old = L.angle;
           L.angle += Math.sign(d) * Math.min(Math.abs(d), 3.0 * dt);
-          for (const a of agents) for (let k = 0; k < 3; k++) if (a.solid && armDist(L, k, a.x, a.z).d < a.r + R_ARM) L.angle = old;
+          for (const a of agents) for (let k = 0; k < 3; k++) if (a.solid && !hanging(L, k) && armDist(L, k, a.x, a.z).d < a.r + R_ARM) L.angle = old;
         } else L.angle = rest;
       }
-      L.spin.rotation.y = -L.angle;
+      L.spin.quaternion.setFromAxisAngle(axis, L.angle);
       // a click each time an arm passes the detent
       const idx = Math.floor((L.angle + STEP / 2) / STEP);
       if (idx !== L.lastIdx) { if (L.lastIdx !== undefined && G.audio) G.audio.play('turnstile', { pos: { x: L.hx, y: 1, z: L.z }, vol: 0.6 }); L.lastIdx = idx; }
