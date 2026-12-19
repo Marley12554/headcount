@@ -1,0 +1,128 @@
+// Scripted playtest in a headless browser: real movement through the game's own physics (keys held, the
+// game's step function), not teleports, wherever the point is whether you can get somewhere.
+//   1. climb the stairwell from B2 to the roof door, flight by flight, checking every landing height
+//   2. walk out through the stair door onto every playable floor, opening it with E like a player
+//   3. push through a lobby turnstile both ways and watch the arm turn and the player slow
+//   4. screenshots of the places that were reported broken, into shots/
+// usage: npm run dev && CHROME_PATH=... node tools/playtest.mjs
+import { open } from './harness.mjs';
+import fs from 'fs';
+fs.mkdirSync('shots', { recursive: true });
+const { page, ev, close } = await open({ w: 960, h: 540 });
+await ev(() => {
+  const G = __G;
+  G.game.startHeadless(); G.director.cool = 1e9;
+  if (G.monster) { G.monster.active = false; G.monster.update = () => {}; }
+  const P = window.__P = {};
+  P.place = (x, y, z, yaw = 0, pitch = 0) => { G.game.tp(x, y, z, yaw, pitch); G.player.vel.set(0, 0); G.player.stamina = 1; G.player.exhausted = false; };
+  // walk toward (x, z) with W held, steering every step; ok when within tol
+  P.walkTo = (x, z, tol = 0.35, maxSec = 12) => {
+    const p = G.player, inp = G.input;
+    let t = 0, best = 1e9, stuckT = 0;
+    while (t < maxSec) {
+      const dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz);
+      if (d < tol) return { ok: true, t };
+      if (d < best - 0.02) { best = d; stuckT = 0; } else stuckT += 1 / 30;
+      if (stuckT > 2.5) return { ok: false, t, at: [p.pos.x.toFixed(2), p.pos.y.toFixed(2), p.pos.z.toFixed(2)], left: d.toFixed(2) };
+      p.yaw = Math.atan2(-dx, -dz);
+      inp.keys = { KeyW: true }; inp.pressed = {}; inp.mdx = 0; inp.mdy = 0;
+      G.game.sim(1 / 30);
+      t += 1 / 30;
+    }
+    inp.keys = {};
+    return { ok: false, t, timeout: true, at: [p.pos.x.toFixed(2), p.pos.y.toFixed(2), p.pos.z.toFixed(2)] };
+  };
+  P.idle = (sec) => { G.input.keys = {}; G.game.sim(sec); };
+  P.pressE = () => { const inp = G.input; inp.pressed = { KeyE: true }; inp.keys = { KeyE: true }; G.game.sim(1 / 30); inp.pressed = {}; inp.keys = {}; G.game.sim(1 / 30); };
+});
+const out = [];
+const log = (s) => { out.push(s); console.log(s); };
+
+// ---- 1. the stairwell, B2 to the top ----
+const climb = await ev(() => {
+  const G = __G, P = __P, S = { x0: 18.6, x1: 22.4, land: 18.4, mid: 15.3 }, res = [];
+  P.place(21.65, -8, 19.6, Math.PI);
+  for (let L = -2; L < 20; L++) {
+    const legs = [[21.65, 18.0], [21.65, 14.5], [19.35, 14.5], [19.35, 19.3]];
+    for (const [x, z] of legs) { const r = P.walkTo(x, z, 0.3, 10); if (!r.ok) { res.push(`L${L}: stuck on the way to ${x},${z} at ${r.at} (${r.left || 'timeout'} m left)`); return res; } }
+    const y = G.player.pos.y;
+    if (Math.abs(y - (L + 1) * 4) > 0.05) res.push(`L${L + 1}: landing at y ${y.toFixed(3)}, expected ${(L + 1) * 4}`);
+  }
+  res.push(`climbed B2 to the roof landing on foot, ${G.player.pos.y.toFixed(2)} m`);
+  return res;
+});
+climb.forEach(log);
+
+// ---- 2. out through every playable floor's stair door ----
+const exits = await ev(() => {
+  const G = __G, P = __P, res = [];
+  let ok = 0;
+  for (const [L, d] of G.world.stair.doors) {
+    const f = G.world.floors.get(L);
+    if (!f || d.barricade) continue;
+    const lock = d.lock; d.lock = null; d.setAngle(0);
+    P.place(19.6, L * 4, 20.6, -Math.PI / 2);
+    // aim at the leaf's middle and press E, like a player
+    G.game.aim(18.55, L * 4 + 1.1, (d.a0 + d.a1) / 2); P.pressE();
+    P.idle(1.0);
+    const r = P.walkTo(17.3, 20.6, 0.3, 6);
+    if (r.ok) ok++; else res.push(`L${L}: couldn't walk out of the stairwell (at ${r.at}, door open ${d.openAmt.toFixed(2)})`);
+    // and back in
+    const r2 = P.walkTo(19.6, 20.6, 0.3, 6);
+    if (!r2.ok) res.push(`L${L}: couldn't walk back into the stairwell (at ${r2.at})`);
+    d.lock = lock; d.setAngle(0);
+  }
+  res.push(`walked out of the stairwell onto ${ok} floors and back`);
+  return res;
+});
+exits.forEach(log);
+
+// ---- 3. a lobby turnstile ----
+const ts = await ev(() => {
+  const G = __G, P = __P, f = G.world.floors.get(0), L = f.turnstiles && f.turnstiles[2];
+  if (!L) return ['no turnstiles found'];
+  const res = [];
+  for (const [z0, z1] of [[7.4, 9.6], [9.6, 7.4]]) {
+    P.place(L.x, 0, z0, z1 > z0 ? Math.PI : 0);
+    const a0 = L.angle; let minV = 9, t = 0, maxV = 0;
+    const p = G.player, inp = G.input;
+    while (t < 5) {
+      const dz = z1 - p.pos.z; if (Math.abs(dz) < 0.2) break;
+      p.yaw = Math.atan2(-(L.x - p.pos.x), -dz);
+      const px = p.pos.x, pz = p.pos.z;
+      inp.keys = { KeyW: true }; G.game.sim(1 / 30); t += 1 / 30;
+      const v = Math.hypot(p.pos.x - px, p.pos.z - pz) * 30; // how fast you actually moved
+      if (Math.abs(p.pos.z - 8.5) < 0.25) minV = Math.min(minV, v); else maxV = Math.max(maxV, v);
+    }
+    inp.keys = {}; P.idle(1.5);
+    res.push(`turnstile, walking ${z1 > z0 ? 'north' : 'south'}: through in ${t.toFixed(1)} s, arm turned ${((L.angle - a0) * 180 / Math.PI).toFixed(0)} deg, speed ${maxV.toFixed(2)} m/s in the open, ${minV.toFixed(2)} m/s pushing the arm`);
+  }
+  return res;
+});
+ts.forEach(log);
+
+// ---- 4. screenshots ----
+await ev(() => { const G = __G; G.game.powerOn(); G.flashlight.on = true; G.game.paused = true; });
+const shots = [
+  ['lobby_security_door', 0, 9.6, 16.2, 10.4, 1.5, 16.2],
+  ['lobby_turnstiles', 0, 24, 6.2, 24, 1.0, 8.5],
+  ['lobby_stair_door', 0, 16.2, 20.6, 18.5, 1.2, 20.6],
+  ['stairwell_ground_flight', 0, 21.6, 19.8, 21.6, 1.6, 15.5],
+  ['stairwell_door_closer_B1', -1, 19.8, 20.6, 18.5, 2.15, 20.6],
+  ['door_handles_close', -1, 19.3, 20.2, 18.5, 1.0, 20.9],
+  ['B1_parking_core', -1, 26, 26, 25, 1.5, 22],
+  ['B1_service_rooms', -1, 24, 25.5, 24, 1.3, 20],
+  ['B2_corridor_doors', -2, 15, 12, 15, 1.4, 16],
+  ['floor4_office_door', 3, 12, 25, 12.5, 1.2, 27.5],
+  ['floor8_doorway', 7, 16, 18.5, 18.5, 1.2, 20.6],
+  ['floor15_datacenter_door', 14, 27.5, 10.5, 29.4, 1.6, 10.5],
+  ['floor19_exec_offices', 18, 14, 8.5, 14, 1.4, 5.6],
+];
+for (const [name, L, x, z, tx, ty, tz] of shots) {
+  await ev(([L, x, z, tx, ty, tz]) => { const G = __G; G.game.tp(x, L * 4, z); G.game.aim(tx, L * 4 + ty, tz); }, [L, x, z, tx, ty, tz]);
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `shots/${name}.png` });
+  log('shot shots/' + name + '.png');
+}
+fs.writeFileSync('shots/playtest.txt', out.join('\n') + '\n');
+await close();
