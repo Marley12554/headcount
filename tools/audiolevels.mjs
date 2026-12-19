@@ -6,7 +6,7 @@ const { ev, close } = await open({ w: 320, h: 180 });
 const r = await ev(async () => {
   const G = __G, Cls = G.audio.constructor, sr = 48000;
   const res = {};
-  const scen = { indoorL3: { rainIn: (0.16 + 3 * 0.006) * 0.25, rainHi: 0.006 }, indoorL18: { rainIn: (0.16 + 18 * 0.006) * 0.25, rainHi: 0.006 }, outside: { rainHi: 0.07, rainLo: 0.03 }, roof: { rainHi: 0.11, rainLo: 0.04 }, stairL3: { rainIn: 0.03 + 3 * 0.004 } };
+  const scen = { indoorL3: { rainIn: (0.16 + 3 * 0.006) * 0.08, rainHi: 0.006 }, indoorL18: { rainIn: (0.16 + 18 * 0.006) * 0.08, rainHi: 0.006 }, outside: { rainHi: 0.058, rainLo: 0.025 }, roof: { rainHi: 0.1, rainLo: 0.036 }, stairL3: { rainIn: (0.03 + 3 * 0.004) * 0.32 } };
   const db = (x) => (20 * Math.log10(x + 1e-12)).toFixed(1);
   for (const [name, lv] of Object.entries(scen)) {
     const off = new OfflineAudioContext(2, sr * 6, sr);

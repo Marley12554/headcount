@@ -16,56 +16,45 @@ function makeNoise(ctx, sec = 2, type = 'white') {
   }
   return b;
 }
-// rain, as rain actually sounds: not a steady hiss but thousands of separate small impacts of every size.
-// most are tiny ticks that blur together, some are drops landing in water (the little rising 'plip' of a
-// bubble), a few are big and near. the wash under them is grainy, its level fluttering drop to drop, so
-// it never reads as a flat noise. written around the loop point so it repeats without a seam.
-export function makeRain(ctx, sec = 8) {
+// rain heard outdoors in woods: mostly one soft, smooth wash (countless drops on leaves and soft ground,
+// too many and too far to hear apart), with now and then a single drop you can pick out, a drip off a
+// leaf. Every onset is soft; there are no hard ticks or loud close hits. Written around the loop point so
+// it repeats without a seam. kind 'glass': the patter on a window heard from inside, a dull, even tapping
+// with the edges taken off, for under the muffled indoor bed.
+export function makeRain(ctx, sec = 8, kind = 'woods') {
   const sr = ctx.sampleRate, len = Math.floor(sr * sec);
   const b = ctx.createBuffer(1, len, sr);
   const d = b.getChannelData(0);
   const TAU = Math.PI * 2;
-  // heavy-tailed sizes: lots of small drops, a few large
-  const size = () => { const u = Math.random(); return Math.pow(u, 3.2); };
-  // 1) the wash: band-limited noise whose level flutters fast and unevenly (that grain is what says 'rain')
-  {
-    let l1 = 0, l2 = 0, h1 = 0, hp = 0, flut = 0, fl2 = 0;
-    const al = 1 - Math.exp(-TAU * 5200 / sr), ah = Math.exp(-TAU * 500 / sr), af = 1 - Math.exp(-TAU * 70 / sr);
+  // a soft-edged event: raised-cosine attack, exponential decay
+  const env = (j, atk, tau) => (j < atk ? 0.5 - 0.5 * Math.cos(Math.PI * j / atk) : Math.exp(-(j - atk) / tau));
+  if (kind === 'woods') {
+    // 1) the wash: noise shaped like distant rain on foliage (a broad, gentle hiss, top rolled off),
+    //    its level drifting very slowly, a few percent, never fluttering
+    let l1 = 0, l2 = 0, h1 = 0, hp = 0;
+    const al = 1 - Math.exp(-TAU * 6500 / sr), al2 = 1 - Math.exp(-TAU * 9000 / sr), ah = Math.exp(-TAU * 350 / sr);
     for (let pass = 0; pass < 2; pass++) for (let i = 0; i < len; i++) {
       const w = Math.random() * 2 - 1;
-      l1 += al * (w - l1); l2 += al * (l1 - l2);
+      l1 += al * (w - l1); l2 += al2 * (l1 - l2);
       hp = ah * (hp + l2 - h1); h1 = l2;
-      const r = Math.random(); flut += af * ((r * r * r * 4) - flut); fl2 += af * (flut - fl2);
-      if (pass) d[i] += hp * (0.3 + fl2 * 0.9) * 0.4;
+      const drift = 1 + 0.05 * Math.sin(TAU * 2 * i / len) + 0.03 * Math.sin(TAU * 5 * i / len + 1.3);
+      if (pass) d[i] += hp * drift;
     }
-  }
-  // 2) ticks: drops hitting hard surfaces. short, bright, every size
-  const tick = (p, amp, fc, tauS) => {
-    const a = 1 - Math.exp(-TAU * fc / sr), tau = sr * tauS, m = Math.floor(tau * 6);
-    let s1 = 0, s2 = 0, x1 = 0;
-    for (let j = 0; j < m; j++) {
-      const w = Math.random() * 2 - 1; s1 += a * (w - s1); s2 += a * (s1 - s2);
-      const hpx = s2 - x1; x1 = s2;
-      d[(p + j) % len] += hpx * amp * Math.exp(-j / tau) * Math.min(1, j / 6);
-    }
-  };
-  for (let k = 0, nt = Math.floor(sec * 2600); k < nt; k++) tick((Math.random() * len) | 0, 0.25 + size() * 5, 2500 + Math.random() * 5000, 0.0003 + Math.random() * 0.0011);
-  // 3) bubbles: drops landing in puddles and running water, a short rising whistle
-  const bubble = (p, amp, f0, tauS) => {
-    const tau = sr * tauS, m = Math.floor(tau * 6), rise = 1 + Math.random() * 0.25;
-    let ph = Math.random() * TAU;
-    for (let j = 0; j < m; j++) {
-      const u = j / m, f = f0 * (1 + (rise - 1) * u);
-      ph += TAU * f / sr;
-      d[(p + j) % len] += Math.sin(ph) * amp * Math.exp(-j / tau) * Math.min(1, j / 20);
-    }
-  };
-  for (let k = 0, nb = Math.floor(sec * 140); k < nb; k++) bubble((Math.random() * len) | 0, 0.012 + size() * 0.12, 1100 + Math.random() * 2900, 0.0025 + Math.random() * 0.005);
-  // 4) a few big, near drops: a dull tap with a lower bubble
-  for (let k = 0, nn = Math.floor(sec * 7); k < nn; k++) {
-    const p = (Math.random() * len) | 0;
-    tick(p, 2.2 + Math.random() * 2.5, 1500 + Math.random() * 1500, 0.0012 + Math.random() * 0.0012);
-    if (Math.random() < 0.6) bubble(p + ((Math.random() * 0.004 * sr) | 0), 0.05 + Math.random() * 0.08, 650 + Math.random() * 700, 0.005 + Math.random() * 0.006);
+    // 2) a few drops you can pick out: drips off leaves, a soft, low 'plip' each, quiet
+    const drip = (p, amp, f0, tauS) => {
+      const tau = sr * tauS, atk = Math.floor(sr * 0.0025), m = Math.floor(atk + tau * 6), rise = 1 + Math.random() * 0.15;
+      let ph = Math.random() * TAU;
+      for (let j = 0; j < m; j++) { const f = f0 * (1 + (rise - 1) * j / m); ph += TAU * f / sr; d[(p + j) % len] += Math.sin(ph) * amp * env(j, atk, tau); }
+    };
+    for (let k = 0, n = Math.floor(sec * 4); k < n; k++) drip((Math.random() * len) | 0, 0.2 + Math.random() * 0.25, 700 + Math.random() * 1100, 0.006 + Math.random() * 0.008);
+  } else {
+    // the window: soft taps, all much the same size, through a dull resonance
+    const tap = (p, amp, fc, tauS) => {
+      const a = 1 - Math.exp(-TAU * fc / sr), tau = sr * tauS, atk = Math.floor(sr * 0.0012), m = Math.floor(atk + tau * 6);
+      let s1 = 0, s2 = 0;
+      for (let j = 0; j < m; j++) { const w = Math.random() * 2 - 1; s1 += a * (w - s1); s2 += a * (s1 - s2); d[(p + j) % len] += s2 * amp * env(j, atk, tau); }
+    };
+    for (let k = 0, n = Math.floor(sec * 900); k < n; k++) tap((Math.random() * len) | 0, 0.6 + Math.random() * 0.5, 900 + Math.random() * 900, 0.0015 + Math.random() * 0.0015);
   }
   // out with DC and rumble
   let hp = 0, prev = 0; const ah = Math.exp(-TAU * 150 / sr);
@@ -102,7 +91,8 @@ export class Audio {
     this.white = makeNoise(ctx, 2, 'white');
     this.pink = makeNoise(ctx, 3, 'pink');
     this.brown = makeNoise(ctx, 3, 'brown');
-    this.rain = makeRain(ctx, 8);
+    this.rain = makeRain(ctx, 8, 'woods');
+    this.rainGlass = makeRain(ctx, 6, 'glass');
     this.master = ctx.createGain(); this.master.gain.value = this.vol;
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = 0.005; comp.release.value = 0.2;
@@ -259,7 +249,7 @@ export class Audio {
     // outside: the rain itself; its body: the same rain, lower; inside: the rain on the glass, heard through it
     this.loops.rainHi = mk(this.rain, [this.filt('highpass', 160, 0.5), this.filt('lowpass', 7000, 0.5)], 0);
     this.loops.rainLo = mk(this.rain, [this.filt('highpass', 220, 0.7), this.filt('lowpass', 1400, 0.7)], 0);
-    this.loops.rainIn = mk(this.rain, [this.filt('highpass', 180, 0.7), this.filt('lowpass', 1900, 0.6), this.filt('peaking', 900, 1)], 0);
+    this.loops.rainIn = mk(this.rainGlass, [this.filt('highpass', 180, 0.7), this.filt('lowpass', 1500, 0.6), this.filt('peaking', 700, 1)], 0);
     this.loops.rainIn.f[2].gain.value = 3;
     // wind
     const wf = this.filt('bandpass', 350, 0.8);
