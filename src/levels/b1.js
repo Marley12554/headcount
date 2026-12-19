@@ -5,7 +5,7 @@ import { R0, R90, R180, R270 } from '../world/props.js';
 import { M, defineMat } from '../render/materials.js';
 import { G } from '../game/state.js';
 import { note, sign, pipeLabel, tween, wait } from '../game/things.js';
-import { coreDressing, emergency, powerTroffers, exitFixture, screen, climb, pipeRun } from './common.js';
+import { coreDressing, serviceRooms, emergency, powerTroffers, exitFixture, screen, climb, pipeRun } from './common.js';
 import { mulberry32 } from '../util.js';
 import { pushBox } from '../world/stair.js';
 
@@ -22,7 +22,7 @@ export const b1 = {
   ceils: ['ce_conc', 'ce_tile_dirty'],
   regions: [
     [18, 10, 29, 12, { wall: 3, floor: 1, ceil: 1 }],
-    [23, 18, 28, 22, { wall: 2, floor: 1 }],
+    [23, 18, 28, 22, { wall: 1, floor: 0 }],
     [41, 13, 46, 17, { wall: 1, floor: 2 }],
     [44, 24, 46, 26, { wall: 1, floor: 2, ceil: 1 }],
   ],
@@ -49,8 +49,9 @@ export const b1 = {
   build(floor, B, g) {
     const H = g.ceil;
     const r = mulberry32(31);
-    coreDressing(floor, B, g, { seed: 5 });
-    sign(B, 'P1 · PARKING', 17.62, 2.2, 17.0, Math.PI / 2, 0.7, 0.12, { bg: '#2a2c2e' });
+    coreDressing(floor, B, g, { seed: 5, restrooms: false });
+    serviceRooms(floor, B, g, { seed: 5 });
+    sign(B, 'P1 · PARKING', 18.398, 2.2, 17.0, -Math.PI / 2, 0.7, 0.12, { bg: '#2a2c2e' });
     // ---------------- structure ----------------
     const pillars = [];
     for (const x of [6, 12, 36, 42]) for (const z of [6, 12, 18, 24, 30]) {
@@ -118,16 +119,16 @@ export const b1 = {
     });
     // ---------------- vestibule ----------------
     B.box('plastic_gray', 19.0, 0, 11.6, 0.5, 0.6, 0.5); P.plant(B, g, 28.6, 10.0, { seed: 9 });
-    P.poster(B, 'smile', 17.66, 1.6, 11.0, 0.5, 0.7, Math.PI / 2);
+    P.poster(B, 'smile', 17.503, 1.6, 11.0, 0.5, 0.7, Math.PI / 2); // taped to the vestibule glass
     P.papers(B, 23, 11, { n: 3, seed: 61, spread: 1 });
     // ---------------- fuel fill room ----------------
     B.cyl('pipe_yellow', 43.4, H / 2, 16.8, 0.06, 0.06, H, 10);
     B.cyl('pipe_yellow', 43.4, 0.9, 16.8, 0.1, 0.1, 0.18, 12);
     B.cyl('steel', 43.4, 1.0, 16.8, 0.11, 0.11, 0.04, 12);
-    B.box('door_fire', 43.4, 1.25, 17.38, 0.5, 0.3, 0.02);
-    sign(B, 'DIESEL FILL', 43.4, 1.36, 17.36, Math.PI, 0.45, 0.1, { bg: '#c9a227', fg: '#111' });
+    B.box('door_fire', 43.4, 1.25, 18.39, 0.5, 0.3, 0.02);
+    sign(B, 'DIESEL FILL', 43.4, 1.36, 18.378, Math.PI, 0.45, 0.1, { bg: '#c9a227', fg: '#111' });
     g.rasterBox(43.2, 16.6, 43.6, 17.0, 1.1);
-    note(floor, 'b1_fill', 41.03, 1.5, 15.9, { flat: false, ry: Math.PI / 2, kind: 'card' });
+    note(floor, 'b1_fill', 40.52, 1.5, 16.75, { flat: false, ry: Math.PI / 2, kind: 'card' });
     P.bucket(B, g, 41.7, 13.5); B.box('cardboard', 42.4, 0, 13.3, 0.5, 0.4, 0.4, 0.3); P.footAny(g, 42.4, 13.3, 0.5, 0.4, 0.3, 0.4, { occ: false });
     // hatch opening: liners, ladder top, lid hinged on the west edge
     for (const [x0, z0, x1, z1] of [[46, 15, 46.03, 16], [46.97, 15, 47, 16], [46, 15, 47, 15.03], [46, 15.97, 47, 16]]) B.box('steel_dark', (x0 + x1) / 2, -0.6, (z0 + z1) / 2, x1 - x0, 0.6, z1 - z0);
@@ -182,7 +183,7 @@ export const b1 = {
     const boothScr = screen(B, 0.36, 0.25, 45.9, 1.04, 24.035, 0, null, { res: 128 });
     floor.boothScr = boothScr;
     P.chair(B, g, 45.4, 25.0, 0.3);
-    B.box('plastic_dark', 44.6, 0.89, 23.9, 0.06, 0.2, 0.05);
+    B.box('plastic_dark', 44.85, 0.89, 23.9, 0.06, 0.2, 0.05);
     P.papers(B, 45.3, 24.0, { n: 3, seed: 62, spread: 0.4, y: 0.892 });
     // gate arm, down
     B.box('yellow_metal', 44.6, 0, 28.6, 0.35, 1.0, 0.35); B.box('steel', 44.6, 0.95, 31.0, 0.08, 0.08, 4.6);
@@ -192,8 +193,8 @@ export const b1 = {
     B.box('painted_metal', 47.3, 0, 31.5, 0.1, 2.9, 5.0);
     for (let k = 0; k < 30; k++) B.box('steel_dark', 47.24, 0.05 + k * 0.095, 31.5, 0.02, 0.02, 4.9);
     B.box('steel_dark', 47.0, 2.7, 31.5, 0.5, 0.3, 5.4);
-    B.box('painted_metal', 47.32, 1.1, 34.4, 0.12, 0.35, 0.2);
-    const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.02, 12), M('led_green').clone()); btn.rotation.z = Math.PI / 2; btn.position.set(47.25, 1.35, 34.4); floor.group.add(btn);
+    B.box('painted_metal', 47.34, 1.1, 34.4, 0.12, 0.35, 0.2);
+    const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.02, 12), M('led_green').clone()); btn.rotation.z = Math.PI / 2; btn.position.set(47.27, 1.35, 34.4); floor.group.add(btn);
     floor.interact({
       pos: new THREE.Vector3(47.25, floor.y + 1.3, 34.4), radius: 0.12, reach: 1.6,
       use() {
@@ -203,12 +204,15 @@ export const b1 = {
         if (floor.boothScr) floor.boothScr.draw((c, w, h) => { c.fillStyle = '#100404'; c.fillRect(0, 0, w, h); c.fillStyle = '#ff5040'; c.font = 'bold 18px Courier New'; c.fillText('GATE 1', 10, 28); c.fillText('LOCKDOWN', 10, 54); c.font = '13px Courier New'; c.fillText('AUTH: EXEC 19', 10, 80); });
       },
     });
-    sign(B, 'GARAGE CLOSED AFTER 22:00', 46.5, 2.2, 28.9, 0, 1.2, 0.14, { bg: '#2a2c2e' });
+    // hung from the slab on two rods
+    B.box('painted_metal', 46.5, 2.12, 28.9, 1.24, 0.18, 0.02);
+    for (const x of [46.0, 47.0]) B.cyl('steel_dark', x, (2.3 + H) / 2, 28.9, 0.008, 0.008, H - 2.3, 6);
+    sign(B, 'GARAGE CLOSED AFTER 22:00', 46.5, 2.21, 28.912, 0, 1.2, 0.14, { bg: '#2a2c2e' });
     // ---------------- lights ----------------
     for (const [x, z] of [[17.0, 20.5], [23.5, 9.1], [42.9, 15.5], [46.5, 28.8]]) exitFixture(floor, x, 2.2, z);
     powerTroffers(floor, B, [[9, 9], [21, 7.5], [33, 9], [9, 21], [9, 27], [21, 27], [33, 27, 'dying'], [39, 21], [24, 11.5], [44, 15.5]], { dist: 9, intensity: 1.3 });
     emergency(floor, B, 0.55, 2.4, 18, Math.PI / 2, { dist: 8, flicker: 'dying' });
-    emergency(floor, B, 30.2, 2.4, 28.0, 0, { dist: 8 });
+    emergency(floor, B, 30.0, 2.4, 29.3, 0, { dist: 8 });
     for (let z = 3; z < 35; z += 6) for (let x = 3; x < 46; x += 6) { if (x > 16 && x < 31 && z > 8 && z < 24) continue; if (x > 39 && z > 11 && z < 28) continue; P.troffer(B, x, H, z, { rot: Math.PI / 2 }); }
   },
   onPower(floor) {

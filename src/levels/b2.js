@@ -7,7 +7,7 @@ import { M, defineMat } from '../render/materials.js';
 import { canvasTex, label } from '../render/textures.js';
 import { G } from '../game/state.js';
 import { note, pickup, sign, pipeLabel, tween, wait } from '../game/things.js';
-import { coreDressing, emergency, powerTroffers, exitFixture, screen, climb, pipeRun } from './common.js';
+import { coreDressing, serviceRooms, emergency, powerTroffers, exitFixture, screen, climb, pipeRun } from './common.js';
 import { mulberry32, clamp, damp } from '../util.js';
 
 defineMat('pipe_red', () => new THREE.MeshStandardMaterial({ color: 0x8a1f17, roughness: 0.55, metalness: 0.3 }));
@@ -38,7 +38,7 @@ export const b2 = {
   ceils: ['ce_conc', 'ce_tile_dirty'],
   regions: [
     [13, 1, 28, 7, { wall: 1, floor: 3, ceil: 1 }],
-    [23, 18, 28, 22, { wall: 2, floor: 2 }],
+    [23, 18, 28, 22, { wall: 1, floor: 0 }],
     [11, 13, 17, 27, { wall: 3 }],
     [13, 9, 28, 12, { wall: 3 }],
     [29, 28, 47, 35, { floor: 1 }],
@@ -69,15 +69,16 @@ export const b2 = {
   build(floor, B, g) {
     const H = g.ceil;
     const r = mulberry32(22);
-    coreDressing(floor, B, g, { seed: 3 });
-    sign(B, 'B2 · MECHANICAL', 17.62, 2.3, 17.0, Math.PI / 2, 0.8, 0.12, { bg: '#2a2c2e' });
+    coreDressing(floor, B, g, { seed: 3, restrooms: false });
+    serviceRooms(floor, B, g, { seed: 3 });
+    sign(B, 'B2 · MECHANICAL', 18.398, 2.3, 17.0, -Math.PI / 2, 0.8, 0.12, { bg: '#2a2c2e' });
 
     // ---------------- corridors: pipes overhead ----------------
     pipeRun(B, 'pipe_green', [[13, H - 0.25, 10.0], [28.6, H - 0.25, 10.0]], 0.07);
     pipeRun(B, 'steel_dark', [[13, H - 0.45, 11.6], [17.4, H - 0.45, 11.6], [17.4, H - 0.45, 26.6], [39.5, H - 0.45, 26.6]], 0.05);
     pipeRun(B, 'pipe_red', [[12.6, H - 0.2, 26.0], [46.4, H - 0.2, 26.0]], 0.08);
-    pipeLabel(B, 'SPRINKLER', 24, H - 0.29, 25.9, 0, { color: '#8a1f17', fg: '#eee' });
-    pipeLabel(B, 'CHW RETURN', 15, H - 0.33, 9.92, 0, { color: '#2f4a33', fg: '#eee' });
+    pipeLabel(B, 'SPRINKLER', 24, H - 0.2, 26.0, Math.PI, { r: 0.08, color: '#8a1f17', fg: '#eee' });
+    pipeLabel(B, 'CHW RETURN', 15, H - 0.25, 10.0, Math.PI, { r: 0.07, color: '#2f4a33', fg: '#eee' });
     for (let x = 14; x < 29; x += 3) B.box('steel_dark', x, H - 0.35, 10.0, 0.05, 0.35, 0.05);
     for (let z = 14; z < 27; z += 3) B.box('steel_dark', 17.4, H - 0.45, z, 0.05, 0.45, 0.05);
     P.papers(B, 15, 18, { n: 3, seed: 51, spread: 2 });
@@ -85,7 +86,7 @@ export const b2 = {
     g.rasterBox(13.2, 21.65, 14.0, 22.35, 0.8, { occ: false });
     P.bucket(B, g, 16.6, 13.6);
     B.box('yellow_metal', 16.8, 0, 24.6, 0.5, 0.9, 0.4); g.rasterBox(16.5, 24.35, 17.1, 24.85, 0.9, { occ: false }); // mop cart
-    P.extinguisher(B, 12.65, 1.0, 16);
+    P.extinguisher(B, 12.7, 0.9, 16, [-1, 0]);
 
     // ---------------- electrical ----------------
     for (let i = 0; i < 4; i++) {
@@ -97,7 +98,7 @@ export const b2 = {
     }
     g.rasterBox(1.4, 0.8, 9.4, 1.8, 2.2);
     sign(B, 'MAIN SWITCHGEAR · 480V', 5.4, 2.4, 0.83, Math.PI, 1.2, 0.14, { bg: '#c9a227', fg: '#111' });
-    for (const z of [4.5, 7.0]) { B.box('painted_metal', 1.3, 0.8, z, 0.6, 1.5, 1.6); g.rasterBox(0.9, z - 0.8, 1.65, z + 0.8, 2.3); }
+    for (const z of [4.5, 7.0]) { B.box('painted_metal', 0.9, 0.8, z, 0.6, 1.5, 1.6); g.rasterBox(0.6, z - 0.8, 1.2, z + 0.8, 2.3); }
     // someone was sleeping down here
     B.box('couch', 8.2, 0, 8.4, 0.8, 0.08, 2.0, 0.15); P.footAny(g, 8.2, 8.4, 0.8, 2.0, 0.15, 0.13, { occ: false });
     B.box('fabric_blue', 8.15, 0.08, 8.6, 0.75, 0.05, 1.4, 0.15);
@@ -112,8 +113,8 @@ export const b2 = {
     // ---------------- maintenance office ----------------
     B.box('desk', 16, 0, 1.0, 5.6, 0.92, 0.75); B.box('laminate', 16, 0.92, 1.0, 5.7, 0.05, 0.8);
     g.rasterBox(13.1, 0.6, 18.9, 1.4, 0.97);
-    B.box('door_steel', 16, 1.2, 0.68, 5.4, 1.1, 0.03); // pegboard
-    for (let k = 0; k < 18; k++) B.box(r() < 0.5 ? 'steel' : 'car_paint2', 13.6 + r() * 4.8, 1.3 + r() * 0.85, 0.72, 0.03 + r() * 0.05, 0.12 + r() * 0.2, 0.02, 0, 0, r() - 0.5);
+    B.box('door_steel', 16, 1.2, 0.615, 5.4, 1.1, 0.03); // pegboard
+    for (let k = 0; k < 18; k++) B.box(r() < 0.5 ? 'steel' : 'car_paint2', 13.6 + r() * 4.8, 1.3 + r() * 0.85, 0.64, 0.03 + r() * 0.05, 0.12 + r() * 0.2, 0.02, 0, 0, r() - 0.5);
     P.toolChest(B, g, 19.8, 1.1, R180);
     P.desk(B, g, 23.5, 3.2, R0, { seed: 54, w: 1.6 });
     P.chair(B, g, 23.4, 2.4, Math.PI + 0.5);
@@ -123,17 +124,17 @@ export const b2 = {
     P.filing(B, g, 27.6, 1.7, R180, { h: 1.3 });
     P.lockers(B, g, 13.4, 6.0, R90, { n: 4 });
     // key board: one empty hook labelled FUEL STOR
-    B.box('desk_dark', 28.6, 1.3, 4.5, 0.04, 0.6, 1.0);
+    B.box('desk_dark', 29.38, 1.3, 4.5, 0.04, 0.6, 1.0);
     const tags = ['GEN RM', 'ELEC', 'BOILER', 'FUEL STOR', 'PUMP', 'CAGES'];
     tags.forEach((tg, i) => {
       const z = 4.15 + (i % 3) * 0.33, y = 1.75 - Math.floor(i / 3) * 0.3;
-      B.box('steel', 28.55, y, z, 0.05, 0.008, 0.008);
-      if (tg !== 'FUEL STOR' && tg !== 'GEN RM') B.box('yellow_metal', 28.53, y - 0.08, z, 0.005, 0.06, 0.02);
-      sign(B, tg, 28.57, y - 0.13, z, -Math.PI / 2, 0.14, 0.03, { bg: '#e6e0cc', fg: '#111', font: 'bold 22px Arial' });
+      B.box('steel', 29.335, y, z, 0.05, 0.008, 0.008);
+      if (tg !== 'FUEL STOR' && tg !== 'GEN RM') B.box('yellow_metal', 29.33, y - 0.074, z, 0.005, 0.07, 0.02);
+      sign(B, tg, 29.357, y - 0.13, z, -Math.PI / 2, 0.14, 0.03, { bg: '#e6e0cc', fg: '#111', font: 'bold 22px Arial' });
     });
     P.bin(B, g, 21.5, 6.8);
-    P.poster(B, 'safety', 28.62, 1.6, 2.2, 0.5, 0.7, -Math.PI / 2);
-    P.whiteboard(B, 17.5, 1.1, 7.38, Math.PI, 2.2, 1.0);
+    P.poster(B, 'safety', 29.395, 1.6, 2.2, 0.5, 0.7, -Math.PI / 2);
+    P.whiteboard(B, 17.5, 1.1, 8.38, 0, 2.2, 1.0);
 
     // ---------------- generator room ----------------
     const gen = floor.gen = { primes: 0, running: false, fuel: 0, cranking: false };
@@ -157,7 +158,7 @@ export const b2 = {
     // supply line: day tank -> generator, and the long run out to Fuel Storage
     pipeRun(B, 'pipe_yellow', [[44.5, 1.6, 9.5], [44.5, 2.7, 9.5], [41.0, 2.7, 9.5], [41.0, 2.7, 6.0], [41.0, 1.5, 6.0]], 0.04);
     pipeRun(B, 'pipe_yellow', [[44.5, 2.7, 9.5], [44.5, 2.95, 9.5], [44.5, 2.95, 11.6], [32.2, 2.95, 11.6], [32.2, 2.95, 12.7]], 0.045);
-    pipeLabel(B, 'FUEL SUPPLY ▶ DAY TANK', 38, 2.95, 11.53, 0, { w: 0.9 });
+    pipeLabel(B, 'FUEL SUPPLY ▶ DAY TANK', 38, 2.95, 11.6, Math.PI, { w: 0.9, r: 0.045 });
     // control panel on a pedestal, facing the door
     B.box('steel_dark', 32.4, 0, 5, 0.3, 0.9, 0.3);
     B.box('painted_metal', 32.45, 0.9, 5, 0.6, 0.8, 0.95);
@@ -245,7 +246,7 @@ export const b2 = {
     pipeRun(B, 'pipe_green', [[38.3, 1.2, 21.0], [39.4, 1.2, 21.0], [39.4, H - 0.6, 21.0], [39.4, H - 0.6, 13.0]], 0.09);
     // the fuel line: through the generator room wall, down the plant, into Fuel Storage
     pipeRun(B, 'pipe_yellow', [[32.2, 2.95, 12.7], [32.2, 2.95, 14.5], [39.9, 2.95, 14.5], [40.3, 2.95, 14.5]], 0.045);
-    pipeLabel(B, '◀ FUEL SUPPLY', 36, 2.95, 14.57, Math.PI, { w: 0.7 });
+    pipeLabel(B, '◀ FUEL SUPPLY', 36, 2.95, 14.5, 0, { w: 0.7, r: 0.045 });
     for (let x = 33; x < 40; x += 2.5) B.box('steel_dark', x, 3.0, 14.5, 0.04, H - 3.0, 0.04);
     P.toolChest(B, g, 31.2, 22.2, R90);
     P.ladder(B, g, 38.8, 16.2, 0.4);
@@ -258,15 +259,15 @@ export const b2 = {
     sign(B, 'DIESEL · 2000 GAL', 43.4, 1.0, 15.93, Math.PI, 0.9, 0.14, { bg: '#c9a227', fg: '#111' });
     pipeRun(B, 'pipe_yellow', [[40.3, 2.95, 14.5], [41.3, 2.95, 14.5], [41.3, 1.25, 14.5], [41.3, 1.25, 16.0]], 0.045);
     pipeRun(B, 'pipe_yellow', [[43.4, 1.8, 16.8], [43.4, H - 0.1, 16.8]], 0.05);
-    pipeLabel(B, 'FILL ▲ FROM B1', 43.48, 2.6, 16.8, Math.PI / 2, { w: 0.5 });
+    pipeLabel(B, 'FILL ▲ FROM B1', 43.4, 2.6, 16.8, Math.PI / 2, { w: 0.5, r: 0.05, axis: 'y' });
     // valve wheel on the supply line
     const wheel = new THREE.Group(); wheel.position.set(41.55, floor.y + 1.25, 15.2);
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.017, 8, 24), M('pipe_red')); rim.rotation.y = Math.PI / 2; wheel.add(rim);
     for (let k = 0; k < 3; k++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.3, 0.02), M('pipe_red')); sp.rotation.x = (k / 3) * Math.PI; wheel.add(sp); }
     wheel.position.y = 1.25; floor.group.add(wheel);
     B.box('pipe_yellow', 41.38, 1.15, 15.2, 0.12, 0.2, 0.16);
-    sign(B, 'FUEL SUPPLY VALVE · NORMALLY OPEN', 41.03, 1.65, 15.2, Math.PI / 2, 0.55, 0.06, { bg: '#e6e0cc', fg: '#111', font: 'bold 18px Arial' });
-    B.box('steel_dark', 41.08, 1.45, 15.35, 0.02, 0.18, 0.07); // tag
+    sign(B, 'FUEL SUPPLY VALVE · NORMALLY OPEN', 40.502, 1.65, 15.2, Math.PI / 2, 0.55, 0.06, { bg: '#e6e0cc', fg: '#111', font: 'bold 18px Arial' });
+    B.box('steel_dark', 41.38, 1.0, 15.315, 0.02, 0.18, 0.07); // tag, wired to the valve body
     let turnS = 0;
     floor.interact({
       pos: new THREE.Vector3(41.55, floor.y + 1.25, 15.2), radius: 0.2, reach: 1.7,
@@ -316,10 +317,10 @@ export const b2 = {
     pipeRun(B, 'pipe_red', [[44, 0, 21], [44, H, 21]], 0.11);
     pipeRun(B, 'pipe_red', [[44, 1.3, 21], [46.3, 1.3, 21], [46.3, 1.3, 19]], 0.07);
     B.cyl('pipe_red', 44, 1.3, 21, 0.16, 0.16, 0.25, 12);
-    B.box('door_fire', 42, 0.8, 23.55, 0.9, 1.1, 0.25); g.rasterBox(41.5, 23.35, 42.5, 23.7, 1.9);
-    sign(B, 'FIRE PUMP CONTROLLER', 42, 2.05, 23.42, Math.PI, 0.7, 0.1, { bg: '#5a1510', fg: '#eee' });
+    B.box('door_fire', 42, 0.8, 24.275, 0.9, 1.1, 0.25); g.rasterBox(41.55, 24.15, 42.45, 24.4, 1.9);
+    sign(B, 'FIRE PUMP CONTROLLER', 42, 2.05, 24.398, Math.PI, 0.7, 0.1, { bg: '#5a1510', fg: '#eee' });
     g.rasterBox(43.8, 20.8, 44.2, 21.2, H);
-    P.extinguisher(B, 46.3, 0.9, 23.2);
+    P.extinguisher(B, 47.3, 0.9, 23.2, [1, 0]);
 
     // ---------------- boiler room ----------------
     for (const z of [17, 23.5]) {
@@ -375,7 +376,7 @@ export const b2 = {
     for (const [x, z] of [[17.0, 20.5], [12.9, 10.5], [28.3, 10.5], [11.9, 18.5], [20.5, 28.1]]) exitFixture(floor, x, 2.3, z);
     powerTroffers(floor, B, [[20, 10.5], [15, 15], [15, 25.5], [26, 25.5], [35, 25.5, 'dying'], [35, 16], [20, 4], [6, 6], [38, 8.5], [5, 20], [5, 30], [20, 30.5], [44, 15]], { dist: 7, intensity: 1.0 });
     emergency(floor, B, 30.2, 2.6, 10.8, -Math.PI / 2, { dist: 7 });
-    emergency(floor, B, 17.6, 2.6, 25, -Math.PI / 2, { dist: 7, flicker: 'dying' });
+    emergency(floor, B, 19.0, 2.6, 24.5, Math.PI, { dist: 7, flicker: 'dying' });
     floor.troffers(12, 0, 46, 34, { sx: 4, sz: 4, avoid: (x, z) => x > 29 || (x > 17 && x < 30 && z > 12 && z < 24) });
   },
 };

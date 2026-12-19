@@ -63,13 +63,62 @@ export function coreDressing(floor, B, g, { restrooms = true, seed = 1, wall = '
     const cx = face > 0 ? x0 + 0.28 : x1 - 0.28;
     B.box('laminate', cx, 0.82, 21.2, 0.56, 0.06, 2.0);
     B.box('wall_rest', cx, 0, 21.2, 0.5, 0.82, 1.9);
-    for (const z of [20.6, 21.8]) { B.cyl('porcelain', cx, 0.86, z, 0.17, 0.12, 0.06, 14); B.box('steel', wx + face * 0.06, 0.95, z, 0.12, 0.05, 0.03); }
+    const wallX = face > 0 ? x0 : x1;
+    for (const z of [20.6, 21.8]) {
+      B.cyl('porcelain', cx, 0.86, z, 0.17, 0.12, 0.06, 14);
+      // faucet: a stem up from the counter by the wall, a spout out over the bowl
+      B.box('steel', wallX + face * 0.05, 0.88, z, 0.03, 0.13, 0.03);
+      B.box('steel', wallX + face * 0.11, 0.985, z, 0.13, 0.025, 0.025);
+    }
     B.plane('mirror', wx + face * 0.012, 1.55, 21.2, 1.9, 0.9, face > 0 ? Math.PI / 2 : -Math.PI / 2);
     g.rasterBox(face > 0 ? x0 : x1 - 0.58, 20.15, face > 0 ? x0 + 0.58 : x1, 22.25, 0.88, { occ: false });
     B.box('plastic_gray', face > 0 ? x0 + 0.15 : x1 - 0.15, 0, 22.9, 0.3, 0.7, 0.3);
     B.box('steel', face > 0 ? x0 + 0.05 : x1 - 0.05, 1.2, 22.5, 0.1, 0.35, 0.28);
   }
   P.papers(B, 24, 20.2, { n: 3, seed: seed + 4, spread: 1.0 });
+}
+
+// Below ground the two core rooms that are restrooms on the office floors are service rooms instead:
+// an electrical room (west, x 22.6..25.4) and a storage room (east, x 25.6..29.4), z 17.6..23.4,
+// doors on the south wall. H is the floor's ceiling height.
+export function serviceRooms(floor, B, g, { seed = 1 } = {}) {
+  const r = mulberry32(seed * 57);
+  const H = g.ceil;
+  sign(B, 'ELECTRICAL', 24.75, 1.6, 23.62, 0, 0.5, 0.12, { bg: '#2a2c2e', font: 'bold 30px Arial' });
+  sign(B, 'STORAGE', 28.75, 1.6, 23.62, 0, 0.4, 0.12, { bg: '#2a2c2e', font: 'bold 30px Arial' });
+  // ---- electrical: plywood backboard on the west wall with two panelboards, conduit up into the slab
+  B.box('plywood', 22.61, 0.3, 19.6, 0.02, 2.3, 2.6);
+  for (const z of [18.9, 20.2]) {
+    B.box('painted_metal', 22.67, 1.05, z, 0.1, 1.15, 0.5);
+    B.box('painted_metal', 22.725, 1.1, z, 0.01, 1.05, 0.44); // door
+    B.box('steel', 22.735, 1.6, z + 0.17, 0.01, 0.08, 0.025); // latch
+    B.plane('paper', 22.731, 1.85, z - 0.05, 0.2, 0.26, Math.PI / 2); // circuit directory
+    for (const dz of [-0.15, 0, 0.15]) B.cyl('steel_dark', 22.67, (2.2 + H) / 2, z + dz, 0.022, 0.022, H - 2.2, 8);
+  }
+  // dry-type transformer on a housekeeping pad against the north wall
+  B.box('wall_conc', 24.3, 0, 18.25, 1.3, 0.1, 1.0);
+  B.box('painted_metal', 24.3, 0.1, 18.2, 1.0, 1.15, 0.75);
+  for (let k = 0; k < 6; k++) B.box('steel_dark', 23.9 + k * 0.16, 0.25, 18.575, 0.08, 0.5, 0.01);
+  B.cyl('steel_dark', 24.0, (1.25 + H) / 2, 18.0, 0.035, 0.035, H - 1.25, 10);
+  g.rasterBox(23.65, 17.6, 24.95, 18.75, 1.25);
+  // a fused disconnect on the east wall by the door
+  B.box('painted_metal', 25.34, 1.2, 22.4, 0.12, 0.5, 0.35);
+  B.box('steel_dark', 25.27, 1.42, 22.4, 0.02, 0.05, 0.2);
+  B.cyl('steel_dark', 25.34, (1.7 + H) / 2, 22.4, 0.02, 0.02, H - 1.7, 8);
+  B.box('yellow_metal', 24.0, 0.004, 20.5, 1.4, 0.004, 0.06); // painted keep-clear line
+  // ---- storage: shelving on both long walls, a mop bucket, a couple of cones
+  bookshelfAt(B, g, 25.9, 19.4, -Math.PI / 2, 2.4, seed * 3 + 1);
+  bookshelfAt(B, g, 29.1, 19.4, Math.PI / 2, 2.4, seed * 3 + 2);
+  P.bucket(B, g, 27.5, 18.1);
+  B.cyl('steel_dark', 27.65, 0.75, 18.1, 0.012, 0.012, 1.3, 6, 0, 0, 0.12); // mop handle, resting in the bucket
+  for (const [x, z] of [[28.7, 22.6], [28.95, 22.9]]) { B.cyl('door_fire', x, 0.25, z, 0.03, 0.12, 0.46, 10); B.box('door_fire', x, 0, z, 0.3, 0.02, 0.3); }
+  g.rasterBox(28.5, 22.4, 29.2, 23.1, 0.5, { occ: false });
+  P.boxes(B, g, 26.4, 22.5, { n: 3, seed: seed + 9, spread: 0.4 });
+  void r;
+}
+function bookshelfAt(B, g, x, z, rot, len, seed) {
+  // a steel shelving unit, back to the wall
+  P.bookshelf(B, g, x, z, rot, { w: len, h: 2.1, d: 0.6, seed, mat: 'painted_metal', fill: 0.7 });
 }
 
 // a gently blinking work/emergency light fixture pair helper
