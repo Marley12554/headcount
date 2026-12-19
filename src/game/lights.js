@@ -46,8 +46,11 @@ export class Flashlight {
       const f = mo0.face, fx = f.x - cam.position.x, fy = f.y - cam.position.y, fz = f.z - cam.position.z, fd = Math.hypot(fx, fy, fz);
       if (fd > 0.05 && (fx * fwd.x + fy * fwd.y + fz * fwd.z) / fd > 0.94) gaze = Math.min(gaze, fd);
     }
-    this.conv = this.conv === undefined ? gaze : damp(this.conv, gaze, 8, dt);
-    const cv = clamp(this.conv, 0.55, 14);
+    // never converge closer than 1.6 m: when the view ray clips a door jamb or a wall edge right in front of
+    // you (walking through a doorway), converging on that would swing the beam up and across the view
+    gaze = Math.max(1.6, gaze);
+    this.conv = this.conv === undefined ? gaze : damp(this.conv, gaze, 6, dt);
+    const cv = clamp(this.conv, 1.6, 14);
     this.dir.copy(cam.position).addScaledVector(fwd, cv).sub(this.pos).normalize();
     // walking sway
     const ph = player.phase || 0;
