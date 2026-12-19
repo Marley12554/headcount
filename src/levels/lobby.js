@@ -413,11 +413,15 @@ function buildShutters(floor, B, g) {
 }
 
 // Tripod turnstiles. Each lane has a rotor on the cabinet to its west: three arms 120 degrees apart, the
-// one across the lane at rest. Pushing an arm turns the rotor (no faster than a slow walk), the turned arm
-// swings down out of the way and the next one comes round behind you; let go and it settles on the next
-// rest position. Arms are solid to the player and turn, without blocking, for the monster.
+// one across the lane at rest. There is no slow zone: the arms are solid, so you stop against one, and the
+// only way through is to push it round. The rotor has weight and friction: your push spins it up over a
+// moment rather than at once, so for that moment the arm holds you back, and it coasts a little when you
+// let go. Past a third of a turn it indexes on to the next stop and the next arm comes round behind you.
+// Arms turn, without blocking, for the monster.
 function buildTurnstiles(floor, g, cabXs) {
-  const ARM = 0.6, HUB_Y = 1.06, Z = 8.5, STEP = Math.PI * 2 / 3, WMAX = 1.35;
+  const ARM = 0.6, HUB_Y = 1.06, Z = 8.5, STEP = Math.PI * 2 / 3, WMAX = 1.6;
+  // how quickly a push spins the rotor up (1/s), and the bearing friction that slows it (rad/s^2)
+  const COUPLE = 2.6, FRICTION = 2.4;
   // arm plane: across the lane, dipping slightly, and along the walk
   const u = new THREE.Vector3(0.97, -0.24, 0).normalize(), up = new THREE.Vector3(0.24, 0.97, 0).normalize(), w = new THREE.Vector3(0, 0, 1);
   const basis = new THREE.Matrix4().makeBasis(u, up, w);
@@ -435,7 +439,7 @@ function buildTurnstiles(floor, g, cabXs) {
       const a = new THREE.Mesh(armGeo, M('steel')); a.rotation.y = -k * STEP; a.castShadow = true; spin.add(a);
     }
     floor.group.add(rotor);
-    lanes.push({ x: cx + 0.6, z: Z, hx, x0: cx + 0.14, x1: cx + 1.2 - 0.14, angle: 0, rest: 0, spin, clicked: 0 });
+    lanes.push({ x: cx + 0.6, z: Z, hx, x0: cx + 0.14, x1: cx + 1.2 - 0.14, angle: 0, rest: 0, w: 0, contact: false, spin, clicked: 0 });
   }
   // arm k's tip direction on the ground plane (x, z) at rotor angle a
   const dirXZ = (a, k) => { const ph = a + k * STEP; return [Math.cos(ph) * u.x, Math.sin(ph)]; };
@@ -470,27 +474,41 @@ function buildTurnstiles(floor, g, cabXs) {
     const mo = G.monster;
     if (mo && mo.active && mo.level === 0) agents.push({ x: mo.pos.x, z: mo.pos.z, vx: Math.sin(mo.yaw) * (mo.body.speed || 0), vz: Math.cos(mo.yaw) * (mo.body.speed || 0), r: 0.26, solid: false });
     for (const L of lanes) {
-      let pushed = false, dir = 0;
+      let pushed = false;
+      L.contact = false;
       for (const a of agents) {
         if (a.x < L.x0 - 0.1 || a.x > L.x1 + 0.1 || Math.abs(a.z - L.z) > ARM + a.r + 0.05) continue;
         for (let k = 0; k < 3; k++) {
           const h = armDist(L, k, a.x, a.z);
           if (h.d > a.r + R_ARM + 0.03) continue;
-          // turn the way the agent is pushing, no faster than WMAX, and only as fast as they move
+          if (a.solid) L.contact = true;
+          // the push: what the agent's stride would turn the arm at, if it gave way completely
           const [dx, dz] = dirXZ(L.angle, k);
           const tx = -dz, tz = dx; // tangent of increasing angle
           const vt = a.vx * tx + a.vz * tz;
           if (Math.abs(vt) < 0.05) continue;
           const lever = Math.max(0.15, h.t);
-          const da = Math.sign(vt) * Math.min(WMAX * dt, Math.abs(vt) * dt / lever * 1.1);
-          L.angle += da; pushed = true; dir = Math.sign(da);
+          const want = Math.max(-WMAX, Math.min(WMAX, vt / lever));
+          // the rotor only gets there over a moment (its weight); until then the arm holds the agent back
+          if (Math.sign(want) !== Math.sign(L.w) || Math.abs(want) > Math.abs(L.w)) L.w += (want - L.w) * Math.min(1, COUPLE * dt);
+          pushed = true;
           break;
         }
       }
-      // indexing: once an arm has been pushed a third of the way, the rotor carries on to the next stop
+      // friction, and no push: it coasts down
+      if (!pushed) L.w -= Math.sign(L.w) * Math.min(Math.abs(L.w), FRICTION * dt);
+      if (L.w) {
+        const old = L.angle;
+        L.angle += L.w * dt;
+        // a coasting arm never swings into someone; it stops against them
+        if (!pushed) for (const a of agents) for (let k = 0; k < 3; k++) if (a.solid && armDist(L, k, a.x, a.z).d < a.r + R_ARM) { L.angle = old; L.w = 0; }
+      }
+      // indexing: once an arm has been turned a third of the way, the rotor carries on to the next stop
+      const dir = Math.sign(L.w);
       if (dir > 0 && L.angle - L.rest > STEP * 0.3) L.rest += STEP;
       else if (dir < 0 && L.rest - L.angle > STEP * 0.3) L.rest -= STEP;
-      if (!pushed) {
+      if (!pushed && Math.abs(L.w) < 0.25) {
+        L.w = 0;
         // settle onto the rest position, unless that would push an arm into someone
         const rest = L.rest, d = rest - L.angle;
         if (Math.abs(d) > 1e-4) {
