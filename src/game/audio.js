@@ -1,6 +1,7 @@
 // Procedural audio: everything is synthesized. No assets.
 import { clamp, rr } from '../util.js';
 import { renderStep } from './steps.js';
+import { renderBreath } from './breath.js';
 
 function makeNoise(ctx, sec = 2, type = 'white') {
   const len = Math.floor(ctx.sampleRate * sec);
@@ -15,32 +16,59 @@ function makeNoise(ctx, sec = 2, type = 'white') {
   }
   return b;
 }
-// rain: a dense bed of tiny soft drops that blur into one wet texture, with a sparser layer of
-// nearer drops on top for the patter. no slow swells, no deep rumble. written around the loop point
-// so it repeats without a seam.
-export function makeRain(ctx, sec = 6) {
+// rain, as rain actually sounds: not a steady hiss but thousands of separate small impacts of every size.
+// most are tiny ticks that blur together, some are drops landing in water (the little rising 'plip' of a
+// bubble), a few are big and near. the wash under them is grainy, its level fluttering drop to drop, so
+// it never reads as a flat noise. written around the loop point so it repeats without a seam.
+export function makeRain(ctx, sec = 8) {
   const sr = ctx.sampleRate, len = Math.floor(sr * sec);
   const b = ctx.createBuffer(1, len, sr);
   const d = b.getChannelData(0);
   const TAU = Math.PI * 2;
-  const drop = (p, amp, fc, atkS, tauS) => {
-    const a = 1 - Math.exp(-TAU * fc / sr);
-    const tau = sr * tauS, atk = Math.max(2, sr * atkS), m = Math.floor(atk + tau * 5);
-    let s1 = 0, s2 = 0;
+  // heavy-tailed sizes: lots of small drops, a few large
+  const size = () => { const u = Math.random(); return Math.pow(u, 3.2); };
+  // 1) the wash: band-limited noise whose level flutters fast and unevenly (that grain is what says 'rain')
+  {
+    let l1 = 0, l2 = 0, h1 = 0, hp = 0, flut = 0, fl2 = 0;
+    const al = 1 - Math.exp(-TAU * 5200 / sr), ah = Math.exp(-TAU * 500 / sr), af = 1 - Math.exp(-TAU * 70 / sr);
+    for (let pass = 0; pass < 2; pass++) for (let i = 0; i < len; i++) {
+      const w = Math.random() * 2 - 1;
+      l1 += al * (w - l1); l2 += al * (l1 - l2);
+      hp = ah * (hp + l2 - h1); h1 = l2;
+      const r = Math.random(); flut += af * ((r * r * r * 4) - flut); fl2 += af * (flut - fl2);
+      if (pass) d[i] += hp * (0.3 + fl2 * 0.9) * 0.4;
+    }
+  }
+  // 2) ticks: drops hitting hard surfaces. short, bright, every size
+  const tick = (p, amp, fc, tauS) => {
+    const a = 1 - Math.exp(-TAU * fc / sr), tau = sr * tauS, m = Math.floor(tau * 6);
+    let s1 = 0, s2 = 0, x1 = 0;
     for (let j = 0; j < m; j++) {
-      s1 += a * ((Math.random() * 2 - 1) - s1); s2 += a * (s1 - s2);
-      const env = j < atk ? 0.5 - 0.5 * Math.cos(Math.PI * j / atk) : Math.exp(-(j - atk) / tau);
-      d[(p + j) % len] += s2 * amp * env;
+      const w = Math.random() * 2 - 1; s1 += a * (w - s1); s2 += a * (s1 - s2);
+      const hpx = s2 - x1; x1 = s2;
+      d[(p + j) % len] += hpx * amp * Math.exp(-j / tau) * Math.min(1, j / 6);
     }
   };
-  // the bed: so many drops they stop being drops
-  const nb = Math.floor(sec * 6000);
-  for (let k = 0; k < nb; k++) drop((Math.random() * len) | 0, 0.6 + Math.random() * 0.4, 800 + Math.random() * 2000, 0.0006, 0.0008 + Math.random() * 0.0012);
-  // the patter: nearer drops, a little louder, softer and duller. never sharp
-  const np = Math.floor(sec * 55);
-  for (let k = 0; k < np; k++) drop((Math.random() * len) | 0, 1.4 + Math.random() * 1.2, 650 + Math.random() * 1100, 0.0012, 0.002 + Math.random() * 0.0025);
-  // take out the DC and the lowest end the drops leave behind
-  let hp = 0, prev = 0; const ah = Math.exp(-TAU * 120 / sr);
+  for (let k = 0, nt = Math.floor(sec * 2600); k < nt; k++) tick((Math.random() * len) | 0, 0.25 + size() * 5, 2500 + Math.random() * 5000, 0.0003 + Math.random() * 0.0011);
+  // 3) bubbles: drops landing in puddles and running water, a short rising whistle
+  const bubble = (p, amp, f0, tauS) => {
+    const tau = sr * tauS, m = Math.floor(tau * 6), rise = 1 + Math.random() * 0.25;
+    let ph = Math.random() * TAU;
+    for (let j = 0; j < m; j++) {
+      const u = j / m, f = f0 * (1 + (rise - 1) * u);
+      ph += TAU * f / sr;
+      d[(p + j) % len] += Math.sin(ph) * amp * Math.exp(-j / tau) * Math.min(1, j / 20);
+    }
+  };
+  for (let k = 0, nb = Math.floor(sec * 140); k < nb; k++) bubble((Math.random() * len) | 0, 0.012 + size() * 0.12, 1100 + Math.random() * 2900, 0.0025 + Math.random() * 0.005);
+  // 4) a few big, near drops: a dull tap with a lower bubble
+  for (let k = 0, nn = Math.floor(sec * 7); k < nn; k++) {
+    const p = (Math.random() * len) | 0;
+    tick(p, 2.2 + Math.random() * 2.5, 1500 + Math.random() * 1500, 0.0012 + Math.random() * 0.0012);
+    if (Math.random() < 0.6) bubble(p + ((Math.random() * 0.004 * sr) | 0), 0.05 + Math.random() * 0.08, 650 + Math.random() * 700, 0.005 + Math.random() * 0.006);
+  }
+  // out with DC and rumble
+  let hp = 0, prev = 0; const ah = Math.exp(-TAU * 150 / sr);
   for (let pass = 0; pass < 2; pass++) for (let i = 0; i < len; i++) { const x = d[i]; hp = ah * (hp + x - prev); prev = x; if (pass) d[i] = hp; }
   let e = 0; for (let i = 0; i < len; i++) e += d[i] * d[i];
   const g = 0.3 / Math.sqrt(e / len);
@@ -74,7 +102,7 @@ export class Audio {
     this.white = makeNoise(ctx, 2, 'white');
     this.pink = makeNoise(ctx, 3, 'pink');
     this.brown = makeNoise(ctx, 3, 'brown');
-    this.rain = makeRain(ctx, 6);
+    this.rain = makeRain(ctx, 8);
     this.master = ctx.createGain(); this.master.gain.value = this.vol;
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = 0.005; comp.release.value = 0.2;
@@ -149,6 +177,12 @@ export class Audio {
     if (rev > 0) { const s = this.gain(rev * 0.6); last.connect(s); s.connect(this.revSend); }
     return g;
   }
+  breathBuf(dest, t, inhale, effort) {
+    const sr = this.ctx.sampleRate, x = renderBreath(sr, { inhale, effort });
+    const b = this.ctx.createBuffer(1, x.length, sr); b.copyToChannel(x, 0);
+    const s = this.src(b, false, 1); s.connect(dest); s.start(t);
+    return x.length / sr;
+  }
   noiseBurst(dest, t, { dur = 0.1, f = 1000, q = 1, type = 'bandpass', vol = 1, a = 0.002, buf, rate = 1, curve = 'exp' } = {}) {
     const s = this.src(buf || this.white, false, rate);
     const fl = this.filt(type, f, q);
@@ -222,9 +256,11 @@ export class Audio {
       return { s, g, f: filters };
     };
     // rain: hiss + body
-    this.loops.rainHi = mk(this.rain, [this.filt('highpass', 160, 0.5), this.filt('lowpass', 5000, 0.5)], 0);
-    this.loops.rainLo = mk(this.pink, [this.filt('highpass', 240, 0.7), this.filt('lowpass', 1100, 0.7)], 0);
-    this.loops.rainIn = mk(this.brown, [this.filt('lowpass', 420, 0.7)], 0);
+    // outside: the rain itself; its body: the same rain, lower; inside: the rain on the glass, heard through it
+    this.loops.rainHi = mk(this.rain, [this.filt('highpass', 160, 0.5), this.filt('lowpass', 7000, 0.5)], 0);
+    this.loops.rainLo = mk(this.rain, [this.filt('highpass', 220, 0.7), this.filt('lowpass', 1400, 0.7)], 0);
+    this.loops.rainIn = mk(this.rain, [this.filt('highpass', 180, 0.7), this.filt('lowpass', 1900, 0.6), this.filt('peaking', 900, 1)], 0);
+    this.loops.rainIn.f[2].gain.value = 3;
     // wind
     const wf = this.filt('bandpass', 350, 0.8);
     this.loops.wind = mk(this.pink, [wf], 0); this.loops.wind.bp = wf;
@@ -443,8 +479,9 @@ const SOUNDS = {
   drip(d, t) { this.tone(d, t, { f: 1200 + Math.random() * 800, f2: 2400 + Math.random() * 600, dur: 0.06, vol: 0.12 }); },
   knock(d, t) { const n = 2 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) { this.thump(d, t + i * 0.18, { f: 140, vol: 0.4, dur: 0.12 }); this.tone(d, t + i * 0.18, { f: 820, dur: 0.3, vol: 0.06, type: 'triangle' }); } },
   gasp(d, t) { this.noiseBurst(d, t, { dur: 0.35, f: 1500, q: 1.2, vol: 0.4, a: 0.03, buf: this.pink }); this.noiseBurst(d, t, { dur: 0.25, f: 700, q: 2, vol: 0.2, a: 0.03 }); },
-  breathOut(d, t, o) { this.noiseBurst(d, t, { dur: 0.6, f: 900, q: 1, vol: 0.12 * (o.v ?? 1), a: 0.08, buf: this.pink, curve: 'lin' }); },
-  breathIn(d, t, o) { this.noiseBurst(d, t, { dur: 0.45, f: 1400, q: 1, vol: 0.1 * (o.v ?? 1), a: 0.25, buf: this.pink, curve: 'lin' }); },
+  // the player out of breath: each breath rendered fresh (see breath.js), so it never repeats or chuffs
+  breathOut(d, t, o) { this.breathBuf(d, t, false, o.effort ?? 0.5); },
+  breathIn(d, t, o) { this.breathBuf(d, t, true, o.effort ?? 0.5); },
   heart(d, t, o) { const v = o.v ?? 1; this.tone(d, t, { f: 52, f2: 38, dur: 0.12, vol: 0.5 * v }); this.tone(d, t + 0.17, { f: 46, f2: 34, dur: 0.14, vol: 0.38 * v }); },
   plastic(d, t) { for (let i = 0; i < 10; i++) this.noiseBurst(d, t + i * 0.04 + Math.random() * 0.04, { dur: 0.05, f: 3500 + Math.random() * 3000, q: 1.5, vol: 0.16 }); },
   shelf(d, t, o) {

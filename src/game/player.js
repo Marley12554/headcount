@@ -149,11 +149,14 @@ export class Player {
     this.updateCamera(dt);
     // breathing when exhausted
     this.breathT -= dt;
+    // winded: a person catching their breath, in through the mouth and out, about 30-40 breaths a minute at
+    // the worst and slowing as you recover. close and dry (no room echo), never on a fixed beat
     if (this.stamina < 0.5 && this.breathT <= 0 && G.audio) {
       const v = (0.5 - this.stamina) * 2;
-      G.audio.play('breathOut', { vol: 0.5 + v, rev: 0.2 });
-      G.audio.play('breathIn', { vol: 0.5 + v, rev: 0.2, delay: 0.55 });
-      this.breathT = 1.1 - v * 0.35;
+      const inDur = 0.5 + Math.random() * 0.15;
+      G.audio.play('breathIn', { vol: 0.55 + v * 0.6, rev: 0, effort: v });
+      G.audio.play('breathOut', { vol: 0.6 + v * 0.65, rev: 0, effort: v, delay: inDur + 0.04 + Math.random() * 0.05 });
+      this.breathT = (2.3 - v * 0.75) * (0.9 + Math.random() * 0.2);
     }
   }
   footstep() {
@@ -165,7 +168,7 @@ export class Player {
     // left foot, right foot: a hand's width either side, so the steps sit under you rather than in your head
     const foot = this.footN = (this.footN || 0) ^ 1, side = foot ? 0.11 : -0.11;
     const fx = this.pos.x + Math.cos(this.yaw) * side, fz = this.pos.z - Math.sin(this.yaw) * side;
-    if (G.audio) G.audio.play('step', { surface: surf, v, run: runT, foot, vol: 0.9, pos: { x: fx, y: this.pos.y + 0.05, z: fz }, rev: 0.6, delay: Math.random() * 0.008 });
+    if (G.audio) G.audio.play('step', { surface: surf, v, run: runT, foot, vol: 3.2, pos: { x: fx, y: this.pos.y + 0.05, z: fz }, rev: 0.6, delay: Math.random() * 0.008 });
     // the weight coming down through the body on a hard stride
     if (runT > 0.15) this.kick = Math.max(this.kick, runT);
     let r = this.crouching ? 1.5 : run ? 15 : 5;
