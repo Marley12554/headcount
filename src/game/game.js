@@ -18,7 +18,7 @@ export class Game {
     this.powerK = 0;
     this.lastZoneKind = null;
     this.paused = false;
-    this.settings = { sens: 1, vol: 0.8, bright: 1, scale: 1, shadow: true, invert: false };
+    this.settings = { sensN: 6, vol: 0.8, bright: 1, scale: 1, shadow: true, invert: false };
     this.checkT = 0;
     this.started = false;
   }
@@ -77,13 +77,17 @@ export class Game {
   loadSettings() {
     try { Object.assign(this.settings, JSON.parse(localStorage.getItem('headcount.settings') || '{}')); } catch (e) { /* ignore */ }
     const s = this.settings;
-    $('sSens').value = s.sens; $('sVol').value = s.vol; $('sBright').value = s.bright; $('sScale').value = s.scale;
+    // older saves kept the raw multiplier
+    if (s.sens !== undefined && s.sensN === undefined) s.sensN = Math.min(10, Math.max(1, s.sens / 0.4));
+    delete s.sens;
+    $('sSens').value = s.sensN; $('sVol').value = s.vol; $('sBright').value = s.bright; $('sScale').value = s.scale;
     $('sShadow').checked = s.shadow; $('sInvert').checked = s.invert;
     this.applySettings();
   }
   applySettings() {
     const s = this.settings;
-    input.sens = s.sens; input.invert = s.invert;
+    input.sens = s.sensN * 0.4; input.invert = s.invert;
+    $('sSensN').textContent = (+s.sensN).toFixed(1);
     G.audio.setVolume(s.vol);
     G.renderer.uniforms.exposure.value = s.bright;
     if (G.renderer.scale !== s.scale) G.renderer.setScale(s.scale);
@@ -93,7 +97,7 @@ export class Game {
   wireUI() {
     const s = this.settings;
     const bind = (id, k, f = parseFloat) => $(id).addEventListener('input', (e) => { s[k] = e.target.type === 'checkbox' ? e.target.checked : f(e.target.value); this.applySettings(); });
-    bind('sSens', 'sens'); bind('sVol', 'vol'); bind('sBright', 'bright'); bind('sScale', 'scale');
+    bind('sSens', 'sensN'); bind('sVol', 'vol'); bind('sBright', 'bright'); bind('sScale', 'scale');
     bind('sShadow', 'shadow'); bind('sInvert', 'invert');
     $('startBtn').addEventListener('click', () => this.begin());
     $('resumeBtn').addEventListener('click', () => this.resume());
@@ -249,14 +253,14 @@ export class Game {
     const k = z ? z.kind : 'outside';
     const L = Math.round(p.pos.y / 4);
     const pw = G.flag('power');
-    let v = { rainHi: 0, rainLo: 0, rainIn: 0, wind: 0, room: 0.12, hum: 0, fans: 0, water: 0 };
-    if (k === 'outside') v = { ...v, rainHi: 0.32, rainLo: 0.13, wind: 0.04, room: 0 };
-    else if (k === 'gondola') v = { ...v, rainHi: 0.36, rainLo: 0.12, wind: 0.5, room: 0 };
+    let v = { rainHi: 0.0, rainLo: 0.0, rainIn: 0, wind: 0, room: 0.12, hum: 0, fans: 0, water: 0 };
+    if (k === 'outside') v = { ...v, rainHi: 0.144, rainLo: 0.0585, wind: 0.04, room: 0 };
+    else if (k === 'gondola') v = { ...v, rainHi: 0.162, rainLo: 0.054, wind: 0.5, room: 0 };
     else if (k === 'stair') v = { ...v, rainIn: 0.03 + Math.max(0, L) * 0.004, wind: 0.015 + Math.max(0, L) * 0.004, room: 0.22, hum: pw ? 0.01 : 0 };
     else if (k === 'elev') v = { ...v, room: 0.18, hum: 0.025 };
     else if (k === 'floor' || k === 'plenum') {
       const f = z.floor, def = f ? f.def : {};
-      if (L >= 0) v = { ...v, rainIn: 0.16 + Math.min(L, 20) * 0.006, rainHi: 0.024, wind: 0.02 + L * 0.006, room: 0.12, hum: pw ? 0.012 : 0 };
+      if (L >= 0) v = { ...v, rainIn: (0.16 + Math.min(L, 20) * 0.006) * 0.45, rainHi: 0.0108, wind: 0.02 + L * 0.006, room: 0.12, hum: pw ? 0.012 : 0 };
       else v = { ...v, room: 0.3, hum: pw ? 0.03 : 0 };
       if (def.amb) Object.assign(v, typeof def.amb === 'function' ? def.amb(p.pos) : def.amb);
     }

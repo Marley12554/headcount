@@ -60,7 +60,7 @@ export const input = {
     const root = document.getElementById('touch');
     if (!root) return;
     const base = document.getElementById('joy'), knob = base.firstElementChild;
-    const R = 58, LOOK = 1.9;
+    const R = 58, LOOK = 1.9 / 2.4; // the sensitivity setting defaults to 2.4x
     const joy = { id: null, ox: 0, oy: 0 };
     const looks = new Map(), btns = new Map();
     const placeBase = (x, y) => { base.style.left = x + 'px'; base.style.top = y + 'px'; };
