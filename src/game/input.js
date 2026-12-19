@@ -65,9 +65,11 @@ export const input = {
     const looks = new Map(), btns = new Map();
     const placeBase = (x, y) => { base.style.left = x + 'px'; base.style.top = y + 'px'; };
     const setKnob = (dx, dy) => { knob.style.transform = `translate(${dx}px, ${dy}px)`; };
+    // let go: the stick recentres (so you stop), but the base stays where your thumb last put it
     const resetJoy = () => {
+      const placed = joy.id !== null || base.classList.contains('placed');
       joy.id = null; this.joyX = this.joyY = 0;
-      base.classList.remove('active'); base.style.left = base.style.top = ''; setKnob(0, 0);
+      base.classList.remove('active'); base.classList.toggle('placed', placed); setKnob(0, 0);
     };
     const press = (b, down) => {
       const k = b.dataset.k;
@@ -98,7 +100,7 @@ export const input = {
         if (b) { btns.set(t.identifier, b); press(b, true); continue; }
         if (joy.id === null && t.clientX < window.innerWidth * 0.42) {
           joy.id = t.identifier; joy.ox = t.clientX; joy.oy = t.clientY;
-          placeBase(joy.ox, joy.oy); base.classList.add('active');
+          placeBase(joy.ox, joy.oy); base.classList.remove('placed'); base.classList.add('active');
         } else {
           looks.set(t.identifier, { x: t.clientX, y: t.clientY, t0: performance.now(), moved: 0 });
         }

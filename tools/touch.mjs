@@ -4,7 +4,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 import path from 'path';
 const file = 'file://' + path.resolve('index.html');
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ['--no-sandbox', '--in-process-gpu', '--no-zygote', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
 const page = await ctx.newPage();
 const errs = [];
@@ -42,6 +42,9 @@ const s4 = await st();
 await page.waitForTimeout(600);
 const s5 = await st();
 console.log('released: drift', +(Math.hypot(s5.x - s4.x, s5.z - s4.z)).toFixed(3));
+// the base stays where the thumb left it; the stick inside recentres
+const jb = await page.evaluate(() => { const j = document.getElementById('joy'), r = j.getBoundingClientRect(); return { placed: j.classList.contains('placed'), cx: Math.round(r.left + r.width / 2), cy: Math.round(r.top + r.height / 2), knob: j.firstElementChild.style.transform }; });
+console.log('joystick after release', jb, jb.placed && Math.abs(jb.cx - 150) < 3 && Math.abs(jb.cy - 280) < 3 && /translate\(0px, 0px\)/.test(jb.knob) ? 'ok: base stayed, stick centred' : 'FAIL');
 // 3) run: push far past the rim
 await touch('touchStart', [[150, 300, 4]]);
 await touch('touchMove', [[150, 180, 4]]);

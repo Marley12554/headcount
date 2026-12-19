@@ -93,8 +93,10 @@ body.touch #stam { height: 8px; }
 body.touch.playing #touch { display: block; }
 body.touch .ctl.desk, .ctl.tch { display: none; }
 body.touch .ctl.tch { display: block; }
-#joy { position: absolute; left: max(110px, 14vw); top: auto; bottom: 0; width: 116px; height: 116px; margin: -58px 0 0 -58px; border-radius: 50%; border: 1px solid rgba(230,222,205,.12); transform: translateY(-120px); transition: opacity .3s, border-color .2s; opacity: .55; pointer-events: none; }
+#joy { position: absolute; left: calc(max(110px, 14vw) + env(safe-area-inset-left)); top: auto; bottom: 0; width: 116px; height: 116px; margin: -58px 0 0 -58px; border-radius: 50%; border: 1px solid rgba(230,222,205,.12); transform: translateY(calc(-76px - env(safe-area-inset-bottom))); transition: opacity .3s, border-color .2s; opacity: .55; pointer-events: none; }
 #joy.active { transform: none; bottom: auto; opacity: 1; transition: none; border-color: rgba(230,222,205,.22); }
+/* after you let go it rests where your thumb left it (left/top stay set), stick recentred */
+#joy.placed { transform: none; bottom: auto; }
 #joy i { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(230,222,205,.1); border: 1px solid rgba(230,222,205,.22); }
 .tb { position: absolute; width: 66px; height: 66px; border-radius: 50%; border: 1px solid rgba(230,222,205,.16); background: rgba(10,10,10,.18); display: flex; align-items: center; justify-content: center; transition: background .15s, border-color .15s, opacity .2s; }
 .tb svg { width: 60%; height: 60%; fill: none; stroke: rgba(230,222,205,.45); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
