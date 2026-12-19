@@ -7,11 +7,11 @@ import { input } from './input.js';
 // ---------------- Flashlight ----------------
 export class Flashlight {
   constructor(scene) {
-    const s = this.spot = new THREE.SpotLight(0xfff1dc, 0, 32, 0.62, 0.55, 1.6);
+    const s = this.spot = new THREE.SpotLight(0xfff1dc, 0, 45, 0.66, 0.6, 1.3);
     s.map = flashlightCookie();
     s.castShadow = true;
     s.shadow.mapSize.set(1024, 1024);
-    s.shadow.camera.near = 0.08; s.shadow.camera.far = 32;
+    s.shadow.camera.near = 0.08; s.shadow.camera.far = 45;
     s.shadow.bias = -0.0006; s.shadow.normalBias = 0.025;
     s.shadow.radius = 2;
     scene.add(s); scene.add(s.target);
@@ -21,7 +21,7 @@ export class Flashlight {
     this.q = new THREE.Quaternion();
     this.pos = new THREE.Vector3();
     this.dir = new THREE.Vector3(0, 0, -1);
-    this.baseInt = 34;
+    this.baseInt = 75;
     this.flick = 0;
     this.hitDist = 10;
   }
@@ -81,13 +81,15 @@ export class Flashlight {
     const d = hit ? hit.t : 25;
     this.hitDist = d;
     if (hit) {
-      const p = this.pos.clone().addScaledVector(this.dir, Math.max(0.2, d - 0.35));
-      if (hit.n) p.addScaledVector(hit.n, 0.25);
+      // reflected light fills the space between you and what you're lighting. kept well off the surface,
+      // or it paints its own bright spot that slides around with the beam
+      const p = this.pos.clone().addScaledVector(this.dir, Math.min(d * 0.45, 2.5));
+      p.y += 0.3;
       this.bounce.position.lerp(p, 1 - Math.exp(-20 * dt));
       // close surfaces bounce more, but it never becomes a fill light
       const b = clamp(1.4 / (d * d + 0.6), 0.02, 1.0);
-      this.bounce.intensity = lv * b * 2.4;
-      this.bounce.distance = 3 + d * 0.6;
+      this.bounce.intensity = lv * b * 1.6;
+      this.bounce.distance = 4 + d * 0.8;
     } else this.bounce.intensity = 0;
   }
 }
