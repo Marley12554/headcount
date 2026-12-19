@@ -1,0 +1,20 @@
+import { open } from './harness.mjs';
+const { ev, gwait, shot, close } = await open();
+await ev(() => { const g = __G.game; g.startHeadless(); g.powerOn(); g.tp(24, 12, 9, Math.PI); __G.flashlight.toggle(true); __G.director.cool = 1e9; __G.director.insideT = 1e9; });
+await gwait(1);
+let ok = false;
+for (let i = 0; i < 8 && !ok; i++) ok = await ev(() => __G.monster.startPeek(3, { dmin: 4, dmax: 12, behind: 1 }));
+const dbg = () => ev(() => {
+  const m = __G.monster, b = m.body, E = m.eye(new b.look.constructor());
+  const f = b.headWorld(); const sp = m.enc.spot;
+  const pts = m.bodyPoints([]).map((p) => m.clear(E, new b.look.constructor(p[0], p[1], p[2])));
+  return { st: m.state, out: m.enc.out, E: E.toArray().map((v) => +v.toFixed(2)), face: f.toArray().map((v) => +v.toFixed(2)), plan: sp.head.toArray().map((v) => +v.toFixed(2)), faceClear: m.clear(E, f), planClear: m.clear(E, sp.head), body: pts, view: m.view(f) };
+});
+console.log('ok', ok, JSON.stringify(await dbg()));
+await gwait(3);
+console.log('after 3s', JSON.stringify(await dbg()));
+await ev(() => { const h = __G.monster.enc.spot.head; __G.game.aim(h.x, h.y, h.z); });
+console.log('aimed', JSON.stringify(await dbg()));
+await gwait(0.2);
+console.log('aimed+', JSON.stringify(await dbg()));
+await close();

@@ -1,0 +1,163 @@
+import * as THREE from 'three';
+import { G } from './state.js';
+import { flashlightCookie } from '../render/textures.js';
+import { damp, clamp } from '../util.js';
+import { input } from './input.js';
+
+// ---------------- Flashlight ----------------
+export class Flashlight {
+  constructor(scene) {
+    const s = this.spot = new THREE.SpotLight(0xfff1dc, 0, 32, 0.62, 0.55, 1.6);
+    s.map = flashlightCookie();
+    s.castShadow = true;
+    s.shadow.mapSize.set(1024, 1024);
+    s.shadow.camera.near = 0.08; s.shadow.camera.far = 32;
+    s.shadow.bias = -0.0006; s.shadow.normalBias = 0.025;
+    s.shadow.radius = 2;
+    scene.add(s); scene.add(s.target);
+    this.bounce = new THREE.PointLight(0xffe8d0, 0, 7, 1.6);
+    scene.add(this.bounce);
+    this.on = false; this.level = 0; this.power = 1;
+    this.q = new THREE.Quaternion();
+    this.pos = new THREE.Vector3();
+    this.dir = new THREE.Vector3(0, 0, -1);
+    this.baseInt = 34;
+    this.flick = 0;
+    this.hitDist = 10;
+  }
+  toggle(force) {
+    const n = force === undefined ? !this.on : force;
+    if (n === this.on) return;
+    this.on = n;
+    if (G.audio) G.audio.play('flash', { on: n, vol: 0.9, rev: 0.1 });
+  }
+  update(dt, cam, player) {
+    // lagged aim
+    const tq = cam.quaternion;
+    const lam = player.camAnim ? 30 : 16;
+    this.q.slerp(tq, 1 - Math.exp(-lam * dt));
+    const off = (this._off || (this._off = new THREE.Vector3())).set(0.2, -0.24, -0.15).applyQuaternion(this.q);
+    this.pos.copy(cam.position).add(off);
+    // a hand-held light is pointed at whatever you are looking at, so the beam converges on it
+    const fwd = (this._fw || (this._fw = new THREE.Vector3())).set(0, 0, -1).applyQuaternion(this.q);
+    let gaze = this.gazeDist === undefined ? 6 : this.gazeDist;
+    const mo0 = G.monster;
+    if (mo0 && mo0.active && mo0.body.root.visible) {
+      const f = mo0.face, fx = f.x - cam.position.x, fy = f.y - cam.position.y, fz = f.z - cam.position.z, fd = Math.hypot(fx, fy, fz);
+      if (fd > 0.05 && (fx * fwd.x + fy * fwd.y + fz * fwd.z) / fd > 0.94) gaze = Math.min(gaze, fd);
+    }
+    this.conv = this.conv === undefined ? gaze : damp(this.conv, gaze, 8, dt);
+    const cv = clamp(this.conv, 0.55, 14);
+    this.dir.copy(cam.position).addScaledVector(fwd, cv).sub(this.pos).normalize();
+    // walking sway
+    const ph = player.phase || 0;
+    const sw = Math.min(1, player.speed / 2) * 0.018;
+    this.dir.x += Math.sin(ph) * sw; this.dir.y += Math.abs(Math.cos(ph)) * sw * 0.6;
+    this.dir.normalize();
+    this.spot.position.copy(this.pos);
+    this.spot.target.position.copy(this.pos).addScaledVector(this.dir, 4);
+    this.spot.target.updateMatrixWorld();
+    const tgt = this.on ? 1 : 0;
+    this.level = damp(this.level, tgt, this.on ? 40 : 60, dt);
+    const lv = this.level * this.power;
+    // the eye adapts: a wall right in front of you doesn't blow out to white
+    let near = this.hitDist;
+    // something standing in the beam counts as a wall too
+    const mo = G.monster;
+    if (mo && mo.active && mo.body.root.visible) {
+      const f = mo.face, dx = f.x - this.pos.x, dy = f.y - 0.6 - this.pos.y, dz = f.z - this.pos.z, dd = Math.hypot(dx, dy, dz);
+      if (dd > 0.01 && (dx * this.dir.x + dy * this.dir.y + dz * this.dir.z) / dd > 0.9) near = Math.min(near, dd);
+    }
+    const adapt = 0.14 + 0.86 * Math.min(1, Math.max(0, (near - 0.3) / 2.7));
+    this.adapt = this.adapt === undefined ? adapt : this.adapt + (adapt - this.adapt) * (1 - Math.exp(-6 * dt));
+    this.spot.intensity = this.baseInt * lv * this.adapt;
+    // bounce light: estimate hit point
+    let hit = null;
+    if (G.world && lv > 0.01) {
+      hit = G.world.raycast(this.pos, this.dir, 25);
+      const gh = G.world.raycast(cam.position, fwd, 25);
+      this.gazeDist = gh ? gh.t : 25;
+    }
+    const d = hit ? hit.t : 25;
+    this.hitDist = d;
+    if (hit) {
+      const p = this.pos.clone().addScaledVector(this.dir, Math.max(0.2, d - 0.35));
+      if (hit.n) p.addScaledVector(hit.n, 0.25);
+      this.bounce.position.lerp(p, 1 - Math.exp(-20 * dt));
+      // close surfaces bounce more, but it never becomes a fill light
+      const b = clamp(1.4 / (d * d + 0.6), 0.02, 1.0);
+      this.bounce.intensity = lv * b * 2.4;
+      this.bounce.distance = 3 + d * 0.6;
+    } else this.bounce.intensity = 0;
+  }
+}
+
+// ---------------- Light pool for fixed fixtures ----------------
+// fixtures: {pos:Vector3 world, color, intensity, dist, zone(fn or level), on: ()=>bool, flicker:'steady'|'buzz'|'blink'|'strobe'|'dying', mat?:material, matInt?}
+export class LightPool {
+  constructor(scene, n = 6) {
+    this.lights = [];
+    for (let i = 0; i < n; i++) {
+      const l = new THREE.PointLight(0xffffff, 0, 10, 1.8);
+      l.castShadow = false;
+      scene.add(l);
+      this.lights.push({ l, fx: null, w: 0 });
+    }
+    this.fixtures = [];
+    this.t = 0;
+  }
+  add(fx) {
+    fx.flk = 1; fx.seed = Math.random() * 100; fx.cur = 0;
+    this.fixtures.push(fx);
+    return fx;
+  }
+  flickerVal(fx, t) {
+    switch (fx.flicker) {
+      case 'buzz': { const n = Math.sin(t * 61 + fx.seed) * Math.sin(t * 13.3 + fx.seed * 2); return 0.92 + n * 0.08 * (Math.sin(t * 0.7 + fx.seed) > 0.6 ? 3 : 0.3); }
+      case 'dying': { const s = Math.sin(t * 2.1 + fx.seed) + Math.sin(t * 5.7 + fx.seed * 3); if (s > 1.3) return Math.random() < 0.5 ? 0.05 : 0.6; return 0.85 + Math.random() * 0.1; }
+      case 'blink': return (Math.floor((t + fx.seed) / 0.75) % 2) ? 1 : 0.02;
+      case 'strobe': { const p = (t + fx.seed) % 2.4; return p < 0.12 ? 1 : 0.0; }
+      case 'slowpulse': return 0.55 + 0.45 * Math.sin(t * 0.9 + fx.seed);
+      default: return 1;
+    }
+  }
+  update(dt, viewPos, visibleTest) {
+    this.t += dt;
+    const t = this.t;
+    // update every fixture's emissive (cheap) and score
+    const scored = [];
+    for (const fx of this.fixtures) {
+      const on = typeof fx.on === 'function' ? fx.on() : fx.on !== false;
+      // fluorescent strike: a few seconds of stutter when a fixture first gets power
+      if (on && fx.wasOn === false) fx.strike = 0.4 + Math.random() * (fx.strikeMax ?? 1.6);
+      fx.wasOn = on;
+      let f = on ? this.flickerVal(fx, t) : 0;
+      if (fx.strike > 0) { fx.strike -= dt; f *= Math.random() < 0.35 ? 1 : 0.04; }
+      fx.cur = f;
+      if (fx.mat) fx.mat.emissiveIntensity = (fx.matInt ?? 1) * (fx.sharedMax ? Math.max(fx.mat.__max || 0, f) : f);
+      if (!on || !visibleTest(fx)) continue;
+      const d2 = viewPos.distanceToSquared(fx.pos);
+      if (d2 > (fx.dist * 2.2) ** 2) continue;
+      scored.push([fx, fx.intensity / (d2 + 4)]);
+    }
+    scored.sort((a, b) => b[1] - a[1]);
+    const want = scored.slice(0, this.lights.length).map((s) => s[0]);
+    // keep lights already assigned to wanted fixtures
+    const free = [];
+    for (const L of this.lights) {
+      if (L.fx && want.includes(L.fx)) { want.splice(want.indexOf(L.fx), 1); L.target = 1; }
+      else { L.target = 0; if (L.w < 0.02) { L.fx = null; free.push(L); } }
+    }
+    for (const fx of want) { const L = free.shift(); if (!L) break; L.fx = fx; L.w = 0; L.target = 1; }
+    for (const L of this.lights) {
+      L.w = damp(L.w, L.target, 6, dt);
+      if (L.fx) {
+        const fx = L.fx;
+        L.l.position.copy(fx.pos);
+        L.l.color.setHex(fx.color);
+        L.l.distance = fx.dist;
+        L.l.intensity = fx.intensity * fx.cur * L.w;
+      } else L.l.intensity = 0;
+    }
+  }
+}

@@ -1,0 +1,645 @@
+// Floor grid: ASCII map -> 0.2m subgrid with vertical solid intervals.
+// Drives wall meshes, collision, line of sight, raycasts and monster navigation.
+import * as THREE from 'three';
+
+export const SUB = 5;
+export const SS = 1 / SUB;
+
+// kinds
+export const K = {
+  EMPTY: 0, WALL: 1, WINDOW: 2, GLASS: 3, DOOR: 4, PART: 5, FILL: 6, PROP: 7, RAIL: 8,
+  STAIR: 9, SHAFT: 10, PLASTIC: 11, STUD: 12, OUT: 13,
+};
+
+const WALLISH = new Set(['#', 'W', 'G', 'X']);
+export function isDoorChar(ch) { return ch === 'D' || ch === 'S' || ch === 'E' || ch === 'e' || (ch >= 'a' && ch <= 'z' && !'spfkvoq'.includes(ch)); }
+const connects = (ch) => WALLISH.has(ch) || isDoorChar(ch) || ch === 'k' || ch === 'f' || ch === 'q';
+
+export class FloorGrid {
+  constructor(rows, { H = 2.8, y = 0, level = 0, doorH = 2.1, partH = 1.35 } = {}) {
+    this.rows = rows;
+    this.W = rows[0].length;
+    this.Hc = rows.length;
+    for (const r of rows) if (r.length !== this.W) throw new Error('row length mismatch: ' + r.length + ' vs ' + this.W + ' :: ' + r);
+    this.ceil = H; this.y = y; this.level = level; this.doorH = doorH; this.partH = partH;
+    this.SW = this.W * SUB; this.SH = this.Hc * SUB;
+    const N = this.SW * this.SH;
+    this.k = new Uint8Array(N);
+    this.mv = new Uint8Array(N); // movement block
+    this.lo0 = new Float32Array(N).fill(1); this.hi0 = new Float32Array(N).fill(0);
+    this.lo1 = new Float32Array(N).fill(1); this.hi1 = new Float32Array(N).fill(0);
+    this.ol0 = new Float32Array(N).fill(1); this.oh0 = new Float32Array(N).fill(0); // occlusion interval (single)
+    this.rend = new Uint8Array(N); // renders faces
+    this.dyn = []; // dynamic blockers (doors etc) : objects with intersectSeg / collide
+    this.cellMat = new Array(this.W * this.Hc).fill(0); // wall material id per cell
+    this.floorMat = new Array(this.W * this.Hc).fill(0);
+    this.ceilMat = new Array(this.W * this.Hc).fill(0);
+    this.doorCells = [];
+    this.parse();
+  }
+  ch(cx, cz) { if (cx < 0 || cz < 0 || cx >= this.W || cz >= this.Hc) return ' '; return this.rows[cz][cx]; }
+  si(sx, sz) { return sz * this.SW + sx; }
+
+  setSub(sx, sz, kind, iv, { mv = 1, occ = true, rend = true } = {}) {
+    if (sx < 0 || sz < 0 || sx >= this.SW || sz >= this.SH) return;
+    const i = this.si(sx, sz);
+    this.k[i] = kind; this.mv[i] = mv ? 1 : 0; this.rend[i] = rend ? 1 : 0;
+    this.lo0[i] = iv[0] ? iv[0][0] : 1; this.hi0[i] = iv[0] ? iv[0][1] : 0;
+    this.lo1[i] = iv[1] ? iv[1][0] : 1; this.hi1[i] = iv[1] ? iv[1][1] : 0;
+    if (occ === true && iv[0]) {
+      this.ol0[i] = iv[0][0]; this.oh0[i] = iv[1] ? iv[1][1] : iv[0][1];
+      if (iv[1] && kind === K.WINDOW) { this.ol0[i] = 1; this.oh0[i] = 0; }
+    } else if (Array.isArray(occ)) { this.ol0[i] = occ[0]; this.oh0[i] = occ[1]; } else { this.ol0[i] = 1; this.oh0[i] = 0; }
+  }
+
+  parse() {
+    const H = this.ceil;
+    const full = [[0, H]];
+    for (let cz = 0; cz < this.Hc; cz++) for (let cx = 0; cx < this.W; cx++) {
+      const c = this.ch(cx, cz);
+      const bx = cx * SUB, bz = cz * SUB;
+      const nE = this.ch(cx + 1, cz), nW = this.ch(cx - 1, cz), nN = this.ch(cx, cz - 1), nS = this.ch(cx, cz + 1);
+      const armWall = (kind = K.WALL, iv = full, opts = {}) => {
+        if (connects(nE) || (kind === K.PART && nE === 'p')) for (let i = 3; i < 5; i++) this.setSub(bx + i, bz + 2, kind, iv, opts);
+        if (connects(nW) || (kind === K.PART && nW === 'p')) for (let i = 0; i < 2; i++) this.setSub(bx + i, bz + 2, kind, iv, opts);
+        if (connects(nN) || (kind === K.PART && nN === 'p')) for (let i = 0; i < 2; i++) this.setSub(bx + 2, bz + i, kind, iv, opts);
+        if (connects(nS) || (kind === K.PART && nS === 'p')) for (let i = 3; i < 5; i++) this.setSub(bx + 2, bz + i, kind, iv, opts);
+      };
+      const axisX = () => (connects(nE) || connects(nW) || nE === 'p' || nW === 'p') && !(connects(nN) && connects(nS) && !connects(nE) && !connects(nW));
+      if (c === '#') {
+        this.setSub(bx + 2, bz + 2, K.WALL, full);
+        armWall();
+      } else if (c === 'X') {
+        for (let j = 0; j < SUB; j++) for (let i = 0; i < SUB; i++) this.setSub(bx + i, bz + j, K.FILL, full);
+      } else if (c === 'W' || c === 'G') {
+        const kind = c === 'W' ? K.WINDOW : K.GLASS;
+        const iv = c === 'W' ? [[0, 0.85], [2.55, H]] : [[0, 0.06], [H - 0.06, H]];
+        const ax = axisX();
+        for (let i = 0; i < SUB; i++) {
+          if (ax) this.setSub(bx + i, bz + 2, kind, iv, { occ: kind === K.WINDOW ? true : false });
+          else this.setSub(bx + 2, bz + i, kind, iv, { occ: kind === K.WINDOW ? true : false });
+        }
+        // perpendicular wall arms
+        if (ax) {
+          if (nN === '#') for (let i = 0; i < 2; i++) this.setSub(bx + 2, bz + i, K.WALL, full);
+          if (nS === '#') for (let i = 3; i < 5; i++) this.setSub(bx + 2, bz + i, K.WALL, full);
+        } else {
+          if (nE === '#') for (let i = 3; i < 5; i++) this.setSub(bx + i, bz + 2, K.WALL, full);
+          if (nW === '#') for (let i = 0; i < 2; i++) this.setSub(bx + i, bz + 2, K.WALL, full);
+        }
+      } else if (c === 'q') {
+        const same = (n) => n === 'f' || n === 'k' || n === 'q' || connects(n);
+        const ax = same(nE) || same(nW);
+        this.sheetCells = this.sheetCells || [];
+        this.sheetCells.push({ cx, cz, ch: c, axis: ax ? 'x' : 'z' });
+        for (let i = 0; i < SUB; i++) {
+          if (ax) this.setSub(bx + i, bz + 2, K.PLASTIC, [], { mv: 0, occ: [0, H], rend: false });
+          else this.setSub(bx + 2, bz + i, K.PLASTIC, [], { mv: 0, occ: [0, H], rend: false });
+        }
+      } else if (isDoorChar(c)) {
+        const ax = connects(nE) || connects(nW);
+        for (let i = 0; i < SUB; i++) {
+          if (ax) this.setSub(bx + i, bz + 2, K.DOOR, [[this.doorH, H]], { mv: 0, occ: true });
+          else this.setSub(bx + 2, bz + i, K.DOOR, [[this.doorH, H]], { mv: 0, occ: true });
+        }
+        this.doorCells.push({ cx, cz, ch: c, axis: ax ? 'x' : 'z' });
+      } else if (c === 'p') {
+        const iv = [[0, this.partH]];
+        this.setSub(bx + 2, bz + 2, K.PART, iv);
+        armWall(K.PART, iv);
+      } else if (c === 's') {
+        for (let j = 0; j < SUB; j++) for (let i = 0; i < SUB; i++) this.setSub(bx + i, bz + j, K.STAIR, [], { mv: 0, occ: false, rend: false });
+      } else if (c === 'v') {
+        for (let j = 0; j < SUB; j++) for (let i = 0; i < SUB; i++) this.setSub(bx + i, bz + j, K.SHAFT, [[0, H]], { mv: 1, occ: true, rend: false });
+      } else if (c === '=') {
+        const ax = nE === '=' || nW === '=' || connects(nE) || connects(nW);
+        for (let i = 0; i < SUB; i++) {
+          if (ax) this.setSub(bx + i, bz + 2, K.RAIL, [[0, 1.05]], { mv: 1, occ: false, rend: false });
+          else this.setSub(bx + 2, bz + i, K.RAIL, [[0, 1.05]], { mv: 1, occ: false, rend: false });
+        }
+      } else if (c === 'f' || c === 'k') {
+        // studs: solid but see-through. plastic sheeting: solid and blocks sight (you see shapes, not detail)
+        const kind = c === 'f' ? K.STUD : K.PLASTIC;
+        const same = (n) => n === 'f' || n === 'k' || n === 'q' || connects(n);
+        const ax = same(nE) || same(nW);
+        const occ = c === 'k' ? [0, H] : false;
+        for (let i = 0; i < SUB; i++) {
+          if (ax) this.setSub(bx + i, bz + 2, kind, [], { mv: 1, occ, rend: false });
+          else this.setSub(bx + 2, bz + i, kind, [], { mv: 1, occ, rend: false });
+        }
+        this.sheetCells = this.sheetCells || [];
+        this.sheetCells.push({ cx, cz, ch: c, axis: ax ? 'x' : 'z' });
+      }
+    }
+    // walls touching the grid edge / outside: anything '.' is floor; ' ' = outside (no floor)
+  }
+
+  // material regions
+  region(x0, z0, x1, z1, { wall, floor, ceil } = {}) {
+    for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
+      if (x < 0 || z < 0 || x >= this.W || z >= this.Hc) continue;
+      const i = z * this.W + x;
+      if (wall !== undefined) this.cellMat[i] = wall;
+      if (floor !== undefined) this.floorMat[i] = floor;
+      if (ceil !== undefined) this.ceilMat[i] = ceil;
+    }
+  }
+
+  // rasterize a prop footprint (world coords relative to floor). subcells whose centers lie inside.
+  rasterBox(x0, z0, x1, z1, h, { mv = 1, occ = true, kind = K.PROP, y0 = 0 } = {}) {
+    const sx0 = Math.ceil(x0 * SUB - 0.5 + 1e-4), sx1 = Math.floor(x1 * SUB - 0.5 - 1e-4);
+    const sz0 = Math.ceil(z0 * SUB - 0.5 + 1e-4), sz1 = Math.floor(z1 * SUB - 0.5 - 1e-4);
+    for (let sz = sz0; sz <= sz1; sz++) for (let sx = sx0; sx <= sx1; sx++) {
+      if (sx < 0 || sz < 0 || sx >= this.SW || sz >= this.SH) continue;
+      const i = this.si(sx, sz);
+      if (this.k[i] !== K.EMPTY && this.k[i] !== K.PROP) continue;
+      this.k[i] = kind; this.mv[i] = mv ? 1 : 0; this.rend[i] = 0;
+      this.lo0[i] = y0; this.hi0[i] = y0 + h; this.lo1[i] = 1; this.hi1[i] = 0;
+      if (occ) { this.ol0[i] = y0; this.oh0[i] = y0 + h; } else { this.ol0[i] = 1; this.oh0[i] = 0; }
+    }
+  }
+  clearBox(x0, z0, x1, z1) {
+    const sx0 = Math.ceil(x0 * SUB - 0.5 + 1e-4), sx1 = Math.floor(x1 * SUB - 0.5 - 1e-4);
+    const sz0 = Math.ceil(z0 * SUB - 0.5 + 1e-4), sz1 = Math.floor(z1 * SUB - 0.5 - 1e-4);
+    for (let sz = sz0; sz <= sz1; sz++) for (let sx = sx0; sx <= sx1; sx++) {
+      if (sx < 0 || sz < 0 || sx >= this.SW || sz >= this.SH) continue;
+      const i = this.si(sx, sz);
+      if (this.k[i] !== K.PROP) continue;
+      this.k[i] = K.EMPTY; this.mv[i] = 0; this.lo0[i] = 1; this.hi0[i] = 0; this.ol0[i] = 1; this.oh0[i] = 0;
+    }
+  }
+  // is a world-rect free of movement blockers?
+  boxFree(x0, z0, x1, z1) {
+    const sx0 = Math.ceil(x0 * SUB - 0.5 + 1e-4), sx1 = Math.floor(x1 * SUB - 0.5 - 1e-4);
+    const sz0 = Math.ceil(z0 * SUB - 0.5 + 1e-4), sz1 = Math.floor(z1 * SUB - 0.5 - 1e-4);
+    for (let sz = sz0; sz <= sz1; sz++) for (let sx = sx0; sx <= sx1; sx++) {
+      if (sx < 0 || sz < 0 || sx >= this.SW || sz >= this.SH) return false;
+      const i = this.si(sx, sz);
+      if (this.mv[i] || (this.k[i] !== K.EMPTY && this.k[i] !== K.STAIR)) return false;
+    }
+    return true;
+  }
+
+  blockedAt(sx, sz) {
+    if (sx < 0 || sz < 0 || sx >= this.SW || sz >= this.SH) return true;
+    const i = this.si(sx, sz);
+    if (!this.mv[i]) return false;
+    if (this.k[i] === K.SHAFT && this.shaftOpen && this.shaftOpen(sx, sz)) return false;
+    return true;
+  }
+
+  // circle collision, returns [x,z]
+  collide(x, z, r) {
+    for (let it = 0; it < 6; it++) {
+      let best = 0, bx = 0, bz = 0;
+      const sx0 = Math.floor((x - r) * SUB), sx1 = Math.floor((x + r) * SUB);
+      const sz0 = Math.floor((z - r) * SUB), sz1 = Math.floor((z + r) * SUB);
+      for (let sz = sz0; sz <= sz1; sz++) for (let sx = sx0; sx <= sx1; sx++) {
+        if (!this.blockedAt(sx, sz)) continue;
+        const ax = sx * SS, az = sz * SS, cx = Math.max(ax, Math.min(x, ax + SS)), cz = Math.max(az, Math.min(z, az + SS));
+        let dx = x - cx, dz = z - cz;
+        const d = Math.hypot(dx, dz);
+        let pen, nx, nz;
+        if (d < 1e-6) {
+          // inside: push to nearest side
+          const l = x - ax, rr = ax + SS - x, t = z - az, b = az + SS - z;
+          const m = Math.min(l, rr, t, b);
+          if (m === l) { nx = -1; nz = 0; } else if (m === rr) { nx = 1; nz = 0; } else if (m === t) { nx = 0; nz = -1; } else { nx = 0; nz = 1; }
+          pen = r + m;
+        } else {
+          if (d >= r) continue;
+          pen = r - d; nx = dx / d; nz = dz / d;
+        }
+        if (pen > best) { best = pen; bx = nx * pen; bz = nz * pen; }
+      }
+      for (const o of this.dyn) {
+        const p = o.collide && o.collide(x, z, r);
+        if (p && p[2] > best) { best = p[2]; bx = p[0]; bz = p[1]; }
+      }
+      if (best <= 1e-5) break;
+      x += bx; z += bz;
+    }
+    return [x, z];
+  }
+
+  // line of sight between two points (floor-local y). returns true if blocked.
+  losBlocked(ax, ay, az, bx, by, bz, { ignoreDyn = false } = {}) {
+    const dx = bx - ax, dz = bz - az, dy = by - ay;
+    const len = Math.hypot(dx, dz);
+    if (len < 1e-4) return false;
+    let sx = Math.floor(ax * SUB), sz = Math.floor(az * SUB);
+    const ex = Math.floor(bx * SUB), ez = Math.floor(bz * SUB);
+    const stepX = dx > 0 ? 1 : -1, stepZ = dz > 0 ? 1 : -1;
+    const tdx = Math.abs(SS / (dx || 1e-9)), tdz = Math.abs(SS / (dz || 1e-9));
+    let tmx = dx > 0 ? ((sx + 1) * SS - ax) / dx : dx < 0 ? (sx * SS - ax) / dx : Infinity;
+    let tmz = dz > 0 ? ((sz + 1) * SS - az) / dz : dz < 0 ? (sz * SS - az) / dz : Infinity;
+    let t0 = 0;
+    for (let n = 0; n < 2000; n++) {
+      const t1 = Math.min(tmx, tmz, 1);
+      if (sx >= 0 && sz >= 0 && sx < this.SW && sz < this.SH) {
+        const i = this.si(sx, sz);
+        if (this.oh0[i] > this.ol0[i]) {
+          const y0 = ay + dy * t0, y1 = ay + dy * t1;
+          const ylo = Math.min(y0, y1), yhi = Math.max(y0, y1);
+          if (yhi > this.ol0[i] && ylo < this.oh0[i]) return true;
+        }
+      }
+      if (sx === ex && sz === ez) break;
+      if (t1 >= 1) break;
+      if (tmx < tmz) { t0 = tmx; tmx += tdx; sx += stepX; } else { t0 = tmz; tmz += tdz; sz += stepZ; }
+    }
+    if (!ignoreDyn) for (const o of this.dyn) if (o.blocksSeg && o.blocksSeg(ax, ay, az, bx, by, bz)) return true;
+    return false;
+  }
+
+  // does the segment pass through intact glass (interior glass or a window)? stops `stop` m short of b.
+  glassSeg(ax, ay, az, bx, by, bz, stop = 0.15) {
+    let dx = bx - ax, dz = bz - az, dy = by - ay;
+    const len = Math.hypot(dx, dz);
+    if (len < stop + 1e-3) return false;
+    const f = (len - stop) / len;
+    dx *= f; dz *= f; dy *= f;
+    let sx = Math.floor(ax * SUB), sz = Math.floor(az * SUB);
+    const ex = Math.floor((ax + dx) * SUB), ez = Math.floor((az + dz) * SUB);
+    const stepX = dx > 0 ? 1 : -1, stepZ = dz > 0 ? 1 : -1;
+    const tdx = Math.abs(SS / (dx || 1e-9)), tdz = Math.abs(SS / (dz || 1e-9));
+    let tmx = dx > 0 ? ((sx + 1) * SS - ax) / dx : dx < 0 ? (sx * SS - ax) / dx : Infinity;
+    let tmz = dz > 0 ? ((sz + 1) * SS - az) / dz : dz < 0 ? (sz * SS - az) / dz : Infinity;
+    let t0 = 0;
+    for (let n = 0; n < 2000; n++) {
+      const t1 = Math.min(tmx, tmz, 1);
+      if (sx >= 0 && sz >= 0 && sx < this.SW && sz < this.SH) {
+        const i = this.si(sx, sz), kk = this.k[i];
+        if ((kk === K.GLASS || kk === K.WINDOW) && this.mv[i]) {
+          const y = ay + dy * (t0 + t1) / 2;
+          const lo = kk === K.GLASS ? 0.06 : 0.85, hi = kk === K.GLASS ? this.ceil - 0.06 : 2.55;
+          if (y > lo && y < hi) return true;
+        }
+      }
+      if (sx === ex && sz === ez) break;
+      if (t1 >= 1) break;
+      if (tmx < tmz) { t0 = tmx; tmx += tdx; sx += stepX; } else { t0 = tmz; tmz += tdz; sz += stepZ; }
+    }
+    return false;
+  }
+
+  // raycast in floor-local coords; returns {t, nx, ny, nz} or null. includes floor and ceiling planes.
+  raycast(ox, oy, oz, dx, dy, dz, maxT = 30) {
+    let best = maxT, nx = 0, ny = 0, nz = 0;
+    if (dy < -1e-6) { const t = (0 - oy) / dy; if (t > 0 && t < best) { best = t; ny = 1; } }
+    if (dy > 1e-6) { const t = (this.ceil - oy) / dy; if (t > 0 && t < best) { best = t; ny = -1; nx = 0; nz = 0; } }
+    const hl = Math.hypot(dx, dz);
+    if (hl > 1e-6) {
+      let sx = Math.floor(ox * SUB), sz = Math.floor(oz * SUB);
+      const stepX = dx > 0 ? 1 : -1, stepZ = dz > 0 ? 1 : -1;
+      const tdx = Math.abs(SS / (dx || 1e-9)), tdz = Math.abs(SS / (dz || 1e-9));
+      let tmx = dx > 0 ? ((sx + 1) * SS - ox) / dx : dx < 0 ? (sx * SS - ox) / dx : Infinity;
+      let tmz = dz > 0 ? ((sz + 1) * SS - oz) / dz : dz < 0 ? (sz * SS - oz) / dz : Infinity;
+      let t0 = 0, lastAxis = -1;
+      for (let n = 0; n < 1000 && t0 < best; n++) {
+        if (sx >= 0 && sz >= 0 && sx < this.SW && sz < this.SH) {
+          const i = this.si(sx, sz);
+          const t1 = Math.min(tmx, tmz);
+          if (this.oh0[i] > this.ol0[i] && n > 0) {
+            const y0 = oy + dy * t0, y1 = oy + dy * t1;
+            if (Math.max(y0, y1) > this.ol0[i] && Math.min(y0, y1) < this.oh0[i]) {
+              if (t0 < best) {
+                best = t0; ny = 0;
+                if (lastAxis === 0) { nx = -stepX; nz = 0; } else { nz = -stepZ; nx = 0; }
+                // hitting the top of a low object
+                if (y0 > this.oh0[i] - 0.01 && dy < 0) { best = (this.oh0[i] - oy) / dy; nx = 0; nz = 0; ny = 1; }
+              }
+              break;
+            }
+          }
+        } else break;
+        if (tmx < tmz) { t0 = tmx; tmx += tdx; sx += stepX; lastAxis = 0; } else { t0 = tmz; tmz += tdz; sz += stepZ; lastAxis = 1; }
+      }
+    }
+    for (const o of this.dyn) if (o.raycast) {
+      const h = o.raycast(ox, oy, oz, dx, dy, dz, best);
+      if (h && h.t < best) { best = h.t; nx = h.nx; ny = h.ny; nz = h.nz; }
+    }
+    if (best >= maxT) return null;
+    return { t: best, nx, ny, nz };
+  }
+
+  // ---------- navigation ----------
+  buildNav(radius = 0.3) {
+    const N = this.SW * this.SH;
+    const INF = 1e9;
+    const d = new Float32Array(N).fill(INF);
+    for (let i = 0; i < N; i++) {
+      const k = this.k[i];
+      if (this.mv[i] || k === K.STAIR || k === K.SHAFT) d[i] = 0;
+    }
+    // chamfer distance transform
+    const W = this.SW, Hh = this.SH;
+    for (let z = 0; z < Hh; z++) for (let x = 0; x < W; x++) {
+      const i = z * W + x; let v = d[i];
+      if (x > 0) v = Math.min(v, d[i - 1] + 1);
+      if (z > 0) v = Math.min(v, d[i - W] + 1);
+      if (x > 0 && z > 0) v = Math.min(v, d[i - W - 1] + 1.414);
+      if (x < W - 1 && z > 0) v = Math.min(v, d[i - W + 1] + 1.414);
+      d[i] = v;
+    }
+    for (let z = Hh - 1; z >= 0; z--) for (let x = W - 1; x >= 0; x--) {
+      const i = z * W + x; let v = d[i];
+      if (x < W - 1) v = Math.min(v, d[i + 1] + 1);
+      if (z < Hh - 1) v = Math.min(v, d[i + W] + 1);
+      if (x < W - 1 && z < Hh - 1) v = Math.min(v, d[i + W + 1] + 1.414);
+      if (x > 0 && z < Hh - 1) v = Math.min(v, d[i + W - 1] + 1.414);
+      d[i] = v;
+    }
+    this.clear = d;
+    const need = (radius + 0.1) / SS;
+    this.walk = new Uint8Array(N);
+    for (let i = 0; i < N; i++) this.walk[i] = d[i] >= need ? 1 : 0;
+    this.navRadius = radius;
+  }
+  // monster-blocked doors set by game: function(sx,sz) -> bool
+  navOk(sx, sz) {
+    if (sx < 0 || sz < 0 || sx >= this.SW || sz >= this.SH) return false;
+    const i = this.si(sx, sz);
+    if (!this.walk[i]) return false;
+    if (this.navBlock && this.navBlock(sx, sz)) return false;
+    return true;
+  }
+  nearestWalkable(x, z, maxR = 8) {
+    const sx = Math.floor(x * SUB), sz = Math.floor(z * SUB);
+    if (this.navOk(sx, sz)) return [sx, sz];
+    for (let r = 1; r < maxR * SUB; r++) {
+      for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+        if (Math.abs(dx) !== r && Math.abs(dz) !== r) continue;
+        if (this.navOk(sx + dx, sz + dz)) return [sx + dx, sz + dz];
+      }
+    }
+    return null;
+  }
+  findPath(x0, z0, x1, z1, maxNodes = 60000) {
+    const s = this.nearestWalkable(x0, z0, 2), g = this.nearestWalkable(x1, z1, 3);
+    if (!s || !g) return null;
+    const W = this.SW, N = W * this.SH;
+    if (!this._g || this._g.length !== N) { this._g = new Float32Array(N); this._p = new Int32Array(N); this._st = new Uint32Array(N); this._gen = 0; }
+    const gs = this._g, par = this._p, st = this._st;
+    const gen = (this._gen += 2);
+    const si = s[1] * W + s[0], gi = g[1] * W + g[0];
+    const heap = [], hf = [];
+    const push = (i, f) => {
+      heap.push(i); hf.push(f);
+      let c = heap.length - 1;
+      while (c > 0) { const p = (c - 1) >> 1; if (hf[p] <= hf[c]) break; [heap[p], heap[c]] = [heap[c], heap[p]]; [hf[p], hf[c]] = [hf[c], hf[p]]; c = p; }
+    };
+    const pop = () => {
+      const top = heap[0]; const lastI = heap.pop(), lastF = hf.pop();
+      if (heap.length) {
+        heap[0] = lastI; hf[0] = lastF; let c = 0;
+        for (;;) { const l = c * 2 + 1, r = l + 1; let m = c; if (l < heap.length && hf[l] < hf[m]) m = l; if (r < heap.length && hf[r] < hf[m]) m = r; if (m === c) break; [heap[m], heap[c]] = [heap[c], heap[m]]; [hf[m], hf[c]] = [hf[c], hf[m]]; c = m; }
+      }
+      return top;
+    };
+    const h = (i) => { const x = i % W, z = (i / W) | 0; const ddx = Math.abs(x - g[0]), ddz = Math.abs(z - g[1]); return (ddx + ddz) + (1.414 - 2) * Math.min(ddx, ddz); };
+    gs[si] = 0; par[si] = -1; st[si] = gen; push(si, h(si));
+    let n = 0, found = false;
+    const dirs = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
+    while (heap.length && n++ < maxNodes) {
+      const c = pop();
+      if (st[c] === gen + 1) continue;
+      st[c] = gen + 1;
+      if (c === gi) { found = true; break; }
+      const cx = c % W, cz = (c / W) | 0;
+      for (const [ddx, ddz, cost] of dirs) {
+        const nx = cx + ddx, nz = cz + ddz;
+        if (!this.navOk(nx, nz)) continue;
+        if (ddx && ddz && (!this.navOk(cx + ddx, cz) || !this.navOk(cx, cz + ddz))) continue;
+        const ni = nz * W + nx;
+        if (st[ni] === gen + 1) continue;
+        const ng = gs[c] + cost + (this.clear[ni] < 4 ? 0.4 : 0);
+        if (st[ni] !== gen || ng < gs[ni]) { gs[ni] = ng; par[ni] = c; st[ni] = gen; push(ni, ng + h(ni)); }
+      }
+    }
+    if (!found) return null;
+    const pts = [];
+    for (let c = gi; c !== -1; c = par[c]) pts.push([(c % W + 0.5) * SS, (((c / W) | 0) + 0.5) * SS]);
+    pts.reverse();
+    return this.smoothPath(pts);
+  }
+  walkLine(ax, az, bx, bz) {
+    const len = Math.hypot(bx - ax, bz - az), n = Math.ceil(len / (SS * 0.5));
+    for (let k = 0; k <= n; k++) {
+      const t = k / Math.max(1, n);
+      const x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+      if (!this.navOk(Math.floor(x * SUB), Math.floor(z * SUB))) return false;
+    }
+    return true;
+  }
+  smoothPath(pts) {
+    if (pts.length < 3) return pts;
+    const out = [pts[0]];
+    let a = 0;
+    while (a < pts.length - 1) {
+      let b = pts.length - 1;
+      while (b > a + 1 && !this.walkLine(pts[a][0], pts[a][1], pts[b][0], pts[b][1])) b--;
+      out.push(pts[b]); a = b;
+    }
+    return out;
+  }
+}
+
+// ---------- mesh generation from grid ----------
+// matFor(kind, cellMatId, outside) -> material key; returns map of key -> BufferGeometry
+export function buildGridMeshes(g, matFor, { baseboard = true } = {}) {
+  const H = g.ceil;
+  const runs = new Map(); // key -> {dir, plane, lo, hi, mat, segs:[[a,b]]}
+  const tops = new Map();
+  const ivOf = (i) => {
+    const r = [];
+    if (g.hi0[i] > g.lo0[i]) r.push([g.lo0[i], g.hi0[i]]);
+    if (g.hi1[i] > g.lo1[i]) r.push([g.lo1[i], g.hi1[i]]);
+    return r;
+  };
+  const subtract = (A, B) => {
+    let res = A.map((a) => a.slice());
+    for (const b of B) {
+      const nr = [];
+      for (const a of res) {
+        if (b[1] <= a[0] || b[0] >= a[1]) { nr.push(a); continue; }
+        if (b[0] > a[0]) nr.push([a[0], b[0]]);
+        if (b[1] < a[1]) nr.push([b[1], a[1]]);
+      }
+      res = nr;
+    }
+    return res.filter((a) => a[1] - a[0] > 0.005);
+  };
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  for (let sz = 0; sz < g.SH; sz++) for (let sx = 0; sx < g.SW; sx++) {
+    const i = g.si(sx, sz);
+    if (!g.rend[i]) continue;
+    const A = ivOf(i);
+    if (!A.length) continue;
+    const kind = g.k[i];
+    const cx = Math.floor(sx / SUB), cz = Math.floor(sz / SUB);
+    for (let d = 0; d < 4; d++) {
+      const [ddx, ddz] = dirs[d];
+      const nx = sx + ddx, nz = sz + ddz;
+      let B = [], outside = false;
+      if (nx < 0 || nz < 0 || nx >= g.SW || nz >= g.SH) outside = true;
+      else {
+        const ni = g.si(nx, nz);
+        if (g.rend[ni] || g.k[ni] === K.SHAFT || g.k[ni] === K.FILL) B = ivOf(ni);
+        if (g.k[ni] === K.SHAFT) B = [[0, H]];
+      }
+      const ex = subtract(A, B);
+      if (!ex.length) continue;
+      // facing cell material
+      let mcx = Math.floor(nx / SUB), mcz = Math.floor(nz / SUB);
+      if (!outside && (mcx === cx && mcz === cz)) { mcx = cx + ddx; mcz = cz + ddz; }
+      if (!outside) {
+        const chn = g.ch(mcx, mcz);
+        if (chn === ' ') outside = true;
+        if (WALLISH.has(chn) || chn === 'p') { // try the subcell's own cell
+          const c2x = Math.floor(nx / SUB), c2z = Math.floor(nz / SUB);
+          mcx = c2x; mcz = c2z;
+        }
+      }
+      const cm = outside ? -1 : g.cellMat[Math.max(0, Math.min(g.Hc - 1, mcz)) * g.W + Math.max(0, Math.min(g.W - 1, mcx))];
+      // stairwell-facing faces are drawn by the stairwell
+      if (!outside && g.ch(Math.floor(nx / SUB), Math.floor(nz / SUB)) === 's') continue;
+      if (!outside && g.excl && g.excl.some((e) => (nx + 0.5) * SS > e[0] && (nx + 0.5) * SS < e[2] && (nz + 0.5) * SS > e[1] && (nz + 0.5) * SS < e[3])) continue;
+      const mat = matFor(kind, cm, outside);
+      if (!mat) continue;
+      const plane = ddx ? (ddx > 0 ? (sx + 1) * SS : sx * SS) : (ddz > 0 ? (sz + 1) * SS : sz * SS);
+      const along = ddx ? sz : sx;
+      for (const [lo, hi] of ex) {
+        const key = `${d}|${plane.toFixed(3)}|${lo.toFixed(3)}|${hi.toFixed(3)}|${mat}`;
+        let r = runs.get(key);
+        if (!r) { r = { d, plane, lo, hi, mat, segs: [] }; runs.set(key, r); }
+        r.segs.push(along);
+        if (baseboard && lo < 0.01 && (kind === K.WALL || kind === K.FILL) && !outside) {
+          const kb = `${d}|${plane.toFixed(3)}|0|0.1|__base`;
+          let rb = runs.get(kb);
+          if (!rb) { rb = { d, plane, lo: 0, hi: 0.1, mat: '__base', segs: [], off: 0.012 }; runs.set(kb, rb); }
+          rb.segs.push(along);
+        }
+      }
+    }
+    // horizontal faces (tops/bottoms of intervals not at floor/ceil)
+    for (const [lo, hi] of A) {
+      const mat = matFor(kind, g.cellMat[cz * g.W + cx], false, true);
+      if (!mat) continue;
+      if (hi < H - 0.005) { const key = `T|${hi.toFixed(3)}|${mat}|${sz}`; let r = tops.get(key); if (!r) { r = { y: hi, up: true, mat, sz, segs: [] }; tops.set(key, r); } r.segs.push(sx); }
+      if (lo > 0.005) { const key = `B|${lo.toFixed(3)}|${mat}|${sz}`; let r = tops.get(key); if (!r) { r = { y: lo, up: false, mat, sz, segs: [] }; tops.set(key, r); } r.segs.push(sx); }
+    }
+  }
+  const buckets = new Map();
+  const getB = (m) => { let b = buckets.get(m); if (!b) { b = { p: [], n: [], u: [], idx: [] }; buckets.set(m, b); } return b; };
+  const quad = (b, v0, v1, v2, v3, nrm, uv) => {
+    const base = b.p.length / 3;
+    for (const v of [v0, v1, v2, v3]) b.p.push(v[0], v[1], v[2]);
+    for (let k = 0; k < 4; k++) b.n.push(nrm[0], nrm[1], nrm[2]);
+    for (const t of uv) b.u.push(t[0], t[1]);
+    b.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  };
+  const merge = (arr) => {
+    arr.sort((a, b) => a - b);
+    const out = [];
+    let s = arr[0], e = arr[0];
+    for (let k = 1; k < arr.length; k++) { if (arr[k] === e + 1) e = arr[k]; else if (arr[k] !== e) { out.push([s, e + 1]); s = e = arr[k]; } }
+    out.push([s, e + 1]);
+    return out;
+  };
+  for (const r of runs.values()) {
+    const b = getB(r.mat);
+    const off = r.off || 0;
+    for (const [a0, a1] of merge(r.segs)) {
+      const A0 = a0 * SS, A1 = a1 * SS;
+      const y0 = r.lo, y1 = r.hi;
+      if (r.d === 0) { // +x facing
+        const x = r.plane + off;
+        quad(b, [x, y0, A1], [x, y0, A0], [x, y1, A0], [x, y1, A1], [1, 0, 0], [[-A1 / 2, y0 / 2.8], [-A0 / 2, y0 / 2.8], [-A0 / 2, y1 / 2.8], [-A1 / 2, y1 / 2.8]]);
+      } else if (r.d === 1) { // -x
+        const x = r.plane - off;
+        quad(b, [x, y0, A0], [x, y0, A1], [x, y1, A1], [x, y1, A0], [-1, 0, 0], [[A0 / 2, y0 / 2.8], [A1 / 2, y0 / 2.8], [A1 / 2, y1 / 2.8], [A0 / 2, y1 / 2.8]]);
+      } else if (r.d === 2) { // +z
+        const z = r.plane + off;
+        quad(b, [A0, y0, z], [A1, y0, z], [A1, y1, z], [A0, y1, z], [0, 0, 1], [[A0 / 2, y0 / 2.8], [A1 / 2, y0 / 2.8], [A1 / 2, y1 / 2.8], [A0 / 2, y1 / 2.8]]);
+      } else { // -z
+        const z = r.plane - off;
+        quad(b, [A1, y0, z], [A0, y0, z], [A0, y1, z], [A1, y1, z], [0, 0, -1], [[-A1 / 2, y0 / 2.8], [-A0 / 2, y0 / 2.8], [-A0 / 2, y1 / 2.8], [-A1 / 2, y1 / 2.8]]);
+      }
+    }
+  }
+  for (const r of tops.values()) {
+    const b = getB(r.mat);
+    const z0 = r.sz * SS, z1 = z0 + SS;
+    for (const [a0, a1] of merge(r.segs)) {
+      const x0 = a0 * SS, x1 = a1 * SS, y = r.y;
+      if (r.up) quad(b, [x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], [0, 1, 0], [[x0, z1], [x1, z1], [x1, z0], [x0, z0]]);
+      else quad(b, [x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], [0, -1, 0], [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]);
+    }
+  }
+  const out = {};
+  for (const [m, b] of buckets) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2));
+    geo.setIndex(b.idx);
+    geo.computeTangents && false;
+    out[m] = geo;
+  }
+  return out;
+}
+
+// floor or ceiling quads by material map; greedy rectangles over cells
+export function buildPlanes(g, matArr, y, up, skip) {
+  const W = g.W, H = g.Hc;
+  const used = new Uint8Array(W * H);
+  const buckets = new Map();
+  for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
+    const i = z * W + x;
+    if (used[i] || skip(x, z)) continue;
+    const m = matArr[i];
+    if (m === null || m === undefined || m < 0) { used[i] = 1; continue; }
+    let w = 1;
+    while (x + w < W && !used[i + w] && !skip(x + w, z) && matArr[i + w] === m) w++;
+    let h = 1;
+    outer: while (z + h < H) {
+      for (let k = 0; k < w; k++) { const j = (z + h) * W + x + k; if (used[j] || skip(x + k, z + h) || matArr[j] !== m) break outer; }
+      h++;
+    }
+    for (let dz = 0; dz < h; dz++) for (let dx = 0; dx < w; dx++) used[(z + dz) * W + x + dx] = 1;
+    let b = buckets.get(m); if (!b) { b = { p: [], n: [], u: [], idx: [] }; buckets.set(m, b); }
+    let rects = [[x, z, x + w, z + h]];
+    for (const e of g.excl || []) {
+      const nr = [];
+      for (const r of rects) {
+        if (e[0] >= r[2] || e[2] <= r[0] || e[1] >= r[3] || e[3] <= r[1]) { nr.push(r); continue; }
+        if (e[1] > r[1]) nr.push([r[0], r[1], r[2], e[1]]);
+        if (e[3] < r[3]) nr.push([r[0], e[3], r[2], r[3]]);
+        const zz0 = Math.max(r[1], e[1]), zz1 = Math.min(r[3], e[3]);
+        if (e[0] > r[0]) nr.push([r[0], zz0, e[0], zz1]);
+        if (e[2] < r[2]) nr.push([e[2], zz0, r[2], zz1]);
+      }
+      rects = nr;
+    }
+    for (const [x0, z0, x1, z1] of rects) {
+    const base = b.p.length / 3;
+    if (up) b.p.push(x0, y, z1, x1, y, z1, x1, y, z0, x0, y, z0);
+    else b.p.push(x0, y, z0, x1, y, z0, x1, y, z1, x0, y, z1);
+    for (let k = 0; k < 4; k++) b.n.push(0, up ? 1 : -1, 0);
+    if (up) b.u.push(x0, -z1, x1, -z1, x1, -z0, x0, -z0); else b.u.push(x0, z0, x1, z0, x1, z1, x0, z1);
+    b.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+  }
+  const out = {};
+  for (const [m, b] of buckets) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2));
+    geo.setIndex(b.idx);
+    out[m] = geo;
+  }
+  return out;
+}

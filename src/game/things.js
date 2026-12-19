@@ -1,0 +1,127 @@
+// Small reusable interactive things: notes, pickups, signs, tweens.
+import * as THREE from 'three';
+import { G } from './state.js';
+import { label, canvasTex } from '../render/textures.js';
+import { defineMat, M } from '../render/materials.js';
+import { NOTES } from './notes.js';
+import { easeInOut, mulberry32 } from '../util.js';
+
+// ---------- tweens ----------
+const tweens = [];
+export function tween(dur, fn, done) { const tw = { t: 0, dur, fn, done }; tweens.push(tw); return tw; }
+export function updateTweens(dt) {
+  for (let i = tweens.length - 1; i >= 0; i--) {
+    const tw = tweens[i];
+    tw.t += dt;
+    const k = Math.min(1, tw.t / tw.dur);
+    tw.fn(k, dt);
+    if (k >= 1) { tweens.splice(i, 1); if (tw.done) tw.done(); }
+  }
+}
+export function wait(sec, fn) { return tween(sec, () => {}, fn); }
+
+// ---------- paper ----------
+const paperMats = {};
+function paperMat(kind = 'typed', seed = 1) {
+  const key = kind + seed;
+  if (paperMats[key]) return paperMats[key];
+  const t = canvasTex(128, 180, (c, w, h) => {
+    const r = mulberry32(seed * 13 + kind.length);
+    const bg = kind === 'sticky' ? '#d9c766' : kind === 'card' ? '#e8e8e2' : kind === 'clip' ? '#cfc9b8' : '#ddd8ca';
+    c.fillStyle = bg; c.fillRect(0, 0, w, h);
+    if (kind === 'typed' || kind === 'clip') {
+      c.fillStyle = 'rgba(30,30,30,.55)'; c.fillRect(12, 14, 50 + r() * 40, 5);
+      for (let y = 30; y < h - 14; y += 7) { if (r() < 0.12) continue; c.fillStyle = `rgba(40,40,40,${0.3 + r() * 0.2})`; c.fillRect(12, y, 70 + r() * 34, 2); }
+    } else if (kind === 'sticky') {
+      c.strokeStyle = 'rgba(30,30,80,.7)'; c.lineWidth = 2;
+      for (let y = 30; y < h - 30; y += 22) { c.beginPath(); c.moveTo(14, y); for (let x = 14; x < w - 14; x += 8) c.lineTo(x, y + (r() - 0.5) * 5); c.stroke(); }
+    } else if (kind === 'map') {
+      c.strokeStyle = 'rgba(20,20,20,.7)'; c.lineWidth = 2; c.strokeRect(10, 20, w - 20, h - 40);
+      for (let i = 0; i < 9; i++) { c.strokeRect(10 + r() * 80, 20 + r() * 110, 10 + r() * 30, 10 + r() * 30); }
+      c.fillStyle = '#a02020'; c.beginPath(); c.arc(30 + r() * 60, 60 + r() * 60, 4, 0, 7); c.fill();
+    } else if (kind === 'photo') {
+      c.fillStyle = '#eee'; c.fillRect(0, 0, w, h); c.fillStyle = '#333'; c.fillRect(8, 8, w - 16, h - 40);
+    }
+    for (let i = 0; i < 20; i++) { c.fillStyle = `rgba(80,60,30,${r() * 0.08})`; c.beginPath(); c.arc(r() * w, r() * h, r() * 30, 0, 7); c.fill(); }
+  });
+  const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.85, side: THREE.DoubleSide });
+  paperMats[key] = m;
+  return m;
+}
+
+// A readable document. flat=true lies on a surface (y = surface height), else pinned to a wall facing ry.
+export function note(floor, id, x, y, z, { ry = 0, flat = true, kind, w = 0.21, h = 0.297, tilt = 0, reach = 1.9, onRead, mesh = true, radius, throughGlass, noOcclusion } = {}) {
+  const n = NOTES[id];
+  if (!n) throw new Error('missing note ' + id);
+  const k = kind || n.paper || (n.style === 'sticky' ? 'sticky' : 'typed');
+  if (k === 'sticky') { w = 0.076; h = 0.076; }
+  const mat = paperMat(k, id.length * 7 + id.charCodeAt(0));
+  const B = floor.B;
+  if (mesh && flat) B.plane(mat, x, y + 0.004, z, w, h, ry, -Math.PI / 2 + tilt);
+  else if (mesh) B.plane(mat, x, y, z, w, h, ry);
+  const wy = floor.y + y;
+  const it = floor.interact({
+    pos: new THREE.Vector3(x, wy, z), radius: radius ?? Math.max(0.14, Math.max(w, h) * 0.6), reach, throughGlass, noOcclusion,
+    use() { readNote(id); if (onRead) onRead(); },
+  });
+  return it;
+}
+
+export function readNote(id) {
+  const n = NOTES[id];
+  G.ui.openNote({ html: n.html, style: n.style, selfLit: n.selfLit });
+  if (!G.secrets['read_' + id]) { G.secrets['read_' + id] = true; if (n.secret) G.secrets[n.secret] = true; }
+  if (n.onRead) n.onRead();
+}
+export function paperMaterial(kind, id) { return paperMat(kind, id.length * 7 + id.charCodeAt(0)); }
+
+// An item that lifts toward you when taken. build(group) adds meshes at local origin.
+export function pickup(floor, { id, name, desc = '', x, y, z, build, radius = 0.16, reach = 1.9, onTake, enabled, holdSec = 0 }) {
+  const grp = new THREE.Group();
+  grp.position.set(x, y, z);
+  build(grp);
+  grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  floor.group.add(grp);
+  let taken = false;
+  const it = floor.interact({
+    pos: new THREE.Vector3(x, floor.y + y + 0.03, z), radius, reach,
+    enabled: () => !taken && (!enabled || enabled()),
+    use() {
+      if (taken) return;
+      taken = true;
+      G.audio && G.audio.play('pickup', { vol: 0.9, rev: 0.2 });
+      const start = grp.position.clone();
+      const startQ = grp.quaternion.clone();
+      tween(0.42, (k) => {
+        const cam = G.cam;
+        const tgt = floor.group.worldToLocal(cam.position.clone().add(new THREE.Vector3(0, -0.22, -0.35).applyQuaternion(cam.quaternion)));
+        const e = easeInOut(k);
+        grp.position.lerpVectors(start, tgt, e);
+        grp.scale.setScalar(1 - e * 0.55);
+        grp.rotation.y += 0.04;
+      }, () => {
+        floor.group.remove(grp);
+        if (id) G.give(id, name, desc);
+        if (onTake) onTake();
+      });
+    },
+  });
+  it.group = grp;
+  return it;
+}
+
+// static sign plane on a wall
+export function sign(B, text, x, y, z, ry, w = 0.5, h = 0.14, opts = {}) {
+  const pxw = Math.round(256 * Math.max(1, w / h / 4));
+  const t = label(text, { w: Math.min(1024, pxw), h: 64, font: opts.font || 'bold 30px Arial, sans-serif', bg: opts.bg ?? '#1c1d1e', fg: opts.fg || '#d9d4c6', lines: opts.lines || null, grime: opts.grime ?? 0.2, seed: text.length, border: opts.border || null });
+  const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.6, transparent: !opts.bg && opts.bg !== undefined, emissive: opts.glow ? 0xffffff : 0x000000, emissiveMap: opts.glow ? t : null, emissiveIntensity: opts.glow || 0 });
+  B.plane(m, x, y, z, w, h, ry);
+  return m;
+}
+
+// pipe label band with flow arrow
+export function pipeLabel(B, text, x, y, z, ry, { w = 0.7, color = '#c9a227', fg = '#141414' } = {}) {
+  const t = label(text, { w: 512, h: 64, bg: color, fg, font: 'bold 34px Arial', grime: 0.35, seed: text.length * 3 });
+  const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 });
+  B.plane(m, x, y, z, w, w / 8, ry);
+}

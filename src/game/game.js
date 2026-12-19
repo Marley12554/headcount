@@ -1,0 +1,371 @@
+// Game flow: title, play, pause, power, checkpoints, ambience, death and respawn.
+import * as THREE from 'three';
+import { G, floorName } from './state.js';
+import { input } from './input.js';
+import { M } from '../render/materials.js';
+import { updateTweens, wait, tween } from './things.js';
+import { decorateSeals, BUILT } from '../levels/stairdoors.js';
+import { STAIR as S } from '../world/mapdraw.js';
+import { pryable } from './pry.js';
+import { clamp, damp, lerp, smooth } from '../util.js';
+
+const $ = (id) => document.getElementById(id);
+const _up = new THREE.Vector3();
+
+export class Game {
+  constructor() {
+    this.titleT = 0;
+    this.powerK = 0;
+    this.lastZoneKind = null;
+    this.paused = false;
+    this.settings = { sens: 1, vol: 0.8, bright: 1, scale: 1, shadow: true, invert: false };
+    this.checkT = 0;
+    this.started = false;
+  }
+  init() {
+    const { world, player } = G;
+    const ext = world.ext;
+    const lobby = world.floors.get(0);
+    // side door of the lobby: propped open from outside
+    const side = lobby.doors.find((d) => d.name === 'side');
+    side.theta = side.target = side.angleAway(-1);
+    side.pivot.rotation.y = side.base + side.theta; side.updateTip();
+    ext.sideDoor = { door: side, shut: false };
+    ext.doors.push(side);
+    side.lock = { type: 'never' };
+    side.interactable.enabled = () => !G.flag('sealed');
+    // brick holding it
+    const brick = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.06, 0.1), M('brick'));
+    brick.position.set(side.tip.x + 0.05, 0.03, side.tip.y + 0.06); brick.rotation.y = 0.4;
+    brick.castShadow = true; ext.group.add(brick);
+    decorateSeals(world.stair);
+    this.setupPry();
+    // exit signs run on battery
+    M('em_exit').emissiveIntensity = 1.5;
+    player.setPose(26.4, -0.15, -25.6, Math.PI * 0.94);
+    player.zone = world.zoneFor(player.pos, ext.zone);
+    G.checkpoint = { x: 24, y: 0, z: 7.0, yaw: Math.PI };
+    this.loadSettings();
+    this.wireUI();
+    G.state = 'title';
+  }
+  setupPry() {
+    const st = G.world.stair;
+    // floor 11 stair door: something heavy jammed it shut from the floor side; a crowbar does it
+    const d10 = st.door(10);
+    if (d10) {
+      const pos = () => ({ x: 18.5, y: 41, z: 20.5 });
+      pryable(d10.interactable, {
+        sec: 2.6, pos,
+        can: () => G.has('crowbar') && d10.lock && d10.lock.type === 'jammed',
+        onTick: (k) => { d10.theta = Math.sin(G.t * 40) * 0.006 * k; d10.pivot.rotation.y = d10.base + d10.theta; },
+        onDone: () => { d10.lock = null; d10.theta = 0; G.audio.play('pop', { pos: pos(), vol: 1 }); d10.open(G.player.pos.x, G.player.pos.z, 0.6); const f10 = G.world.floors.get(10); if (f10 && f10.def.onDoorPried) f10.def.onDoorPried(f10); },
+      });
+    }
+    // roof door: padlocked chain through the push bar, stair side
+    const dR = st.door(20);
+    if (dR) {
+      const pos = () => ({ x: 18.6, y: 81, z: 20.5 });
+      pryable(dR.interactable, {
+        sec: 2.2, pos,
+        can: () => G.has('crowbar') && dR.lock && dR.lock.type === 'chain',
+        onDone: () => { dR.lock = null; G.audio.play('chain', { pos: pos(), vol: 1.2 }); G.audio.play('bang', { pos: pos(), vol: 0.5, delay: 0.15 }); if (st.onRoofChain) st.onRoofChain(); },
+      });
+    }
+  }
+  // ---------------- settings & menus ----------------
+  loadSettings() {
+    try { Object.assign(this.settings, JSON.parse(localStorage.getItem('headcount.settings') || '{}')); } catch (e) { /* ignore */ }
+    const s = this.settings;
+    $('sSens').value = s.sens; $('sVol').value = s.vol; $('sBright').value = s.bright; $('sScale').value = s.scale;
+    $('sShadow').checked = s.shadow; $('sInvert').checked = s.invert;
+    this.applySettings();
+  }
+  applySettings() {
+    const s = this.settings;
+    input.sens = s.sens; input.invert = s.invert;
+    G.audio.setVolume(s.vol);
+    G.renderer.uniforms.exposure.value = s.bright;
+    if (G.renderer.scale !== s.scale) G.renderer.setScale(s.scale);
+    G.flashlight.spot.castShadow = s.shadow;
+    try { localStorage.setItem('headcount.settings', JSON.stringify(s)); } catch (e) { /* ignore */ }
+  }
+  wireUI() {
+    const s = this.settings;
+    const bind = (id, k, f = parseFloat) => $(id).addEventListener('input', (e) => { s[k] = e.target.type === 'checkbox' ? e.target.checked : f(e.target.value); this.applySettings(); });
+    bind('sSens', 'sens'); bind('sVol', 'vol'); bind('sBright', 'bright'); bind('sScale', 'scale');
+    bind('sShadow', 'shadow'); bind('sInvert', 'invert');
+    $('startBtn').addEventListener('click', () => this.begin());
+    $('resumeBtn').addEventListener('click', () => this.resume());
+    $('restartBtn').addEventListener('click', () => { this.resume(); this.respawn(true); });
+    $('titleSettings').addEventListener('click', () => { this.settingsFromTitle = true; $('title').classList.add('hidden'); $('pause').classList.remove('hidden'); $('restartBtn').classList.add('hidden'); $('resumeBtn').textContent = 'Back'; });
+    $('clickcatch').addEventListener('click', () => { input.lock(); });
+    input.onLockChange = (locked) => {
+      if (locked) { $('clickcatch').classList.add('hidden'); $('pause').classList.add('hidden'); this.paused = false; G.audio.setDuck(this.duck ?? 1, 0.1); return; }
+      if (G.state === 'play' || G.state === 'cut') this.pause();
+    };
+    input.onPauseButton = () => { if ((G.state === 'play' || G.state === 'cut') && !this.paused) this.pause(); };
+    document.addEventListener('visibilitychange', () => { if (document.hidden && (G.state === 'play' || G.state === 'cut') && !this.paused && this.started && !G.debug) this.pause(); });
+    document.addEventListener('pointerlockerror', () => { if (G.state === 'play' && !this.paused) $('clickcatch').classList.remove('hidden'); });
+  }
+  showTitle() {
+    $('title').classList.remove('hidden');
+    G.state = 'title';
+  }
+  begin() {
+    if (this.started) return;
+    this.started = true;
+    G.audio.init();
+    this.applySettings();
+    if (input.touchMode) {
+      // phones: take the whole screen, sideways, where the browser allows it
+      try {
+        const el = document.documentElement, rq = el.requestFullscreen || el.webkitRequestFullscreen;
+        const p = rq && rq.call(el, { navigationUI: 'hide' });
+        const lockO = () => { try { const o = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if (o && o.catch) o.catch(() => {}); } catch (e) { /* ignore */ } };
+        if (p && p.then) p.then(lockO, () => {}); else lockO();
+      } catch (e) { /* ignore */ }
+    }
+    input.lock();
+    $('title').classList.add('hidden');
+    G.ui.fadeBlack(1, 0);
+    G.state = 'play';
+    this.duck = 1;
+    G.player.updateCamera(0);
+    wait(0.4, () => G.ui.fadeBlack(0, 2600));
+  }
+  // debug: teleport
+  tp(x, y, z, yaw = G.player.yaw, pitch = 0) {
+    const p = G.player;
+    p.setPose(x, y, z, yaw, pitch);
+    p.zone = G.world.zoneFor(p.pos, p.zone);
+    p.eye = p.forced ?? 1.62;
+    p.updateCamera(0);
+  }
+  // debug: point the view at a world position, and press E on whatever that hits
+  aim(x, y, z) {
+    const p = G.player, e = p.eyePos(new THREE.Vector3());
+    const dx = x - e.x, dy = y - e.y, dz = z - e.z;
+    p.yaw = Math.atan2(-dx, -dz); p.pitch = Math.atan2(dy, Math.hypot(dx, dz));
+    p.updateCamera(0);
+  }
+  press() {
+    const t = G.interact.target;
+    if (!t) return 'none';
+    t.use();
+    const q = typeof t.pos === 'function' ? t.pos() : t.pos;
+    return 'used ' + [q.x, q.y, q.z].map((v) => v.toFixed(2)).join(',');
+  }
+  // test/debug entry without pointer lock
+  startHeadless() {
+    this.started = true; G.debug = true;
+    $('title').classList.add('hidden');
+    G.state = 'play';
+  }
+  pause() {
+    if (G.debug && !input.locked && !this.paused && !this.settingsFromTitle) { if (!this.wantPause) return; }
+    this.paused = true;
+    if (input.releaseTouches) input.releaseTouches();
+    $('pause').classList.remove('hidden'); $('restartBtn').classList.remove('hidden'); $('resumeBtn').textContent = 'Resume';
+    G.audio.setDuck(0.25, 0.2);
+  }
+  resume() {
+    if (this.settingsFromTitle) {
+      this.settingsFromTitle = false;
+      $('pause').classList.add('hidden'); $('title').classList.remove('hidden');
+      return;
+    }
+    $('pause').classList.add('hidden');
+    this.paused = false;
+    G.audio.setDuck(this.duck ?? 1, 0.2);
+    input.lock();
+  }
+  // ---------------- power ----------------
+  powerOn() {
+    if (G.flag('power')) return;
+    G.setFlag('power');
+    this.powerT = 0;
+    for (const f of G.world.floors.values()) { if (f.def.onPower) f.def.onPower(f); if (f.onPower) f.onPower(); }
+    if (G.world.elev && G.world.elev.drawInd) G.world.elev.drawInd(floorName(G.world.elev.level));
+    G.audio.play('clack', { vol: 0.5, rev: 1 });
+    G.audio.play('tubeOn', { vol: 0.6, delay: 0.3 });
+  }
+  // ---------------- checkpoints & death ----------------
+  updateCheckpoint() {
+    const p = G.player, z = p.zone;
+    if (!z || z.kind !== 'stair') return;
+    const L = Math.round(p.pos.y / 4);
+    if (Math.abs(p.pos.y - L * 4) > 0.2 || p.pos.z < S.land + 0.2) return;
+    if (!BUILT.has(L)) return;
+    const c = G.checkpoint;
+    if (c && c.L === L) return;
+    G.checkpoint = { L, x: 20.6, y: L * 4, z: 20.1, yaw: Math.PI / 2 };
+  }
+  respawn(fromMenu = false) {
+    const p = G.player, c = G.checkpoint;
+    G.ui.fadeBlack(1, fromMenu ? 300 : 0);
+    const go = () => {
+      G.world.special = null;
+      p.camAnim = null; p.lockMove = false; p.lockLook = false; p.lookLimit = null; p.forced = null;
+      p.setPose(c.x, c.y, c.z, c.yaw);
+      p.zone = G.world.zoneFor(p.pos, p.zone);
+      p.fear = 0; p.stamina = 1; p.exhausted = false;
+      G.ui.closeNote();
+      if (G.monster) G.monster.reset();
+      if (G.director) G.director.onRespawn();
+      G.state = 'play';
+      this.duck = 1; G.audio.setDuck(1, 1.5);
+      G.renderer.uniforms.redTint.value = 0;
+      wait(0.6, () => G.ui.fadeBlack(0, 2200));
+    };
+    if (fromMenu) wait(0.35, go); else go();
+  }
+  // ---------------- ending ----------------
+  ending() {
+    if (G.state === 'end') return;
+    G.state = 'end';
+    const off = G.flag('indexOff');
+    const found = ['lena', 'tran', 'cred', 'transcript', 'ref', 'haverly'].filter((k) => G.secrets[k]).length;
+    const t = Math.floor(this.playT || 0), mm = Math.floor(t / 60), ss = String(t % 60).padStart(2, '0');
+    const hh = mm >= 60 ? Math.floor(mm / 60) + ':' + String(mm % 60).padStart(2, '0') : String(mm);
+    $('endText').innerHTML = `<div class="tt">HEADCOUNT</div>`
+      + `<div class="ecount"><span>IN BUILDING</span><b>${off ? 0 : 1}</b></div>`
+      + `<div class="small">${found} / 6 &nbsp;·&nbsp; ${hh}:${ss}</div>`
+      + `<div id="againBtn" class="btn small hidden">Begin again</div>`;
+    G.audio.setDuck(0.0, 2.2);
+    const el = $('ending');
+    el.classList.remove('hidden');
+    requestAnimationFrame(() => el.classList.add('show'));
+    setTimeout(() => {
+      try { document.exitPointerLock(); } catch (e) { /* ignore */ }
+      const b = $('againBtn'); b.classList.remove('hidden');
+      b.addEventListener('click', () => location.reload());
+    }, 7000);
+  }
+  // ---------------- ambience ----------------
+  ambience(dt) {
+    const A = G.audio; if (!A.ok) return;
+    const p = G.player, z = p.zone;
+    const k = z ? z.kind : 'outside';
+    const L = Math.round(p.pos.y / 4);
+    const pw = G.flag('power');
+    let v = { rainHi: 0, rainLo: 0, rainIn: 0, wind: 0, room: 0.12, hum: 0, fans: 0, water: 0 };
+    if (k === 'outside') v = { ...v, rainHi: 0.42, rainLo: 0.32, wind: 0.12, room: 0 };
+    else if (k === 'gondola') v = { ...v, rainHi: 0.5, rainLo: 0.3, wind: 0.5, room: 0 };
+    else if (k === 'stair') v = { ...v, rainIn: 0.03 + Math.max(0, L) * 0.004, wind: 0.015 + Math.max(0, L) * 0.004, room: 0.22, hum: pw ? 0.01 : 0 };
+    else if (k === 'elev') v = { ...v, room: 0.18, hum: 0.025 };
+    else if (k === 'floor' || k === 'plenum') {
+      const f = z.floor, def = f ? f.def : {};
+      if (L >= 0) v = { ...v, rainIn: 0.16 + Math.min(L, 20) * 0.006, rainHi: 0.025, wind: 0.02 + L * 0.006, room: 0.12, hum: pw ? 0.012 : 0 };
+      else v = { ...v, room: 0.3, hum: pw ? 0.03 : 0 };
+      if (def.amb) Object.assign(v, typeof def.amb === 'function' ? def.amb(p.pos) : def.amb);
+    }
+    if (L >= 20 && k !== 'stair') { v.wind = 0.55; v.rainHi = 0.45; v.rainLo = 0.3; v.rainIn = 0; }
+    const lightningDuck = 1;
+    for (const key in v) A.setLoop(key, v[key] * lightningDuck, 0.6);
+    if (z && z.reverb && z.reverb !== this.lastReverb) { this.lastReverb = z.reverb; A.setReverb(z.reverb, z.wet ?? 0.3); }
+    // occasional building sounds: settling, distant knocks, drips. Not tied to the monster.
+    this.ambT = (this.ambT ?? 12) - dt;
+    if (this.ambT <= 0 && k !== 'outside') {
+      this.ambT = 9 + Math.random() * 22;
+      const ang = Math.random() * Math.PI * 2, d = 8 + Math.random() * 14;
+      const pos = { x: p.pos.x + Math.cos(ang) * d, y: p.pos.y + (Math.random() - 0.4) * 4, z: p.pos.z + Math.sin(ang) * d };
+      const r = Math.random();
+      if (r < 0.45) A.play('creakBuilding', { pos, vol: 0.5 });
+      else if (r < 0.75 && L < 0) A.play('drip', { pos, vol: 0.5 });
+      else if (r < 0.9) A.play('knock', { pos, vol: 0.18, occl: 0.8 });
+      else A.play('creakBuilding', { pos, vol: 0.3 });
+    }
+  }
+  // ---------------- per-frame ----------------
+  step(dt) {
+    const { world, player, flashlight, interact } = G;
+    if (G.state === 'play') this.playT = (this.playT || 0) + dt;
+    player.zone = world.zoneFor(player.pos, player.zone);
+    if (player.zone && player.zone.pre) player.zone.pre(dt);
+    player.update(dt);
+    player.zone = world.zoneFor(player.pos, player.zone);
+    if (G.state === 'play' && input.hit('KeyF') && !player.noLight) flashlight.toggle();
+    world.update(dt);
+    updateTweens(dt);
+    if (G.director) G.director.update(dt);
+    if (G.monster) G.monster.update(dt);
+    interact.update(dt);
+    this.triggers(dt);
+    this.updateCheckpoint();
+  }
+  // debug: run the simulation without drawing (soak tests). each(dt) runs before every step.
+  sim(sec, each, dt = 1 / 30) {
+    for (let t = 0; t < sec; t += dt) {
+      if (each && each(dt) === false) break;
+      G.t += dt; G.dt = dt;
+      if ((G.state === 'play' || G.state === 'cut') && !this.paused) this.step(dt);
+      G.flashlight.update(dt, G.cam, G.player);
+    }
+  }
+  frame(dt) {
+    const { world, player, cam, renderer, flashlight, lights, ui, interact, audio } = G;
+    G.t += dt; G.dt = dt;
+    if (G.state === 'title') this.titleCam(dt);
+    const running = (G.state === 'play' || G.state === 'cut') && !this.paused;
+    if (running) {
+      this.step(dt);
+    } else if (G.state === 'title') {
+      world.update(dt);
+    }
+    world.updateVisibility();
+    ui.update(dt);
+    if (input.touchMode) {
+      const playing = running && G.state === 'play';
+      if (playing !== this.touchShown) { this.touchShown = playing; document.body.classList.toggle('playing', playing); if (!playing && input.releaseTouches) input.releaseTouches(); }
+      const live = playing && !!interact.target;
+      if (live !== this.useLive) { this.useLive = live; $('tbUse').classList.toggle('live', live); }
+    }
+    flashlight.update(dt, cam, player);
+    // power ramp for shared emissive surfaces
+    const pw = G.flag('power');
+    if (pw) this.powerT = (this.powerT || 0) + dt;
+    const pk = pw ? (this.powerT < 1.8 ? (Math.random() < 0.4 ? 1 : 0.05) : 1) : 0;
+    this.powerK = pk;
+    M('em_troffer_on').emissiveIntensity = pk * 1.15;
+    M('em_emerg').emissiveIntensity = pw ? 2.2 : 0;
+    M('em_screen').emissiveIntensity = pw ? 0.55 : 0;
+    M('em_vend').emissiveIntensity = pw ? 0.9 * (0.92 + Math.random() * 0.08) : 0;
+    // lightning only reaches spaces with windows
+    const ext = world.ext;
+    if (ext) {
+      const zk = player.zone ? player.zone.kind : 'outside';
+      const lit = zk === 'outside' || zk === 'gondola' || (zk === 'floor' && player.zone.level >= 0 && !player.zone.floor.def.noWindows);
+      if (!lit) ext.hemi.intensity = 0.0;
+      else if (zk === 'floor') ext.hemi.intensity = ext.hemi.intensity * (player.zone.floor.def.lightningMul ?? 0.5);
+    }
+    lights.update(dt, cam.position, (fx) => world.fixtureVisible(fx));
+    if (audio.ok) {
+      _up.set(0, 1, 0).applyQuaternion(cam.quaternion);
+      audio.setListener(cam.position, player.fwd, _up);
+      this.ambience(dt);
+    }
+    renderer.render(G.scene, cam, G.t);
+    input.endFrame();
+  }
+  titleCam(dt) {
+    const cam = G.cam;
+    this.titleT += dt;
+    const t = this.titleT;
+    cam.position.set(30 + Math.sin(t * 0.05) * 1.5, 1.4 + Math.sin(t * 0.13) * 0.05, -27.5);
+    cam.up.set(0, 1, 0);
+    cam.lookAt(26 + Math.sin(t * 0.04) * 2, 34 + Math.sin(t * 0.07) * 3, 10);
+    cam.updateMatrixWorld();
+    G.player.fwd.set(0, 0, -1).applyQuaternion(cam.quaternion);
+  }
+  // world events tied to where the player is
+  triggers(dt) {
+    const p = G.player, z = p.zone;
+    const lobby = G.world.floors.get(0);
+    // lockdown: once the player is properly inside and has turned away from the door
+    if (!G.flag('sealed') && z && z.kind === 'floor' && z.level === 0) {
+      if ((p.pos.x < 44 && p.fwd.x < -0.2) || p.pos.x < 39) lobby.lockdown();
+    }
+    for (const f of G.world.floors.values()) if (f.trigger && z && z.floor === f) f.trigger(p, dt);
+  }
+}

@@ -1,0 +1,131 @@
+// f19 (knock, release, drawer, key, console) -> roof (key, slew, gate, board) -> ride down -> finale -> ending
+import { open } from './harness.mjs';
+const { page, ev, gwait, shot, close } = await open();
+const INDEX_OFF = process.argv[2] === 'off';
+await ev(() => {
+  const G = __G, g = G.game; g.startHeadless(); g.powerOn(); G.flashlight.toggle(true);
+  G.director.cool = 1e9; G.director.insideT = 1e9; G.secrets.cred = true;
+  G.log = []; const m = G.monster, ss = m.setState.bind(m);
+  m.setState = (s, enc) => { G.log.push([+G.t.toFixed(1), s, enc && enc.kind]); ss(s, enc); };
+  // find a spot from which this item is the interaction target
+  G.reach = (it, L) => {
+    const f = G.world.floors.get(L), gr = f.grid, P = typeof it.pos === 'function' ? it.pos() : it.pos;
+    for (const r of [0.8, 1.05, 1.3, 0.6]) for (let k = 0; k < 24; k++) {
+      const a = k / 24 * 6.283, x = P.x + Math.sin(a) * r, z = P.z + Math.cos(a) * r;
+      if (!gr.navOk(Math.floor(x * 5), Math.floor(z * 5)) && gr.blockedAt(Math.floor(x * 5), Math.floor(z * 5))) continue;
+      const c = gr.collide(x, z, 0.3); if (Math.hypot(c[0] - x, c[1] - z) > 0.01) continue;
+      G.game.tp(x, f.y, z); G.game.aim(P.x, P.y, P.z); G.player.updateCamera(0);
+      G.interact.update(0);
+      if (G.interact.target === it) return [x, z];
+    }
+    return null;
+  };
+  G.itemNear = (L, x, y, z, pred) => { let best = null, bd = 1e9; for (const it of G.interact.items) { if (it.level !== L && it.level !== undefined && !it.anyLevel) continue; const P = typeof it.pos === 'function' ? it.pos() : it.pos; const d = Math.hypot(P.x - x, P.y - y, P.z - z); if (d < bd && (!pred || pred(it))) { bd = d; best = it; } } return bd < 0.5 ? G.interact.items.indexOf(best) : -1; };
+});
+const tapE = async () => { await page.keyboard.down('KeyE'); await gwait(0.12); await page.keyboard.up('KeyE'); await gwait(0.1); };
+const holdE = async (sec) => { await page.keyboard.down('KeyE'); await gwait(sec); await page.keyboard.up('KeyE'); await gwait(0.1); };
+const use = async (label, L, idx, how = 'tap', sec = 0) => {
+  const spot = await ev(({ L, idx }) => __G.reach(__G.interact.items[idx], L), { L, idx });
+  if (!spot) { console.log('FAIL reach', label, idx); return false; }
+  await gwait(0.05);
+  const tgt = await ev((idx) => __G.interact.target === __G.interact.items[idx], idx);
+  if (!tgt) { console.log('FAIL target lost', label); return false; }
+  if (how === 'tap') await tapE(); else await holdE(sec);
+  console.log('used', label, JSON.stringify(spot.map((v) => +v.toFixed(2))));
+  return true;
+};
+// ---------------- 19 ----------------
+const Y19 = 72;
+const doorI = await ev(() => { const d = __G.world.floors.get(18).doors.find((x) => x.name === 'haverly'); return __G.itemNear(18, d.mid.x, 73, d.mid.z); });
+const [drawerI, keyI, conI] = await ev(() => { const dI = __G.itemNear(18, 41.5, 72.6, 2.2); const kI = __G.itemNear(18, 41.6, 72.7, 2.5, (it) => it !== __G.interact.items[dI]); return [dI, kI, __G.itemNear(18, 42.4, 73.0, 2.5, (it) => it !== __G.interact.items[dI] && it !== __G.interact.items[kI])]; });
+console.log('drawer/key/console', drawerI, keyI, conI);
+console.log('haverly door item', doorI);
+await use('knock', 18, doorI);
+console.log(' after knock', JSON.stringify(await ev(() => { const d = __G.world.floors.get(18).doors.find((x) => x.name === 'haverly'); return { open: d.isOpen, pend: __G.director.pending && +__G.director.pending.t.toFixed(1) }; })));
+await shot('e_knock');
+await ev(() => { __G.director.pending = null; });
+const btnI = await ev(() => __G.itemNear(18, 44.5, 72.64, 10.35));
+await use('release button', 18, btnI);
+await gwait(1.8); await shot('e_kneel');
+await gwait(2.5);
+console.log(' after release', JSON.stringify(await ev(() => { const d = __G.world.floors.get(18).doors.find((x) => x.name === 'haverly'); return { open: d.isOpen, amt: +d.openAmt.toFixed(2), lock: !!d.lock }; })));
+await shot('e_dooropen');
+await use('drawer', 18, drawerI);
+await gwait(0.6);
+await ev((i) => { const P = __G.interact.items[i].pos(); __G.game.aim(P.x, P.y, P.z); }, keyI);
+await use('bmu key', 18, keyI);
+await shot('e_key');
+await gwait(0.8);
+console.log(' has bmukey', await ev(() => __G.has('bmukey')));
+await use('console login', 18, conI); await gwait(3.0); await shot('e_console');
+await use('console dash', 18, conI); await gwait(0.4);
+console.log(' console state ok');
+if (INDEX_OFF) {
+  await use('console confirm', 18, conI); await gwait(1.5);
+  console.log(' indexOff', await ev(() => __G.flag('indexOff')));
+  await shot('e_consoleoff');
+  await gwait(5);
+  console.log(' after indexOff', JSON.stringify(await ev(() => ({ st: __G.monster.state, log: __G.log.slice(-3) }))));
+  await ev(() => __G.monster.vanish());
+}
+// ---------------- roof ----------------
+await ev(() => { __G.director.pending = null; });
+const ksI = await ev(() => __G.itemNear(20, 38.1, 81.1, 3.1));
+const slI = await ev(() => __G.itemNear(20, 38.08, 81.05, 3.33));
+const gateI = await ev(() => __G.itemNear(20, 40.0, 81.0, 0.7));
+const boardI = await ev(() => __G.itemNear(20, 39.5, 80.7, -0.25));
+console.log('roof items', ksI, slI, gateI, boardI);
+await use('key switch', 20, ksI);
+await gwait(1.5);
+await use('slew', 20, slI, 'hold', 8.6);
+await shot('e_slewed');
+await use('gate', 20, gateI); await gwait(1.2);
+const tKey = await ev(() => __G.t);
+await use('board', 20, boardI); await gwait(3.2);
+console.log(' boarded', JSON.stringify(await ev(() => ({ zone: __G.player.zone && __G.player.zone.kind, fin: __G.director.finale, mon: __G.monster.state, log: __G.log.slice(-4) }))));
+await shot('e_aboard');
+// ride down: hold the lower button
+const downI = await ev(() => { const its = __G.interact.items.filter((it) => it.hold === 9999 && it.anyLevel && it.radius === 0.045); return its.map((it) => __G.interact.items.indexOf(it)); });
+console.log('pendant items', downI);
+const pressDown = async (sec) => {
+  await ev((i) => { const it = __G.interact.items[i]; const P = it.pos(); __G.game.aim(P.x, P.y, P.z); }, downI[0]);
+  await gwait(0.05);
+  const ok = await ev((i) => __G.interact.target === __G.interact.items[i], downI[0]);
+  if (!ok) { console.log('FAIL pendant not targeted'); return; }
+  await holdE(sec);
+};
+let shots = 0;
+for (let k = 0; k < 40; k++) {
+  await ev((i) => { const it = __G.interact.items[i]; const P = it.pos(); __G.game.aim(P.x, P.y, P.z); }, downI[0]);
+  await page.keyboard.down('KeyE');
+  await gwait(1.0);
+  const r = await ev(() => { const m = __G.monster, F = m.fin; const p = __G.player; return { py: +p.pos.y.toFixed(1), st: m.state, act: m.active, vis: m.body.root.visible, beat: F && F.i, mpos: m.active ? [+m.pos.x.toFixed(1), +m.pos.y.toFixed(1), +m.pos.z.toFixed(1)] : null }; });
+  if (k % 3 === 0 || r.vis) console.log(' ride', k, JSON.stringify(r));
+  if (r.vis && shots < 4) {
+    await page.keyboard.up('KeyE');
+    // look at it through the glass
+    await ev(() => { const f = __G.monster.body.headWorld(); __G.game.aim(f.x, f.y, f.z); });
+    await gwait(0.1); await shot('e_beat' + shots++); await gwait(0.3);
+    continue;
+  }
+  if (r.py < 1.0) break;
+}
+await page.keyboard.up('KeyE');
+await gwait(1.0);
+console.log(' landed', JSON.stringify(await ev(() => ({ py: __G.player.pos.y, mon: __G.monster.state, vis: __G.monster.body.root.visible, mpos: __G.monster.pos }))));
+await ev(() => { const P = __G.monster.body.headWorld(); __G.game.aim(P.x, P.y, P.z); }); await gwait(0.6); await shot('e_lobby');
+const offI = await ev(() => __G.interact.items.findIndex((it) => it.anyLevel && it.radius === 0.55));
+await ev((i) => { const P = __G.interact.items[i].pos(); __G.game.aim(P.x, P.y, P.z); }, offI);
+await gwait(0.05);
+await tapE(); await gwait(3);
+console.log(' stepped off', JSON.stringify(await ev(() => ({ pos: __G.player.pos, zone: __G.player.zone && __G.player.zone.kind, st: __G.state }))));
+await shot('e_street');
+// walk away from the building
+await ev(() => { __G.player.yaw = 0; __G.player.pitch = 0; });
+await page.keyboard.down('KeyW');
+for (let k = 0; k < 20; k++) { await gwait(1); const s = await ev(() => ({ z: +__G.player.pos.z.toFixed(1), st: __G.state })); if (k % 3 === 0) console.log(' walk', JSON.stringify(s)); if (s.st === 'end') break; }
+await page.keyboard.up('KeyW');
+await gwait(4);
+console.log(' end', JSON.stringify(await ev(() => ({ st: __G.state, text: document.getElementById('endText').innerText }))));
+await shot('e_end');
+await close();

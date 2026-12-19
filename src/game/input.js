@@ -1,0 +1,145 @@
+export const input = {
+  keys: {},
+  pressed: {},
+  mdx: 0, mdy: 0,
+  mouseDown: false, clicked: false, rclicked: false,
+  locked: false,
+  sens: 1,
+  invert: false,
+  el: null,
+  // touch: analog stick in [-1,1] (y forward = -1), run when pushed past the rim, crouch latch
+  touchMode: false, joyX: 0, joyY: 0, joyRun: false, crouchLatch: false,
+  init(el) {
+    this.el = el;
+    this.initTouch();
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Tab' || e.code === 'Space' || (e.ctrlKey && e.code !== 'ControlLeft')) e.preventDefault();
+      if (e.code === 'Tab') e.preventDefault();
+      if (!this.keys[e.code]) this.pressed[e.code] = true;
+      this.keys[e.code] = true;
+    });
+    window.addEventListener('keyup', (e) => { this.keys[e.code] = false; });
+    window.addEventListener('blur', () => { this.keys = {}; });
+    window.addEventListener('mousemove', (e) => {
+      if (!this.locked) return;
+      const mx = e.movementX || 0, my = e.movementY || 0;
+      if (Math.abs(mx) > 400 || Math.abs(my) > 400) return; // browser glitch spikes
+      this.mdx += mx; this.mdy += my;
+    });
+    window.addEventListener('mousedown', (e) => { if (e.button === 0) { this.mouseDown = true; this.clicked = true; } if (e.button === 2) this.rclicked = true; });
+    window.addEventListener('mouseup', (e) => { if (e.button === 0) this.mouseDown = false; });
+    window.addEventListener('contextmenu', (e) => e.preventDefault());
+    document.addEventListener('pointerlockchange', () => {
+      this.locked = document.pointerLockElement === this.el;
+      if (this.onLockChange) this.onLockChange(this.locked);
+    });
+  },
+  lock() {
+    if (this.touchMode) {
+      // no pointer lock on touch screens: treat the game as captured
+      this.locked = true;
+      setTimeout(() => { if (this.onLockChange) this.onLockChange(true); }, 0);
+      return;
+    }
+    try {
+      const p = this.el.requestPointerLock({ unadjustedMovement: false });
+      if (p && p.catch) p.catch(() => { try { this.el.requestPointerLock(); } catch (e) {} });
+    } catch (e) { /* ignore */ }
+  },
+  down(c) { return !!this.keys[c]; },
+  hit(c) { return !!this.pressed[c]; },
+  setTouchMode() {
+    if (this.touchMode) return;
+    this.touchMode = true;
+    document.body.classList.add('touch');
+  },
+  initTouch() {
+    const coarse = window.matchMedia && matchMedia('(hover: none) and (pointer: coarse)').matches;
+    if (coarse || navigator.maxTouchPoints > 1 && !matchMedia('(pointer: fine)').matches) this.setTouchMode();
+    window.addEventListener('touchstart', () => this.setTouchMode(), { passive: true, capture: true });
+    const root = document.getElementById('touch');
+    if (!root) return;
+    const base = document.getElementById('joy'), knob = base.firstElementChild;
+    const R = 58, LOOK = 1.9;
+    const joy = { id: null, ox: 0, oy: 0 };
+    const looks = new Map(), btns = new Map();
+    const placeBase = (x, y) => { base.style.left = x + 'px'; base.style.top = y + 'px'; };
+    const setKnob = (dx, dy) => { knob.style.transform = `translate(${dx}px, ${dy}px)`; };
+    const resetJoy = () => {
+      joy.id = null; this.joyX = this.joyY = 0; this.joyRun = false;
+      base.classList.remove('active', 'run'); base.style.left = base.style.top = ''; setKnob(0, 0);
+    };
+    const press = (b, down) => {
+      const k = b.dataset.k;
+      b.classList.toggle('down', down);
+      if (k) {
+        if (down) { if (!this.keys[k]) this.pressed[k] = true; this.keys[k] = true; } else this.keys[k] = false;
+        return;
+      }
+      if (!down) return;
+      const act = b.dataset.act;
+      if (act === 'crouch') { this.crouchLatch = !this.crouchLatch; b.classList.toggle('on', this.crouchLatch); }
+      else if (act === 'inv') { this.keys.Tab = !this.keys.Tab; b.classList.toggle('on', this.keys.Tab); }
+      else if (act === 'pause' && this.onPauseButton) this.onPauseButton();
+    };
+    root.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      for (const t of e.changedTouches) {
+        const b = t.target && t.target.closest ? t.target.closest('.tb') : null;
+        if (b) { btns.set(t.identifier, b); press(b, true); continue; }
+        if (joy.id === null && t.clientX < window.innerWidth * 0.42) {
+          joy.id = t.identifier; joy.ox = t.clientX; joy.oy = t.clientY;
+          placeBase(joy.ox, joy.oy); base.classList.add('active');
+        } else {
+          looks.set(t.identifier, { x: t.clientX, y: t.clientY, t0: performance.now(), moved: 0 });
+        }
+      }
+    }, { passive: false });
+    root.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      for (const t of e.changedTouches) {
+        if (t.identifier === joy.id) {
+          let dx = t.clientX - joy.ox, dy = t.clientY - joy.oy;
+          const d = Math.hypot(dx, dy);
+          // past the rim and mostly forward: run
+          this.joyRun = d > R * 1.45 && dy < -Math.abs(dx) * 0.8;
+          base.classList.toggle('run', this.joyRun);
+          if (d > R) { dx *= R / d; dy *= R / d; }
+          setKnob(dx, dy);
+          // dead zone, then a straight ramp to full speed at the rim
+          const m = Math.min(1, d / R), out = m < 0.14 ? 0 : (m - 0.14) / 0.86;
+          this.joyX = m ? dx / R / m * out : 0; this.joyY = m ? dy / R / m * out : 0;
+          continue;
+        }
+        const L = looks.get(t.identifier);
+        if (L) {
+          const dx = t.clientX - L.x, dy = t.clientY - L.y;
+          L.x = t.clientX; L.y = t.clientY; L.moved += Math.abs(dx) + Math.abs(dy);
+          // a long page in hand scrolls instead of turning the head
+          const se = this.scrollEl;
+          if (se && se.scrollHeight > se.clientHeight + 2) { se.scrollTop -= dy; this.mdx += dx * LOOK * 0.15; continue; }
+          this.mdx += dx * LOOK; this.mdy += dy * LOOK;
+        }
+      }
+    }, { passive: false });
+    const end = (e) => {
+      e.preventDefault();
+      for (const t of e.changedTouches) {
+        if (t.identifier === joy.id) { resetJoy(); continue; }
+        const b = btns.get(t.identifier);
+        if (b) { btns.delete(t.identifier); press(b, false); continue; }
+        const L = looks.get(t.identifier);
+        if (L) { looks.delete(t.identifier); if (L.moved < 14 && performance.now() - L.t0 < 300) this.clicked = true; }
+      }
+    };
+    root.addEventListener('touchend', end, { passive: false });
+    root.addEventListener('touchcancel', end, { passive: false });
+    this.releaseTouches = () => {
+      resetJoy(); looks.clear();
+      for (const b of btns.values()) press(b, false);
+      btns.clear();
+    };
+    window.addEventListener('blur', () => this.releaseTouches());
+  },
+  endFrame() { this.pressed = {}; this.mdx = 0; this.mdy = 0; this.clicked = false; this.rclicked = false; },
+};

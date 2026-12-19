@@ -1,0 +1,409 @@
+// Ground floor: atrium, security office, mail room, café, service hall, loading.
+import * as THREE from 'three';
+import * as P from '../world/props.js';
+import { R0, R90, R180, R270 } from '../world/props.js';
+import { M, defineMat } from '../render/materials.js';
+import { canvasTex, label } from '../render/textures.js';
+import { G } from '../game/state.js';
+import { note, pickup, sign, tween, wait } from '../game/things.js';
+import { coreDressing, emergency, powerTroffers, exitFixture, screen } from './common.js';
+import { pushBox } from '../world/stair.js';
+import { mulberry32 } from '../util.js';
+
+function slatTex(grille) {
+  return canvasTex(128, 256, (c, w, h) => {
+    if (grille) {
+      c.clearRect(0, 0, w, h);
+      c.fillStyle = '#8a8d90';
+      for (let x = 0; x < w; x += 16) c.fillRect(x, 0, 3, h);
+      for (let y = 0; y < h; y += 24) c.fillRect(0, y, w, 4);
+    } else {
+      c.fillStyle = '#6c6f71'; c.fillRect(0, 0, w, h);
+      for (let y = 0; y < h; y += 8) { c.fillStyle = 'rgba(0,0,0,.4)'; c.fillRect(0, y, w, 2); c.fillStyle = 'rgba(255,255,255,.08)'; c.fillRect(0, y + 3, w, 2); }
+      for (let i = 0; i < 40; i++) { c.fillStyle = `rgba(60,40,20,${Math.random() * 0.15})`; c.fillRect(Math.random() * w, Math.random() * h, 3, 10 + Math.random() * 40); }
+    }
+  }, { wrap: true });
+}
+
+export const lobby = {
+  level: 0, name: 'Lobby', H: 3.9, reverb: 'hall', wet: 0.4,
+  walls: ['wall_lobby', 'wall_stone', 'wall_office', 'wall_rest', 'wall_base', 'wall_core'],
+  floors: ['fl_stone', 'fl_vinyl', 'fl_conc', 'fl_tile', 'fl_carpet'],
+  surf: ['stone', 'tile', 'conc', 'tile', 'carpet'],
+  ceils: ['ce_lobby', 'ce_tile', 'ce_conc'],
+  regions: [
+    [0, 0, 47, 12, { wall: 1 }],
+    [1, 13, 9, 27, { wall: 2, floor: 1, ceil: 1 }],
+    [11, 12, 17, 28, { wall: 5 }],
+    [11, 24, 39, 27, { wall: 5 }],
+    [1, 29, 29, 34, { wall: 4, floor: 2, ceil: 2 }],
+    [31, 29, 46, 34, { wall: 4, floor: 2, ceil: 2 }],
+    [23, 18, 28, 22, { wall: 3, floor: 3, ceil: 1 }],
+    [30, 13, 46, 22, { wall: 0, floor: 3 }],
+    [41, 24, 46, 27, { wall: 2, floor: 4, ceil: 1 }],
+  ],
+  glassMat: (cx, cz) => (cz === 0 ? 'glass' : null),
+  draw(m) {
+    m.perimeter('W');
+    for (let x = 1; x < 47; x++) m.set(x, 0, x % 6 === 0 ? '#' : 'G');
+    m.hline(0, 47, 35, '#');
+    m.vline(0, 28, 35, '#'); m.vline(47, 23, 35, '#');
+    m.core(0);
+    m.set(29, 12, '#');
+    // security office + mail room
+    m.rect(0, 12, 10, 20);
+    for (let x = 2; x <= 6; x++) m.set(x, 12, 'G');
+    m.set(8, 12, 'a');
+    m.rect(0, 20, 10, 28);
+    m.set(5, 20, 'b'); m.set(5, 28, 'c');
+    // back wall, service hall doors
+    m.hline(10, 47, 28);
+    m.set(14, 28, 'd'); m.set(24, 28, 'i');
+    // café south wall + staff door
+    m.hline(29, 47, 23);
+    m.set(36, 23, 'l');
+    // wellness room
+    m.rect(40, 23, 47, 28);
+    m.set(40, 25, 'j');
+    // loading
+    m.vline(30, 28, 35);
+    m.set(30, 31, 'n');
+    // side entrance
+    m.set(47, 8, 'h');
+  },
+  doors: {
+    a: { lock: { type: 'thumb', side: 1 }, name: 'security' },
+    b: {}, c: {}, d: {}, i: {},
+    l: { lock: { type: 'oneway', side: 1 } },
+    j: {},
+    n: { kind: 'steel' },
+    h: { kind: 'steel', name: 'side' },
+  },
+  build(floor, B, g) {
+    const H = g.ceil;
+    const r = mulberry32(7);
+    coreDressing(floor, B, g, { seed: 1 });
+    // ---------------- atrium ----------------
+    // reception desk: three segments
+    B.box('wall_stone', 24, 0, 4.7, 7.6, 1.08, 0.12);
+    B.box('desk_dark', 24, 1.08, 4.65, 7.8, 0.05, 0.42);
+    B.box('desk_dark', 24, 0.72, 5.15, 7.4, 0.04, 0.8);
+    B.box('wall_stone', 19.9, 0, 5.3, 0.12, 1.08, 1.3); B.box('wall_stone', 28.1, 0, 5.3, 0.12, 1.08, 1.3);
+    g.rasterBox(19.8, 4.55, 28.2, 4.85, 1.1); g.rasterBox(19.8, 4.55, 20.0, 6.0, 1.1); g.rasterBox(28.0, 4.55, 28.2, 6.0, 1.1);
+    for (const x of [21.5, 24, 26.5]) {
+      B.box('plastic_dark', x, 0.76, 5.3, 0.5, 0.32, 0.03); B.box('screen_off', x, 0.79, 5.285, 0.47, 0.27, 0.004); B.box('plastic_dark', x, 0.76, 5.4, 0.18, 0.02, 0.14);
+    }
+    P.chair(B, g, 22.6, 5.9, 0.4); P.chair(B, g, 25.6, 6.2, -2.4);
+    B.box('plastic_dark', 27.2, 0.76, 5.05, 0.22, 0.07, 0.2);
+    P.papers(B, 24.3, 5.2, { n: 4, seed: 3, spread: 0.6, y: 0.762 });
+    note(floor, 'g_visitor', 23.4, 1.13, 4.6, { ry: 0.1 });
+    note(floor, 'g_sticky_desk', 21.55, 0.92, 5.27, { flat: false, ry: Math.PI });
+    // company wall above the elevator lobby
+    const logo = canvasTex(1024, 128, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#b8ae98'; c.font = '300 92px Helvetica Neue, Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('HAVERLY  MUTUAL', w / 2, h / 2); });
+    B.plane(new THREE.MeshStandardMaterial({ map: logo, transparent: true, roughness: 0.3, metalness: 0.8 }), 23.5, 3.25, 13.37, 7, 0.88, Math.PI);
+    // turnstile line z=8.5 with glass panels
+    const cabs = [19.4, 20.6, 21.8, 23.0, 24.2, 25.4, 26.6];
+    for (const x of cabs) {
+      B.box('steel', x, 0, 8.5, 0.28, 1.0, 1.4); B.box('plastic_dark', x, 1.0, 8.5, 0.3, 0.02, 1.42);
+      B.box('led_red', x, 1.02, 8.0, 0.04, 0.005, 0.02);
+      g.rasterBox(x - 0.15, 7.8, x + 0.15, 9.2, 1.0, { occ: false });
+      if (x < 26.6) { B.push(x + 0.14, 0.95, 8.5, 0, 0, -1.45); B.box('steel', 0, 0, 0, 0.03, 0.6, 0.03); B.pop(); }
+    }
+    const glassRun = (x0, z0, x1, z1) => {
+      const w = Math.abs(x1 - x0), d = Math.abs(z1 - z0);
+      B.box('glass_int', (x0 + x1) / 2, 0.02, (z0 + z1) / 2, Math.max(w, 0.02), 1.0, Math.max(d, 0.02));
+      B.box('steel', (x0 + x1) / 2, 1.0, (z0 + z1) / 2, Math.max(w, 0.04), 0.03, Math.max(d, 0.04));
+      g.rasterBox(Math.min(x0, x1) - 0.06, Math.min(z0, z1) - 0.06, Math.max(x0, x1) + 0.06, Math.max(z0, z1) + 0.06, 1.0, { occ: false });
+    };
+    glassRun(10.6, 8.5, 19.25, 8.5); glassRun(26.75, 8.5, 29.4, 8.5);
+    glassRun(10.6, 8.5, 10.6, 12.3); glassRun(29.4, 8.5, 29.4, 12.3);
+    // kiosk
+    B.box('steel_dark', 18.3, 0, 7.2, 0.4, 1.1, 0.3);
+    B.box('plastic_dark', 18.3, 1.1, 7.1, 0.5, 0.42, 0.06, 0, 0.25);
+    const kiosk = screen(B, 0.44, 0.3, 18.3, 1.31, 7.05, Math.PI, null);
+    B.box('plastic_dark', 18.3, 1.55, 7.1, 0.06, 0.04, 0.04); B.box('led_cam', 18.32, 1.565, 7.075, 0.006, 0.006, 0.004);
+    g.rasterBox(18.05, 7.0, 18.55, 7.4, 1.5);
+    floor.kiosk = kiosk;
+    // seating clusters
+    P.couch(B, g, 6, 3.6, R0); P.couch(B, g, 6, 7.4, R180);
+    B.box('desk_dark', 6, 0, 5.5, 1.4, 0.4, 0.8); g.rasterBox(5.3, 5.1, 6.7, 5.9, 0.4, { occ: false });
+    B.box('fl_carpet_exec', 6, 0.002, 5.5, 3.4, 0.004, 5.0);
+    P.plant(B, g, 2.2, 2.0, { seed: 3, h: 1.6 }); P.plant(B, g, 9.6, 2.0, { seed: 4, h: 1.5 });
+    P.couch(B, g, 40, 4.0, R0, { w: 2.4 }); B.box('desk_dark', 40, 0, 5.6, 1.2, 0.4, 0.6); g.rasterBox(39.4, 5.3, 40.6, 5.9, 0.4, { occ: false });
+    // big planters with dead trees
+    for (const [x, z] of [[14.5, 3], [33.5, 3], [44.5, 3.5], [14.5, 10.5]]) {
+      B.box('granite', x, 0, z, 1.6, 0.7, 1.6); B.box('soil', x, 0.7, z, 1.45, 0.02, 1.45);
+      g.rasterBox(x - 0.8, z - 0.8, x + 0.8, z + 0.8, 0.7, { occ: false });
+      B.cyl('plant_dead', x, 1.6, z, 0.05, 0.09, 1.8, 6);
+      for (let k = 0; k < 7; k++) { B.push(x, 1.4 + r() * 1.0, z, r() * 6, 0, 0.5 + r() * 0.6); B.box('plant_dead', 0, 0, 0, 0.025, 0.6 + r() * 0.6, 0.025); B.pop(); }
+      P.papers(B, x, z, { n: 4, seed: x | 0, spread: 1.1, y: 0.722 });
+    }
+    // wet floor sign and scattered papers
+    B.push(35, 0, 6.2, 0.6); B.box('yellow_metal', 0, 0, 0.12, 0.3, 0.62, 0.02, 0, -0.2); B.box('yellow_metal', 0, 0, -0.12, 0.3, 0.62, 0.02, 0, 0.2); B.pop();
+    P.papers(B, 30, 6, { n: 10, seed: 9, spread: 6 });
+    P.papers(B, 12, 6, { n: 6, seed: 10, spread: 4 });
+    // directory board on the core
+    B.box('desk_dark', 20.2, 1.1, 13.36, 1.2, 1.2, 0.04);
+    note(floor, 'g_directory', 20.2, 1.7, 13.33, { flat: false, ry: Math.PI, w: 1.0, h: 1.0, kind: 'typed' });
+    // all-staff memo pinned on the board next to it
+    B.box('cardboard', 26.4, 1.0, 13.37, 0.9, 0.8, 0.02);
+    note(floor, 'g_memo', 26.3, 1.45, 13.34, { flat: false, ry: Math.PI + 0.03 });
+    // index poster
+    P.poster(B, 'smile', 46.92, 1.7, 5.0, 0.7, 1.0, -Math.PI / 2);
+    P.poster(B, 'index', 1.08, 1.7, 9.0, 0.7, 1.0, Math.PI / 2);
+    // front doors: chained (static glass doors in the curtain wall)
+    for (const x of [22, 23, 24, 25]) {
+      B.box('frame', x + 0.5, 0, 0.5, 1.0, 0.1, 0.14); B.box('frame', x + 0.03, 0, 0.5, 0.06, 2.4, 0.14);
+      B.box('frame', x + 0.5, 2.35, 0.5, 1.0, 0.08, 0.14);
+      B.box('steel', x + (x % 2 ? 0.12 : 0.88), 0.85, 0.62, 0.03, 0.6, 0.03);
+    }
+    B.box('frame', 26.03, 0, 0.5, 0.06, 2.4, 0.14);
+    for (const xc of [23, 25]) {
+      for (let k = 0; k < 9; k++) { B.push(xc, 1.0 + Math.sin(k * 0.7) * 0.06, 0.64, 0, 0, k * 0.9); B.box('steel_dark', -0.12 + k * 0.03, 0, 0, 0.04, 0.012, 0.02); B.pop(); }
+      B.box('yellow_metal', xc, 0.88, 0.66, 0.06, 0.07, 0.025);
+      floor.interact({ pos: new THREE.Vector3(xc, 1.0, 0.65), radius: 0.4, reach: 1.8, use() { G.audio.play('chain', { pos: { x: xc, y: 1, z: 0.6 } }); G.audio.play('rattle', { pos: { x: xc, y: 1, z: 0.6 }, vol: 0.4 }); } });
+    }
+    // ---------------- security office (x1..9, z13..19) ----------------
+    B.box('desk', 4.5, 0, 13.55, 5, 0.9, 0.6); B.box('laminate', 4.5, 0.9, 13.5, 5.1, 0.04, 0.7);
+    g.rasterBox(2.0, 13.2, 7.0, 13.9, 0.94);
+    const monitors = [];
+    for (let i = 0; i < 4; i++) {
+      const x = 2.8 + i * 1.1;
+      B.box('plastic_dark', x, 0.94, 13.75, 0.6, 0.42, 0.08);
+      monitors.push(screen(B, 0.55, 0.36, x, 1.15, 13.79, 0, null));
+    }
+    floor.cctv = monitors;
+    P.chair(B, g, 4.2, 14.6, Math.PI + 0.3);
+    note(floor, 'g_guard', 5.6, 0.94, 13.65, { ry: 0.2 });
+    B.box('plastic_dark', 6.6, 0.94, 13.6, 0.08, 0.25, 0.05); // radio
+    B.cyl('plastic_beige', 3.2, 0.99, 13.5, 0.04, 0.035, 0.1, 10);
+    // lockdown panel + headcount display on the east wall
+    B.box('plastic_gray', 9.36, 1.1, 15.4, 0.08, 0.7, 1.0);
+    const panel = screen(B, 0.9, 0.55, 9.31, 1.48, 15.4, -Math.PI / 2, null);
+    floor.lockPanel = panel;
+    floor.interact({
+      pos: new THREE.Vector3(9.3, 1.45, 15.4), radius: 0.4, reach: 1.8,
+      use() {
+        G.audio.play(G.flag('power') ? 'beep' : 'clack', { pos: { x: 9.3, y: 1.4, z: 15.4 }, vol: 0.5 });
+        if (G.flag('power')) floor.drawLock(true);
+      },
+    });
+    const head = screen(B, 0.5, 0.2, 9.31, 2.15, 15.4, -Math.PI / 2, null);
+    floor.headcount = head;
+    // key cabinet with its door hanging open
+    B.box('door_steel', 9.34, 1.2, 17.6, 0.1, 0.7, 0.55);
+    B.push(9.27, 1.2, 17.33, -1.9); B.box('door_steel', 0.27, 0, 0, 0.55, 0.7, 0.02); B.pop();
+    for (let i = 0; i < 12; i++) { const hz = 17.4 + (i % 4) * 0.12, hy = 1.75 - Math.floor(i / 4) * 0.2; B.box('steel', 9.27, hy, hz, 0.04, 0.008, 0.008); if (i !== 6 && r() < 0.35) B.box('yellow_metal', 9.25, hy - 0.08, hz, 0.005, 0.06, 0.03); }
+    pickup(floor, {
+      id: 'genkey', name: 'Generator room key', desc: 'Brass. Red tag: GEN RM · B2', x: 9.22, y: 1.33, z: 17.64,
+      build(grp) {
+        const k = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.06, 0.018), M('yellow_metal')); grp.add(k);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.003, 6, 14), M('steel')); ring.position.y = 0.04; ring.rotation.y = Math.PI / 2; grp.add(ring);
+        const tag = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.05, 0.03), M('door_fire')); tag.position.set(0, -0.05, 0.012); grp.add(tag);
+      },
+    });
+    P.filing(B, g, 1.45, 18.6, R90, { h: 1.3 });
+    P.filing(B, g, 1.45, 17.9, R90, { h: 1.3 });
+    P.lockers(B, g, 3.5, 19.2, R180, { n: 4 });
+    P.bin(B, g, 7.8, 14.0);
+    P.poster(B, 'safety', 1.08, 1.6, 15.4, 0.5, 0.7, Math.PI / 2);
+    // ---------------- mail room ----------------
+    for (let k = 0; k < 3; k++) {
+      const x = 2.2 + k * 2.4;
+      B.box('desk', x, 0, 26.9, 2.2, 1.9, 0.4);
+      for (let i = 0; i < 6; i++) for (let j = 0; j < 9; j++) { B.box('desk_dark', x - 1.05 + j * 0.25, 0.4 + i * 0.25, 26.69, 0.01, 0.24, 0.02); if (r() < 0.4) B.box('paper', x - 0.95 + j * 0.25, 0.42 + i * 0.25, 26.8, 0.2, 0.02, 0.25); }
+      g.rasterBox(x - 1.1, 26.7, x + 1.1, 27.4, 1.9);
+    }
+    P.table(B, g, 5, 23.5, R0, { w: 3.6, d: 1.2, mat: 'laminate' });
+    P.boxes(B, g, 2.2, 21.5, { n: 6, seed: 11, spread: 1.0 });
+    B.box('cardboard', 4.4, 0.74, 23.4, 0.4, 0.3, 0.3, 0.3); B.box('cardboard', 5.6, 0.74, 23.7, 0.5, 0.2, 0.35, -0.2);
+    note(floor, 'g_mail', 5.2, 0.745, 23.1, { ry: -0.3 });
+    // mail carts
+    for (const [x, z] of [[8.3, 21.8], [8.0, 25.5]]) { B.box('cardboard', x, 0.3, z, 0.8, 0.6, 1.1); B.box('steel_dark', x, 0, z, 0.82, 0.3, 1.12); g.rasterBox(x - 0.42, z - 0.57, x + 0.42, z + 0.57, 0.9); }
+    // ---------------- café ----------------
+    B.box('desk_dark', 38, 0, 20.9, 12, 1.05, 0.7); B.box('laminate', 38, 1.05, 20.9, 12.1, 0.04, 0.8);
+    g.rasterBox(31.9, 20.5, 44.1, 21.3, 1.1);
+    B.box('steel', 35, 1.09, 20.8, 0.6, 0.45, 0.45); B.box('plastic_dark', 37.2, 1.09, 20.8, 0.3, 0.35, 0.3);
+    B.box('glass_int', 41, 1.09, 20.7, 1.6, 0.4, 0.5);
+    note(floor, 'g_cafe', 39.4, 1.09, 20.7, { ry: 0.2 });
+    const menu = canvasTex(512, 160, (c, w, h) => { c.fillStyle = '#151515'; c.fillRect(0, 0, w, h); c.fillStyle = '#ddd'; c.font = '22px Georgia'; ['DRIP 2.25', 'LATTE 4.10', 'SMILE SPECIAL 0.00 *'].forEach((t, i) => c.fillText(t, 30, 40 + i * 36)); c.font = '12px Arial'; c.fillText('* with Index over 90', 30, 148); });
+    B.plane(new THREE.MeshStandardMaterial({ map: menu, roughness: 0.5 }), 38, 2.4, 22.37, 3, 0.94, Math.PI);
+    for (const [x, z] of [[33, 15], [37, 16], [41, 15], [44, 18], [34, 18.5]]) {
+      B.cyl('steel_dark', x, 0.37, z, 0.04, 0.04, 0.74, 8); B.cyl('laminate', x, 0.74, z, 0.4, 0.4, 0.03, 18); B.cyl('steel_dark', x, 0.01, z, 0.25, 0.25, 0.02, 12);
+      g.rasterBox(x - 0.4, z - 0.4, x + 0.4, z + 0.4, 0.76, { occ: false });
+      for (let k = 0; k < 2; k++) { const a = r() * 6; P.chair(B, g, x + Math.cos(a) * 0.75, z + Math.sin(a) * 0.75, a + Math.PI / 2, { seed: k }); }
+    }
+    P.plant(B, g, 46, 13.6, { seed: 8 });
+    // ---------------- wellness room ----------------
+    B.box('leather', 44, 0, 25.5, 0.9, 0.5, 1.6); B.box('leather', 44.35, 0.5, 25.5, 0.2, 0.6, 1.6, 0, 0, -0.3);
+    g.rasterBox(43.5, 24.7, 44.6, 26.3, 1.0);
+    B.cyl('steel_dark', 42.3, 0.7, 25.5, 0.015, 0.015, 1.4, 6); B.box('plastic_dark', 42.3, 1.4, 25.5, 0.08, 0.06, 0.08);
+    B.box('led_red', 42.26, 1.43, 25.5, 0.005, 0.008, 0.008);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.02, 8, 30), M('plastic_gray')); ring.position.set(42.3, 1.42, 25.5); ring.rotation.y = Math.PI / 2; floor.group.add(ring);
+    g.rasterBox(42.1, 25.3, 42.5, 25.7, 1.5, { occ: false });
+    sign(B, 'WELLNESS ROOM', 39.6, 1.6, 25.0, -Math.PI / 2, 0.4, 0.1, { bg: '#2c2a26' });
+    P.plant(B, g, 46.3, 27.2, { seed: 13, dead: true });
+    // ---------------- service hall ----------------
+    B.box('painted_metal', 2.6, 0, 34.7, 2.4, 2.4, 0.3);
+    B.box('door_steel', 2.6, 0, 34.5, 1.8, 2.2, 0.04); sign(B, 'FREIGHT', 2.6, 2.3, 34.47, Math.PI, 0.4, 0.1);
+    g.rasterBox(1.4, 34.4, 3.8, 35, 2.4);
+    P.wallPanel(B, 12.5, 1.1, 28.62, 0, { w: 0.8, h: 1.0, mat: 'door_fire' });
+    sign(B, 'FIRE ALARM CONTROL', 12.5, 2.25, 28.62, 0, 0.6, 0.1, { bg: '#5a1510', fg: '#eee' });
+    for (let i = 0; i < 6; i++) B.box(i === 2 ? 'led_amber' : 'plastic_dark', 12.2 + i * 0.12, 1.7, 28.75, 0.04, 0.04, 0.01);
+    P.boxes(B, g, 19, 33.5, { n: 8, seed: 21, spread: 1.6 });
+    P.boxes(B, g, 27.6, 30.2, { n: 4, seed: 22, spread: 0.8 });
+    for (const x of [8, 16, 22]) { B.box('plastic_gray', x, 0, 34.6, 0.7, 1.0, 0.5); g.rasterBox(x - 0.35, 34.3, x + 0.35, 34.9, 1.0); }
+    P.lockers(B, g, 7.8, 29.35, R0, { n: 5 });
+    P.bin(B, g, 13.5, 30.0);
+    // ---------------- loading ----------------
+    for (const x of [34, 40]) {
+      B.box('painted_metal', x, 0, 34.95, 3.2, 3.2, 0.1);
+      const st = M('steel_dark'); B.box(st, x, 3.2, 34.85, 3.4, 0.3, 0.3);
+      sign(B, 'DOCK ' + (x === 34 ? 1 : 2), x, 3.0, 34.88, Math.PI, 0.5, 0.14, { bg: '#c9a227', fg: '#111' });
+    }
+    P.pallet(B, g, 36.5, 31, 0.2); P.boxes(B, g, 36.5, 31, { n: 6, seed: 31, spread: 0.9 });
+    P.pallet(B, g, 43, 30, 1.2);
+    B.box('yellow_metal', 42.5, 0, 33.2, 0.6, 0.15, 1.2); B.box('yellow_metal', 42.5, 0.15, 33.85, 0.5, 1.1, 0.1); g.rasterBox(42.1, 32.5, 42.9, 34, 1.2);
+    // ---------------- lights ----------------
+    for (const [x, z] of [[47 - 0.5, 9.4], [0.5, 12.9], [10, 30], [29.6, 31.5], [40.5, 24.4]]) exitFixture(floor, x, 2.4, z);
+    P.exitSign(B, 46.6, 2.4, 9.7, -Math.PI / 2);
+    powerTroffers(floor, B, [[24, 10.5], [12, 6], [36, 6], [24, 2.4, 'dying'], [14, 25.5], [32, 25.5], [5, 16.5], [20, 31.5], [38, 31], [38, 17]], { dist: 8, intensity: 1.2 });
+    floor.troffers(0, 0, 46, 34, { sx: 4, sz: 4, avoid: (x, z) => (x > 17 && x < 30 && z > 12 && z < 24) });
+    // ---------------- shutters ----------------
+    buildShutters(floor, B, g);
+    // screens wake up with emergency power
+    floor.drawLock = (touched) => {
+      panel.on(0.9);
+      panel.draw((c, w, h) => {
+        c.fillStyle = '#140404'; c.fillRect(0, 0, w, h);
+        c.fillStyle = '#ff4a3a'; c.font = 'bold 30px Arial'; c.fillText('LOCKDOWN ACTIVE', 22, 48);
+        c.font = '19px Courier New'; c.fillStyle = '#e8c8c0';
+        ['ENGAGED   02:02', 'AUTH      HAVERLY R.', 'SOURCE    EXEC 19', '', touched ? 'RELEASE AVAILABLE AT SOURCE ONLY' : 'ALL EXTERIOR OPENINGS SECURED'].forEach((l, i) => c.fillText(l, 22, 92 + i * 28));
+      });
+    };
+    let camT = 0, camGone = false, camSeen = 0;
+    const drawCam = (scr, n, figure) => scr.draw((c, w, h) => {
+      c.fillStyle = '#0b0d0c'; c.fillRect(0, 0, w, h);
+      // corridor in perspective
+      c.strokeStyle = 'rgba(160,175,165,.35)'; c.lineWidth = 2;
+      const vx = w * (0.45 + (n % 3) * 0.05), vy = h * 0.42;
+      for (const [x, y] of [[0, 0], [w, 0], [0, h], [w, h]]) { c.beginPath(); c.moveTo(x, y); c.lineTo(vx + (x ? 20 : -20), vy + (y ? 14 : -14)); c.stroke(); }
+      c.strokeRect(vx - 20, vy - 14, 40, 28);
+      if (figure) { c.fillStyle = 'rgba(205,205,195,.55)'; c.fillRect(vx - 3, vy - 12, 6, 25); c.fillRect(vx - 2, vy - 17, 4, 5); }
+      const img = c.getImageData(0, 0, w, h);
+      for (let i = 0; i < img.data.length; i += 4) { const v = (Math.random() - 0.5) * 40; img.data[i] += v; img.data[i + 1] += v; img.data[i + 2] += v; }
+      c.putImageData(img, 0, 0);
+      c.fillStyle = 'rgba(220,230,220,.8)'; c.font = '16px Courier New'; c.fillText('CAM ' + n, 8, 20);
+      c.fillText('02:31:0' + Math.floor(Math.random() * 10), w - 120, h - 10);
+    });
+    floor.updaters.push((dt) => {
+      if (!G.flag('power')) return;
+      const p = G.player;
+      const inOffice = p.zone && p.zone.floor === floor && p.pos.x < 10 && p.pos.z > 12.5 && p.pos.z < 20;
+      if (!inOffice) { if (camSeen > 1.2) camGone = true; return; }
+      camT -= dt;
+      if (camT > 0) return;
+      camT = 0.12;
+      // looking at monitor 4 (cam 6) from the desk
+      const look = p.pos.z < 16.5 && p.fwd.z < -0.6 && p.fwd.x > -0.2;
+      if (look) camSeen += 0.12;
+      const k = Math.floor(G.t * 8) % 4;
+      drawCam(monitors[k], [3, 4, 5, 6][k], k === 3 && !camGone);
+    });
+    floor.onPower = () => {
+      for (const m of monitors) m.on(0.7);
+      floor.drawLock(false);
+      head.on(0.8);
+      head.draw((c, w, h) => { c.fillStyle = '#020a04'; c.fillRect(0, 0, w, h); c.fillStyle = '#7dff9a'; c.font = 'bold 34px Courier New'; c.fillText('IN BUILDING', 16, 52); c.font = 'bold 64px Courier New'; c.fillText('2', w - 70, 82); });
+      kiosk.on(0.8);
+      kiosk.draw((c, w, h) => {
+        c.fillStyle = '#0c1620'; c.fillRect(0, 0, w, h); c.fillStyle = '#e6eef4'; c.textAlign = 'center';
+        c.font = '22px Arial'; c.fillText('VISITOR CHECK-IN', w / 2, 42);
+        c.strokeStyle = 'rgba(230,238,244,.6)'; c.lineWidth = 3; c.beginPath(); c.ellipse(w / 2, h / 2 + 6, 46, 62, 0, 0, Math.PI * 2); c.stroke();
+        c.font = '17px Arial'; c.fillText('Please look at the camera and smile', w / 2, h - 22);
+      });
+    };
+  },
+};
+
+function buildShutters(floor, B, g) {
+  const H = g.ceil;
+  const sections = [];
+  const solid = slatTex(false), grille = slatTex(true);
+  const add = (geoW, geoH, x, yTop, z, ry, grilleType) => {
+    const m = new THREE.MeshStandardMaterial({ map: (grilleType ? grille : solid).clone(), roughness: 0.5, metalness: 0.6, alphaTest: grilleType ? 0.5 : 0, side: THREE.DoubleSide });
+    m.map.repeat.set(geoW / 0.8, 0.0001); m.map.needsUpdate = true;
+    const geo = new THREE.PlaneGeometry(geoW, geoH); geo.translate(0, -geoH / 2, 0);
+    const mesh = new THREE.Mesh(geo, m);
+    mesh.position.set(x, yTop, z); mesh.rotation.y = ry; mesh.scale.y = 0.0001;
+    mesh.castShadow = false; mesh.receiveShadow = true;
+    floor.group.add(mesh);
+    const s = { mesh, m, h: geoH, k: 0, target: 0, w: geoW, speed: 1 };
+    sections.push(s);
+    // housing
+    B.box('steel_dark', x, yTop, z, ry ? 0.16 : geoW + 0.1, 0.2, ry ? geoW + 0.1 : 0.16);
+    return s;
+  };
+  // front grille, one per bay
+  const bays = [[1, 6], [7, 12], [13, 18], [19, 24], [25, 30], [31, 36], [37, 42], [43, 47]];
+  for (const [a, b] of bays) add(b - a, H - 0.25, (a + b) / 2, H - 0.2, 0.86, 0, true);
+  // side windows: contiguous runs of W cells on x=0 and x=47
+  for (const [x, zx] of [[0, 0.68], [47, 47.32]]) {
+    let run = null;
+    for (let z = 1; z <= 35; z++) {
+      const c = g.ch(x, z);
+      if (c === 'W') { if (!run) run = [z, z]; else run[1] = z; }
+      if (c !== 'W' && run) { add(run[1] - run[0] + 1, 1.72, zx, 2.6, (run[0] + run[1] + 1) / 2, Math.PI / 2, false); run = null; }
+    }
+  }
+  // side door
+  const door = add(1.1, 2.12, 47.2, 2.14, 8.5, Math.PI / 2, false);
+  door.door = true;
+  floor.shutters = sections;
+  floor.shutterDoor = door;
+  // collision once the door shutter is down
+  g.dyn.push({
+    collide(x, z, r) {
+      if (door.k < 0.5) return null;
+      const res = pushBox(x, z, r, 47.1, 7.9, 47.3, 9.1);
+      if (res[0] === x && res[1] === z) return null;
+      const dx = res[0] - x, dz = res[1] - z; return [dx, dz, Math.hypot(dx, dz)];
+    },
+    blocksSeg(ax, ay, az, bx, by, bz) {
+      if (door.k < 0.5 || (ax - 47.2) * (bx - 47.2) > 0) return false;
+      const t = (47.2 - ax) / (bx - ax); const zz = az + (bz - az) * t;
+      return zz > 7.9 && zz < 9.1;
+    },
+    raycast(ox, oy, oz, dx, dy, dz, maxT) {
+      if (door.k < 0.5 || Math.abs(dx) < 1e-6) return null;
+      const t = (47.2 - ox) / dx; if (t < 0 || t > maxT) return null;
+      const zz = oz + dz * t, yy = oy + dy * t;
+      if (zz < 7.9 || zz > 9.1 || yy > 2.12) return null;
+      return { t, nx: -Math.sign(dx), ny: 0, nz: 0 };
+    },
+  });
+  floor.updaters.push((dt) => {
+    for (const s of sections) {
+      if (s.k === s.target) continue;
+      s.k = Math.min(s.target, s.k + dt * s.speed / (s.h / 2.2));
+      s.mesh.scale.y = Math.max(0.0001, s.k);
+      s.m.map.repeat.y = Math.max(0.0001, s.k) * s.h / 0.8;
+      if (s.k >= s.target && s.door) { G.audio.play('bang', { pos: { x: 47.2, y: 0.2, z: 8.5 }, vol: 1.2 }); G.noise(47, 0, 8.5, 25, 'bang'); }
+    }
+  });
+  floor.lockdown = () => {
+    if (G.flag('sealed')) return;
+    G.setFlag('sealed');
+    if (G.world.ext) G.world.ext.sideDoor.shut = true;
+    door.target = 1; door.speed = 3.0;
+    G.audio.play('shutter', { pos: { x: 47.2, y: 2, z: 8.5 }, dur: 0.75, vol: 1.2 });
+    let i = 0;
+    for (const s of sections) {
+      if (s === door) continue;
+      const delay = 0.6 + i * 0.18; i++;
+      wait(delay, () => { s.target = 1; s.speed = 1; });
+      if (i % 3 === 1) G.audio.play('shutter', { pos: { x: s.mesh.position.x, y: 3, z: s.mesh.position.z }, dur: 2.2, vol: 0.9, delay });
+    }
+  };
+  floor.sealInstant = () => { G.setFlag('sealed'); if (G.world.ext) G.world.ext.sideDoor.shut = true; for (const s of sections) { s.k = s.target = 1; s.mesh.scale.y = 1; s.m.map.repeat.y = s.h / 0.8; } };
+}

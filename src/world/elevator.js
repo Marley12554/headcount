@@ -1,0 +1,270 @@
+import * as THREE from 'three';
+import { Builder } from './builder.js';
+import { ELEV as E } from './mapdraw.js';
+import { M } from '../render/materials.js';
+import { canvasTex } from '../render/textures.js';
+import { G, floorName } from '../game/state.js';
+import { clamp, damp, easeInOut } from '../util.js';
+import { pushBox } from './stair.js';
+
+const LEVELS = [-2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+
+export class Elevator {
+  constructor(scene, servedFloors) {
+    this.scene = scene;
+    this.served = servedFloors; // set of levels with landing doors that exist (floors built)
+    this.car = new THREE.Group(); this.car.name = 'elevcar';
+    scene.add(this.car);
+    this.y = 0; this.level = 0; this.target = null;
+    this.state = 'idle'; this.doorT = 0; this.openTimer = 0;
+    this.landing = new Map(); // level -> {group, panels, collider}
+    this.items = [];
+    this.buttons = [];
+    this.queueDir = 0;
+    this.buildCar();
+    this.motor = null;
+    this.fixture = { pos: new THREE.Vector3(), color: 0xfff0dc, intensity: 9, dist: 6, elev: true, on: () => G.flag('power'), flicker: 'buzz' };
+  }
+  buildCar() {
+    const B = new Builder();
+    const x0 = E.x0, x1 = E.x1, z0 = E.z0, z1 = E.z1, H = 2.4;
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    B.box('fl_lino', cx, -0.12, cz, x1 - x0, 0.12, z1 - z0);
+    B.box('steel', cx, H, cz, x1 - x0, 0.08, z1 - z0);
+    B.box('em_troffer', cx, H - 0.006, cz, 1.2, 0.006, 1.2);
+    // walls (brushed steel panels)
+    B.box('steel', x0 - 0.03, 0, cz, 0.06, H, z1 - z0);
+    B.box('steel', x1 + 0.03, 0, cz, 0.06, H, z1 - z0);
+    B.box('steel', cx, 0, z1 + 0.03, x1 - x0 + 0.12, H, 0.06);
+    // front wall with opening x [24, 25]
+    B.box('steel', (x0 + 24) / 2 - 0.03, 0, z0 - 0.03, 24 - x0 + 0.06, H, 0.06);
+    B.box('steel', (25 + x1) / 2 + 0.03, 0, z0 - 0.03, x1 - 25 + 0.06, H, 0.06);
+    B.box('steel', 24.5, 2.12, z0 - 0.03, 1.0, H - 2.12, 0.06);
+    // handrail
+    B.pipe('steel', [x0 + 0.06, 0.92, z0 + 0.3], [x0 + 0.06, 0.92, z1 - 0.2], 0.022);
+    B.pipe('steel', [x0 + 0.2, 0.92, z1 - 0.06], [x1 - 0.2, 0.92, z1 - 0.06], 0.022);
+    B.pipe('steel', [x1 - 0.06, 0.92, z0 + 0.3], [x1 - 0.06, 0.92, z1 - 0.2], 0.022);
+    // panel on front-right inner wall
+    const pnl = canvasTex(128, 320, (c, w, h) => {
+      c.fillStyle = '#2a2c2e'; c.fillRect(0, 0, w, h);
+      c.strokeStyle = '#777'; c.lineWidth = 2; c.strokeRect(4, 4, w - 8, h - 8);
+      c.fillStyle = '#ddd'; c.font = 'bold 15px Arial'; c.textAlign = 'center';
+      LEVELS.forEach((L, i) => { const col = i % 2, row = 6 - Math.floor(i / 2); c.fillText(floorName(L), 34 + col * 60, 64 + row * 36); });
+      c.font = '9px Arial'; c.fillText('HAVERLY MUTUAL', w / 2, 20); c.fillText('LOW RISE  B2–12', w / 2, 32);
+      c.fillStyle = '#111'; c.fillRect(30, 290, 68, 18);
+    });
+    const pm = new THREE.MeshStandardMaterial({ map: pnl, roughness: 0.4, metalness: 0.4 });
+    const px = 25.55, pz = z0 + 0.0;
+    B.plane(pm, px, 1.25, pz + 0.002, 0.32, 0.8, 0);
+    B.finish(this.car);
+    // buttons
+    LEVELS.forEach((L, i) => {
+      const col = i % 2, row = 6 - Math.floor(i / 2);
+      const bx = px - 0.16 + (34 + col * 60) / 128 * 0.32 + 0.045, by = 1.25 + 0.4 - (64 + row * 36 - 5) / 320 * 0.8;
+      const mat = new THREE.MeshStandardMaterial({ color: 0x8a8c8e, roughness: 0.3, metalness: 0.7, emissive: 0xffb050, emissiveIntensity: 0 });
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.012, 14), mat);
+      m.rotation.x = Math.PI / 2;
+      m.position.set(bx, by, pz + 0.008);
+      this.car.add(m);
+      const btn = { L, mesh: m, mat, lit: 0 };
+      this.buttons.push(btn);
+      this.items.push({
+        pos: () => m.getWorldPosition(new THREE.Vector3()), radius: 0.03, reach: 1.3, noOcclusion: true,
+        zoneTest: (z) => z && z.kind === 'elev',
+        use: () => this.press(btn),
+      });
+    });
+    // car indicator above door inside
+    this.ind = canvasTex(128, 48, (c, w, h) => { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); });
+    const im = new THREE.MeshBasicMaterial({ map: this.ind });
+    const ind = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.09), im);
+    ind.position.set(24.5, 2.25, E.z0 + 0.01);
+    this.car.add(ind);
+    // car doors
+    this.cdoors = [];
+    for (const s of [-1, 1]) {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(0.52, 2.1, 0.03), M('steel'));
+      p.position.set(24.5 + s * 0.25, 1.05, E.z0 + 0.04);
+      p.castShadow = true; p.receiveShadow = true;
+      this.car.add(p); this.cdoors.push({ m: p, s });
+    }
+    this.drawInd('L');
+  }
+  drawInd(txt) {
+    const c = this.ind.userData.canvas.getContext('2d');
+    c.fillStyle = '#050505'; c.fillRect(0, 0, 128, 48);
+    if (G.flag && G.flag('power')) { c.fillStyle = '#ff5a2a'; c.font = 'bold 34px Courier New'; c.textAlign = 'center'; c.fillText(txt, 64, 36); }
+    this.ind.needsUpdate = true;
+    for (const l of this.landing.values()) if (l.ind) {
+      const cc = l.ind.userData.canvas.getContext('2d');
+      cc.fillStyle = '#050505'; cc.fillRect(0, 0, 128, 48);
+      if (G.flag('power')) { cc.fillStyle = '#ff5a2a'; cc.font = 'bold 34px Courier New'; cc.textAlign = 'center'; cc.fillText(txt, 64, 36); }
+      l.ind.needsUpdate = true;
+    }
+  }
+  addLanding(L, floor) {
+    const y = L * 4;
+    const grp = new THREE.Group();
+    const B = new Builder();
+    const z = 13.5 - 0.15;
+    // frame
+    B.box('steel', 23.92, y, z, 0.1, 2.25, 0.06); B.box('steel', 25.08, y, z, 0.1, 2.25, 0.06); B.box('steel', 24.5, y + 2.15, z, 1.26, 0.12, 0.06);
+    // call panel
+    B.box('steel', 25.55, y + 0.95, z, 0.1, 0.3, 0.03);
+    B.finish(grp);
+    const panels = [];
+    for (const s of [-1, 1]) {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(0.5, 2.1, 0.03), M('steel'));
+      p.position.set(24.5 + s * 0.25, y + 1.05, z + 0.04);
+      p.castShadow = true; p.receiveShadow = true;
+      grp.add(p); panels.push({ m: p, s });
+    }
+    const cmat = new THREE.MeshStandardMaterial({ color: 0x777777, emissive: 0xffb050, emissiveIntensity: 0, roughness: 0.3, metalness: 0.6 });
+    const cb = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.015, 14), cmat);
+    cb.rotation.x = Math.PI / 2; cb.position.set(25.55, y + 1.1, z - 0.02);
+    grp.add(cb);
+    const ind = canvasTex(128, 48, (c) => { c.fillStyle = '#050505'; c.fillRect(0, 0, 128, 48); });
+    const indm = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.11), new THREE.MeshBasicMaterial({ map: ind }));
+    indm.rotation.y = Math.PI; indm.position.set(24.5, y + 2.42, z - 0.04);
+    grp.add(indm);
+    floor.group.parent ? floor.group.parent.add(grp) : this.scene.add(grp);
+    grp.name = 'landing' + L;
+    const land = { L, grp, panels, cmat, ind, floor, open: 0 };
+    this.landing.set(L, land);
+    // collider for closed landing doors
+    const self = this;
+    floor.grid.dyn.push({
+      collide(x, zz, r) {
+        if (land.open > 0.8 && self.level === L && !self.moving) return null;
+        const res = pushBox(x, zz, r, 24, 13.32, 25, 13.42);
+        if (res[0] === x && res[1] === zz) return null;
+        const dx = res[0] - x, dz = res[1] - zz;
+        return [dx, dz, Math.hypot(dx, dz)];
+      },
+      blocksSeg(ax, ay, az, bx, by, bz) {
+        if (land.open > 0.5 && self.level === L) return false;
+        if ((az - 13.4) * (bz - 13.4) > 0) return false;
+        const t = (13.4 - az) / (bz - az); const x = ax + (bx - ax) * t, yy = ay + (by - ay) * t;
+        return x > 24 && x < 25 && yy < 2.1;
+      },
+    });
+    floor.grid.shaftOpen = (sx, sz) => self.level === L && !self.moving && land.open > 0.8 && sx >= 23 * 5 && sx < 26 * 5;
+    this.items.push({
+      pos: new THREE.Vector3(25.55, y + 1.1, z - 0.02), radius: 0.06, reach: 1.6, level: L,
+      use: () => this.call(L, land),
+    });
+  }
+  allowed(L) {
+    if (!G.flag('power')) return false;
+    if ([-2, -1, 0, 3].includes(L)) return true;
+    if ((L === 7 || L === 10) && G.has('card2')) return true;
+    return false;
+  }
+  call(L, land) {
+    const A = G.audio;
+    A && A.play('beep', { pos: { x: 25.55, y: L * 4 + 1.1, z: 13.3 }, vol: 0.6 });
+    if (!G.flag('power')) { A && A.play('buzz', { pos: { x: 25.55, y: L * 4 + 1.1, z: 13.3 }, dur: 0.05, vol: 0.2 }); return; }
+    land.cmat.emissiveIntensity = 1.5;
+    if (this.level === L && !this.moving) { this.openDoors(); return; }
+    this.goTo(L);
+  }
+  press(btn) {
+    const A = G.audio;
+    const p = this.car.position;
+    A && A.play('beep', { pos: { x: 25.55, y: this.y + 1.2, z: E.z0 + 0.1 }, vol: 0.5 });
+    if (!G.flag('power')) return;
+    if (!this.allowed(btn.L)) {
+      btn.flash = 0.6;
+      A && A.play('deny', { pos: { x: 25.55, y: this.y + 1.2, z: E.z0 + 0.1 }, vol: 0.7 });
+      return;
+    }
+    if (btn.L === this.level && !this.moving) { this.openDoors(); return; }
+    btn.lit = 1;
+    this.goTo(btn.L);
+  }
+  goTo(L) {
+    this.target = L;
+    if (this.state === 'open' || this.state === 'opening') { this.state = 'closing'; G.audio && G.audio.play('elevDoor', { pos: { x: 24.5, y: this.y + 1, z: 13.6 }, vol: 0.8 }); }
+    else if (this.state === 'idle') this.startMove();
+  }
+  openDoors() {
+    if (this.state === 'open' || this.state === 'opening') { this.openTimer = 6; return; }
+    this.state = 'opening';
+    G.audio && G.audio.play('ding', { pos: { x: 24.5, y: this.y + 2.3, z: 13.4 }, vol: 0.6 });
+    G.audio && G.audio.play('elevDoor', { pos: { x: 24.5, y: this.y + 1, z: 13.6 }, vol: 0.8, delay: 0.3 });
+    G.noise(24.5, this.y, 13.4, 10, 'elevator');
+  }
+  startMove() {
+    this.state = 'moving'; this.moving = true;
+    this.from = this.y; this.to = this.target * 4;
+    this.dur = Math.max(2.5, Math.abs(this.to - this.from) / 3.6 + 1.6);
+    this.mt = 0;
+    if (!this.motor && G.audio) this.motor = G.audio.loop('motor', { x: 24.5, y: this.y, z: 15.5 }, 0.0);
+    this.motor && this.motor.set(0.25, 0.5);
+  }
+  playerInside(p) {
+    return p.x > E.x0 && p.x < E.x1 && p.z > E.z0 && p.z < E.z1;
+  }
+  update(dt) {
+    const doorSpeed = 1 / 1.4;
+    const L = this.level;
+    const land = this.landing.get(L);
+    if (this.state === 'opening') {
+      this.doorT = Math.min(1, this.doorT + dt * doorSpeed);
+      if (this.doorT >= 1) { this.state = 'open'; this.openTimer = 7; }
+    } else if (this.state === 'open') {
+      const p = G.player.pos;
+      const inDoor = Math.abs(p.x - 24.5) < 0.8 && p.z > 12.6 && p.z < 14.3 && Math.abs(p.y - this.y) < 1;
+      if (!inDoor) this.openTimer -= dt;
+      if (this.openTimer <= 0 || (this.target !== null && this.target !== L)) { this.state = 'closing'; G.audio && G.audio.play('elevDoor', { pos: { x: 24.5, y: this.y + 1, z: 13.6 }, vol: 0.8 }); }
+    } else if (this.state === 'closing') {
+      const p = G.player.pos;
+      const inDoor = Math.abs(p.x - 24.5) < 0.6 && p.z > 13.0 && p.z < 14.1 && Math.abs(p.y - this.y) < 1;
+      if (inDoor) { this.state = 'opening'; }
+      else {
+        this.doorT = Math.max(0, this.doorT - dt * doorSpeed);
+        if (this.doorT <= 0) { this.state = 'idle'; if (this.target !== null && this.target !== L) this.startMove(); else this.target = null; }
+      }
+    } else if (this.state === 'moving') {
+      this.mt += dt;
+      const t = clamp(this.mt / this.dur, 0, 1);
+      this.y = this.from + (this.to - this.from) * easeInOut(t);
+      const lv = Math.round(this.y / 4);
+      if (lv !== this.shownLevel) { this.shownLevel = lv; this.drawInd(floorName(lv)); }
+      if (t >= 1) {
+        this.y = this.to; this.level = this.target; this.moving = false; this.target = null;
+        for (const b of this.buttons) if (b.L === this.level) b.lit = 0;
+        const ld = this.landing.get(this.level); if (ld) ld.cmat.emissiveIntensity = 0;
+        this.motor && this.motor.set(0, 0.3);
+        this.state = 'idle';
+        this.openDoors();
+        if (this.onArrive) this.onArrive(this.level);
+      }
+    }
+    if (this.motor) this.motor.move({ x: 24.5, y: this.y + 1, z: 15.5 });
+    // animate doors
+    const o = easeInOut(this.doorT);
+    for (const d of this.cdoors) d.m.position.x = 24.5 + d.s * (0.25 + o * 0.47);
+    for (const [lv, ld] of this.landing) {
+      const op = lv === this.level && !this.moving ? o : 0;
+      ld.open = op;
+      for (const d of ld.panels) d.m.position.x = 24.5 + d.s * (0.25 + op * 0.47);
+    }
+    this.car.position.y = this.y;
+    this.fixture.pos.set(24.5, this.y + 2.2, 15.5);
+    for (const b of this.buttons) {
+      if (b.flash > 0) { b.flash -= dt; b.mat.emissiveIntensity = Math.sin(b.flash * 30) > 0 ? 1.2 : 0; }
+      else b.mat.emissiveIntensity = b.lit ? 1.4 : 0;
+    }
+  }
+  // zone
+  ground() { return this.y; }
+  collide(x, z, r) {
+    const open = this.doorT > 0.8 && !this.moving;
+    x = clamp(x, E.x0 + r, E.x1 - r);
+    if (!(open && x > 24 + r * 0.6 && x < 25 - r * 0.6)) z = Math.max(z, E.z0 + r);
+    else if (z < E.z0 + r) x = clamp(x, 24 + r * 0.9, 25 - r * 0.9);
+    z = Math.min(z, E.z1 - r);
+    return [x, z];
+  }
+}

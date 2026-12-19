@@ -1,0 +1,781 @@
+// 19: Executive. Carpet, walnut and glass. Every office looks onto the corridor and the corridor looks into
+// every office. Haverly's corner office is the only room with solid walls, and the only one with a light on.
+import * as THREE from 'three';
+import * as P from '../world/props.js';
+import { M, defineMat } from '../render/materials.js';
+import { canvasTex, label } from '../render/textures.js';
+import { G } from '../game/state.js';
+import { note, sign, tween, wait, readNote } from '../game/things.js';
+import { coreDressing, emergency, screen, camPath } from './common.js';
+import { mulberry32, clamp, easeInOut } from '../util.js';
+
+const FN = 0, FS = Math.PI, FE = -Math.PI / 2, FW = Math.PI / 2;
+const H = 3.0;
+
+defineMat('walnut', () => new THREE.MeshStandardMaterial({ color: 0x3b2619, roughness: 0.42 }));
+defineMat('walnut_dark', () => new THREE.MeshStandardMaterial({ color: 0x24160e, roughness: 0.4 }));
+defineMat('leather_ox', () => new THREE.MeshStandardMaterial({ color: 0x3a1d15, roughness: 0.48 }));
+defineMat('leather_blk', () => new THREE.MeshStandardMaterial({ color: 0x141312, roughness: 0.42 }));
+defineMat('brass', () => new THREE.MeshStandardMaterial({ color: 0x8a6c32, roughness: 0.32, metalness: 0.85 }));
+defineMat('marble', () => new THREE.MeshStandardMaterial({ color: 0xcfcac0, roughness: 0.22 }));
+defineMat('rug', () => new THREE.MeshStandardMaterial({ color: 0x2e2420, roughness: 1 }));
+defineMat('rug2', () => new THREE.MeshStandardMaterial({ color: 0x1f2a2e, roughness: 1 }));
+defineMat('piano', () => new THREE.MeshStandardMaterial({ color: 0x060606, roughness: 0.16, metalness: 0.1 }));
+defineMat('ivory', () => new THREE.MeshStandardMaterial({ color: 0xd8d2c0, roughness: 0.4 }));
+defineMat('bottle_g', () => new THREE.MeshStandardMaterial({ color: 0x18301c, roughness: 0.08, transparent: true, opacity: 0.82 }));
+defineMat('bottle_a', () => new THREE.MeshStandardMaterial({ color: 0x4a2810, roughness: 0.08, transparent: true, opacity: 0.82 }));
+defineMat('bottle_c', () => new THREE.MeshStandardMaterial({ color: 0x9a9890, roughness: 0.05, transparent: true, opacity: 0.4 }));
+defineMat('backdrop', () => new THREE.MeshStandardMaterial({ color: 0x77797b, roughness: 0.95, side: THREE.DoubleSide }));
+defineMat('softbox', () => new THREE.MeshStandardMaterial({ color: 0xcfcfcf, roughness: 0.9 }));
+defineMat('lantern', () => new THREE.MeshStandardMaterial({ color: 0xffe2b0, emissive: 0xffa850, emissiveIntensity: 2.2, roughness: 0.3, transparent: true, opacity: 0.92 }));
+defineMat('fireglass', () => new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.05, metalness: 0.2 }));
+defineMat('polo', () => new THREE.MeshStandardMaterial({ color: 0x1d3e6a, roughness: 0.9 }));
+defineMat('cake_old', () => new THREE.MeshStandardMaterial({ color: 0x8a8264, roughness: 0.95 }));
+defineMat('mold', () => new THREE.MeshStandardMaterial({ color: 0x3c4a2a, roughness: 1 }));
+
+// shared state for this floor's set pieces (rebuilt with the floor)
+const ST = { released: false, knocks: 0, drawerOpen: false, keyTaken: false, console: 'off', typing: 0 };
+
+export const f19 = {
+  level: 18, name: '19', H, reverb: 'office', wet: 0.26, lightningMul: 0.75,
+  walls: ['wall_exec', 'wall_core', 'wall_rest', 'wall_white', 'wall_office2'],
+  floors: ['fl_carpet_exec', 'fl_wood', 'fl_stone', 'fl_tile', 'fl_carpet_exec', 'fl_conc'],
+  surf: ['carpet', 'wood', 'stone', 'tile', 'glass', 'conc'],
+  ceils: ['ce_tile', 'ce_wood', 'ce_dark'],
+  noiseMul: 0.7,
+  regions: [
+    [18, 13, 29, 23, { wall: 1 }],
+    [23, 18, 28, 22, { wall: 2, floor: 3 }],
+    [19, 6, 29, 12, { floor: 2, ceil: 1 }],
+    [0, 6, 17, 28, { ceil: 1 }],
+    [0, 6, 4, 15, { floor: 1 }],
+    [37, 0, 46, 7, { ceil: 1 }],
+    [8, 3, 12, 7, { floor: 4 }],
+    [0, 30, 11, 35, { wall: 3, floor: 3 }],
+    [13, 30, 23, 35, { wall: 4, floor: 5, ceil: 2 }],
+  ],
+  amb: (p) => {
+    const inCEO = p.x > 36.5 && p.z < 8.5;
+    return { room: inCEO ? 0.05 : 0.09, hum: G.flag('power') ? 0.008 : 0, wind: inCEO ? 0.16 : 0.12 };
+  },
+  // Haverly's door has frosted sidelights; the lantern behind them is the only warm light on the floor
+  frosted: (cx, cz) => cz === 8 && (cx === 40 || cx === 42),
+  // the COO's glass front was put through from the corridor side
+  breakable: (cx, cz) => cz === 5 && (cx === 10 || cx === 11),
+  draw(m) {
+    m.perimeter('W');
+    m.core(18);
+    // north offices: glass fronts on z = 5, solid dividers on the facade columns
+    m.hline(1, 35, 5, 'G'); m.set(0, 5, '#');
+    for (const x of [6, 12, 18, 24, 30]) m.vline(x, 1, 5);
+    for (const x of [3, 9, 15, 20, 28, 33]) m.set(x, 5, 'n');
+    // reception's logo wall, free standing in front of the offices
+    m.hline(21, 27, 7);
+    // Haverly's office and anteroom, then the boardroom
+    m.vline(36, 1, 13);
+    m.hline(37, 46, 8); m.set(41, 8, 'h'); m.set(40, 8, 'G'); m.set(42, 8, 'G');
+    m.vline(36, 9, 12, 'G'); m.set(36, 10, 'a');
+    m.hline(37, 46, 13);
+    m.vline(36, 14, 25, 'G'); m.set(36, 19, 'b');
+    m.set(36, 26, '#'); m.hline(37, 46, 26); m.set(44, 26, 'd');
+    // south: pantry, media room, offices
+    m.hline(1, 11, 29); m.set(8, 29, 'c');
+    m.hline(13, 23, 29); m.set(15, 29, 'm');
+    m.hline(25, 29, 29, 'G'); m.set(27, 29, 'n');
+    m.hline(31, 35, 29, 'G'); m.set(33, 29, 'n');
+    m.hline(37, 46, 29, 'G'); m.set(39, 29, 'n'); m.set(47, 29, '#');
+    for (const x of [12, 24, 30, 36]) m.vline(x, 29, 34);
+    // lounge: a fireplace wall splitting the seating
+    m.hline(4, 9, 17);
+  },
+  doors: {
+    n: { kind: 'glass' }, a: { kind: 'glass' }, b: { kind: 'glass' },
+    h: { kind: 'exec', name: 'haverly', monsterOk: false, hinge: 0, hooks: { before: () => haverlyDoorBefore() } },
+    d: { kind: 'exec' }, c: { kind: 'wood' }, m: { kind: 'wood' },
+  },
+  build(floor, B, g) {
+    Object.assign(ST, { released: false, knocks: 0, drawerOpen: false, keyTaken: false, console: 'off', typing: 0, busy: false, pressing: false, denied: false, blink: -1 });
+    ST.floor = floor;
+    const r = mulberry32(1919);
+    coreDressing(floor, B, g, { seed: 19 });
+    reception(floor, B, g, r);
+    lounge(floor, B, g, r);
+    // ---------------- north offices ----------------
+    execOffice(floor, B, g, { x0: 0, x1: 6, wz: 0, fz: 5, door: 3, name: 'W. OKONKWO', title: 'CHIEF FINANCIAL OFFICER', seed: 1, mess: 'boxes' });
+    execOffice(floor, B, g, { x0: 6, x1: 12, wz: 0, fz: 5, door: 9, name: 'K. LINDQVIST', title: 'CHIEF OPERATING OFFICER', seed: 2, mess: 'wrecked' });
+    conference(floor, B, g, r);
+    execOffice(floor, B, g, { x0: 18, x1: 24, wz: 0, fz: 5, door: 20, name: 'H. BAPTISTE', title: 'GENERAL COUNSEL', seed: 4, mess: 'neat' });
+    execOffice(floor, B, g, { x0: 24, x1: 30, wz: 0, fz: 5, door: 28, name: 'R. SATO', title: 'COMMUNICATIONS', seed: 5, mess: 'left' });
+    execOffice(floor, B, g, { x0: 30, x1: 36, wz: 0, fz: 5, door: 33, name: 'P. VANCE', title: 'CHIEF TECHNOLOGY OFFICER', seed: 6, mess: 'neat' });
+    // ---------------- south offices ----------------
+    execOffice(floor, B, g, { x0: 24, x1: 30, wz: 35, fz: 29, door: 27, name: 'L. ODUYA', title: 'STRATEGY', seed: 7, mess: 'left' });
+    execOffice(floor, B, g, { x0: 30, x1: 36, wz: 35, fz: 29, door: 33, name: 'M. GRANT', title: 'INVESTOR RELATIONS', seed: 8, mess: 'boxes' });
+    execOffice(floor, B, g, { x0: 36, x1: 47, wz: 35, fz: 29, door: 39, name: 'D. AMES', title: 'CHIEF PEOPLE OFFICER', seed: 9, mess: 'ames' });
+    haverlyOffice(floor, B, g, r);
+    anteroom(floor, B, g, r);
+    boardroom(floor, B, g, r);
+    mediaRoom(floor, B, g, r);
+    pantry(floor, B, g, r);
+    // ---------------- emergency lighting: the core walls only ----------------
+    emergency(floor, B, 20.5, 2.55, 12.9, FS, { dist: 8, flicker: 'buzz', intensity: 1.1 });
+    emergency(floor, B, 29.9, 2.55, 15.5, FW, { dist: 8, flicker: 'dying', intensity: 1.0 });
+    emergency(floor, B, 26.0, 2.55, 23.9, FN, { dist: 8, flicker: 'buzz', intensity: 1.0 });
+    emergency(floor, B, 18.1, 2.55, 15.0, FE, { dist: 7, flicker: 'buzz', intensity: 0.9 });
+    // corridor dressing
+    for (const [x, z] of [[29.4, 6.4], [35.4, 12.4], [30.6, 28.1], [12.6, 28.1], [17.4, 6.4]]) P.plant(B, g, x, z, { seed: 1900 + x * 3 | 0, h: 1.4 });
+    P.frame(B, 29.625, 1.6, 19.5, FE, 1.2, 0.85, 'art2');
+    P.frame(B, 25.9, 1.6, 23.625, FS, 1.3, 0.9, 'art1');
+    P.frame(B, 21.0, 1.6, 23.625, FS, 0.9, 0.65, 'art3');
+    P.papers(B, 32.4, 14.0, { n: 3, seed: 1911, spread: 1.0 });
+  },
+  afterBuild(floor) {
+    floor.breakPane(10, 5); floor.breakPane(11, 5);
+    const d = floor.doors.find((x) => x.name === 'haverly');
+    ST.door = d;
+  },
+  onPower(floor) { if (floor.powerScreens) floor.powerScreens(); },
+};
+
+// ---------------- Haverly's door ----------------
+function haverlyDoorBefore() {
+  if (ST.released) return true;
+  const d = ST.door;
+  const pos = { x: d.mid.x, y: d.y + 1.2, z: d.mid.z };
+  ST.knocks++;
+  d.bump = 0.25;
+  G.audio.play('knock', { pos, vol: 1.0 });
+  G.noise(pos.x, d.y, pos.z, 34, 'knock');
+  if (G.director && G.director.onEvent) G.director.onEvent('knock', pos);
+  return false;
+}
+
+function releaseDoor() {
+  if (ST.released) return;
+  ST.released = true;
+  const d = ST.door;
+  const pos = { x: d.mid.x, y: d.y + 1.6, z: d.mid.z };
+  G.audio.play('maglock', { pos, vol: 0.9 });
+  G.noise(pos.x, d.y, pos.z, 12, 'door');
+  d.monsterOk = true;
+  // the operator takes a moment, then swings it in slowly on its own
+  wait(0.7, () => {
+    G.audio.play('operator', { pos, vol: 0.9, dur: 3.2 });
+    d.open(d.mid.x, d.mid.z + 2, 0.32, true);
+    G.audio.play('creak', { pos, vol: 0.25, dur: 1.2, f: 90, delay: 0.6 });
+  });
+}
+
+// ---------------- furniture helpers ----------------
+function execDesk(B, g, x, z, rot, { w = 1.9, d = 0.92, mat = 'walnut', drawer = false } = {}) {
+  B.push(x, 0, z, rot);
+  B.box(mat, 0, 0.71, 0, w, 0.045, d);
+  B.box('leather_blk', 0, 0.756, -0.05, w * 0.42, 0.004, d * 0.5); // blotter
+  for (const s of [-1, 1]) {
+    B.box(mat, s * (w / 2 - 0.24), 0, 0.02, 0.44, 0.71, d - 0.08);
+    for (let k = 0; k < 3; k++) B.box('brass', s * (w / 2 - 0.24), 0.16 + k * 0.2, -d / 2 + 0.035, 0.1, 0.012, 0.012);
+  }
+  B.box(mat, 0, 0.18, d / 2 - 0.05, w - 0.9, 0.5, 0.03); // modesty panel
+  if (!drawer) B.box(mat, 0, 0.58, -d / 2 + 0.06, w - 0.94, 0.12, 0.04);
+  B.pop();
+  P.foot(g, x, z, w, d, rot, 0.76);
+}
+function execChair(B, g, x, z, ry, { mat = 'leather_blk', tip = 0 } = {}) {
+  B.push(x, 0, z, ry, tip, 0);
+  B.cyl('steel_dark', 0, 0.22, 0, 0.028, 0.028, 0.3, 8);
+  for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; B.box('steel', Math.cos(a) * 0.15, 0.04, Math.sin(a) * 0.15, 0.3, 0.03, 0.045, -a); B.sphere('rubber', Math.cos(a) * 0.29, 0.025, Math.sin(a) * 0.29, 0.026); }
+  B.box(mat, 0, 0.4, 0, 0.56, 0.12, 0.54);
+  B.box(mat, 0, 0.52, 0.26, 0.54, 0.74, 0.1, 0, -0.1);
+  for (const s of [-1, 1]) { B.box(mat, s * 0.29, 0.5, 0.02, 0.07, 0.06, 0.4); B.box('steel_dark', s * 0.29, 0.4, 0.02, 0.03, 0.12, 0.03); }
+  B.pop();
+  if (g && !tip) g.rasterBox(x - 0.28, z - 0.28, x + 0.28, z + 0.28, 1.0, { occ: false });
+}
+function armchair(B, g, x, z, ry, mat = 'leather_ox') {
+  B.push(x, 0, z, ry);
+  B.box(mat, 0, 0.12, 0, 0.76, 0.32, 0.74);
+  B.box(mat, 0, 0.12, 0.3, 0.76, 0.68, 0.16);
+  for (const s of [-1, 1]) B.box(mat, s * 0.34, 0.12, 0.02, 0.1, 0.5, 0.72);
+  for (const [sx, sz] of [[-0.32, -0.3], [0.32, -0.3], [-0.32, 0.3], [0.32, 0.3]]) B.box('walnut_dark', sx, 0, sz, 0.05, 0.12, 0.05);
+  B.pop();
+  if (g) g.rasterBox(x - 0.4, z - 0.4, x + 0.4, z + 0.4, 0.8, { occ: false });
+}
+function sofa(B, g, x, z, rot, { w = 2.2, mat = 'leather_ox' } = {}) {
+  B.push(x, 0, z, rot);
+  B.box(mat, 0, 0.12, 0, w, 0.32, 0.86);
+  B.box(mat, 0, 0.12, 0.33, w, 0.66, 0.2);
+  for (const s of [-1, 1]) B.box(mat, s * (w / 2 - 0.08), 0.12, 0.02, 0.16, 0.5, 0.84);
+  for (const s of [-1, 1]) for (const t of [-1, 1]) B.box('walnut_dark', s * (w / 2 - 0.1), 0, t * 0.36, 0.05, 0.12, 0.05);
+  B.pop();
+  P.foot(g, x, z, w, 0.86, rot, 0.78);
+}
+function lowTable(B, g, x, z, w, d, { mat = 'walnut', glass = false } = {}) {
+  B.box(mat, x, 0, z, w * 0.8, 0.36, d * 0.8);
+  B.box(glass ? 'glass_int' : mat, x, 0.36, z, w, 0.04, d);
+  if (g) g.rasterBox(x - w / 2, z - d / 2, x + w / 2, z + d / 2, 0.42, { occ: false });
+}
+function floorLamp(B, x, z) {
+  B.cyl('brass', x, 0.01, z, 0.16, 0.18, 0.03, 12);
+  B.cyl('brass', x, 0.82, z, 0.012, 0.012, 1.6, 6);
+  B.cyl('paper', x, 1.66, z, 0.16, 0.23, 0.3, 14);
+}
+function rug(B, x, z, w, d, mat = 'rug') { B.box(mat, x, 0.0, z, w, 0.006, d); }
+function webcamMonitor(B, x, z, ry, { y = 0.756 } = {}) {
+  B.push(x, y, z, ry);
+  B.box('plastic_dark', 0, 0, 0, 0.22, 0.015, 0.16);
+  B.box('plastic_dark', 0, 0, 0.03, 0.04, 0.24, 0.03);
+  B.box('plastic_dark', 0, 0.2, 0, 0.6, 0.36, 0.03);
+  B.box('screen_off', 0, 0.22, -0.017, 0.57, 0.32, 0.004);
+  B.box('plastic_dark', 0, 0.56, 0.0, 0.06, 0.03, 0.03);
+  B.box('led_cam', 0.022, 0.575, -0.016, 0.006, 0.006, 0.003);
+  B.box('plastic_dark', 0, 0, -0.26, 0.44, 0.018, 0.14);
+  B.pop();
+}
+
+// ---------------- the offices ----------------
+// wz: z of the window wall, fz: z of the glass front; door: x cell of the door
+function execOffice(floor, B, g, o) {
+  const r = mulberry32(o.seed * 131 + 7);
+  const dir = o.fz > o.wz ? 1 : -1;
+  const xa = o.x0 + 0.6, xb = o.x1 + 0.4;
+  const cx = (xa + xb) / 2 + (o.x1 - o.x0 > 7 ? 1.2 : 0);
+  const wall = dir > 0 ? o.wz + 0.6 : o.wz + 0.4, front = dir > 0 ? o.fz + 0.4 : o.fz + 0.6;
+  const deskZ = wall + dir * 1.85;
+  const rot = dir > 0 ? FN : FS;
+  const wrecked = o.mess === 'wrecked';
+  const deskRot = wrecked ? rot + 0.42 : rot;
+  // desk and chair: back to the window, facing the corridor
+  if (wrecked) {
+    execDesk(B, null, cx - 0.3, deskZ + dir * 0.35, deskRot);
+    g.rasterBox(cx - 1.3, deskZ + dir * 0.35 - 0.9, cx + 0.7, deskZ + dir * 0.35 + 0.9, 0.76);
+    execChair(B, null, cx + 1.1, deskZ - dir * 0.2, 1.2, { tip: 1.45 });
+    // monitor face down, papers everywhere, gouges in the desktop
+    B.box('plastic_dark', cx + 0.8, 0.0, deskZ + dir * 1.4, 0.6, 0.03, 0.36, 0.6);
+    P.papers(B, cx, deskZ + dir * 1.0, { n: 14, seed: 230, spread: 2.6 });
+    const sc = new THREE.MeshStandardMaterial({ color: 0x8a6a4a, roughness: 0.9 });
+    for (let i = 0; i < 4; i++) B.box(sc, cx - 0.55 + i * 0.07, 0.756, deskZ + dir * 0.35, 0.008, 0.002, 0.55, deskRot + 0.15);
+  } else {
+    execDesk(B, g, cx, deskZ, rot);
+    execChair(B, g, cx + (r() - 0.5) * 0.4, deskZ - dir * 0.75, (dir > 0 ? FS : FN) + (r() - 0.5) * 0.8);
+    webcamMonitor(B, cx + 0.45, deskZ + dir * 0.1, rot);
+    if (r() < 0.7) B.box('plastic_dark', cx - 0.7, 0.756, deskZ + dir * 0.15, 0.2, 0.07, 0.18, rot + 0.2); // phone
+    B.box('walnut_dark', cx - 0.4, 0.756, deskZ + dir * 0.32, 0.18, 0.14, 0.02, rot, dir * -0.25); // frame
+  }
+  // guest chairs
+  if (!wrecked) for (const s of [-1, 1]) armchair(B, g, cx + s * 0.62, deskZ + dir * 1.35, (dir > 0 ? FN : FS) + s * 0.2 + Math.PI);
+  // low credenza under the window, a lamp on it
+  const crz = wall + dir * 0.26;
+  B.box('walnut', cx, 0, crz, 2.0, 0.66, 0.46);
+  g.rasterBox(cx - 1.0, crz - 0.23, cx + 1.0, crz + 0.23, 0.7);
+  B.cyl('brass', cx + 0.7, 0.67, crz, 0.07, 0.08, 0.02, 10); B.cyl('brass', cx + 0.7, 0.85, crz, 0.01, 0.01, 0.36, 6); B.cyl('paper', cx + 0.7, 1.08, crz, 0.1, 0.15, 0.2, 12);
+  // bookshelf against a solid side wall, art on the other one (the facade side walls are glass)
+  const midZ = (wall + front) / 2;
+  const westSolid = o.x0 > 0, eastSolid = o.x1 < 47;
+  if (westSolid) P.bookshelf(B, g, o.x0 + 0.82, midZ - dir * 0.6, FE, { w: 1.5, h: 2.0, d: 0.4, mat: 'walnut', seed: o.seed + 11 });
+  else P.bookshelf(B, g, o.x1 + 0.18, midZ - dir * 0.6, FW, { w: 1.5, h: 2.0, d: 0.4, mat: 'walnut', seed: o.seed + 11 });
+  if (eastSolid && westSolid) P.frame(B, o.x1 + 0.375, 1.62, midZ, FW, 1.1, 0.8, ['art1', 'art2', 'art3'][o.seed % 3]);
+  else if (westSolid) P.frame(B, o.x0 + 0.625, 1.62, front - dir * 0.9, FE, 0.8, 0.6, ['art1', 'art2', 'art3'][o.seed % 3]);
+  P.plant(B, g, o.x1 - 0.1, wall + dir * 0.15, { seed: o.seed + 40, h: 1.5 });
+  rug(B, cx, deskZ + dir * 0.6, 3.0, 2.4, o.seed % 2 ? 'rug' : 'rug2');
+  // nameplate on the glass beside the door
+  const nx = o.door + (o.door + 1.6 < o.x1 && !wrecked ? 1.45 : -0.45);
+  const nz = o.fz + 0.5 + dir * 0.012;
+  sign(B, o.name, nx, 1.58, nz, dir > 0 ? FN : FS, 0.5, 0.07, { bg: '#d9d2c0', fg: '#2a2016', font: 'bold 26px Georgia', grime: 0.05 });
+  sign(B, o.title, nx, 1.5, nz, dir > 0 ? FN : FS, 0.5, 0.05, { bg: '#d9d2c0', fg: '#5a4a38', font: '18px Georgia', grime: 0.05 });
+  // how they left
+  if (o.mess === 'boxes') { P.boxes(B, g, o.x0 + 2.0, front - dir * 0.9, { n: 4, seed: o.seed + 70, spread: 0.6 }); }
+  if (o.mess === 'left') { if (eastSolid) B.box('coat', o.x1 + 0.34, 1.0, front - dir * 0.4, 0.1, 0.8, 0.45); B.cyl('mug', cx - 0.2, 0.775, deskZ - dir * 0.15, 0.04, 0.035, 0.1, 10); }
+  if (o.mess === 'ames') {
+    P.boxes(B, g, o.x1 - 1.6, front - dir * 1.0, { n: 3, seed: 977, spread: 0.5 });
+    note(floor, 'f19_ames', cx - 0.15, 0.758, deskZ - dir * 0.18, { ry: dir > 0 ? 0.15 : Math.PI + 0.15 });
+    P.whiteboard(B, o.x0 + 0.62, 1.0, front - dir * 1.0, FE, 1.6, 1.0);
+  }
+}
+
+function conference(floor, B, g, r) {
+  // 19A: round table, four chairs pushed out, a dead wall screen
+  const cx = 15, cz = 2.6;
+  B.cyl('walnut', cx, 0.715, cz, 0.75, 0.75, 0.04, 24);
+  B.cyl('steel_dark', cx, 0.36, cz, 0.06, 0.06, 0.7, 10); B.cyl('steel_dark', cx, 0.01, cz, 0.4, 0.4, 0.02, 16);
+  g.rasterBox(cx - 0.75, cz - 0.75, cx + 0.75, cz + 0.75, 0.75);
+  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.4 + r() * 0.3; execChair(B, g, cx + Math.cos(a) * 1.15, cz + Math.sin(a) * 1.15, Math.atan2(Math.cos(a), Math.sin(a)) + (r() - 0.5) * 0.4); }
+  B.box('plastic_dark', 18.375, 1.0, 2.6, 0.05, 0.75, 1.3); B.plane('screen_off', 18.345, 1.375, 2.6, 1.26, 0.71, FE);
+  P.whiteboard(B, 12.62, 1.0, 2.6, FE, 1.8, 1.0);
+  sign(B, '19A', 14.0, 1.58, 5.512, FN, 0.2, 0.08, { bg: '#d9d2c0', fg: '#2a2016', font: 'bold 30px Georgia', grime: 0.05 });
+}
+
+// ---------------- reception & lounge ----------------
+function reception(floor, B, g, r) {
+  // logo wall: walnut with brass lettering
+  B.box('walnut', 24.5, 0, 7.62, 6.1, H - 0.02, 0.02);
+  sign(B, 'HAVERLY', 24.5, 1.95, 7.64, FN, 2.4, 0.38, { bg: null, fg: '#a08048', font: 'bold 52px Georgia', grime: 0 });
+  sign(B, 'THE HAPPIEST COMPANY IN AMERICA', 24.5, 1.6, 7.64, FN, 1.6, 0.1, { bg: null, fg: '#8a7650', font: '28px Georgia', grime: 0 });
+  // desk
+  B.box('walnut', 24.5, 0, 9.1, 4.0, 1.08, 0.12);
+  B.box('marble', 24.5, 1.08, 9.0, 4.1, 0.04, 0.42);
+  B.box('walnut', 24.5, 0, 8.5, 4.0, 0.72, 0.1); B.box('walnut', 24.5, 0.72, 8.62, 4.0, 0.03, 0.6);
+  for (const s of [-1, 1]) B.box('walnut', 24.5 + s * 1.95, 0, 8.75, 0.1, 1.08, 0.75);
+  g.rasterBox(22.45, 8.4, 26.55, 9.2, 1.12);
+  webcamMonitor(B, 25.2, 8.6, FN, { y: 0.75 });
+  B.box('plastic_dark', 23.7, 0.75, 8.6, 0.2, 0.07, 0.18, 0.2);
+  execChair(B, g, 24.8, 8.0, FS + 0.5);
+  B.cyl('pot', 22.9, 1.12, 9.0, 0.06, 0.05, 0.12, 10);
+  for (let i = 0; i < 3; i++) B.box('plant_dead', 22.9 + (r() - 0.5) * 0.05, 1.18, 9.0, 0.008, 0.25 + r() * 0.1, 0.008, 0, (r() - 0.5) * 0.4, (r() - 0.5) * 0.4);
+  // waiting area by the dead elevators
+  armchair(B, g, 19.4, 10.4, FE + 0.2, 'leather_blk');
+  armchair(B, g, 19.4, 11.7, FE - 0.1, 'leather_blk');
+  lowTable(B, g, 20.5, 11.05, 0.6, 0.6, { glass: true });
+  for (let i = 0; i < 3; i++) B.box(['paper', 'polo', 'leather_ox'][i], 20.5 + (r() - 0.5) * 0.3, 0.405 + i * 0.006, 11.05 + (r() - 0.5) * 0.3, 0.21, 0.005, 0.28, r());
+  rug(B, 24.5, 11.0, 5.0, 2.4, 'rug2');
+}
+
+function lounge(floor, B, g, r) {
+  // bar: an island counter, low back bar under the windows with its bottles against the city
+  B.box('walnut_dark', 3.1, 0, 11.0, 0.5, 1.02, 5.0); B.box('marble', 3.0, 1.02, 11.0, 0.72, 0.04, 5.1);
+  g.rasterBox(2.64, 8.45, 3.36, 13.55, 1.06);
+  B.box('walnut_dark', 1.05, 0, 11.0, 0.5, 0.82, 5.0); B.box('marble', 1.05, 0.82, 11.0, 0.54, 0.03, 5.0);
+  g.rasterBox(0.6, 8.5, 1.3, 13.5, 0.86);
+  for (let i = 0; i < 22; i++) {
+    const z = 8.8 + i * 0.21 + (r() - 0.5) * 0.05, h = 0.24 + r() * 0.12, m = ['bottle_g', 'bottle_a', 'bottle_c'][Math.floor(r() * 3)];
+    if (r() < 0.12) { B.cyl(m, 1.05 + (r() - 0.5) * 0.2, 0.86, z, 0.035, 0.035, 0.26, 10, Math.PI / 2, r() * 3); continue; }
+    B.cyl(m, 1.05 + (r() - 0.5) * 0.18, 0.85 + h / 2, z, 0.035, 0.04, h, 10);
+    B.cyl(m, 1.05 + (r() - 0.5) * 0.18, 0.85 + h + 0.04, z, 0.012, 0.025, 0.08, 8);
+  }
+  for (let i = 0; i < 5; i++) {
+    const z = 9.0 + i * 0.95;
+    B.cyl('steel', 3.85, 0.38, z, 0.03, 0.03, 0.76, 8); B.cyl('steel', 3.85, 0.01, z, 0.18, 0.2, 0.02, 12);
+    B.cyl('leather_blk', 3.85, 0.79, z, 0.19, 0.19, 0.07, 14);
+  }
+  g.rasterBox(3.6, 8.7, 4.1, 13.1, 0.85, { occ: false });
+  for (const [z, y] of [[9.6, 1.06], [12.0, 1.06]]) { B.cyl('bottle_c', 3.0, y + 0.06, z, 0.035, 0.03, 0.12, 10); }
+  B.cyl('bottle_a', 3.05, 1.06 + 0.13, 10.6, 0.04, 0.045, 0.26, 10);
+  // seating north of the fireplace
+  rug(B, 9.5, 12.0, 7.0, 5.0);
+  sofa(B, g, 9.0, 9.6, FS + 0.0);
+  armchair(B, g, 6.2, 12.4, FE - 0.25);
+  armchair(B, g, 12.6, 12.0, FW + 0.3);
+  lowTable(B, g, 9.2, 11.8, 1.4, 0.8);
+  B.cyl('glass_int', 9.5, 0.44, 11.7, 0.035, 0.03, 0.1, 10); B.cyl('glass_int', 8.8, 0.44, 11.95, 0.035, 0.03, 0.1, 10);
+  floorLamp(B, 11.6, 9.3);
+  // fireplace wall: a dead gas fireplace north, a dead screen south
+  B.box('marble', 6.9, 0.1, 17.25, 3.0, 1.1, 0.3);
+  B.box('fireglass', 6.9, 0.32, 17.095, 2.2, 0.5, 0.01);
+  B.box('marble', 6.9, 0, 16.85, 3.2, 0.1, 0.5);
+  g.rasterBox(5.3, 16.6, 8.5, 17.4, 1.2);
+  P.frame(B, 6.9, 1.85, 17.375, FN, 1.5, 0.9, 'art2');
+  B.box('plastic_dark', 6.9, 1.1, 17.66, 2.0, 1.15, 0.05); B.plane('screen_off', 6.9, 1.675, 17.69, 1.94, 1.09, FN);
+  // seating south: facing the screen
+  rug(B, 7.0, 21.4, 6.0, 4.0, 'rug2');
+  sofa(B, g, 6.9, 22.4, FN);
+  armchair(B, g, 3.8, 20.6, FE + 0.35);
+  armchair(B, g, 10.0, 20.4, FW - 0.35);
+  lowTable(B, g, 6.9, 20.6, 1.6, 0.7, { glass: true });
+  floorLamp(B, 3.2, 22.8);
+  // piano by the south windows
+  piano(B, g, 4.2, 26.2, 0.25);
+  // awards cabinet on the core wall
+  B.box('walnut', 18.18, 0, 15.0, 0.4, 2.1, 2.2); B.box('glass_int', 17.97, 0.3, 15.0, 0.01, 1.7, 2.1);
+  for (let k = 0; k < 3; k++) {
+    B.box('glass_int', 18.18, 0.6 + k * 0.5, 15.0, 0.36, 0.01, 2.1);
+    for (let i = 0; i < 4; i++) {
+      const z = 14.25 + i * 0.5;
+      if (k === 1 && i === 2) continue;
+      B.box('marble', 18.18, 0.61 + k * 0.5, z, 0.1, 0.05, 0.1);
+      if ((i + k) % 2) B.box('brass', 18.18, 0.66 + k * 0.5, z, 0.07, 0.24, 0.02); else B.cyl('brass', 18.18, 0.76 + k * 0.5, z, 0.05, 0.02, 0.2, 10);
+    }
+  }
+  g.rasterBox(17.95, 13.85, 18.4, 16.15, 2.1);
+  sign(B, 'HAPPIEST WORKPLACE · 2021 · 2022 · 2023', 17.96, 2.25, 15.0, FE, 1.6, 0.1, { bg: '#1a120c', fg: '#a08048', font: '24px Georgia', grime: 0 });
+  P.plant(B, g, 1.2, 7.0, { seed: 1931, h: 1.7 });
+  P.plant(B, g, 16.4, 27.4, { seed: 1932, h: 1.6 });
+  P.plant(B, g, 1.1, 18.6, { seed: 1933, h: 1.4 });
+}
+
+function piano(B, g, x, z, ry) {
+  B.push(x, 0, z, ry);
+  B.box('piano', 0, 0.62, 0.2, 1.5, 0.3, 1.6);
+  B.box('piano', 0, 0.62, -0.75, 1.5, 0.3, 0.3);
+  B.box('ivory', 0, 0.84, -0.88, 1.36, 0.02, 0.15);
+  for (let i = 0; i < 26; i++) if (i % 7 !== 2 && i % 7 !== 6) B.box('piano', -0.66 + i * 0.052, 0.86, -0.85, 0.024, 0.02, 0.09);
+  for (const [sx, sz] of [[-0.65, -0.7], [0.65, -0.7], [0, 0.85]]) B.box('piano', sx, 0, sz, 0.08, 0.62, 0.08);
+  // lid propped open on its stick
+  B.push(0.74, 0.93, 0.1, 0, 0, 0.6); B.box('piano', -0.74, 0, 0, 1.5, 0.025, 1.7); B.pop();
+  B.box('steel', 0.6, 0.92, 0.1, 0.015, 0.5, 0.015, 0, 0, -0.35);
+  B.box('piano', 0, 0, -1.45, 0.7, 0.48, 0.35);
+  B.pop();
+  g.rasterBox(x - 0.95, z - 1.7, x + 0.95, z + 1.15, 1.2, { occ: false });
+}
+
+// ---------------- Haverly ----------------
+function haverlyOffice(floor, B, g, r) {
+  const y = floor.y;
+  // desk facing the door. His chair is turned to the window.
+  const dx = 41.5, dz = 2.7;
+  execDesk(B, g, dx, dz, FN, { w: 2.3, d: 1.0, mat: 'walnut_dark', drawer: true });
+  execChair(B, g, 41.3, 1.55, 0.35, { mat: 'leather_ox' });
+  // his jacket over the chair back
+  B.push(41.3, 0, 1.55, 0.35); B.box('coat', 0, 0.62, 0.32, 0.6, 0.62, 0.06, 0, 0.12); B.box('coat', 0.3, 0.3, 0.3, 0.12, 0.55, 0.05, 0, 0.1, 0.1); B.pop();
+  rug(B, 41.5, 3.6, 4.6, 3.6);
+  // the lantern: battery, warm, his only light. It is what the street sees.
+  const lx = 40.62, lz = 2.6;
+  B.cyl('steel_dark', lx, 0.79, lz, 0.07, 0.08, 0.06, 12);
+  B.cyl('lantern', lx, 0.9, lz, 0.055, 0.055, 0.16, 12);
+  B.cyl('steel_dark', lx, 1.0, lz, 0.06, 0.05, 0.04, 12);
+  B.geo('steel_dark', new THREE.TorusGeometry(0.05, 0.006, 6, 14, Math.PI), lx, 1.02, lz, 0);
+  floor.fixture({ x: lx, y: 0.98, z: lz, color: 0xffa860, intensity: 2.4, dist: 8.5, on: () => !G.flag('lampOut'), flicker: 'steady', mat: M('lantern'), matInt: 2.2 });
+  // the letter, the console, empty bottles, a blanket on the couch
+  note(floor, 'f19_letter', 41.2, 0.758, 2.45, { ry: Math.PI - 0.12 });
+  for (let i = 0; i < 5; i++) B.cyl('bottle_c', 38.2 + r() * 1.2, r() < 0.4 ? 0.035 : 0.12, 6.4 + r() * 1.2, 0.035, 0.035, 0.24, 10, r() < 0.4 ? Math.PI / 2 : 0, r() * 3);
+  sofa(B, g, 46.9, 4.6, FW, { w: 2.4, mat: 'leather_blk' });
+  B.box('blanket', 46.75, 0.44, 4.4, 0.8, 0.06, 1.7, 0.1, 0, 0.08);
+  B.box('paper', 46.6, 0.45, 5.4, 0.35, 0.12, 0.25, 0.3);
+  P.bookshelf(B, g, 36.85, 4.0, FE, { w: 2.0, h: 2.4, d: 0.36, mat: 'walnut', seed: 19 });
+  B.box('walnut', 38.0, 0, 7.0, 0.7, 0.66, 0.5); B.cyl('bottle_a', 37.9, 0.8, 7.0, 0.05, 0.06, 0.28, 10); B.cyl('glass_int', 38.15, 0.71, 6.92, 0.035, 0.03, 0.09, 10);
+  g.rasterBox(37.6, 6.7, 38.4, 7.3, 0.7);
+  P.plant(B, g, 46.9, 7.8, { seed: 1977, h: 1.6 });
+  P.frame(B, 36.625, 1.65, 1.8, FE, 1.0, 1.3, 'team');
+  // the window: hand marks on the inside of the glass, too high and too long
+  handprints(floor, B);
+  // index console on the desk, facing his side
+  const scr = screen(B, 0.5, 0.29, 42.35, 1.03, 2.53, FS, null, { res: 256 });
+  B.box('plastic_dark', 42.35, 0.756, 2.62, 0.22, 0.015, 0.16); B.box('plastic_dark', 42.35, 0.756, 2.6, 0.04, 0.2, 0.03);
+  B.box('plastic_dark', 42.35, 0.87, 2.545, 0.53, 0.32, 0.025);
+  B.box('plastic_dark', 42.3, 0.758, 2.32, 0.44, 0.018, 0.14);
+  consoleSetup(floor, scr);
+  drawerSetup(floor, B, dx, dz);
+}
+
+function handprints(floor, B) {
+  const t = canvasTex(512, 256, (c, w, h) => {
+    c.clearRect(0, 0, w, h);
+    const r = mulberry32(4401);
+    const hand = (x, y, a, s) => {
+      c.save(); c.translate(x, y); c.rotate(a); c.scale(s, s);
+      c.fillStyle = 'rgba(210,200,185,0.16)';
+      c.beginPath(); c.ellipse(0, 0, 16, 20, 0, 0, 7); c.fill();
+      for (let f = 0; f < 4; f++) {
+        c.save(); c.rotate(-0.35 + f * 0.22); c.fillStyle = 'rgba(210,200,185,0.13)';
+        c.fillRect(-3, -18, 6, -(62 + f * 6 + r() * 10)); c.restore();
+      }
+      c.save(); c.rotate(1.1); c.fillRect(-3, -10, 6, -34); c.restore();
+      // drag streaks down from the palm
+      c.fillStyle = 'rgba(200,190,170,0.08)';
+      for (let k = 0; k < 4; k++) c.fillRect(-12 + k * 7, 10, 4, 30 + r() * 60);
+      c.restore();
+    };
+    hand(110, 120, -0.1, 0.9); hand(250, 90, 0.08, 1.0); hand(380, 140, 0.2, 0.85);
+  });
+  const m = new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, roughness: 0.6, color: 0xffffff });
+  B.plane(m, 40.4, 2.05, 0.535, 3.0, 1.2, FN);
+}
+
+// the drawer that holds the BMU key, and the key itself
+function drawerSetup(floor, B, dx, dz) {
+  const y = floor.y;
+  const grp = new THREE.Group(); grp.position.set(dx, 0.585, dz - 0.44); floor.group.add(grp);
+  const front = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.12, 0.035), M('walnut_dark')); front.position.set(0, 0.06, -0.0175); grp.add(front);
+  const pull = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.014, 0.014), M('brass')); pull.position.set(0, 0.06, -0.044); grp.add(pull);
+  const box = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.09, 0.52), M('walnut')); box.position.set(0, 0.045, 0.26); grp.add(box);
+  const inner = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.002, 0.48), M('leather_blk')); inner.position.set(0, 0.092, 0.26); grp.add(inner);
+  // key ring with a red tag, and the clutter that lives in drawers
+  const key = new THREE.Group();
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.0025, 6, 14), M('steel')); ring.rotation.x = Math.PI / 2; key.add(ring);
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.003, 0.05), M('brass')); blade.position.set(0.012, 0, 0.03); key.add(blade);
+  const bow = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.004, 12), M('brass')); bow.position.set(0.012, 0, 0.005); key.add(bow);
+  const tag = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.002, 0.06), new THREE.MeshStandardMaterial({ map: label('BMU', { w: 64, h: 32, bg: '#8a1a10', fg: '#eee', font: 'bold 20px Arial', grime: 0.1 }), roughness: 0.7 }));
+  tag.position.set(-0.02, 0, -0.03); tag.rotation.y = 0.4; key.add(tag);
+  key.position.set(0.15, 0.096, 0.2); key.rotation.y = -0.5; grp.add(key);
+  for (let i = 0; i < 3; i++) { const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.14, 6), M(i ? 'plastic_dark' : 'brass')); pen.rotation.z = Math.PI / 2; pen.rotation.y = 0.1 * i; pen.position.set(-0.35 + i * 0.03, 0.098, 0.3 + i * 0.02); grp.add(pen); }
+  const pad = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.01, 0.2), M('paper')); pad.position.set(-0.15, 0.098, 0.25); pad.rotation.y = 0.2; grp.add(pad);
+  grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  const _w = new THREE.Vector3();
+  floor.interact({
+    pos: () => { front.getWorldPosition(_w); return _w.clone(); }, radius: 0.2, reach: 1.7, looseAim: true,
+    enabled: () => !ST.busy,
+    use() {
+      ST.busy = true;
+      const open = !ST.drawerOpen;
+      const at = grp.getWorldPosition(new THREE.Vector3());
+      G.audio.play('drawer', { pos: at, vol: 0.8, dur: 0.42 });
+      G.noise(at.x, at.y, at.z, 3, 'drawer');
+      const z0 = grp.position.z, z1 = open ? dz - 0.44 - 0.34 : dz - 0.44;
+      tween(0.42, (k) => { grp.position.z = z0 + (z1 - z0) * easeInOut(k); }, () => { ST.drawerOpen = open; ST.busy = false; });
+    },
+  });
+  floor.interact({
+    pos: () => { key.getWorldPosition(_w); return _w.clone(); }, radius: 0.08, reach: 1.6,
+    enabled: () => ST.drawerOpen && !ST.keyTaken && !ST.busy,
+    use() {
+      ST.keyTaken = true;
+      G.audio.play('keys', { vol: 0.8, rev: 0.2 });
+      floor.group.attach(key);
+      const start = key.position.clone();
+      tween(0.45, (k) => {
+        const cam = G.cam;
+        const tgt = floor.group.worldToLocal(cam.position.clone().add(new THREE.Vector3(0.02, -0.2, -0.34).applyQuaternion(cam.quaternion)));
+        key.position.lerpVectors(start, tgt, easeInOut(k));
+        key.rotation.y += 0.06; key.rotation.x = -k * 0.9;
+      }, () => {
+        floor.group.remove(key);
+        G.give('bmukey', 'BMU key', 'Red tag. "BMU".');
+      });
+    },
+  });
+}
+
+// the Index admin console. Needs the password from 11; turning scoring off is the secret path.
+function consoleSetup(floor, scr) {
+  const y = floor.y;
+  const draw = () => scr.draw((c, w, h) => {
+    c.fillStyle = '#05070a'; c.fillRect(0, 0, w, h);
+    const mono = (s, x, yy, col = '#9ec8d8', sz = 15) => { c.fillStyle = col; c.font = sz + 'px Courier New'; c.fillText(s, x, yy); };
+    if (ST.console === 'login' || ST.console === 'typing') {
+      mono('POSITIVE AFFECT INDEX', 24, 40, '#c8dce4', 18);
+      mono('ADMIN CONSOLE · 19', 24, 62, '#6a8a98', 13);
+      mono('USER      wb-admin', 24, 120);
+      const pw = ST.console === 'typing' ? '*'.repeat(ST.typing) : '';
+      mono('PASSWORD  ' + pw + ((G.t * 2 | 0) % 2 ? '_' : ' '), 24, 148);
+      if (ST.denied) mono('Password required.', 24, 196, '#d88a6a', 13);
+      return;
+    }
+    if (ST.console === 'dash' || ST.console === 'confirm' || ST.console === 'offd') {
+      const off = ST.console === 'offd';
+      mono('POSITIVE AFFECT INDEX', 24, 34, '#c8dce4', 18);
+      mono('4400 CAPSTAN', 24, 54, '#6a8a98', 13);
+      mono('HEADCOUNT', 24, 96); mono(off ? '—' : '2', 260, 96, off ? '#6a8a98' : '#e8f0f0');
+      mono('INDEX (AVG)', 24, 120); mono(off ? '—' : '100.0', 260, 120, off ? '#6a8a98' : '#e8f0f0');
+      mono('REFERENCE', 24, 144); mono(off ? 'v41' : 'v41 · MATCH', 260, 144, '#e8f0f0');
+      mono('SCORING', 24, 178);
+      mono(off ? '[ OFF ]' : '[ ON  ]', 260, 178, off ? '#d88a6a' : '#7fe0a0', 17);
+      if (ST.console === 'confirm') mono('Stop scoring at all sites?   > YES', 24, 218, '#e8d090', 13);
+      if (off) mono('Scoring stopped.', 24, 218, '#6a8a98', 13);
+    }
+  });
+  floor.powerScreens = () => { if (ST.console === 'off') ST.console = 'login'; draw(); scr.on(0.8); };
+  floor.updaters.push(() => {
+    if (!G.flag('power') || ST.console === 'off') return;
+    // the blinking cursor only matters when you are looking
+    const k = (G.t * 2 | 0) % 2;
+    if (k !== ST.blink && (ST.console === 'login' || ST.console === 'typing')) { ST.blink = k; draw(); }
+  });
+  const pos = new THREE.Vector3(42.35, y + 1.03, 2.5);
+  floor.interact({
+    pos, radius: 0.28, reach: 1.7,
+    enabled: () => G.flag('power') && !ST.busy && ST.console !== 'offd',
+    use() {
+      const at = { x: pos.x, y: pos.y, z: pos.z };
+      if (ST.console === 'login') {
+        if (!G.secrets.cred) { ST.denied = true; G.audio.play('keyclick', { pos: at, n: 2, vol: 0.7 }); G.audio.play('deny', { pos: at, vol: 0.4, delay: 0.3 }); draw(); return; }
+        // you know it: type it in
+        ST.busy = true; ST.console = 'typing'; ST.typing = 0; ST.denied = false;
+        const pw = 'Sm1leAlways!';
+        for (let i = 0; i < pw.length; i++) wait(0.1 + i * 0.13, () => { ST.typing = i + 1; G.audio.play('keyclick', { pos: at, vol: 0.6 }); draw(); });
+        wait(0.1 + pw.length * 0.13 + 0.35, () => { G.audio.play('keyclick', { pos: at, vol: 0.9 }); });
+        wait(0.1 + pw.length * 0.13 + 0.9, () => { ST.console = 'dash'; ST.busy = false; G.audio.play('accept', { pos: at, vol: 0.4 }); draw(); });
+        return;
+      }
+      if (ST.console === 'dash') { ST.console = 'confirm'; G.audio.play('keyclick', { pos: at, vol: 0.7 }); draw(); return; }
+      if (ST.console === 'confirm') {
+        ST.busy = true;
+        G.audio.play('keyclick', { pos: at, vol: 0.9 });
+        wait(0.5, () => {
+          ST.console = 'offd'; ST.busy = false; draw();
+          G.setFlag('indexOff');
+          G.audio.play('clack', { pos: at, vol: 0.25 });
+          // every desk camera in the building goes dark at once
+          M('led_cam').color.setHex(0x0b1a0f);
+          if (G.director && G.director.onEvent) G.director.onEvent('indexOff', at);
+        });
+      }
+    },
+  });
+}
+
+function anteroom(floor, B, g, r) {
+  const y = floor.y;
+  // M.'s desk guards the door: she faces the way in, the release is under her side of the top
+  const dx = 44.1, dz = 10.7;
+  P.desk(B, g, dx, dz, FE, { w: 1.8, d: 0.85, seed: 1940, dark: true, clutter: false, monitor: false });
+  webcamMonitor(B, dx - 0.15, dz + 0.15, FE);
+  execChair(B, g, dx + 0.75, dz + 0.1, FW + 0.3);
+  // phone with its message light going
+  B.box('plastic_dark', dx + 0.05, 0.76, dz - 0.55, 0.2, 0.07, 0.22, 0.3);
+  const led = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.006, 0.012), new THREE.MeshBasicMaterial({ color: 0x220000 }));
+  led.position.set(dx + 0.0, 0.835, dz - 0.6); floor.group.add(led);
+  floor.updaters.push(() => { led.material.color.setHex((G.t * 1.2 % 1) < 0.5 ? 0xff2a10 : 0x220000); });
+  note(floor, 'f19_slips', dx + 0.12, 0.758, dz - 0.15, { ry: Math.PI / 2 + 0.25, kind: 'card', w: 0.15, h: 0.1 });
+  note(floor, 'f19_assist', dx - 0.13, 1.06, dz + 0.36, { flat: false, ry: FW, w: 0.075, h: 0.075, kind: 'sticky' });
+  B.box('walnut_dark', dx + 0.1, 0.758, dz + 0.65, 0.16, 0.12, 0.02, FE, 0.2); // photo frame
+  // the release: a black box screwed under the top, a red button
+  const bx = dx + 0.34, bz = dz - 0.45;
+  B.box('plastic_dark', bx, 0.62, bz, 0.08, 0.06, 0.1);
+  const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.012, 12), new THREE.MeshStandardMaterial({ color: 0x8a1410, roughness: 0.5 }));
+  btn.position.set(bx + 0.046, 0.65, bz); btn.rotation.z = Math.PI / 2; floor.group.add(btn);
+  floor.interact({
+    pos: new THREE.Vector3(bx + 0.04, y + 0.64, bz), radius: 0.16, reach: 1.7, looseAim: true,
+    enabled: () => !ST.pressing,
+    use() {
+      ST.pressing = true;
+      const p = G.player, cam = G.cam;
+      const e = p.eyePos(new THREE.Vector3());
+      const yaw0 = p.yaw, pitch0 = p.pitch;
+      // kneel, reach under, press
+      const kx = bx + 0.75, kz = bz - 0.05;
+      const toward = Math.atan2(-(bx - kx), -(bz - kz));
+      camPath({
+        dur: 1.6,
+        keys: [
+          { t: 0, x: e.x, y: e.y, z: e.z, yaw: yaw0, pitch: pitch0 },
+          { t: 0.45, x: kx, y: y + 0.92, z: kz, yaw: toward, pitch: -0.42, roll: 0.03 },
+          { t: 0.62, x: kx - 0.06, y: y + 0.9, z: kz, yaw: toward, pitch: -0.45, roll: 0.03 },
+          { t: 1, x: kx, y: y + 1.55, z: kz, yaw: toward, pitch: -0.1 },
+        ],
+        events: [{ t: 0.55, fn: () => {
+          G.audio.play('clack', { pos: { x: bx, y: y + 0.64, z: bz }, vol: 0.35 });
+          btn.position.x -= 0.006; wait(0.25, () => { btn.position.x += 0.006; });
+          if (!ST.released) wait(0.25, releaseDoor);
+          else G.audio.play('maglock', { pos: { x: 41.5, y: y + 1.6, z: 8.5 }, vol: 0.4 });
+        } }],
+        end: { x: kx, y, z: kz, yaw: toward, pitch: -0.1 },
+        onDone: () => { ST.pressing = false; },
+      });
+    },
+  });
+  // waiting chairs by the glass, a coat stand
+  armchair(B, g, 37.4, 12.3, FN + 0.3, 'leather_blk');
+  armchair(B, g, 38.5, 12.4, FN - 0.1, 'leather_blk');
+  B.cyl('walnut_dark', 46.3, 0.9, 12.7, 0.02, 0.02, 1.8, 6); B.cyl('walnut_dark', 46.3, 0.02, 12.7, 0.2, 0.22, 0.04, 10);
+  B.box('coat2', 46.3, 1.0, 12.62, 0.4, 0.7, 0.12, 0.3);
+  g.rasterBox(46.05, 12.45, 46.55, 12.95, 1.8, { occ: false });
+  P.plant(B, g, 46.3, 9.3, { seed: 1981, h: 1.4 });
+  sign(B, 'R. HAVERLY', 39.3, 1.6, 8.62, FN, 0.42, 0.07, { bg: '#1a120c', fg: '#a08048', font: 'bold 26px Georgia', grime: 0.05 });
+  rug(B, 41.5, 10.8, 5.0, 2.6, 'rug2');
+}
+
+function boardroom(floor, B, g, r) {
+  const y = floor.y;
+  // long table; every chair turned toward the screen at the far end
+  const tx = 41.5;
+  B.box('walnut_dark', tx, 0.71, 19.4, 1.8, 0.05, 8.0);
+  for (const z of [16.6, 22.2]) B.box('walnut_dark', tx, 0, z, 0.9, 0.71, 0.5);
+  g.rasterBox(tx - 0.9, 15.4, tx + 0.9, 23.4, 0.76);
+  for (let i = 0; i < 7; i++) {
+    const z = 16.0 + i * 1.08;
+    for (const s of [-1, 1]) execChair(B, g, tx + s * 1.25, z + (r() - 0.5) * 0.15, FS + s * (0.55 + r() * 0.2));
+    B.box('paper', tx + 0.55 * (i % 2 ? 1 : -1), 0.762, z, 0.21, 0.003, 0.3, r() * 0.3);
+    B.cyl('glass_int', tx + 0.7 * (i % 2 ? -1 : 1), 0.81, z + 0.2, 0.035, 0.03, 0.1, 10);
+  }
+  execChair(B, g, tx, 14.75, FS);
+  // a conference phone in the middle
+  B.cyl('plastic_dark', tx, 0.775, 19.4, 0.16, 0.18, 0.03, 3);
+  // the display on the south wall, and what it shows with power
+  B.box('plastic_dark', tx, 0.9, 25.33, 2.6, 1.5, 0.06);
+  const scr = screen(B, 2.5, 1.4, tx, 1.65, 25.29, FS, null, { res: 256 });
+  const prev = floor.powerScreens;
+  floor.powerScreens = () => {
+    if (prev) prev();
+    scr.draw((c, w, h) => {
+      c.fillStyle = '#f2f0ea'; c.fillRect(0, 0, w, h);
+      c.fillStyle = '#2a2016'; c.font = 'bold 22px Georgia'; c.fillText('Positive Affect Index · 4400 Capstan', 18, 32);
+      c.font = '14px Georgia'; c.fillStyle = '#6a5a48'; c.fillText('Building average, trailing 12 weeks', 18, 52);
+      c.strokeStyle = '#c8c2b4'; c.lineWidth = 1;
+      for (let k = 0; k <= 4; k++) { const yy = 80 + k * 30; c.beginPath(); c.moveTo(40, yy); c.lineTo(w - 20, yy); c.stroke(); c.fillStyle = '#8a7a68'; c.font = '11px Arial'; c.fillText(String(100 - k * 10), 14, yy + 4); }
+      const pts = [62, 63, 61, 64, 66, 68, 71, 75, 82, 91, 97, 100];
+      c.strokeStyle = '#1d3e6a'; c.lineWidth = 3; c.beginPath();
+      pts.forEach((v, i) => { const xx = 40 + i * ((w - 60) / 11), yy = 80 + (100 - v) * 3; i ? c.lineTo(xx, yy) : c.moveTo(xx, yy); });
+      c.stroke();
+      c.fillStyle = '#1d3e6a'; c.font = 'bold 16px Georgia'; c.fillText('100.0', w - 70, 72);
+      c.fillStyle = '#6a5a48'; c.font = '12px Georgia'; c.fillText('Reference v41 deployed week 9.', 18, h - 18);
+    });
+    scr.on(0.7);
+  };
+  floor.fixture({ x: tx, y: 1.6, z: 24.9, color: 0xe8ecf4, intensity: 0.9, dist: 6, on: () => G.flag('power'), flicker: 'steady' });
+  // credenza with a coffee service gone bad
+  B.box('walnut', 47.1, 0, 19.4, 0.5, 0.9, 3.0); g.rasterBox(46.85, 17.9, 47.4, 20.9, 0.92);
+  for (let i = 0; i < 3; i++) B.cyl('steel', 47.05, 1.05, 18.4 + i * 0.5, 0.08, 0.07, 0.3, 12);
+  for (let i = 0; i < 6; i++) B.cyl('porcelain', 47.1 + (r() - 0.5) * 0.2, 0.93, 20.0 + i * 0.13, 0.04, 0.035, 0.07, 10);
+  P.whiteboard(B, tx, 1.0, 13.62, FS, 2.4, 1.1);
+  P.plant(B, g, 46.9, 25.0, { seed: 1990, h: 1.5 });
+  P.plant(B, g, 46.9, 14.2, { seed: 1991, h: 1.5 });
+}
+
+function mediaRoom(floor, B, g, r) {
+  const y = floor.y;
+  // a seamless paper backdrop in front of the south windows
+  B.cyl('steel_dark', 18.0, 2.65, 34.6, 0.05, 0.05, 5.6, 10, 0, 0, Math.PI / 2);
+  for (const x of [15.1, 20.9]) { B.cyl('steel_dark', x, 1.35, 34.6, 0.02, 0.02, 2.7, 6); B.cyl('steel_dark', x, 0.01, 34.6, 0.3, 0.3, 0.02, 8); }
+  const bd = new THREE.PlaneGeometry(5.4, 3.6, 1, 12);
+  const pa = bd.attributes.position;
+  for (let i = 0; i < pa.count; i++) {
+    const v = (pa.getY(i) + 1.8) / 3.6; // 0 bottom .. 1 top
+    const yy = v < 0.3 ? Math.sin(v / 0.3 * Math.PI / 2) * 0.82 : 0.82 + (v - 0.3) / 0.7 * 1.8;
+    const zz = v < 0.3 ? -(1 - Math.cos(v / 0.3 * Math.PI / 2)) * 0.82 - (0.3 - v) / 0.3 * 0.9 : 0;
+    pa.setXYZ(i, pa.getX(i), yy, zz);
+  }
+  bd.computeVertexNormals();
+  B.geo('backdrop', bd, 18.0, 0.0, 34.5, 0);
+  g.rasterBox(15.2, 33.0, 20.8, 35.0, 2.7);
+  // stool on its mark, camera on sticks, teleprompter glass in front of the lens
+  B.cyl('steel', 18.0, 0.36, 32.4, 0.02, 0.02, 0.72, 6); B.cyl('leather_blk', 18.0, 0.74, 32.4, 0.18, 0.17, 0.05, 14);
+  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.3; B.box('steel', 18.0 + Math.cos(a) * 0.14, 0.2, 32.4 + Math.sin(a) * 0.14, 0.015, 0.4, 0.015, -a, 0.25); }
+  B.box('paint_line', 17.9, 0.001, 32.4, 0.25, 0.002, 0.03); B.box('paint_line', 18.0, 0.001, 32.4, 0.03, 0.002, 0.25);
+  g.rasterBox(17.8, 32.2, 18.2, 32.6, 0.78, { occ: false });
+  const cx = 18.0, cz = 30.4;
+  for (let i = 0; i < 3; i++) { const a = i * (Math.PI * 2 / 3) + 0.5; B.pipe('steel_dark', [cx + Math.cos(a) * 0.45, 0, cz + Math.sin(a) * 0.45], [cx, 1.2, cz], 0.012, 5); }
+  B.box('plastic_dark', cx, 1.2, cz, 0.18, 0.2, 0.36);
+  B.cyl('black', cx, 1.31, cz + 0.24, 0.05, 0.06, 0.14, 12, Math.PI / 2);
+  g.rasterBox(cx - 0.45, cz - 0.45, cx + 0.45, cz + 0.45, 1.5, { occ: false });
+  const tally = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.012, 0.004), new THREE.MeshBasicMaterial({ color: 0x220000 }));
+  tally.position.set(cx + 0.05, 1.43, cz + 0.181); floor.group.add(tally);
+  // teleprompter: hood and a screen facing the stool
+  B.box('black', cx, 1.18, cz + 0.42, 0.42, 0.3, 0.04);
+  const tp = screen(B, 0.36, 0.22, cx, 1.31, cz + 0.445, FN, null, { res: 128 });
+  const lines = ['Hi. I am part of', 'the Haverly family.', 'Every day', 'I choose to smile.', 'Smile.', 'Smile.', 'Keep smiling.', 'Do not stop.'];
+  let li = -1;
+  floor.updaters.push(() => {
+    tally.material.color.setHex(G.flag('power') && (G.t % 2) < 1.4 ? 0xff1a08 : 0x220000);
+    if (!G.flag('power')) return;
+    const k = Math.floor(G.t / 2.6) % lines.length;
+    if (k === li) return;
+    li = k;
+    tp.draw((c, w, h) => {
+      c.fillStyle = '#000'; c.fillRect(0, 0, w, h);
+      c.fillStyle = '#e8e8e8'; c.font = 'bold 22px Arial'; c.textAlign = 'center';
+      c.fillText(lines[k], w / 2, h / 2 - 6);
+      c.fillStyle = '#777'; c.font = '14px Arial'; c.fillText(lines[(k + 1) % lines.length], w / 2, h / 2 + 22);
+    });
+    tp.on(0.9);
+  });
+  // two softboxes on stands, aimed at the stool, dead
+  for (const [x, ry] of [[15.6, 0.7], [20.4, -0.7]]) {
+    B.cyl('steel_dark', x, 0.85, 31.4, 0.015, 0.015, 1.7, 6);
+    for (let i = 0; i < 3; i++) { const a = i * 2.1; B.box('steel_dark', x + Math.cos(a) * 0.2, 0.0, 31.4 + Math.sin(a) * 0.2, 0.4, 0.02, 0.02, -a); }
+    B.push(x, 1.75, 31.4, ry, -0.2); B.box('softbox', 0, -0.35, 0, 0.7, 0.7, 0.3); B.box('black', 0, -0.33, -0.16, 0.66, 0.66, 0.02); B.pop();
+    g.rasterBox(x - 0.25, 31.15, x + 0.25, 31.65, 1.8, { occ: false });
+  }
+  // clothes rack of company polos, a makeup mirror
+  B.box('steel', 22.9, 1.6, 31.4, 0.03, 0.03, 2.2); for (const z of [30.4, 32.4]) B.box('steel', 22.9, 0, z, 0.03, 1.6, 0.03);
+  for (let i = 0; i < 8; i++) B.box('polo', 22.9, 0.95, 30.5 + i * 0.26, 0.42, 0.62, 0.04, 0, 0, (r() - 0.5) * 0.08);
+  g.rasterBox(22.6, 30.3, 23.2, 32.5, 1.6, { occ: false });
+  B.box('desk_dark', 12.9, 0, 31.4, 0.5, 0.74, 1.4); g.rasterBox(12.65, 30.7, 13.15, 32.1, 0.76);
+  B.plane('mirror', 12.615, 1.35, 31.4, 1.2, 0.8, FW);
+  for (let i = 0; i < 6; i++) B.sphere('ivory', 12.64, 0.95 + (i < 3 ? 0 : 0.8), 30.9 + (i % 3) * 0.5, 0.03);
+  sign(B, 'STUDIO · RECORDING WHEN LIT', 15.5, 2.3, 29.38, FS, 1.0, 0.09, { bg: '#1a1a1a', fg: '#c83020', font: 'bold 22px Arial', grime: 0.2 });
+}
+
+function pantry(floor, B, g, r) {
+  P.counter(B, g, 4.0, 30.0, FS, { w: 5.2 });
+  P.fridge(B, g, 10.8, 30.1, FS);
+  B.box('steel', 6.1, 0.92, 29.95, 0.3, 0.42, 0.3); // coffee machine
+  // island with the catering nobody ate
+  B.box('walnut', 5.0, 0, 32.6, 2.6, 0.9, 1.0); B.box('marble', 5.0, 0.9, 32.6, 2.7, 0.04, 1.1);
+  g.rasterBox(3.65, 32.05, 6.35, 33.15, 0.94);
+  B.box('steel', 4.3, 0.94, 32.6, 0.9, 0.02, 0.6);
+  B.box('cake_old', 4.3, 0.96, 32.6, 0.8, 0.09, 0.5);
+  for (let i = 0; i < 9; i++) B.sphere('mold', 4.0 + r() * 0.6, 1.05, 32.4 + r() * 0.4, 0.03 + r() * 0.04, 1, 0.3, 1);
+  const ct = label('', { w: 256, h: 96, bg: null, fg: '#c84a6a', lines: ['SMILE WEEK!', ':)'], font: 'bold 34px Arial', grime: 0 });
+  B.plane(new THREE.MeshStandardMaterial({ map: ct, transparent: true, roughness: 0.9 }), 4.3, 1.052, 32.6, 0.7, 0.26, 0, -Math.PI / 2);
+  for (let i = 0; i < 8; i++) B.cyl('porcelain', 5.6 + (i % 2) * 0.3, 0.94 + Math.floor(i / 2) * 0.012, 32.5 + (i % 2) * 0.1, 0.11, 0.1, 0.012, 14);
+  for (let i = 0; i < 2; i++) { B.sphere('trashbag', 1.2 + i * 0.5, 0.25, 34.4, 0.32, 1, 0.8, 1); }
+  g.rasterBox(0.8, 34.0, 2.0, 34.8, 0.5, { occ: false });
+  sign(B, 'PANTRY', 9.4, 1.6, 29.38, FS, 0.4, 0.09, { bg: '#d9d2c0', fg: '#2a2016', font: 'bold 28px Georgia', grime: 0.05 });
+  sign(B, 'STUDIO', 16.4, 1.6, 29.38, FS, 0.4, 0.09, { bg: '#d9d2c0', fg: '#2a2016', font: 'bold 28px Georgia', grime: 0.05 });
+}

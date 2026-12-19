@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>HEADCOUNT</title>
+<meta name="claude:search" content="A first-person 3D horror game set in an abandoned office tower at night. You explore dark floors with a flashlight, solve spatial puzzles, and avoid a tall, silent creature that stalks and watches you. Works with keyboard and mouse or touch controls. Similar to survival horror and walking-simulator stealth games.">
+<style>/*CSS*/</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="hud">
+  <div id="reticle"><svg viewBox="0 0 40 40"><circle class="ring" cx="20" cy="20" r="9"/><circle class="prog" cx="20" cy="20" r="9"/><circle class="dot" cx="20" cy="20" r="1.6"/></svg></div>
+  <div id="caption"></div>
+  <div id="vcursor"></div>
+  <div id="inv"></div>
+</div>
+<div id="note"><div id="paper"><div id="paperBody"></div><div id="paperLight"></div></div></div>
+<div id="black"></div>
+<div id="touch">
+  <div id="joy"><i></i></div>
+  <div class="tb" id="tbUse" data-k="KeyE"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="6.5"/></svg></div>
+  <div class="tb" id="tbLight" data-k="KeyF"><svg viewBox="0 0 40 40"><path d="M14 9h12l-3 9h-6z M17 18h6v13h-6z"/></svg></div>
+  <div class="tb" id="tbCrouch" data-act="crouch"><svg viewBox="0 0 40 40"><path d="M12 16l8 8 8-8"/></svg></div>
+  <div class="tb sm" id="tbInv" data-act="inv"><svg viewBox="0 0 40 40"><path d="M12 14h16v14H12z M16 14v-3h8v3"/></svg></div>
+  <div class="tb sm" id="tbPause" data-act="pause"><svg viewBox="0 0 40 40"><path d="M16 13v14 M24 13v14"/></svg></div>
+</div>
+<div id="rotate"><svg viewBox="0 0 60 60"><rect x="20" y="8" width="20" height="36" rx="3"/><path d="M12 50a22 22 0 0 0 36 0 M44 46l4 4 4-5"/></svg></div>
+<div id="loading"><div class="lt">HEADCOUNT</div><div id="loadbar"><i></i></div><div id="loadmsg"></div></div>
+<div id="title" class="hidden">
+  <div class="tt">HEADCOUNT</div>
+  <div class="sub">Headphones.</div>
+  <div id="startBtn" class="btn">Begin</div>
+  <div id="contBtn" class="btn hidden">Continue</div>
+  <div class="ctl desk">WASD move · Mouse look · E interact · F light · Shift run · Ctrl crouch · Tab pockets</div>
+  <div class="ctl tch">Left thumb moves · Drag to look · Push past the edge to run</div>
+  <div id="titleSettings" class="btn small">Settings</div>
+</div>
+<div id="pause" class="hidden">
+  <div class="pt">Paused</div>
+  <div id="resumeBtn" class="btn">Resume</div>
+  <div class="setting"><label>Look sensitivity</label><input id="sSens" type="range" min="0.2" max="3" step="0.05" value="1"></div>
+  <div class="setting"><label>Volume</label><input id="sVol" type="range" min="0" max="1" step="0.01" value="0.8"></div>
+  <div class="setting"><label>Brightness</label><input id="sBright" type="range" min="0.7" max="1.5" step="0.01" value="1"></div>
+  <div class="setting"><label>Render scale</label><input id="sScale" type="range" min="0.5" max="1" step="0.05" value="1"></div>
+  <div class="setting check"><label><input id="sShadow" type="checkbox" checked> Flashlight shadows</label></div>
+  <div class="setting check"><label><input id="sInvert" type="checkbox"> Invert look</label></div>
+  <div class="calib"><div class="calibbox"><span></span></div><div class="calibtxt">Raise brightness until the inner square is barely visible.</div></div>
+  <div id="restartBtn" class="btn small">Restart from checkpoint</div>
+</div>
+<div id="ending" class="hidden"><div id="endText"></div></div>
+<div id="clickcatch" class="hidden">Click to continue</div>
+<script>/*JS*/</script>
+</body>
+</html>

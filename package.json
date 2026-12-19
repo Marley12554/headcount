@@ -1,0 +1,15 @@
+{
+  "name": "headcount",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A first-person horror game in an abandoned office tower. Builds to one offline HTML file.",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs --dev"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.187.0"
+  }
+}

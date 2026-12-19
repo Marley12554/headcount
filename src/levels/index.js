@@ -1,0 +1,22 @@
+// Builds the tower: floors, stairwell, elevator, exterior.
+import { MapDraw } from '../world/mapdraw.js';
+import { Floor } from '../world/floor.js';
+import { lobby } from './lobby.js';
+import { b1 } from './b1.js';
+import { b2 } from './b2.js';
+import { f4 } from './f4.js';
+import { f8 } from './f8.js';
+import { f11 } from './f11.js';
+import { f15 } from './f15.js';
+import { f19 } from './f19.js';
+import { roof } from './roof.js';
+
+export const LEVEL_DEFS = [b2, b1, lobby, f4, f8, f11, f15, f19, roof];
+
+export function makeFloor(def) {
+  const m = new MapDraw();
+  def.draw(m);
+  const f = new Floor(def, m);
+  f.build();
+  return f;
+}

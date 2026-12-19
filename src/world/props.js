@@ -1,0 +1,454 @@
+// Prop factories. All add geometry to a Builder B and rasterize collision into grid g.
+// Coordinates are floor-local world meters. rot is in radians (multiples of PI/2 for colliders).
+import * as THREE from 'three';
+import { mulberry32 } from '../util.js';
+import { defineMat } from '../render/materials.js';
+import { canvasTex } from '../render/textures.js';
+
+export const R0 = 0, R90 = Math.PI / 2, R180 = Math.PI, R270 = -Math.PI / 2;
+
+// footprint helper: local w (x) d (z), rotated
+export function foot(g, x, z, w, d, rot, h, opts) {
+  const q = Math.round(rot / R90) & 1;
+  const ww = q ? d : w, dd = q ? w : d;
+  if (g) g.rasterBox(x - ww / 2, z - dd / 2, x + ww / 2, z + dd / 2, h, opts);
+}
+
+// emissive materials
+defineMat('em_screen', () => new THREE.MeshStandardMaterial({ color: 0x050607, emissive: 0x9fb8c8, emissiveIntensity: 0.0, roughness: 0.2 }));
+defineMat('led_green', () => new THREE.MeshBasicMaterial({ color: 0x3dff6a }));
+// every desk camera in the building shares this, so they can all go dark at once
+defineMat('led_cam', () => new THREE.MeshBasicMaterial({ color: 0x3dff6a }));
+defineMat('led_amber', () => new THREE.MeshBasicMaterial({ color: 0xffa020 }));
+defineMat('led_red', () => new THREE.MeshBasicMaterial({ color: 0xff2a1a }));
+defineMat('led_blue', () => new THREE.MeshBasicMaterial({ color: 0x3a7dff }));
+defineMat('em_exit', () => new THREE.MeshStandardMaterial({ color: 0x0a2a0a, emissive: 0x30ff60, emissiveIntensity: 0, roughness: 0.4 }));
+defineMat('em_troffer', () => new THREE.MeshStandardMaterial({ color: 0xc9c9c2, emissive: 0xf2f4ff, emissiveIntensity: 0, roughness: 0.5 }));
+defineMat('em_lamp', () => new THREE.MeshStandardMaterial({ color: 0xf5e6c0, emissive: 0xffc070, emissiveIntensity: 3, roughness: 0.6, side: THREE.DoubleSide }));
+defineMat('em_vend', () => new THREE.MeshStandardMaterial({ color: 0x222222, emissive: 0xd8e8ff, emissiveIntensity: 0, roughness: 0.3 }));
+defineMat('em_emerg', () => new THREE.MeshStandardMaterial({ color: 0x333333, emissive: 0xfff0d0, emissiveIntensity: 0, roughness: 0.4 }));
+defineMat('em_sodium', () => new THREE.MeshStandardMaterial({ color: 0x332211, emissive: 0xff9a40, emissiveIntensity: 4, roughness: 0.4 }));
+defineMat('em_red', () => new THREE.MeshStandardMaterial({ color: 0x220000, emissive: 0xff2010, emissiveIntensity: 3, roughness: 0.4 }));
+defineMat('em_work', () => new THREE.MeshStandardMaterial({ color: 0x333333, emissive: 0xfff2dd, emissiveIntensity: 4, roughness: 0.4 }));
+
+const posters = {};
+function posterMat(kind) {
+  if (posters[kind]) return posters[kind];
+  const t = canvasTex(256, 360, (c, w, h) => drawPoster(c, w, h, kind));
+  const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.7 });
+  posters[kind] = m;
+  return m;
+}
+function drawPoster(c, w, h, kind) {
+  const r = mulberry32(kind.length * 31 + kind.charCodeAt(0));
+  if (kind === 'smile') {
+    c.fillStyle = '#e9e2cf'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#d9a52a'; c.beginPath(); c.arc(w / 2, 130, 80, 0, 7); c.fill();
+    c.strokeStyle = '#3a2a10'; c.lineWidth = 7; c.beginPath(); c.arc(w / 2, 125, 50, 0.25, Math.PI - 0.25); c.stroke();
+    c.fillStyle = '#3a2a10'; c.beginPath(); c.arc(w / 2 - 26, 108, 7, 0, 7); c.arc(w / 2 + 26, 108, 7, 0, 7); c.fill();
+    c.fillStyle = '#2b2b2b'; c.font = 'bold 28px Arial'; c.textAlign = 'center';
+    c.fillText('YOUR INDEX', w / 2, 260); c.fillText('IS YOUR', w / 2, 292); c.fillText('IMPACT', w / 2, 324);
+    c.font = '12px Arial'; c.fillText('HAVERLY MUTUAL · WELLBEING', w / 2, 350);
+  } else if (kind === 'team') {
+    c.fillStyle = '#1d3046'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#f2f0ea'; c.font = 'bold 30px Georgia'; c.textAlign = 'center';
+    c.fillText('TOGETHER', w / 2, 80); c.font = 'italic 18px Georgia'; c.fillText('we are always here', w / 2, 112);
+    for (let i = 0; i < 9; i++) { const x = 40 + (i % 3) * 88, y = 150 + Math.floor(i / 3) * 62; c.fillStyle = '#c9b49a'; c.beginPath(); c.arc(x, y, 18, 0, 7); c.fill(); c.strokeStyle = '#2b1d12'; c.lineWidth = 3; c.beginPath(); c.arc(x, y + 2, 10, 0.3, Math.PI - 0.3); c.stroke(); }
+  } else if (kind === 'safety') {
+    c.fillStyle = '#d9c33a'; c.fillRect(0, 0, w, h); c.fillStyle = '#111'; c.fillRect(10, 10, w - 20, h - 20);
+    c.fillStyle = '#d9c33a'; c.font = 'bold 34px Arial'; c.textAlign = 'center'; c.fillText('HARD HAT', w / 2, 90); c.fillText('AREA', w / 2, 130);
+    c.font = '18px Arial'; c.fillStyle = '#eee'; c.fillText('Contractor personnel only', w / 2, 200); c.fillText('beyond this point', w / 2, 224); c.fillText('Kessler & Daughters Constr.', w / 2, 320);
+  } else if (kind === 'index') {
+    c.fillStyle = '#f4f4f0'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#163b5c'; c.fillRect(0, 0, w, 60); c.fillStyle = '#fff'; c.font = 'bold 22px Arial'; c.textAlign = 'left'; c.fillText('TEAM INDEX — WEEK 41', 12, 38);
+    c.font = '15px Courier New'; c.fillStyle = '#222';
+    const rows = [['CLAIMS A', '98.7'], ['CLAIMS B', '99.1'], ['INTAKE', '97.9'], ['RECORDS', '99.4'], ['IT', '96.2'], ['FACILITIES', '99.0'], ['EXEC', '100.0']];
+    rows.forEach((rw, i) => { c.fillText(rw[0], 14, 100 + i * 30); c.fillText(rw[1], 190, 100 + i * 30); c.fillStyle = '#7aa0c0'; c.fillRect(14, 106 + i * 30, (parseFloat(rw[1]) - 95) * 40, 4); c.fillStyle = '#222'; });
+    c.font = 'italic 13px Arial'; c.fillText('Company average: 99.1. Thank you.', 14, 330);
+  } else if (kind === 'evac') {
+    c.fillStyle = '#efeee6'; c.fillRect(0, 0, w, h); c.fillStyle = '#b3261e'; c.fillRect(0, 0, w, 40);
+    c.fillStyle = '#fff'; c.font = 'bold 18px Arial'; c.textAlign = 'center'; c.fillText('EVACUATION PLAN', w / 2, 27);
+    c.strokeStyle = '#333'; c.lineWidth = 2; c.strokeRect(20, 60, w - 40, 230);
+    for (let i = 0; i < 18; i++) { c.strokeRect(20 + r() * 180, 60 + r() * 190, 20 + r() * 40, 20 + r() * 30); }
+    c.fillStyle = '#b3261e'; c.beginPath(); c.arc(w / 2, 180, 7, 0, 7); c.fill();
+  } else if (kind === 'art1' || kind === 'art2' || kind === 'art3') {
+    const hue = kind === 'art1' ? 210 : kind === 'art2' ? 30 : 150;
+    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, `hsl(${hue},20%,30%)`); g.addColorStop(1, `hsl(${hue + 20},25%,12%)`); c.fillStyle = g; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 6; i++) { c.fillStyle = `hsla(${hue + r() * 40},30%,${30 + r() * 40}%,0.6)`; c.fillRect(r() * w, r() * h, 20 + r() * 120, 4 + r() * 60); }
+  } else if (kind === 'notice') {
+    c.fillStyle = '#ede8d8'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#222'; c.font = 'bold 20px Arial'; c.textAlign = 'center'; c.fillText('NOTICE', w / 2, 40);
+    c.font = '13px Arial'; c.textAlign = 'left';
+    const lines = ['Wellbeing Conversations are now', 'held on 11 during the renovation.', '', 'If your Index is below 60 for five', 'consecutive days, you will receive', 'a calendar invitation.', '', 'Please do not decline.', '', 'Attendance is part of your Index.'];
+    lines.forEach((l, i) => c.fillText(l, 18, 80 + i * 22));
+  } else {
+    c.fillStyle = '#ddd'; c.fillRect(0, 0, w, h);
+  }
+}
+export function poster(B, kind, x, y, z, w, h, ry) { B.plane(posterMat(kind), x, y, z, w, h, ry); }
+
+// ---------------- office furniture ----------------
+export function desk(B, g, x, z, rot, { w = 1.6, d = 0.8, seed = 1, clutter = true, monitor = true, pedestal = true, dark = false, webcam = true } = {}) {
+  const r = mulberry32(seed);
+  const top = dark ? 'desk_dark' : 'desk';
+  B.push(x, 0, z, rot);
+  B.box(top, 0, 0.72, 0, w, 0.04, d);
+  B.box('steel_dark', -w / 2 + 0.03, 0, 0, 0.04, 0.72, d - 0.06);
+  B.box('steel_dark', w / 2 - 0.03, 0, 0, 0.04, 0.72, d - 0.06);
+  B.box(top, 0, 0.3, d / 2 - 0.05, w - 0.1, 0.4, 0.02); // modesty panel (back)
+  if (pedestal) { B.box('plastic_gray', w / 2 - 0.25, 0, 0, 0.4, 0.68, d - 0.12); for (let i = 0; i < 3; i++) B.box('steel', w / 2 - 0.25, 0.12 + i * 0.2, -d / 2 + 0.045, 0.14, 0.015, 0.015); }
+  if (monitor) {
+    const mx = (r() - 0.5) * 0.2;
+    B.box('plastic_dark', mx, 0.76, d / 2 - 0.25, 0.22, 0.015, 0.16);
+    B.box('plastic_dark', mx, 0.76, d / 2 - 0.22, 0.04, 0.28, 0.03);
+    B.box('plastic_dark', mx, 0.98, d / 2 - 0.25, 0.56, 0.34, 0.03);
+    B.box('screen_off', mx, 1.0, d / 2 - 0.267, 0.53, 0.3, 0.005);
+    if (webcam) { B.box('plastic_dark', mx, 1.32, d / 2 - 0.255, 0.06, 0.03, 0.03); B.box('led_cam', mx + 0.022, 1.335, d / 2 - 0.272, 0.006, 0.006, 0.003); }
+    B.box('plastic_dark', mx, 0.76, d / 2 - 0.5, 0.44, 0.018, 0.14); // keyboard
+    B.box('plastic_dark', mx + 0.32, 0.76, d / 2 - 0.48, 0.06, 0.02, 0.1); // mouse
+  }
+  if (clutter) {
+    if (r() < 0.6) B.box('plastic_dark', -w / 2 + 0.25, 0.76, d / 2 - 0.2, 0.2, 0.06, 0.18); // phone
+    const np = Math.floor(r() * 4);
+    for (let i = 0; i < np; i++) B.box('paper', (r() - 0.5) * w * 0.7, 0.76 + i * 0.004, (r() - 0.5) * d * 0.5, 0.21, 0.003, 0.297, r() * 0.6 - 0.3);
+    if (r() < 0.5) B.cyl(r() < 0.5 ? 'plastic_beige' : 'laminate', -w / 2 + 0.45 + r() * 0.2, 0.81, -d / 2 + 0.2, 0.04, 0.035, 0.1, 10);
+    if (r() < 0.25) { B.box('desk_dark', w / 2 - 0.4, 0.76, d / 2 - 0.12, 0.16, 0.12, 0.02, 0.2, -0.2); } // photo frame
+    if (r() < 0.3) for (let i = 0; i < 3; i++) B.box('cardboard', -w / 2 + 0.15 + i * 0.05, 0.76, d / 2 - 0.12, 0.04, 0.24, 0.18); // binders
+  }
+  B.pop();
+  foot(g, x, z, w, d, rot, 0.76);
+}
+
+export function chair(B, g, x, z, ry, { seed = 1, coll = true } = {}) {
+  B.push(x, 0, z, ry);
+  B.cyl('steel_dark', 0, 0.22, 0, 0.025, 0.025, 0.3, 8);
+  for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; B.box('plastic_dark', Math.cos(a) * 0.14, 0.04, Math.sin(a) * 0.14, 0.28, 0.03, 0.04, -a); B.sphere('rubber', Math.cos(a) * 0.27, 0.025, Math.sin(a) * 0.27, 0.025); }
+  B.box('chair', 0, 0.42, 0, 0.48, 0.08, 0.46);
+  B.box('chair', 0, 0.55, 0.22, 0.44, 0.5, 0.06, 0, -0.1);
+  B.box('plastic_dark', -0.24, 0.55, 0.02, 0.04, 0.03, 0.26); B.box('plastic_dark', 0.24, 0.55, 0.02, 0.04, 0.03, 0.26);
+  B.pop();
+  if (coll && g) g.rasterBox(x - 0.25, z - 0.25, x + 0.25, z + 0.25, 1.0, { occ: false });
+}
+
+export function filing(B, g, x, z, rot, { h = 1.3, drawers = 4, mat = 'painted_metal', w = 0.4 } = {}) {
+  B.push(x, 0, z, rot);
+  B.box(mat, 0, 0, 0, w, h, 0.6);
+  for (let i = 0; i < drawers; i++) { const y = 0.05 + (i * (h - 0.1)) / drawers; B.box(mat, 0, y + 0.02, -0.305, w - 0.04, (h - 0.1) / drawers - 0.03, 0.01); B.box('steel', 0, y + (h - 0.1) / drawers - 0.12, -0.32, 0.12, 0.02, 0.02); }
+  B.pop();
+  foot(g, x, z, w, 0.6, rot, h);
+}
+
+export function bookshelf(B, g, x, z, rot, { w = 1.0, h = 2.0, d = 0.4, seed = 2, mat = 'painted_metal', fill = 0.8 } = {}) {
+  const r = mulberry32(seed);
+  B.push(x, 0, z, rot);
+  B.box(mat, -w / 2 + 0.015, 0, 0, 0.03, h, d); B.box(mat, w / 2 - 0.015, 0, 0, 0.03, h, d); B.box(mat, 0, 0, d / 2 - 0.01, w, h, 0.02);
+  const n = Math.round(h / 0.4);
+  for (let i = 0; i <= n; i++) {
+    const y = (i * (h - 0.03)) / n;
+    B.box(mat, 0, y, 0, w - 0.03, 0.03, d);
+    if (i < n) {
+      let cx = -w / 2 + 0.04;
+      while (cx < w / 2 - 0.12) {
+        if (r() < fill) {
+          const bw = r() < 0.5 ? 0.06 + r() * 0.05 : 0.3 + r() * 0.1;
+          const bh = 0.22 + r() * 0.12;
+          if (cx + bw > w / 2 - 0.03) break;
+          B.box(bw > 0.2 ? 'cardboard' : r() < 0.5 ? 'plastic_dark' : 'plastic_beige', cx + bw / 2, y + 0.03, 0, bw - 0.005, Math.min(bh, (h - 0.03) / n - 0.05), d * 0.85);
+          cx += bw;
+        } else cx += 0.1 + r() * 0.2;
+      }
+    }
+  }
+  B.pop();
+  foot(g, x, z, w, d, rot, h);
+}
+
+// double-sided tall archive shelf, length along local x
+export function stackShelf(B, g, x, z, rot, { len = 4, h = 2.3, d = 1.0, seed = 3, coll = true } = {}) {
+  const r = mulberry32(seed);
+  B.push(x, 0, z, rot);
+  for (let px = -len / 2; px <= len / 2 + 0.01; px += 1) B.box('painted_metal', Math.min(len / 2 - 0.02, Math.max(-len / 2 + 0.02, px)), 0, 0, 0.04, h, d);
+  B.box('painted_metal', 0, 0, 0, len, h, 0.02);
+  for (let i = 0; i < 6; i++) {
+    const y = 0.08 + i * ((h - 0.15) / 5.2);
+    B.box('painted_metal', 0, y, 0, len, 0.025, d);
+    for (const side of [-1, 1]) {
+      let cx = -len / 2 + 0.05;
+      while (cx < len / 2 - 0.35) {
+        const bw = 0.3 + r() * 0.08;
+        if (r() < 0.82) B.box('cardboard', cx + bw / 2, y + 0.025, side * (d / 4 + 0.01), bw - 0.02, 0.25 + r() * 0.04, d / 2 - 0.06, (r() - 0.5) * 0.06);
+        cx += bw;
+      }
+    }
+  }
+  B.pop();
+  if (coll) foot(g, x, z, len, d, rot, h);
+}
+
+export function table(B, g, x, z, rot, { w = 3, d = 1.2, h = 0.74, mat = 'desk_dark', chairs = 0, seed = 4 } = {}) {
+  const r = mulberry32(seed);
+  B.push(x, 0, z, rot);
+  B.box(mat, 0, h - 0.05, 0, w, 0.05, d);
+  B.box('steel_dark', -w / 2 + 0.3, 0, 0, 0.08, h - 0.05, d * 0.6);
+  B.box('steel_dark', w / 2 - 0.3, 0, 0, 0.08, h - 0.05, d * 0.6);
+  B.pop();
+  foot(g, x, z, w, d, rot, h);
+  if (chairs) {
+    const q = Math.round(rot / R90) & 1;
+    const n = Math.floor((w - 0.4) / 0.8);
+    for (let i = 0; i < n; i++) {
+      const lx = -((n - 1) * 0.8) / 2 + i * 0.8;
+      for (const s of [-1, 1]) {
+        const ox = q ? 0 : lx, oz = q ? lx : 0;
+        const px = x + (q ? s * (d / 2 + 0.35) : ox), pz = z + (q ? oz : s * (d / 2 + 0.35));
+        chair(B, g, px, pz, (q ? (s > 0 ? R270 : R90) : (s > 0 ? R0 : R180)) + (r() - 0.5) * 0.5, { seed: seed + i, coll: true });
+      }
+    }
+  }
+}
+
+export function couch(B, g, x, z, rot, { w = 2.0, mat = 'couch' } = {}) {
+  B.push(x, 0, z, rot);
+  B.box(mat, 0, 0.1, 0, w, 0.32, 0.8);
+  B.box(mat, 0, 0.1, 0.3, w, 0.7, 0.2);
+  B.box(mat, -w / 2 + 0.1, 0.1, 0, 0.2, 0.55, 0.8); B.box(mat, w / 2 - 0.1, 0.1, 0, 0.2, 0.55, 0.8);
+  B.box('steel_dark', -w / 2 + 0.1, 0, -0.3, 0.05, 0.1, 0.05); B.box('steel_dark', w / 2 - 0.1, 0, -0.3, 0.05, 0.1, 0.05);
+  B.box('steel_dark', -w / 2 + 0.1, 0, 0.3, 0.05, 0.1, 0.05); B.box('steel_dark', w / 2 - 0.1, 0, 0.3, 0.05, 0.1, 0.05);
+  B.pop();
+  foot(g, x, z, w, 0.8, rot, 0.8);
+}
+
+export function plant(B, g, x, z, { seed = 5, dead = true, h = 1.2 } = {}) {
+  const r = mulberry32(seed);
+  B.cyl('pot', x, 0.22, z, 0.19, 0.15, 0.44, 12);
+  B.cyl('soil', x, 0.43, z, 0.17, 0.17, 0.02, 12);
+  const m = dead ? 'plant_dead' : 'plant';
+  for (let i = 0; i < 9; i++) {
+    const a = r() * Math.PI * 2, l = h * (0.4 + r() * 0.6), tilt = 0.2 + r() * (dead ? 1.0 : 0.5);
+    B.push(x, 0.44, z, a, 0, tilt);
+    B.box(m, 0, 0, 0, 0.015, l, 0.015);
+    for (let k = 0; k < 3; k++) B.box(m, 0.04, l * (0.4 + k * 0.2), 0, 0.12, 0.004, 0.05, 0, 0, dead ? -0.9 : -0.3);
+    B.pop();
+  }
+  if (g) g.rasterBox(x - 0.2, z - 0.2, x + 0.2, z + 0.2, 0.6, { occ: false });
+}
+
+export function bin(B, g, x, z) { B.cyl('plastic_dark', x, 0.17, z, 0.16, 0.13, 0.34, 10); if (g) g.rasterBox(x - 0.2, z - 0.2, x + 0.2, z + 0.2, 0.35, { occ: false }); }
+
+export function copier(B, g, x, z, rot) {
+  B.push(x, 0, z, rot);
+  B.box('plastic_beige', 0, 0, 0, 1.0, 0.9, 0.6); B.box('plastic_gray', 0, 0.9, 0.05, 0.9, 0.15, 0.5); B.box('plastic_dark', 0.3, 1.05, -0.15, 0.25, 0.02, 0.15);
+  B.box('plastic_gray', -0.55, 0.65, 0, 0.12, 0.05, 0.4);
+  B.pop();
+  foot(g, x, z, 1.0, 0.6, rot, 1.1);
+}
+
+export function vending(B, g, x, z, rot) {
+  B.push(x, 0, z, rot);
+  B.box('plastic_dark', 0, 0, 0, 1.0, 1.9, 0.8);
+  B.box('em_vend', -0.12, 0.5, -0.405, 0.65, 1.3, 0.01);
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) B.box(['car_paint2', 'yellow_metal', 'plastic_beige', 'car_paint'][(i + j) % 4], -0.38 + j * 0.13, 0.62 + i * 0.25, -0.33, 0.09, 0.15, 0.06);
+  B.box('steel', 0.33, 1.0, -0.405, 0.18, 0.5, 0.01);
+  B.box('plastic_gray', -0.12, 0.12, -0.41, 0.6, 0.22, 0.02);
+  B.pop();
+  foot(g, x, z, 1.0, 0.8, rot, 1.9);
+}
+
+export function fridge(B, g, x, z, rot) {
+  B.push(x, 0, z, rot);
+  B.box('laminate', 0, 0, 0, 0.8, 1.8, 0.7); B.box('plastic_gray', 0, 1.15, -0.36, 0.78, 0.01, 0.01);
+  B.box('steel', 0.32, 0.6, -0.37, 0.03, 0.4, 0.03); B.box('steel', 0.32, 1.25, -0.37, 0.03, 0.3, 0.03);
+  B.pop();
+  foot(g, x, z, 0.8, 0.8, rot, 1.8);
+}
+
+export function counter(B, g, x, z, rot, { w = 2.4, sink = true, micro = true } = {}) {
+  B.push(x, 0, z, rot);
+  B.box('laminate', 0, 0, 0, w, 0.88, 0.6); B.box('desk', 0, 0.88, 0, w + 0.02, 0.04, 0.62);
+  for (let i = 0; i < Math.floor(w / 0.6); i++) { B.box('laminate', -w / 2 + 0.3 + i * 0.6, 0.06, -0.305, 0.56, 0.76, 0.01); B.box('steel', -w / 2 + 0.3 + i * 0.6, 0.72, -0.32, 0.14, 0.02, 0.02); }
+  if (sink) { B.box('steel', -w / 4, 0.86, 0, 0.5, 0.07, 0.38); B.cyl('steel', -w / 4, 1.05, 0.22, 0.015, 0.015, 0.3, 8); B.box('steel', -w / 4, 1.18, 0.12, 0.03, 0.03, 0.22); }
+  if (micro) { B.box('plastic_dark', w / 4, 0.92, 0.05, 0.5, 0.3, 0.38); B.box('screen_off', w / 4 - 0.05, 0.96, -0.142, 0.3, 0.22, 0.005); }
+  B.box('plastic_dark', w / 2 - 0.25, 0.92, 0.1, 0.2, 0.35, 0.25);
+  B.pop();
+  foot(g, x, z, w, 0.6, rot, 0.95);
+}
+
+export function cooler(B, g, x, z) {
+  B.box('laminate', x, 0, z, 0.32, 1.0, 0.32); B.cyl('glass_int', x, 1.22, z, 0.14, 0.14, 0.45, 14); B.box('steel_dark', x, 0.75, z - 0.17, 0.08, 0.04, 0.03);
+  if (g) g.rasterBox(x - 0.2, z - 0.2, x + 0.2, z + 0.2, 1.4);
+}
+
+export function lockers(B, g, x, z, rot, { n = 4, mat = 'painted_metal' } = {}) {
+  const w = n * 0.4;
+  B.push(x, 0, z, rot);
+  for (let i = 0; i < n; i++) {
+    const lx = -w / 2 + 0.2 + i * 0.4;
+    B.box(mat, lx, 0, 0, 0.39, 1.9, 0.5);
+    for (let k = 0; k < 5; k++) B.box('steel_dark', lx, 1.45 + k * 0.05, -0.252, 0.2, 0.015, 0.005);
+    B.box('steel', lx + 0.13, 0.95, -0.26, 0.02, 0.1, 0.02);
+  }
+  B.pop();
+  foot(g, x, z, w, 0.6, rot, 1.9);
+}
+
+export function boxes(B, g, x, z, { n = 4, seed = 6, spread = 0.6, coll = true } = {}) {
+  const r = mulberry32(seed);
+  let maxH = 0;
+  for (let i = 0; i < n; i++) {
+    const s = 0.35 + r() * 0.25, h = 0.25 + r() * 0.2;
+    const st = Math.floor(r() * 2);
+    const bx = x + (r() - 0.5) * spread, bz = z + (r() - 0.5) * spread;
+    B.box('cardboard', bx, st * 0.3, bz, s, h, s * (0.7 + r() * 0.3), r() * 0.5);
+    maxH = Math.max(maxH, st * 0.3 + h);
+  }
+  if (coll && g) g.rasterBox(x - spread / 2 - 0.2, z - spread / 2 - 0.2, x + spread / 2 + 0.2, z + spread / 2 + 0.2, maxH);
+}
+
+export function papers(B, x, z, { n = 6, seed = 7, spread = 1.5, y = 0.002 } = {}) {
+  const r = mulberry32(seed);
+  for (let i = 0; i < n; i++) B.box('paper', x + (r() - 0.5) * spread, y + i * 0.0005, z + (r() - 0.5) * spread, 0.21, 0.002, 0.297, r() * Math.PI);
+}
+
+defineMat('em_troffer_on', () => new THREE.MeshStandardMaterial({ color: 0xc9c9c2, emissive: 0xf2f4ff, emissiveIntensity: 0, roughness: 0.5 }));
+export function troffer(B, x, y, z, { lit = false, rot = 0 } = {}) {
+  B.push(x, 0, z, rot);
+  B.box('steel', 0, y - 0.03, 0, 0.62, 0.03, 1.22);
+  B.box(lit ? 'em_troffer_on' : 'em_troffer', 0, y - 0.035, 0, 0.56, 0.006, 1.16);
+  B.pop();
+}
+
+export function rack(B, g, x, z, rot, { seed = 8, label = null } = {}) {
+  const r = mulberry32(seed);
+  B.push(x, 0, z, rot);
+  B.box('rack', 0, 0, 0, 0.6, 2.1, 1.0);
+  for (let u = 0; u < 16; u++) {
+    if (r() < 0.25) continue;
+    const y = 0.15 + u * 0.115;
+    B.box('steel_dark', 0, y, -0.49, 0.48, 0.09, 0.02);
+    const nl = 1 + Math.floor(r() * 4);
+    for (let k = 0; k < nl; k++) B.box(r() < 0.7 ? 'led_green' : r() < 0.5 ? 'led_amber' : 'led_blue', -0.2 + k * 0.03 + r() * 0.05, y + 0.03, -0.502, 0.008, 0.008, 0.004);
+  }
+  B.box('steel_dark', 0, 2.08, 0, 0.6, 0.02, 1.0);
+  B.pop();
+  foot(g, x, z, 0.6, 1.0, rot, 2.1);
+}
+
+export function car(B, g, x, z, rot, { paint = 'car_paint', seed = 9, coll = true } = {}) {
+  B.push(x, 0, z, rot);
+  B.box(paint, 0, 0.3, 0, 1.78, 0.52, 4.4);
+  B.box(paint, 0, 0.82, 0.15, 1.6, 0.04, 2.2);
+  B.box('car_glass', 0, 0.82, 0.2, 1.56, 0.5, 2.0);
+  B.box(paint, 0, 1.3, 0.25, 1.4, 0.06, 1.5);
+  B.box('car_glass', 0, 0.85, -0.95, 1.5, 0.42, 0.3, 0, 0.9);
+  B.box('car_glass', 0, 0.85, 1.38, 1.5, 0.4, 0.3, 0, -0.9);
+  for (const sx of [-0.8, 0.8]) for (const sz of [-1.35, 1.4]) B.cyl('rubber', sx, 0.32, sz, 0.32, 0.32, 0.22, 14, 0, 0, Math.PI / 2);
+  B.box('plastic_dark', 0, 0.25, -2.2, 1.7, 0.2, 0.06); B.box('plastic_dark', 0, 0.25, 2.2, 1.7, 0.2, 0.06);
+  B.box('em_red', -0.7, 0.62, 2.205, 0.25, 0.08, 0.01); B.box('em_red', 0.7, 0.62, 2.205, 0.25, 0.08, 0.01);
+  B.box('laminate', -0.65, 0.6, -2.205, 0.3, 0.1, 0.01); B.box('laminate', 0.65, 0.6, -2.205, 0.3, 0.1, 0.01);
+  B.pop();
+  if (coll) foot(g, x, z, 1.8, 4.4, rot, 1.4);
+}
+
+export function pillar(B, g, x, z, { s = 0.6, h = 2.8, mat = 'wall_conc' } = {}) {
+  B.box(mat, x, 0, z, s, h, s, 0, 0, 0, 1);
+  if (g) g.rasterBox(x - s / 2, z - s / 2, x + s / 2, z + s / 2, h);
+}
+
+export function exitSign(B, x, y, z, ry) {
+  B.push(x, y, z, ry);
+  B.box('plastic_gray', 0, 0, 0, 0.36, 0.16, 0.05);
+  B.box('em_exit', 0, 0.02, -0.026, 0.3, 0.12, 0.003);
+  B.pop();
+}
+export function emergLight(B, x, y, z, ry) {
+  B.push(x, y, z, ry);
+  B.box('plastic_beige', 0, 0, 0, 0.32, 0.12, 0.08);
+  B.box('em_emerg', -0.08, 0.02, -0.05, 0.08, 0.06, 0.04);
+  B.box('em_emerg', 0.08, 0.02, -0.05, 0.08, 0.06, 0.04);
+  B.pop();
+}
+export function wallPanel(B, x, y, z, ry, { w = 0.5, h = 0.7, d = 0.12, mat = 'painted_metal' } = {}) {
+  B.push(x, y, z, ry);
+  B.box(mat, 0, 0, d / 2, w, h, d);
+  B.box('steel', w / 2 - 0.05, h / 2, -0.005, 0.02, 0.08, 0.02);
+  B.pop();
+}
+export function extinguisher(B, x, y, z) {
+  B.cyl('door_fire', x, y + 0.3, z, 0.08, 0.08, 0.5, 12);
+  B.cyl('plastic_dark', x, y + 0.6, z, 0.03, 0.05, 0.1, 8);
+}
+export function frame(B, x, y, z, ry, w, h, kind) {
+  B.push(x, y, z, ry);
+  B.box('desk_dark', 0, -h / 2 - 0.03, 0.012, w + 0.06, h + 0.06, 0.02);
+  B.pop();
+  B.push(x, y, z, ry);
+  B.plane(posterMat(kind), 0, 0, -0.001, w, h, Math.PI);
+  B.pop();
+}
+export function whiteboard(B, x, y, z, ry, w = 2, h = 1.1) {
+  B.push(x, y, z, ry);
+  B.box('frame_light', 0, 0, 0.01, w + 0.04, h + 0.04, 0.02);
+  B.box('laminate', 0, 0.02, 0, w, h, 0.02);
+  B.box('frame_light', 0, -0.02, -0.04, w * 0.8, 0.02, 0.08);
+  B.pop();
+}
+export function stanchion(B, g, x, z) {
+  B.cyl('steel', x, 0.02, z, 0.15, 0.15, 0.04, 14); B.cyl('steel', x, 0.5, z, 0.025, 0.025, 1.0, 8); B.cyl('steel', x, 1.0, z, 0.04, 0.04, 0.05, 10);
+  if (g) g.rasterBox(x - 0.2, z - 0.2, x + 0.2, z + 0.2, 1.0, { occ: false });
+}
+export function belt(B, x0, z0, x1, z1) { B.pipe('rubber', [x0, 0.95, z0], [x1, 0.95, z1], 0.025, 4); }
+
+export function sawhorse(B, g, x, z, rot) {
+  B.push(x, 0, z, rot);
+  B.box('yellow_metal', 0, 0.75, 0, 1.2, 0.08, 0.08);
+  for (const s of [-1, 1]) { B.box('yellow_metal', s * 0.5, 0, 0.15, 0.05, 0.8, 0.05, 0, -0.35); B.box('yellow_metal', s * 0.5, 0, -0.15, 0.05, 0.8, 0.05, 0, 0.35); }
+  B.pop();
+  foot(g, x, z, 1.2, 0.6, rot, 0.85, { occ: false });
+}
+export function drywallStack(B, g, x, z, rot, { n = 12 } = {}) {
+  B.push(x, 0, z, rot);
+  B.box('plywood', 0, 0, 0, 2.4, 0.08, 1.2);
+  for (let i = 0; i < n; i++) B.box('wall_reno_fin', 0, 0.08 + i * 0.016, 0, 2.4, 0.015, 1.2);
+  B.pop();
+  foot(g, x, z, 2.4, 1.2, rot, 0.3, { occ: false });
+}
+export function bucket(B, g, x, z) { B.cyl('plastic_beige', x, 0.2, z, 0.15, 0.13, 0.4, 12); if (g) g.rasterBox(x - 0.2, z - 0.2, x + 0.2, z + 0.2, 0.4, { occ: false }); }
+export function ladder(B, g, x, z, rot) {
+  B.push(x, 0, z, rot);
+  for (const s of [-1, 1]) { B.box('yellow_metal', s * 0.22, 0, -0.3, 0.05, 1.9, 0.05, 0, 0.18); B.box('yellow_metal', s * 0.22, 0, 0.3, 0.05, 1.9, 0.05, 0, -0.18); }
+  for (let i = 0; i < 5; i++) B.box('yellow_metal', 0, 0.3 + i * 0.32, -0.25 + i * 0.05, 0.44, 0.03, 0.08);
+  B.pop();
+  foot(g, x, z, 0.6, 0.8, rot, 1.9, { occ: false });
+}
+export function scaffold(B, g, x, z, rot, { w = 2.4, d = 1.2, h = 2.0 } = {}) {
+  B.push(x, 0, z, rot);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) B.box('rust', sx * (w / 2 - 0.03), 0, sz * (d / 2 - 0.03), 0.05, h, 0.05);
+  for (const y of [0.1, h / 2, h - 0.05]) { B.box('rust', 0, y, -d / 2 + 0.03, w, 0.04, 0.04); B.box('rust', 0, y, d / 2 - 0.03, w, 0.04, 0.04); }
+  B.box('plywood', 0, h, 0, w, 0.04, d);
+  B.pipe('rust', [-w / 2, 0.1, -d / 2], [w / 2, h, -d / 2], 0.02, 4);
+  B.pop();
+  // only legs collide; the walk-under is blocked anyway by low cross bars
+  foot(g, x, z, w, d, rot, h + 0.05, { occ: false });
+}
+export function workLight(B, x, z, h = 1.6) {
+  B.push(x, 0, z, 0);
+  for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; B.pipe('yellow_metal', [Math.cos(a) * 0.35, 0, Math.sin(a) * 0.35], [0, h * 0.6, 0], 0.012, 4); }
+  B.box('yellow_metal', 0, h * 0.6, 0, 0.03, h * 0.4, 0.03);
+  B.box('yellow_metal', 0, h - 0.05, 0, 0.3, 0.22, 0.1);
+  B.box('em_work', 0, h - 0.04, -0.051, 0.26, 0.18, 0.005);
+  B.pop();
+}
+export function toolChest(B, g, x, z, rot) {
+  B.push(x, 0, z, rot);
+  B.box('car_paint2', 0, 0.1, 0, 0.9, 0.85, 0.5);
+  for (let i = 0; i < 5; i++) B.box('steel', 0, 0.2 + i * 0.15, -0.255, 0.8, 0.012, 0.012);
+  for (const sx of [-0.4, 0.4]) for (const sz of [-0.2, 0.2]) B.cyl('rubber', sx, 0.05, sz, 0.05, 0.05, 0.04, 8, Math.PI / 2);
+  B.pop();
+  foot(g, x, z, 1.0, 0.6, rot, 0.95);
+}
+export function pallet(B, g, x, z, rot) {
+  B.push(x, 0, z, rot);
+  for (let i = 0; i < 5; i++) B.box('plywood', -0.48 + i * 0.24, 0.1, 0, 0.12, 0.03, 1.2);
+  for (const s of [-0.5, 0, 0.5]) B.box('plywood', 0, 0, s, 1.2, 0.1, 0.1);
+  B.pop();
+}
