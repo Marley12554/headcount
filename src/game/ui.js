@@ -6,9 +6,27 @@ let refURL = null;
 const $ = (id) => document.getElementById(id);
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// a simple line drawing for an inventory card, by what the thing is
+function itemIcon(it, big = false) {
+  const n = (it.id + ' ' + it.name).toLowerCase();
+  let d;
+  if (/flashlight/.test(n)) d = 'M9 16h14l5-4v16l-5-4H9z M13 16v8';
+  else if (/card|badge|pass|id\b/.test(n)) d = 'M8 12h24v16H8z M12 17h7 M12 21h10 M24 16h5v6h-5z';
+  else if (/key/.test(n)) d = 'M9 20a5 5 0 1 0 10 0a5 5 0 1 0-10 0 M19 20h13 M28 20v4 M31 20v3';
+  else if (/crowbar|bar\b/.test(n)) d = 'M10 31L28 11 M28 11c2-2 4-1 4 1 M10 31l-2-1';
+  else if (/extinguisher/.test(n)) d = 'M16 15h8v17h-8z M18 15v-3h4v3 M22 12h6 M16 22h8';
+  else if (/fuse|battery/.test(n)) d = 'M13 14h14v14H13z M17 11h6v3h-6z M17 21h6';
+  else if (/note|paper|log|letter|list|memo/.test(n)) d = 'M12 9h12l5 5v18H12z M24 9v5h5 M16 19h9 M16 23h9 M16 27h6';
+  else d = 'M11 15l9-5 9 5v11l-9 5-9-5z M11 15l9 5 9-5 M20 20v11';
+  return `<svg viewBox="0 0 40 40"${big ? '' : ''}><path d="${d}"/></svg>`;
+}
+
 export class UI {
   constructor() {
-    this.ret = $('reticle'); this.cap = $('caption'); this.inv = $('inv');
+    this.ret = $('reticle'); this.cap = $('caption');
+    this.invEl = $('invScreen'); this.invGrid = this.invEl ? this.invEl.querySelector('.invGrid') : null; this.invOpen = false;
+    this.wireInv();
     this.note = $('note'); this.paper = $('paper'); this.paperBody = $('paperBody');
     this.capT = 0; this.reading = null; this.readT = 0;
     this.vc = $('vcursor');
@@ -57,13 +75,55 @@ export class UI {
       const moved = p && this.readPos && Math.hypot(p.pos.x - this.readPos.x, p.pos.z - this.readPos.z) > 0.9;
       if (this.readT > 0.35 && (input.hit('KeyE') || input.clicked || input.hit('Escape') || moved)) this.closeNote();
     }
-    const tab = input.down('Tab');
-    if (tab !== this.invShow) { this.invShow = tab; if (tab) this.renderInv(); this.inv.classList.toggle('show', tab); }
+    // inventory: Tab (or the bag button) opens and closes it; the game keeps running behind it
+    if (input.hit('Tab') && G.state === 'play') this.toggleInv();
+    if (this.invOpen) {
+      if (G.state !== 'play' || G.game.paused) this.toggleInv(false);
+      else if (!input.touchMode) {
+        // with a mouse: a cursor moves over the cards instead of the view turning; click picks one
+        this.moveCursor();
+        const el = document.elementFromPoint(this.vcx * window.innerWidth, this.vcy * window.innerHeight);
+        const card = el && el.closest ? el.closest('.invItem') : null;
+        for (const c of this.invGrid.children) c.classList.toggle('hover', c === card);
+        if (input.clicked) { if (card) this.inspect(card.dataset.id); else if (!el || !el.closest('.invPanel')) this.toggleInv(false); }
+      }
+    }
+  }
+  invItems() {
+    // the flashlight is always in hand
+    return [{ id: '_flashlight', name: 'Flashlight', desc: '' }, ...G.invOrder.map((id) => ({ id, name: G.inv[id].name, desc: G.inv[id].desc || '' }))];
   }
   renderInv() {
-    const ids = G.invOrder;
-    if (!ids.length) { this.inv.innerHTML = '<div class="none">Nothing but the flashlight.</div>'; return; }
-    this.inv.innerHTML = ids.map((id) => `<div class="it">${G.inv[id].name}${G.inv[id].desc ? `<small>${G.inv[id].desc}</small>` : ''}</div>`).join('');
+    if (!this.invGrid) return;
+    this.invGrid.innerHTML = this.invItems().map((it) => `<div class="invItem" data-id="${it.id}">${itemIcon(it)}<span>${esc(it.name)}</span></div>`).join('');
+  }
+  toggleInv(on = !this.invOpen) {
+    if (!this.invEl || on === this.invOpen) return;
+    this.invOpen = on;
+    if (on) { this.renderInv(); if (this.reading) this.closeNote(); if (input.releaseTouches) input.releaseTouches(); }
+    this.invEl.classList.toggle('hidden', !on);
+    document.body.classList.toggle('invOpen', on);
+    const btn = $('tbInv'); if (btn) btn.classList.toggle('on', on);
+    if (G.player) G.player.invLook = on && !input.touchMode; // the mouse drives the cursor instead
+    if (!input.touchMode) this.showCursor(on);
+    if (G.audio) G.audio.play('paper', { vol: 0.35, rev: 0.1 });
+  }
+  wireInv() {
+    if (!this.invEl) return;
+    input.onInvButton = () => this.toggleInv();
+    // a tap on a card looks at it; a tap anywhere outside the panel closes
+    this.invEl.addEventListener('click', (e) => {
+      if (!input.touchMode) return; // mouse picks go through the cursor
+      const card = e.target.closest('.invItem');
+      if (card) this.inspect(card.dataset.id);
+      else if (!e.target.closest('.invPanel')) this.toggleInv(false);
+    });
+  }
+  inspect(id) {
+    const it = this.invItems().find((x) => x.id === id);
+    if (!it) return;
+    this.toggleInv(false);
+    this.openNote({ style: 'item', selfLit: true, html: `${itemIcon(it, true)}<h1>${esc(it.name)}</h1>${it.desc ? `<p>${esc(it.desc)}</p>` : ''}` });
   }
   openNote(n) {
     this.reading = n; this.readT = 0;

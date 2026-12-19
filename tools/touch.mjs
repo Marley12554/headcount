@@ -14,7 +14,7 @@ await page.goto(file);
 await page.waitForFunction(() => document.getElementById('loading').classList.contains('hidden'), null, { timeout: 180000 });
 const cdp = await ctx.newCDPSession(page);
 const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, id]) => ({ x, y, id })) });
-const st = () => page.evaluate(() => ({ touch: document.body.classList.contains('touch'), playing: document.body.classList.contains('playing'), state: __G.state, paused: __G.game.paused, x: +__G.player.pos.x.toFixed(2), z: +__G.player.pos.z.toFixed(2), yaw: +__G.player.yaw.toFixed(3), pitch: +__G.player.pitch.toFixed(3), joy: [+__G.input?.joyX?.toFixed?.(2)], light: __G.flashlight.on, crouch: __G.player.crouching, inv: document.getElementById('inv').classList.contains('show') }));
+const st = () => page.evaluate(() => ({ touch: document.body.classList.contains('touch'), playing: document.body.classList.contains('playing'), state: __G.state, paused: __G.game.paused, x: +__G.player.pos.x.toFixed(2), z: +__G.player.pos.z.toFixed(2), yaw: +__G.player.yaw.toFixed(3), pitch: +__G.player.pitch.toFixed(3), joy: [+__G.input?.joyX?.toFixed?.(2)], light: __G.flashlight.on, crouch: __G.player.crouching, inv: !document.getElementById('invScreen').classList.contains('hidden') }));
 console.log('title', await page.evaluate(() => [document.body.classList.contains('touch'), getComputedStyle(document.querySelector('.ctl.tch')).display, getComputedStyle(document.querySelector('.ctl.desk')).display]));
 await page.tap('#startBtn');
 await page.waitForTimeout(1500);

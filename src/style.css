@@ -16,16 +16,11 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; oversc
 #stam.tired i { animation: stamPulse .85s ease-in-out infinite; }
 @keyframes stamPulse { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
 body.touch #stam { height: 8px; }
-#caption { position: absolute; left: 0; right: 0; bottom: 11%; text-align: center; font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-size: 19px; color: rgba(225,218,200,.88); text-shadow: 0 0 6px #000, 0 0 2px #000; opacity: 0; transition: opacity .6s; padding: 0 20%; letter-spacing: .02em; }
+#caption { position: absolute; left: env(safe-area-inset-left); right: env(safe-area-inset-right); bottom: calc(11% + env(safe-area-inset-bottom)); text-align: center; font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-size: 19px; color: rgba(225,218,200,.88); text-shadow: 0 0 6px #000, 0 0 2px #000; opacity: 0; transition: opacity .6s; padding: 0 20%; letter-spacing: .02em; }
 #caption.show { opacity: 1; transition: opacity .25s; }
 #vcursor { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; border: 1.5px solid rgba(240,232,215,.8); display: none; box-shadow: 0 0 4px #000; }
-#inv { position: absolute; left: 4%; top: 50%; transform: translateY(-50%); font-family: Georgia, serif; font-size: 16px; color: rgba(225,218,200,.85); text-shadow: 0 0 5px #000; opacity: 0; transition: opacity .25s; line-height: 1.8; }
-#inv.show { opacity: 1; }
-#inv .it { padding-left: 14px; border-left: 1px solid rgba(225,218,200,.25); }
-#inv .it small { display: block; font-size: 12px; opacity: .6; line-height: 1.2; margin-bottom: 6px; font-style: italic; }
-#inv .none { font-style: italic; opacity: .5; }
 
-#note { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; perspective: 900px; }
+#note { position: fixed; inset: 0; box-sizing: border-box; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); display: flex; align-items: center; justify-content: center; pointer-events: none; perspective: 900px; }
 #paper { position: relative; width: min(560px, 74vw); max-height: 82vh; padding: 46px 52px; box-sizing: border-box; background: #d9d4c4; color: #1f1d19; font-family: 'Courier New', Courier, monospace; font-size: 15px; line-height: 1.55;
   box-shadow: 0 30px 60px rgba(0,0,0,.6); transform: translateY(70vh) rotateX(28deg) rotateZ(-4deg) scale(.85); opacity: 0; transition: transform .5s cubic-bezier(.2,.7,.2,1), opacity .35s, filter .3s; overflow: hidden; }
 #paper.open { transform: translateY(0) rotateX(3deg) rotateZ(-1deg) scale(1); opacity: 1; }
@@ -49,7 +44,7 @@ body.touch #stam { height: 8px; }
 #paper td { padding: 2px 6px; border-bottom: 1px dotted rgba(0,0,0,.3); }
 
 #black { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .2s; }
-#loading, #title, #pause, #ending, #clickcatch { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+#loading, #title, #pause, #ending, #clickcatch { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; box-sizing: border-box; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 #loading { background: #000; z-index: 20; }
 .lt, .tt { font-family: 'Helvetica Neue', Arial, sans-serif; font-weight: 300; letter-spacing: .55em; font-size: 44px; color: #cfc8b6; margin-left: .55em; }
 #loadbar { width: 220px; height: 1px; background: rgba(255,255,255,.12); margin-top: 34px; }
@@ -122,5 +117,42 @@ body.touch .ctl.tch { display: block; }
 #rotate { position: fixed; inset: 0; z-index: 40; background: #000; display: none; align-items: center; justify-content: center; }
 #rotate svg { width: 72px; fill: none; stroke: rgba(230,222,205,.5); stroke-width: 1.6; stroke-linecap: round; }
 @media (orientation: portrait) { body.touch #rotate { display: flex; } }
-body.touch #inv { top: 40%; }
 body.touch #paper { width: min(560px, 86vw); padding: 26px 30px; font-size: 13.5px; max-height: 88vh; overflow-y: auto; }
+
+/* ---------- inventory: what you're carrying, a grid of cards; tap one to look at it ---------- */
+#invScreen { position: fixed; inset: 0; z-index: 7; box-sizing: border-box; display: flex; align-items: center; justify-content: center;
+  padding: calc(14px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));
+  background: rgba(0,0,0,.45); opacity: 1; transition: opacity .2s; }
+#invScreen.hidden { opacity: 0; pointer-events: none; }
+.invPanel { max-width: 640px; width: 100%; max-height: 100%; overflow-y: auto; box-sizing: border-box; padding: 18px; background: rgba(12,12,11,.86); border: 1px solid rgba(225,218,200,.16); border-radius: 6px; }
+.invGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+.invItem { aspect-ratio: 1 / 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; padding: 10px 8px; box-sizing: border-box; border: 1px solid rgba(225,218,200,.18); border-radius: 4px; background: rgba(225,218,200,.04); cursor: pointer; text-align: center;
+  font-family: Georgia, serif; font-size: 13px; line-height: 1.25; color: rgba(225,218,200,.88); }
+.invItem svg { width: 44%; flex: 1; fill: none; stroke: rgba(225,218,200,.55); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.invItem.hover, .invItem:active { background: rgba(225,218,200,.12); border-color: rgba(225,218,200,.4); }
+body.touch .invPanel { padding: 14px; }
+body.touch .invGrid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+#paper.item { background: #1a1917; color: #e1dac8; font-family: Georgia, serif; text-align: center; width: min(420px, 74vw); }
+#paper.item::before, #paper.item::after { display: none; }
+#paper.item h1 { color: #e1dac8; font-family: Georgia, serif; letter-spacing: .06em; text-transform: none; font-size: 20px; font-weight: normal; }
+#paper.item svg { width: 120px; height: 120px; display: block; margin: 6px auto 16px; fill: none; stroke: rgba(225,218,200,.75); stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
+#paper.item p { font-style: italic; opacity: .75; }
+
+/* inventory open: the touch layer stays on top so its bag and pause buttons still work, but taps
+   anywhere else fall through to the inventory */
+body.invOpen #touch { z-index: 8; pointer-events: none; }
+body.invOpen #touch .tb { pointer-events: auto; }
+body.invOpen #joy { opacity: 0; }
+/* on a phone the panel and the close-up stay left of the right-thumb buttons */
+body.touch #invScreen { padding-right: calc(190px + env(safe-area-inset-right)); padding-left: calc(24px + env(safe-area-inset-left)); }
+body.touch #paper.item { width: min(360px, 52vw); }
+/* short screens (a phone on its side): the pause menu packs tighter and scrolls rather than running off
+   the top and bottom */
+@media (max-height: 520px) {
+  #pause { justify-content: flex-start; overflow-y: auto; padding-top: calc(10px + env(safe-area-inset-top)); padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+  #pause .pt { margin-bottom: 0; }
+  #pause .setting { margin-top: 4px; }
+  #pause .setting input[type=range] { margin-top: 1px; }
+  #pause .calib { margin-top: 6px; }
+  #pause .btn { margin-top: 4px; padding-top: 6px; padding-bottom: 6px; }
+}

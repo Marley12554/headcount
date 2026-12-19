@@ -90,7 +90,7 @@ export const input = {
         if (rb) rb.classList.toggle('on', this.runLatch);
         if (cb) cb.classList.toggle('on', this.crouchLatch);
       }
-      else if (act === 'inv') { this.keys.Tab = !this.keys.Tab; b.classList.toggle('on', this.keys.Tab); }
+      else if (act === 'inv') { if (this.onInvButton) this.onInvButton(); }
       else if (act === 'pause' && this.onPauseButton) this.onPauseButton();
     };
     root.addEventListener('touchstart', (e) => {

@@ -39,7 +39,7 @@ export class Player {
   }
   update(dt) {
     const sens = 0.0022 * (input.sens || 1);
-    if (!this.lockLook && !this.camAnim) {
+    if (!this.lockLook && !this.invLook && !this.camAnim) {
       this.yaw -= input.mdx * sens;
       this.pitch -= input.mdy * sens * (input.invert ? -1 : 1);
       this.pitch = clamp(this.pitch, -1.45, 1.42);
