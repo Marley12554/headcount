@@ -38,9 +38,17 @@ export class Builder {
     if (Builder.trace) {
       // debug (?trace): remember where every piece came from, so an audit hit can be traced to its source
       g2.computeBoundingBox(); const bb = g2.boundingBox;
-      const st = (new Error().stack || '').split('\n').slice(2, 9).map((l) => (l.trim().split(' ')[1] || '?')).filter((n) => !n.startsWith('Builder.')).slice(0, 4).join(' < ');
+      const frames = (new Error().stack || '').split('\n').slice(2, 9).map((l) => l.trim());
+      const st = frames.map((l) => (l.split(' ')[1] || '?')).filter((n) => !n.startsWith('Builder.')).slice(0, 4).join(' < ');
+      // the line of the bundle that made this piece (first frame outside the builder), as "line:col"
+      const at = (frames.find((l) => !/Builder\./.test(l)) || '').match(/:(\d+):(\d+)\)?$/);
       globalThis.__BUILD_TRACE = Builder.trace;
-      Builder.trace.push([typeof mat === 'string' ? mat : (mat.name || mat.type), bb.min.x, bb.min.y, bb.min.z, bb.max.x, bb.max.y, bb.max.z, st]);
+      const rec = [typeof mat === 'string' ? mat : (mat.name || mat.type), bb.min.x, bb.min.y, bb.min.z, bb.max.x, bb.max.y, bb.max.z, st, at ? +at[1] : 0];
+      Builder.trace.push(rec);
+      // per-builder list, handed to the meshes at finish() so audits can place each piece in the world
+      if (!this.pieceMap) this.pieceMap = new Map();
+      let pl = this.pieceMap.get(mat); if (!pl) this.pieceMap.set(mat, pl = []);
+      pl.push(rec);
     }
     return this;
   }
@@ -86,7 +94,50 @@ export class Builder {
     const geo = new THREE.PlaneGeometry(w, h);
     _e.set(rx, ry, rz, 'YXZ'); _q.setFromEuler(_e); _p.set(x, y, z); _s.set(1, 1, 1);
     _m.compose(_p, _q, _s);
-    return this.add(mat, geo, _m.clone());
+    const mm = _m.clone();
+    this.add(mat, geo, mm);
+    // remember upright planes (signs, posters, notes, labels) so finish() can seat them on what's behind
+    if (this.mount) {
+      const full = this.top.clone().multiply(mm);
+      const n = new THREE.Vector3(0, 0, 1).transformDirection(full);
+      if (Math.abs(n.y) < 0.2) {
+        const arr = this.parts.get(mat);
+        const c = new THREE.Vector3().setFromMatrixPosition(full);
+        (this.planes || (this.planes = [])).push({ geo: arr[arr.length - 1], c, n, rec: this.pieceMap ? this.pieceMap.get(mat).at(-1) : null, hw: w / 2, hh: h / 2 });
+      }
+    }
+    return this;
+  }
+  // seat each upright plane on the nearest surface behind it (a wall, or a board / box it is pinned to),
+  // 2 mm proud of it, when that surface is within 6 cm. Planes that hang free stay where they are.
+  seatPlanes() {
+    if (!this.planes || !this.mount) return;
+    const boxes = [];
+    for (const [, arr] of this.parts) for (const g of arr) { if (this.planes.some((p) => p.geo === g)) continue; g.computeBoundingBox(); boxes.push(g.boundingBox); }
+    for (const p of this.planes) {
+      const bx = -p.n.x, bz = -p.n.z, l = Math.hypot(bx, bz); if (l < 1e-6) continue;
+      let dx = bx / l, dz = bz / l;
+      if (Math.abs(dx) < 1e-6) dx = 0; if (Math.abs(dz) < 1e-6) dz = 0;
+      let best = this.mount(p.c.x, p.c.y, p.c.z, dx, dz, 0.15);
+      // boxes behind: ray from slightly in front of the plane, against each box the plane's centre lines up with
+      for (const b of boxes) {
+        if (p.c.y < b.min.y - 1e-3 || p.c.y > b.max.y + 1e-3) continue;
+        let t0 = -0.002, t1 = best ?? 0.15;
+        let ok = true;
+        for (const [o, d, lo, hi] of [[p.c.x, dx, b.min.x, b.max.x], [p.c.z, dz, b.min.z, b.max.z]]) {
+          if (Math.abs(d) < 1e-6) { if (o < lo - 1e-3 || o > hi + 1e-3) { ok = false; break; } continue; }
+          let a = (lo - o) / d, c = (hi - o) / d; if (a > c) { const tt = a; a = c; c = tt; }
+          t0 = Math.max(t0, a); t1 = Math.min(t1, c);
+          if (t0 > t1) { ok = false; break; }
+        }
+        if (ok && t0 > -0.002 && (best === null || t0 < best)) best = Math.max(0, t0);
+      }
+      if (best === null || best < 0.004) continue;
+      const mv = best - 0.002;
+      p.geo.translate(dx * mv, 0, dz * mv);
+      if (p.rec) { p.rec[1] += dx * mv; p.rec[4] += dx * mv; p.rec[3] += dz * mv; p.rec[6] += dz * mv; }
+    }
+    this.planes = null;
   }
   // horizontal rectangle with UVs in meters (for floor materials)
   flat(mat, x0, z0, x1, z1, y, up = true) {
@@ -105,6 +156,7 @@ export class Builder {
     return this.add(mat, geo, _m.clone());
   }
   finish(group, { shadow = true } = {}) {
+    this.seatPlanes();
     for (const [mat, arr] of this.parts) {
       if (!arr.length) continue;
       const norm = arr.map((g) => (g.index ? g.toNonIndexed() : g));
@@ -117,7 +169,9 @@ export class Builder {
       mesh.receiveShadow = !isEm;
       mesh.matrixAutoUpdate = false; mesh.updateMatrix();
       group.add(mesh);
+      if (this.pieceMap) mesh.userData.pieces = this.pieceMap.get(mat) || [];
     }
+    this.pieceMap = null;
     this.parts.clear();
     return group;
   }

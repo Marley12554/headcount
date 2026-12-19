@@ -120,8 +120,30 @@ export function sign(B, text, x, y, z, ry, w = 0.5, h = 0.14, opts = {}) {
 }
 
 // pipe label band with flow arrow
-export function pipeLabel(B, text, x, y, z, ry, { w = 0.7, color = '#c9a227', fg = '#141414' } = {}) {
+// a printed band wrapped half way round a pipe. (x, y, z) is a point on the pipe's axis, axis is the pipe's
+// direction ('x', 'y' or 'z'), r its radius; the band faces the way ry points (it must be across the pipe)
+export function pipeLabel(B, text, x, y, z, ry, { w = 0.7, r = 0.05, axis = 'x', color = '#c9a227', fg = '#141414' } = {}) {
   const t = label(text, { w: 512, h: 64, bg: color, fg, font: 'bold 34px Arial', grime: 0.35, seed: text.length * 3 });
   const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 });
-  B.plane(m, x, y, z, w, w / 8, ry);
+  const a = new THREE.Vector3(axis === 'x' ? 1 : 0, axis === 'y' ? 1 : 0, axis === 'z' ? 1 : 0);
+  const n = new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry));
+  n.addScaledVector(a, -n.dot(a)).normalize();
+  const b = new THREE.Vector3().crossVectors(a, n);
+  // keep the text reading left to right when the band is seen from the n side
+  if (new THREE.Vector3().crossVectors(b, a).dot(n) < 0) b.negate();
+  const rr = r + 0.002, NU = 1, NV = 12, pos = [], uv = [], idx = [];
+  for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) {
+    const u = i / NU, v = j / NV, ang = (v - 0.5) * Math.PI, al = (u - 0.5) * w;
+    pos.push(a.x * al + rr * (Math.cos(ang) * n.x + Math.sin(ang) * b.x), a.y * al + rr * (Math.cos(ang) * n.y + Math.sin(ang) * b.y), a.z * al + rr * (Math.cos(ang) * n.z + Math.sin(ang) * b.z));
+    uv.push(u, v);
+  }
+  for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) { const k = j * (NU + 1) + i; idx.push(k, k + 1, k + NU + 2, k, k + NU + 2, k + NU + 1); }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx); geo.computeVertexNormals();
+  // the label is wound so its front faces outward; check and flip if not
+  const nn = geo.attributes.normal; const mid = (NV / 2) * (NU + 1);
+  if (nn.getX(mid) * n.x + nn.getY(mid) * n.y + nn.getZ(mid) * n.z < 0) { const ix = geo.index.array; for (let q = 0; q < ix.length; q += 3) { const tmp = ix[q + 1]; ix[q + 1] = ix[q + 2]; ix[q + 2] = tmp; } geo.computeVertexNormals(); }
+  B.geo(m, geo, x, y, z);
 }

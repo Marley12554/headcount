@@ -128,11 +128,16 @@ export function desk(B, g, x, z, rot, { w = 1.6, d = 0.8, seed = 1, clutter = tr
 
 export function chair(B, g, x, z, ry, { seed = 1, coll = true } = {}) {
   B.push(x, 0, z, ry);
-  B.cyl('steel_dark', 0, 0.22, 0, 0.025, 0.025, 0.3, 8);
+  // gas lift from the star base up into the seat
+  B.cyl('steel_dark', 0, 0.245, 0, 0.025, 0.025, 0.35, 8);
   for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; B.box('plastic_dark', Math.cos(a) * 0.14, 0.04, Math.sin(a) * 0.14, 0.28, 0.03, 0.04, -a); B.sphere('rubber', Math.cos(a) * 0.27, 0.025, Math.sin(a) * 0.27, 0.025); }
-  B.box('chair', 0, 0.42, 0, 0.48, 0.08, 0.46);
-  B.box('chair', 0, 0.55, 0.22, 0.44, 0.5, 0.06, 0, -0.1);
-  B.box('plastic_dark', -0.24, 0.55, 0.02, 0.04, 0.03, 0.26); B.box('plastic_dark', 0.24, 0.55, 0.02, 0.04, 0.03, 0.26);
+  B.box('plastic_dark', 0, 0.4, 0, 0.3, 0.03, 0.3); // seat plate on the lift
+  B.box('chair', 0, 0.43, 0, 0.48, 0.08, 0.46);
+  // back on a spine that comes out from under the seat
+  B.box('plastic_dark', 0, 0.4, 0.215, 0.06, 0.24, 0.03);
+  B.box('chair', 0, 0.5, 0.235, 0.44, 0.5, 0.06, 0, -0.1);
+  // arms on posts from the seat
+  for (const s of [-1, 1]) { B.box('plastic_dark', s * 0.23, 0.48, 0.02, 0.025, 0.08, 0.04); B.box('plastic_dark', s * 0.23, 0.56, 0.02, 0.04, 0.03, 0.26); }
   B.pop();
   if (coll && g) g.rasterBox(x - 0.25, z - 0.25, x + 0.25, z + 0.25, 1.0, { occ: false });
 }
@@ -392,11 +397,19 @@ export function exitSign(B, x, y, z, ry) {
   B.box('em_exit', 0, 0.02, -0.026, 0.3, 0.12, 0.003);
   B.pop();
 }
+// battery emergency light: a housing whose back sits 0.04 behind the mount point (on the wall), front
+// toward local -z, with two round lamp heads on short necks on top, tipped down, and a test light
 export function emergLight(B, x, y, z, ry) {
   B.push(x, y, z, ry);
-  B.box('plastic_beige', 0, 0, 0, 0.32, 0.12, 0.08);
-  B.box('em_emerg', -0.08, 0.02, -0.05, 0.08, 0.06, 0.04);
-  B.box('em_emerg', 0.08, 0.02, -0.05, 0.08, 0.06, 0.04);
+  B.box('plastic_beige', 0, 0, 0, 0.3, 0.12, 0.08);
+  for (const s of [-1, 1]) {
+    B.cyl('plastic_beige', s * 0.095, 0.1375, -0.005, 0.012, 0.012, 0.035, 8); // neck on the housing top
+    B.push(s * 0.095, 0.172, -0.015, 0, -0.45, 0);
+    B.cyl('plastic_beige', 0, 0, 0, 0.042, 0.038, 0.07, 14, Math.PI / 2);   // lamp head
+    B.cyl('em_emerg', 0, 0, -0.036, 0.034, 0.034, 0.004, 14, Math.PI / 2);  // lens
+    B.pop();
+  }
+  B.box('led_red', 0, 0.045, -0.042, 0.012, 0.012, 0.004);
   B.pop();
 }
 export function wallPanel(B, x, y, z, ry, { w = 0.5, h = 0.7, d = 0.12, mat = 'painted_metal' } = {}) {
@@ -405,9 +418,16 @@ export function wallPanel(B, x, y, z, ry, { w = 0.5, h = 0.7, d = 0.12, mat = 'p
   B.box('steel', w / 2 - 0.05, h / 2, -0.005, 0.02, 0.08, 0.02);
   B.pop();
 }
-export function extinguisher(B, x, y, z) {
-  B.cyl('door_fire', x, y + 0.3, z, 0.08, 0.08, 0.5, 12);
-  B.cyl('plastic_dark', x, y + 0.6, z, 0.03, 0.05, 0.1, 8);
+// an extinguisher standing at (x, z) on a floor at height y (its bottom), or hung on a wall hook when wall
+// gives the wall's direction from it as [dx, dz]
+export function extinguisher(B, x, y, z, wall = null) {
+  B.cyl('door_fire', x, y + 0.25, z, 0.08, 0.08, 0.5, 12);
+  B.cyl('plastic_dark', x, y + 0.55, z, 0.03, 0.05, 0.1, 8);
+  if (wall) {
+    // a bracket from the wall to the cylinder's back
+    const [dx, dz] = wall;
+    B.box('steel_dark', x + dx * 0.095, y + 0.3, z + dz * 0.095, Math.abs(dx) > 0.5 ? 0.03 : 0.1, 0.06, Math.abs(dz) > 0.5 ? 0.03 : 0.1);
+  }
 }
 export function frame(B, x, y, z, ry, w, h, kind) {
   B.push(x, y, z, ry);
