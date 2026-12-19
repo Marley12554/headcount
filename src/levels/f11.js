@@ -124,10 +124,10 @@ export const f11 = {
     for (let i = 0; i < 3; i++) B.cyl('blueprint', 14.1 + i * 0.03, 0.78, 2.8 + i * 0.1, 0.035, 0.035, 0.75, 8, 0, 0, Math.PI / 2);
     // ---------------- north staging: scissor lift ----------------
     scissorLift(B, g, 24.5, 3.4, 0.05);
-    P.pallet(B, g, 29.5, 2.0, 0.3); P.boxes(B, g, 29.5, 2.0, { n: 4, seed: 1102, spread: 0.7 });
+    P.pallet(B, g, 29.5, 2.0, 0.3); P.boxes(B, g, 29.5, 2.0, { n: 4, seed: 1102, spread: 0.7, y: 0.13 });
     P.drywallStack(B, g, 20.5, 6.6, 0, { n: 14 });
     P.sawhorse(B, g, 30.6, 6.0, 1.5);
-    for (let i = 0; i < 5; i++) bag(B, 17.0 + r() * 2.5, 1.0 + r() * 3.5, r);
+    for (let i = 0; i < 5; i++) bag(B, g, 17.0 + r() * 2.5, 1.0 + r() * 3.5, r);
     // ---------------- west: the old open office ----------------
     for (const [x, z, ry] of [[2.2, 10.6, FN], [5.6, 14.3, FE + 0.2]]) P.desk(B, g, x, z, ry, { seed: Math.round(x * 10), clutter: false, monitor: false });
     flippedDesk(B, g, 2.3, 15.0, 0.3);
@@ -138,7 +138,7 @@ export const f11 = {
     carpetRolls(B, g, 6.0, 20.5);
     P.filing(B, g, 0.95, 23.0, FE, { h: 1.35 }); P.filing(B, g, 0.95, 23.45, FE, { h: 1.35, drawers: 3 });
     dumpster(B, g, 8.8, 21.5, 0.2);
-    for (let i = 0; i < 6; i++) bag(B, 7.2 + r() * 3.6, 19.8 + r() * 1.2, r);
+    for (let i = 0; i < 6; i++) bag(B, g, 7.2 + r() * 3.6, 19.8 + r() * 1.2, r);
     P.papers(B, 4.5, 11.0, { n: 9, seed: 1120, spread: 3 });
     // a troffer left hanging by one corner
     B.push(6.9, H - 0.02, 9.2, 0.3, 0.55, 0.12); B.box('steel', 0, -0.03, 0.6, 0.62, 0.03, 1.22); B.box('em_troffer', 0, -0.035, 0.6, 0.56, 0.006, 1.16); B.pop();
@@ -166,7 +166,7 @@ export const f11 = {
     note(floor, 'f11_evac', 20.4, 1.45, 24.02, { flat: false, ry: 0, w: 0.42, h: 0.3 });
     // ---------------- south staging ----------------
     P.drywallStack(B, g, 16.6, 30.4, 0, { n: 16 }); P.drywallStack(B, g, 16.6, 32.6, 0.04, { n: 11 });
-    P.pallet(B, g, 20.6, 31.0, 0.2); P.boxes(B, g, 20.6, 31.0, { n: 5, seed: 1131, spread: 0.7 });
+    P.pallet(B, g, 20.6, 31.0, 0.2); P.boxes(B, g, 20.6, 31.0, { n: 5, seed: 1131, spread: 0.7, y: 0.13 });
     P.pallet(B, g, 22.4, 33.8, -0.3);
     for (let i = 0; i < 6; i++) B.box('ce_tile', 22.4, 0.13 + i * 0.016, 33.8, 0.6, 0.015, 1.2, -0.3 + (r() - 0.5) * 0.06);
     P.ladder(B, g, 26.0, 29.2, 1.1);
@@ -182,7 +182,7 @@ export const f11 = {
     B.box('painted_metal', 32.1, 0.75, 12.62, 0.36, 0.14, 0.5); // a drawer left out
     for (let i = 0; i < 5; i++) P.boxes(B, g, 35 + i * 2.2, 16.5 + r() * 4, { n: 2, seed: 1140 + i, spread: 0.4, coll: true });
     tilePile(B, g, 42.6, 21.3, r);
-    for (let i = 0; i < 7; i++) bag(B, 30.6 + r() * 2, 20.5 + r() * 2.4, r);
+    for (let i = 0; i < 7; i++) bag(B, g, 30.6 + r() * 2, 20.5 + r() * 2.4, r);
     hepa(B, g, 33.0, 11.4);
     // cable bundles hanging out of the ceiling holes
     for (const [cx, cz] of [[31, 15], [36, 18], [41, 20]]) for (let i = 0; i < 4; i++) {
@@ -190,11 +190,11 @@ export const f11 = {
       B.pipe(i % 2 ? 'cord' : 'plastic_dark', [x, H + 0.1, z], [x + (r() - 0.5) * 0.4, H - 0.4 - r() * 0.9, z + (r() - 0.5) * 0.4], 0.006, 3);
     }
     // ---------------- abatement tent ----------------
-    for (let i = 0; i < 9; i++) bag(B, 35 + r() * 8, 1.2 + r() * 2.5, r, 'wastebag');
+    for (let i = 0; i < 9; i++) bag(B, g, 35 + r() * 8, 1.2 + r() * 2.5, r, 'wastebag');
     sign(B, 'DANGER', 33.38, 1.55, 3.2, FE, 0.5, 0.5, { bg: '#e6e0cc', fg: '#8a1a10', lines: ['DANGER', 'ASBESTOS', 'CANCER AND LUNG', 'DISEASE HAZARD', 'AUTHORIZED', 'PERSONNEL ONLY'], font: 'bold 20px Arial' });
     sign(B, 'DANGER', 39.5, 1.6, 10.36, FS, 0.5, 0.5, { bg: '#e6e0cc', fg: '#8a1a10', lines: ['DANGER', 'ASBESTOS', 'CANCER AND LUNG', 'DISEASE HAZARD', 'AUTHORIZED', 'PERSONNEL ONLY'], font: 'bold 20px Arial' });
     P.ladder(B, g, 38.6, 5.4, 2.2);
-    tyvek(B, 44.0, 9.0);
+    tyvek(B, g, 44.0, 9.0);
     B.box('rubber', 40.6, 0, 7.7, 0.14, 0.08, 0.1, 0.6); B.cyl('plastic_beige', 40.68, 0.06, 7.76, 0.035, 0.035, 0.03, 8, Math.PI / 2, 0.6);
     // the grid with every tile gone, wires hanging out of the dark
     for (let x = 34.2; x < 44.5; x += 1.2) B.box('frame_light', x, H - 0.02, 5.0, 0.024, 0.025, 8.8);
@@ -396,8 +396,10 @@ function breakVisual(floor, Bstatic, wc, dir, fromInside) {
   const N = 30;
   for (let i = 0; i < N; i++) {
     const a = (i / N) * Math.PI * 2;
-    const jx = 0.4 + (r() - 0.5) * 0.08, jy = 0.88 + (r() - 0.5) * 0.12;
-    let hx = Math.cos(a) * jx, hy = 0.98 + Math.sin(a) * jy;
+    // a squarish tear, so it stays wide all the way up to head height: you can actually walk through it
+    const jx = 0.43 + (r() - 0.5) * 0.06, jy = 0.94 + (r() - 0.5) * 0.1;
+    const ca = Math.cos(a), sa = Math.sin(a);
+    let hx = Math.sign(ca) * Math.abs(ca) ** 0.55 * jx, hy = 1.02 + Math.sign(sa) * Math.abs(sa) ** 0.55 * jy;
     hx = Math.max(-0.46, Math.min(0.46, hx)); hy = Math.max(0.07 + r() * 0.04, Math.min(dh - 0.08, hy));
     if (i === 0) hole.moveTo(hx, hy); else hole.lineTo(hx, hy);
   }
@@ -483,10 +485,11 @@ function buildCrowbar(floor) {
 
 // ---------------- props for this floor ----------------
 function cord(B, pts, mat = 'cord_orange') { for (let i = 0; i < pts.length - 1; i++) B.pipe(mat, pts[i], pts[i + 1], 0.007, 4); }
-function bag(B, x, z, r, mat = 'trashbag') {
+function bag(B, g, x, z, r, mat = 'trashbag') {
   const s = 0.28 + r() * 0.12;
   B.sphere(mat, x, s * 0.55, z, s, 1, 0.75 + r() * 0.25, 0.9);
   B.box(mat, x, s * 1.1, z, 0.06, 0.1, 0.05, r() * 3);
+  g.rasterBox(x - s * 0.85, z - s * 0.8, x + s * 0.85, z + s * 0.8, s * 1.1, { occ: false });
 }
 function leanBoards(B, x, z, ry) {
   B.push(x, 0, z, ry);
@@ -520,7 +523,9 @@ function flippedDesk(B, g, x, z, ry) {
 function carpetRolls(B, g, x, z) {
   for (let i = 0; i < 4; i++) B.cyl('fl_carpet', x + (i % 2) * 0.3, 0.14 + Math.floor(i / 2) * 0.26, z + (i % 2) * 0.13, 0.13, 0.13, 1.9, 12, Math.PI / 2, 0.1, 0);
   for (let i = 0; i < 10; i++) B.box('fl_carpet2', x + 1.2, i * 0.012, z - 0.1, 0.5, 0.011, 0.5, i * 0.04);
-  g.rasterBox(x - 1.0, z - 0.25, x + 1.5, z + 0.45, 0.5, { occ: false });
+  // the rolls lie along z, side by side in x; the cut squares sit beside them
+  g.rasterBox(x - 0.2, z - 1.0, x + 0.5, z + 1.1, 0.5, { occ: false });
+  g.rasterBox(x + 0.9, z - 0.4, x + 1.5, z + 0.2, 0.15, { occ: false });
 }
 function dumpster(B, g, x, z, ry) {
   B.push(x, 0, z, ry);
@@ -543,7 +548,8 @@ function hepa(B, g, x, z) {
   for (let i = 0; i < 6; i++) B.cyl('flexduct', x + 0.1, 1.0 + i * 0.002, z - 0.15 - i * 0.27, 0.15, 0.15, 0.24, 12, Math.PI / 2 + 0.05 * i, 0, 0);
   g.rasterBox(x - 0.4, z - 0.35, x + 0.4, z + 0.35, 1.0);
 }
-function tyvek(B, x, z) {
+function tyvek(B, g, x, z) {
+  g.rasterBox(x - 0.3, z - 0.05, x + 0.3, z + 0.2, 1.9, { occ: false });
   B.box('steel', x, 1.8, z, 0.02, 0.02, 0.1);
   B.push(x, 0, z + 0.06, 0.1);
   B.box('tyvek', 0, 0.95, 0, 0.45, 0.85, 0.12); B.box('tyvek', -0.13, 0.15, 0, 0.16, 0.8, 0.1); B.box('tyvek', 0.13, 0.15, 0, 0.16, 0.8, 0.1);

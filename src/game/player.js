@@ -4,6 +4,9 @@ import { input } from './input.js';
 import { clamp, damp, lerp, angDiff } from '../util.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
+// m/s. a walk you can keep up forever, a sprint that's an actual flat-out run
+const WALK = 1.95, RUN = 6.0, CROUCH = 1.05;
+const runAmt = (speed) => clamp((speed - WALK) / (RUN - WALK), 0, 1);
 
 export class Player {
   constructor(cam) {
@@ -28,6 +31,7 @@ export class Player {
     this.fwd = new THREE.Vector3(0, 0, -1);
     this.camPos = new THREE.Vector3();
     this.mode = 'walk';
+    this.baseFov = cam.fov; this.fovKick = 0; this.kick = 0;
     this.sensitivity = 1;
   }
   setPose(x, y, z, yaw, pitch = 0) {
@@ -68,7 +72,11 @@ export class Player {
     // shift is held; the touch button is a toggle. only roughly forwards
     const runHeld = input.down('ShiftLeft') || input.down('ShiftRight') || input.runLatch;
     const wantRun = runHeld && ml > 0 && mz < -0.3 && !this.crouching && !this.exhausted && !(zone && zone.noRun);
-    let target = (this.crouching ? 1.05 : wantRun ? 4.1 : 1.95) * Math.max(0.35, analog);
+    // on the stick, sprint comes in over the outer part of the push: a light push still creeps along
+    const walkT = WALK * Math.max(0.35, analog);
+    let target = this.crouching ? CROUCH * Math.max(0.35, analog)
+      : wantRun ? lerp(walkT, RUN, (() => { const u = clamp((analog - 0.45) / 0.3, 0, 1); return u * u * (3 - 2 * u); })())
+      : walkT;
     if (zone && zone.speedMul) target *= zone.speedMul;
     // stamina drains only while actually sprinting and starts coming back the moment you stop. run it dry
     // and it has to come back a quarter of the way before you can run again
@@ -84,15 +92,27 @@ export class Player {
     let ux, uz;
     if (cur > 0.05) { ux = this.vel.x / cur; uz = this.vel.y / cur; } else { const l = Math.hypot(tvx, tvz) || 1; ux = tvx / l; uz = tvz / l; }
     const along = dvx * ux + dvz * uz;
-    const aLim = (along > 0 ? (cur > 2.0 ? 3.2 : 9) : (cur > 2.2 ? 5.5 : 12)) * dt;
+    // pushing off hard out of a walk, easing into top speed; pulling up from a sprint takes a few strides
+    const aLim = (along > 0 ? (cur < 2.0 ? 9 : cur < 4.5 ? 7 : 4.5) : (cur > 2.2 ? 8 : 12)) * dt;
     const al = Math.max(-aLim, Math.min(aLim, along));
     let px = dvx - along * ux, pz = dvz - along * uz;
-    const pl = Math.hypot(px, pz), pLim = 16 * dt;
+    const pl = Math.hypot(px, pz), pLim = 18 * dt;
     if (pl > pLim) { px *= pLim / pl; pz *= pLim / pl; }
     this.vel.x += al * ux + px; this.vel.y += al * uz + pz;
     let nx = this.pos.x + this.vel.x * dt, nz = this.pos.z + this.vel.y * dt;
     if (zone) {
-      const c = zone.collide(nx, nz, this.r, this.pos.y);
+      let c = zone.collide(nx, nz, this.r, this.pos.y);
+      if (zone.stuck && zone.stuck()) {
+        // that step lands in a gap narrower than you: slide along whichever axis is clear, or don't
+        // take the step, rather than wedge yourself into the gap and through whatever's either side
+        const px = this.pos.x, pz = this.pos.z;
+        let ok = null;
+        for (const [tx, tz] of [[nx, pz], [px, nz], [px, pz]]) {
+          const t = zone.collide(tx, tz, this.r, this.pos.y);
+          if (!zone.stuck()) { ok = t; break; }
+        }
+        if (ok) c = ok;
+      }
       nx = c[0]; nz = c[1];
     }
     const moved = Math.hypot(nx - this.pos.x, nz - this.pos.z);
@@ -104,8 +124,10 @@ export class Player {
     }
     // steps & bob
     // stride lengthens with speed so the steps stay in time with how fast you're actually going
-    const runT = clamp((this.speed - 1.95) / (4.1 - 1.95), 0, 1);
-    const stride = lerp(lerp(0.72, 0.95, runT), 0.55, this.crouchT);
+    // a sprint is mostly longer strides, only a little quicker ones: about 2.7 steps a second walking,
+    // 3.3 flat out
+    const runT = runAmt(this.speed);
+    const stride = lerp(lerp(0.72, 1.82, runT), 0.55, this.crouchT);
     if (this.speed > 0.15) {
       this.phase += (this.speed / stride) * Math.PI * dt;
       this.stillT = 0;
@@ -138,10 +160,16 @@ export class Player {
     const z = this.zone;
     const surf = z && z.surface ? z.surface(this.pos.x, this.pos.z, this.pos.y) : 'conc';
     const run = this.speed > 3;
-    const v = this.crouching ? 0.35 : lerp(0.8, 1.25, clamp((this.speed - 1.95) / (4.1 - 1.95), 0, 1));
-    if (G.audio) G.audio.play('step', { surface: surf, v, vol: 0.9, pos: { x: this.pos.x, y: this.pos.y + 0.05, z: this.pos.z }, rev: 0.6 });
+    const runT = this.crouching ? 0 : runAmt(this.speed);
+    const v = this.crouching ? 0.35 : lerp(0.8, 1.3, runT);
+    // left foot, right foot: a hand's width either side, so the steps sit under you rather than in your head
+    const foot = this.footN = (this.footN || 0) ^ 1, side = foot ? 0.11 : -0.11;
+    const fx = this.pos.x + Math.cos(this.yaw) * side, fz = this.pos.z - Math.sin(this.yaw) * side;
+    if (G.audio) G.audio.play('step', { surface: surf, v, run: runT, foot, vol: 0.9, pos: { x: fx, y: this.pos.y + 0.05, z: fz }, rev: 0.6, delay: Math.random() * 0.008 });
+    // the weight coming down through the body on a hard stride
+    if (runT > 0.15) this.kick = Math.max(this.kick, runT);
     let r = this.crouching ? 1.5 : run ? 15 : 5;
-    if (surf === 'water') r *= 2.2;
+    if (surf === 'water' || surf === 'puddle') r *= 2.2;
     if (surf === 'metal' || surf === 'raised') r *= 1.3;
     if (surf === 'glass') r *= 2.4;
     if (z && z.noiseMul !== undefined) r *= z.noiseMul;
@@ -149,13 +177,20 @@ export class Player {
   }
   updateCamera(dt) {
     const cam = this.cam;
+    // the view widens a little at a flat-out run
+    const runT = this.camAnim ? 0 : runAmt(this.speed) * (1 - this.crouchT);
+    this.fovKick = damp(this.fovKick, runT * 6, 3.5, dt);
+    const fov = this.baseFov + this.fovKick;
+    if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
     if (this.camAnim) { if (this.camAnim(dt)) return; this.camAnim = null; }
     const sp = Math.min(1, this.speed / 2);
-    const amp = lerp(lerp(0.03, 0.055, clamp((this.speed - 1.95) / (4.1 - 1.95), 0, 1)), 0.018, this.crouchT) * sp;
-    const bobY = (Math.abs(Math.sin(this.phase)) - 0.6) * amp;
-    const bobX = Math.sin(this.phase) * amp * 0.6;
+    const amp = lerp(lerp(0.03, 0.068, runT), 0.018, this.crouchT) * sp;
+    this.kick = damp(this.kick, 0, 9, dt);
+    const kk = this.kick * this.kick;
+    const bobY = (Math.abs(Math.sin(this.phase)) - 0.6) * amp - kk * 0.016;
+    const bobX = Math.sin(this.phase) * amp * lerp(0.6, 0.45, runT);
     const strafe = this.vel.x * Math.cos(this.yaw) - this.vel.y * Math.sin(this.yaw);
-    this.roll = damp(this.roll, -strafe * 0.006 + Math.sin(this.phase) * 0.003 * sp, 6, dt);
+    this.roll = damp(this.roll, -strafe * 0.006 + Math.sin(this.phase) * (0.003 + runT * 0.004) * sp, 6, dt);
     // fear shake
     this.shake = damp(this.shake, this.fear * 0.004, 3, dt);
     const sx = (Math.random() - 0.5) * this.shake, sy = (Math.random() - 0.5) * this.shake;
@@ -165,7 +200,7 @@ export class Player {
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
     cam.position.set(this.pos.x + bobX * cos, this.pos.y + this.eye + bobY, this.pos.z - bobX * sin);
     cam.rotation.order = 'YXZ';
-    cam.rotation.set(this.pitch + sy + Math.abs(Math.sin(this.phase)) * amp * 0.15 + fl * 0.035, this.yaw + sx - fl * 0.012, this.roll + fl * 0.01);
+    cam.rotation.set(this.pitch + sy + Math.abs(Math.sin(this.phase)) * amp * 0.15 - kk * 0.006 + fl * 0.035, this.yaw + sx - fl * 0.012, this.roll + fl * 0.01);
     if (fl > 0.01) cam.position.addScaledVector(this.fwd, -fl * 0.05);
     cam.updateMatrixWorld();
     this.fwd.set(0, 0, -1).applyQuaternion(cam.quaternion);

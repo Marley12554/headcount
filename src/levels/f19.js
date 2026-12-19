@@ -180,7 +180,8 @@ function execDesk(B, g, x, z, rot, { w = 1.9, d = 0.92, mat = 'walnut', drawer =
   P.foot(g, x, z, w, d, rot, 0.76);
 }
 function execChair(B, g, x, z, ry, { mat = 'leather_blk', tip = 0 } = {}) {
-  B.push(x, 0, z, ry, tip, 0);
+  // knocked over: it lies on its back and the edge of its base, lifted so nothing goes through the floor
+  B.push(x, tip ? 0.316 : 0, z, ry, tip, 0);
   B.cyl('steel_dark', 0, 0.22, 0, 0.028, 0.028, 0.3, 8);
   for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; B.box('steel', Math.cos(a) * 0.15, 0.04, Math.sin(a) * 0.15, 0.3, 0.03, 0.045, -a); B.sphere('rubber', Math.cos(a) * 0.29, 0.025, Math.sin(a) * 0.29, 0.026); }
   B.box(mat, 0, 0.4, 0, 0.56, 0.12, 0.54);
@@ -188,6 +189,7 @@ function execChair(B, g, x, z, ry, { mat = 'leather_blk', tip = 0 } = {}) {
   for (const s of [-1, 1]) { B.box(mat, s * 0.29, 0.5, 0.02, 0.07, 0.06, 0.4); B.box('steel_dark', s * 0.29, 0.4, 0.02, 0.03, 0.12, 0.03); }
   B.pop();
   if (g && !tip) g.rasterBox(x - 0.28, z - 0.28, x + 0.28, z + 0.28, 1.0, { occ: false });
+  if (g && tip) P.footAny(g, x + Math.sin(ry) * 0.5, z + Math.cos(ry) * 0.5, 0.66, 1.6, ry, 0.7, { occ: false });
 }
 function armchair(B, g, x, z, ry, mat = 'leather_ox') {
   B.push(x, 0, z, ry);
@@ -246,7 +248,7 @@ function execOffice(floor, B, g, o) {
   if (wrecked) {
     execDesk(B, null, cx - 0.3, deskZ + dir * 0.35, deskRot);
     g.rasterBox(cx - 1.3, deskZ + dir * 0.35 - 0.9, cx + 0.7, deskZ + dir * 0.35 + 0.9, 0.76);
-    execChair(B, null, cx + 1.1, deskZ - dir * 0.2, 1.2, { tip: 1.45 });
+    execChair(B, g, cx + 1.1, deskZ - dir * 0.2, 1.2, { tip: 1.585 });
     // monitor face down, papers everywhere, gouges in the desktop
     B.box('plastic_dark', cx + 0.8, 0.0, deskZ + dir * 1.4, 0.6, 0.03, 0.36, 0.6);
     P.papers(B, cx, deskZ + dir * 1.0, { n: 14, seed: 230, spread: 2.6 });
@@ -335,9 +337,11 @@ function lounge(floor, B, g, r) {
   g.rasterBox(0.6, 8.5, 1.3, 13.5, 0.86);
   for (let i = 0; i < 22; i++) {
     const z = 8.8 + i * 0.21 + (r() - 0.5) * 0.05, h = 0.24 + r() * 0.12, m = ['bottle_g', 'bottle_a', 'bottle_c'][Math.floor(r() * 3)];
-    if (r() < 0.12) { B.cyl(m, 1.05 + (r() - 0.5) * 0.2, 0.86, z, 0.035, 0.035, 0.26, 10, Math.PI / 2, r() * 3); continue; }
-    B.cyl(m, 1.05 + (r() - 0.5) * 0.18, 0.85 + h / 2, z, 0.035, 0.04, h, 10);
-    B.cyl(m, 1.05 + (r() - 0.5) * 0.18, 0.85 + h + 0.04, z, 0.012, 0.025, 0.08, 8);
+    if (r() < 0.12) { B.cyl(m, 1.05 + (r() - 0.5) * 0.2, 0.885, z, 0.035, 0.035, 0.26, 10, Math.PI / 2, r() * 3); continue; }
+    // the neck goes on its own bottle (it used to take its own random offset and stand beside it)
+    const bx = 1.05 + (r() - 0.5) * 0.18; r();
+    B.cyl(m, bx, 0.85 + h / 2, z, 0.035, 0.04, h, 10);
+    B.cyl(m, bx, 0.85 + h + 0.04, z, 0.012, 0.025, 0.08, 8);
   }
   for (let i = 0; i < 5; i++) {
     const z = 9.0 + i * 0.95;
@@ -356,7 +360,7 @@ function lounge(floor, B, g, r) {
   B.cyl('glass_int', 9.5, 0.44, 11.7, 0.035, 0.03, 0.1, 10); B.cyl('glass_int', 8.8, 0.44, 11.95, 0.035, 0.03, 0.1, 10);
   floorLamp(B, 11.6, 9.3);
   // fireplace wall: a dead gas fireplace north, a dead screen south
-  B.box('marble', 6.9, 0.1, 17.25, 3.0, 1.1, 0.3);
+  B.box('marble', 6.9, 0, 17.25, 3.0, 1.2, 0.3);
   B.box('fireglass', 6.9, 0.32, 17.095, 2.2, 0.5, 0.01);
   B.box('marble', 6.9, 0, 16.85, 3.2, 0.1, 0.5);
   g.rasterBox(5.3, 16.6, 8.5, 17.4, 1.2);
@@ -423,7 +427,13 @@ function haverlyOffice(floor, B, g, r) {
   floor.fixture({ x: lx, y: 0.98, z: lz, color: 0xffa860, intensity: 2.4, dist: 8.5, on: () => !G.flag('lampOut'), flicker: 'steady', mat: M('lantern'), matInt: 2.2 });
   // the letter, the console, empty bottles, a blanket on the couch
   note(floor, 'f19_letter', 41.2, 0.758, 2.45, { ry: Math.PI - 0.12 });
-  for (let i = 0; i < 5; i++) B.cyl('bottle_c', 38.2 + r() * 1.2, r() < 0.4 ? 0.035 : 0.12, 6.4 + r() * 1.2, 0.035, 0.035, 0.24, 10, r() < 0.4 ? Math.PI / 2 : 0, r() * 3);
+  // empties on the carpet: one roll decides lying or standing, so a lying one rests on the carpet and a
+  // standing one stands on it (the old version rolled height and tilt separately)
+  for (let i = 0; i < 5; i++) {
+    const bx = 38.2 + r() * 1.2, lie = r() < 0.4, bz = 6.4 + r() * 1.2; r(); const ry = r() * 3;
+    B.cyl('bottle_c', bx, lie ? 0.035 : 0.12, bz, 0.035, 0.035, 0.24, 10, lie ? Math.PI / 2 : 0, ry);
+    g.rasterBox(bx - 0.14, bz - 0.14, bx + 0.14, bz + 0.14, 0.24, { occ: false });
+  }
   sofa(B, g, 46.9, 4.6, FW, { w: 2.4, mat: 'leather_blk' });
   B.box('blanket', 46.75, 0.44, 4.4, 0.8, 0.06, 1.7, 0.1, 0, 0.08);
   B.box('paper', 46.6, 0.45, 5.4, 0.35, 0.12, 0.25, 0.3);

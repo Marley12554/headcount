@@ -43,6 +43,8 @@ export class World {
     return {
       kind: 'floor', level: f.level, floor: f,
       collide: (x, z, r) => f.grid.collide(x, z, r),
+      // the last collide ended still overlapping something (a gap too narrow to stand in)
+      stuck: () => f.grid.lastResidual > 0.02,
       ground: (x, z) => f.y + (def.groundAt ? def.groundAt(x, z) : 0),
       surface: (x, z) => (def.surface && def.surface(x, z)) || f.surfaceAt(x, z),
       reverb: def.reverb || 'office', wet: def.wet ?? 0.3,

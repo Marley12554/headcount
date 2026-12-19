@@ -13,6 +13,7 @@ const boxCache = new Map();
 function unitBox() { if (!boxCache.has('b')) boxCache.set('b', new THREE.BoxGeometry(1, 1, 1)); return boxCache.get('b'); }
 
 export class Builder {
+  static trace = (typeof location !== 'undefined' && /[?&]trace\b/.test(location.search)) ? [] : null;
   constructor() { this.parts = new Map(); this.stack = [new THREE.Matrix4()]; this.noShadow = new Set(); }
   get top() { return this.stack[this.stack.length - 1]; }
   push(x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0) {
@@ -34,6 +35,13 @@ export class Builder {
     // strip extra attributes to keep merge compatible
     for (const k of Object.keys(g2.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g2.deleteAttribute(k);
     arr.push(g2.index ? g2 : g2);
+    if (Builder.trace) {
+      // debug (?trace): remember where every piece came from, so an audit hit can be traced to its source
+      g2.computeBoundingBox(); const bb = g2.boundingBox;
+      const st = (new Error().stack || '').split('\n').slice(2, 9).map((l) => (l.trim().split(' ')[1] || '?')).filter((n) => !n.startsWith('Builder.')).slice(0, 4).join(' < ');
+      globalThis.__BUILD_TRACE = Builder.trace;
+      Builder.trace.push([typeof mat === 'string' ? mat : (mat.name || mat.type), bb.min.x, bb.min.y, bb.min.z, bb.max.x, bb.max.y, bb.max.z, st]);
+    }
     return this;
   }
   // box centered at x, bottom at y (y = bottom), size w(x), h(y), d(z)

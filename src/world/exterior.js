@@ -180,9 +180,10 @@ export class Exterior {
     return 0;
   }
   surface(x, z) {
-    for (const p of this.puddles) if (Math.hypot((x - p.x) / p.rx, (z - p.z) / p.rz) < 1) return 'water';
+    for (const p of this.puddles) if (Math.hypot((x - p.x) / p.rx, (z - p.z) / p.rz) < 1) return 'puddle';
+    // the ramp carries the runoff down into the garage; everywhere else is just rained-on
     if (this.onApron(x, z) || this.onRamp(x, z)) return 'wet';
-    return 'wet';
+    return this.ground(x, z) < -0.07 ? 'asphalt' : 'pavement';
   }
   collide(x, z, r) {
     // world bounds
@@ -196,7 +197,7 @@ export class Exterior {
       for (const b of this.boxes) [x, z] = pushBox(x, z, r, b.x0, b.z0, b.x1, b.z1);
       for (const c of this.circles) {
         const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz), m = c.r + r;
-        if (d < m && d > 1e-6) { x = c.x + dx / d * m; z = c.z + dz / d * m; }
+        if (d < m) { if (d < 1e-6) x = c.x + m; else { x = c.x + dx / d * m; z = c.z + dz / d * m; } }
       }
       for (const d of this.doors) { const p = d.collide(x, z, r); if (p) { x += p[0]; z += p[1]; } }
     }
@@ -227,18 +228,28 @@ export class Exterior {
   build() {
     const B = new Builder();
     const g = null;
-    // big ground: asphalt everywhere (streets + lot), then pavers / sidewalks on top
-    B.flat('asphalt', -110, -115, 150, 125, -0.15);
+    // big ground: asphalt everywhere (streets + lot), then pavers / sidewalks on top. it stops at the
+    // tower's footprint and at the garage ramp cut, so it never runs through the stair shaft, the lobby
+    // or over the ramp (the tower has its own floors; the ramp goes below grade)
+    for (const [x0, z0, x1, z1] of [
+      [-110, -115, 150, 0.4],
+      [-110, 0.4, 0.4, 35.6], [47.6, 0.4, 150, 12],
+      [47.6, 12, 48.9, 34.3], [53.3, 12, 150, 34.3],
+      [47.6, 34.3, 150, 35.6],
+      [-110, 35.6, 150, 125],
+    ]) B.flat('asphalt', x0, z0, x1, z1, -0.15);
     // lane paint
     for (let x = -36; x < 88; x += 6) B.box('paint_line', x, -0.149, -23, 3, 0.002, 0.14);
     B.box('paint_yellow', 26, -0.149, -22.88, 128, 0.002, 0.1); B.box('paint_yellow', 26, -0.149, -23.12, 128, 0.002, 0.1);
-    for (let x = -18; x < -4; x += 2.8) B.box('paint_line', x, 0.001, 4, 0.1, 0.002, 5);
-    for (let x = -18; x < -4; x += 2.8) B.box('paint_line', x, 0.001, 20, 0.1, 0.002, 5);
+    // bay lines lie on the lot's asphalt, which is a curb below the sidewalk
+    for (let x = -18; x < -4; x += 2.8) B.box('paint_line', x, -0.149, 4, 0.1, 0.002, 5);
+    for (let x = -18; x < -4; x += 2.8) B.box('paint_line', x, -0.149, 20, 0.1, 0.002, 5);
     // crosswalk at the corner
     for (let k = 0; k < 7; k++) B.box('paint_line', 57 + k * 1.2, -0.149, -23, 0.6, 0.002, 10);
     // plaza (pavers) in front of the tower and around the east side
     B.flat('pavers', -4, -14, 54, 0.4, 0);
-    B.flat('sidewalk', -40, -17, 90, -14, 0);
+    // the north sidewalk stops at the side street's mouth instead of paving straight across it
+    B.flat('sidewalk', -40, -17, 54, -14, 0); B.flat('sidewalk', 66, -17, 90, -14, 0);
     B.flat('sidewalk', -40, -33, 90, -29, 0);
     B.flat('sidewalk', 47.6, 0.4, 54, 12, 0); // east strip
     B.flat('sidewalk', 47.6, 12, 49, 28, 0);
@@ -247,17 +258,18 @@ export class Exterior {
     B.flat('sidewalk', -4, 35.6, 54, 44, 0); // alley
     B.flat('sidewalk', -4, 0.4, 0.4, 35.6, 0);
     // curbs along the parking lot and side street
-    B.box('curb', -4.04, -0.17, 15, 0.08, 0.17, 58); B.box('curb', 54.04, -0.17, 15, 0.08, 0.17, 58);
+    // each curb sits on the sidewalk side of the step, its face exactly where the street drops
+    B.box('curb', -3.96, -0.17, 15, 0.08, 0.17, 58); B.box('curb', 53.96, -0.17, 13.5, 0.08, 0.17, 61);
     // curb faces
-    B.box('curb', 24, -0.17, -17.02, 132, 0.17, 0.08);
-    B.box('curb', 24, -0.17, -28.98, 132, 0.17, 0.08);
+    B.box('curb', 6, -0.17, -16.96, 96, 0.17, 0.08); B.box('curb', 78, -0.17, -16.96, 24, 0.17, 0.08);
+    B.box('curb', 24, -0.17, -29.04, 132, 0.17, 0.08);
     // -------- the plaza --------
     // fountain (dry) west of the entry
     B.cyl('granite', 11, 0.25, -7, 3.2, 3.3, 0.5, 32);
     B.cyl('ce_conc', 11, 0.51, -7, 2.9, 2.9, 0.02, 32);
     B.cyl('granite', 11, 0.9, -7, 0.35, 0.45, 1.0, 12);
     B.cyl('granite', 11, 1.45, -7, 0.9, 0.5, 0.12, 16);
-    P.papers(B, 11, -7.5, { n: 9, seed: 3, spread: 3.5, y: 0.53 });
+    P.papers(B, 11, -7.5, { n: 9, seed: 3, spread: 3.5, y: 0.521 });
     this.circles.push({ x: 11, z: -7, r: 3.3 });
     // planters with dead shrubs
     for (const [x, z, w, d] of [[3, -3, 4, 1.6], [37, -3, 4, 1.6], [44, -9, 1.6, 5], [3, -11, 4, 1.6], [37, -11, 4, 1.6]]) {
@@ -284,15 +296,19 @@ export class Exterior {
     this.fx({ x: 48.3, y: 2.4, z: 8.5, color: 0xcfdcff, intensity: 7, dist: 8, flicker: 'dying', on: true, mat: M('em_bulb'), matInt: 2 });
     // -------- streetlights --------
     const lamp = (x, z, face, on, flick) => {
+      // stands on whatever is under it (the lot and the side street are a curb below the sidewalk)
+      const gy = this.ground(x, z);
+      B.push(0, gy, 0);
       B.cyl('lamp_pole', x, 3.5, z, 0.07, 0.11, 7, 8);
       B.box('lamp_pole', x, 6.9, z + face * 0.8, 0.12, 0.12, 1.6);
       B.box('lamp_pole', x, 6.8, z + face * 1.55, 0.35, 0.12, 0.6);
       const m = on ? M('em_sodium') : M('plastic_gray');
-      B.box(m, x, 6.78, z + face * 1.55, 0.3, 0.01, 0.5);
+      B.box(m, x, 6.79, z + face * 1.55, 0.3, 0.01, 0.5);
+      B.pop();
       this.circles.push({ x, z, r: 0.15 });
-      if (on) this.fx({ x, y: 6.3, z: z + face * 1.55, color: 0xff9440, intensity: 80, dist: 24, flicker: flick || 'steady', on: true });
+      if (on) this.fx({ x, y: gy + 6.3, z: z + face * 1.55, color: 0xff9440, intensity: 80, dist: 24, flicker: flick || 'steady', on: true });
     };
-    lamp(9, -16.6, -1, true, 'buzz'); lamp(33, -16.6, -1, true); lamp(57, -16.6, -1, false);
+    lamp(9, -16.6, -1, true, 'buzz'); lamp(33, -16.6, -1, true); lamp(50.5, -16.6, -1, false);
     lamp(20, -29.6, 1, false); lamp(44, -29.6, 1, true, 'dying'); lamp(-4, -29.6, 1, false);
     lamp(-15, 12, 0, true, 'slowpulse'); lamp(64.6, 10, -1, false); lamp(64.6, 34, -1, true, 'buzz');
     // traffic light at the corner, blinking amber
@@ -308,11 +324,12 @@ export class Exterior {
     // bus shelter on the far side
     B.box('steel_dark', 8, 2.3, -31.6, 4, 0.1, 1.6); B.box('glass_int', 8, 0, -32.35, 4, 2.3, 0.04);
     B.box('steel_dark', 6.05, 0, -31.6, 0.08, 2.3, 1.6); B.box('desk_dark', 8, 0.45, -32.1, 3, 0.05, 0.4);
-    this.box(6, -32.4, 10, -32.2, 2.3); this.box(6, -32.4, 6.1, -30.8, 2.3);
+    for (const x of [6.9, 9.1]) B.box('steel_dark', x, 0, -32.12, 0.05, 0.45, 0.3); // bench legs
+    this.box(6, -32.4, 10, -32.2, 2.3); this.box(6, -32.4, 6.1, -30.8, 2.3); this.box(6.5, -32.3, 9.5, -31.9, 0.5);
     // -------- the far side: storefronts --------
     for (let i = 0; i < 9; i++) {
       const x0 = -30 + i * 11, h = 7 + (i * 37 % 5) * 2.5;
-      B.box(i % 2 ? 'brick' : 'wall_conc', x0 + 5.5, 0, -40, 11, h, 14, 0, 0, 0, 0.5);
+      B.box(i % 2 ? 'brick' : 'wall_conc', x0 + 5.5, -0.15, -40, 11, h + 0.15, 14, 0, 0, 0, 0.5);
       B.plane('storefront', x0 + 5.5, 1.8, -32.98, 9, 3.4, Math.PI);
       B.box('steel_dark', x0 + 5.5, 3.6, -32.6, 10, 0.3, 0.8);
       const m = new THREE.MeshStandardMaterial({ map: cityWindows(i + 3, 0.02), roughness: 0.5, emissive: 0xffffff, emissiveMap: cityWindows(i + 3, 0.02), emissiveIntensity: 0.25 });
@@ -333,17 +350,21 @@ export class Exterior {
     // chain-link fence on the west edge
     const fence = (x0, z0, x1, z1, h = 2.4) => {
       const len = Math.hypot(x1 - x0, z1 - z0), ang = Math.atan2(z1 - z0, x1 - x0);
+      const gy = this.ground((x0 + x1) / 2, (z0 + z1) / 2);
+      B.push(0, gy, 0);
       const mm = M('chainlink').clone(); mm.map = mm.map.clone(); mm.map.repeat.set(len / 0.12, h / 0.12); mm.map.needsUpdate = true;
       B.plane(mm, (x0 + x1) / 2, h / 2, (z0 + z1) / 2, len, h, -ang);
       for (let t = 0; t <= len; t += 3) { const px = x0 + (x1 - x0) * t / len, pz = z0 + (z1 - z0) * t / len; B.cyl('lamp_pole', px, h / 2, pz, 0.03, 0.03, h, 6); }
       B.pipe('lamp_pole', [x0, h, z0], [x1, h, z1], 0.025);
+      B.pop();
       this.box(Math.min(x0, x1) - 0.05, Math.min(z0, z1) - 0.05, Math.max(x0, x1) + 0.05, Math.max(z0, z1) + 0.05, h);
     };
     fence(-30, -14, -30, 44);
-    B.box('brick', -45, 0, 15, 28, 26, 70, 0, 0, 0, 0.5);
+    B.box('brick', -45, -0.15, 15, 28, 26.15, 70, 0, 0, 0, 0.5);
     // road closed barriers across the street ends
     const barrier = (x, z0, z1) => {
-      for (let z = z0; z < z1; z += 2.1) { B.box('ce_conc', x, 0, z + 1, 0.6, 0.85, 2.0); B.box('door_fire', x, 0.55, z + 1, 0.62, 0.12, 1.9); }
+      // each block stands on whatever is under it: street, or the sidewalk a curb higher
+      for (let z = z0; z < z1; z += 2.1) { const gy = Math.min(this.ground(x, z), this.ground(x, z + 2)); B.box('ce_conc', x, gy, z + 1, 0.6, 0.85, 2.0); B.box('door_fire', x, gy + 0.55, z + 1, 0.62, 0.12, 1.9); }
       this.box(x - 0.3, z0, x + 0.3, z1, 0.85);
     };
     barrier(-29.2, -33, -14);
@@ -366,12 +387,12 @@ export class Exterior {
     B.box('yellow_metal', 49.5, -4, 29.4, 0.25, 1.0, 0.25); B.box('yellow_metal', 49.5, -4, 32.6, 0.25, 1.0, 0.25);
     this.circles.push({ x: 49.5, z: 29.4, r: 0.18 }, { x: 49.5, z: 32.6, r: 0.18 });
     // hoarding along the far side of the side street
-    { const hm = M('hoarding').clone(); hm.map = hm.map.clone(); hm.map.repeat.set(62 / 9, 1); hm.map.needsUpdate = true; B.plane(hm, 66.2, 1.3, 14, 62, 2.6, -Math.PI / 2); B.box('plywood', 66.35, 0, 14, 0.1, 2.6, 62); }
-    for (let z = -17; z <= 45; z += 2.4) B.box('plywood', 66.15, 0, z, 0.1, 2.6, 0.1);
+    { const hm = M('hoarding').clone(); hm.map = hm.map.clone(); hm.map.repeat.set(62 / 9, 1); hm.map.needsUpdate = true; B.plane(hm, 66.2, 1.225, 14, 62, 2.75, -Math.PI / 2); B.box('plywood', 66.35, -0.15, 14, 0.1, 2.75, 62); }
+    for (let z = -17; z <= 45; z += 2.4) B.box('plywood', 66.15, -0.15, z, 0.1, 2.75, 0.1);
     this.box(66.1, -17, 66.6, 46);
-    B.box('wall_conc', 80, 0, 14, 26, 18, 62, 0, 0, 0, 0.5); // dark half-built structure beyond
+    B.box('wall_conc', 80, -0.15, 14, 26, 18.15, 62, 0, 0, 0, 0.5); // dark half-built structure beyond
     // -------- back: alley and loading dock --------
-    B.box('brick', 24, 0, 50.5, 120, 22, 13, 0, 0, 0, 0.5);
+    B.box('brick', 24, -0.15, 50.5, 120, 22.15, 13, 0, 0, 0, 0.5);
     this.box(-30, 43.9, 66, 46);
     fence(54, 43.6, 66, 43.6, 2.4);
     // dock platform
@@ -381,9 +402,11 @@ export class Exterior {
     // dumpster, pallets, box truck
     B.box('car_paint', 22, 0, 38.6, 3.2, 1.4, 1.6); B.box('plastic_dark', 22, 1.4, 38.6, 3.3, 0.06, 1.7, 0, 0.1);
     this.box(20.4, 37.8, 23.6, 39.4, 1.4);
-    P.pallet(B, null, 26, 38.4, 0.3); P.pallet(B, null, 26.3, 38.5, 0.1);
+    // two pallets, one on the other
+    P.pallet(B, null, 26, 38.4, 0.3); P.pallet(B, null, 26.3, 38.5, 0.1, { y: 0.13 });
+    this.box(25.2, 37.6, 27.1, 39.4, 0.26);
     B.box('car_paint3', 9, 0.4, 40.2, 7, 2.8, 2.4); B.box('car_paint3', 13.6, 0.4, 40.2, 2.2, 2.0, 2.3); B.box('car_glass', 14.65, 1.4, 40.2, 0.1, 0.8, 2.0);
-    for (const x of [7, 11, 13.6]) for (const s of [-1, 1]) B.cyl('rubber', x, 0.4, 40.2 + s * 1.0, 0.4, 0.4, 0.3, 14, Math.PI / 2);
+    for (const x of [7, 11, 13.6]) for (const s of [-1, 1]) B.cyl('rubber', x, 0.4 * Math.cos(Math.PI / 14), 40.2 + s * 1.0, 0.4, 0.4, 0.3, 14, Math.PI / 2);
     this.box(5.5, 39, 14.8, 41.4, 3.2);
     // -------- puddles --------
     for (const [x, z, rx, rz] of [[24, -22, 2.5, 1.2], [36, -20, 1.6, 0.8], [15, -26.5, 3, 1.1], [-8, 10, 2.2, 1.4], [51, 31, 1.8, 1.2], [26, 41, 2, 1.0], [4, -9, 1.2, 0.8], [46, -24, 2.2, 0.9]]) {

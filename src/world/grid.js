@@ -188,9 +188,22 @@ export class FloorGrid {
     return true;
   }
 
-  // circle collision, returns [x,z]
+  // circle collision, returns [x,z]. lastResidual is how far the result still overlaps something:
+  // non-zero when the spot is a gap narrower than the circle (the pushes from either side just
+  // alternate), so a mover can refuse that step instead of wedging itself into the gap
   collide(x, z, r) {
-    for (let it = 0; it < 6; it++) {
+    this.lastResidual = 0;
+    for (let it = 0; it < 7; it++) {
+      const [best, bx, bz] = this.deepest(x, z, r);
+      if (best <= 1e-5) return [x, z];
+      if (it === 6) { this.lastResidual = best; break; }
+      x += bx; z += bz;
+    }
+    return [x, z];
+  }
+  // the deepest overlap at (x,z) and the push that clears it: [depth, dx, dz]
+  deepest(x, z, r) {
+    {
       let best = 0, bx = 0, bz = 0;
       const sx0 = Math.floor((x - r) * SUB), sx1 = Math.floor((x + r) * SUB);
       const sz0 = Math.floor((z - r) * SUB), sz1 = Math.floor((z + r) * SUB);
@@ -201,10 +214,24 @@ export class FloorGrid {
         const d = Math.hypot(dx, dz);
         let pen, nx, nz;
         if (d < 1e-6) {
-          // inside: push to nearest side
-          const l = x - ax, rr = ax + SS - x, t = z - az, b = az + SS - z;
-          const m = Math.min(l, rr, t, b);
-          if (m === l) { nx = -1; nz = 0; } else if (m === rr) { nx = 1; nz = 0; } else if (m === t) { nx = 0; nz = -1; } else { nx = 0; nz = 1; }
+          // inside a blocked cell: get out the shortest way to open space, measured across the whole
+          // blocked run (not this cell's nearest side, which ties at a cell center and made the push
+          // bounce back and forth between neighbours without ever leaving)
+          // an opening only counts if the player fits in it (a crack between two shelves doesn't)
+          let m = 1e9;
+          const fit = Math.ceil((2 * r) / SS - 1e-6);
+          for (const [ux, uz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+            let n = 1, run = 0, start = 1;
+            for (; n < 60; n++) {
+              if (this.blockedAt(sx + ux * n, sz + uz * n)) { run = 0; continue; }
+              if (run === 0) start = n;
+              if (++run >= fit) break;
+            }
+            if (run < fit) continue;
+            const edge = ux < 0 ? x - (sx - start + 1) * SS : ux > 0 ? (sx + start) * SS - x : uz < 0 ? z - (sz - start + 1) * SS : (sz + start) * SS - z;
+            if (edge < m - 1e-6) { m = edge; nx = ux; nz = uz; }
+          }
+          if (m > 1e8) { m = 0; nx = 1; nz = 0; }
           pen = r + m;
         } else {
           if (d >= r) continue;
@@ -216,10 +243,8 @@ export class FloorGrid {
         const p = o.collide && o.collide(x, z, r);
         if (p && p[2] > best) { best = p[2]; bx = p[0]; bz = p[1]; }
       }
-      if (best <= 1e-5) break;
-      x += bx; z += bz;
+      return [best, bx, bz];
     }
-    return [x, z];
   }
 
   // line of sight between two points (floor-local y). returns true if blocked.

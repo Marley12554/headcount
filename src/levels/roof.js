@@ -52,7 +52,7 @@ export const roof = {
   facade: 'wall_conc', noiseMul: 0.85,
   amb: () => ({ room: 0, hum: 0 }),
   surface(x, z) {
-    for (const p of PUDDLES) if (Math.hypot((x - p[0]) / p[2], (z - p[1]) / p[3]) < 1) return 'water';
+    for (const p of PUDDLES) if (Math.hypot((x - p[0]) / p[2], (z - p[1]) / p[3]) < 1) return 'puddle';
     return null;
   },
   draw(m) {
@@ -208,7 +208,7 @@ function buildPlant(floor, B, g) {
   B.cyl('steel', mx, mh + 1, mz, 0.015, 0.03, 2, 6);
   B.box('em_avia', mx, mh + 2.0, mz, 0.14, 0.12, 0.14);
   floor.fixture({ x: mx, y: mh + 1.9, z: mz, color: 0xff2010, intensity: 5, dist: 16, flicker: 'slowpulse', on: true, mat: M('em_avia'), matInt: 3 });
-  for (const [ax, az] of [[38, 34.6], [46.8, 24], [46.8, 34.6]]) { B.pipe('steel', [mx, mh * 0.7, mz], [ax, 0.05, az], 0.006, 4); B.box('steel_dark', ax, 0, az, 0.2, 0.1, 0.2); }
+  for (const [ax, az] of [[38, 34.6], [46.8, 24], [46.8, 34.6]]) { B.pipe('steel', [mx, mh * 0.7, mz], [ax, 0.05, az], 0.006, 4); B.box('steel_dark', ax, 0, az, 0.2, 0.1, 0.2); g.rasterBox(ax - 0.15, az - 0.15, ax + 0.15, az + 0.15, 0.1, { occ: false }); }
   g.rasterBox(mx - 0.75, mz - 0.75, mx + 0.75, mz + 0.75, 2.5);
   // windsock on a short arm
   B.box('steel', mx + 0.2, mh * 0.55, mz, 1.0, 0.03, 0.03);

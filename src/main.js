@@ -23,6 +23,7 @@ import { Director } from './monster/director.js';
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 G.debug = params.has('debug');
+if (G.debug) G.THREE = { Raycaster: THREE.Raycaster, Vector3: THREE.Vector3, Box3: THREE.Box3 }; // for the audit scripts in tools/
 
 async function step(msg, frac) {
   $('loadmsg').textContent = msg;

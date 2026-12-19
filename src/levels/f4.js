@@ -135,7 +135,7 @@ export const f4 = {
       const k = r();
       if (gone) return;
       if (k < 0.18) { const [px, pz] = along(-0.62); deskPlant(B, px, 0.74, pz, r() < 0.8); }
-      else if (k < 0.32) { const [px, pz] = along(-0.55); mug(B, px, 0.74, pz); }
+      else if (k < 0.32) { const [px, pz] = along(-0.55); mug(B, px, 0.76, pz); }
       if (r() < 0.12) {
         const mat = r() < 0.5 ? 'coat' : 'coat2';
         if (axis === 'x') { const zc = z - s * 0.48; B.box(mat, x - 0.5, 1.0, zc, 0.42, 0.4, 0.26, (r() - 0.5) * 0.15); }
@@ -223,7 +223,7 @@ export const f4 = {
       floor.fixture({ x: lx - 0.2, y: 0.95, z: lz, color: 0xbcd6ff, intensity: 0.35, dist: 2.2, on: true, flicker: 'steady' });
       note(floor, 'f4_email', x - 0.15, 0.742, z - 0.48, { ry: Math.PI / 2 + 0.12 });
       note(floor, 'f4_sticky', x - 0.9, 1.08, 16.62, { flat: false, ry: 0 });
-      mug(B, x - 0.1, 0.74, z + 0.62, 'mug');
+      mug(B, x - 0.1, 0.76, z + 0.62, 'mug');
       B.box('cardboard', x + 0.1, 0.74, z - 0.62, 0.2, 0.03, 0.28, 0.1); // tissue box
       B.box('card_white', x + 0.1, 0.77, z - 0.62, 0.05, 0.03, 0.03);
     }
@@ -274,6 +274,7 @@ export const f4 = {
     // in front of the forced doors: a shoe, and drag marks
     B.box('leather', 28.3, 0, 12.75, 0.11, 0.09, 0.27, 0.7);
     B.box('leather', 28.3 + 0.03, 0.04, 12.66, 0.09, 0.06, 0.08, 0.7);
+    g.rasterBox(28.1, 12.55, 28.5, 12.95, 0.1, { occ: false });
     for (let i = 0; i < 4; i++) B.box('black', 27.95 + i * 0.07, 0.002, 12.2, 0.02, 0.001, 1.6, 0.05 * i);
     P.papers(B, 23.5, 11.4, { n: 5, seed: 71, spread: 1.6 });
     // ---------------- Gwen's office ----------------
@@ -344,7 +345,7 @@ export const f4 = {
       const n = 2 + Math.floor(r() * 3);
       for (let i = 0; i < n; i++) { const a = r() * Math.PI * 2; cafeChair(B, g, tx + Math.cos(a) * 0.82, tz + Math.sin(a) * 0.82, -a + Math.PI / 2 + (r() - 0.5) * 0.8); }
     }
-    B.box('cardboard', 6.6, 0.755, 30.4, 0.42, 0.04, 0.42, 0.4); mug(B, 3.4, 0.755, 30.0); mug(B, 8.2, 0.755, 33.2, 'plastic_beige');
+    B.box('cardboard', 6.6, 0.74, 30.4, 0.42, 0.04, 0.42, 0.4); mug(B, 3.4, 0.74, 30.0); mug(B, 8.2, 0.74, 33.2, 'plastic_beige');
     P.couch(B, g, 10.0, 34.95, FN, { w: 2.0 });
     B.box('cork', 9.4, 1.0, 26.63, 1.5, 0.9, 0.02);
     for (let i = 0; i < 7; i++) B.plane('paper', 8.85 + (i % 4) * 0.36, 1.2 + Math.floor(i / 4) * 0.42 + r() * 0.05, 26.65, 0.2, 0.27, 0, 0, (r() - 0.5) * 0.2);
@@ -378,6 +379,7 @@ export const f4 = {
     for (const [hx, hy, hz, rz] of [[22.6, 0.75, 30.7, 0], [18.2, 0.5, 32.05, 0], [24.4, 0.065, 33.1, 1.5]]) {
       B.push(hx, hy, hz, 0, 0, rz); B.geo('balloon_blue', new THREE.ConeGeometry(0.065, 0.17, 10), 0, 0.085, 0); B.pop();
     }
+    g.rasterBox(24.2, 32.95, 24.6, 33.25, 0.13, { occ: false }); // the hat on the floor
     // banner taped inside the glass
     const kb = canvasTex(1024, 128, (c, w, h) => {
       c.fillStyle = '#efe6cc'; c.fillRect(0, 0, w, h);
@@ -396,6 +398,7 @@ export const f4 = {
     }
     floor.updaters.push((dt) => { for (const bl of balloons) { bl.grp.rotation.y = Math.sin(G.t * 0.17 + bl.ph) * 0.6; bl.grp.position.y = bl.y + Math.sin(G.t * 0.4 + bl.ph) * 0.015; } });
     B.sphere('balloon_red', 14.3, 0.06, 28.1, 0.11, 1.3, 0.45, 1); B.sphere('balloon_blue', 27.9, 0.05, 34.6, 0.1, 1.2, 0.4, 0.9);
+    g.rasterBox(14.1, 27.95, 14.5, 28.25, 0.1, { occ: false }); g.rasterBox(27.7, 34.45, 28.1, 34.75, 0.1, { occ: false });
     // projector screen + projector, TV that wakes up when someone comes in
     B.box('steel_dark', 13.15, 2.55, 31.0, 0.08, 0.08, 2.6); B.plane('card_white', 13.16, 1.75, 31.0, 2.4, 1.5, FW);
     B.box('plastic_gray', 20.6, 2.52, 31.0, 0.36, 0.12, 0.3); B.box('steel_dark', 20.6, 2.64, 31.0, 0.03, 0.16, 0.03);

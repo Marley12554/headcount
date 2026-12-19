@@ -131,7 +131,7 @@ export const f8 = {
       const st = 1 + Math.floor(ss() * 4);
       for (let k = 0; k < st; k++) {
         const ry = (ss() - 0.5) * 0.2;
-        B.box('box_old', bx + (ss() - 0.5) * 0.08, k * 0.32, bz + (ss() - 0.5) * 0.08, 0.42, 0.31, 0.32, ry);
+        B.box('box_old', bx + (ss() - 0.5) * 0.08, k * 0.32, bz + (ss() - 0.5) * 0.08, 0.42, 0.32, 0.32, ry);
         if (k === st - 1 || ss() < 0.4) B.plane(boxLabelMat('SS-' + String(ssn).padStart(3, '0'), ssn), bx, k * 0.32 + 0.16, bz - 0.163, 0.2, 0.1, FS + ry);
         ssn++;
       }
@@ -155,7 +155,7 @@ export const f8 = {
     P.papers(B, 38.0, 12.5, { n: 5, seed: 99, spread: 2 }); P.papers(B, 33.0, 23.5, { n: 3, seed: 100, spread: 1 });
     cart(B, g, 40.7, 12.6, 1.5, r); cart(B, g, 46.0, 28.0, 0, r);
     // a box down in an aisle, spilled
-    B.box('box_old', 35.5, 0, 18.0, 0.42, 0.31, 0.32, 0.7); for (let i = 0; i < 6; i++) B.box('paper', 35.4 + r() * 0.6, 0.002, 17.6 + r() * 1.0, 0.21, 0.002, 0.297, r() * 6);
+    B.box('box_old', 35.5, 0, 18.0, 0.42, 0.31, 0.32, 0.7); P.footAny(g, 35.5, 18.0, 0.42, 0.32, 0.7, 0.31, { occ: false }); for (let i = 0; i < 6; i++) B.box('paper', 35.4 + r() * 0.6, 0.002, 17.6 + r() * 1.0, 0.21, 0.002, 0.297, r() * 6);
     // ---------------- mobile storage ----------------
     buildMobile(floor, B, g);
     // ---------------- lights ----------------

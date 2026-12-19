@@ -70,10 +70,11 @@ export class Stairwell {
             B.box('stair_conc', xc, top - 0.32, zc, w, 0.32, tread + 0.002, 0, 0, 0, 0.6);
             B.box('stair_nosing', xc, top - 0.004, flight === 'E' ? zc + tread / 2 - 0.03 : zc - tread / 2 + 0.03, w, 0.006, 0.05);
           }
-          // sloped soffit
+          // sloped soffit under the flight. rotation about x by +ang tips local +z downward, which is the
+          // way the east flight falls (it climbs toward -z); the west flight climbs toward +z
           const ang = Math.atan2(2, run);
           const midY = base + 1 - 0.3;
-          B.box('stair_conc', xc, midY - 0.08, (S.land + S.mid) / 2, w, 0.16, Math.hypot(run, 2), 0, flight === 'E' ? -ang : ang);
+          B.box('stair_conc', xc, midY - 0.08, (S.land + S.mid) / 2, w, 0.16, Math.hypot(run, 2), 0, flight === 'E' ? ang : -ang);
           // inner rail (along well edge) with balusters
           const rx = flight === 'E' ? S.wx1 + 0.03 : S.wx0 - 0.03;
           const zA = flight === 'E' ? S.land : S.mid, zB = flight === 'E' ? S.mid : S.land;

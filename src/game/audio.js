@@ -1,5 +1,6 @@
 // Procedural audio: everything is synthesized. No assets.
 import { clamp, rr } from '../util.js';
+import { renderStep } from './steps.js';
 
 function makeNoise(ctx, sec = 2, type = 'white') {
   const len = Math.floor(ctx.sampleRate * sec);
@@ -340,41 +341,28 @@ const LOOPS = {
   },
 };
 
-const STEP = {
-  carpet: { f: 380, q: 0.8, vol: 0.32, dur: 0.07, type: 'lowpass' },
-  tile: { f: 2400, q: 1.2, vol: 0.38, dur: 0.05, type: 'bandpass' },
-  stone: { f: 2800, q: 1.4, vol: 0.42, dur: 0.06, type: 'bandpass' },
-  conc: { f: 1500, q: 0.9, vol: 0.4, dur: 0.06, type: 'bandpass' },
-  metal: { f: 900, q: 2, vol: 0.45, dur: 0.06, type: 'bandpass' },
-  wood: { f: 700, q: 1.5, vol: 0.38, dur: 0.08, type: 'bandpass' },
-  wet: { f: 3200, q: 0.6, vol: 0.34, dur: 0.1, type: 'bandpass' },
-  water: { f: 1100, q: 0.6, vol: 0.55, dur: 0.22, type: 'bandpass' },
-  gravel: { f: 2600, q: 0.5, vol: 0.4, dur: 0.12, type: 'bandpass' },
-  plywood: { f: 500, q: 1.3, vol: 0.4, dur: 0.08, type: 'bandpass' },
-  raised: { f: 600, q: 2.5, vol: 0.45, dur: 0.07, type: 'bandpass' },
-  plenum: { f: 320, q: 0.7, vol: 0.22, dur: 0.14, type: 'lowpass' },
-  glass: { f: 380, q: 0.8, vol: 0.3, dur: 0.07, type: 'lowpass' },
-  roof: { f: 1900, q: 0.6, vol: 0.4, dur: 0.1, type: 'bandpass' },
-};
-
 const SOUNDS = {
   step(d, t, o) {
-    const s = STEP[o.surface] || STEP.conc;
-    const v = (o.v ?? 1) * s.vol;
-    this.noiseBurst(d, t, { dur: s.dur, f: s.f * rr(0.85, 1.15), q: s.q, vol: v, type: s.type });
-    this.thump(d, t, { f: 60 + Math.random() * 15, vol: v * 0.5, dur: 0.08 });
-    if (o.surface === 'metal') { this.tone(d, t, { f: 420 + Math.random() * 60, dur: 0.35, vol: v * 0.12, type: 'triangle' }); this.tone(d, t, { f: 1170, dur: 0.25, vol: v * 0.05 }); }
-    if (o.surface === 'water') for (let i = 0; i < 4; i++) this.tone(d, t + 0.02 + Math.random() * 0.12, { f: 600 + Math.random() * 900, f2: 1500 + Math.random() * 900, dur: 0.04, vol: v * 0.15 });
-    if (o.surface === 'wet') this.noiseBurst(d, t + 0.03, { dur: 0.08, f: 5000, q: 0.5, vol: v * 0.4 });
-    if (o.surface === 'gravel') this.clicks(d, t, 6, { spread: 0.015, f: 4000, vol: v * 0.5 });
-    if (o.surface === 'glass') { this.clicks(d, t, 5, { spread: 0.03, f: 5200, vol: v * 0.7, dur: 0.008 }); for (let i = 0; i < 3; i++) this.tone(d, t + Math.random() * 0.06, { f: 3500 + Math.random() * 4000, dur: 0.04, vol: v * 0.05, type: 'triangle' }); }
-    if (o.surface === 'roof') this.noiseBurst(d, t + 0.02, { dur: 0.09, f: 4200, q: 0.5, vol: v * 0.3 });
+    // each floor gets a small pool of steps at three paces, rendered as they're first needed (a couple of ms
+    // each), then drawn from at random, never the same one twice running, each nudged in pitch
+    const lvl = (o.run || 0) < 0.25 ? 0 : (o.run || 0) < 0.75 ? 1 : 2, key = o.surface + lvl;
+    const pools = this.stepPools || (this.stepPools = new Map());
+    let p = pools.get(key); if (!p) pools.set(key, p = { bufs: [], last: -1 });
+    let i;
+    if (p.bufs.length < 6) {
+      const sr = this.ctx.sampleRate, x = renderStep(sr, o.surface, { v: 1, run: [0, 0.5, 1][lvl], foot: p.bufs.length & 1 });
+      const b = this.ctx.createBuffer(1, x.length, sr); b.copyToChannel(x, 0);
+      i = p.bufs.push(b) - 1;
+    } else { i = Math.floor(Math.random() * (p.bufs.length - 1)); if (i >= p.last) i++; }
+    p.last = i;
+    const s = this.src(p.bufs[i], false, rr(0.96, 1.04)), g = this.gain((o.v ?? 1) * rr(0.9, 1.05));
+    s.connect(g); g.connect(d); s.start(t);
   },
   mstep(d, t, o) { // monster: bare, heavy, soft
     const v = o.v ?? 1;
     this.noiseBurst(d, t, { dur: 0.09, f: 260, q: 0.7, type: 'lowpass', vol: 0.5 * v });
     this.noiseBurst(d, t + 0.01, { dur: 0.02, f: 1400, q: 1, vol: 0.12 * v });
-    if (o.surface === 'water') this.noiseBurst(d, t, { dur: 0.25, f: 1000, q: 0.6, vol: 0.4 * v });
+    if (o.surface === 'water' || o.surface === 'puddle') this.noiseBurst(d, t, { dur: 0.25, f: 1000, q: 0.6, vol: 0.4 * v });
   },
   mdrag(d, t, o) { this.noiseBurst(d, t, { dur: 0.6 + Math.random() * 0.4, f: 1800, q: 0.5, vol: 0.12 * (o.v ?? 1), a: 0.2, curve: 'lin' }); },
   mclick(d, t, o) { this.clicks(d, t, 2 + Math.floor(Math.random() * 3), { spread: 0.04, f: 2200, vol: 0.35 * (o.v ?? 1), dur: 0.01 }); this.tone(d, t, { f: 180, dur: 0.05, vol: 0.1 }); },

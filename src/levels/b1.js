@@ -128,7 +128,7 @@ export const b1 = {
     sign(B, 'DIESEL FILL', 43.4, 1.36, 17.36, Math.PI, 0.45, 0.1, { bg: '#c9a227', fg: '#111' });
     g.rasterBox(43.2, 16.6, 43.6, 17.0, 1.1);
     note(floor, 'b1_fill', 41.03, 1.5, 15.9, { flat: false, ry: Math.PI / 2, kind: 'card' });
-    P.bucket(B, g, 41.7, 13.5); B.box('cardboard', 42.4, 0, 13.3, 0.5, 0.4, 0.4, 0.3);
+    P.bucket(B, g, 41.7, 13.5); B.box('cardboard', 42.4, 0, 13.3, 0.5, 0.4, 0.4, 0.3); P.footAny(g, 42.4, 13.3, 0.5, 0.4, 0.3, 0.4, { occ: false });
     // hatch opening: liners, ladder top, lid hinged on the west edge
     for (const [x0, z0, x1, z1] of [[46, 15, 46.03, 16], [46.97, 15, 47, 16], [46, 15, 47, 15.03], [46, 15.97, 47, 16]]) B.box('steel_dark', (x0 + x1) / 2, -0.6, (z0 + z1) / 2, x1 - x0, 0.6, z1 - z0);
     for (const z of [15.25, 15.75]) { B.box('yellow_metal', 46.85, -0.6, z, 0.05, 1.5, 0.05); B.box('yellow_metal', 47.2, 0.85, z, 0.7, 0.04, 0.04); }

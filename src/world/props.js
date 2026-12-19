@@ -14,6 +14,13 @@ export function foot(g, x, z, w, d, rot, h, opts) {
   if (g) g.rasterBox(x - ww / 2, z - dd / 2, x + ww / 2, z + dd / 2, h, opts);
 }
 
+// footprint for any rotation: the axis-aligned box around the turned w x d rectangle
+export function footAny(g, x, z, w, d, rot, h, opts) {
+  const c = Math.abs(Math.cos(rot)), s = Math.abs(Math.sin(rot));
+  const ww = w * c + d * s, dd = w * s + d * c;
+  if (g) g.rasterBox(x - ww / 2, z - dd / 2, x + ww / 2, z + dd / 2, h, opts);
+}
+
 // emissive materials
 defineMat('em_screen', () => new THREE.MeshStandardMaterial({ color: 0x050607, emissive: 0x9fb8c8, emissiveIntensity: 0.0, roughness: 0.2 }));
 defineMat('led_green', () => new THREE.MeshBasicMaterial({ color: 0x3dff6a }));
@@ -291,17 +298,41 @@ export function lockers(B, g, x, z, rot, { n = 4, mat = 'painted_metal' } = {}) 
   foot(g, x, z, w, 0.6, rot, 1.9);
 }
 
-export function boxes(B, g, x, z, { n = 4, seed = 6, spread = 0.6, coll = true } = {}) {
+// a pile of boxes: the bottom ones on the floor (or on whatever y is: a pallet's top) without
+// overlapping each other, and any second layer sitting on top of one of them, never in mid-air
+export function boxes(B, g, x, z, { n = 4, seed = 6, spread = 0.6, coll = true, y = 0 } = {}) {
   const r = mulberry32(seed);
-  let maxH = 0;
+  let maxH = y;
+  const floor = [];
+  const fits = (bx, bz, rad) => floor.every((p) => Math.hypot(p.x - bx, p.z - bz) > p.rad + rad + 0.01);
   for (let i = 0; i < n; i++) {
-    const s = 0.35 + r() * 0.25, h = 0.25 + r() * 0.2;
-    const st = Math.floor(r() * 2);
-    const bx = x + (r() - 0.5) * spread, bz = z + (r() - 0.5) * spread;
-    B.box('cardboard', bx, st * 0.3, bz, s, h, s * (0.7 + r() * 0.3), r() * 0.5);
-    maxH = Math.max(maxH, st * 0.3 + h);
+    let s = 0.35 + r() * 0.25, h = 0.25 + r() * 0.2, d = s * (0.7 + r() * 0.3);
+    const ry = (r() - 0.5) * 0.5;
+    const rad = Math.hypot(s, d) / 2;
+    let spot = null;
+    if (!(floor.length && r() < 0.4)) for (let k = 0; k < 14 && !spot; k++) {
+      const bx = x + (r() - 0.5) * spread, bz = z + (r() - 0.5) * spread;
+      if (fits(bx, bz, rad)) spot = { x: bx, z: bz };
+    }
+    if (spot) {
+      B.box('cardboard', spot.x, y, spot.z, s, h, d, ry);
+      floor.push({ x: spot.x, z: spot.z, rad, s, d, top: y + h, up: false });
+      maxH = Math.max(maxH, y + h);
+    } else {
+      // no room on the floor: stack on a bottom box that has nothing on it yet, a little smaller
+      const base = floor.find((p) => !p.up);
+      if (!base) continue;
+      base.up = true;
+      s = Math.min(s, base.s - 0.04); d = Math.min(d, base.d - 0.04);
+      B.box('cardboard', base.x + (r() - 0.5) * 0.06, base.top, base.z + (r() - 0.5) * 0.06, s, h, d, ry + (r() - 0.5) * 0.2);
+      maxH = Math.max(maxH, base.top + h);
+    }
   }
-  if (coll && g) g.rasterBox(x - spread / 2 - 0.2, z - spread / 2 - 0.2, x + spread / 2 + 0.2, z + spread / 2 + 0.2, maxH);
+  if (coll && g && floor.length) {
+    const x0 = Math.min(...floor.map((p) => p.x - p.rad)), x1 = Math.max(...floor.map((p) => p.x + p.rad));
+    const z0 = Math.min(...floor.map((p) => p.z - p.rad)), z1 = Math.max(...floor.map((p) => p.z + p.rad));
+    g.rasterBox(x0, z0, x1, z1, maxH);
+  }
 }
 
 export function papers(B, x, z, { n = 6, seed = 7, spread = 1.5, y = 0.002 } = {}) {
@@ -341,12 +372,13 @@ export function car(B, g, x, z, rot, { paint = 'car_paint', seed = 9, coll = tru
   B.box(paint, 0, 1.3, 0.25, 1.4, 0.06, 1.5);
   B.box('car_glass', 0, 0.85, -0.95, 1.5, 0.42, 0.3, 0, 0.9);
   B.box('car_glass', 0, 0.85, 1.38, 1.5, 0.4, 0.3, 0, -0.9);
-  for (const sx of [-0.8, 0.8]) for (const sz of [-1.35, 1.4]) B.cyl('rubber', sx, 0.32, sz, 0.32, 0.32, 0.22, 14, 0, 0, Math.PI / 2);
+  for (const sx of [-0.8, 0.8]) for (const sz of [-1.35, 1.4]) B.cyl('rubber', sx, 0.32 * Math.cos(Math.PI / 14), sz, 0.32, 0.32, 0.22, 14, 0, 0, Math.PI / 2);
   B.box('plastic_dark', 0, 0.25, -2.2, 1.7, 0.2, 0.06); B.box('plastic_dark', 0, 0.25, 2.2, 1.7, 0.2, 0.06);
   B.box('em_red', -0.7, 0.62, 2.205, 0.25, 0.08, 0.01); B.box('em_red', 0.7, 0.62, 2.205, 0.25, 0.08, 0.01);
   B.box('laminate', -0.65, 0.6, -2.205, 0.3, 0.1, 0.01); B.box('laminate', 0.65, 0.6, -2.205, 0.3, 0.1, 0.01);
   B.pop();
-  if (coll) foot(g, x, z, 1.8, 4.4, rot, 1.4);
+  // the bumpers and tyres stand a little proud of the body
+  if (coll) foot(g, x, z, 1.9, 4.6, rot, 1.4);
 }
 
 export function pillar(B, g, x, z, { s = 0.6, h = 2.8, mat = 'wall_conc' } = {}) {
@@ -446,9 +478,10 @@ export function toolChest(B, g, x, z, rot) {
   B.pop();
   foot(g, x, z, 1.0, 0.6, rot, 0.95);
 }
-export function pallet(B, g, x, z, rot) {
-  B.push(x, 0, z, rot);
+export function pallet(B, g, x, z, rot, { y = 0 } = {}) {
+  B.push(x, y, z, rot);
   for (let i = 0; i < 5; i++) B.box('plywood', -0.48 + i * 0.24, 0.1, 0, 0.12, 0.03, 1.2);
   for (const s of [-0.5, 0, 0.5]) B.box('plywood', 0, 0, s, 1.2, 0.1, 0.1);
   B.pop();
+  footAny(g, x, z, 1.2, 1.2, rot, y + 0.13, { occ: false });
 }

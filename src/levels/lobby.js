@@ -208,8 +208,8 @@ export const lobby = {
     P.bin(B, g, 7.8, 14.0);
     P.poster(B, 'safety', 1.08, 1.6, 15.4, 0.5, 0.7, Math.PI / 2);
     // ---------------- mail room ----------------
-    for (let k = 0; k < 3; k++) {
-      const x = 2.2 + k * 2.4;
+    // two pigeonhole units flanking the back door, so the way from the door into the room stays clear
+    for (const x of [2.5, 8.3]) {
       B.box('desk', x, 0, 26.9, 2.2, 1.9, 0.4);
       for (let i = 0; i < 6; i++) for (let j = 0; j < 9; j++) { B.box('desk_dark', x - 1.05 + j * 0.25, 0.4 + i * 0.25, 26.69, 0.01, 0.24, 0.02); if (r() < 0.4) B.box('paper', x - 0.95 + j * 0.25, 0.42 + i * 0.25, 26.8, 0.2, 0.02, 0.25); }
       g.rasterBox(x - 1.1, 26.7, x + 1.1, 27.4, 1.9);
@@ -261,7 +261,7 @@ export const lobby = {
       const st = M('steel_dark'); B.box(st, x, 3.2, 34.85, 3.4, 0.3, 0.3);
       sign(B, 'DOCK ' + (x === 34 ? 1 : 2), x, 3.0, 34.88, Math.PI, 0.5, 0.14, { bg: '#c9a227', fg: '#111' });
     }
-    P.pallet(B, g, 36.5, 31, 0.2); P.boxes(B, g, 36.5, 31, { n: 6, seed: 31, spread: 0.9 });
+    P.pallet(B, g, 36.5, 31, 0.2); P.boxes(B, g, 36.5, 31, { n: 6, seed: 31, spread: 0.9, y: 0.13 });
     P.pallet(B, g, 43, 30, 1.2);
     B.box('yellow_metal', 42.5, 0, 33.2, 0.6, 0.15, 1.2); B.box('yellow_metal', 42.5, 0.15, 33.85, 0.5, 1.1, 0.1); g.rasterBox(42.1, 32.5, 42.9, 34, 1.2);
     // ---------------- lights ----------------

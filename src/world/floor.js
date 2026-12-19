@@ -235,7 +235,12 @@ export class Floor {
         this.group.add(pane);
         this.panes = this.panes || new Map();
         this.panes.set(cx + ',' + cz, { mesh: pane, axX, cx, cz, y0, y1 });
-        if (axX) B.box('frame', cx + 0.02, y0, cz + 0.5, 0.04, y1 - y0, 0.12); else B.box('frame', cx + 0.5, y0, cz + 0.02, 0.12, y1 - y0, 0.04);
+        // the post on this pane's low edge. Between two breakable panes it is its own mesh, so it can go
+        // once both are put through (it would otherwise stand in the opening, holding nothing)
+        const prevBrk = axX ? this.def.breakable(cx - 1, cz) : this.def.breakable(cx, cz - 1);
+        const mb = prevBrk ? new Builder() : B;
+        if (axX) mb.box('frame', cx + 0.02, y0, cz + 0.5, 0.04, y1 - y0, 0.12); else mb.box('frame', cx + 0.5, y0, cz + 0.02, 0.12, y1 - y0, 0.04);
+        if (prevBrk) { const grp = new THREE.Group(); mb.finish(grp, { shadow: false }); this.group.add(grp); this.panes.get(cx + ',' + cz).post = grp; }
         continue;
       }
       if (axX) {
@@ -299,13 +304,24 @@ export class Floor {
       const s = 0.03 + Math.random() * 0.12;
       B.box('glass_int', x, 0.003, z, s, 0.004, s * (0.4 + Math.random()), Math.random() * 6);
     }
-    for (let n = 0; n < 7; n++) {
-      const a = Math.random() < 0.5 ? 0.06 + Math.random() * 0.1 : 0.84 + Math.random() * 0.1;
-      const y = p.y0 + Math.random() * (p.y1 - p.y0);
-      const s = 0.05 + Math.random() * 0.12;
-      if (p.axX) B.box('glass_int', cx + a, y, cz + 0.5, s * 0.5, s, 0.008, 0, 0, Math.random() - 0.5);
-      else B.box('glass_int', cx + 0.5, y, cz + a, 0.008, s, s * 0.5, 0, Math.random() - 0.5);
-    }
+    // a few shards still stuck in the frame, against each post that is still standing
+    const key = (d) => p.axX ? (cx + d) + ',' + cz : cx + ',' + (cz + d);
+    const lo = this.panes.get(key(-1)), hi = this.panes.get(key(1));
+    if (lo && lo.broken) { if (p.post) { this.group.remove(p.post); p.post = null; } if (lo.stuckHi) { this.group.remove(lo.stuckHi); lo.stuckHi = null; } }
+    if (hi && hi.broken) { if (hi.post) { this.group.remove(hi.post); hi.post = null; } if (hi.stuckLo) { this.group.remove(hi.stuckLo); hi.stuckLo = null; } }
+    const stuck = (lowEdge) => {
+      const SB = new Builder();
+      for (let n = 0; n < 4; n++) {
+        const a = lowEdge ? 0.04 + Math.random() * 0.04 : 0.92 + Math.random() * 0.04;
+        const y = p.y0 + Math.random() * (p.y1 - p.y0);
+        const s = 0.05 + Math.random() * 0.12;
+        if (p.axX) SB.box('glass_int', cx + a, y, cz + 0.5, s * 0.5, s, 0.008, 0, 0, Math.random() - 0.5);
+        else SB.box('glass_int', cx + 0.5, y, cz + a, 0.008, s, s * 0.5, 0, Math.random() - 0.5);
+      }
+      const grp = new THREE.Group(); SB.finish(grp, { shadow: false }); this.group.add(grp); return grp;
+    };
+    if (!(lo && lo.broken)) p.stuckLo = stuck(true);
+    if (!(hi && hi.broken)) p.stuckHi = stuck(false);
     B.finish(this.group, { shadow: false });
     g.buildNav(0.3);
     return true;

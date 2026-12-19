@@ -99,12 +99,13 @@ export const b2 = {
     sign(B, 'MAIN SWITCHGEAR · 480V', 5.4, 2.4, 0.83, Math.PI, 1.2, 0.14, { bg: '#c9a227', fg: '#111' });
     for (const z of [4.5, 7.0]) { B.box('painted_metal', 1.3, 0.8, z, 0.6, 1.5, 1.6); g.rasterBox(0.9, z - 0.8, 1.65, z + 0.8, 2.3); }
     // someone was sleeping down here
-    B.box('couch', 8.2, 0, 8.4, 0.8, 0.08, 2.0, 0.15);
+    B.box('couch', 8.2, 0, 8.4, 0.8, 0.08, 2.0, 0.15); P.footAny(g, 8.2, 8.4, 0.8, 2.0, 0.15, 0.13, { occ: false });
     B.box('fabric_blue', 8.15, 0.08, 8.6, 0.75, 0.05, 1.4, 0.15);
     B.box('plastic_beige', 7.2, 0, 10.6, 0.14, 0.1, 0.14);
-    for (let k = 0; k < 6; k++) B.cyl('steel', 6.8 + r() * 0.8, 0.06, 9.6 + r() * 0.9, 0.04, 0.04, 0.11, 8, r() < 0.4 ? Math.PI / 2 : 0, r() * 3);
+    // empty cans: lying ones rest on their side, standing ones on their base
+    for (let k = 0; k < 6; k++) { const cx = 6.8 + r() * 0.8, cz = 9.6 + r() * 0.9, lie = r() < 0.4; B.cyl('steel', cx, lie ? 0.04 : 0.055, cz, 0.04, 0.04, 0.11, 8, lie ? Math.PI / 2 : 0, r() * 3); }
     P.boxes(B, g, 9.8, 10.8, { n: 3, seed: 52, spread: 0.5 });
-    B.box('plastic_dark', 7.9, 0.08, 7.3, 0.18, 0.06, 0.05, 0.6); // dead flashlight
+    B.box('plastic_dark', 8.05, 0.08, 7.65, 0.18, 0.06, 0.05, 0.6); // dead flashlight, on the end of the mattress
     P.papers(B, 8.5, 9.5, { n: 5, seed: 53, spread: 0.8 });
     note(floor, 'b2_camp', 8.0, 0.13, 9.1, { ry: 0.5 });
 
@@ -368,7 +369,7 @@ export const b2 = {
     B.cyl('steel_dark', 42, 0.03, 31.5, 0.35, 0.35, 0.05, 16); // floor drain
     sign(B, 'SUMP PUMP 1', 33, 1.3, 31.88, Math.PI, 0.4, 0.08, { bg: '#e6e0cc', fg: '#111' });
     P.bucket(B, g, 44.8, 34.2);
-    B.box('cardboard', 40.5, 0.03, 33.0, 0.5, 0.06, 0.4, 0.8); // sodden box
+    B.box('cardboard', 40.5, 0, 33.0, 0.5, 0.03, 0.4, 0.8); // sodden box, flattened
 
     // ---------------- lights ----------------
     for (const [x, z] of [[17.0, 20.5], [12.9, 10.5], [28.3, 10.5], [11.9, 18.5], [20.5, 28.1]]) exitFixture(floor, x, 2.3, z);

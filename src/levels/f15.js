@@ -573,5 +573,5 @@ function palletJack(B, g, x, z, ry) {
   B.pipe('yellow_metal', [0, 0.2, -0.5], [0, 1.15, -0.75], 0.02, 6);
   B.box('rubber', 0, 1.15, -0.76, 0.3, 0.04, 0.04);
   B.pop();
-  P.foot(g, x, z, 0.75, 1.5, ry, 0.3, { occ: false });
+  P.footAny(g, x, z, 0.78, 1.6, ry, 0.3, { occ: false });
 }
