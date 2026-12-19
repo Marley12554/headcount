@@ -12,13 +12,19 @@ import { clamp, damp, lerp, smooth } from '../util.js';
 const $ = (id) => document.getElementById(id);
 const _up = new THREE.Vector3();
 
+// brightness slider 0..1 -> display gamma: 0 darkens the shadows a lot (1.6), 0.5 is neutral (1), 1 lifts
+// them a lot (0.55)
+export const brightGamma = (b) => (b < 0.5 ? 1 + (0.5 - b) * 1.2 : 1 - (b - 0.5) * 0.9);
+// the dark tone the calibration square shows (display value at neutral): just visible on a usual screen
+export const CALIB_TONE = 0.024;
+
 export class Game {
   constructor() {
     this.titleT = 0;
     this.powerK = 0;
     this.lastZoneKind = null;
     this.paused = false;
-    this.settings = { sensN: 6, vol: 0.8, bright: 1, scale: 1, shadow: true, invert: false };
+    this.settings = { sensN: 6, vol: 0.8, bright2: 0.5, scale: 1, shadow: true, invert: false };
     this.checkT = 0;
     this.started = false;
   }
@@ -80,7 +86,10 @@ export class Game {
     // older saves kept the raw multiplier
     if (s.sens !== undefined && s.sensN === undefined) s.sensN = Math.min(10, Math.max(1, s.sens / 0.4));
     delete s.sens;
-    $('sSens').value = s.sensN; $('sVol').value = s.vol; $('sBright').value = s.bright; $('sScale').value = s.scale;
+    // older saves kept brightness as an exposure multiplier (0.7..1.5, which barely changed the dark parts)
+    if (s.bright !== undefined && s.bright2 === undefined) s.bright2 = Math.min(1, Math.max(0, 0.5 + (s.bright - 1) * 0.6));
+    delete s.bright;
+    $('sSens').value = s.sensN; $('sVol').value = s.vol; $('sBright').value = s.bright2; $('sScale').value = s.scale;
     $('sShadow').checked = s.shadow; $('sInvert').checked = s.invert;
     this.applySettings();
   }
@@ -89,7 +98,15 @@ export class Game {
     input.sens = s.sensN * 0.4; input.invert = s.invert;
     $('sSensN').textContent = (+s.sensN).toFixed(1);
     G.audio.setVolume(s.vol);
-    G.renderer.uniforms.exposure.value = s.bright;
+    // brightness lifts or sinks the dark end of the picture (a display gamma after tone mapping), which is
+    // what decides whether you can see into shadows. Multiplying exposure, as before, hardly moved them.
+    const gm = brightGamma(s.bright2);
+    G.renderer.uniforms.exposure.value = 1;
+    G.renderer.uniforms.gamma.value = gm;
+    // the calibration square is drawn with the same curve: its inner square is a dark tone from the game,
+    // so it vanishes when the slider is low and shows when it's high, exactly as the shadows do
+    const inner = document.querySelector('.calibbox span');
+    if (inner) { const v = Math.round(255 * Math.pow(CALIB_TONE, gm)); inner.style.background = `rgb(${v},${v},${v})`; }
     if (G.renderer.scale !== s.scale) G.renderer.setScale(s.scale);
     G.flashlight.spot.castShadow = s.shadow;
     try { localStorage.setItem('headcount.settings', JSON.stringify(s)); } catch (e) { /* ignore */ }
@@ -97,7 +114,7 @@ export class Game {
   wireUI() {
     const s = this.settings;
     const bind = (id, k, f = parseFloat) => $(id).addEventListener('input', (e) => { s[k] = e.target.type === 'checkbox' ? e.target.checked : f(e.target.value); this.applySettings(); });
-    bind('sSens', 'sensN'); bind('sVol', 'vol'); bind('sBright', 'bright'); bind('sScale', 'scale');
+    bind('sSens', 'sensN'); bind('sVol', 'vol'); bind('sBright', 'bright2'); bind('sScale', 'scale');
     bind('sShadow', 'shadow'); bind('sInvert', 'invert');
     $('startBtn').addEventListener('click', () => this.begin());
     $('resumeBtn').addEventListener('click', () => this.resume());
