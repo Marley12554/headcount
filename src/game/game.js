@@ -250,8 +250,8 @@ export class Game {
     const L = Math.round(p.pos.y / 4);
     const pw = G.flag('power');
     let v = { rainHi: 0, rainLo: 0, rainIn: 0, wind: 0, room: 0.12, hum: 0, fans: 0, water: 0 };
-    if (k === 'outside') v = { ...v, rainHi: 0.55, rainLo: 0.32, wind: 0.12, room: 0 };
-    else if (k === 'gondola') v = { ...v, rainHi: 0.62, rainLo: 0.3, wind: 0.5, room: 0 };
+    if (k === 'outside') v = { ...v, rainHi: 0.5, rainLo: 0.2, wind: 0.05, room: 0 };
+    else if (k === 'gondola') v = { ...v, rainHi: 0.56, rainLo: 0.19, wind: 0.5, room: 0 };
     else if (k === 'stair') v = { ...v, rainIn: 0.03 + Math.max(0, L) * 0.004, wind: 0.015 + Math.max(0, L) * 0.004, room: 0.22, hum: pw ? 0.01 : 0 };
     else if (k === 'elev') v = { ...v, room: 0.18, hum: 0.025 };
     else if (k === 'floor' || k === 'plenum') {
@@ -260,7 +260,7 @@ export class Game {
       else v = { ...v, room: 0.3, hum: pw ? 0.03 : 0 };
       if (def.amb) Object.assign(v, typeof def.amb === 'function' ? def.amb(p.pos) : def.amb);
     }
-    if (L >= 20 && k !== 'stair') { v.wind = 0.55; v.rainHi = 0.58; v.rainLo = 0.3; v.rainIn = 0; }
+    if (L >= 20 && k !== 'stair') { v.wind = 0.55; v.rainHi = 0.52; v.rainLo = 0.19; v.rainIn = 0; }
     const lightningDuck = 1;
     for (const key in v) A.setLoop(key, v[key] * lightningDuck, 0.6);
     if (z && z.reverb && z.reverb !== this.lastReverb) { this.lastReverb = z.reverb; A.setReverb(z.reverb, z.wet ?? 0.3); }

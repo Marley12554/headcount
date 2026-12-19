@@ -14,59 +14,33 @@ function makeNoise(ctx, sec = 2, type = 'white') {
   }
   return b;
 }
-// rain as rain actually sounds: thousands of tiny soft taps over a low wash, not filtered hiss.
-// written around the loop point so it repeats without a seam.
+// rain: a dense bed of tiny soft drops that blur into one wet texture, with a sparser layer of
+// nearer drops on top for the patter. no slow swells, no deep rumble. written around the loop point
+// so it repeats without a seam.
 export function makeRain(ctx, sec = 6) {
   const sr = ctx.sampleRate, len = Math.floor(sr * sec);
   const b = ctx.createBuffer(1, len, sr);
   const d = b.getChannelData(0);
   const TAU = Math.PI * 2;
-  // the wash: pink-ish noise, rolled off early, breathing slowly with the gusts
-  let b0 = 0, b1 = 0, b2 = 0, l1 = 0, l2 = 0;
-  const aw = 1 - Math.exp(-TAU * 1400 / sr);
-  const ph1 = Math.random() * TAU, ph2 = Math.random() * TAU;
-  for (let i = 0; i < len; i++) {
-    const w = Math.random() * 2 - 1;
-    b0 = 0.99765 * b0 + w * 0.099046; b1 = 0.963 * b1 + w * 0.2965164; b2 = 0.57 * b2 + w * 1.0526913;
-    const pk = (b0 + b1 + b2 + w * 0.1848) * 0.15;
-    l1 += aw * (pk - l1); l2 += aw * (l1 - l2);
-    const t = i / len;
-    const gust = 1 + 0.16 * Math.sin(TAU * t + ph1) + 0.08 * Math.sin(TAU * 3 * t + ph2);
-    d[i] = l2 * 0.3 * gust;
-  }
-  // the taps: mostly tiny and far, a few close. soft onsets, dull tops, no clicks
-  const n = Math.floor(sec * 950);
-  for (let k = 0; k < n; k++) {
-    const p = (Math.random() * len) | 0;
-    const r = Math.random();
-    const amp = 0.012 + 0.16 * r * r * r * r;
-    const fc = 1000 * Math.pow(7, Math.random()) * (0.65 + 0.35 * (1 - r)); // close drops are duller
+  const drop = (p, amp, fc, atkS, tauS) => {
     const a = 1 - Math.exp(-TAU * fc / sr);
-    const tau = sr * (0.0007 + Math.random() * 0.0022);
-    const atk = Math.max(2, sr * 0.00035);
-    const m = Math.floor(tau * 5);
+    const tau = sr * tauS, atk = Math.max(2, sr * atkS), m = Math.floor(atk + tau * 5);
     let s1 = 0, s2 = 0;
     for (let j = 0; j < m; j++) {
       s1 += a * ((Math.random() * 2 - 1) - s1); s2 += a * (s1 - s2);
-      const env = (j < atk ? j / atk : 1) * Math.exp(-j / tau);
-      d[(p + j) % len] += s2 * amp * env * 3;
+      const env = j < atk ? 0.5 - 0.5 * Math.cos(Math.PI * j / atk) : Math.exp(-(j - atk) / tau);
+      d[(p + j) % len] += s2 * amp * env;
     }
-  }
-  // now and then a drop into standing water: a short, soft rising plink
-  const np = Math.floor(sec * 7);
-  for (let k = 0; k < np; k++) {
-    const p = (Math.random() * len) | 0;
-    const f0 = 900 + Math.random() * 1500, amp = 0.012 + Math.random() * 0.03;
-    const m = Math.floor(sr * 0.05);
-    let ph = 0;
-    for (let j = 0; j < m; j++) {
-      const t = j / sr;
-      ph += TAU * f0 * (1 + 0.6 * Math.min(1, t / 0.03)) / sr;
-      const env = Math.min(1, j / (sr * 0.001)) * Math.exp(-t / 0.009);
-      d[(p + j) % len] += Math.sin(ph) * amp * env;
-    }
-  }
-  // level it so it sits where the old loop sat
+  };
+  // the bed: so many drops they stop being drops
+  const nb = Math.floor(sec * 6000);
+  for (let k = 0; k < nb; k++) drop((Math.random() * len) | 0, 0.6 + Math.random() * 0.4, 800 + Math.random() * 2000, 0.0006, 0.0008 + Math.random() * 0.0012);
+  // the patter: nearer drops, a little louder, softer and duller. never sharp
+  const np = Math.floor(sec * 55);
+  for (let k = 0; k < np; k++) drop((Math.random() * len) | 0, 1.4 + Math.random() * 1.2, 650 + Math.random() * 1100, 0.0012, 0.002 + Math.random() * 0.0025);
+  // take out the DC and the lowest end the drops leave behind
+  let hp = 0, prev = 0; const ah = Math.exp(-TAU * 120 / sr);
+  for (let pass = 0; pass < 2; pass++) for (let i = 0; i < len; i++) { const x = d[i]; hp = ah * (hp + x - prev); prev = x; if (pass) d[i] = hp; }
   let e = 0; for (let i = 0; i < len; i++) e += d[i] * d[i];
   const g = 0.3 / Math.sqrt(e / len);
   for (let i = 0; i < len; i++) d[i] *= g;
@@ -247,8 +221,8 @@ export class Audio {
       return { s, g, f: filters };
     };
     // rain: hiss + body
-    this.loops.rainHi = mk(this.rain, [this.filt('highpass', 160, 0.5), this.filt('lowpass', 6500, 0.5)], 0);
-    this.loops.rainLo = mk(this.pink, [this.filt('lowpass', 900, 0.7)], 0);
+    this.loops.rainHi = mk(this.rain, [this.filt('highpass', 160, 0.5), this.filt('lowpass', 5000, 0.5)], 0);
+    this.loops.rainLo = mk(this.pink, [this.filt('highpass', 240, 0.7), this.filt('lowpass', 1100, 0.7)], 0);
     this.loops.rainIn = mk(this.brown, [this.filt('lowpass', 420, 0.7)], 0);
     // wind
     const wf = this.filt('bandpass', 350, 0.8);
@@ -354,7 +328,7 @@ const LOOPS = {
     if (dc) { dc.offset.value = 0.35; dc.connect(am.gain); dc.start(); nodes.push(dc); }
     n.connect(f); f.connect(f2); f2.connect(am); am.connect(g); n.start(); lfo.start(); nodes.push(n, lfo);
   },
-  rainRoof(g, nodes) { const n = this.src(this.rain, true); const f = this.filt('lowpass', 6000, 0.5); n.connect(f); f.connect(g); n.start(); nodes.push(n); },
+  rainRoof(g, nodes) { const n = this.src(this.rain, true); const f = this.filt('lowpass', 5000, 0.5); n.connect(f); f.connect(g); n.start(); nodes.push(n); },
   gondola(g, nodes) {
     const o = this.osc('sawtooth', 70); const f = this.filt('lowpass', 500, 2); const n = this.src(this.pink, true); const nf = this.filt('bandpass', 1800, 2); const ng = this.gain(0.25);
     o.connect(f); f.connect(g); n.connect(nf); nf.connect(ng); ng.connect(g); o.start(); n.start(); nodes.push(o, n);
