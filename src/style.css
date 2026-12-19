@@ -10,11 +10,12 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; oversc
 #reticle.on .ring { stroke: rgba(235,228,212,.42); }
 #reticle.on .dot { fill: rgba(240,232,215,.75); }
 #reticle.hide { opacity: 0; }
-#stam { position: absolute; left: 50%; top: calc(50% + 36px); width: 150px; height: 5px; border-radius: 3px; transform: translateX(-50%); background: linear-gradient(90deg, rgba(236,226,204,.7), #efe6d2 50%, rgba(236,226,204,.7)); box-shadow: 0 0 7px rgba(236,226,204,.22); opacity: 0; transition: opacity .6s; }
-#stam.show { opacity: .6; transition: opacity .25s; }
-#stam.tired { animation: stamPulse .85s ease-in-out infinite; }
-@keyframes stamPulse { 0%, 100% { opacity: .14; } 50% { opacity: .6; } }
-body.touch #stam { top: calc(50% + 32px); height: 6px; }
+#stam { position: absolute; left: 50%; bottom: calc(6% + env(safe-area-inset-bottom)); width: min(44vw, 580px); height: 7px; transform: translateX(-50%); box-sizing: border-box; border: 1px solid rgba(243,229,171,.45); border-radius: 4px; opacity: 0; transition: opacity .6s; }
+#stam i { position: absolute; top: 1px; bottom: 1px; left: 50%; min-width: 3px; transform: translateX(-50%); border-radius: 2px; background: #f3e5ab; }
+#stam.show { opacity: .85; transition: opacity .25s; }
+#stam.tired i { animation: stamPulse .85s ease-in-out infinite; }
+@keyframes stamPulse { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
+body.touch #stam { height: 8px; }
 #caption { position: absolute; left: 0; right: 0; bottom: 11%; text-align: center; font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-size: 19px; color: rgba(225,218,200,.88); text-shadow: 0 0 6px #000, 0 0 2px #000; opacity: 0; transition: opacity .6s; padding: 0 20%; letter-spacing: .02em; }
 #caption.show { opacity: 1; transition: opacity .25s; }
 #vcursor { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; border: 1.5px solid rgba(240,232,215,.8); display: none; box-shadow: 0 0 4px #000; }

@@ -15,10 +15,11 @@ export class UI {
     this.vcx = 0.5; this.vcy = 0.5;
     this.invShow = false;
     this.black = $('black');
-    this.stam = $('stam'); this.stamW = -1; this.stamFullT = 9; this.stamShow = false; this.stamTired = false;
+    this.stam = $('stam'); this.stamFill = this.stam ? this.stam.firstElementChild : null; this.stamW = -1; this.stamFullT = 9; this.stamShow = false; this.stamTired = false;
   }
-  // stamina: a line under the reticle that closes in on the centre as it drains, pulses while it's
-  // too low to run on, and fades away once it's full again
+  // stamina: a thin white line in a case near the bottom of the screen. it closes in on the centre as
+  // it drains, so the empty case shows what's been spent; pulses while it's too low to run on, and
+  // fades away once it's full again
   updateStamina(dt) {
     const p = G.player, el = this.stam;
     if (!p || !el) return;
@@ -28,9 +29,8 @@ export class UI {
     if (show !== this.stamShow) { this.stamShow = show; el.classList.toggle('show', show); }
     const tired = show && !!p.exhausted;
     if (tired !== this.stamTired) { this.stamTired = tired; el.classList.toggle('tired', tired); }
-    const max = input.touchMode ? 132 : 150, h = input.touchMode ? 6 : 5;
-    const w = Math.round((h + (max - h) * s) * 2) / 2;
-    if (w !== this.stamW) { this.stamW = w; el.style.width = w + 'px'; }
+    const w = Math.round(s * 500) / 500;
+    if (w !== this.stamW && this.stamFill) { this.stamW = w; this.stamFill.style.width = `calc((100% - 2px) * ${w})`; }
   }
   setReticle(on, prog) {
     this.ret.classList.toggle('on', !!on);
