@@ -9,12 +9,22 @@ const stat = (name, d) => {
   let m2 = 0, m4 = 0, pk = 0; for (const x of d) { m2 += x * x; m4 += x ** 4; pk = Math.max(pk, Math.abs(x)); } m2 /= d.length; m4 /= d.length;
   const w = 480, rs = []; for (let i = 0; i + w < d.length; i += w) { let e = 0; for (let k = 0; k < w; k++) e += d[i + k] ** 2; rs.push(Math.sqrt(e / w)); }
   const mu = rs.reduce((a, b) => a + b) / rs.length, sd = Math.sqrt(rs.reduce((a, b) => a + (b - mu) ** 2, 0) / rs.length);
-  console.log(name.padEnd(14), 'kurtosis', (m4 / m2 / m2).toFixed(1), ' crest', (pk / Math.sqrt(m2)).toFixed(1), ' 10ms-level variation', (sd / mu).toFixed(2));
+  // tonality: in each 1024-sample frame (Hann), the strongest bin over the median of 300 Hz to 8 kHz.
+  // Noise sits near 10x; a pitched ping (a chime, a 'plip') pushes single frames far above that.
+  const N = 1024, lo = Math.floor(300 * N / sr), hi = Math.floor(8000 * N / sr), ratios = [];
+  for (let i = 0; i + N <= d.length; i += N) {
+    const mags = [];
+    for (let k = lo; k < hi; k++) { let re = 0, im = 0; for (let n = 0; n < N; n++) { const v = d[i + n] * (0.5 - 0.5 * Math.cos(2 * Math.PI * n / N)), ph = 2 * Math.PI * k * n / N; re += v * Math.cos(ph); im -= v * Math.sin(ph); } mags.push(re * re + im * im); }
+    const sorted = [...mags].sort((a, b) => a - b); ratios.push(Math.max(...mags) / sorted[sorted.length >> 1]);
+  }
+  ratios.sort((a, b) => a - b);
+  const tq = ratios[Math.floor(ratios.length * 0.99)], tmax = ratios[ratios.length - 1];
+  console.log(name.padEnd(14), 'kurtosis', (m4 / m2 / m2).toFixed(1), ' crest', (pk / Math.sqrt(m2)).toFixed(1), ' 10ms-level variation', (sd / mu).toFixed(2), ' tonal peak (99th pct / worst)', tq.toFixed(0), '/', tmax.toFixed(0));
 };
 // usage: node tools/rainstats.mjs [path to an older audio.js to compare]
 const old = process.argv[2];
-if (old) stat('previous', mk(old)(ctx, 6).getChannelData());
+if (old) stat('previous woods', mk(old)(ctx, 8, 'woods').getChannelData());
 const f = mk(new URL('../src/game/audio.js', import.meta.url));
-stat('new woods', f(ctx, 8, 'woods').getChannelData());
+stat('new woods', f(ctx, 12, 'woods').getChannelData());
 stat('new glass', f(ctx, 6, 'glass').getChannelData());
-const wn = new Float32Array(sr * 6).map(() => Math.random() * 2 - 1); stat('white noise', wn);
+const wn = new Float32Array(sr * 3).map(() => Math.random() * 2 - 1); stat('white noise', wn);

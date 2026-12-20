@@ -40,13 +40,15 @@ export function makeRain(ctx, sec = 8, kind = 'woods') {
       const drift = 1 + 0.05 * Math.sin(TAU * 2 * i / len) + 0.03 * Math.sin(TAU * 5 * i / len + 1.3);
       if (pass) d[i] += hp * drift;
     }
-    // 2) a few drops you can pick out: drips off leaves, a soft, low 'plip' each, quiet
-    const drip = (p, amp, f0, tauS) => {
-      const tau = sr * tauS, atk = Math.floor(sr * 0.0025), m = Math.floor(atk + tau * 6), rise = 1 + Math.random() * 0.15;
-      let ph = Math.random() * TAU;
-      for (let j = 0; j < m; j++) { const f = f0 * (1 + (rise - 1) * j / m); ph += TAU * f / sr; d[(p + j) % len] += Math.sin(ph) * amp * env(j, atk, tau); }
+    // 2) a few drops you can pick out: a drip off a leaf landing on wet leaves or soft ground. Each is a
+    //    short puff of band-limited noise with a soft onset, no pitch at all (pitched pings read as
+    //    chimes or popping), and quiet against the wash
+    const drip = (p, amp, fc, tauS) => {
+      const a = 1 - Math.exp(-TAU * fc / sr), tau = sr * tauS, atk = Math.floor(sr * 0.004), m = Math.floor(atk + tau * 6);
+      let s1 = 0, s2 = 0;
+      for (let j = 0; j < m; j++) { const w = Math.random() * 2 - 1; s1 += a * (w - s1); s2 += a * (s1 - s2); d[(p + j) % len] += s2 * amp * env(j, atk, tau); }
     };
-    for (let k = 0, n = Math.floor(sec * 4); k < n; k++) drip((Math.random() * len) | 0, 0.2 + Math.random() * 0.25, 700 + Math.random() * 1100, 0.006 + Math.random() * 0.008);
+    for (let k = 0, n = Math.floor(sec * 3); k < n; k++) drip((Math.random() * len) | 0, 0.25 + Math.random() * 0.3, 900 + Math.random() * 1400, 0.008 + Math.random() * 0.012);
   } else {
     // the window: soft taps, all much the same size, through a dull resonance
     const tap = (p, amp, fc, tauS) => {
@@ -91,7 +93,7 @@ export class Audio {
     this.white = makeNoise(ctx, 2, 'white');
     this.pink = makeNoise(ctx, 3, 'pink');
     this.brown = makeNoise(ctx, 3, 'brown');
-    this.rain = makeRain(ctx, 8, 'woods');
+    this.rain = makeRain(ctx, 12, 'woods');
     this.rainGlass = makeRain(ctx, 6, 'glass');
     this.master = ctx.createGain(); this.master.gain.value = this.vol;
     const comp = ctx.createDynamicsCompressor();
