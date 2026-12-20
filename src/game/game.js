@@ -21,6 +21,8 @@ export const brightGamma = (b) => (b < 0.5 ? 1 + (0.5 - b) * 0.7 : 1 - (b - 0.5)
 export const CALIB_TONE = 0.04, CALIB_HIDE = 0.013;
 export const DEFAULT_SETTINGS = { sensN: 6, vol: 0.8, bright2: 0.5, scale: 1, shadow: true, invert: false, crouchToggle: false };
 
+// the crickets' bus level outside (see cricketBus)
+const CRICKETS = 0.14;
 export class Game {
   constructor() {
     this.titleT = 0;
@@ -183,6 +185,7 @@ export class Game {
     if (this.started) return;
     this.started = true;
     G.audio.init();
+    if (G.world.ext) G.audio.placeCrickets(G.world.ext.cricketSpots);
     this.applySettings();
     if (input.touchMode) {
       // phones: take the whole screen, sideways, where the browser allows it
@@ -256,6 +259,16 @@ export class Game {
     if (G.world.elev && G.world.elev.drawInd) G.world.elev.drawInd(floorName(G.world.elev.level));
     G.audio.play('clack', { vol: 0.5, rev: 1 });
     G.audio.play('tubeOn', { vol: 0.6, delay: 0.3 });
+  }
+  // the crickets' bus level where the player is. The sources are positional (they fade with distance on
+  // their own); this is how much of them gets in: all of it outside, a little through the glass on the
+  // lowest floors, none higher up or underground. (tools/crickets.mjs measures the result.)
+  cricketBus(zone) {
+    if (zone === 'outside') return CRICKETS;
+    let m = /^high(-?\d+)$/.exec(zone); if (m) return CRICKETS * Math.max(0.25, 0.8 - +m[1] * 0.025);
+    m = /^floor(-?\d+)$/.exec(zone); if (m) { const L = +m[1]; return L >= 0 && L <= 3 ? CRICKETS * [0.5, 0.2, 0.08, 0.03][L] : 0; }
+    m = /^stair(-?\d+)$/.exec(zone); if (m) { const L = +m[1]; return L >= 0 && L <= 1 ? CRICKETS * 0.05 : 0; }
+    return 0;
   }
   // ---------------- checkpoints & death ----------------
   updateCheckpoint() {
@@ -335,7 +348,9 @@ export class Game {
       v.rainHi = 0; v.rainLo = 0; v.rainIn = 0;
       v.wind = L >= 20 && k !== 'stair' ? 0.12 : k === 'gondola' ? 0.1 : 0;
       // (the loop's own level is 0.12 rms: 0.065 puts them near -42 dB outside, under the footsteps at about -29)
-      v.crickets = k === 'outside' ? 0.065 : out ? Math.max(0.012, 0.05 - L * 0.0018) : (k === 'floor' && L >= 0 && L <= 3 ? 0.009 - L * 0.0025 : k === 'stair' && L >= 0 && L <= 1 ? 0.003 : 0);
+      v.crickets = this.cricketBus(k === 'outside' ? 'outside' : out ? 'high' + L : k === 'floor' ? 'floor' + L : k === 'stair' ? 'stair' + L : 'none');
+      // heard through the glass and the walls indoors: only the low part of them gets in
+      if (A.cricketTone) A.cricketTone(out ? 20000 : 1600);
     } else v.crickets = 0;
     const lightningDuck = 1;
     for (const key in v) A.setLoop(key, v[key] * lightningDuck, 0.6);
@@ -419,6 +434,7 @@ export class Game {
     if (audio.ok) {
       _up.set(0, 1, 0).applyQuaternion(cam.quaternion);
       audio.setListener(cam.position, player.fwd, _up);
+      audio.buildStep(4); // the night insects, a few ms a frame until they are all made
       this.ambience(dt);
     }
     renderer.render(G.scene, cam, G.t);

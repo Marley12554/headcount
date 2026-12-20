@@ -202,6 +202,30 @@ export class Exterior {
     this.items = [];
     this.lightT = 18 + Math.random() * 10; this.lightning = 0; this.flashSeq = [];
     this.R1 = R1; this.R2 = R2; this.ROAD = ROAD;
+    // where the crickets sing: in the grass and trees just past the fence all the way round, along both sides
+    // of the road out, and a far ring deep in the woods. Never on the building or the paved lot.
+    {
+      const near = [], far = [], [x0, z0, x1, z1] = R1;
+      let k = 0;
+      const ring = (out, step, list, jit) => {
+        const per = [[x0 - out, z0 - out, x1 + out, z0 - out], [x1 + out, z0 - out, x1 + out, z1 + out], [x1 + out, z1 + out, x0 - out, z1 + out], [x0 - out, z1 + out, x0 - out, z0 - out]];
+        for (const [ax, az, bx, bz] of per) {
+          const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / step));
+          for (let i = 0; i < n; i++) {
+            const t = (i + 0.5) / n, h = Math.sin(++k * 12.9898) * 43758.5453, fr = h - Math.floor(h);
+            const x = ax + (bx - ax) * t + (fr - 0.5) * jit, z = az + (bz - az) * t + (fr - 0.5) * jit;
+            // keep the road out clear: the gate opening and the road's own strip
+            if (z < z0 && x > R2[0] - 2 && x < R2[2] + 2 && out < 20) continue;
+            list.push({ x, y: 0.3, z });
+          }
+        }
+      };
+      ring(6, 19, near, 4);
+      // both sides of the road, out past the gate
+      for (let i = 1; i < 4; i++) { const [ax, az] = ROAD[i - 1], [bx, bz] = ROAD[i]; const mx = (ax + bx) / 2, mz = (az + bz) / 2, l = Math.hypot(bx - ax, bz - az), nx = (bz - az) / l, nz = -(bx - ax) / l; near.push({ x: mx + nx * 9, y: 0.3, z: mz + nz * 9 }, { x: mx - nx * 9, y: 0.3, z: mz - nz * 9 }); }
+      ring(42, 45, far, 10);
+      this.cricketSpots = { near, far };
+    }
     // where the player can be: the fence's outline (the audits read this too)
     this.bounds = { x0: R1[0], x1: R1[2], z0: R2[1], z1: R1[3] };
     const ext = this;

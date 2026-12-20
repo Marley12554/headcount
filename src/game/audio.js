@@ -2,6 +2,7 @@
 import { clamp, rr } from '../util.js';
 import { renderStep } from './steps.js';
 import { renderBreath } from './breath.js';
+import { cricketPatch } from './crickets.js';
 
 function makeNoise(ctx, sec = 2, type = 'white') {
   const len = Math.floor(ctx.sampleRate * sec);
@@ -66,45 +67,6 @@ export function makeRain(ctx, sec = 8, kind = 'woods') {
   for (let i = 0; i < len; i++) d[i] *= g;
   return b;
 }
-// crickets in the woods at night: a handful of field crickets at different distances, each chirping on its
-// own slow beat (three or four short pulses round 4.5 kHz, then a pause), a little uneven, as real ones are.
-// Far ones are quieter and duller. Written around the loop point so it repeats without a seam.
-export function makeCrickets(ctx, sec = 14) {
-  const sr = ctx.sampleRate, len = Math.floor(sr * sec);
-  const b = ctx.createBuffer(1, len, sr);
-  const d = b.getChannelData(0);
-  const TAU = Math.PI * 2;
-  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const crickets = [
-    { f: 4550, amp: 1.0, per: 0.78, n: 3, lp: 1 }, { f: 4300, amp: 0.55, per: 1.05, n: 4, lp: 0.6 },
-    { f: 4720, amp: 0.4, per: 0.66, n: 3, lp: 0.5 }, { f: 4150, amp: 0.22, per: 1.3, n: 3, lp: 0.35 },
-    { f: 4880, amp: 0.16, per: 0.9, n: 4, lp: 0.3 },
-  ];
-  for (const c of crickets) {
-    let t = rnd() * c.per;
-    // a dull one-pole lowpass per cricket: the farther, the duller
-    const a = c.lp;
-    while (t < sec) {
-      const pulses = c.n + (rnd() < 0.2 ? 1 : 0);
-      for (let k = 0; k < pulses; k++) {
-        const p0 = Math.floor((t + k * 0.034) * sr), m = Math.floor(0.016 * sr), atk = Math.floor(0.002 * sr);
-        let ph = rnd() * TAU, s1 = 0;
-        for (let j = 0; j < m; j++) {
-          const e = j < atk ? j / atk : Math.pow(1 - (j - atk) / (m - atk), 1.6);
-          ph += TAU * c.f * (1 - 0.01 * j / m) / sr;
-          const x = Math.sin(ph) * e * c.amp * (0.85 + rnd() * 0.15);
-          s1 += a * (x - s1);
-          d[(p0 + j) % len] += s1;
-        }
-      }
-      t += c.per * (0.9 + rnd() * 0.25);
-    }
-  }
-  let e = 0; for (let i = 0; i < len; i++) e += d[i] * d[i];
-  const g = 0.12 / Math.sqrt(e / len);
-  for (let i = 0; i < len; i++) d[i] *= g;
-  return b;
-}
 function makeIR(ctx, sec, decay, lp = 1) {
   const len = Math.floor(ctx.sampleRate * sec);
   const b = ctx.createBuffer(2, len, ctx.sampleRate);
@@ -135,7 +97,10 @@ export class Audio {
     this.brown = makeNoise(ctx, 3, 'brown');
     this.rain = makeRain(ctx, 12, 'woods');
     this.rainGlass = makeRain(ctx, 6, 'glass');
-    this.crickets = makeCrickets(ctx, 14);
+    // night insects: six nearby patches and two far choruses, each its own loop (see crickets.js). They take
+    // over a second to make, so they're built a few milliseconds per frame (buildStep) and each set of
+    // sources starts when its patch is ready
+    this.cricketJobs = [[1, 0], [2, 0], [11, 1], [3, 0], [4, 0], [12, 1], [5, 0], [6, 0]].map(([seed, far]) => ({ seed, far, it: cricketPatch(ctx.sampleRate, { sec: far ? 13 : 12, seed, far: !!far }), buf: null }));
     this.master = ctx.createGain(); this.master.gain.value = this.vol;
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = 0.005; comp.release.value = 0.2;
@@ -297,8 +262,13 @@ export class Audio {
     // wind
     const wf = this.filt('bandpass', 350, 0.8);
     this.loops.wind = mk(this.pink, [wf], 0); this.loops.wind.bp = wf;
-    // crickets out in the trees (a clear night)
-    this.loops.crickets = mk(this.crickets, [this.filt('highpass', 2500, 0.7)], 0);
+    // crickets out in the trees (a clear night): every source is positional and feeds this bus. The bus's
+    // level and its lowpass (heard through glass indoors) follow where the player is; see placeCrickets
+    {
+      const lp = this.filt('lowpass', 20000, 0.6), g = this.gain(0);
+      lp.connect(g); g.connect(this.amb);
+      this.loops.crickets = { g, lp, f: [lp] };
+    }
     // building air / room tone
     this.loops.room = mk(this.brown, [this.filt('lowpass', 180, 0.7)], 0.0);
     // electrical hum
@@ -322,6 +292,46 @@ export class Audio {
     // water drip / basement water ambience
     this.loops.water = mk(this.pink, [this.filt('bandpass', 1500, 0.8)], 0);
   }
+  // a few milliseconds of building the cricket patches; call once a frame. all: finish now (tools)
+  buildStep(ms = 4, all = false) {
+    if (!this.ok || !this.cricketJobs) return;
+    const t0 = performance.now();
+    for (const j of this.cricketJobs) {
+      if (j.buf) continue;
+      let r;
+      do r = j.it.next(); while (!r.done && (all || performance.now() - t0 < ms));
+      if (!r.done) return;
+      const b = this.ctx.createBuffer(1, r.value.length, this.ctx.sampleRate); b.copyToChannel(r.value, 0);
+      j.buf = b;
+      this.startCrickets();
+      if (!all && performance.now() - t0 >= ms) return;
+    }
+  }
+  // one looping source per spot, each a patch of insects, placed in the world so they come from the trees
+  placeCrickets(spots) {
+    if (!this.ok || !spots) return;
+    this.cricketSpots = spots;
+    this.startCrickets();
+  }
+  startCrickets() {
+    const spots = this.cricketSpots; if (!spots || !this.cricketJobs) return;
+    const near = this.cricketJobs.filter((j) => !j.far), far = this.cricketJobs.filter((j) => j.far);
+    this.cricketOn = this.cricketOn || new Set();
+    const ctx = this.ctx, bus = this.loops.crickets.lp;
+    const add = (pt, buf, far, i) => {
+      const s = this.src(buf, true, 0.985 + ((i * 37) % 11) * 0.003); // a slightly different speed each: no two loops line up
+      const p = ctx.createPanner();
+      p.panningModel = far ? 'equalpower' : 'HRTF'; p.distanceModel = 'inverse';
+      p.refDistance = far ? 14 : 4; p.rolloffFactor = 1; p.maxDistance = 400;
+      if (p.positionX) { p.positionX.value = pt.x; p.positionY.value = pt.y; p.positionZ.value = pt.z; } else p.setPosition(pt.x, pt.y, pt.z);
+      const g = this.gain(far ? 0.9 : 1);
+      s.connect(g); g.connect(p); p.connect(bus);
+      s.start(0, (i * 1.37) % buf.duration);
+    };
+    spots.near.forEach((pt, i) => { const j = near[i % near.length]; if (j.buf && !this.cricketOn.has('n' + i)) { this.cricketOn.add('n' + i); add(pt, j.buf, false, i); } });
+    spots.far.forEach((pt, i) => { const j = far[i % far.length]; if (j.buf && !this.cricketOn.has('f' + i)) { this.cricketOn.add('f' + i); add(pt, j.buf, true, i + 50); } });
+  }
+  cricketTone(f) { if (this.ok && this.loops.crickets) this.loops.crickets.lp.frequency.setTargetAtTime(f, this.ctx.currentTime, 0.5); }
   setLoop(name, vol, tc = 0.4) {
     if (!this.ok || !this.loops[name]) return;
     this.loops[name].g.gain.setTargetAtTime(vol, this.ctx.currentTime, tc);
