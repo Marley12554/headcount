@@ -13,6 +13,17 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; oversc
 #stam { position: absolute; left: 50%; bottom: calc(6% + env(safe-area-inset-bottom)); width: min(44vw, 580px); height: 7px; transform: translateX(-50%); box-sizing: border-box; border: 1px solid rgba(243,229,171,.45); border-radius: 4px; opacity: 0; transition: opacity .6s; }
 #stam i { position: absolute; top: 1px; bottom: 1px; left: 50%; min-width: 3px; transform: translateX(-50%); border-radius: 2px; background: #f3e5ab; }
 #stam.show { opacity: .85; transition: opacity .25s; }
+/* the hotbar: what you're carrying, one small slot each, the one in hand lit */
+#hotbar { position: absolute; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 6px; opacity: .55; transition: opacity .4s; }
+#hotbar.lively { opacity: .9; transition: opacity .1s; }
+#hotbar .hs { width: 30px; height: 30px; border: 1px solid rgba(243,229,171,.28); border-radius: 4px; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.25); }
+#hotbar .hs svg { width: 22px; height: 22px; fill: none; stroke: rgba(243,229,171,.65); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+#hotbar .hs.sel { border-color: rgba(243,229,171,.9); background: rgba(243,229,171,.12); }
+#hotbar .hs.sel svg { stroke: #f3e5ab; }
+body.invOpen #hotbar { opacity: 0; }
+/* on a phone the bottom edge belongs to the thumbs: the hotbar sits at the top, and takes taps */
+body.touch #hotbar { bottom: auto; top: calc(10px + env(safe-area-inset-top)); pointer-events: auto; }
+body.touch #hotbar .hs { width: 34px; height: 34px; }
 /* crouching: a small figure in the bottom-left corner while you're down (so it's clear why you can't run) */
 #crouchInd { position: absolute; left: calc(22px + env(safe-area-inset-left)); bottom: calc(22px + env(safe-area-inset-bottom)); width: 26px; height: 26px; opacity: 0; transition: opacity .2s; }
 #crouchInd svg { width: 100%; height: 100%; fill: none; stroke: #f3e5ab; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }

@@ -21,7 +21,7 @@ export const input = {
     window.addEventListener('keyup', (e) => { this.keys[e.code] = false; });
     // no page zoom while the game is open: a pinch on the trackpad, Ctrl/Cmd + scroll, Ctrl/Cmd with + - 0,
     // and Safari's own pinch gestures all stop here (a zoomed page looks like something happening in game)
-    window.addEventListener('wheel', (e) => { if (e.ctrlKey || e.metaKey) e.preventDefault(); }, { passive: false });
+    window.addEventListener('wheel', (e) => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); return; } this.wheel += e.deltaY; }, { passive: false });
     for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
     window.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && ['Equal', 'Minus', 'Digit0', 'NumpadAdd', 'NumpadSubtract', 'Numpad0'].includes(e.code)) e.preventDefault(); }, { capture: true });
     window.addEventListener('blur', () => { this.keys = {}; });
@@ -154,5 +154,6 @@ export const input = {
     };
     window.addEventListener('blur', () => this.releaseTouches());
   },
-  endFrame() { this.pressed = {}; this.mdx = 0; this.mdy = 0; this.clicked = false; this.rclicked = false; },
+  wheel: 0,
+  endFrame() { this.pressed = {}; this.mdx = 0; this.mdy = 0; this.clicked = false; this.rclicked = false; this.wheel = 0; },
 };

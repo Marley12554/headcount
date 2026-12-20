@@ -62,8 +62,37 @@ export class UI {
     this.cap.classList.add('show');
     this.capT = dur;
   }
+  // the hotbar: one slot per thing carried (the flashlight first), the one in hand lit. 1-9 or the scroll
+  // wheel pick one; on a phone, a tap
+  updateHotbar(dt) {
+    const hb = this.hotbar || (this.hotbar = $('hotbar'));
+    if (!hb) return;
+    const items = this.invItems(), key = items.map((i) => i.id).join(',');
+    if (key !== this.hotKey) {
+      this.hotKey = key;
+      hb.innerHTML = items.map((it, i) => `<div class="hs" data-i="${i}">${itemIcon(it)}</div>`).join('');
+      if (!this.hotWired) { this.hotWired = true; hb.addEventListener('click', (e) => { const s = e.target.closest('.hs'); if (s) this.selectHot(+s.dataset.i); }); }
+      this.hotSel = Math.min(this.hotSel ?? 0, items.length - 1);
+      if (this.lastCount !== undefined && items.length > this.lastCount) this.hotSel = items.length - 1; // what you just took
+      this.lastCount = items.length;
+      this.selectHot(this.hotSel);
+    }
+    if (G.state === 'play' && !this.invOpen && !this.reading) {
+      for (let k = 1; k <= 9; k++) if (input.hit('Digit' + k) && k <= items.length) this.selectHot(k - 1);
+      if (input.wheel) { this.wheelAcc = (this.wheelAcc || 0) + input.wheel; if (Math.abs(this.wheelAcc) >= 50) { this.selectHot((this.hotSel + Math.sign(this.wheelAcc) + items.length) % items.length); this.wheelAcc = 0; } }
+    }
+    if (this.hotLively > 0) { this.hotLively -= dt; if (this.hotLively <= 0) hb.classList.remove('lively'); }
+  }
+  selectHot(i) {
+    const hb = this.hotbar; if (!hb) return;
+    this.hotSel = i;
+    [...hb.children].forEach((c, k) => c.classList.toggle('sel', k === i));
+    hb.classList.add('lively'); this.hotLively = 1.6;
+    const it = this.invItems()[i]; G.held = it ? it.id : null;
+  }
   update(dt) {
     this.updateStamina(dt);
+    this.updateHotbar(dt);
     const ci = this.crouchInd || (this.crouchInd = $('crouchInd'));
     if (ci) { const on = !!(G.player && G.player.crouching && G.state === 'play'); if (on !== this.crouchShown) { this.crouchShown = on; ci.classList.toggle('show', on); } }
     if (this.capT > 0) { this.capT -= dt; if (this.capT <= 0) this.cap.classList.remove('show'); }

@@ -88,7 +88,7 @@ for (const S of shapes) {
   // measure once it has stopped moving (a slow software renderer can still be mid-slide after the wait)
   const rect = () => page.evaluate(() => { const r = document.getElementById('paper').getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; });
   let pr = await rect();
-  for (let k = 0; k < 20; k++) { await page.waitForTimeout(300); const q = await rect(); if (Math.abs(q.top - pr.top) + Math.abs(q.left - pr.left) < 0.5) break; pr = q; }
+  for (let k = 0, still = 0; k < 40 && still < 3; k++) { await page.waitForTimeout(500); const q = await rect(); still = Math.abs(q.top - pr.top) + Math.abs(q.left - pr.left) < 0.5 ? still + 1 : 0; pr = q; }
   safe(pr, 'item close-up');
   await page.screenshot({ path: `shots/ios_${S.name}_item.png` });
   // tap outside closes the inventory
