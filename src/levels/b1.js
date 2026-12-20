@@ -5,7 +5,7 @@ import { R0, R90, R180, R270 } from '../world/props.js';
 import { M, defineMat } from '../render/materials.js';
 import { G } from '../game/state.js';
 import { note, sign, pipeLabel, tween, wait } from '../game/things.js';
-import { coreDressing, serviceRooms, emergency, powerTroffers, exitFixture, screen, climb, pipeRun } from './common.js';
+import { coreDressing, serviceRooms, emergency, powerTroffers, exitFixture, screen, climb, pipeRun, pipeCap, pipeCollar, pipeFlange, pipeValve, pipeHangers, pipeHelpCyl, sprinklerHead } from './common.js';
 import { mulberry32 } from '../util.js';
 import { cnv, normalFromHeight } from '../render/textures.js';
 import { pushBox } from '../world/stair.js';
@@ -70,9 +70,33 @@ export const b1 = {
       sign(B, String.fromCharCode(65 + Math.floor(x / 6)) + (z / 6), x, 1.9, z - 0.305, Math.PI, 0.3, 0.3, { bg: '#c9a227', fg: '#111', font: 'bold 44px Arial' });
     }
     for (const x of [6, 12, 36]) B.box('wall_conc', x, H - 0.42, 18, 0.5, 0.42, 35.2);
-    pipeRun(B, 'pipe_red', [[1, H - 0.15, 8.5], [46.4, H - 0.15, 8.5]], 0.06);
-    pipeRun(B, 'pipe_red', [[1, H - 0.15, 27.5], [42.6, H - 0.15, 27.5]], 0.06);
-    for (let x = 3; x < 46; x += 3) { B.box('pipe_red', x, H - 0.3, 8.5, 0.03, 0.15, 0.03); B.box('pipe_red', x, H - 0.3, 27.5, 0.03, 0.15, 0.03); }
+    // ---------------- sprinklers ----------------
+    // the riser comes up through the slab beside the stairwell, with its valve and gauge; a cross main
+    // takes it to the two branch lines, which run the length of the garage on hangers, through sleeves
+    // in the beams, with upright heads, and end in caps
+    const SY = H - 0.15, RX = 18.25, RZ = 14.6, CX = 16.5;
+    pipeRun(B, 'pipe_red', [[RX, 0, RZ], [RX, SY, RZ], [CX, SY, RZ]], 0.08);
+    pipeCollar(B, 'pipe_red', [RX, 0, RZ], [RX, SY, RZ], 0.08);
+    pipeValve(B, 'pipe_red', [RX, 1.35, RZ], [RX, SY, RZ], 0.08, [-1, 0, 0], 'pipe_red');
+    pipeFlange(B, 'pipe_red', [RX, 0.55, RZ], [RX, SY, RZ], 0.08);
+    pipeHelpCyl(B, 'steel', [RX - 0.08, 1.75, RZ], [RX - 0.16, 1.75, RZ], 0.012, 6); // gauge on its nipple
+    pipeHelpCyl(B, 'steel', [RX - 0.16, 1.75, RZ - 0.05], [RX - 0.16, 1.75, RZ + 0.05], 0.045, 14);
+    for (const y of [0.9, 2.0]) B.box('steel_dark', RX + 0.11, y, RZ, 0.06, 0.04, 0.2); // wall clamps
+    g.rasterBox(RX - 0.2, RZ - 0.12, 18.4, RZ + 0.12, H);
+    pipeLabel(B, 'SPRINKLER RISER', RX, 2.3, RZ, -Math.PI / 2, { r: 0.08, axis: 'y', w: 0.5, color: '#8a1f17', fg: '#eee' });
+    pipeRun(B, 'pipe_red', [[CX, SY, 8.5], [CX, SY, 27.5]], 0.07);
+    pipeHangers(B, [CX, SY, 8.5], [CX, SY, 27.5], 0.07, H, { step: 3, from: 1.5 });
+    for (const z of [8.5, 27.5]) {
+      const x1 = z === 8.5 ? 46.4 : 42.6;
+      B.pipe('pipe_red', [0.9, SY, z], [x1, SY, z], 0.06, 8);
+      pipeCap(B, 'pipe_red', [0.9, SY, z], [x1, SY, z], 0.06);
+      pipeCap(B, 'pipe_red', [x1, SY, z], [0.9, SY, z], 0.06);
+      pipeHangers(B, [0.9, SY, z], [x1, SY, z], 0.06, H, { step: 3, from: 0.6 });
+      for (let x = 2.4; x < x1; x += 3) sprinklerHead(B, [x, SY, z], 0.06);
+      B.sphere('pipe_red', CX, SY, z, 0.085); // the tee where the cross main meets it
+      // sleeves where it goes through the beams
+      for (const bx of [6, 12, 36]) for (const sx of [-1, 1]) pipeCollar(B, 'pipe_red', [bx + sx * 0.25, SY, z], [bx + sx * 2, SY, z], 0.06);
+    }
     // ---------------- stall lines and drive arrows ----------------
     const stallRow = (x0, x1, z0, z1) => { for (let x = x0; x <= x1 + 0.01; x += 2.7) B.flat('paint_stall', x - 0.05, z0, x + 0.05, z1, 0.004); };
     stallRow(1.2, 16.0, 0.6, 5.4); stallRow(25.5, 39.0, 0.6, 5.4);

@@ -90,6 +90,13 @@ export class Stairwell {
           // wall handrail
           const wxr = flight === 'E' ? S.x1 - 0.06 : S.x0 + 0.06;
           B.pipe('steel', [wxr, base + 0.95, zA], [wxr, base + 2.95, zB], 0.02, 6);
+          // the wall rail turns back into the wall at both ends, on a round wall flange
+          const wx = flight === 'E' ? S.x1 : S.x0;
+          for (const [yy, zz] of [[base + 0.95, zA], [base + 2.95, zB]]) {
+            B.pipe('steel', [wxr, yy, zz], [wx, yy, zz], 0.02, 6);
+            B.sphere('steel', wxr, yy, zz, 0.022);
+            B.cyl('steel', wx + (flight === 'E' ? -0.004 : 0.004), yy, zz, 0.035, 0.035, 0.008, 12, 0, 0, Math.PI / 2);
+          }
         }
         // short rails across the well at landing edges
         B.pipe('steel_dark', [S.wx0 - 0.03, y + 1.0, S.land - 0.02], [S.wx1 + 0.03, y + 1.0, S.land - 0.02], 0.025, 6);
@@ -97,6 +104,11 @@ export class Stairwell {
         for (let k = 0; k < 4; k++) {
           B.box('steel_dark', S.wx0 + 0.1 + k * 0.2, y, S.land - 0.02, 0.018, 1.0, 0.018);
           B.box('steel_dark', S.wx0 + 0.1 + k * 0.2, y + 2, S.mid + 0.02, 0.018, 1.0, 0.018);
+        }
+        // newel posts at the well's corners, where the rails meet
+        for (const xx of [S.wx0 - 0.03, S.wx1 + 0.03]) {
+          B.box('steel_dark', xx, y, S.land - 0.02, 0.045, 1.04, 0.045);
+          B.box('steel_dark', xx, y + 2, S.mid + 0.02, 0.045, 1.04, 0.045);
         }
       }
       // big number on east wall facing the door

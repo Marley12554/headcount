@@ -7,7 +7,7 @@ import { M, defineMat } from '../render/materials.js';
 import { canvasTex, label } from '../render/textures.js';
 import { G } from '../game/state.js';
 import { note, sign, tween, wait } from '../game/things.js';
-import { coreDressing, emergency, screen } from './common.js';
+import { coreDressing, emergency, screen, pipeRun } from './common.js';
 import { mulberry32, clamp, damp, easeInOut } from '../util.js';
 import { BUILT } from './stairdoors.js';
 
@@ -210,8 +210,10 @@ function buildHall(floor, B, g, r) {
       }
       // ladder tray over the row
       tray(B, row.x, z0 - 0.4, row.x, z1 + 0.4);
-      for (let k = 0; k < 3; k++) B.pipe('cord', [row.x - 0.12 + k * 0.1, TRAY_Y + 0.03, z0 - 0.4], [row.x - 0.12 + k * 0.1, TRAY_Y + 0.03, z1 + 0.4], 0.014, 4);
-      for (let i = 0; i < seg.n; i += 2) B.pipe('cord', [row.x + 0.1, RH, z0 + i * RW + 0.3], [row.x + 0.15, TRAY_Y, z0 + i * RW + 0.5], 0.008, 3);
+      // the bundle along the tray drops into the end racks at both ends (no cable stops past the tray)
+      for (let k = 0; k < 3; k++) { const cx = row.x - 0.12 + k * 0.1; pipeRun(B, 'cord', [[cx, RH, z0 + 0.15], [cx, TRAY_Y + 0.03, z0 + 0.15], [cx, TRAY_Y + 0.03, z1 - 0.15], [cx, RH, z1 - 0.15]], 0.014); }
+      // and every other rack sends one up into it
+      for (let i = 0; i < seg.n; i += 2) B.pipe('cord', [row.x + 0.1, RH, z0 + i * RW + 0.3], [row.x + 0.07, TRAY_Y + 0.03, Math.min(z0 + i * RW + 0.5, z1 - 0.25)], 0.008, 3);
     }
   }
   // hot aisle containment: frosted roof and vinyl strip curtains at each end

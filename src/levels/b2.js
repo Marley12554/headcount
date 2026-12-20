@@ -7,7 +7,7 @@ import { M, defineMat } from '../render/materials.js';
 import { canvasTex, label } from '../render/textures.js';
 import { G } from '../game/state.js';
 import { note, pickup, sign, pipeLabel, tween, wait } from '../game/things.js';
-import { coreDressing, serviceRooms, emergency, powerTroffers, exitFixture, screen, climb, pipeRun } from './common.js';
+import { coreDressing, serviceRooms, emergency, powerTroffers, exitFixture, screen, climb, pipeRun, pipeCap, pipeCollar, pipeFlange, pipeValve, pipeHangers, pipeTrapeze, pipeHelpCyl, sprinklerHead } from './common.js';
 import { mulberry32, clamp, damp } from '../util.js';
 
 defineMat('pipe_red', () => new THREE.MeshStandardMaterial({ color: 0x8a1f17, roughness: 0.55, metalness: 0.3 }));
@@ -74,13 +74,38 @@ export const b2 = {
     sign(B, 'B2 · MECHANICAL', 18.398, 2.3, 17.0, -Math.PI / 2, 0.8, 0.12, { bg: '#2a2c2e' });
 
     // ---------------- corridors: pipes overhead ----------------
-    pipeRun(B, 'pipe_green', [[13, H - 0.25, 10.0], [28.6, H - 0.25, 10.0]], 0.07);
-    pipeRun(B, 'steel_dark', [[13, H - 0.45, 11.6], [17.4, H - 0.45, 11.6], [17.4, H - 0.45, 26.6], [39.5, H - 0.45, 26.6]], 0.05);
-    pipeRun(B, 'pipe_red', [[12.6, H - 0.2, 26.0], [46.4, H - 0.2, 26.0]], 0.08);
-    pipeLabel(B, 'SPRINKLER', 24, H - 0.2, 26.0, Math.PI, { r: 0.08, color: '#8a1f17', fg: '#eee' });
+    // chilled water: drops out of the slab, runs the corridor, and goes back up (around the switchgear room)
+    pipeRun(B, 'pipe_green', [[13, H, 10.0], [13, H - 0.25, 10.0], [28.6, H - 0.25, 10.0], [28.6, H, 10.0]], 0.07);
+    for (const x of [13, 28.6]) pipeCollar(B, 'pipe_green', [x, H, 10.0], [x, H - 0.25, 10.0], 0.07);
+    pipeHangers(B, [13, H - 0.25, 10.0], [28.6, H - 0.25, 10.0], 0.07, H, { step: 3, from: 1.5 });
+    // heating water, supply over return: from the boiler room headers, through its wall, along the
+    // corridors, and up a riser into the slab to the floors above
+    const HWS = H - 0.45, HWR = H - 0.75;
+    for (const [mat, y] of [['steel_dark', HWS], ['rust', HWR]]) {
+      const pts = [[8.6, y, 24.6], [8.6, y, 13.2], [17.4, y, 13.2], [17.4, y, 26.6], [39.5, y, 26.6], [39.5, H, 26.6]];
+      pipeRun(B, mat, pts, 0.07);
+      pipeCap(B, mat, pts[0], pts[1], 0.07);
+      pipeCollar(B, mat, [39.5, H, 26.6], [39.5, y, 26.6], 0.07);
+      for (const x of [11.4, 11.6]) pipeCollar(B, mat, [x, y, 13.2], [x === 11.4 ? 8.6 : 17.4, y, 13.2], 0.07);
+    }
+    pipeTrapeze(B, [11.6, 0, 13.2], [17.4, 0, 13.2], 0.07, [HWS, HWR], H, { step: 2.5, from: 1.2 });
+    pipeTrapeze(B, [17.4, 0, 13.2], [17.4, 0, 26.6], 0.07, [HWS, HWR], H, { step: 3, from: 1.5 });
+    pipeTrapeze(B, [17.4, 0, 26.6], [39.5, 0, 26.6], 0.07, [HWS, HWR], H, { step: 3, from: 1.5 });
+    pipeTrapeze(B, [8.6, 0, 24.6], [8.6, 0, 13.2], 0.07, [HWS, HWR], H, { step: 3, from: 2.5 });
+    pipeLabel(B, 'HW SUPPLY', 26, HWS, 26.6, Math.PI, { r: 0.07, color: '#3a3d40', fg: '#eee' });
+    pipeLabel(B, 'HW RETURN', 26, HWR, 26.6, Math.PI, { r: 0.07, color: '#5a3a20', fg: '#eee' });
+    // sprinkler: the fire pump in the riser room feeds the main; it runs the south corridor with its heads,
+    // and up past the core to the riser by the stairwell, which carries on up through the slab to B1
+    const SY = H - 0.2;
+    pipeRun(B, 'pipe_red', [[46.6, SY, 26.0], [18.25, SY, 26.0], [18.25, SY, 14.6], [18.25, H, 14.6]], 0.08);
+    pipeCap(B, 'pipe_red', [46.6, SY, 26.0], [18.25, SY, 26.0], 0.08);
+    pipeCollar(B, 'pipe_red', [18.25, H, 14.6], [18.25, SY, 14.6], 0.08);
+    pipeHangers(B, [46.6, SY, 26.0], [18.25, SY, 26.0], 0.08, H, { step: 3, from: 1.2 });
+    pipeHangers(B, [18.25, SY, 26.0], [18.25, SY, 14.6], 0.08, H, { step: 3, from: 1.5 });
+    for (let x = 20.0; x < 46; x += 3) sprinklerHead(B, [x, SY, 26.0], 0.08);
+    for (let z = 16.0; z < 25; z += 3) sprinklerHead(B, [18.25, SY, z], 0.08);
+    pipeLabel(B, 'SPRINKLER', 24, SY, 26.0, Math.PI, { r: 0.08, color: '#8a1f17', fg: '#eee' });
     pipeLabel(B, 'CHW RETURN', 15, H - 0.25, 10.0, Math.PI, { r: 0.07, color: '#2f4a33', fg: '#eee' });
-    for (let x = 14; x < 29; x += 3) B.box('steel_dark', x, H - 0.35, 10.0, 0.05, 0.35, 0.05);
-    for (let z = 14; z < 27; z += 3) B.box('steel_dark', 17.4, H - 0.45, z, 0.05, 0.45, 0.05);
     P.papers(B, 15, 18, { n: 3, seed: 51, spread: 2 });
     B.box('cardboard', 13.6, 0, 22, 0.6, 0.45, 0.5, 0.2); B.box('cardboard', 13.5, 0.45, 22.05, 0.5, 0.35, 0.45, -0.1);
     g.rasterBox(13.2, 21.65, 14.0, 22.35, 0.8, { occ: false });
@@ -143,7 +168,9 @@ export const b2 = {
     B.box('gen_body', 34.6, 0.25, 5, 0.6, 2.1, 3.2); // radiator
     for (let k = 0; k < 14; k++) B.box('steel_dark', 34.28, 0.45 + k * 0.13, 5, 0.02, 0.04, 2.8);
     B.box('steel_dark', 39.5, 2.15, 5, 2.4, 0.4, 1.2);
-    pipeRun(B, 'rust', [[40.2, 2.55, 5], [40.2, H - 0.3, 5], [46.4, H - 0.3, 5]], 0.14);
+    pipeRun(B, 'rust', [[40.2, 2.55, 5], [40.2, H - 0.3, 5], [47.4, H - 0.3, 5]], 0.14);
+    pipeCollar(B, 'rust', [47.4, H - 0.3, 5], [40.2, H - 0.3, 5], 0.14); // the exhaust goes out through the wall
+    pipeHangers(B, [40.2, H - 0.3, 5], [47.4, H - 0.3, 5], 0.14, H, { step: 2.4, from: 1.2 });
     sign(B, 'DANGER · AUTOMATIC START', 38, 1.6, 3.48, Math.PI, 1.4, 0.16, { bg: '#c9a227', fg: '#111' });
     g.rasterBox(34.2, 3.1, 41.6, 6.9, 2.3);
     // day tank and gauge
@@ -242,8 +269,12 @@ export const b2 = {
       for (let k = 0; k < 6; k++) B.box('steel_dark', x - w / 2 + 0.25 + k * (w - 0.5) / 5, 1.9, z, 0.08, 0.2, d * 0.8);
       g.rasterBox(x - w / 2, z - d / 2, x + w / 2, z + d / 2, 1.9);
     }
-    pipeRun(B, 'pipe_green', [[31.9, 1.4, 17.0], [30.4, 1.4, 17.0], [30.4, H - 0.6, 17.0], [30.4, H - 0.6, 12.8]], 0.09);
-    pipeRun(B, 'pipe_green', [[38.3, 1.2, 21.0], [39.4, 1.2, 21.0], [39.4, H - 0.6, 21.0], [39.4, H - 0.6, 13.0]], 0.09);
+    // chilled water supply and return risers, up into the slab
+    pipeRun(B, 'pipe_green', [[31.9, 1.4, 17.0], [30.4, 1.4, 17.0], [30.4, H - 0.6, 17.0], [30.4, H - 0.6, 13.0], [30.4, H, 13.0]], 0.09);
+    pipeRun(B, 'pipe_green', [[38.3, 1.2, 21.0], [39.4, 1.2, 21.0], [39.4, H - 0.6, 21.0], [39.4, H - 0.6, 13.0], [39.4, H, 13.0]], 0.09);
+    for (const x of [30.4, 39.4]) { pipeCollar(B, 'pipe_green', [x, H, 13.0], [x, H - 0.6, 13.0], 0.09); pipeHangers(B, [x, H - 0.6, 21.0 - (x === 30.4 ? 4 : 0)], [x, H - 0.6, 13.0], 0.09, H, { step: 2.5, from: 1.2 }); }
+    pipeValve(B, 'pipe_green', [30.4, 2.0, 17.0], [30.4, H - 0.6, 17.0], 0.09, [1, 0, 0]);
+    pipeValve(B, 'pipe_green', [39.4, 2.0, 21.0], [39.4, H - 0.6, 21.0], 0.09, [-1, 0, 0]);
     // the fuel line: through the generator room wall, down the plant, into Fuel Storage
     pipeRun(B, 'pipe_yellow', [[32.2, 2.95, 12.7], [32.2, 2.95, 14.5], [39.9, 2.95, 14.5], [40.3, 2.95, 14.5]], 0.045);
     pipeLabel(B, '◀ FUEL SUPPLY', 36, 2.95, 14.5, 0, { w: 0.7, r: 0.045 });
@@ -258,7 +289,8 @@ export const b2 = {
     g.rasterBox(41.1, 15.9, 45.7, 17.6, 1.8);
     sign(B, 'DIESEL · 2000 GAL', 43.4, 1.0, 15.93, Math.PI, 0.9, 0.14, { bg: '#c9a227', fg: '#111' });
     pipeRun(B, 'pipe_yellow', [[40.3, 2.95, 14.5], [41.3, 2.95, 14.5], [41.3, 1.25, 14.5], [41.3, 1.25, 16.0]], 0.045);
-    pipeRun(B, 'pipe_yellow', [[43.4, 1.8, 16.8], [43.4, H - 0.1, 16.8]], 0.05);
+    pipeRun(B, 'pipe_yellow', [[43.4, 1.8, 16.8], [43.4, H, 16.8]], 0.05); // up through the slab to the fill room
+    pipeCollar(B, 'pipe_yellow', [43.4, H, 16.8], [43.4, 1.8, 16.8], 0.05);
     pipeLabel(B, 'FILL ▲ FROM B1', 43.4, 2.6, 16.8, Math.PI / 2, { w: 0.5, r: 0.05, axis: 'y' });
     // valve wheel on the supply line
     const wheel = new THREE.Group(); wheel.position.set(41.55, floor.y + 1.25, 15.2);
@@ -315,24 +347,75 @@ export const b2 = {
     B.box('steel', 40.55, 0.95, 15.5, 0.05, 0.06, 0.8); // crash bar plate
 
     // ---------------- riser room ----------------
-    pipeRun(B, 'pipe_red', [[44, 0, 21], [44, H, 21]], 0.11);
-    pipeRun(B, 'pipe_red', [[44, 1.3, 21], [46.3, 1.3, 21], [46.3, 1.3, 19]], 0.07);
+    // the fire pump on its skid, with the city water coming up through the floor into it; its discharge
+    // climbs to the riser, which turns out through the room's wall to the sprinkler main
+    B.box('steel_dark', 46.0, 0, 19.6, 1.6, 0.15, 0.9);
+    B.cyl('painted_metal', 45.65, 0.62, 19.6, 0.24, 0.24, 0.7, 16, 0, 0, Math.PI / 2); // motor
+    B.cyl('pipe_red', 46.35, 0.55, 19.6, 0.3, 0.3, 0.32, 18, 0, 0, Math.PI / 2); // volute
+    B.box('steel_dark', 45.65, 0.15, 19.6, 0.5, 0.25, 0.4); B.box('steel_dark', 46.35, 0.15, 19.6, 0.3, 0.12, 0.4);
+    g.rasterBox(45.2, 19.15, 46.8, 20.05, 0.9);
+    pipeRun(B, 'pipe_red', [[46.35, 0, 20.4], [46.35, 0.55, 20.4], [46.35, 0.55, 19.9]], 0.08); // suction
+    pipeCollar(B, 'pipe_red', [46.35, 0, 20.4], [46.35, 0.55, 20.4], 0.08);
+    pipeRun(B, 'pipe_red', [[46.35, 0.85, 19.6], [46.35, 1.3, 19.6], [46.35, 1.3, 21], [44, 1.3, 21]], 0.07); // discharge
+    pipeValve(B, 'pipe_red', [46.35, 1.3, 20.3], [46.35, 1.3, 21], 0.07, [1, 0, 0], 'pipe_red');
+    pipeRun(B, 'pipe_red', [[44, 0, 21], [44, SY, 21], [44, SY, 26.0]], 0.11);
+    pipeCollar(B, 'pipe_red', [44, 0, 21], [44, SY, 21], 0.11);
+    for (const z of [24.4, 24.6]) pipeCollar(B, 'pipe_red', [44, SY, z], [44, SY, z === 24.4 ? 21 : 26.0], 0.11);
     B.cyl('pipe_red', 44, 1.3, 21, 0.16, 0.16, 0.25, 12);
+    pipeFlange(B, 'pipe_red', [44, 0.5, 21], [44, SY, 21], 0.11);
+    pipeValve(B, 'pipe_red', [44, 2.0, 21], [44, SY, 21], 0.11, [-1, 0, 0], 'pipe_red');
     B.box('door_fire', 42, 0.8, 24.275, 0.9, 1.1, 0.25); g.rasterBox(41.55, 24.15, 42.45, 24.4, 1.9);
     sign(B, 'FIRE PUMP CONTROLLER', 42, 2.05, 24.398, Math.PI, 0.7, 0.1, { bg: '#5a1510', fg: '#eee' });
     g.rasterBox(43.8, 20.8, 44.2, 21.2, H);
     P.extinguisher(B, 47.3, 0.9, 23.2, [1, 0]);
 
     // ---------------- boiler room ----------------
+    // two fire-tube boilers. Each has its flue up from the back into one breeching, which goes up through
+    // the slab as the chimney; its supply leaves the top through a valve to the supply header, and its
+    // return comes down from the return header through a valve and the circulator pump into its front.
+    // The headers run out through the wall, and an expansion tank hangs off the return.
+    const BF = 4.05, BY = H - 0.55;
     for (const z of [17, 23.5]) {
       B.cyl('painted_metal', 5.0, 1.15, z, 1.15, 1.15, 2.3, 20, 0, 0, Math.PI / 2);
       B.box('steel_dark', 5.0, 0, z, 3.6, 0.15, 1.6);
-      pipeRun(B, 'rust', [[6.2, 2.0, z], [6.2, H - 0.2, z]], 0.16);
       g.rasterBox(3.0, z - 1.2, 7.0, z + 1.2, 2.3);
+      // flue
+      pipeRun(B, 'rust', [[BF, 2.1, z], [BF, BY, z]], 0.14);
+      pipeHelpCyl(B, 'rust', [BF, 2.15, z], [BF, 2.38, z], 0.19, 14); // the boiler's flue collar
+      pipeFlange(B, 'rust', [BF, 2.9, z], [BF, BY, z], 0.14);
+      // supply: up out of the top, over, and down into the header from above
+      const zs = z + 0.35, zr = z - 0.35;
+      pipeRun(B, 'steel_dark', [[5.6, 2.1, zs], [5.6, H - 0.25, zs], [8.6, H - 0.25, zs], [8.6, HWS, zs]], 0.07);
+      pipeValve(B, 'steel_dark', [7.1, H - 0.25, zs], [8.6, H - 0.25, zs], 0.07, [0, -1, 0]);
+      pipeHangers(B, [5.6, H - 0.25, zs], [8.6, H - 0.25, zs], 0.07, H, { step: 1.5, from: 0.6 });
+      // return: down from the header, through its valve and pump, into the boiler's front low down
+      pipeRun(B, 'rust', [[8.6, HWR, zr], [8.6, 0.6, zr], [6.1, 0.6, zr]], 0.07);
+      pipeValve(B, 'rust', [8.6, 1.95, zr], [8.6, 0.6, zr], 0.07, [1, 0, 0]);
+      pipeHelpCyl(B, 'rust', [8.6, 1.05, zr], [8.6, 1.45, zr], 0.11, 14); // inline circulator
+      pipeHelpCyl(B, 'pipe_green', [8.6, 1.25, zr], [8.95, 1.25, zr], 0.09, 14); // its motor
+      pipeHelpCyl(B, 'steel_dark', [8.95, 1.25, zr], [8.99, 1.25, zr], 0.07, 12);
+      for (const yy of [1.05, 1.45]) pipeFlange(B, 'rust', [8.6, yy, zr], [8.6, 0.6, zr], 0.07);
+      B.box('steel_dark', 8.6, 0, zr, 0.24, 0.6, 0.06); // pipe stand under the return elbow
+      g.rasterBox(8.4, zr - 0.15, 9.1, zr + 0.15, 2.4);
     }
-    pipeRun(B, 'rust', [[6.2, H - 0.2, 17], [6.2, H - 0.2, 23.5], [6.2, H - 0.2, 33.6], [10.4, H - 0.2, 33.6]], 0.16);
-    pipeRun(B, 'pipe_green', [[2.0, H - 0.4, 13.6], [2.0, H - 0.4, 34.2]], 0.08);
-    for (let z = 15; z < 34; z += 3) B.box('steel_dark', 2.0, H - 0.4, z, 0.05, 0.4, 0.05);
+    // the breeching, end caps, and the chimney up through the slab
+    pipeRun(B, 'rust', [[BF, BY, 16.6], [BF, BY, 23.9]], 0.2);
+    pipeCap(B, 'rust', [BF, BY, 16.6], [BF, BY, 23.9], 0.2);
+    pipeCap(B, 'rust', [BF, BY, 23.9], [BF, BY, 16.6], 0.2);
+    pipeRun(B, 'rust', [[BF, BY, 20.25], [BF, H, 20.25]], 0.22);
+    B.sphere('rust', BF, BY, 20.25, 0.24);
+    pipeCollar(B, 'rust', [BF, H, 20.25], [BF, BY, 20.25], 0.22);
+    pipeHangers(B, [BF, BY, 16.6], [BF, BY, 23.9], 0.2, H, { step: 2.4, from: 1.2 });
+    // expansion tank hung off the return header's end
+    pipeRun(B, 'rust', [[8.6, HWR, 24.3], [8.6, HWR - 0.3, 24.3]], 0.03);
+    pipeHelpCyl(B, 'painted_metal', [8.6, HWR - 0.3, 24.3], [8.6, HWR - 0.95, 24.3], 0.2, 16);
+    for (const s of [-1, 1]) B.box('steel_dark', 8.6 + s * 0.215, HWR - 0.85, 24.3, 0.012, H - HWR + 0.85, 0.03);
+    B.box('steel_dark', 8.6, HWR - 0.97, 24.3, 0.45, 0.02, 0.05);
+    sign(B, 'EXPANSION TANK', 8.6, HWR - 0.6, 24.095, Math.PI, 0.28, 0.06, { bg: '#e6e0cc', fg: '#111' });
+    // a condenser line runs along the west wall, through the room from wall to wall
+    pipeRun(B, 'pipe_green', [[2.0, H - 0.4, 12.6], [2.0, H - 0.4, 35.4]], 0.08);
+    for (const z of [12.6, 35.4]) pipeCollar(B, 'pipe_green', [2.0, H - 0.4, z], [2.0, H - 0.4, 24], 0.08);
+    pipeHangers(B, [2.0, H - 0.4, 12.6], [2.0, H - 0.4, 35.4], 0.08, H, { step: 3, from: 1.4 });
     B.box('painted_metal', 1.6, 0, 29, 1.0, 1.8, 1.2); g.rasterBox(1.0, 28.3, 2.2, 29.7, 1.8);
     P.toolChest(B, g, 9.6, 27.2, R270);
     B.box('desk', 9.8, 0, 33.4, 1.2, 0.9, 0.6); g.rasterBox(9.2, 33.05, 10.4, 33.75, 0.95);
@@ -366,8 +449,13 @@ export const b2 = {
       const w = water.clone(); w.scale.set(c - a, d - b, 1); w.rotation.x = -Math.PI / 2; w.position.set((a + c) / 2, 0.07, (b + d) / 2); floor.group.add(w);
     }
     for (const x of [33, 37]) { B.box('painted_metal', x, 0, 32.5, 1.2, 1.1, 1.2); B.cyl('door_fire', x, 1.35, 32.5, 0.3, 0.3, 0.5, 14); g.rasterBox(x - 0.6, 31.9, x + 0.6, 33.1, 1.6); }
-    pipeRun(B, 'rust', [[33, 1.6, 32.5], [33, H - 0.3, 32.5], [46.3, H - 0.3, 32.5]], 0.1);
-    pipeRun(B, 'rust', [[37, 1.6, 32.5], [37, H - 0.5, 32.5], [37, H - 0.5, 29.2], [46.3, H - 0.5, 29.2]], 0.08);
+    // the sump pumps' discharge lines run up and out through the east wall
+    pipeRun(B, 'rust', [[33, 1.6, 32.5], [33, H - 0.3, 32.5], [47.4, H - 0.3, 32.5]], 0.1);
+    pipeRun(B, 'rust', [[37, 1.6, 32.5], [37, H - 0.5, 32.5], [37, H - 0.5, 29.2], [47.4, H - 0.5, 29.2]], 0.08);
+    pipeCollar(B, 'rust', [47.4, H - 0.3, 32.5], [33, H - 0.3, 32.5], 0.1); pipeCollar(B, 'rust', [47.4, H - 0.5, 29.2], [37, H - 0.5, 29.2], 0.08);
+    pipeHangers(B, [33, H - 0.3, 32.5], [47.4, H - 0.3, 32.5], 0.1, H, { step: 3, from: 1.5 });
+    pipeHangers(B, [37, H - 0.5, 29.2], [47.4, H - 0.5, 29.2], 0.08, H, { step: 3, from: 1.5 });
+    for (const x of [33, 37]) pipeValve(B, 'rust', [x, 2.1, 32.5], [x, 2.6, 32.5], x === 33 ? 0.1 : 0.08, [0, 0, -1]);
     B.cyl('steel_dark', 42, 0.03, 31.5, 0.35, 0.35, 0.05, 16); // floor drain
     sign(B, 'SUMP PUMP 1', 33, 0.8, 31.898, Math.PI, 0.4, 0.08, { bg: '#e6e0cc', fg: '#111' });
     P.bucket(B, g, 44.8, 34.2);

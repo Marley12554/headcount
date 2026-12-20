@@ -110,7 +110,7 @@ export const f11 = {
     note(floor, 'f11_list', 18.632, 1.66, 10.95, { flat: false, ry: FW });
     P.workLight(B, 27.6, 9.6, 1.7);
     floor.fixture({ x: 27.6, y: 1.55, z: 9.45, color: 0xfff0d8, intensity: 5, dist: 7, on: () => G.flag('power'), flicker: 'buzz' });
-    cord(B, [[27.6, 0.02, 9.6], [28.4, 0.01, 10.6], [28.4, 0.01, 12.2]]);
+    cord(B, [[27.62, 1.0, 9.6], [27.62, 0.02, 9.62], [28.4, 0.01, 10.6], [28.4, 0.01, 12.2]]); strip(B, 28.4, 12.33, 0);
     P.bucket(B, g, 19.3, 9.3); P.bucket(B, g, 19.7, 9.5);
     // ---------------- north: framed offices ----------------
     for (const [x, z, ry] of [[1.2, 3.0, FE], [10.6, 3.4, FW], [15.6, 2.0, FW]]) leanBoards(B, x, z, ry);
@@ -176,7 +176,7 @@ export const f11 = {
     P.bucket(B, g, 24.4, 34.8); P.bucket(B, g, 24.8, 34.6);
     P.workLight(B, 24.0, 27.6, 1.75);
     floor.fixture({ x: 24.0, y: 1.6, z: 27.45, color: 0xfff0d8, intensity: 5, dist: 8, on: () => G.flag('power'), flicker: 'buzz' });
-    cord(B, [[24.0, 0.02, 27.6], [23.2, 0.01, 26.2], [19.0, 0.01, 25.5], [14.0, 0.01, 25.6], [13.6, 0.01, 23.9]]);
+    cord(B, [[24.02, 1.05, 27.6], [24.02, 0.02, 27.62], [23.2, 0.01, 26.2], [19.0, 0.01, 25.5], [14.0, 0.01, 25.6], [13.6, 0.01, 23.9]]); strip(B, 13.58, 23.77, 0.1);
     // ---------------- east: demolished office ----------------
     for (const [x, z] of [[31.2, 13.0], [31.65, 13.0], [32.1, 13.0]]) P.filing(B, g, x, z, FS, { h: 1.35 });
     B.box('painted_metal', 32.1, 0.75, 12.62, 0.36, 0.14, 0.5); // a drawer left out
@@ -485,6 +485,8 @@ function buildCrowbar(floor) {
 
 // ---------------- props for this floor ----------------
 function cord(B, pts, mat = 'cord_orange') { for (let i = 0; i < pts.length - 1; i++) B.pipe(mat, pts[i], pts[i + 1], 0.007, 4); }
+// the power strip a cord's plugged into, lying on the floor
+function strip(B, x, z, ry) { B.box('plastic_dark', x, 0, z, 0.07, 0.045, 0.28, ry); for (let k = 0; k < 3; k++) B.box('plastic_gray', x, 0.045, z - 0.08 + k * 0.08, 0.04, 0.004, 0.04, ry); }
 function bag(B, g, x, z, r, mat = 'trashbag') {
   const s = 0.28 + r() * 0.12;
   B.sphere(mat, x, s * 0.55, z, s, 1, 0.75 + r() * 0.25, 0.9);
@@ -639,6 +641,9 @@ function stringLights(floor, B, [[ax, az], [bx, bz]], step, r) {
     const bm = new THREE.MeshStandardMaterial({ color: 0x555048, emissive: 0xffd6a0, emissiveIntensity: 0, roughness: 0.3 });
     B.sphere(dead ? 'glass' : bm, x, by - 0.01, z, 0.04, 1, 1.2, 1);
     for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; B.pipe('steel_dark', [x + Math.cos(a) * 0.055, by + 0.04, z + Math.sin(a) * 0.055], [x + Math.cos(a) * 0.04, by - 0.08, z + Math.sin(a) * 0.04], 0.003, 3); }
+    // the cage's two rings: the top one clamped round the socket, a small one closing it at the bottom
+    for (const [ry, rr] of [[by + 0.04, 0.055], [by - 0.08, 0.04]]) { const tg = new THREE.TorusGeometry(rr, 0.004, 4, 16); tg.rotateX(Math.PI / 2); B.geo('steel_dark', tg, x, ry, z); }
+    B.box('steel_dark', x, by + 0.035, z, 0.11, 0.006, 0.006); B.box('steel_dark', x, by + 0.035, z, 0.006, 0.006, 0.11);
     if (!dead) floor.fixture({ x, y: by - 0.06, z, color: 0xffd2a0, intensity: 3.2, dist: 5.5, on: () => G.flag('power'), flicker: flick, mat: bm, matInt: 3 });
   }
 }

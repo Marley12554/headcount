@@ -209,6 +209,96 @@ export function pipeRun(B, mat, pts, r = 0.06) {
   for (let i = 1; i < pts.length - 1; i++) B.sphere(mat, pts[i][0], pts[i][1], pts[i][2], r * 1.15);
 }
 
+// ---- pipe fittings: so a run always starts and stops at something ----
+const _fa = new THREE.Vector3(), _fb = new THREE.Vector3(), _fq = new THREE.Quaternion(), _fm = new THREE.Matrix4(), _fy = new THREE.Vector3(0, 1, 0);
+// a solid (closed) cylinder from a to b; a fitting, not a pipe (the pipe audit doesn't treat it as a run)
+export function pipeHelpCyl(B, mat, a, b, r, seg = 12) {
+  _fa.set(...a); _fb.set(...b);
+  const len = Math.max(1e-4, _fa.distanceTo(_fb));
+  const geo = new THREE.CylinderGeometry(r, r, len, seg, 1, false);
+  _fq.setFromUnitVectors(_fy, _fb.clone().sub(_fa).normalize());
+  _fm.compose(_fa.clone().add(_fb).multiplyScalar(0.5), _fq, new THREE.Vector3(1, 1, 1));
+  B.add(mat, geo, _fm.clone());
+}
+const unitDir = (p, q) => { const d = [p[0] - q[0], p[1] - q[1], p[2] - q[2]], l = Math.hypot(...d) || 1; return d.map((v) => v / l); };
+const along = (p, d, t) => [p[0] + d[0] * t, p[1] + d[1] * t, p[2] + d[2] * t];
+// a screwed cap on the end p of a run that comes from q
+export function pipeCap(B, mat, p, q, r) {
+  const d = unitDir(p, q);
+  pipeHelpCyl(B, mat, along(p, d, -0.02), along(p, d, r * 0.55), r * 1.2, 12);
+  pipeHelpCyl(B, mat, along(p, d, r * 0.55), along(p, d, r * 0.75), r * 0.9, 12);
+}
+// an escutcheon plate where a pipe at p, running from q, goes into a wall, floor, ceiling or beam
+export function pipeCollar(B, mat, p, q, r) {
+  const d = unitDir(p, q);
+  pipeHelpCyl(B, mat, along(p, d, -0.012), along(p, d, 0.004), r * 1.9, 16);
+  pipeHelpCyl(B, mat, along(p, d, -0.05), along(p, d, 0.0), r * 1.15, 12);
+}
+// a flanged joint ring on a run at p (flanges every so often on a big pipe)
+export function pipeFlange(B, mat, p, q, r) {
+  const d = unitDir(p, q);
+  pipeHelpCyl(B, mat, along(p, d, -0.015), along(p, d, 0.015), r * 1.45, 14);
+}
+// a gate valve with its handwheel, on a run at p (q: a point further along the run); wheel faces 'up'
+export function pipeValve(B, mat, p, q, r, up = [0, 1, 0], wheel = 'steel_dark') {
+  const d = unitDir(q, p);
+  pipeHelpCyl(B, mat, along(p, d, -r * 1.3), along(p, d, r * 1.3), r * 1.35, 12);
+  pipeHelpCyl(B, mat, along(p, d, -r * 1.5), along(p, d, -r * 1.3), r * 1.6, 14);
+  pipeHelpCyl(B, mat, along(p, d, r * 1.3), along(p, d, r * 1.5), r * 1.6, 14);
+  const s0 = along(p, up, r * 1.2), s1 = along(p, up, r * 1.2 + 0.16);
+  pipeHelpCyl(B, mat, s0, along(p, up, r * 1.2 + 0.08), r * 0.75, 10); // bonnet
+  pipeHelpCyl(B, 'steel', along(p, up, r * 1.2 + 0.08), s1, 0.012, 6); // stem
+  const geo = new THREE.TorusGeometry(Math.max(0.07, r * 1.6), 0.012, 6, 18);
+  _fq.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...up));
+  _fm.compose(new THREE.Vector3(...s1), _fq, new THREE.Vector3(1, 1, 1));
+  B.add(wheel, geo, _fm.clone());
+  for (let k = 0; k < 3; k++) {
+    const ang = k * Math.PI * 2 / 3, rr = Math.max(0.07, r * 1.6);
+    // three spokes in the wheel's plane
+    const e1 = new THREE.Vector3(1, 0, 0).applyQuaternion(_fq), e2 = new THREE.Vector3(0, 1, 0).applyQuaternion(_fq);
+    const tip = new THREE.Vector3(...s1).addScaledVector(e1, Math.cos(ang) * rr).addScaledVector(e2, Math.sin(ang) * rr);
+    pipeHelpCyl(B, wheel, s1, [tip.x, tip.y, tip.z], 0.007, 5);
+  }
+}
+// clevis hangers along a straight run a -> b (horizontal), rods up to the slab at ceilY, every 'step' metres
+export function pipeHangers(B, a, b, r, ceilY, { step = 3, from = 1.0, mat = 'steel_dark' } = {}) {
+  const d = unitDir(b, a), len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  const side = Math.abs(d[0]) > 0.5 ? [0, 0, 1] : [1, 0, 0];
+  for (let t = from; t < len - 0.3; t += step) {
+    const p = along(a, d, t);
+    const top = p[1] + r + 0.03;
+    B.box(mat, p[0], top, p[2], 0.012, ceilY - top, 0.012); // threaded rod into the slab
+    B.box(mat, p[0], ceilY - 0.008, p[2], 0.05, 0.008, 0.05); // its anchor plate
+    // the clevis: a strap around the pipe, from the rod down under it
+    const w = r + 0.012;
+    B.box(mat, p[0] + side[0] * w, p[1] - r - 0.012, p[2] + side[2] * w, 0.03 * (side[0] ? 0.4 : 1) + 0.006, 2 * r + 0.045, 0.03 * (side[2] ? 0.4 : 1) + 0.006);
+    B.box(mat, p[0] - side[0] * w, p[1] - r - 0.012, p[2] - side[2] * w, 0.03 * (side[0] ? 0.4 : 1) + 0.006, 2 * r + 0.045, 0.03 * (side[2] ? 0.4 : 1) + 0.006);
+    B.box(mat, p[0], p[1] - r - 0.014, p[2], side[0] ? 2 * w + 0.012 : 0.03, 0.012, side[2] ? 2 * w + 0.012 : 0.03);
+    B.box(mat, p[0], p[1] + r + 0.02, p[2], side[0] ? 2 * w + 0.012 : 0.03, 0.012, side[2] ? 2 * w + 0.012 : 0.03);
+  }
+}
+// trapeze hangers for two pipes stacked one over the other along a horizontal run a -> b: two rods down
+// from the slab either side, with a strut under each pipe; ys are the two pipes' heights (top first)
+export function pipeTrapeze(B, a, b, r, ys, ceilY, { step = 3, from = 1.0, mat = 'steel_dark' } = {}) {
+  const d = unitDir(b, a), len = Math.hypot(b[0] - a[0], b[2] - a[2]);
+  const sx = Math.abs(d[0]) > 0.5 ? 0 : 1, sz = 1 - sx, o = r + 0.07;
+  for (let t = from; t < len - 0.3; t += step) {
+    const p = along(a, d, t), lo = Math.min(...ys) - r - 0.04;
+    for (const s of [-1, 1]) {
+      B.box(mat, p[0] + s * o * sx, lo, p[2] + s * o * sz, 0.012, ceilY - lo, 0.012);
+      B.box(mat, p[0] + s * o * sx, ceilY - 0.008, p[2] + s * o * sz, 0.05, 0.008, 0.05);
+    }
+    for (const y of ys) B.box(mat, p[0], y - r - 0.04, p[2], sx ? 2 * o + 0.05 : 0.042, 0.04, sz ? 2 * o + 0.05 : 0.042);
+  }
+}
+// an upright sprinkler head standing on a run at p (pipe radius r)
+export function sprinklerHead(B, p, r, { down = false } = {}) {
+  const s = down ? -1 : 1, y0 = p[1] + s * r * 0.8;
+  pipeHelpCyl(B, 'brass', [p[0], y0, p[2]], [p[0], y0 + s * 0.035, p[2]], 0.011, 8);
+  pipeHelpCyl(B, 'brass', [p[0], y0 + s * 0.035, p[2]], [p[0], y0 + s * 0.07, p[2]], 0.006, 6);
+  pipeHelpCyl(B, 'brass', [p[0], y0 + s * 0.068, p[2]], [p[0], y0 + s * 0.076, p[2]], 0.026, 12); // deflector
+}
+
 // ---- cubicles ----
 // a row of back-to-back cubicles along x: spine at zc, side partitions every w cells, depth cells each side
 export function cubeRowX(m, x0, x1, zc, { w = 3, depth = 2, sides = [-1, 1] } = {}) {

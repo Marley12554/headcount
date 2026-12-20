@@ -205,7 +205,8 @@ function buildPlant(floor, B, g) {
     B.box('steel', mx, y, mz - s, s * 2, 0.02, 0.02); B.box('steel', mx, y, mz + s, s * 2, 0.02, 0.02);
     B.box('steel', mx - s, y, mz, 0.02, 0.02, s * 2); B.box('steel', mx + s, y, mz, 0.02, 0.02, s * 2);
   }
-  B.cyl('steel', mx, mh + 1, mz, 0.015, 0.03, 2, 6);
+  B.box('steel', mx, mh, mz, 0.3, 0.025, 0.3); // the cap plate the four legs meet under
+  B.cyl('steel', mx, mh + 1.025, mz, 0.015, 0.03, 2, 6);
   B.box('em_avia', mx, mh + 2.0, mz, 0.14, 0.12, 0.14);
   floor.fixture({ x: mx, y: mh + 1.9, z: mz, color: 0xff2010, intensity: 5, dist: 16, flicker: 'slowpulse', on: true, mat: M('em_avia'), matInt: 3 });
   for (const [ax, az] of [[38, 34.6], [46.8, 24], [46.8, 34.6]]) { B.pipe('steel', [mx, mh * 0.7, mz], [ax, 0.05, az], 0.006, 4); B.box('steel_dark', ax, 0, az, 0.2, 0.1, 0.2); g.rasterBox(ax - 0.15, az - 0.15, ax + 0.15, az + 0.15, 0.1, { occ: false }); }

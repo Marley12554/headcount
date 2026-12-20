@@ -43,7 +43,7 @@ export class Builder {
       // the line of the bundle that made this piece (first frame outside the builder), as "line:col"
       const at = (frames.find((l) => !/Builder\./.test(l)) || '').match(/:(\d+):(\d+)\)?$/);
       globalThis.__BUILD_TRACE = Builder.trace;
-      const rec = [typeof mat === 'string' ? mat : (mat.name || mat.type), bb.min.x, bb.min.y, bb.min.z, bb.max.x, bb.max.y, bb.max.z, st, at ? +at[1] : 0];
+      const rec = [typeof mat === 'string' ? mat : (mat.name || mat.type), bb.min.x, bb.min.y, bb.min.z, bb.max.x, bb.max.y, bb.max.z, st, at ? +at[1] : 0, this._inPipe ? 1 : 0];
       Builder.trace.push(rec);
       // per-builder list, handed to the meshes at finish() so audits can place each piece in the world
       if (!this.pieceMap) this.pieceMap = new Map();
@@ -77,13 +77,24 @@ export class Builder {
   // cylinder between two points
   pipe(mat, a, b, r, seg = 8) {
     const va = new THREE.Vector3(...a), vb = new THREE.Vector3(...b);
+    if (Builder.trace) {
+      // debug (?trace): remember each pipe's two ends, so the audit can find runs that stop in midair
+      const pa = va.clone().applyMatrix4(this.top), pb = vb.clone().applyMatrix4(this.top);
+      const frames = (new Error().stack || '').split('\n').slice(2, 8).map((l) => l.trim());
+      const st = frames.map((l) => (l.split(' ')[1] || '?')).filter((n) => !n.startsWith('Builder.') && !/pipeRun|pipeHelp/.test(n)).slice(0, 3).join(' < ');
+      const at = (frames.find((l) => !/Builder\.|pipeRun|pipeHelp/.test(l)) || '').match(/:(\d+):(\d+)\)?$/);
+      if (!this.pipeMap) this.pipeMap = new Map();
+      let pl = this.pipeMap.get(mat); if (!pl) this.pipeMap.set(mat, pl = []);
+      pl.push([pa.x, pa.y, pa.z, pb.x, pb.y, pb.z, r, st, at ? +at[1] : 0]);
+    }
     const len = va.distanceTo(vb);
     const geo = new THREE.CylinderGeometry(r, r, len, seg, 1, true);
     const mid = va.clone().add(vb).multiplyScalar(0.5);
     const dir = vb.clone().sub(va).normalize();
     _q.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
     _m.compose(mid, _q, _s.set(1, 1, 1));
-    return this.add(mat, geo, _m.clone());
+    this._inPipe = true; this.add(mat, geo, _m.clone()); this._inPipe = false;
+    return this;
   }
   sphere(mat, x, y, z, r, sx = 1, sy = 1, sz = 1, seg = 10) {
     const geo = new THREE.SphereGeometry(r, seg, Math.max(6, seg * 0.75 | 0));
@@ -170,8 +181,9 @@ export class Builder {
       mesh.matrixAutoUpdate = false; mesh.updateMatrix();
       group.add(mesh);
       if (this.pieceMap) mesh.userData.pieces = this.pieceMap.get(mat) || [];
+      if (this.pipeMap && this.pipeMap.get(mat)) mesh.userData.pipes = this.pipeMap.get(mat);
     }
-    this.pieceMap = null;
+    this.pieceMap = null; this.pipeMap = null;
     this.parts.clear();
     return group;
   }

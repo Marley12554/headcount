@@ -18,6 +18,7 @@
 //              nothing below head height reaching into the clearing or onto the road
 //   swing      every stair door opens the way people escape: from its floor into the stairwell, and at
 //              ground level from the stairwell into the lobby; and each still opens wide enough to pass
+//   pipes      every pipe, duct and conduit end meets another pipe, a fitting or fixture, or a wall/floor/ceiling
 //   facade     outside: rays from all round the tower at every floor's height meet the facade itself, never
 //              pass through it into the building or out to the sky (no see-through gaps from the ground)
 // usage: npm run dev && CHROME_PATH=... node tools/audit.mjs [section ...]   (default: all)
@@ -31,6 +32,7 @@ const { ev, close, page } = await open({ w: 640, h: 360, query: 'trace' });
 await ev(() => { const G = __G; G.game.startHeadless(); G.game.powerOn(); G.director.cool = 1e9; if (G.monster) { G.monster.active = false; G.monster.update = () => {}; } });
 // the page's own source lines, so a floating piece can be traced to the line that built it
 await page.evaluate((txt) => { window.__SRCLINES = txt.split('\n'); }, fs.readFileSync('index.html', 'utf8'));
+if (process.env.PDBG) await page.evaluate((v) => { window.__PDBG = JSON.parse(v); }, process.env.PDBG);
 let failed = 0;
 const report = (name, res) => {
   const bad = res.fail || [];
@@ -400,6 +402,98 @@ if (run('float')) {
 }
 
 // ---------- stairs ----------
+// ---------- pipes: every pipe run starts and ends somewhere ----------
+// each end of every pipe, duct or conduit segment has to meet something: another pipe (a joint or a tee),
+// a fitting, fixture or unit, or a wall, floor or ceiling it goes through. An end touching nothing is a
+// run that stops in midair.
+if (run('pipes')) {
+  const res = await ev(() => {
+    const G = __G, W = G.world, T = G.THREE, fail = [];
+    G.scene.updateMatrixWorld(true);
+    const zoneOf = (o) => { let p = o; while (p) { if (p.name && p.name.startsWith('floor')) return 'L' + p.name.slice(5); if (p.name === 'stair' || (p.name && p.name.startsWith('stairdoor'))) return 'stair'; p = p.parent; } return 'ext'; };
+    const P = [], S = [];
+    const bb = new T.Box3(), va = new T.Vector3(), vb = new T.Vector3();
+    G.scene.traverse((m) => {
+      if (m.isMesh && !m.userData.pieces && m.visible && m.geometry && !m.isInstancedMesh && !m.isSkinnedMesh) {
+        // a loose mesh (a plug, a pickup, a screen): something a cable can end at
+        bb.setFromObject(m); if (bb.isEmpty()) return;
+        const sz = bb.getSize(va); if (sz.x > 6 || sz.y > 6 || sz.z > 6) return;
+        P.push({ zone: zoneOf(m), mat: 'mesh', x0: bb.min.x, y0: bb.min.y, z0: bb.min.z, x1: bb.max.x, y1: bb.max.y, z1: bb.max.z });
+        return;
+      }
+      if (!m.isMesh || !m.userData.pieces) return;
+      let p = m, moving = false; while (p) { if (p.userData && p.userData.moving) moving = true; p = p.parent; }
+      const zone = zoneOf(m);
+      for (const q of m.userData.pieces) {
+        if (q[9]) continue; // pipe segments themselves are checked below
+        bb.min.set(q[1], q[2], q[3]); bb.max.set(q[4], q[5], q[6]); bb.applyMatrix4(m.matrixWorld);
+        P.push({ zone, mat: q[0], x0: bb.min.x, y0: bb.min.y, z0: bb.min.z, x1: bb.max.x, y1: bb.max.y, z1: bb.max.z });
+      }
+      if (moving || !m.userData.pipes) return;
+      for (const q of m.userData.pipes) {
+        va.set(q[0], q[1], q[2]).applyMatrix4(m.matrixWorld); vb.set(q[3], q[4], q[5]).applyMatrix4(m.matrixWorld);
+        S.push({ zone, mat: typeof m.material.name === 'string' && m.material.name ? m.material.name : '?', a: va.clone(), b: vb.clone(), r: q[6], src: q[7], line: q[8] });
+      }
+    });
+    const segDist = (p, a, b) => { const ab = b.clone().sub(a), t = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / Math.max(1e-9, ab.lengthSq()))); return a.clone().addScaledVector(ab, t).distanceTo(p); };
+    // what lies just past the end, along the pipe: inside a wall, slab, unit or fitting means it goes
+    // into something; open air means it stops in midair
+    const solidAt = (pt) => {
+      const e = 0.004;
+      if (P.some((b) => pt.x > b.x0 - e && pt.x < b.x1 + e && pt.y > b.y0 - e && pt.y < b.y1 + e && pt.z > b.z0 - e && pt.z < b.z1 + e)) return true;
+      const outside = pt.x < 0 || pt.z < 0 || pt.x > 48 || pt.z > 36;
+      if (outside) return pt.y <= (W.ext && W.ext.zone && W.ext.zone.ground ? W.ext.zone.ground(pt.x, pt.z, pt.y) : 0);
+      let room = null, lo = Infinity, hi = -Infinity;
+      for (const f of W.floors.values()) {
+        lo = Math.min(lo, f.y); hi = Math.max(hi, f.y + f.grid.ceil);
+        if (pt.y >= f.y && pt.y <= f.y + f.grid.ceil) room = f;
+      }
+      // between one floor's ceiling and the next one's floor: inside the slab
+      if (!room) { const g0 = W.floors.values().next().value.grid; return pt.y < hi && pt.x >= 0 && pt.z >= 0 && pt.x <= g0.SW / 5 && pt.z <= g0.SH / 5; }
+      for (const f of [room]) {
+        const g = f.grid, ly = pt.y - f.y;
+        const sx = Math.floor(pt.x * 5), sz = Math.floor(pt.z * 5);
+        if (sx < 0 || sz < 0 || sx >= g.SW || sz >= g.SH) continue;
+        const i = g.si(sx, sz), k = g.k[i];
+        if (k === 0 || k === 9 || k === 7) continue;
+        const ivs = [[g.lo0[i], g.hi0[i]], [g.lo1[i], g.hi1[i]]];
+        if (k === 10 || k === 6 || k === 3) ivs.push([0, g.ceil]);
+        for (const [a, b] of ivs) if (b > a && ly >= a - 0.004 && ly <= b + 0.004) return true;
+      }
+      return false;
+    };
+    const ended = (pt, other, r) => {
+      const dir = pt.clone().sub(other).normalize();
+      if (solidAt(pt.clone().addScaledVector(dir, 0.03)) || solidAt(pt.clone().addScaledVector(dir, r * 0.5 + 0.01))) return true;
+      // or it butts against a fitting, cap, fixture or unit (within a centimetre of its surface)
+      const e = 0.01;
+      return P.some((b) => pt.x > b.x0 - e && pt.x < b.x1 + e && pt.y > b.y0 - e && pt.y < b.y1 + e && pt.z > b.z0 - e && pt.z < b.z1 + e);
+    };
+    const groups = new Map(); let ends = 0, dead = 0, hanging = 0;
+    S.forEach((s, i) => {
+      for (const [pt, other] of [[s.a, s.b], [s.b, s.a]]) {
+        ends++;
+        let ok = S.some((o, j) => j !== i && segDist(pt, o.a, o.b) <= o.r + s.r + 0.02) || ended(pt, other, s.r);
+        if (ok) continue;
+        // a thin cable hanging free from the ceiling (a cut wire): its loose lower end is allowed, and listed
+        if (s.r <= 0.008 && other.y - pt.y > 0.25 && Math.abs(other.y - pt.y) > 0.7 * pt.distanceTo(other)) { hanging++; continue; }
+        dead++;
+        if (window.__PDBG && window.__PDBG.some((q) => Math.hypot(q[0] - pt.x, q[1] - pt.y, q[2] - pt.z) < 0.05)) {
+          const e = 0.01, near = P.filter((b) => pt.x > b.x0 - 0.1 && pt.x < b.x1 + 0.1 && pt.y > b.y0 - 0.1 && pt.y < b.y1 + 0.1 && pt.z > b.z0 - 0.1 && pt.z < b.z1 + 0.1).slice(0, 6);
+          fail.push('DEBUG ' + JSON.stringify({ pt, P: P.length, near: near.map((b) => [b.mat, b.x0, b.y0, b.z0, b.x1, b.y1, b.z1].map((v) => typeof v === 'number' ? +v.toFixed(3) : v)) }));
+        }
+        const code = s.line && window.__SRCLINES ? (window.__SRCLINES[s.line - 1] || '').trim().slice(0, 140) : '';
+        const k = `${s.zone} | ${s.src}` + (code ? ' | ' + code : '');
+        let g = groups.get(k); if (!g) groups.set(k, g = { n: 0, at: [] }); g.n++;
+        if (g.at.length < 40) g.at.push(`${pt.x.toFixed(2)},${pt.y.toFixed(2)},${pt.z.toFixed(2)}`);
+      }
+    });
+    for (const [k, g] of groups) fail.push(`${k}: ${g.n} dead end(s) at ${g.at.join(' / ')}`);
+    return { fail, summary: `${S.length} pipe segments, ${ends} ends, ${dead} ending in midair (${hanging} loose cable ends hanging from the ceiling, allowed)` };
+  });
+  report('pipes', res);
+}
+
 if (run('stairs')) {
   const res = await ev(() => {
     const G = __G, W = G.world, fail = [];

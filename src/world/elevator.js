@@ -44,6 +44,12 @@ export class Elevator {
     B.pipe('steel', [x0 + 0.06, 0.92, z0 + 0.3], [x0 + 0.06, 0.92, z1 - 0.2], 0.022);
     B.pipe('steel', [x0 + 0.2, 0.92, z1 - 0.06], [x1 - 0.2, 0.92, z1 - 0.06], 0.022);
     B.pipe('steel', [x1 - 0.06, 0.92, z0 + 0.3], [x1 - 0.06, 0.92, z1 - 0.2], 0.022);
+    // each rail's ends turn back into the wall it's on
+    for (const [ax, az, wx, wz] of [[x0 + 0.06, z0 + 0.3, x0, z0 + 0.3], [x0 + 0.06, z1 - 0.2, x0, z1 - 0.2], [x1 - 0.06, z0 + 0.3, x1, z0 + 0.3], [x1 - 0.06, z1 - 0.2, x1, z1 - 0.2],
+      [x0 + 0.2, z1 - 0.06, x0 + 0.2, z1], [x1 - 0.2, z1 - 0.06, x1 - 0.2, z1]]) {
+      B.pipe('steel', [ax, 0.92, az], [wx, 0.92, wz], 0.022);
+      B.sphere('steel', ax, 0.92, az, 0.024);
+    }
     // wall brackets holding the rails
     for (const t of [0.25, 0.75]) {
       const zz = z0 + 0.3 + (z1 - 0.2 - z0 - 0.3) * t, xx = x0 + 0.2 + (x1 - 0.2 - x0 - 0.2) * t;
