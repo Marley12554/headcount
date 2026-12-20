@@ -432,6 +432,7 @@ function buildBMU(floor, B, g) {
       }
       ST.on = true;
       keyMesh.visible = true;
+      G.take('bmukey'); // it stays in the switch
       G.audio.play('key', { pos: at, vol: 0.6 });
       tween(0.4, (k) => { ksw.rotation.x = -smooth(k) * Math.PI / 2; }, () => {
         G.audio.play('keyturn', { pos: at, vol: 0.9 });

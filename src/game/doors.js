@@ -376,7 +376,12 @@ export function checkLock(door, lock, side) {
   const rattle = () => { door.jiggle = 0.25; A && A.play('locked', { pos }); };
   switch (lock.type) {
     case 'key':
-      if (G.has(lock.id)) { A && A.play('keys', { pos }); A && A.play('unlock', { pos, delay: 0.25 }); door.lock = null; if (lock.msg) ui.caption(lock.msg); return true; }
+      if (G.has(lock.id)) {
+        A && A.play('keys', { pos }); A && A.play('unlock', { pos, delay: 0.25 }); door.lock = null; if (lock.msg) ui.caption(lock.msg);
+        // a key that has done its one job stays in the lock: it leaves the bag and the hotbar
+        if (!lock.keepKey) G.take(lock.id);
+        return true;
+      }
       rattle(); if (lock.hint) ui.caption(lock.hint); return false;
     case 'card':
       if (lock.side && side !== lock.side) { if (lock.free) return true; rattle(); return false; }

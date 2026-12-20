@@ -73,6 +73,8 @@ export class UI {
       hb.innerHTML = items.map((it, i) => `<div class="hs" data-i="${i}">${itemIcon(it)}</div>`).join('');
       if (!this.hotWired) { this.hotWired = true; hb.addEventListener('click', (e) => { const s = e.target.closest('.hs'); if (s) this.selectHot(+s.dataset.i); }); }
       this.hotSel = Math.min(this.hotSel ?? 0, items.length - 1);
+      // what was in hand got used up: back to the flashlight
+      if (G.held && !items.some((i) => i.id === G.held)) this.hotSel = 0;
       if (this.lastCount !== undefined && items.length > this.lastCount) this.hotSel = items.length - 1; // what you just took
       this.lastCount = items.length;
       this.selectHot(this.hotSel);
