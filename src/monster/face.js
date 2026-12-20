@@ -167,7 +167,8 @@ function paintEyes(c, e, r) {
     c.beginPath(); c.moveTo(ex + 41 * sc, ey - 3); c.bezierCurveTo(ex + 26 * sc, ey + 20 * sc, ex - 22 * sc, ey + 22 * sc, ex - 40 * sc, ey + 1); c.stroke();
     // emissive mask: just the eyes, flat
     if (e) {
-      eyeOpening(e, ex, ey, sc); e.fillStyle = '#9a947f'; e.fill();
+      // the whites: pale, flat and dead, faintly self-lit so they read in pitch dark
+      eyeOpening(e, ex, ey, sc); e.fillStyle = '#d6d2c2'; e.fill();
       e.fillStyle = '#4a4a3e'; e.beginPath(); e.arc(ex, ey - 1, ir, 0, Math.PI * 2); e.fill();
       e.fillStyle = '#000'; e.beginPath(); e.arc(ex, ey - 1, 4.2 * sc, 0, Math.PI * 2); e.fill();
     }
@@ -183,7 +184,8 @@ export function paintFace(variant = 'grin', seed = 41) {
   // the faintest pallor: in real darkness the face is still a pale shape before it is anything else
   e.save(); facePath(e); e.clip();
   const pg = e.createRadialGradient(256, 340, 20, 256, 380, 300);
-  pg.addColorStop(0, '#5a5750'); pg.addColorStop(0.6, '#3a3833'); pg.addColorStop(1, '#000');
+  // (kept as faint as before: the emissive strength went up for the eyes, so the pallor came down to match)
+  pg.addColorStop(0, '#11100e'); pg.addColorStop(0.6, '#0b0a09'); pg.addColorStop(1, '#000');
   e.fillStyle = pg; e.fillRect(0, 0, FW, FH); e.restore();
   h.fillStyle = '#000'; h.fillRect(0, 0, FW, FH);
   const slack = variant === 'slack';

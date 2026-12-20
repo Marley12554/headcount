@@ -223,7 +223,7 @@ export class Body {
   buildFace(head) {
     const tx = faceTextures('grin');
     this.faceTex = tx;
-    const mat = this.faceMat = new THREE.MeshStandardMaterial({ map: tx.map, normalMap: tx.normal, normalScale: new THREE.Vector2(0.9, 0.9), roughness: 0.66, metalness: 0, alphaTest: 0.5, emissive: 0xffffff, emissiveMap: tx.emis, emissiveIntensity: 0.07, side: THREE.FrontSide });
+    const mat = this.faceMat = new THREE.MeshStandardMaterial({ map: tx.map, normalMap: tx.normal, normalScale: new THREE.Vector2(0.9, 0.9), roughness: 0.66, metalness: 0, alphaTest: 0.5, emissive: 0xffffff, emissiveMap: tx.emis, emissiveIntensity: 0.8, side: THREE.FrontSide });
     const g = this.faceGeo = new THREE.PlaneGeometry(FACE_W, FACE_H, 26, 40);
     const p = g.attributes.position, uv = g.attributes.uv;
     this.faceBase = new Float32Array(p.array.length);
