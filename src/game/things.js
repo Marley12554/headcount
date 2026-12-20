@@ -90,15 +90,29 @@ export function pickup(floor, { id, name, desc = '', x, y, z, build, radius = 0.
       if (taken) return;
       taken = true;
       G.audio && G.audio.play('pickup', { vol: 0.9, rev: 0.2 });
+      // taking it: it lifts up off where it lay and comes to the hand, held a moment just below the middle
+      // of the view, then goes down and to the side into the bag. (It used to head for a point low in front
+      // of you while shrinking, which from a shelf or a cabinet looked like it fell.)
       const start = grp.position.clone();
-      const startQ = grp.quaternion.clone();
-      tween(0.42, (k) => {
-        const cam = G.cam;
-        const tgt = floor.group.worldToLocal(cam.position.clone().add(new THREE.Vector3(0, -0.22, -0.35).applyQuaternion(cam.quaternion)));
-        const e = easeInOut(k);
-        grp.position.lerpVectors(start, tgt, e);
-        grp.scale.setScalar(1 - e * 0.55);
-        grp.rotation.y += 0.04;
+      const hold = new THREE.Vector3(0.02, -0.1, -0.42), bag = new THREE.Vector3(0.2, -0.42, -0.3);
+      const _v = new THREE.Vector3(), _p = new THREE.Vector3();
+      // a big thing is held at a size that fits the hand's view
+      const sz = new THREE.Box3().setFromObject(grp).getSize(new THREE.Vector3()), hs = Math.min(1, 0.2 / Math.max(0.01, sz.x, sz.y, sz.z));
+      const at = (off) => floor.group.worldToLocal(G.cam.position.clone().add(_v.copy(off).applyQuaternion(G.cam.quaternion)));
+      tween(0.9, (k) => {
+        if (k < 0.5) {
+          // up and toward the hand: a small rise first, so it's clearly lifted, never dropped
+          const e = easeInOut(k / 0.5);
+          _p.lerpVectors(start, at(hold), e); _p.y += Math.sin(Math.PI * Math.min(1, e * 1.3)) * 0.08;
+          grp.position.copy(_p); grp.scale.setScalar(1 + (hs - 1) * e);
+          grp.rotation.y += 0.02;
+        } else if (k < 0.72) {
+          grp.position.copy(at(hold)); // held up, to see what it is
+        } else {
+          const e = easeInOut((k - 0.72) / 0.28);
+          grp.position.lerpVectors(at(hold), at(bag), e);
+          grp.scale.setScalar(Math.max(0.001, hs * (1 - e)));
+        }
       }, () => {
         floor.group.remove(grp);
         if (id) G.give(id, name, desc);
