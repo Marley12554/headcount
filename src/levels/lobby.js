@@ -436,8 +436,15 @@ function buildTurnstiles(floor, g, cabXs) {
   // the cone is level, across the lane at waist height, and the other two hang down along the cabinet.
   // Push the level arm and it swings forward and down; the next one rises behind it and levels off.
   const ARM = 0.6, HUB_Y = 0.93, Z = 8.5, STEP = Math.PI * 2 / 3, WMAX = 1.6;
-  // how quickly a push spins the rotor up (1/s), and the bearing friction that slows it (rad/s^2)
-  const COUPLE = 5.0, FRICTION = 2.4;
+  // The mechanism, as real tripod turnstiles are built: the rotor indexes 120 degrees a passage; a cam and a
+  // spring centre it, so let go before halfway (60 degrees) and it springs back, push past halfway and it
+  // finishes the turn by itself to the next stop; a hydraulic damper keeps it smooth and caps how fast it can
+  // be shoved round; an anti-reverse ratchet stops it going back once it's past halfway. A light push turns it.
+  const HALF = Math.PI / 3;
+  const W_PUSH = 4.6;     // the damper's limit while you push it (rad/s): at the hip, about walking pace less a third
+  const ACCEL = 34;       // how fast the rotor's weight lets it pick up speed (rad/s^2): the small catch as you meet it
+  const W_DONE = 4.2;     // the spring finishing the turn by itself past halfway (rad/s), easing into the stop
+  const W_BACK = 2.2;     // springing back to the stop when let go before halfway (rad/s)
   const S2 = Math.SQRT1_2;
   const axis = new THREE.Vector3(S2, -S2, 0); // down and out over the lane
   // arm direction at rotor angle ph (0: level, pointing across the lane): (x across, y up, z along the walk)
@@ -472,93 +479,111 @@ function buildTurnstiles(floor, g, cabXs) {
     const px = L.hx + ex * s, pz = L.z + ez * s;
     return { d: Math.hypot(x - px, z - pz), px, pz, s };
   };
-  // an arm hanging down along the cabinet (past about 95 degrees from level) is tucked in against the
-  // cabinet's side, under hip height: you don't walk into it or push it
-  const hanging = (L, k) => armDir(L.angle + k * STEP)[1] < -0.55;
-  // how a point s along arm k moves on the ground per radian of turn
-  const armVel = (L, k, s) => { const ph = L.angle + k * STEP; return [-0.5 * Math.sin(ph) * ARM * s, S2 * Math.cos(ph) * ARM * s]; };
   const R_ARM = 0.025;
+  // The arm you push: the one that was level at the last stop, now turned (A - home). Only it holds you.
+  // The other two hang down beside the cabinet; one of them rises behind you as you go through, low and
+  // behind, which is why it never takes part in holding you (before, an arm switching back on as it rose,
+  // already inside you, threw you out of it: the jump)
+  const segs = (L, A) => { const d = armDir(A - L.home); return [[L.hx, L.z, L.hx + d[0] * ARM, L.z + d[2] * ARM]]; };
+  // the arm rising into the stop behind you, where it is above knee height
+  const riser = (L) => { if (!L.dir) return null; const d = armDir(L.dir * (L.off - Math.PI * 2 / 3)); return d[1] > -0.55 ? [L.hx, L.z, L.hx + d[0] * ARM, L.z + d[2] * ARM] : null; };
+  const segD = (x, z, s) => {
+    const vx = s[2] - s[0], vz = s[3] - s[1], ll = vx * vx + vz * vz;
+    const t = ll > 1e-9 ? Math.max(0, Math.min(1, ((x - s[0]) * vx + (z - s[1]) * vz) / ll)) : 0;
+    return Math.hypot(x - s[0] - vx * t, z - s[1] - vz * t);
+  };
+  // is a body of radius r at (x, z) clear of every arm at rotor angle A
+  const clear = (L, A, x, z, r) => { for (const s of segs(L, A)) if (segD(x, z, s) < r + R_ARM - 1e-4) return false; return true; };
+  const near = (L, x, z, r) => x > L.x0 - r - 0.05 && x < L.x1 + r + 0.05 && Math.abs(z - L.z) < ARM + r + 0.05;
+  // the turn (0..120 degrees past the stop, in this pass's direction) that would let a body stand at (x, z):
+  // the least that clears it, searched up to lim. null: none does
+  const needTurn = (L, dir, x, z, r, from, lim) => {
+    for (let a = from; ; a = Math.min(lim, a + 0.02)) {
+      if (clear(L, L.home + dir * a, x, z, r)) return a;
+      if (a >= lim) return null;
+    }
+  };
+  for (const L of lanes) { L.home = L.angle; L.off = 0; L.dir = 0; L.w = 0; L.want = -1; }
+  // The arms never shove you. You can only be held back along your own step this frame: the rotor gives as
+  // far as its damper and weight allow, and you get as far as that lets you. (Pushed out sideways from a
+  // turning arm, or an arm swinging into you, is what made you jump.)
   g.dyn.push({
+    name: 'turnstiles',
     collide(x, z, r) {
       if (g.agent === 'monster') return null;
-      let best = null, bd = 0;
+      const dt = Math.min(0.05, G.dt || 1 / 60);
       for (const L of lanes) {
-        if (x < L.x0 - r || x > L.x1 + r || Math.abs(z - L.z) > ARM + r) continue;
-        for (let k = 0; k < 3; k++) {
-          if (hanging(L, k)) continue;
-          const h = armDist(L, k, x, z);
-          const pen = r + R_ARM - h.d;
-          if (pen > bd && h.d > 1e-6) {
-            bd = pen;
-            // inside the lane the arm only ever holds you back along the way you walk: pushed out at right
-            // angles to a turning arm, you were shoved sideways a little more each frame as it swung,
-            // which shook the view. Along the walk, the same overlap is cleared by moving back along z.
-            const inLane = x > L.x0 && x < L.x1;
-            if (inLane) { const nz = (z - h.pz) / h.d; const dz = Math.abs(nz) > 0.2 ? pen / Math.abs(nz) * Math.sign(nz) : 0; best = dz ? [0, Math.min(Math.abs(dz), pen * 3) * Math.sign(dz), pen] : [(x - h.px) / h.d * pen, (z - h.pz) / h.d * pen, pen]; }
-            else best = [(x - h.px) / h.d * pen, (z - h.pz) / h.d * pen, pen];
-          }
-        }
+        if (!near(L, x, z, r)) continue;
+        const A = L.home + L.dir * L.off;
+        if (clear(L, A, x, z, r)) continue;
+        const prev = L.prev || { x, z };
+        // which way this pass goes: away from the side you came from (fixed until the turn ends)
+        const dir = L.dir || (prev.z < L.z ? 1 : -1);
+        // the most the rotor can turn this frame
+        const lim = Math.min(Math.PI * 2 / 3, L.off + Math.min(W_PUSH, Math.abs(L.w) + ACCEL * dt) * dt + 1e-4);
+        const a = needTurn(L, dir, x, z, r, L.off, lim);
+        if (a !== null) { if (!L.dir) L.dir = dir; L.want = Math.max(L.want, a); continue; }
+        // it can't turn far enough this frame: you get as far along your step as it lets you
+        const Alim = L.home + dir * lim;
+        if (!clear(L, Alim, prev.x, prev.z, r)) return null; // never shove: if even where you were is blocked, leave it
+        let lo = 0, hi = 1;
+        for (let n = 0; n < 14; n++) { const m = (lo + hi) / 2; if (clear(L, Alim, prev.x + (x - prev.x) * m, prev.z + (z - prev.z) * m, r)) lo = m; else hi = m; }
+        if (!L.dir) L.dir = dir;
+        L.want = Math.max(L.want, lim);
+        const tx = prev.x + (x - prev.x) * lo, tz = prev.z + (z - prev.z) * lo;
+        const d = Math.hypot(tx - x, tz - z);
+        return [tx - x, tz - z, Math.max(d, 1e-5)];
       }
-      return best;
+      return null;
     },
   });
   floor.updaters.push((dt) => {
-    const agents = [];
-    const p = G.player;
-    if (p && p.zone && p.zone.floor === floor) agents.push({ x: p.pos.x, z: p.pos.z, vx: p.vel.x, vz: p.vel.y, r: p.r, solid: true });
-    const mo = G.monster;
-    if (mo && mo.active && mo.level === 0) agents.push({ x: mo.pos.x, z: mo.pos.z, vx: Math.sin(mo.yaw) * (mo.body.speed || 0), vz: Math.cos(mo.yaw) * (mo.body.speed || 0), r: 0.26, solid: false });
+    dt = Math.min(0.05, dt);
+    const p = G.player, onFloor = p && p.zone && p.zone.floor === floor;
+    const mo = G.monster, moHere = mo && mo.active && mo.level === 0;
     for (const L of lanes) {
-      let pushed = false;
-      L.contact = false;
-      for (const a of agents) {
-        if (a.x < L.x0 - 0.1 || a.x > L.x1 + 0.1 || Math.abs(a.z - L.z) > ARM + a.r + 0.05) continue;
-        for (let k = 0; k < 3; k++) {
-          if (hanging(L, k)) continue;
-          const h = armDist(L, k, a.x, a.z);
-          if (h.d > a.r + R_ARM + 0.06) continue;
-          if (a.solid) L.contact = true;
-          // the push: what the agent's stride would turn the arm at, if it gave way completely
-          // the turn that would carry the touched point of the arm along with them
-          const [gx, gz] = armVel(L, k, Math.max(0.25, h.s)), gg = gx * gx + gz * gz;
-          if (gg < 0.01) continue; // pushing an arm end-on (a hanging one, straight at it): it just holds
-          const vt = a.vx * gx + a.vz * gz;
-          if (Math.abs(vt) < 0.05 * Math.sqrt(gg)) continue;
-          const want = Math.max(-WMAX, Math.min(WMAX, vt / gg));
-          // the rotor only gets there over a moment (its weight); until then the arm holds the agent back
-          if (Math.sign(want) !== Math.sign(L.w) || Math.abs(want) > Math.abs(L.w)) L.w += (want - L.w) * Math.min(1, COUPLE * dt);
-          pushed = true;
-          break;
+      const pr = p ? p.r : 0.3;
+      const pIn = onFloor && near(L, p.pos.x, p.pos.z, pr);
+      // the monster walks through too: it turns the rotor, it isn't held by it
+      if (moHere && near(L, mo.pos.x, mo.pos.z, 0.26)) {
+        const dir = L.dir || (mo.pos.z < L.z ? 1 : -1);
+        const a = needTurn(L, dir, mo.pos.x, mo.pos.z, 0.26, L.off, Math.PI * 2 / 3);
+        if (a !== null && a > L.off) { if (!L.dir) L.dir = dir; L.want = Math.max(L.want, a); }
+      }
+      const pushed = L.want > L.off + 1e-4;
+      L.contact = pushed || (pIn && !clear(L, L.home + L.dir * L.off, p.pos.x, p.pos.z, pr + 0.04));
+      const o0 = L.off;
+      if (pushed) {
+        // turned by the push, as far as the damper and the rotor's weight let it go this frame
+        L.w = Math.min(W_PUSH, L.w + ACCEL * dt);
+        L.off = Math.min(L.want, L.off + L.w * dt);
+        L.pushT = 0.12;
+      } else if (L.off > 0) {
+        if ((L.pushT || 0) > 0) { L.pushT -= dt; L.w = 0; }
+        else if (L.off >= HALF) {
+          // past halfway the spring carries it on to the next stop, easing in
+          L.w = Math.min(W_DONE, 0.6 + (Math.PI * 2 / 3 - L.off) * 7);
+          L.off = Math.min(Math.PI * 2 / 3, L.off + L.w * dt);
+        } else {
+          // before halfway it springs back to the stop it left
+          L.w = Math.min(W_BACK, 0.3 + L.off * 5);
+          L.off = Math.max(0, L.off - L.w * dt);
         }
+        // a turning arm stops against you rather than swinging into you: the one you pushed, or the next one
+        // rising into place behind you
+        if (pIn) { const rs = riser(L); if (!clear(L, L.home + L.dir * L.off, p.pos.x, p.pos.z, pr) || (rs && segD(p.pos.x, p.pos.z, rs) < pr + R_ARM)) { L.off = o0; L.w = 0; } }
       }
-      // still being walked into a moment after the last contact (one frame clear of the arm isn't letting go)
-      if (pushed) L.pushT = 0.15; else if ((L.pushT || 0) > 0) { L.pushT -= dt; pushed = true; }
-      // friction, and no push: it coasts down
-      if (!pushed) L.w -= Math.sign(L.w) * Math.min(Math.abs(L.w), FRICTION * dt);
-      if (L.w) {
-        const old = L.angle;
-        L.angle += L.w * dt;
-        // a coasting arm never swings into someone; it stops against them
-        if (!pushed) for (const a of agents) for (let k = 0; k < 3; k++) if (a.solid && !hanging(L, k) && armDist(L, k, a.x, a.z).d < a.r + R_ARM) { L.angle = old; L.w = 0; }
-      }
-      // indexing: once an arm has been turned a third of the way, the rotor carries on to the next stop
-      const dir = Math.sign(L.w);
-      if (dir > 0 && L.angle - L.rest > STEP * 0.3) L.rest += STEP;
-      else if (dir < 0 && L.rest - L.angle > STEP * 0.3) L.rest -= STEP;
-      if (!pushed && Math.abs(L.w) < 0.25) {
-        L.w = 0;
-        // settle onto the rest position, unless that would push an arm into someone
-        const rest = L.rest, d = rest - L.angle;
-        if (Math.abs(d) > 1e-4) {
-          const old = L.angle;
-          L.angle += Math.sign(d) * Math.min(Math.abs(d), 3.0 * dt);
-          for (const a of agents) for (let k = 0; k < 3; k++) if (a.solid && !hanging(L, k) && armDist(L, k, a.x, a.z).d < a.r + R_ARM) L.angle = old;
-        } else L.angle = rest;
-      }
+      if (L.off >= Math.PI * 2 / 3 - 1e-4) {
+        // home on the next stop: the cam drops into its notch
+        L.home += L.dir * Math.PI * 2 / 3; L.off = 0; L.dir = 0; L.w = 0;
+        if (G.audio) G.audio.play('turnstile', { pos: { x: L.hx, y: 1, z: L.z }, vol: 0.6 });
+      } else if (L.off <= 0 && !pushed) { L.off = 0; L.dir = 0; L.w = 0; }
+      // the anti-reverse pawl ticks over the ratchet at halfway
+      if (o0 < HALF && L.off >= HALF && G.audio) G.audio.play('turnstile', { pos: { x: L.hx, y: 1, z: L.z }, vol: 0.25 });
+      L.angle = L.home + L.dir * L.off;
       L.spin.quaternion.setFromAxisAngle(axis, L.angle);
-      // a click each time an arm passes the detent
-      const idx = Math.floor((L.angle + STEP / 2) / STEP);
-      if (idx !== L.lastIdx) { if (L.lastIdx !== undefined && G.audio) G.audio.play('turnstile', { pos: { x: L.hx, y: 1, z: L.z }, vol: 0.6 }); L.lastIdx = idx; }
+      L.want = -1;
+      L.prev = onFloor ? { x: p.pos.x, z: p.pos.z } : null;
     }
   });
   return lanes;
