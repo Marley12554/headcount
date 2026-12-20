@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Concept } from './monster/concept.js';
 import { G, floorName } from './game/state.js';
 import { input } from './game/input.js';
 import { Audio } from './game/audio.js';
@@ -94,6 +95,7 @@ async function boot() {
   new Monster(scene);
   new Director();
   G.partner = new Partner(scene);
+  if (G.debug) G.Concept = Concept;
   game.init();
   await step('', 1);
   // warm everything up front, so nothing hitches the first time it comes into view (that was the freeze
