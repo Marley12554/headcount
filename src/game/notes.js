@@ -31,7 +31,7 @@ export const NOTES = {
 <p>Team,</p>
 <p>From Monday the Positive Affect Index updates every 30 seconds instead of every 10 minutes. Your desk camera does all the work, so there's nothing to change. Just be yourself!</p>
 <p>Reminder: the eye region is excluded from scoring. There's no need to look at your camera.</p>
-<p>Scores under 60 for three days in a row will be followed by a short Wellbeing Conversation on 11. These are supportive, not disciplinary.</p>
+<p>Scores under 60 for three days in a row will be followed by a short Wellbeing Conversation on Floor 11. These are supportive, not disciplinary.</p>
 <p>Smile, it's contagious!</p>
 <p>— P&amp;C</p>`,
   },
