@@ -433,8 +433,8 @@ export const f4 = {
     for (const z of [14.0, 14.45, 14.9]) P.filing(B, g, 18.1, z, FW, { h: 1.05, drawers: 3 });
     P.copier(B, g, 30.1, 17.0, FE);
     P.plant(B, g, 30.1, 22.6, { seed: 61 }); P.plant(B, g, 17.8, 12.2, { seed: 62 });
-    P.poster(B, 'evac', 25.0, 1.55, 23.62, 0, 0.45, 0.6);
-    P.poster(B, 'index', 18.38, 1.55, 16.8, -Math.PI / 2, 0.5, 0.7);
+    P.poster(B, 'evac', 25.0, 1.55, 23.62, 0.45, 0.6, 0);
+    P.poster(B, 'index', 18.38, 1.55, 16.8, 0.5, 0.7, -Math.PI / 2);
     P.cooler(B, g, 29.95, 21.0);
     // window aisles
     P.couch(B, g, 46.95, 20.0, FW, { w: 2.0, mat: 'couch' });

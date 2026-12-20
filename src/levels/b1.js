@@ -119,7 +119,7 @@ export const b1 = {
     });
     // ---------------- vestibule ----------------
     B.box('plastic_gray', 19.0, 0, 11.6, 0.5, 0.6, 0.5); P.plant(B, g, 28.6, 10.0, { seed: 9 });
-    P.poster(B, 'smile', 17.503, 1.6, 11.0, 0.5, 0.7, Math.PI / 2); // taped to the vestibule glass
+    P.poster(B, 'smile', 17.504, 1.6, 11.5, 0.5, 0.7, Math.PI / 2); // taped to the vestibule glass, between two mullions
     P.papers(B, 23, 11, { n: 3, seed: 61, spread: 1 });
     // ---------------- fuel fill room ----------------
     B.cyl('pipe_yellow', 43.4, H / 2, 16.8, 0.06, 0.06, H, 10);

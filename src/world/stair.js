@@ -138,7 +138,9 @@ export class Stairwell {
     // doors for each level
     for (let L = STAIR_MIN; L <= STAIR_MAX; L++) {
       const cfg = this.cfg.doors[L] || { lock: { type: 'oneway', side: -1, hint: '' } };
-      const d = new Door({ cx: 18, cz: 20, axis: 'z', a0: SD.a0, a1: SD.a1, y: L * 4, level: L, kind: 'fire', hinge: 1, lock: cfg.lock ?? null, swingSide: 1, monsterOk: cfg.monsterOk !== false, reader: cfg.reader || null, name: 'stair' + L });
+      // fire doors swing the way people escape: on every floor from the floor into the stairwell, and at
+      // ground level, where the stair lets out, from the stairwell into the lobby
+      const d = new Door({ cx: 18, cz: 20, axis: 'z', a0: SD.a0, a1: SD.a1, y: L * 4, level: L, kind: 'fire', hinge: 1, lock: cfg.lock ?? null, swingSide: L === 0 ? -1 : 1, monsterOk: cfg.monsterOk !== false, reader: cfg.reader || null, name: 'stair' + L });
       d.stairDoor = true;
       this.doors.set(L, d);
       d.root.name = 'stairdoor' + L;

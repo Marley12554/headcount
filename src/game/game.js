@@ -43,10 +43,21 @@ export class Game {
     ext.doors.push(side);
     side.lock = { type: 'never' };
     side.interactable.enabled = () => !G.flag('sealed');
-    // brick holding it
-    const brick = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.06, 0.1), M('brick'));
-    brick.position.set(side.tip.x + 0.05, 0.03, side.tip.y + 0.06); brick.rotation.y = 0.4;
-    brick.castShadow = true; ext.group.add(brick);
+    // a brick holding it: on the floor against the leaf near its free end, on the side the door would close
+    // toward, so it's what stops the closer pulling it shut (it used to sit off the outer face, where it
+    // couldn't hold anything)
+    {
+      const hx = side.hx, hz = side.hz, ux = (side.tip.x - hx) / side.w, uz = (side.tip.y - hz) / side.w;
+      const cTip = { x: hx + Math.cos(side.base) * side.w, z: hz - Math.sin(side.base) * side.w }; // where the tip is when shut
+      let nx = -uz, nz = ux; // a face normal of the open leaf
+      const px = hx + ux * side.w * 0.82, pz = hz + uz * side.w * 0.82;
+      if ((cTip.x - px) * nx + (cTip.z - pz) * nz < 0) { nx = -nx; nz = -nz; }
+      const off = 0.045 / 2 + 0.05 + 0.002;
+      const brick = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.06, 0.1), M('brick'));
+      brick.position.set(px + nx * off, 0.03, pz + nz * off); brick.rotation.y = Math.atan2(-uz, ux);
+      brick.castShadow = true; ext.group.add(brick);
+      this.sideBrick = brick;
+    }
     decorateSeals(world.stair);
     this.setupPry();
     // exit signs run on battery

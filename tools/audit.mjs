@@ -16,6 +16,8 @@
 //   outdoor    outside: the walkable ground (flood fill from the start) stays inside the fence, every place the
 //              game needs outside is reachable on foot, and every tree / fern / shrub stands on the ground with
 //              nothing below head height reaching into the clearing or onto the road
+//   swing      every stair door opens the way people escape: from its floor into the stairwell, and at
+//              ground level from the stairwell into the lobby; and each still opens wide enough to pass
 //   facade     outside: rays from all round the tower at every floor's height meet the facade itself, never
 //              pass through it into the building or out to the sky (no see-through gaps from the ground)
 // usage: npm run dev && CHROME_PATH=... node tools/audit.mjs [section ...]   (default: all)
@@ -374,7 +376,25 @@ if (run('float')) {
       const inOpening = ends.every((sd) => gridTouch(f, sd));
       if (!backed && !inOpening) { offwall++; fail.push(`${q.zone} | ${q.src} | ${q.mat}: stands off the wall at ${((q.x0 + q.x1) / 2).toFixed(2)},${q.y0.toFixed(2)},${((q.z0 + q.z1) / 2).toFixed(2)} (${dx.toFixed(2)} x ${h.toFixed(2)} x ${dz.toFixed(2)})`); }
     }
-    return { fail, summary: `${P.length} pieces, ${bad.length} not resting on anything, ${offwall} door-like slabs standing off their wall` };
+    // posters, signs and notices: nothing else cuts through them (a mullion, a frame, the edge of a wall),
+    // and they don't sink into what they're stuck to
+    let clipped = 0, nPost = 0;
+    for (const q of P) {
+      if (q.moving || !/poster|sign/.test(q.src) || /exitSign/.test(q.src)) continue;
+      const dx = q.x1 - q.x0, dy = q.y1 - q.y0, dz = q.z1 - q.z0;
+      if (Math.min(dx, dz) > 0.02 || dy < 0.05) continue; // a flat, upright sheet
+      nPost++;
+      const thinX = dx < dz, plane = thinX ? (q.x0 + q.x1) / 2 : (q.z0 + q.z1) / 2;
+      for (const r of P) {
+        if (r === q || r.zone !== q.zone || /poster|sign/.test(r.src) || /^mesh:floor/.test(r.src)) continue;
+        const ov = (a0, a1, b0, b1) => Math.min(a1, b1) - Math.max(a0, b0);
+        const along = thinX ? ov(q.z0, q.z1, r.z0, r.z1) : ov(q.x0, q.x1, r.x0, r.x1), up = ov(q.y0, q.y1, r.y0, r.y1);
+        if (along < 0.01 || up < 0.01) continue;
+        const r0 = thinX ? r.x0 : r.z0, r1 = thinX ? r.x1 : r.z1;
+        if (r0 < plane - 0.002 && r1 > plane + 0.002) { clipped++; fail.push(`${q.zone} | ${q.src}: cut by ${r.mat} (${r.src}) at ${((q.x0 + q.x1) / 2).toFixed(2)},${q.y0.toFixed(2)},${((q.z0 + q.z1) / 2).toFixed(2)}`); break; }
+      }
+    }
+    return { fail, summary: `${P.length} pieces, ${bad.length} not resting on anything, ${offwall} door-like slabs standing off their wall, ${clipped} of ${nPost} posters and signs cut by something` };
   });
   report('float', res);
 }
@@ -663,6 +683,39 @@ if (run('hitch')) {
     return { fail, summary: `${n} doors opened, ${R.info.programs.length} programs total, longest frame ${worst.toFixed(0)} ms (software renderer)` };
   });
   report('hitch', res);
+}
+
+// ---------- swing ----------
+if (run('swing')) {
+  const res = await ev(() => {
+    const G = __G, W = G.world, fail = [], rows = [];
+    for (const [L, d] of W.stair.doors) {
+      const s = d.swingSide ? -d.swingSide : 1;
+      const th = d.angleAway(s);
+      // where the leaf's free end goes when it opens (the stairwell is the side x > 18.4)
+      const a = d.base + th, tipX = d.hx + Math.cos(a) * d.w;
+      const side = tipX > 18.45 ? 'stair' : 'floor';
+      const want = L === 0 ? 'floor' : 'stair';
+      rows.push(L + ':' + side);
+      if (side !== want) fail.push(`stair door on ${L}: swings into the ${side}, should swing into the ${want}`);
+      if (Math.abs(th) < 1.2) fail.push(`stair door on ${L}: only opens ${(th * 57.3).toFixed(0)} degrees`);
+    }
+    // a door held open by something on the floor: the thing touches the leaf, on the side the door would
+    // close toward (anywhere else it couldn't hold it)
+    const sd = W.ext && W.ext.sideDoor, br = G.game.sideBrick;
+    if (sd && br) {
+      const d = sd.door, ux = (d.tip.x - d.hx) / d.w, uz = (d.tip.y - d.hz) / d.w, nx = -uz, nz = ux;
+      const dist = (br.position.x - d.hx) * nx + (br.position.z - d.hz) * nz;
+      const cTip = { x: d.hx + Math.cos(d.base) * d.w, z: d.hz - Math.sin(d.base) * d.w };
+      const closeSide = Math.sign((cTip.x - d.tip.x) * nx + (cTip.z - d.tip.y) * nz);
+      const gap = Math.abs(dist) - 0.045 / 2 - 0.05;
+      rows.push(`side-door brick ${gap.toFixed(3)} m off the leaf, ${Math.sign(dist) === closeSide ? 'closing side' : 'WRONG side'}`);
+      if (Math.sign(dist) !== closeSide) fail.push('the brick holding the side door open is on the side it opens toward, so it holds nothing');
+      if (gap > 0.01 || gap < -0.005) fail.push(`the brick holding the side door open is ${gap.toFixed(3)} m off the leaf`);
+    }
+    return { fail, summary: rows.join(' ') };
+  });
+  report('swing', res);
 }
 
 // ---------- facade ----------

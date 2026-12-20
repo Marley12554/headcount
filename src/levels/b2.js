@@ -267,7 +267,7 @@ export const b2 = {
     wheel.position.y = 1.25; floor.group.add(wheel);
     B.box('pipe_yellow', 41.38, 1.15, 15.2, 0.12, 0.2, 0.16);
     B.cyl('steel', 41.495, 1.25, 15.2, 0.015, 0.015, 0.12, 8, 0, 0, Math.PI / 2); // stem out to the wheel
-    sign(B, 'FUEL SUPPLY VALVE · NORMALLY OPEN', 40.502, 1.65, 15.2, Math.PI / 2, 0.55, 0.06, { bg: '#e6e0cc', fg: '#111', font: 'bold 18px Arial' });
+    sign(B, 'FUEL SUPPLY VALVE · NORMALLY OPEN', 40.502, 1.65, 13.8, Math.PI / 2, 0.55, 0.06, { bg: '#e6e0cc', fg: '#111', font: 'bold 18px Arial' });
     B.box('steel_dark', 41.38, 1.0, 15.315, 0.02, 0.18, 0.07); // tag, wired to the valve body
     let turnS = 0;
     floor.interact({

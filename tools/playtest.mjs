@@ -106,6 +106,12 @@ ts.forEach(log);
 const outside = await ev(() => {
   const G = __G, P = __P, res = [];
   P.place(27.5, -0.15, -41.3, Math.PI);
+  // the earlier sections walk through the lobby, which seals the side door behind you (the story does
+  // that once you're inside); this section starts a fresh arrival, so the side door is open again
+  if (G.flag('sealed')) {
+    delete G.flags.sealed; G.world.ext.sideDoor.shut = false;
+    const sh = G.world.floors.get(0).shutterDoor; if (sh) { sh.k = sh.target = 0; sh.mesh.scale.y = 0.0001; }
+  }
   const legs = [
     ['up the road in', [[27.5, -31], [27.5, -22]]],
     ['onto the plaza', [[27.5, -16], [24, -1.2]]],

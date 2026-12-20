@@ -11,7 +11,7 @@ import { sign } from '../game/things.js';
 
 // where the second stairwell's door is on each floor (the layouts differ, so it sits where each floor has a
 // clear stretch of solid wall at the far end from the main stair): wall line x, z and the side it faces
-const STAIR_B = { [-2]: [47.5, 34.0, 'x-'], [-1]: [47.5, 34.0, 'x-'], 0: [47.5, 34.0, 'x-'], 3: [30.4, 35.5, 'z-'], 7: [0.5, 10.4, 'x+'], 10: [46.6, 24.5, 'z-'], 14: [47.5, 33.8, 'x-'], 18: [47.5, 30.4, 'x-'] };
+const STAIR_B = { [-2]: [46.0, 35.5, 'z-'], [-1]: [44.4, 35.5, 'z-'], 0: [47.5, 34.0, 'x-'], 3: [30.4, 35.5, 'z-'], 7: [0.5, 10.4, 'x+'], 10: [46.6, 24.5, 'z-'], 14: [47.5, 33.8, 'x-'], 18: [47.5, 30.4, 'x-'] };
 
 // hanging plastic sheet geometry with soft vertical folds
 function sheetGeo(w, h, seed) {
