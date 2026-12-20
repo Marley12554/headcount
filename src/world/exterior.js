@@ -663,7 +663,24 @@ export class Exterior {
     // garage roll-up door in the building wall below grade
     B.box('wall_conc', 47.5, -4, 31, 0.2, 4.0, 6.0);
     const rollTex = canvasTex(256, 256, (c, w, h) => { c.fillStyle = '#57595b'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 10) { c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(0, y, w, 2); c.fillStyle = 'rgba(255,255,255,.06)'; c.fillRect(0, y + 3, w, 2); } c.fillStyle = '#b8a040'; c.font = 'bold 22px Arial'; c.textAlign = 'center'; c.fillText('GARAGE CLOSED', w / 2, 128); });
-    B.plane(new THREE.MeshStandardMaterial({ map: rollTex, roughness: 0.5, metalness: 0.5 }), 47.39, -2.4, 31, 4.2, 3.2, Math.PI / 2);
+    // on the ramp side of the wall (x 47.6), where you see it from the ramp: the curtain in its guide rails,
+    // a steel frame round the opening, a bottom bar with its seal, and the coil housing over the head. (It
+    // used to sit on the inside face, behind the concrete, so the ramp ended at a bare wall.)
+    B.plane(new THREE.MeshStandardMaterial({ map: rollTex, roughness: 0.5, metalness: 0.5 }), 47.66, -2.4, 31, 4.2, 3.2, Math.PI / 2);
+    for (const s of [-1, 1]) {
+      B.box('steel_dark', 47.66, -4, 31 + s * 2.2, 0.12, 3.4, 0.2); // jamb
+      B.box('steel', 47.7, -4, 31 + s * 2.075, 0.08, 3.2, 0.06); // guide rail the curtain runs in
+      B.box('steel_dark', 47.66, -4, 31 + s * 2.16, 0.1, 0.12, 0.12); // rail foot
+    }
+    B.box('steel_dark', 47.66, -0.8, 31, 0.12, 0.2, 4.6); // head
+    B.box('steel', 47.71, -4, 31, 0.07, 0.1, 4.1); // bottom bar
+    B.box('rubber', 47.71, -4, 31, 0.09, 0.025, 4.1); // its seal on the ground
+    B.box('steel', 47.71, -3.82, 31, 0.05, 0.08, 0.22); // lift handle
+    B.box('steel_dark', 47.71, -3.92, 30.3, 0.05, 0.1, 0.08); // floor lock
+    // the coil housing over the opening, on brackets to the wall
+    B.box('steel', 47.95, -0.6, 31, 0.6, 0.62, 4.7);
+    for (const z of [28.85, 33.15]) B.box('steel_dark', 47.79, -0.66, z, 0.38, 0.06, 0.06);
+    this.box(47.5, 28.7, 47.8, 33.3);
     B.box('yellow_metal', 49.5, -4, 29.4, 0.25, 1.0, 0.25); B.box('yellow_metal', 49.5, -4, 32.6, 0.25, 1.0, 0.25);
     this.circles.push({ x: 49.5, z: 29.4, r: 0.18 }, { x: 49.5, z: 32.6, r: 0.18 });
     // -------- back: service lane and loading dock --------
