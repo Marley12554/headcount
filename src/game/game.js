@@ -19,7 +19,7 @@ export const brightGamma = (b) => (b < 0.5 ? 1 + (0.5 - b) * 0.7 : 1 - (b - 0.5)
 // the two calibration squares, as display values at neutral: the first is the darkest detail the game
 // means you to see (keep it just visible), the second is darker than anything that matters (keep it hidden)
 export const CALIB_TONE = 0.04, CALIB_HIDE = 0.013;
-export const DEFAULT_SETTINGS = { sensN: 6, vol: 0.8, bright2: 0.5, scale: 1, shadow: true, invert: false };
+export const DEFAULT_SETTINGS = { sensN: 6, vol: 0.8, bright2: 0.5, scale: 1, shadow: true, invert: false, crouchToggle: false };
 
 export class Game {
   constructor() {
@@ -93,12 +93,12 @@ export class Game {
     if (s.bright !== undefined && s.bright2 === undefined) s.bright2 = Math.min(1, Math.max(0, 0.5 + (s.bright - 1) * 0.6));
     delete s.bright;
     $('sSens').value = s.sensN; $('sVol').value = s.vol; $('sBright').value = s.bright2; $('sScale').value = s.scale;
-    $('sShadow').checked = s.shadow; $('sInvert').checked = s.invert;
+    $('sShadow').checked = s.shadow; $('sInvert').checked = s.invert; $('sCrouch').checked = !!s.crouchToggle;
     this.applySettings();
   }
   applySettings() {
     const s = this.settings;
-    input.sens = s.sensN * 0.4; input.invert = s.invert;
+    input.sens = s.sensN * 0.4; input.invert = s.invert; input.crouchToggle = !!s.crouchToggle;
     $('sSensN').textContent = (+s.sensN).toFixed(1);
     G.audio.setVolume(s.vol);
     // brightness lifts or sinks the dark end of the picture (a display gamma after tone mapping), which is
@@ -118,7 +118,7 @@ export class Game {
     const s = this.settings;
     const bind = (id, k, f = parseFloat) => $(id).addEventListener('input', (e) => { s[k] = e.target.type === 'checkbox' ? e.target.checked : f(e.target.value); this.applySettings(); });
     bind('sSens', 'sensN'); bind('sVol', 'vol'); bind('sBright', 'bright2'); bind('sScale', 'scale');
-    bind('sShadow', 'shadow'); bind('sInvert', 'invert');
+    bind('sShadow', 'shadow'); bind('sInvert', 'invert'); bind('sCrouch', 'crouchToggle');
     // fullscreen: the browser's own (Safari needs the webkit names). The box follows the real state, since
     // Esc or the browser can leave fullscreen without asking us; Alt+Enter toggles it in game
     const doc = document, root = document.documentElement;
@@ -148,7 +148,7 @@ export class Game {
     window.addEventListener('keydown', (e) => { if (e.code === 'Enter' && e.altKey && fsOK) { e.preventDefault(); this.setFullscreen(!fsEl()); } });
     // Default: every setting back as it ships (fullscreen is the browser's, so it's left as it is); the small
     // one by the squares puts back only the brightness
-    const refresh = () => { $('sSens').value = s.sensN; $('sVol').value = s.vol; $('sBright').value = s.bright2; $('sScale').value = s.scale; $('sShadow').checked = s.shadow; $('sInvert').checked = s.invert; this.applySettings(); };
+    const refresh = () => { $('sSens').value = s.sensN; $('sVol').value = s.vol; $('sBright').value = s.bright2; $('sScale').value = s.scale; $('sShadow').checked = s.shadow; $('sInvert').checked = s.invert; $('sCrouch').checked = !!s.crouchToggle; this.applySettings(); };
     $('defaultsBtn').addEventListener('click', () => { Object.assign(s, DEFAULT_SETTINGS); refresh(); });
     $('brightDefault').addEventListener('click', () => { s.bright2 = DEFAULT_SETTINGS.bright2; refresh(); });
     $('startBtn').addEventListener('click', () => this.begin());

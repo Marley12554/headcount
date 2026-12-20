@@ -59,7 +59,13 @@ export class Player {
       if (input.down('KeyD') || input.down('ArrowRight')) mx += 1;
       if (input.joyX || input.joyY) { mx += input.joyX; mz += input.joyY; }
     }
-    const wantCrouch = !this.lockMove && (input.down('ControlLeft') || input.down('KeyC') || input.down('ControlRight') || input.crouchLatch);
+    // crouch: held by default; with Toggle crouch on, each press of the key flips it (the touch button is
+    // always a toggle)
+    const crouchKeys = ['ControlLeft', 'ControlRight', 'KeyC'];
+    if (input.crouchToggle) { if (crouchKeys.some((c) => input.hit(c))) this.crouchKeyLatch = !this.crouchKeyLatch; }
+    else this.crouchKeyLatch = false;
+    const keyCrouch = input.crouchToggle ? this.crouchKeyLatch : crouchKeys.some((c) => input.down(c));
+    const wantCrouch = !this.lockMove && (keyCrouch || input.crouchLatch);
     const zone = this.zone;
     const forceCrouch = zone && zone.forceCrouch;
     this.crouching = wantCrouch || forceCrouch;

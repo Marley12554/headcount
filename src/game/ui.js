@@ -64,6 +64,8 @@ export class UI {
   }
   update(dt) {
     this.updateStamina(dt);
+    const ci = this.crouchInd || (this.crouchInd = $('crouchInd'));
+    if (ci) { const on = !!(G.player && G.player.crouching && G.state === 'play'); if (on !== this.crouchShown) { this.crouchShown = on; ci.classList.toggle('show', on); } }
     if (this.capT > 0) { this.capT -= dt; if (this.capT <= 0) this.cap.classList.remove('show'); }
     if (this.reading) {
       this.readT += dt;
@@ -106,7 +108,7 @@ export class UI {
     const btn = $('tbInv'); if (btn) btn.classList.toggle('on', on);
     if (G.player) G.player.invLook = on && !input.touchMode; // the mouse drives the cursor instead
     if (!input.touchMode) this.showCursor(on);
-    if (G.audio) G.audio.play('paper', { vol: 0.35, rev: 0.1 });
+    if (G.audio) G.audio.play('bag', { vol: 0.5, rev: 0.05 });
   }
   wireInv() {
     if (!this.invEl) return;

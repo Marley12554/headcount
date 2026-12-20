@@ -127,7 +127,8 @@ export class Audio {
     if (this.ok) { if (this.ctx.state !== 'running') this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
-    const ctx = this.ctx = new AC();
+    // the smallest output delay the browser will give (key press to sound)
+    const ctx = this.ctx = new AC({ latencyHint: 'interactive' });
     this.ok = true;
     this.white = makeNoise(ctx, 2, 'white');
     this.pink = makeNoise(ctx, 3, 'pink');
@@ -469,7 +470,18 @@ const SOUNDS = {
   key(d, t, o) { const f = [941, 697, 697, 697, 770, 770, 770, 852, 852, 852][o.n || 0] || 900; this.tone(d, t, { f, dur: 0.1, vol: 0.1, curve: 'lin' }); this.tone(d, t, { f: f * 1.37, dur: 0.1, vol: 0.08, curve: 'lin' }); this.clicks(d, t, 1, { f: 3500, vol: 0.2 }); },
   pickup(d, t) { this.noiseBurst(d, t, { dur: 0.18, f: 3000, q: 0.6, vol: 0.18, a: 0.03 }); this.clicks(d, t + 0.05, 2, { f: 2600, vol: 0.18 }); },
   keys(d, t) { for (let i = 0; i < 7; i++) this.tone(d, t + Math.random() * 0.25, { f: 3000 + Math.random() * 3000, dur: 0.07, vol: 0.08, type: 'triangle' }); },
-  paper(d, t) { for (let i = 0; i < 8; i++) this.noiseBurst(d, t + i * 0.03 + Math.random() * 0.03, { dur: 0.04, f: 4000 + Math.random() * 2000, q: 0.7, vol: 0.12 }); },
+  // a sheet of paper handled: one soft rustle with a little crinkle in it, its loudest part at the start.
+  // (it used to be eight separate high clicks spread over a third of a second: a ratchet, or a gear winding)
+  paper(d, t) {
+    this.noiseBurst(d, t, { dur: 0.16, f: 2600, q: 0.5, vol: 0.16, a: 0.004 });
+    this.noiseBurst(d, t + 0.02, { dur: 0.08, f: 5200, q: 0.8, vol: 0.05, a: 0.006 });
+  },
+  // the bag opened or closed: a short soft fabric rustle and the weight shifting, nothing mechanical
+  bag(d, t) {
+    this.noiseBurst(d, t, { dur: 0.14, f: 1400, q: 0.45, vol: 0.2, a: 0.004 });
+    this.noiseBurst(d, t, { dur: 0.1, f: 3200, q: 0.6, vol: 0.06, a: 0.004 });
+    this.noiseBurst(d, t, { dur: 0.08, f: 240, type: 'lowpass', q: 0.7, vol: 0.18, a: 0.003 });
+  },
   clack(d, t) { this.noiseBurst(d, t, { dur: 0.03, f: 2000, q: 0.6, vol: 0.9 }); this.thump(d, t, { f: 80, vol: 0.9, dur: 0.18 }); this.tone(d, t, { f: 640, dur: 0.12, vol: 0.12, type: 'triangle' }); },
   tubeOn(d, t) { for (let i = 0; i < 5; i++) this.clicks(d, t + i * 0.12 + Math.random() * 0.1, 1, { f: 4000, vol: 0.18 }); this.tone(d, t + 0.6, { f: 120, dur: 1.2, vol: 0.05, type: 'sawtooth', a: 0.1, curve: 'lin' }); },
   ding(d, t) { [1046, 1569, 2093, 2637].forEach((f, i) => this.tone(d, t, { f, dur: 1.8 - i * 0.3, vol: [0.18, 0.08, 0.05, 0.03][i] })); },
