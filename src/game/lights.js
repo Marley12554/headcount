@@ -5,6 +5,7 @@ import { damp, clamp } from '../util.js';
 import { input } from './input.js';
 
 // ---------------- Flashlight ----------------
+const FLASH_OFF = [0.1, -0.12, -0.12];
 export class Flashlight {
   constructor(scene) {
     const s = this.spot = new THREE.SpotLight(0xfff1dc, 0, 45, 0.66, 0.6, 1.3);
@@ -13,7 +14,9 @@ export class Flashlight {
     s.shadow.mapSize.set(1024, 1024);
     s.shadow.camera.near = 0.08; s.shadow.camera.far = 45;
     s.shadow.bias = -0.0006; s.shadow.normalBias = 0.025;
-    s.shadow.radius = 2;
+    s.shadow.radius = 3;
+    // light bouncing off the lit floor and walls fills a torch's shadow a little; it is never pure black
+    s.shadow.intensity = 0.82;
     scene.add(s); scene.add(s.target);
     this.bounce = new THREE.PointLight(0xffe8d0, 0, 7, 1.6);
     scene.add(this.bounce);
@@ -36,7 +39,10 @@ export class Flashlight {
     const tq = cam.quaternion;
     const lam = player.camAnim ? 30 : 16;
     this.q.slerp(tq, 1 - Math.exp(-lam * dt));
-    const off = (this._off || (this._off = new THREE.Vector3())).set(0.2, -0.24, -0.15).applyQuaternion(this.q);
+    // held close to the eye line (not low at the hip), so the shadows it casts fall mostly behind what casts them
+    // instead of off to one side, where a raised object's shadow reads as a second black object floating beside it
+    const ov = this._offv || FLASH_OFF;
+    const off = (this._off || (this._off = new THREE.Vector3())).set(ov[0], ov[1], ov[2]).applyQuaternion(this.q);
     this.pos.copy(cam.position).add(off);
     // a hand-held light is pointed at whatever you are looking at, so the beam converges on it
     const fwd = (this._fw || (this._fw = new THREE.Vector3())).set(0, 0, -1).applyQuaternion(this.q);
