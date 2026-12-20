@@ -116,6 +116,33 @@ export class Game {
     const bind = (id, k, f = parseFloat) => $(id).addEventListener('input', (e) => { s[k] = e.target.type === 'checkbox' ? e.target.checked : f(e.target.value); this.applySettings(); });
     bind('sSens', 'sensN'); bind('sVol', 'vol'); bind('sBright', 'bright2'); bind('sScale', 'scale');
     bind('sShadow', 'shadow'); bind('sInvert', 'invert');
+    // fullscreen: the browser's own (Safari needs the webkit names). The box follows the real state, since
+    // Esc or the browser can leave fullscreen without asking us; Alt+Enter toggles it in game
+    const doc = document, root = document.documentElement;
+    const fsEl = () => doc.fullscreenElement || doc.webkitFullscreenElement || null;
+    const fsOK = !!(doc.fullscreenEnabled || doc.webkitFullscreenEnabled) && !!(root.requestFullscreen || root.webkitRequestFullscreen);
+    if (!fsOK) $('sFullRow').classList.add('hidden');
+    this.setFullscreen = (on) => {
+      try {
+        if (on && !fsEl()) {
+          const p = (root.requestFullscreen || root.webkitRequestFullscreen).call(root, { navigationUI: 'hide' });
+          if (p && p.catch) p.catch(() => { $('sFull').checked = !!fsEl(); });
+          // a browser can also turn the request down without a word: the box goes back to what's true
+          setTimeout(() => { $('sFull').checked = !!fsEl(); }, 1500);
+        }
+        else if (!on && fsEl()) { const p = (doc.exitFullscreen || doc.webkitExitFullscreen).call(doc); if (p && p.catch) p.catch(() => {}); }
+      } catch (e) { $('sFull').checked = !!fsEl(); }
+    };
+    const onFs = () => {
+      $('sFull').checked = !!fsEl();
+      G.renderer.resize();
+      // entering from the keyboard mid-game: the browser may drop the mouse lock on the way in, and a page
+      // in fullscreen may take it back without another click
+      if (fsEl() && G.state === 'play' && !this.paused && !input.locked && !input.touchMode) input.lock();
+    };
+    doc.addEventListener('fullscreenchange', onFs); doc.addEventListener('webkitfullscreenchange', onFs);
+    $('sFull').addEventListener('change', (e) => this.setFullscreen(e.target.checked));
+    window.addEventListener('keydown', (e) => { if (e.code === 'Enter' && e.altKey && fsOK) { e.preventDefault(); this.setFullscreen(!fsEl()); } });
     $('startBtn').addEventListener('click', () => this.begin());
     $('resumeBtn').addEventListener('click', () => this.resume());
     $('restartBtn').addEventListener('click', () => { this.resume(); this.respawn(true); });
