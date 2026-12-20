@@ -1,52 +1,81 @@
-// The player's own breathing when winded: rendered as sample math, one breath at a time, so no two are the
-// same. Air through an open mouth: noise shaped by the mouth and throat (a few broad formants), a slow rise
-// and fall, a little turbulence, and at the hardest a faint voiced edge on the way out. Close to the ears,
-// dry, never a rhythmic chuff.
-import { Biquad } from './steps.js';
-
+// The player's own breathing when winded, rendered as sample math one breath at a time, so no two are the
+// same. It is built the way a voice is: a source (air rushing through the throat, and on a hard breath out
+// the vocal folds just catching, the "huh" of someone out of breath) run through the shape of the mouth (a
+// relaxed open vowel: formant resonators in a chain, as in a speech synthesiser), then out past the lips.
+// The breathy voice is what makes it read as a person: noise alone through a filter reads as wind, a vent or
+// steam. The noise is also pulsed by each cycle of the voice, as it is in real breathy speech.
+//   exhale: "hhAH-hhh": a quick soft onset, the voiced part in the first half falling in pitch, a long tail
+//   inhale: through the open mouth, airier and a little higher, swelling and easing, never voiced (a voiced
+//           draw in is a gasp, which reads as fright)
+const TAU = Math.PI * 2;
 const rnd = (a, b) => a + Math.random() * (b - a);
+const gauss = () => { let s = 0; for (let i = 0; i < 4; i++) s += Math.random(); return (s - 2) * 1.7; };
 
-// inhale: true for the draw in, false for the push out. effort 0..1. returns a Float32Array
+// a two-pole resonator with unity gain at 0 Hz (Klatt's formant filter): chained, they make a vowel
+class Reson {
+  constructor(f, bw, sr) {
+    const r = Math.exp(-Math.PI * bw / sr), c = -r * r, b = 2 * r * Math.cos(TAU * f / sr), a = 1 - b - c;
+    this.a = a; this.b = b; this.c = c; this.y1 = 0; this.y2 = 0;
+  }
+  run(x) { const y = this.a * x + this.b * this.y1 + this.c * this.y2; this.y2 = this.y1; this.y1 = y; return y; }
+}
+class OnePole { constructor(f, sr) { this.k = Math.exp(-TAU * f / sr); this.y = 0; } lp(x) { this.y = x + (this.y - x) * this.k; return this.y; } }
+
+// inhale: true for the draw in, false for the push out. effort 0..1. dur in seconds. returns a Float32Array
 export function renderBreath(sr, { inhale = false, effort = 0.5, dur = null } = {}) {
-  const d = dur || (inhale ? rnd(0.62, 0.9) : rnd(0.65, 0.95)) * (1 - effort * 0.12);
-  // now and then the air goes through the nose as well: duller, lower, softer
-  const nose = Math.random() < 0.3 + (1 - effort) * 0.3;
+  const e = Math.max(0, Math.min(1, effort));
+  const d = dur || (inhale ? rnd(0.42, 0.62) : rnd(0.5, 0.78)) * (1 - e * 0.15);
   const n = Math.ceil(d * sr), out = new Float32Array(n);
-  // the mouth: an open 'h' as the air goes out, thinner and higher coming in
-  // (the draw in used to sit high, 1.5 to 3 kHz, with a hard cut at the top: a gasp, which read as fright)
+  // now and then, on easier breaths, the air goes out through the nose: duller, a hum low down, no voice
+  const nose = !inhale && Math.random() < 0.35 * (1 - e);
+  const k = rnd(0.94, 1.06); // this breath's mouth, a little different each time
   const F = inhale
-    ? [[rnd(880, 1080), 1.7, 0.8], [rnd(1650, 1950), 2.2, 0.42], [rnd(2700, 3000), 3.0, 0.12]]
-    : [[rnd(620, 760), 2.0, 1.0], [rnd(1150, 1350), 2.6, 0.65], [rnd(2400, 2800), 3.2, 0.32]];
-  if (nose) { F[0][0] *= 0.8; F[1][2] *= 0.6; F[2][2] *= 0.4; F.push([rnd(420, 520), 3.5, 0.5]); }
-  const bands = F.map(([f, q, l]) => ({ bp: new Biquad('bp', f, q, sr), l }));
-  const hp = new Biquad('hp', inhale ? 300 : 240, 0.7, sr), lp = new Biquad('lp', nose ? 2800 : inhale ? 3800 : 4600, 0.7, sr), lp2 = new Biquad('lp', 5000, 0.7, sr);
-  // turbulence: a slow random wobble in how hard the air moves
-  const tb = new Biquad('lp', 14, 0.7, sr);
-  // a faint voiced edge on the hardest exhales: glottal pulses, low, through the same mouth
-  const voiced = !inhale && effort > 0.55 ? (effort - 0.55) * 0.18 : 0;
-  let f0 = rnd(108, 128), ph = 0;
-  const vb = [new Biquad('bp', F[0][0], 4, sr), new Biquad('bp', F[1][0], 5, sr)];
+    ? [[760 * k, 160], [1450 * k, 200], [2650 * k, 260], [3600 * k, 320]]
+    : nose ? [[300 * k, 120], [1000 * k, 260], [2300 * k, 300]]
+      : [[640 * k, 110], [1180 * k, 130], [2450 * k, 180], [3450 * k, 260]];
+  const tract = F.map(([f, bw]) => new Reson(f, bw, sr));
+  // the noise of the air: a little tilt (rushing air is darker than white), and lip radiation (a first
+  // difference) at the end, which lifts the top again the way a real mouth does
+  const tilt = new OnePole(inhale ? 2600 : 1800, sr), wobble = new OnePole(9, sr);
+  let lipPrev = 0, hpY = 0, hpX = 0;
+  const hpK = Math.exp(-TAU * (inhale ? 220 : 160) / sr);
+  // the voice: on a breath out, from a light effort upward; the harder, the more of it
+  const voice = inhale || nose ? 0 : Math.max(0, (e - 0.15) / 0.85) * 0.75;
+  const f0a = rnd(128, 146), f0b = f0a * rnd(0.78, 0.86); // falls across the "huh"
+  let ph = 0, amp = 1, f0 = f0a;
   for (let i = 0; i < n; i++) {
     const u = i / n;
-    // in: swells slowly and eases off, never snatched. out: a soft start, a long easing tail
-    const env = inhale ? Math.sin(Math.PI * Math.pow(u, 1.6)) ** 2.0 : Math.sin(Math.PI * Math.pow(u, 0.72)) ** 1.8;
-    const w = Math.random() * 2 - 1;
-    let x = 0;
-    for (const b of bands) x += b.bp.run(w) * b.l;
-    x += w * 0.06; // a little unshaped air
-    const tur = 1 + tb.run((Math.random() * 2 - 1) * 9) * 0.22;
-    let y = hp.run(x) * tur;
-    if (voiced) {
-      ph += f0 / sr; if (ph >= 1) ph -= 1; f0 *= 0.99998;
-      const g = ph < 0.4 ? Math.sin(Math.PI * ph / 0.4) ** 2 : 0;
-      y += (vb[0].run(g) * 1.0 + vb[1].run(g) * 0.5) * voiced * Math.sin(Math.PI * Math.min(1, u * 1.4)) * 3;
+    // loudness of the air
+    const air = inhale
+      ? Math.pow(Math.sin(Math.PI * Math.pow(u, 1.15)), 2.0)
+      : Math.min(1, u / 0.06) * Math.pow(1 - u, 1.5) * (1 - 0.25 * Math.exp(-u * 30));
+    // the voice: in quickly, gone by a little past halfway
+    const vEnv = voice ? Math.min(1, u / 0.05) * Math.max(0, 1 - u / 0.55) ** 1.3 : 0;
+    // glottal cycle (Rosenberg pulse), with the small irregularity of a tired voice
+    let g = 0, dg = 0;
+    if (vEnv > 0) {
+      const prev = ph;
+      ph += f0 / sr;
+      if (ph >= 1) { ph -= 1; f0 = (f0a + (f0b - f0a) * u) * (1 + gauss() * 0.012); amp = 1 + gauss() * 0.08; }
+      const op = 0.45, cl = 0.18;
+      const shape = (p) => (p < op ? 0.5 * (1 - Math.cos(Math.PI * p / op)) : p < op + cl ? Math.cos(0.5 * Math.PI * (p - op) / cl) : 0);
+      g = shape(ph) * amp; dg = (g - shape(prev < ph ? prev : 0) * amp) * sr / f0 * 0.12;
     }
-    out[i] = lp2.run(lp.run(y)) * env;
+    // the air, pulsed by the voice where there is one (breathy voice), and wobbling a little in strength
+    const w = gauss() * 0.5;
+    const turb = 1 + wobble.lp(gauss() * 2.4) * 0.6;
+    const asp = tilt.lp(w) * turb * air * (vEnv > 0 ? 1 - 0.55 * vEnv + 0.55 * vEnv * g : 1);
+    let x = asp + dg * vEnv * voice;
+    for (const r of tract) x = r.run(x);
+    // past the lips (a first difference, then a gentle high-pass to keep the rumble out)
+    const lip = x - lipPrev; lipPrev = x;
+    hpY = hpK * (hpY + lip - hpX); hpX = lip;
+    out[i] = hpY;
   }
-  // level: by effort; the draw in is a little quieter than the push out
-  let e = 0; for (let i = 0; i < n; i++) e += out[i] * out[i];
-  const g = (inhale ? 0.012 : 0.017) * (nose ? 0.75 : 1) * (0.6 + effort * 0.55) / Math.sqrt(e / n + 1e-9);
-  const fade = Math.floor(0.03 * sr);
-  for (let i = 0; i < n; i++) out[i] *= g * (i < fade ? i / fade : i > n - fade ? (n - i) / fade : 1);
+  // level by effort; the draw in sits a little under the push out
+  let s2 = 0; for (let i = 0; i < n; i++) s2 += out[i] * out[i];
+  const g = (inhale ? 0.016 : 0.022) * (nose ? 0.7 : 1) * (0.55 + e * 0.6) / Math.sqrt(s2 / n + 1e-12);
+  const fi = Math.floor(0.012 * sr), fo = Math.floor(0.04 * sr);
+  for (let i = 0; i < n; i++) out[i] *= g * (i < fi ? i / fi : i > n - fo ? (n - i) / fo : 1);
   return out;
 }

@@ -536,7 +536,7 @@ const SOUNDS = {
   knock(d, t) { const n = 2 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) { this.thump(d, t + i * 0.18, { f: 140, vol: 0.4, dur: 0.12 }); this.tone(d, t + i * 0.18, { f: 820, dur: 0.3, vol: 0.06, type: 'triangle' }); } },
   gasp(d, t) { this.noiseBurst(d, t, { dur: 0.35, f: 1500, q: 1.2, vol: 0.4, a: 0.03, buf: this.pink }); this.noiseBurst(d, t, { dur: 0.25, f: 700, q: 2, vol: 0.2, a: 0.03 }); },
   // the player out of breath: each breath rendered fresh (see breath.js), so it never repeats or chuffs
-  breathOut(d, t, o) { this.breathBuf(d, t, false, o.effort ?? 0.5); },
+  breathOut(d, t, o) { this.breathBuf(d, t, false, o.effort ?? 0.5, o.dur ?? null); },
   breathIn(d, t, o) { this.breathBuf(d, t, true, o.effort ?? 0.5, o.dur ?? null); },
   heart(d, t, o) { const v = o.v ?? 1; this.tone(d, t, { f: 52, f2: 38, dur: 0.12, vol: 0.5 * v }); this.tone(d, t + 0.17, { f: 46, f2: 34, dur: 0.14, vol: 0.38 * v }); },
   plastic(d, t) { for (let i = 0; i < 10; i++) this.noiseBurst(d, t + i * 0.04 + Math.random() * 0.04, { dur: 0.05, f: 3500 + Math.random() * 3000, q: 1.5, vol: 0.16 }); },
