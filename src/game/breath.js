@@ -1,21 +1,22 @@
 // The player's own breathing when winded, rendered as sample math one breath at a time, so no two are the
-// same. It is built the way a voice is: a source (air rushing through the throat, and on a hard breath out
-// the vocal folds just catching, the "huh" of someone out of breath) run through the shape of the mouth (a
-// relaxed open vowel: formant resonators in a chain, as in a speech synthesiser), then out past the lips.
-// The breathy voice is what makes it read as a person: noise alone through a filter reads as wind, a vent or
-// steam. The noise is also pulsed by each cycle of the voice, as it is in real breathy speech.
-//   exhale: "hhAH-hhh": a quick soft onset, the voiced part in the first half falling in pitch, a long tail
-//   inhale: through the open mouth, airier and a little higher, swelling and easing, never voiced (a voiced
-//           draw in is a gasp, which reads as fright)
+// same. What a tired person sounds like close up is mostly air: a soft "hhh" out of an open mouth, shaped only
+// loosely by it, and a quieter, softer draw in. Two earlier tries are kept, unused, beside this file: plain
+// filtered hiss (breath_eerie.js: read as something not human) and a voiced, formant-shaped breath
+// (breath_v2.js: read as "HAA PO", a monstrous inhale, a digital exhale and a far too deep nose breath).
+// So here:
+//   no clear vowel: the mouth's resonances are two to three times wider than a vowel's, so the air is only
+//   coloured by it, never says "aa" or "o"
+//   no voice in the draw in, ever; on the way out only a faint, rough, low catch at the hardest, never a tone
+//   no hard starts: every breath swells in over 60-120 ms and fades out
+//   nothing deep or boomy: no nose hum, the bottom kept light, the top kept soft
 const TAU = Math.PI * 2;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const gauss = () => { let s = 0; for (let i = 0; i < 4; i++) s += Math.random(); return (s - 2) * 1.7; };
 
-// a two-pole resonator with unity gain at 0 Hz (Klatt's formant filter): chained, they make a vowel
 class Reson {
   constructor(f, bw, sr) {
-    const r = Math.exp(-Math.PI * bw / sr), c = -r * r, b = 2 * r * Math.cos(TAU * f / sr), a = 1 - b - c;
-    this.a = a; this.b = b; this.c = c; this.y1 = 0; this.y2 = 0;
+    const r = Math.exp(-Math.PI * bw / sr), c = -r * r, b = 2 * r * Math.cos(TAU * f / sr);
+    this.a = 1 - b - c; this.b = b; this.c = c; this.y1 = 0; this.y2 = 0;
   }
   run(x) { const y = this.a * x + this.b * this.y1 + this.c * this.y2; this.y2 = this.y1; this.y1 = y; return y; }
 }
@@ -24,58 +25,42 @@ class OnePole { constructor(f, sr) { this.k = Math.exp(-TAU * f / sr); this.y = 
 // inhale: true for the draw in, false for the push out. effort 0..1. dur in seconds. returns a Float32Array
 export function renderBreath(sr, { inhale = false, effort = 0.5, dur = null } = {}) {
   const e = Math.max(0, Math.min(1, effort));
-  const d = dur || (inhale ? rnd(0.42, 0.62) : rnd(0.5, 0.78)) * (1 - e * 0.15);
+  const d = dur || (inhale ? rnd(0.45, 0.65) : rnd(0.55, 0.8)) * (1 - e * 0.15);
   const n = Math.ceil(d * sr), out = new Float32Array(n);
-  // now and then, on easier breaths, the air goes out through the nose: duller, a hum low down, no voice
-  const nose = !inhale && Math.random() < 0.35 * (1 - e);
-  const k = rnd(0.94, 1.06); // this breath's mouth, a little different each time
-  const F = inhale
-    ? [[760 * k, 160], [1450 * k, 200], [2650 * k, 260], [3600 * k, 320]]
-    : nose ? [[300 * k, 120], [1000 * k, 260], [2300 * k, 300]]
-      : [[640 * k, 110], [1180 * k, 130], [2450 * k, 180], [3450 * k, 260]];
-  const tract = F.map(([f, bw]) => new Reson(f, bw, sr));
-  // the noise of the air: a little tilt (rushing air is darker than white), and lip radiation (a first
-  // difference) at the end, which lifts the top again the way a real mouth does
-  const tilt = new OnePole(inhale ? 2600 : 1800, sr), wobble = new OnePole(9, sr);
-  let lipPrev = 0, hpY = 0, hpX = 0;
-  const hpK = Math.exp(-TAU * (inhale ? 220 : 160) / sr);
-  // the voice: on a breath out, from a light effort upward; the harder, the more of it
-  const voice = inhale || nose ? 0 : Math.max(0, (e - 0.15) / 0.85) * 0.75;
-  const f0a = rnd(128, 146), f0b = f0a * rnd(0.78, 0.86); // falls across the "huh"
-  let ph = 0, amp = 1, f0 = f0a;
+  const k = rnd(0.93, 1.07);
+  // the mouth: two broad humps (an open, relaxed mouth: no vowel), plus some of the plain air
+  // (a hint of an open mouth: wider than a vowel's formants, so the air is coloured, not speaking)
+  const humps = inhale ? [[950 * k, 520, 0.45], [2000 * k, 750, 0.32]] : [[680 * k, 320, 0.6], [1400 * k, 420, 0.42], [2500 * k, 560, 0.2]];
+  const rs = humps.map(([f, bw, l]) => ({ r: new Reson(f, bw, sr), l }));
+  const tilt = new OnePole(inhale ? 2200 : 1700, sr), top1 = new OnePole(inhale ? 3200 : 3000, sr), top2 = new OnePole(inhale ? 4200 : 3800, sr);
+  const wob = new OnePole(7, sr);
+  let hpX = 0, hpY = 0; const hpK = Math.exp(-TAU * (inhale ? 380 : 260) / sr);
+  // the catch in the throat at the hardest breaths out: not a tone, a few rough, irregular low pulses that
+  // gate the air (as a tired throat does), faint
+  const rough = inhale ? 0 : Math.max(0, (e - 0.6) / 0.4) * 0.35;
+  let ph = 0, per = sr / rnd(95, 110), gate = 1;
+  const att = (inhale ? rnd(0.16, 0.22) : rnd(0.14, 0.2)) * d;
   for (let i = 0; i < n; i++) {
-    const u = i / n;
-    // loudness of the air
-    const air = inhale
-      ? Math.pow(Math.sin(Math.PI * Math.pow(u, 1.15)), 2.0)
-      : Math.min(1, u / 0.06) * Math.pow(1 - u, 1.5) * (1 - 0.25 * Math.exp(-u * 30));
-    // the voice: in quickly, gone by a little past halfway
-    const vEnv = voice ? Math.min(1, u / 0.05) * Math.max(0, 1 - u / 0.55) ** 1.3 : 0;
-    // glottal cycle (Rosenberg pulse), with the small irregularity of a tired voice
-    let g = 0, dg = 0;
-    if (vEnv > 0) {
-      const prev = ph;
-      ph += f0 / sr;
-      if (ph >= 1) { ph -= 1; f0 = (f0a + (f0b - f0a) * u) * (1 + gauss() * 0.012); amp = 1 + gauss() * 0.08; }
-      const op = 0.45, cl = 0.18;
-      const shape = (p) => (p < op ? 0.5 * (1 - Math.cos(Math.PI * p / op)) : p < op + cl ? Math.cos(0.5 * Math.PI * (p - op) / cl) : 0);
-      g = shape(ph) * amp; dg = (g - shape(prev < ph ? prev : 0) * amp) * sr / f0 * 0.12;
+    const u = i / n, t = i / sr;
+    // in: a slow swell to two thirds of the way and a gentle close; out: a soft rise, then a long fall
+    const env = inhale
+      ? Math.pow(Math.sin(0.5 * Math.PI * Math.min(1, u / 0.62)), 2) * Math.pow(Math.max(0, 1 - Math.max(0, u - 0.62) / 0.38), 1.6)
+      : Math.pow(Math.sin(0.5 * Math.PI * Math.min(1, t / att)), 2) * Math.pow(1 - u, 1.25);
+    let w = tilt.lp(gauss() * 0.6) * (1 + wob.lp(gauss() * 2.2) * 0.5);
+    if (rough > 0 && u < 0.5) {
+      ph += 1; if (ph >= per) { ph -= per; per = sr / (rnd(92, 112)) * (1 + gauss() * 0.06); gate = 1 - rough * (0.5 + Math.random() * 0.5); }
+      const local = ph / per; w *= local < 0.35 ? 1 : gate + (1 - gate) * (1 - Math.min(1, (0.5 - u) * 4)) * 0;
     }
-    // the air, pulsed by the voice where there is one (breathy voice), and wobbling a little in strength
-    const w = gauss() * 0.5;
-    const turb = 1 + wobble.lp(gauss() * 2.4) * 0.6;
-    const asp = tilt.lp(w) * turb * air * (vEnv > 0 ? 1 - 0.55 * vEnv + 0.55 * vEnv * g : 1);
-    let x = asp + dg * vEnv * voice;
-    for (const r of tract) x = r.run(x);
-    // past the lips (a first difference, then a gentle high-pass to keep the rumble out)
-    const lip = x - lipPrev; lipPrev = x;
-    hpY = hpK * (hpY + lip - hpX); hpX = lip;
-    out[i] = hpY;
+    let x = w * 0.35;
+    for (const h of rs) x += h.r.run(w) * h.l;
+    x = top2.lp(top1.lp(x));
+    hpY = hpK * (hpY + x - hpX); hpX = x;
+    out[i] = hpY * env;
   }
-  // level by effort; the draw in sits a little under the push out
+  // levels: the draw in well under the push out (it's the quieter half of a breath)
   let s2 = 0; for (let i = 0; i < n; i++) s2 += out[i] * out[i];
-  const g = (inhale ? 0.016 : 0.022) * (nose ? 0.7 : 1) * (0.55 + e * 0.6) / Math.sqrt(s2 / n + 1e-12);
-  const fi = Math.floor(0.012 * sr), fo = Math.floor(0.04 * sr);
-  for (let i = 0; i < n; i++) out[i] *= g * (i < fi ? i / fi : i > n - fo ? (n - i) / fo : 1);
+  const g = (inhale ? 0.011 : 0.02) * (0.55 + e * 0.6) / Math.sqrt(s2 / n + 1e-12);
+  const fo = Math.floor(0.03 * sr);
+  for (let i = 0; i < n; i++) out[i] *= g * (i > n - fo ? (n - i) / fo : 1);
   return out;
 }
