@@ -456,39 +456,48 @@ export function plastic(key = 'a', { seed = 111 } = {}) {
   });
 }
 
-// glass rain streaks (alpha mask)
-export function rainGlass() {
-  return cached('rainglass', () => {
+// rain on glass, as two maps used together: an alpha map (how much of the pane's light it takes) and a
+// colour map. Water on a window is clear, so a drop is not a pale blob: it is a small lens that shows a
+// darker rim where it bends the light away, a thin bright highlight where it catches it, and a clearer
+// middle; runs are thin dark lines with a bright edge, ending in a drop.
+function rainGlassMaps() {
+  return cached('rainglass2', () => {
     const w = 1024, h = 1024;
-    const c = cnv(w, h);
-    const ctx = c.getContext('2d');
-    ctx.clearRect(0, 0, w, h);
+    const A = cnv(w, h), C = cnv(w, h);
+    const a = A.getContext('2d'), c = C.getContext('2d');
+    a.fillStyle = 'rgb(102,102,102)'; a.fillRect(0, 0, w, h); // the bare pane: 40% of the glass's opacity
+    c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h);
     const r = mulberry32(777);
-    // beads: soft-edged, slightly heavier at the bottom where the water collects
-    for (let i = 0; i < 900; i++) {
-      const x = r() * w, y = r() * h, s = 1.6 + r() * r() * 7;
-      const a = 0.22 + r() * 0.4;
-      const g = ctx.createRadialGradient(x, y + s * 0.25, 0, x, y, s * 1.3);
-      g.addColorStop(0, `rgba(255,255,255,${a * 0.55})`); g.addColorStop(0.7, `rgba(255,255,255,${a})`); g.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.ellipse(x, y, s, s * 1.25, 0, 0, 7); ctx.fill();
-    }
-    // runs: a drop that got heavy and went, leaving a thin wet trail above it
-    for (let i = 0; i < 70; i++) {
+    const drop = (x, y, s) => {
+      // rim: a darker ring that takes more of the light
+      a.lineWidth = Math.max(1, s * 0.35); a.strokeStyle = 'rgb(255,255,255)';
+      a.beginPath(); a.ellipse(x, y, s, s * 1.2, 0, 0, 7); a.stroke();
+      c.lineWidth = a.lineWidth; c.strokeStyle = 'rgb(70,78,84)';
+      c.beginPath(); c.ellipse(x, y, s, s * 1.2, 0, 0, 7); c.stroke();
+      // middle: clearer than the pane around it
+      a.fillStyle = 'rgb(60,60,60)'; a.beginPath(); a.ellipse(x, y + s * 0.1, s * 0.7, s * 0.85, 0, 0, 7); a.fill();
+      // the highlight: a small bright crescent up and to one side
+      a.fillStyle = 'rgb(255,255,255)'; c.fillStyle = '#ffffff';
+      for (const g of [a, c]) { g.beginPath(); g.ellipse(x - s * 0.35, y - s * 0.45, Math.max(0.8, s * 0.22), Math.max(0.8, s * 0.14), -0.6, 0, 7); g.fill(); }
+    };
+    for (let i = 0; i < 1100; i++) drop(r() * w, r() * h, 1.2 + r() * r() * 6);
+    for (let i = 0; i < 60; i++) {
       const x = r() * w, y = r() * h, len = 40 + r() * 260;
-      ctx.strokeStyle = `rgba(255,255,255,${0.08 + r() * 0.14})`;
-      ctx.lineWidth = 1.2 + r() * 2.2; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(x, y);
       let xx = x;
-      for (let k = 0; k < len; k += 10) { xx += (r() - 0.5) * 3; ctx.lineTo(xx, y + k); }
-      ctx.stroke();
-      const s = 3 + r() * 4;
-      ctx.fillStyle = `rgba(255,255,255,${0.35 + r() * 0.3})`;
-      ctx.beginPath(); ctx.ellipse(xx, y + len, s, s * 1.3, 0, 0, 7); ctx.fill();
+      const pts = [];
+      for (let k = 0; k < len; k += 8) { xx += (r() - 0.5) * 2.5; pts.push([xx, y + k]); }
+      const lw = 1.2 + r() * 1.8;
+      for (const [g, col, wdt, off] of [[a, 'rgb(230,230,230)', lw, 0], [c, 'rgb(80,88,94)', lw, 0], [c, 'rgb(255,255,255)', lw * 0.35, -lw * 0.35]]) {
+        g.strokeStyle = col; g.lineWidth = wdt; g.lineCap = 'round';
+        g.beginPath(); pts.forEach(([px, py], k) => (k ? g.lineTo(px + off, py) : g.moveTo(px + off, py))); g.stroke();
+      }
+      drop(xx, y + len, 3 + r() * 3);
     }
-    return tex(c, { srgb: false, rep: [1, 1] });
+    return { alpha: tex(A, { srgb: false, rep: [1, 1] }), color: tex(C, { rep: [1, 1] }) };
   });
 }
+export function rainGlass() { return rainGlassMaps().alpha; }
+export function rainGlassColor() { return rainGlassMaps().color; }
 
 // spotlight cookie: realistic flashlight beam with hotspot, ring, and spill
 export function flashlightCookie() {

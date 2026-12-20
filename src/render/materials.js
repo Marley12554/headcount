@@ -72,7 +72,8 @@ const defs = {
   // misc
   glass: () => {
     const m = new THREE.MeshStandardMaterial({ color: 0x9fb2bd, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide });
-    if (G.rain) m.alphaMap = T.rainGlass();
+    // in rain: clear drops and runs on the pane (see textures.rainGlass), never pale blobs
+    if (G.rain) { m.alphaMap = T.rainGlass(); m.map = T.rainGlassColor(); m.opacity = 0.3; }
     return m;
   },
   glass_int: () => new THREE.MeshStandardMaterial({ color: 0xb8c6cc, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide }),
