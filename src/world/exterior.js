@@ -27,6 +27,7 @@ function brickTex() {
   }, { wrap: true });
   return t;
 }
+defineMat('hivis', () => new THREE.MeshStandardMaterial({ color: 0xb8c21c, roughness: 0.8 }));
 defineMat('brick', () => { const t = brickTex(); t.repeat.set(1, 1); return new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 }); });
 defineMat('granite', () => new THREE.MeshStandardMaterial({ color: 0x2c2b2a, roughness: 0.3, metalness: 0.1 }));
 defineMat('curb', () => { const m = M('sidewalk').clone(); return m; });
@@ -501,34 +502,143 @@ export class Exterior {
     B.box('steel', 24.0, 0.93, GZ - 0.04, 0.012, 0.1, 0.012);
     B.box('steel_dark', 24.0, 0.83, GZ - 0.045, 0.05, 0.06, 0.025);
     // -------- the gatehouse, on the west shoulder just inside the gate --------
+    // a small prefab guard booth: ribbed metal wall panels over a dark kick band, aluminium-framed windows
+    // with mullions and sills, a framed steel door with its lever, a flat roof with an overhang, fascia,
+    // gutter and downspout, grime run down from the sills; inside, the guard's counter and things
     {
       const x0 = 14.8, x1 = 18.4, z0 = -45.9, z1 = -42.1, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, W = x1 - x0, D = z1 - z0;
       const Y = 0.14, H = 2.5, lo = 1.0, hi = 2.2, t = 0.08;
+      const panelTex = canvasTex(512, 512, (c, w, h) => {
+        const r = mulberry32(41);
+        c.fillStyle = '#b3ab95'; c.fillRect(0, 0, w, h);
+        // ribbed panels: a shallow rib every 1/8, a deeper seam every 1/2
+        for (let x = 0; x < w; x += w / 8) { c.fillStyle = 'rgba(255,250,235,0.18)'; c.fillRect(x + 2, 0, 3, h); c.fillStyle = 'rgba(0,0,0,0.16)'; c.fillRect(x + 5, 0, 2, h); }
+        for (let x = 0; x < w; x += w / 2) { c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(x, 0, 3, h); }
+        // dirt: rain-washed streaks from the top, splash grime near the bottom
+        for (let i = 0; i < 70; i++) { const x = r() * w, len = 40 + r() * 260; const g = c.createLinearGradient(0, 0, 0, len); g.addColorStop(0, `rgba(60,52,38,${0.12 + r() * 0.2})`); g.addColorStop(1, 'rgba(60,52,38,0)'); c.fillStyle = g; c.fillRect(x, 0, 1 + r() * 3, len); }
+        const gb = c.createLinearGradient(0, h * 0.7, 0, h); gb.addColorStop(0, 'rgba(50,44,32,0)'); gb.addColorStop(1, 'rgba(50,44,32,0.5)'); c.fillStyle = gb; c.fillRect(0, h * 0.7, w, h * 0.3);
+        for (let i = 0; i < 900; i++) { c.fillStyle = `rgba(40,34,24,${r() * 0.12})`; c.fillRect(r() * w, r() * h, 1 + r() * 3, 1 + r() * 3); }
+      });
+      panelTex.wrapS = panelTex.wrapT = THREE.RepeatWrapping;
+      const panel = new THREE.MeshStandardMaterial({ map: panelTex, roughness: 0.7, metalness: 0.15 });
+      const kick = 'steel_dark', frame = 'steel_dark', trim = 'painted_metal';
+      const streakTex = canvasTex(128, 256, (c, w, h) => {
+        const r = mulberry32(42); c.clearRect(0, 0, w, h);
+        for (let i = 0; i < 22; i++) { const x = r() * w, len = h * (0.3 + r() * 0.7); const g = c.createLinearGradient(0, 0, 0, len); g.addColorStop(0, `rgba(40,30,18,${0.35 + r() * 0.3})`); g.addColorStop(1, 'rgba(40,30,18,0)'); c.fillStyle = g; c.fillRect(x, 0, 2 + r() * 5, len); }
+      });
+      const streak = new THREE.MeshStandardMaterial({ map: streakTex, transparent: true, depthWrite: false, roughness: 1 });
+      // slab and corner posts
       B.box('ce_conc', cx, 0, cz, W + 0.3, Y, D + 0.3);
-      for (const [x, z] of [[x0 + 0.05, z0 + 0.05], [x1 - 0.05, z0 + 0.05], [x0 + 0.05, z1 - 0.05], [x1 - 0.05, z1 - 0.05]]) B.box('steel_dark', x, Y, z, 0.1, H, 0.1);
-      // west wall solid; east (the road) and south glazed above the sill; north has the door
-      B.box('plastic_beige', x0 + t / 2, Y, cz, t, H, D - 0.2);
-      for (const [x, z, w, d] of [[x1 - t / 2, cz, t, D - 0.2], [cx, z0 + t / 2, W - 0.2, t]]) {
-        B.box('plastic_beige', x, Y, z, w, lo, d);
-        B.box('glass_int', x, Y + lo, z, w === t ? 0.02 : w, hi - lo, d === t ? 0.02 : d);
-        B.box('plastic_beige', x, Y + hi, z, w, H - hi, d);
+      for (const [x, z] of [[x0 + 0.05, z0 + 0.05], [x1 - 0.05, z0 + 0.05], [x0 + 0.05, z1 - 0.05], [x1 - 0.05, z1 - 0.05]]) {
+        B.box('steel_dark', x, Y, z, 0.1, H, 0.1);
+        B.box(trim, x, Y + 0.25, z, 0.13, H - 0.25, 0.13); // corner trim
       }
-      B.box('steel_dark', x1 - t / 2, Y + lo, cz, t + 0.02, hi - lo, 0.06); // mullion
+      // a wall run between two points along x or z: kick band, panelled wall with a window opening, framed glazing
+      const wallRun = (ax, az, bx, bz, win, outN) => {
+        const alongX = az === bz, L = alongX ? Math.abs(bx - ax) : Math.abs(bz - az);
+        const mx = (ax + bx) / 2, mz = (az + bz) / 2, sx = alongX ? L : t, sz = alongX ? t : L;
+        const box = (m, y, h, a0 = 0, a1 = L, d = 0, th = t, uv = 0) => {
+          const c0 = (alongX ? Math.min(ax, bx) : Math.min(az, bz)) + (a0 + a1) / 2, len = a1 - a0;
+          const ox = alongX ? 0 : d * outN, oz = alongX ? d * outN : 0;
+          B.box(m, alongX ? c0 : mx + ox, y, alongX ? mz + oz : c0, alongX ? len : th, h, alongX ? th : len, 0, 0, 0, uv);
+        };
+        box(kick, Y, 0.25, 0, L, 0, t + 0.01);
+        if (!win) { box(panel, Y + 0.25, H - 0.25, 0, L, 0, t, 0.5); return; }
+        const [w0, w1, n] = win;
+        box(panel, Y + 0.25, lo - 0.25, 0, L, 0, t, 0.5);
+        box(panel, Y + hi, H - hi, 0, L, 0, t, 0.5);
+        if (w0 > 0) box(panel, Y + lo, hi - lo, 0, w0, 0, t, 0.5);
+        if (w1 < L) box(panel, Y + lo, hi - lo, w1, L, 0, t, 0.5);
+        box('glass_int', Y + lo, hi - lo, w0, w1, 0, 0.012);
+        // frame: sill (sloped out past the wall), head, jambs, and mullions dividing the panes
+        box(frame, Y + lo - 0.03, 0.03, w0 - 0.04, w1 + 0.04, 0.025, t + 0.07);
+        box(frame, Y + hi, 0.04, w0 - 0.02, w1 + 0.02, 0, t + 0.02);
+        box(frame, Y + lo, hi - lo, w0, w0 + 0.045, 0, t + 0.02);
+        box(frame, Y + lo, hi - lo, w1 - 0.045, w1, 0, t + 0.02);
+        for (let k = 1; k < n; k++) { const a = w0 + (w1 - w0) * k / n; box(frame, Y + lo, hi - lo, a - 0.02, a + 0.02, 0, t + 0.02); }
+        box(frame, Y + lo + 0.62, 0.03, w0, w1, 0, t + 0.02); // transom rail
+        // grime run down the wall from the sill
+        const cxs = (alongX ? Math.min(ax, bx) : Math.min(az, bz)) + (w0 + w1) / 2, sw = (w1 - w0) * 0.9;
+        const off = t / 2 + 0.004;
+        B.plane(streak, alongX ? cxs : mx + outN * off, Y + lo - 0.36, alongX ? mz + outN * off : cxs, sw, 0.62, alongX ? (outN > 0 ? 0 : Math.PI) : (outN > 0 ? Math.PI / 2 : -Math.PI / 2));
+      };
+      // west: solid; east (the road): three panes; south: two panes; north: the door, then one pane
+      B.box(kick, x0 + t / 2, Y, cz, t + 0.01, 0.25, D - 0.2); B.box(panel, x0 + t / 2, Y + 0.25, cz, t, H - 0.25, D - 0.2, 0, 0, 0, 0.5);
+      wallRun(x1 - t / 2, z0 + 0.1, x1 - t / 2, z1 - 0.1, [0.2, D - 0.4, 3], 1);
+      wallRun(x0 + 0.1, z0 + t / 2, x1 - 0.1, z0 + t / 2, [0.3, W - 0.5, 2], -1);
       const dx0 = 15.2, dx1 = 16.1;
-      B.box('plastic_beige', (x0 + 0.1 + dx0) / 2, Y, z1 - t / 2, dx0 - x0 - 0.1, H, t);
-      B.box('door_steel', (dx0 + dx1) / 2, Y, z1 - t / 2, dx1 - dx0, 2.1, 0.05);
-      B.box('steel', dx1 - 0.08, Y + 1.0, z1 + 0.005, 0.1, 0.03, 0.03);
-      B.box('plastic_beige', (dx0 + dx1) / 2, Y + 2.1, z1 - t / 2, dx1 - dx0, H - 2.1, t);
-      B.box('plastic_beige', (dx1 + x1 - 0.1) / 2, Y, z1 - t / 2, x1 - 0.1 - dx1, lo, t);
-      B.box('glass_int', (dx1 + x1 - 0.1) / 2, Y + lo, z1 - t / 2, x1 - 0.1 - dx1, hi - lo, 0.02);
-      B.box('plastic_beige', (dx1 + x1 - 0.1) / 2, Y + hi, z1 - t / 2, x1 - 0.1 - dx1, H - hi, t);
+      // north wall: panel left of the door, the door in its frame, then a window to the corner
+      B.box(kick, (x0 + 0.1 + dx0) / 2, Y, z1 - t / 2, dx0 - x0 - 0.1, 0.25, t + 0.01);
+      B.box(panel, (x0 + 0.1 + dx0) / 2, Y + 0.25, z1 - t / 2, dx0 - x0 - 0.1, H - 0.25, t, 0, 0, 0, 0.5);
+      wallRun(dx1, z1 - t / 2, x1 - 0.1, z1 - t / 2, [0.12, x1 - 0.1 - dx1 - 0.12, 1], 1);
+      B.box(panel, (dx0 + dx1) / 2, Y + 2.1, z1 - t / 2, dx1 - dx0, H - 2.1, t, 0, 0, 0, 0.5);
+      // door frame, leaf, kick plate, lever and rose both sides, a closer arm, a vision panel
+      for (const x of [dx0 + 0.025, dx1 - 0.025]) B.box(frame, x, Y, z1 - t / 2, 0.05, 2.1, t + 0.03);
+      B.box(frame, (dx0 + dx1) / 2, Y + 2.06, z1 - t / 2, dx1 - dx0, 0.05, t + 0.03);
+      const lx0 = dx0 + 0.05, lx1 = dx1 - 0.05, lw = lx1 - lx0, lcx = (lx0 + lx1) / 2;
+      B.box('door_steel', lcx, Y, z1 - t / 2, lw, 2.06, 0.045);
+      B.box('steel', lcx, Y + 0.02, z1 - t / 2, lw - 0.04, 0.22, 0.05); // kick plate
+      B.box('glass_int', lcx, Y + 1.35, z1 - t / 2, 0.2, 0.5, 0.05);
+      B.box(frame, lcx, Y + 1.33, z1 - t / 2, 0.24, 0.02, 0.055); B.box(frame, lcx, Y + 1.85, z1 - t / 2, 0.24, 0.02, 0.055);
+      for (const s of [-1, 1]) {
+        const zf = z1 - t / 2 + s * 0.0225;
+        B.cyl('steel', lx1 - 0.08, Y + 1.0, zf + s * 0.006, 0.028, 0.028, 0.012, 12, Math.PI / 2); // rose
+        B.box('steel', lx1 - 0.08, Y + 0.99, zf + s * 0.03, 0.03, 0.02, 0.05); // lever neck
+        B.box('steel', lx1 - 0.15, Y + 0.99, zf + s * 0.052, 0.14, 0.022, 0.018); // lever
+      }
+      B.box(frame, lcx + 0.12, Y + 2.0, z1 - t / 2 - 0.06, 0.26, 0.05, 0.05); // the closer, inside, on the head
+      B.box('door_steel', lcx + 0.12, Y + 2.0, z1 - t / 2 - 0.035, 0.03, 0.04, 0.03);
+      // roof: slab with an overhang, fascia all round, a gutter along the back and its downspout
       B.box('steel_dark', cx, Y + H, cz, W + 0.5, 0.14, D + 0.5);
-      // inside: the counter under the road window, a dead monitor, a stool
+      for (const [x, z, w, d] of [[cx, z0 - 0.25, W + 0.54, 0.02], [cx, z1 + 0.25, W + 0.54, 0.02], [x0 - 0.25, cz, 0.02, D + 0.5], [x1 + 0.25, cz, 0.02, D + 0.5]]) B.box(trim, x, Y + H - 0.06, z, w, 0.24, d);
+      const gx = x0 - 0.33, gy = Y + H + 0.02;
+      B.pipe(frame, [gx, gy, z0 - 0.2], [gx, gy, z1 + 0.2], 0.06, 10);
+      for (const z of [z0 - 0.2, z1 + 0.2]) B.cyl(frame, gx, gy, z + (z < cz ? -0.004 : 0.004), 0.062, 0.062, 0.008, 12, Math.PI / 2); // end caps
+      for (let z = z0; z <= z1 + 0.01; z += D / 3) B.box(frame, gx + 0.04, gy - 0.065, z, 0.1, 0.012, 0.02); // gutter brackets
+      B.pipe(frame, [gx, gy - 0.04, z1 - 0.3], [gx, 0.28, z1 - 0.3], 0.035, 8);
+      B.pipe(frame, [gx, 0.28, z1 - 0.3], [gx - 0.22, 0.08, z1 - 0.3], 0.035, 8);
+      B.sphere(frame, gx, 0.28, z1 - 0.3, 0.04);
+      B.box('ce_conc', gx - 0.3, 0, z1 - 0.3, 0.3, 0.06, 0.22); // splash block
+      for (const y of [0.9, 1.9]) B.box(frame, gx + 0.03, y, z1 - 0.3, 0.06, 0.02, 0.04); // straps to the wall
+      B.plane(streak, x0 - 0.004, Y + H - 0.5, z0 + 0.6, 0.8, 0.9, -Math.PI / 2); // rust run from the gutter
+      // a wall pack over the door, long dead
+      B.box(trim, (dx0 + dx1) / 2, Y + 2.25, z1 + 0.06, 0.22, 0.16, 0.12);
+      B.box('glass_int', (dx0 + dx1) / 2, Y + 2.24, z1 + 0.125, 0.16, 0.1, 0.01);
+      // inside: the counter under the road window with a monitor, keyboard, phone, logbook and a mug;
+      // an office chair pushed back; a coat hook with a hi-vis vest; a calendar; a light fixture; a heater
       B.box('desk_dark', x1 - 0.33, Y + 0.9, cz, 0.5, 0.05, D - 0.5);
       B.box('desk_dark', x1 - 0.33, Y, cz - D / 2 + 0.3, 0.5, 0.9, 0.04);
-      B.box('plastic_dark', x1 - 0.4, Y + 0.95, cz + 0.4, 0.38, 0.28, 0.06, 0.3);
-      B.box('plastic_dark', x1 - 0.4, Y + 0.95, cz + 0.4, 0.14, 0.02, 0.14, 0.3);
-      B.cyl('steel_dark', x1 - 1.0, Y + 0.33, cz - 0.2, 0.03, 0.03, 0.66, 8); B.cyl('plastic_dark', x1 - 1.0, Y + 0.68, cz - 0.2, 0.18, 0.18, 0.05, 12);
+      B.box('desk_dark', x1 - 0.33, Y, cz + D / 2 - 0.3, 0.5, 0.9, 0.04);
+      B.box('desk_dark', x1 - 0.15, Y + 0.1, cz, 0.04, 0.8, D - 0.6); // modesty panel
+      B.box('plastic_dark', x1 - 0.4, Y + 0.95, cz + 0.4, 0.38, 0.28, 0.06, 0.3); // monitor
+      B.box('plastic_dark', x1 - 0.37, Y + 0.95, cz + 0.39, 0.04, 0.06, 0.04, 0.3); // its neck
+      B.box('plastic_dark', x1 - 0.37, Y + 0.95, cz + 0.39, 0.14, 0.012, 0.14, 0.3);
+      B.box('plastic_dark', x1 - 0.52, Y + 0.95, cz + 0.2, 0.14, 0.018, 0.42, 0.15); // keyboard
+      B.box('plastic_beige', x1 - 0.32, Y + 0.95, cz - 0.55, 0.18, 0.06, 0.2, -0.2); // desk phone
+      B.box('plastic_dark', x1 - 0.3, Y + 1.01, cz - 0.6, 0.05, 0.03, 0.18, -0.2); // its handset
+      B.box('paper', x1 - 0.42, Y + 0.95, cz - 0.15, 0.3, 0.012, 0.22, 0.1); // the logbook, open
+      B.box('fabric_blue', x1 - 0.42, Y + 0.95, cz - 0.15, 0.31, 0.006, 0.225, 0.1);
+      B.cyl('plastic_beige', x1 - 0.25, Y + 0.995, cz - 1.05, 0.04, 0.035, 0.09, 10); // mug
+      for (let k = 0; k < 4; k++) B.box('paper', x1 - 0.45 + k * 0.03, Y + 0.95 + k * 0.004, cz + 0.95 - k * 0.04, 0.21, 0.003, 0.29, k * 0.2);
+      // the chair, pushed back and turned
+      const chx = x1 - 1.05, chz = cz - 0.25;
+      for (let k = 0; k < 5; k++) { const a = k * Math.PI * 2 / 5; B.box('plastic_dark', chx + Math.cos(a) * 0.14, Y + 0.03, chz + Math.sin(a) * 0.14, 0.28, 0.03, 0.04, -a); B.sphere('rubber', chx + Math.cos(a) * 0.27, Y + 0.025, chz + Math.sin(a) * 0.27, 0.025); }
+      B.cyl('steel', chx, Y + 0.26, chz, 0.022, 0.022, 0.42, 8);
+      B.box('fabric_blue', chx, Y + 0.47, chz, 0.46, 0.08, 0.46, 0.5);
+      B.box('fabric_blue', chx - 0.21, Y + 0.55, chz + 0.1, 0.06, 0.55, 0.42, 0.5);
+      // hook and vest on the west wall, a calendar beside it
+      B.box('steel', x0 + t + 0.02, Y + 1.7, cz + 0.9, 0.04, 0.03, 0.03);
+      B.box('hivis', x0 + t + 0.035, Y + 1.05, cz + 0.9, 0.03, 0.66, 0.42);
+      const calTex = canvasTex(128, 192, (c, w, h) => {
+        c.fillStyle = '#e8e4d6'; c.fillRect(0, 0, w, h); c.fillStyle = '#7a2a1a'; c.fillRect(0, 0, w, 52); c.fillStyle = '#eee'; c.font = 'bold 18px Arial'; c.textAlign = 'center'; c.fillText('OCTOBER', w / 2, 32);
+        c.strokeStyle = '#9a968a'; for (let i = 0; i <= 7; i++) { c.beginPath(); c.moveTo(6 + i * 16.6, 64); c.lineTo(6 + i * 16.6, 184); c.stroke(); } for (let j = 0; j <= 5; j++) { c.beginPath(); c.moveTo(6, 64 + j * 24); c.lineTo(122, 64 + j * 24); c.stroke(); }
+        c.strokeStyle = '#a01010'; c.lineWidth = 2; for (let i = 0; i < 11; i++) { const x = 6 + (i % 7) * 16.6, y = 64 + Math.floor(i / 7) * 24; c.beginPath(); c.moveTo(x + 3, y + 3); c.lineTo(x + 14, y + 21); c.stroke(); }
+      });
+      B.plane(new THREE.MeshStandardMaterial({ map: calTex, roughness: 0.8 }), x0 + t + 0.004, Y + 1.45, cz - 0.7, 0.3, 0.45, Math.PI / 2);
+      B.box('plastic_beige', cx, Y + H - 0.05, cz, 1.0, 0.05, 0.25); // ceiling fixture
+      B.box('glass_int', cx, Y + H - 0.065, cz, 0.94, 0.015, 0.2);
+      B.box('plastic_beige', x0 + 0.45, Y, z0 + 0.45, 0.35, 0.45, 0.18, 0.4); // space heater
+      B.box('steel_dark', x0 + 0.45, Y + 0.12, z0 + 0.45, 0.28, 0.22, 0.185, 0.4);
       // the notice by the window, for whoever drives in
       const nt = canvasTex(256, 176, (c, w, h) => {
         c.fillStyle = '#1d3a2c'; c.fillRect(0, 0, w, h); c.strokeStyle = '#d8d4c4'; c.lineWidth = 4; c.strokeRect(8, 8, w - 16, h - 16);
