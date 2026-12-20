@@ -566,6 +566,10 @@ export class Exterior {
     this.litMat = litMat;
     const pos = [], uv = [], nrm = [], idx = [];
     const pos2 = [], uv2 = [], nrm2 = [], idx2 = [];
+    // the gondola openings on the built floors: a window pane that fills the gap whenever that floor's rooms
+    // aren't drawn (from the ground, every floor but the lobby is hidden, so the bare gap showed straight
+    // through the building to the sky)
+    const plugs = new Map();
     const r = mulberry32(5150);
     const built = new Set([3, 7, 10, 18]); // floors with real rooms behind the BMU drop (15 has a solid north wall)
     const quad = (P, U, N, I, a, b, c, d, n, u0, u1, v0, v1) => {
@@ -586,6 +590,12 @@ export class Exterior {
           const gondola = axis === 'z' && fixed < 1 && c.x >= 37 && c.x < 42 && built.has(L);
           const u0 = ((lit ? 3 : variant) + 0.0) / 4, u1 = ((lit ? 3 : variant) + 1) / 4;
           const parts = gondola ? [[y0, L * 4 + 0.85, vy0, 0.85 / 4], [L * 4 + 2.55, y1, 2.55 / 4, vy1]] : [[y0, y1, vy0, vy1]];
+          if (gondola) {
+            const key = L + (lit ? ':lit' : '');
+            if (!plugs.has(key)) plugs.set(key, { L, lit, P: [], U: [], N: [], I: [] });
+            const g = plugs.get(key), ya = L * 4 + 0.85, yb = L * 4 + 2.55, x0 = flip ? c.x + 1 : c.x, x1 = flip ? c.x : c.x + 1;
+            quad(g.P, g.U, g.N, g.I, [x0, ya, fixed], [x1, ya, fixed], [x1, yb, fixed], [x0, yb, fixed], normal, u0, u1, 0.85 / 4, 2.55 / 4);
+          }
           for (const [ya, yb, va, vb] of parts) {
             const P = lit ? pos2 : pos, U = lit ? uv2 : uv, N = lit ? nrm2 : nrm, I = lit ? idx2 : idx;
             if (axis === 'z') {
@@ -615,6 +625,8 @@ export class Exterior {
     };
     mk(pos, uv, nrm, idx, mat);
     mk(pos2, uv2, nrm2, idx2, litMat);
+    this.plugs = new Map();
+    for (const g of plugs.values()) { mk(g.P, g.U, g.N, g.I, g.lit ? litMat : mat); this.plugs.set(this.shell.children[this.shell.children.length - 1], g.L); }
     // structural columns (pilasters) and corners, full height above the lobby
     const B = new Builder();
     for (let x = 6; x < 47; x += 6) { B.box('facade', x + 0.5, 3.9, 0.3, 1.0, 76.1, 0.24); B.box('facade', x + 0.5, 3.9, 35.7, 1.0, 76.1, 0.24); }

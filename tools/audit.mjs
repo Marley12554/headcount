@@ -16,6 +16,8 @@
 //   outdoor    outside: the walkable ground (flood fill from the start) stays inside the fence, every place the
 //              game needs outside is reachable on foot, and every tree / fern / shrub stands on the ground with
 //              nothing below head height reaching into the clearing or onto the road
+//   facade     outside: rays from all round the tower at every floor's height meet the facade itself, never
+//              pass through it into the building or out to the sky (no see-through gaps from the ground)
 // usage: npm run dev && CHROME_PATH=... node tools/audit.mjs [section ...]   (default: all)
 // exits non-zero when any section fails, so it can gate a push.
 import { open } from './harness.mjs';
@@ -638,6 +640,40 @@ if (run('hitch')) {
     return { fail, summary: `${n} doors opened, ${R.info.programs.length} programs total, longest frame ${worst.toFixed(0)} ms (software renderer)` };
   });
   report('hitch', res);
+}
+
+// ---------- facade ----------
+// from the ground, only the lobby and the roof are drawn, so every window band must still read as a solid
+// face: a ray aimed at the facade from outside has to stop on it (within 0.6 m of its plane), at every
+// 1 m across each face and every 0.5 m up it, from 20 to 30 m out, straight in and slanted both ways
+if (run('facade')) {
+  const res = await ev(() => {
+    const G = __G, W = G.world, fail = [];
+    G.game.tp(27.5, -0.15, -41.3, Math.PI, 0); G.game.sim(0.2);
+    const meshes = [];
+    const shown = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
+    G.scene.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && shown(o) && !(o.material && o.material.transparent && o.material.opacity < 0.3)) meshes.push(o); });
+    // only what can stand between a ray and the tower: anything whose bounds reach the tower's box
+    const tb = new G.THREE.Box3(new G.THREE.Vector3(-1, 3, -1), new G.THREE.Vector3(49, 81, 37)), bb = new G.THREE.Box3();
+    for (let i = meshes.length - 1; i >= 0; i--) { bb.setFromObject(meshes[i]); if (!bb.intersectsBox(tb)) meshes.splice(i, 1); }
+    const rc = new G.THREE.Raycaster(), V = G.THREE.Vector3;
+    const faces = [
+      { n: [0, -1], fixed: 0.38, axis: 'x', len: 48 }, { n: [0, 1], fixed: 35.62, axis: 'x', len: 48 },
+      { n: [-1, 0], fixed: 0.38, axis: 'z', len: 36 }, { n: [1, 0], fixed: 47.62, axis: 'z', len: 36 },
+    ];
+    let rays = 0, holes = 0; const where = new Map();
+    for (const f of faces) for (let a = 1.25; a < f.len - 1; a += 1.0) for (let y = 4.3; y < 79.8; y += 0.5) for (const [out, slant] of [[30, 0], [20, 0.5], [20, -0.5]]) {
+      const tx = f.axis === 'x' ? a : f.fixed, tz = f.axis === 'x' ? f.fixed : a;
+      const ox = tx + f.n[0] * out + (f.axis === 'x' ? slant * out : 0), oz = tz + f.n[1] * out + (f.axis === 'z' ? slant * out : 0);
+      const o = new V(ox, 1.6, oz), t = new V(tx, y, tz), d = t.clone().sub(o), L = d.length(); d.divideScalar(L);
+      rc.set(o, d); rc.far = L + 5; rays++;
+      const h = rc.intersectObjects(meshes, false)[0];
+      if (!h || h.distance > L + 0.6) { holes++; const k = `${f.n} face, floor ${Math.floor(y / 4)}, ${f.axis}=${Math.floor(a)}`; where.set(k, (where.get(k) || 0) + 1); }
+    }
+    for (const [k, n] of where) fail.push(`${k}: ${n} rays go through`);
+    return { fail, summary: `${rays} rays at the four faces, floors 1 to 19, ${holes} pass through` };
+  });
+  report('facade', res);
 }
 
 await close();

@@ -133,7 +133,11 @@ export class World {
       this.elev.car.visible = carVis;
       for (const [L, ld] of this.elev.landing) ld.grp.visible = vis.has(L);
     }
-    if (this.ext) this.ext.setVisible(extVis, shellVis);
+    if (this.ext) {
+      this.ext.setVisible(extVis, shellVis);
+      // a floor's gondola opening shows that floor's rooms when they're drawn, and a pane when they aren't
+      if (this.ext.plugs) for (const [m, L] of this.ext.plugs) m.visible = !vis.has(L);
+    }
     this.stairVis = stairVis; this.carVis = carVis; this.extVis = extVis; this.shellVis = shellVis;
   }
   fixtureVisible(fx) {
