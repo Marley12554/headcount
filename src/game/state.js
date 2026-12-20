@@ -18,8 +18,10 @@ export const G = {
   has(id) { return !!this.inv[id]; },
   take(id) { delete this.inv[id]; this.invOrder = this.invOrder.filter((x) => x !== id); },
   // noise events for the monster: radius in meters
+  // src: who made it ('partner' for the AI partner's steps and doors; nothing for yours)
+  noiseSrc: null,
   noise(x, y, z, r, kind = 'generic') {
-    this.noises.push({ x, y, z, r, t: this.t, kind, level: Math.round(y / 4) });
+    this.noises.push({ x, y, z, r, t: this.t, kind, level: Math.round(y / 4), src: this.noiseSrc });
     if (this.noises.length > 30) this.noises.shift();
   },
 };

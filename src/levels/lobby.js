@@ -521,7 +521,8 @@ function buildTurnstiles(floor, g, cabXs) {
         if (!near(L, x, z, r)) continue;
         const A = L.home + L.dir * L.off;
         if (clear(L, A, x, z, r)) continue;
-        const prev = L.prev || { x, z };
+        // whoever this is (you, or the AI partner): where they were last frame
+        const prev = (L.prevs && L.prevs.get(G.collAgent || G.player)) || { x, z };
         // which way this pass goes: away from the side you came from (fixed until the turn ends)
         const dir = L.dir || (prev.z < L.z ? 1 : -1);
         // the most the rotor can turn this frame
@@ -546,9 +547,12 @@ function buildTurnstiles(floor, g, cabXs) {
     dt = Math.min(0.05, dt);
     const p = G.player, onFloor = p && p.zone && p.zone.floor === floor;
     const mo = G.monster, moHere = mo && mo.active && mo.level === 0;
+    // the bodies that push through: you, and the AI partner when it's with you on this floor
+    const pa = G.partner, bodies = [];
+    if (onFloor) bodies.push(p);
+    if (pa && pa.enabled && !pa.dead && pa.zone && pa.zone.floor === floor) bodies.push(pa);
     for (const L of lanes) {
-      const pr = p ? p.r : 0.3;
-      const pIn = onFloor && near(L, p.pos.x, p.pos.z, pr);
+      const ins = bodies.filter((b) => near(L, b.pos.x, b.pos.z, b.r));
       // the monster walks through too: it turns the rotor, it isn't held by it
       if (moHere && near(L, mo.pos.x, mo.pos.z, 0.26)) {
         const dir = L.dir || (mo.pos.z < L.z ? 1 : -1);
@@ -556,7 +560,7 @@ function buildTurnstiles(floor, g, cabXs) {
         if (a !== null && a > L.off) { if (!L.dir) L.dir = dir; L.want = Math.max(L.want, a); }
       }
       const pushed = L.want > L.off + 1e-4;
-      L.contact = pushed || (pIn && !clear(L, L.home + L.dir * L.off, p.pos.x, p.pos.z, pr + 0.04));
+      L.contact = pushed || ins.some((b) => !clear(L, L.home + L.dir * L.off, b.pos.x, b.pos.z, b.r + 0.04));
       const o0 = L.off;
       if (pushed) {
         // turned by the push, as far as the damper and the rotor's weight let it go this frame
@@ -576,7 +580,7 @@ function buildTurnstiles(floor, g, cabXs) {
         }
         // a turning arm stops against you rather than swinging into you: the one you pushed, or the next one
         // rising into place behind you
-        if (pIn) { const rs = riser(L); if (!clear(L, L.home + L.dir * L.off, p.pos.x, p.pos.z, pr) || (rs && segD(p.pos.x, p.pos.z, rs) < pr + R_ARM)) { L.off = o0; L.w = 0; } }
+        for (const b of ins) { const rs = riser(L); if (!clear(L, L.home + L.dir * L.off, b.pos.x, b.pos.z, b.r) || (rs && segD(b.pos.x, b.pos.z, rs) < b.r + R_ARM)) { L.off = o0; L.w = 0; } }
       }
       if (L.off >= Math.PI * 2 / 3 - 1e-4) {
         // home on the next stop: the cam drops into its notch
@@ -588,7 +592,9 @@ function buildTurnstiles(floor, g, cabXs) {
       L.angle = L.home + L.dir * L.off;
       L.spin.quaternion.setFromAxisAngle(axis, L.angle);
       L.want = -1;
-      L.prev = onFloor ? { x: p.pos.x, z: p.pos.z } : null;
+      if (!L.prevs) L.prevs = new Map();
+      L.prevs.clear();
+      for (const b of bodies) L.prevs.set(b, { x: b.pos.x, z: b.pos.z });
     }
   });
   return lanes;

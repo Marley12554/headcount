@@ -133,6 +133,20 @@ body.touch .ctl.tch { display: block; }
 #tbLight { right: calc(56px + env(safe-area-inset-right)); bottom: calc(129px + env(safe-area-inset-bottom)); width: 42px; height: 42px; } /* 105 deg */
 #tbInv { right: calc(64px + env(safe-area-inset-right)); top: calc(14px + env(safe-area-inset-top)); }
 #tbPause { right: calc(22px + env(safe-area-inset-right)); top: calc(14px + env(safe-area-inset-top)); }
+#tbTalk { right: calc(106px + env(safe-area-inset-right)); top: calc(14px + env(safe-area-inset-top)); display: none; }
+body.partnerOn #tbTalk { display: flex; }
+.ctl .pq { display: none; } body.partnerOn .ctl .pq { display: inline; }
+/* the AI partner's lines: upright and small, a cooler tone than your own thoughts, a little camera before them */
+#ptalk { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(17% + env(safe-area-inset-bottom)); max-width: 70%; display: flex; align-items: center; gap: 8px; opacity: 0; transition: opacity .5s; font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 15px; letter-spacing: .04em; color: rgba(196,214,232,.9); text-shadow: 0 0 5px #000, 0 0 2px #000; }
+#ptalk.show { opacity: 1; transition: opacity .15s; }
+#ptalk.whisper { font-size: 13px; color: rgba(196,214,232,.6); font-style: italic; }
+#ptalk svg { width: 16px; height: 16px; flex: none; fill: none; stroke: rgba(150,190,230,.75); stroke-width: 1.5; }
+/* the talk wheel: five choices round a ring */
+#pwheel { position: fixed; inset: 0; display: none; pointer-events: none; }
+#pwheel.show { display: block; pointer-events: auto; }
+#pwheel .hub { position: absolute; left: 50%; top: 50%; width: 236px; height: 236px; transform: translate(-50%, -50%); border-radius: 50%; border: 1px solid rgba(196,214,232,.18); background: radial-gradient(circle, rgba(0,0,0,.5), rgba(0,0,0,.15) 70%, rgba(0,0,0,0) 72%); }
+#pwheel .opt { position: absolute; transform: translate(-50%, -50%); padding: 6px 11px; border: 1px solid rgba(196,214,232,.25); border-radius: 4px; background: rgba(8,10,12,.7); font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 13px; letter-spacing: .06em; color: rgba(196,214,232,.75); white-space: nowrap; cursor: pointer; }
+#pwheel .opt.sel { color: #e6eef6; border-color: rgba(196,214,232,.8); background: rgba(40,60,80,.55); }
 #rotate { position: fixed; inset: 0; z-index: 40; background: #000; display: none; align-items: center; justify-content: center; }
 #rotate svg { width: 72px; fill: none; stroke: rgba(230,222,205,.5); stroke-width: 1.6; stroke-linecap: round; }
 @media (orientation: portrait) { body.touch #rotate { display: flex; } }

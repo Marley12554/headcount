@@ -1,0 +1,295 @@
+// The AI partner, played in a headless browser through the game's own step (keys held for you; the partner
+// drives itself). Each part prints what happened and a verdict.
+//   1. follow: outside from the car, up the plaza, in through the side door, through a lobby turnstile
+//   2. stairs: up three flights and out onto a floor, the partner behind you all the way
+//   3. a shut door: you go through and shut it behind you; the partner opens it and comes through
+//   4. wait, hide, check that room, small talk
+//   5. caught: the thing in the building finds it alone, it's gone for the run, you aren't touched
+//   6. movement is yours: the same stepBody numbers (top speed walking, sprinting, crouched; stamina)
+//   7. screenshots into shots/: its face, following on the stairs, the talk wheel, a line on screen
+// usage: npm run dev && CHROME_PATH=... node tools/partner.mjs [only=1,2,...]
+import { open } from './harness.mjs';
+import fs from 'fs';
+fs.mkdirSync('shots', { recursive: true });
+const only = (process.argv.find((a) => a.startsWith('only=')) || '').slice(5).split(',').filter(Boolean);
+const want = (k) => !only.length || only.includes(String(k));
+const { page, ev, shot, close } = await open({ w: 960, h: 540 });
+await ev(() => {
+  const G = __G;
+  G.game.startHeadless(); G.director.cool = 1e9;
+  const P = window.__P = {};
+  P.quiet = () => { G.monster.reset(); G.monster.active = false; G.director.cool = 1e9; G.director.canHunt = () => false; };
+  P.quiet();
+  P.place = (x, y, z, yaw = 0, pitch = 0) => { G.game.tp(x, y, z, yaw, pitch); G.player.vel.set(0, 0); G.player.stamina = 1; G.player.exhausted = false; };
+  // one frame of the game, keys as given; watches the partner for jumps and for standing in you
+  P.watch = { jumps: 0, maxJump: 0, overlap: 0, maxBehind: 0, frames: 0, teleports: 0 };
+  P.frame = (keys = {}) => {
+    const pa = G.partner, x0 = pa.pos.x, y0 = pa.pos.y, z0 = pa.pos.z;
+    G.input.keys = keys; G.input.mdx = 0; G.input.mdy = 0;
+    G.game.sim(1 / 30, () => { G.world.updateVisibility(); });
+    G.input.pressed = {};
+    const W = P.watch; W.frames++;
+    const j = Math.hypot(pa.pos.x - x0, pa.pos.z - z0, pa.pos.y - y0);
+    if (j > 0.6) W.teleports++; else W.maxJump = Math.max(W.maxJump, j);
+    const p = G.player, d = Math.hypot(pa.pos.x - p.pos.x, pa.pos.z - p.pos.z);
+    if (d < 0.5 && Math.abs(pa.pos.y - p.pos.y) < 1) W.overlap++;
+    W.maxBehind = Math.max(W.maxBehind, Math.hypot(d, pa.pos.y - p.pos.y));
+  };
+  P.reset = () => { P.watch = { jumps: 0, maxJump: 0, overlap: 0, maxBehind: 0, frames: 0, teleports: 0 }; };
+  P.walkTo = (x, z, tol = 0.35, maxSec = 20, run = false) => {
+    const p = G.player; let t = 0, best = 1e9, stuckT = 0;
+    while (t < maxSec) {
+      const dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz);
+      if (d < tol) return { ok: true, t };
+      if (d < best - 0.02) { best = d; stuckT = 0; } else stuckT += 1 / 30;
+      if (stuckT > 3) return { ok: false, t, at: [p.pos.x.toFixed(2), p.pos.y.toFixed(2), p.pos.z.toFixed(2)] };
+      p.yaw = Math.atan2(-dx, -dz);
+      P.frame(run ? { KeyW: true, ShiftLeft: true } : { KeyW: true });
+      t += 1 / 30;
+    }
+    return { ok: false, t, timeout: true, at: [p.pos.x.toFixed(2), p.pos.y.toFixed(2), p.pos.z.toFixed(2)] };
+  };
+  P.idle = (sec) => { for (let t = 0; t < sec; t += 1 / 30) P.frame({}); };
+  P.dist = () => { const p = G.player.pos, a = G.partner.pos; return Math.hypot(p.x - a.x, p.z - a.z, p.y - a.y); };
+  P.pa = () => { const a = G.partner; return `${a.pos.x.toFixed(2)},${a.pos.y.toFixed(2)},${a.pos.z.toFixed(2)} ${a.zone ? a.zone.kind : '-'} ${a.mode}`; };
+  P.pressE = () => { G.input.pressed = { KeyE: true }; P.frame({ KeyE: true }); P.frame({}); };
+  P.cmd = (id) => G.partner.command(id);
+});
+const out = [];
+const log = (s) => { out.push(s); console.log(s); };
+const verdict = (name, fails) => log(`== ${name}: ${fails.length ? 'FAIL' : 'ok'}` + (fails.length ? '\n  - ' + fails.join('\n  - ') : ''));
+
+// ---- 1. follow outside, into the lobby, through a turnstile ----
+if (want(1)) {
+  const r = await ev(() => {
+    const G = __G, P = __P, fails = [], rows = [];
+    P.place(27.5, -0.15, -41.3, Math.PI);
+    G.partner.enable(true); P.reset(); P.idle(0.5);
+    const legs = [['up the road', [[27.5, -31], [27.5, -22]]], ['onto the plaza', [[27.5, -16], [24, -1.2]]], ['round to the side door', [[39.5, -1.6], [50, 2], [49.4, 8.5]]], ['in through the side door', [[46.4, 8.5], [42, 8.5]]]];
+    for (const [name, pts] of legs) {
+      for (const [x, z] of pts) { const w = P.walkTo(x, z, 0.45, 40); if (!w.ok) { fails.push(`you got stuck ${name}, at ${w.at}`); break; } }
+      P.idle(4);
+      const d = P.dist();
+      rows.push(`${name}: partner ${d.toFixed(1)} m from you (${P.pa()})`);
+      if (d > 4.5) fails.push(`${name}: the partner was ${d.toFixed(1)} m away after you stopped`);
+    }
+    const W = P.watch;
+    rows.push(`walk: ${W.frames} frames, biggest step ${W.maxJump.toFixed(2)} m, ${W.teleports} catch-ups, ${W.overlap} frames standing in you, furthest ${W.maxBehind.toFixed(1)} m`);
+    if (W.overlap > 3) fails.push(`it stood inside you for ${W.overlap} frames`);
+    if (W.teleports > 0) fails.push(`it had to catch up out of sight ${W.teleports} times on an open walk`);
+    // a turnstile: you go through, it follows you through, pushing the arm the same way
+    const f = G.world.floors.get(0), L = f.turnstiles && f.turnstiles[2];
+    if (L) {
+      P.place(L.x, 0, 7.3, Math.PI); G.partner.place(L.x, 0, 6.6, Math.PI); G.partner.setMode('follow'); P.reset();
+      const a0 = L.angle;
+      P.walkTo(L.x, 10.8, 0.2, 10); P.walkTo(L.x, 12.5, 0.3, 8);
+      const a1 = L.angle; P.idle(6);
+      const pz = G.partner.pos.z, turned = ((L.angle - a0) * 180 / Math.PI).toFixed(0);
+      rows.push(`turnstile: you through, arm turned ${((a1 - a0) * 180 / Math.PI).toFixed(0)} deg; partner at z ${pz.toFixed(2)} after, arm turned ${turned} deg in all, biggest partner step ${P.watch.maxJump.toFixed(2)} m`);
+      if (pz < 9.4) fails.push(`the partner didn't get through the turnstile (z ${pz.toFixed(2)}, ${P.pa()})`);
+      if (L.angle - a0 < 4.1) fails.push(`the arm turned ${turned} deg for the two of you; it should be two thirds of a turn each`);
+      if (P.watch.teleports) fails.push('the partner jumped going through the turnstile');
+    } else fails.push('no turnstiles');
+    return { rows, fails };
+  });
+  r.rows.forEach((s) => log('  ' + s)); verdict('follow', r.fails);
+}
+
+// ---- 2. stairs ----
+if (want(2)) {
+  const r = await ev(() => {
+    const G = __G, P = __P, fails = [], rows = [];
+    P.place(21.65, -8, 19.6, Math.PI); G.partner.enable(true); G.partner.place(21.65, -8, 20.6, Math.PI); P.reset(); P.idle(1);
+    for (let L = -2; L < 1; L++) {
+      for (const [x, z] of [[21.65, 18.0], [21.65, 14.5], [19.35, 14.5], [19.35, 19.3]]) { const w = P.walkTo(x, z, 0.3, 12); if (!w.ok) { fails.push(`you stuck on the stairs at ${w.at}`); break; } }
+      P.idle(3);
+      rows.push(`landing ${L + 1}: you at y ${G.player.pos.y.toFixed(2)}, partner ${P.dist().toFixed(1)} m away (${P.pa()})`);
+      if (P.dist() > 4) fails.push(`landing ${L + 1}: partner ${P.dist().toFixed(1)} m behind`);
+    }
+    rows.push(`stairs: biggest step ${P.watch.maxJump.toFixed(2)} m, ${P.watch.teleports} catch-ups`);
+    return { rows, fails };
+  });
+  r.rows.forEach((s) => log('  ' + s)); verdict('stairs', r.fails);
+}
+
+// ---- 3. a door you shut behind you ----
+if (want(3)) {
+  const r = await ev(() => {
+    const G = __G, P = __P, fails = [], rows = [];
+    // a plain hinged door on an office floor, no lock
+    let pick = null;
+    for (const L of [3, 4, 5, 6]) { const f = G.world.floors.get(L); if (!f) continue; for (const d of f.doors) if (!d.lock && d.w > 0.8 && d.kind !== 'glass') { pick = { d, f }; break; } if (pick) break; }
+    if (!pick) return { rows, fails: ['no plain door found'] };
+    const { d, f } = pick;
+    // the two sides: along the door's normal from its middle
+    const g = f.grid, n = d.axis === 'x' ? [0, 1] : [1, 0];
+    const A = [d.mid.x - n[0] * 1.6, d.mid.z - n[1] * 1.6], B = [d.mid.x + n[0] * 2.2, d.mid.z + n[1] * 2.2];
+    const ok = (q) => g.navOk(Math.floor(q[0] * 5), Math.floor(q[1] * 5));
+    rows.push(`door ${d.name || ''} on ${f.level} at ${d.mid.x.toFixed(1)},${d.mid.z.toFixed(1)}; sides ${ok(A)} ${ok(B)}`);
+    d.setAngle(0);
+    // it waits on this side; you open the door, go through, and the door is shut behind you
+    P.place(A[0], f.y, A[1], 0); G.partner.enable(true); G.partner.place(A[0] - n[0] * 0.9, f.y, A[1] - n[1] * 0.9, 0); G.partner.setMode('wait'); P.reset(); P.idle(0.5);
+    d.open(A[0], A[1], 4); P.idle(0.6);
+    P.walkTo(d.mid.x, d.mid.z, 0.35, 8); P.walkTo(B[0], B[1], 0.35, 8);
+    d.setAngle(0); d.target = 0;
+    const C = [d.mid.x + n[0] * 4.5, d.mid.z + n[1] * 4.5];
+    if (ok(C)) P.walkTo(C[0], C[1], 0.4, 6);
+    rows.push(`the door is shut: open=${d.isOpen}; you are ${(((G.player.pos.x - d.mid.x) * n[0] + (G.player.pos.z - d.mid.z) * n[1])).toFixed(2)} m past it`);
+    G.partner.command('follow');
+    let t = 0; const side0 = Math.sign((G.partner.pos.x - d.mid.x) * n[0] + (G.partner.pos.z - d.mid.z) * n[1]);
+    while (t < 20) { P.frame({}); t += 1 / 30; const s = (G.partner.pos.x - d.mid.x) * n[0] + (G.partner.pos.z - d.mid.z) * n[1]; if (s > 0.6) break; }
+    const s = (G.partner.pos.x - d.mid.x) * n[0] + (G.partner.pos.z - d.mid.z) * n[1];
+    rows.push(`partner started on side ${side0}, after ${t.toFixed(1)} s it is ${s.toFixed(2)} m past the door, door open=${d.isOpen} (${P.pa()})`);
+    if (s < 0.6) fails.push('the partner didn\'t come through the door you shut');
+    return { rows, fails };
+  });
+  r.rows.forEach((s) => log('  ' + s)); verdict('door', r.fails);
+}
+
+// ---- 4. commands ----
+if (want(4)) {
+  const r = await ev(() => {
+    const G = __G, P = __P, fails = [], rows = [], pa = G.partner;
+    const f = G.world.floors.get(3);
+    // somewhere open on floor 4 to stand: the nearest walkable spot to the middle of the floor
+    const g = f.grid, w0 = g.nearestWalkable(30, 20, 6), X = (w0[0] + 0.5) * 0.2, Z = (w0[1] + 0.5) * 0.2;
+    P.place(X, f.y, Z, 0); pa.enable(true); pa.place(X + 1.2, f.y, Z + 0.6, 0); P.reset(); P.idle(1);
+    // wait: you walk away, it stays
+    P.cmd('wait'); const at = pa.pos.clone(); P.idle(0.5);
+    const far = g.nearestWalkable(X - 9, Z, 4) || g.nearestWalkable(X + 9, Z, 4);
+    P.walkTo((far[0] + 0.5) * 0.2, (far[1] + 0.5) * 0.2, 0.4, 12); P.idle(2);
+    const moved = Math.hypot(pa.pos.x - at.x, pa.pos.z - at.z);
+    rows.push(`wait: you walked ${P.dist().toFixed(1)} m off, it moved ${moved.toFixed(2)} m; said "${pa.ui.text.textContent}"`);
+    if (moved > 0.5) fails.push(`it didn't wait (moved ${moved.toFixed(2)} m)`);
+    // follow again: it comes to you
+    P.cmd('follow'); P.idle(8);
+    rows.push(`follow: ${P.dist().toFixed(1)} m from you after 8 s`);
+    if (P.dist() > 4) fails.push(`after "follow me" it was still ${P.dist().toFixed(1)} m away`);
+    // hide
+    G.flashlight.toggle(true);
+    P.cmd('hide'); P.idle(10);
+    rows.push(`hide: mode ${pa.mode} hiding=${!!pa.hideHere} crouched=${pa.crouching} light=${pa.lightOn}, ${P.pa()}`);
+    if (!pa.hideHere || !pa.crouching || pa.lightOn) fails.push('it didn\'t hide (crouched, light off, still)');
+    P.cmd('follow'); P.idle(6);
+    // check that room: look somewhere a good way off and send it
+    let best = null;
+    for (let a = 0; a < Math.PI * 2; a += Math.PI / 12) {
+      const e = G.player.eyePos(new G.THREE.Vector3()), d = new G.THREE.Vector3(-Math.sin(a), 0, -Math.cos(a));
+      const h = G.world.raycast(e, d, 16), t = h ? h.t : 16;
+      if (!best || t > best.t) best = { a, t };
+    }
+    G.player.yaw = best.a; G.player.pitch = 0; G.player.updateCamera(0);
+    P.cmd('check');
+    const said = pa.cur ? pa.cur.text : (pa.talkQ[0] || {}).text;
+    let maxD = 0, back = false, t = 0;
+    while (t < 40) { P.frame({}); t += 1 / 30; maxD = Math.max(maxD, P.dist()); if (maxD > 3 && pa.mode === 'follow') { back = true; break; } }
+    P.idle(1);
+    const report = pa.cur ? pa.cur.text : '';
+    rows.push(`check: sent ${best.t.toFixed(1)} m off ("${said}"), went as far as ${maxD.toFixed(1)} m, back=${back} in ${t.toFixed(1)} s, then "${report}"`);
+    if (maxD < 3) fails.push('it didn\'t go to check the room');
+    if (!back) fails.push('it didn\'t come back from checking');
+    if (!report) fails.push('it came back without saying what it found');
+    // small talk
+    P.cmd('talk'); P.idle(0.2);
+    const q = pa.talkQ[pa.talkQ.length - 1];
+    rows.push(`small talk: "${q ? q.text : (pa.cur && pa.cur.text) || ''}"`);
+    return { rows, fails };
+  });
+  r.rows.forEach((s) => log('  ' + s)); verdict('commands', r.fails);
+}
+
+// ---- 5. caught ----
+if (want(5)) {
+  const r = await ev(() => {
+    const G = __G, P = __P, fails = [], rows = [], pa = G.partner, mo = G.monster;
+    const f = G.world.floors.get(3), g = f.grid;
+    const w0 = g.nearestWalkable(30, 20, 6), X = (w0[0] + 0.5) * 0.2, Z = (w0[1] + 0.5) * 0.2;
+    // you on another floor; it alone on 3; the thing comes up near it
+    P.place(21.65, 16, 19.6, Math.PI); pa.enable(true); pa.place(X, f.y, Z, 0); pa.setMode('wait');
+    G.director.canHunt = () => true; G.director.cool = 0;
+    const sp = g.nearestWalkable(X + 6, Z, 4) || g.nearestWalkable(X - 6, Z, 4);
+    mo.startHunt(3, { x: (sp[0] + 0.5) * 0.2, y: f.y, z: (sp[1] + 0.5) * 0.2 });
+    mo.enc.windup = 0;
+    // it makes a sound: a few steps
+    pa.footstep(); pa.footstep();
+    const seen = new Set();
+    let t = 0; while (t < 25 && !pa.dead) { P.frame({}); t += 1 / 30; seen.add(mo.state); if (G.state !== 'play') break; }
+    rows.push(`after ${t.toFixed(1)} s: partner dead=${pa.dead}, monster went ${[...seen].join(' > ')}, now ${mo.state}, you ${G.state}`);
+    if (!seen.has('take')) fails.push('it was never taken the way you would be (no take)');
+    if (!pa.dead) fails.push(`it wasn't caught (monster ${JSON.stringify(mo.info())}, prey=${mo.prey === pa})`);
+    if (G.state !== 'play') fails.push('you were caught, on another floor');
+    P.idle(3);
+    rows.push(`3 s later: monster ${mo.state}; partner lights ${pa.mats.ring.emissiveIntensity}, mode ${pa.mode}`);
+    if (mo.state === 'take') fails.push('the monster stayed holding it');
+    // gone for good: a new command does nothing, a respawn doesn't bring it back
+    pa.command('follow'); G.game.respawn(); P.idle(1);
+    rows.push(`after a respawn: dead=${pa.dead}, alive=${pa.alive}`);
+    if (pa.alive) fails.push('it came back after a respawn');
+    P.quiet();
+    return { rows, fails };
+  });
+  r.rows.forEach((s) => log('  ' + s)); verdict('caught', r.fails);
+}
+
+// ---- 6. its movement is yours ----
+if (want(6)) {
+  const r = await ev(() => {
+    const G = __G, fails = [], rows = [];
+    const pa = G.partner, p = G.player;
+    pa.enable(true);
+    const meas = (who, keys, intent, sec) => {
+      let top = 0; const s0 = who.stamina;
+      for (let t = 0; t < sec; t += 1 / 30) {
+        if (who === p) { G.input.keys = keys; G.player.update(1 / 30); }
+        else { pa.zone = pa.zoneAt(); G.partnerStep(pa, 1 / 30, intent); }
+        top = Math.max(top, who.speed);
+      }
+      G.input.keys = {};
+      return { top, used: s0 - who.stamina };
+    };
+    const lane = [[27.5, -40], [25.9, -40]];
+    const res = {};
+    for (const [name, keys, intent] of [['walk', { KeyW: true }, { mz: -1 }], ['sprint', { KeyW: true, ShiftLeft: true }, { mz: -1, run: true }], ['crouch', { KeyW: true, KeyC: true }, { mz: -1, crouch: true }]]) {
+      p.setPose(lane[0][0], -0.15, lane[0][1], Math.PI); p.vel.set(0, 0); p.zone = G.world.zoneFor(p.pos, p.zone); p.stamina = 1; p.exhausted = false;
+      pa.place(lane[1][0], -0.15, lane[1][1], Math.PI); pa.stamina = 1; pa.exhausted = false;
+      const a = meas(p, keys, intent, 2.5), b = meas(pa, keys, intent, 2.5);
+      res[name] = [a, b];
+      rows.push(`${name}: you ${a.top.toFixed(2)} m/s using ${(a.used * 100).toFixed(0)}% stamina; partner ${b.top.toFixed(2)} m/s using ${(b.used * 100).toFixed(0)}%`);
+      if (Math.abs(a.top - b.top) > 0.05 || Math.abs(a.used - b.used) > 0.02) fails.push(`${name} differs`);
+    }
+    return { rows, fails };
+  });
+  r.rows.forEach((s) => log('  ' + s)); verdict('movement', r.fails);
+}
+
+// ---- 7. pictures ----
+if (want(7)) {
+  // its face, in your torchlight, in the lobby
+  await ev(() => {
+    const G = __G, P = __P, pa = G.partner;
+    P.quiet();
+    P.place(30.5, 0, 22, Math.PI); pa.enable(true); pa.place(30.5, 0, 19.6, 0); pa.setMode('wait');
+    G.flashlight.toggle(true); P.idle(1.5);
+    G.game.aim(pa.pos.x, 1.45, pa.pos.z);
+  });
+  await page.waitForTimeout(1500); await shot('partner-face');
+  // a line on screen and the wheel
+  await ev(() => { const pa = __G.partner; pa.say('early', { now: true }); for (let i = 0; i < 90; i++) __P.frame({}); });
+  await page.waitForTimeout(800); await shot('partner-line');
+  // the wheel stays up while Q is held
+  await ev(() => { const G = __G, pa = G.partner; G.input.keys = { KeyQ: true }; G.input.pressed = { KeyQ: true }; G.game.sim(1 / 30); pa.wheelSel = 3; pa.markWheel(); });
+  await page.waitForTimeout(500); await shot('partner-wheel');
+  await ev(() => { __G.input.keys = {}; __G.partner.closeWheel(false); });
+  // following you up the stairs, looking back down at it
+  await ev(() => {
+    const G = __G, P = __P, pa = G.partner;
+    P.place(21.65, -8, 19.6, Math.PI); pa.place(21.65, -8, 20.6, Math.PI); pa.setMode('follow');
+    for (const [x, z] of [[21.65, 18.0], [21.65, 14.5], [19.35, 14.5]]) P.walkTo(x, z, 0.3, 12);
+    P.walkTo(19.35, 16.6, 0.3, 6);
+    for (let i = 0; i < 8; i++) P.frame({});
+    G.game.aim(pa.pos.x, pa.pos.y + 1.3, pa.pos.z);
+  });
+  await page.waitForTimeout(1500); await shot('partner-stairs');
+}
+fs.writeFileSync('shots/partner.txt', out.join('\n') + '\n');
+await close();

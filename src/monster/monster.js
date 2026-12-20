@@ -140,7 +140,7 @@ export class Monster {
     this.presence = 0;
     if (G.audio && G.audio.ok) G.audio.setPresence(0);
     if (this.breath) this.breath.set(0, 0.2);
-    this.finale = null;
+    this.finale = null; this.prey = null;
     if (G.player) { G.player.fear = 0; }
   }
   // debug: what is it doing
@@ -350,6 +350,7 @@ export class Monster {
     return true;
   }
   startHunt(level, from = null) {
+    if (this.state === 'take' && this.enc && !this.enc.held) { this.enc.held = true; this.enc.pa.taken(); }
     if (from) {
       this.appear(level, from.x, from.z, Math.atan2(G.player.pos.x - from.x, G.player.pos.z - from.z), from.y);
     }
@@ -413,11 +414,11 @@ export class Monster {
     const b = this.body;
     b.look.copy(this.eye(tv2));
     // the player left: drop whatever this was (a hunt follows)
-    if (this.state !== 'hunt' && this.state !== 'kill' && this.state !== 'well' && this.level !== null && this.playerLevel() !== this.level) {
+    if (this.state !== 'hunt' && this.state !== 'kill' && this.state !== 'take' && this.state !== 'well' && this.level !== null && this.playerLevel() !== this.level) {
       const s0 = this.sense();
       if (!s0.glimpsed) { this.vanish(); this.updateAudio(dt, null); return; }
     }
-    const s = this.state === 'kill' ? null : (this.state === 'well' ? this.senseWell() : this.sense());
+    const s = this.state === 'kill' || this.state === 'take' ? null : (this.state === 'well' ? this.senseWell() : this.sense());
     switch (this.state) {
       case 'peek': this.doPeek(dt, s); break;
       case 'creep': this.doCreep(dt, s); break;
@@ -428,6 +429,7 @@ export class Monster {
       case 'watchgone': this.doWatchGone(dt, s); break;
       case 'well': this.doWell(dt, s); break;
       case 'kill': this.doKill(dt); break;
+      case 'take': this.doTake(dt); break;
     }
     if (!this.active) { this.updateAudio(dt, null); return; }
     if (s) this.react(dt, s);
@@ -666,7 +668,9 @@ export class Monster {
     const seeP = sameLevel && this.clear(tv.set(this.pos.x, this.pos.y + 2.3, this.pos.z), this.eye(tv2)) && Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) < 32;
     // hearing: loud steps nearby give the player away even round corners
     let heard = false;
-    for (const n of G.noises) if (G.t - n.t < 0.3 && n.level === this.level && Math.hypot(n.x - this.pos.x, n.z - this.pos.z) < n.r) heard = true;
+    for (const n of G.noises) if (n.src !== 'partner' && G.t - n.t < 0.3 && n.level === this.level && Math.hypot(n.x - this.pos.x, n.z - this.pos.z) < n.r) heard = true;
+    // the partner, when there is one: it goes after whichever of you it has, the nearer one when it has both
+    if (this.huntPartner(dt, seeP, heard)) return;
     if (seeP || heard) { this.lastKnown.copy(p.pos); this.lostT = 0; } else this.lostT += dt;
     // reach
     const dx = p.pos.x - this.pos.x, dz = p.pos.z - this.pos.z, dh = Math.hypot(dx, dz);
@@ -677,7 +681,13 @@ export class Monster {
       if (!this.trailMode) this.enterTrail();
       if (this.trailMode) { this.followTrail(dt, 3.6); return; }
     }
+    this.huntOn(dt);
+  }
+  // after what it last knew: give up when it's lost it a while, otherwise head there
+  huntOn(dt) {
+    const e = this.enc;
     if (this.lostT > 4.5 || e.huntT > 45) {
+      this.prey = null;
       this.setState('search', { kind: 'search', lookT: 0, walk: 1.3 });
       this.path = null;
       return;
@@ -691,6 +701,73 @@ export class Monster {
     }
     const fl = this.floor;
     this.followPath(dt, fl && fl.level === 20 ? 3.3 : 3.75, { stopAt: 0.5, quietDoors: false });
+  }
+  // the AI partner as prey. Returns true when this frame's hunt was after it. With no partner (or one that
+  // isn't on this floor) nothing here runs and the hunt is exactly as before
+  partnerSense() {
+    const pa = G.partner;
+    if (!pa || this.level === null || !pa.huntable(this.level)) return null;
+    const dPa = Math.hypot(pa.pos.x - this.pos.x, pa.pos.z - this.pos.z);
+    const seePa = dPa < 32 && this.clear(tv.set(this.pos.x, this.pos.y + 2.3, this.pos.z), pa.headPos(tv3));
+    let heardPa = false;
+    for (const n of G.noises) if (n.src === 'partner' && G.t - n.t < 0.3 && n.level === this.level && Math.hypot(n.x - this.pos.x, n.z - this.pos.z) < n.r) heardPa = true;
+    return { pa, dPa, seePa, heardPa };
+  }
+  huntPartner(dt, seeP, heard) {
+    const ps = this.partnerSense();
+    if (!ps) { if (this.prey) { this.prey = null; this.lostT = Math.max(this.lostT, 1.5); } return false; }
+    const { pa, dPa, seePa, heardPa } = ps, p = G.player;
+    const dP = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
+    if (this.prey === pa) { if ((seeP || heard) && dP < dPa * 0.6) this.prey = null; }
+    else if ((seePa || heardPa) && (!(seeP || heard) || dPa < dP * 0.8)) { this.prey = pa; this.path = null; this.repathT = 0; }
+    if (this.prey !== pa) return false;
+    if (seePa || heardPa) { this.lastKnown.copy(pa.pos); this.lostT = 0; } else this.lostT += dt;
+    // you, right there, are still in reach
+    if (dP < 0.95 && Math.abs(p.pos.y - this.pos.y) < 1.2 && seeP && G.state === 'play') { this.kill(); return true; }
+    if (dPa < 0.95 && Math.abs(pa.pos.y - this.pos.y) < 1.2 && G.state === 'play') { this.takePartner(pa); return true; }
+    this.huntOn(dt);
+    return true;
+  }
+  takePartner(pa) {
+    this.prey = null;
+    this.setState('take', { kind: 'take', pa, held: false });
+    pa.seized(this);
+    if (G.audio) G.audio.play('mjaw', { pos: this.face, vol: 1 });
+  }
+  // the same as with you: it closes the last of the distance face to face, opens, takes hold. Then the
+  // lights in it go out, and it goes back to looking for you
+  doTake(dt) {
+    const e = this.enc, b = this.body, pa = e.pa;
+    b.speed = 0; b.gait = 'walk';
+    const h = pa.headPos(new THREE.Vector3());
+    const dx = this.pos.x - pa.pos.x, dz = this.pos.z - pa.pos.z, d = Math.hypot(dx, dz) || 1;
+    if (!e.held) {
+      this.pos.x = pa.pos.x + dx / d * lerp(d, 0.95, Math.min(1, dt * 6));
+      this.pos.z = pa.pos.z + dz / d * lerp(d, 0.95, Math.min(1, dt * 6));
+      this.yaw = Math.atan2(-dx, -dz);
+      const goal = h.clone().addScaledVector(new THREE.Vector3(dx / d, 0, dz / d), 0.34); goal.y -= 0.03;
+      b.headGoal = this.headGoalFor(goal, h, b.headGoal && b.headGoal !== goal ? b.headGoal : new THREE.Vector3());
+      b.jaw = Math.min(1.2, b.jaw + dt * 1.1);
+      b.tilt = damp(b.tilt, 0.3, 2, dt);
+      const rx = dz / d, rz = -dx / d;
+      for (const a of b.arms) {
+        a.mode = 'ik'; a.grip = Math.min(1, (a.grip || 0) + dt * 2);
+        a.target.set(pa.pos.x - rx * a.sx * 0.24 + dx / d * 0.05, pa.pos.y + 1.3, pa.pos.z - rz * a.sx * 0.24 + dz / d * 0.05);
+        a.pole.set(this.pos.x - rx * a.sx * 0.8, this.pos.y + 1.2, this.pos.z - rz * a.sx * 0.8);
+      }
+    }
+    if (this.t > 1.15 && !e.held) {
+      e.held = true; pa.taken();
+      if (G.audio) G.audio.play('sting', { pos: { x: this.pos.x, y: this.pos.y + 1.5, z: this.pos.z }, vol: 0.45 });
+      for (const a of b.arms) a.mode = 'hang';
+      b.headGoal = null;
+    }
+    if (e.held) b.jaw = damp(b.jaw, 0.7, 1.5, dt);
+    if (this.t > 2.6) {
+      this.lastKnown.copy(G.player.pos); this.lostT = 0;
+      this.setState('search', { kind: 'search', lookT: 0, walk: 1.3 });
+      this.path = null;
+    }
   }
   enterTrail() {
     const tr = this.trail;
@@ -754,9 +831,18 @@ export class Monster {
       const dP = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
       const sees = this.clear(tv.set(this.pos.x, this.pos.y + 2.3, this.pos.z), this.eye(tv2));
       let heard = false;
-      for (const n of G.noises) if (G.t - n.t < 0.3 && n.level === this.level && Math.hypot(n.x - this.pos.x, n.z - this.pos.z) < n.r * 0.8) heard = true;
+      for (const n of G.noises) if (n.src !== 'partner' && G.t - n.t < 0.3 && n.level === this.level && Math.hypot(n.x - this.pos.x, n.z - this.pos.z) < n.r * 0.8) heard = true;
       const lit = G.flashlight.on || this.lit(G.player.pos);
       if (G.director && G.director.canHunt() && ((sees && dP < (lit ? 14 : 6) && (G.player.crouching ? dP < 4 : true)) || heard)) { this.startHunt(this.level); return; }
+    }
+    {
+      const ps = this.partnerSense();
+      if (ps && G.director && G.director.canHunt()) {
+        const { pa, dPa, seePa } = ps;
+        let heardPa = false;
+        for (const n of G.noises) if (n.src === 'partner' && G.t - n.t < 0.3 && n.level === this.level && Math.hypot(n.x - this.pos.x, n.z - this.pos.z) < n.r * 0.8) heardPa = true;
+        if ((seePa && dPa < (pa.lightOn ? 14 : 6) && (pa.crouching ? dPa < 4 : true)) || heardPa) { this.startHunt(this.level); this.prey = pa; this.lastKnown.copy(pa.pos); return; }
+      }
     }
     if (!this.lastKnown || this.level === null) { this.goneWhenUnseen(); return; }
     const dk = Math.hypot(this.lastKnown.x - this.pos.x, this.lastKnown.z - this.pos.z);

@@ -19,7 +19,7 @@ export const brightGamma = (b) => (b < 0.5 ? 1 + (0.5 - b) * 0.7 : 1 - (b - 0.5)
 // the two calibration squares, as display values at neutral: the first is the darkest detail the game
 // means you to see (keep it just visible), the second is darker than anything that matters (keep it hidden)
 export const CALIB_TONE = 0.04, CALIB_HIDE = 0.013;
-export const DEFAULT_SETTINGS = { sensN: 6, vol: 0.8, bright2: 0.5, scale: 1, shadow: true, invert: false, crouchToggle: false };
+export const DEFAULT_SETTINGS = { sensN: 6, vol: 0.8, bright2: 0.5, scale: 1, shadow: true, invert: false, crouchToggle: false, partner: false };
 
 // the crickets' bus level outside (see cricketBus)
 const CRICKETS = 0.14;
@@ -125,6 +125,9 @@ export class Game {
     sq.forEach((el, i) => { const v = 255 * Math.pow(i ? CALIB_HIDE : CALIB_TONE, gm); el.style.background = `rgb(${v.toFixed(2)},${v.toFixed(2)},${v.toFixed(2)})`; });
     if (G.renderer.scale !== s.scale) G.renderer.setScale(s.scale);
     G.flashlight.spot.castShadow = s.shadow;
+    // the AI partner is chosen on the start screen: off unless you turn it on
+    document.body.classList.toggle('partnerOn', !!s.partner);
+    if ($('partnerBtn')) $('partnerBtn').textContent = 'AI partner: ' + (s.partner ? 'On' : 'Off');
     try { localStorage.setItem('headcount.settings', JSON.stringify(s)); } catch (e) { /* ignore */ }
   }
   wireUI() {
@@ -165,6 +168,7 @@ export class Game {
     $('defaultsBtn').addEventListener('click', () => { Object.assign(s, DEFAULT_SETTINGS); refresh(); });
     $('brightDefault').addEventListener('click', () => { s.bright2 = DEFAULT_SETTINGS.bright2; refresh(); });
     $('startBtn').addEventListener('click', () => this.begin());
+    $('partnerBtn').addEventListener('click', () => { if (this.started) return; s.partner = !s.partner; this.applySettings(); });
     $('resumeBtn').addEventListener('click', () => this.resume());
     $('restartBtn').addEventListener('click', () => { this.resume(); this.respawn(true); });
     $('titleSettings').addEventListener('click', () => { this.settingsFromTitle = true; $('title').classList.add('hidden'); $('pause').classList.remove('hidden'); $('restartBtn').classList.add('hidden'); $('resumeBtn').textContent = 'Back'; });
@@ -198,6 +202,7 @@ export class Game {
     }
     input.lock();
     $('title').classList.add('hidden');
+    if (G.partner) G.partner.enable(this.settings.partner);
     G.ui.fadeBlack(1, 0);
     G.state = 'play';
     this.duck = 1;
@@ -236,6 +241,7 @@ export class Game {
     if (G.debug && !input.locked && !this.paused && !this.settingsFromTitle) { if (!this.wantPause) return; }
     this.paused = true;
     if (input.releaseTouches) input.releaseTouches();
+    if (G.partner) G.partner.closeWheel(false);
     $('pause').classList.remove('hidden'); $('restartBtn').classList.remove('hidden'); $('resumeBtn').textContent = 'Resume';
     G.audio.setDuck(0.25, 0.2);
   }
@@ -290,6 +296,7 @@ export class Game {
       p.setPose(c.x, c.y, c.z, c.yaw);
       p.zone = G.world.zoneFor(p.pos, p.zone);
       p.fear = 0; p.stamina = 1; p.exhausted = false;
+      if (G.partner) G.partner.onRespawn(c);
       G.ui.closeNote();
       if (G.monster) G.monster.reset();
       if (G.director) G.director.onRespawn();
@@ -376,6 +383,7 @@ export class Game {
     if (player.zone && player.zone.pre) player.zone.pre(dt);
     player.update(dt);
     player.zone = world.zoneFor(player.pos, player.zone);
+    if (G.partner) G.partner.update(dt);
     if (G.state === 'play' && input.hit('KeyF') && !player.noLight) flashlight.toggle();
     world.update(dt);
     updateTweens(dt);

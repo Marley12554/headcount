@@ -39,7 +39,7 @@ export class Player {
   }
   update(dt) {
     const sens = 0.0022 * (input.sens || 1);
-    if (!this.lockLook && !this.invLook && !this.camAnim) {
+    if (!this.lockLook && !this.invLook && !this.wheelLook && !this.camAnim) {
       this.yaw -= input.mdx * sens;
       this.pitch -= input.mdy * sens * (input.invert ? -1 : 1);
       this.pitch = clamp(this.pitch, -1.45, 1.42);
@@ -50,7 +50,7 @@ export class Player {
         this.pitch = clamp(this.pitch, L.pmin, L.pmax);
       }
     }
-    // movement
+    // movement: read the controls, then the shared body step (the AI partner moves with the same one)
     let mx = 0, mz = 0;
     if (!this.lockMove && !this.camAnim) {
       if (input.down('KeyW') || input.down('ArrowUp')) mz -= 1;
@@ -66,89 +66,9 @@ export class Player {
     else this.crouchKeyLatch = false;
     const keyCrouch = input.crouchToggle ? this.crouchKeyLatch : crouchKeys.some((c) => input.down(c));
     const wantCrouch = !this.lockMove && (keyCrouch || input.crouchLatch);
-    const zone = this.zone;
-    const forceCrouch = zone && zone.forceCrouch;
-    this.crouching = wantCrouch || forceCrouch;
-    this.crouchT = damp(this.crouchT, this.crouching ? 1 : 0, 10, dt);
-    const ml = Math.hypot(mx, mz);
-    const analog = Math.min(1, ml); // stick: partial push walks slower; keys are always 1
-    if (ml > 0) { mx /= ml; mz /= ml; }
-    const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
-    const wx = mx * cos + mz * sin, wz = -mx * sin + mz * cos;
-    // shift is held; the touch button is a toggle. only roughly forwards
+    // shift is held; the touch button is a toggle
     const runHeld = input.down('ShiftLeft') || input.down('ShiftRight') || input.runLatch;
-    const wantRun = runHeld && ml > 0 && mz < -0.3 && !this.crouching && !this.exhausted && !(zone && zone.noRun);
-    // on the stick, sprint comes in over the outer part of the push: a light push still creeps along
-    const walkT = WALK * Math.max(0.35, analog);
-    let target = this.crouching ? CROUCH * Math.max(0.35, analog)
-      : wantRun ? lerp(walkT, RUN, (() => { const u = clamp((analog - 0.45) / 0.3, 0, 1); return u * u * (3 - 2 * u); })())
-      : walkT;
-    if (zone && zone.speedMul) target *= zone.speedMul;
-    // stamina drains only while actually sprinting and starts coming back the moment you stop. run it dry
-    // and it has to come back a quarter of the way before you can run again
-    this.sprinting = wantRun && target > 2.4;
-    if (this.sprinting) { this.stamina -= dt / 7.5; if (this.stamina <= 0) { this.stamina = 0; this.exhausted = true; } }
-    else { this.stamina = Math.min(1, this.stamina + dt / 6); if (this.exhausted && this.stamina >= 0.25) this.exhausted = false; }
-    // momentum. speed changes are limited along the direction of travel: walking pace comes and goes
-    // quickly, getting up to a sprint and back down from one takes a moment. turning stays responsive.
-    const tvx = ml > 0 ? wx * target : 0, tvz = ml > 0 ? wz * target : 0;
-    const cur = Math.hypot(this.vel.x, this.vel.y);
-    const e = 1 - Math.exp(-10 * dt);
-    let dvx = (tvx - this.vel.x) * e, dvz = (tvz - this.vel.y) * e;
-    let ux, uz;
-    if (cur > 0.05) { ux = this.vel.x / cur; uz = this.vel.y / cur; } else { const l = Math.hypot(tvx, tvz) || 1; ux = tvx / l; uz = tvz / l; }
-    const along = dvx * ux + dvz * uz;
-    // pushing off hard out of a walk, easing into top speed; pulling up from a sprint takes a few strides
-    const aLim = (along > 0 ? (cur < 2.0 ? 9 : cur < 4.5 ? 7 : 4.5) : (cur > 2.2 ? 8 : 12)) * dt;
-    const al = Math.max(-aLim, Math.min(aLim, along));
-    let px = dvx - along * ux, pz = dvz - along * uz;
-    const pl = Math.hypot(px, pz), pLim = 18 * dt;
-    if (pl > pLim) { px *= pLim / pl; pz *= pLim / pl; }
-    this.vel.x += al * ux + px; this.vel.y += al * uz + pz;
-    let nx = this.pos.x + this.vel.x * dt, nz = this.pos.z + this.vel.y * dt;
-    if (zone) {
-      let c = zone.collide(nx, nz, this.r, this.pos.y);
-      if (zone.stuck && zone.stuck()) {
-        // that step lands in a gap narrower than you: slide along whichever axis is clear, or don't
-        // take the step, rather than wedge yourself into the gap and through whatever's either side
-        const px = this.pos.x, pz = this.pos.z;
-        let ok = null;
-        for (const [tx, tz] of [[nx, pz], [px, nz], [px, pz]]) {
-          const t = zone.collide(tx, tz, this.r, this.pos.y);
-          if (!zone.stuck()) { ok = t; break; }
-        }
-        if (ok) c = ok;
-      }
-      nx = c[0]; nz = c[1];
-    }
-    const moved = Math.hypot(nx - this.pos.x, nz - this.pos.z);
-    this.speed = dt > 0 ? moved / dt : 0;
-    this.pos.x = nx; this.pos.z = nz;
-    if (zone) {
-      const gy = zone.ground(nx, nz, this.pos.y);
-      this.pos.y = zone.snap || Math.abs(gy - this.pos.y) > 1.5 ? gy : damp(this.pos.y, gy, 16, dt);
-    }
-    // steps & bob
-    // stride lengthens with speed so the steps stay in time with how fast you're actually going
-    // a sprint is mostly longer strides, only a little quicker ones: about 2.7 steps a second walking,
-    // 3.3 flat out
-    const runT = runAmt(this.speed);
-    const stride = lerp(lerp(0.72, 1.82, runT), 0.55, this.crouchT);
-    if (this.speed > 0.15) {
-      this.phase += (this.speed / stride) * Math.PI * dt;
-      this.stillT = 0;
-    } else {
-      // settle phase to nearest step
-      const target = Math.round(this.phase / Math.PI) * Math.PI;
-      this.phase = damp(this.phase, target, 6, dt);
-      this.stillT += dt;
-    }
-    const stepIdx = Math.floor(this.phase / Math.PI);
-    if (stepIdx !== this.lastStep && this.speed > 0.3) {
-      this.lastStep = stepIdx;
-      this.footstep();
-    }
-    this.lastStep = stepIdx;
+    stepBody(this, dt, { mx, mz, crouch: wantCrouch, run: runHeld });
     // eye height
     const baseEye = this.forced ?? lerp(1.62, 0.98, this.crouchT);
     this.eye = damp(this.eye, baseEye, 12, dt);
@@ -218,4 +138,94 @@ export class Player {
     this.fwd.set(0, 0, -1).applyQuaternion(cam.quaternion);
   }
   eyePos(v = new THREE.Vector3()) { return v.set(this.pos.x, this.pos.y + this.eye, this.pos.z); }
+}
+
+// one step of a body on its feet: crouch, walk, sprint and stamina, momentum, collision, ground, stride
+// and footsteps. The player drives it from the controls, the AI partner from its own wants; same numbers.
+// intent: { mx, mz } (local: -z forward, +x right, each -1..1), crouch, run
+export function stepBody(b, dt, { mx = 0, mz = 0, crouch = false, run = false } = {}) {
+  const zone = b.zone;
+  const forceCrouch = zone && zone.forceCrouch;
+  b.crouching = crouch || forceCrouch;
+  b.crouchT = damp(b.crouchT, b.crouching ? 1 : 0, 10, dt);
+  const ml = Math.hypot(mx, mz);
+  const analog = Math.min(1, ml); // stick: partial push walks slower; keys are always 1
+  if (ml > 0) { mx /= ml; mz /= ml; }
+  const sin = Math.sin(b.yaw), cos = Math.cos(b.yaw);
+  const wx = mx * cos + mz * sin, wz = -mx * sin + mz * cos;
+  // shift is held; the touch button is a toggle. only roughly forwards
+  const wantRun = run && ml > 0 && mz < -0.3 && !b.crouching && !b.exhausted && !(zone && zone.noRun);
+  // on the stick, sprint comes in over the outer part of the push: a light push still creeps along
+  const walkT = WALK * Math.max(0.35, analog);
+  let target = b.crouching ? CROUCH * Math.max(0.35, analog)
+    : wantRun ? lerp(walkT, RUN, (() => { const u = clamp((analog - 0.45) / 0.3, 0, 1); return u * u * (3 - 2 * u); })())
+    : walkT;
+  if (zone && zone.speedMul) target *= zone.speedMul;
+  // stamina drains only while actually sprinting and starts coming back the moment you stop. run it dry
+  // and it has to come back a quarter of the way before you can run again
+  b.sprinting = wantRun && target > 2.4;
+  if (b.sprinting) { b.stamina -= dt / 7.5; if (b.stamina <= 0) { b.stamina = 0; b.exhausted = true; } }
+  else { b.stamina = Math.min(1, b.stamina + dt / 6); if (b.exhausted && b.stamina >= 0.25) b.exhausted = false; }
+  // momentum. speed changes are limited along the direction of travel: walking pace comes and goes
+  // quickly, getting up to a sprint and back down from one takes a moment. turning stays responsive.
+  const tvx = ml > 0 ? wx * target : 0, tvz = ml > 0 ? wz * target : 0;
+  const cur = Math.hypot(b.vel.x, b.vel.y);
+  const e = 1 - Math.exp(-10 * dt);
+  let dvx = (tvx - b.vel.x) * e, dvz = (tvz - b.vel.y) * e;
+  let ux, uz;
+  if (cur > 0.05) { ux = b.vel.x / cur; uz = b.vel.y / cur; } else { const l = Math.hypot(tvx, tvz) || 1; ux = tvx / l; uz = tvz / l; }
+  const along = dvx * ux + dvz * uz;
+  // pushing off hard out of a walk, easing into top speed; pulling up from a sprint takes a few strides
+  const aLim = (along > 0 ? (cur < 2.0 ? 9 : cur < 4.5 ? 7 : 4.5) : (cur > 2.2 ? 8 : 12)) * dt;
+  const al = Math.max(-aLim, Math.min(aLim, along));
+  let px = dvx - along * ux, pz = dvz - along * uz;
+  const pl = Math.hypot(px, pz), pLim = 18 * dt;
+  if (pl > pLim) { px *= pLim / pl; pz *= pLim / pl; }
+  b.vel.x += al * ux + px; b.vel.y += al * uz + pz;
+  let nx = b.pos.x + b.vel.x * dt, nz = b.pos.z + b.vel.y * dt;
+  if (zone) {
+    G.collAgent = b; // which body this is, for things that move with whoever pushes them (the turnstiles)
+    let c = zone.collide(nx, nz, b.r, b.pos.y);
+    if (zone.stuck && zone.stuck()) {
+      // that step lands in a gap narrower than you: slide along whichever axis is clear, or don't
+      // take the step, rather than wedge yourself into the gap and through whatever's either side
+      const px = b.pos.x, pz = b.pos.z;
+      let ok = null;
+      for (const [tx, tz] of [[nx, pz], [px, nz], [px, pz]]) {
+        const t = zone.collide(tx, tz, b.r, b.pos.y);
+        if (!zone.stuck()) { ok = t; break; }
+      }
+      if (ok) c = ok;
+    }
+    nx = c[0]; nz = c[1];
+    G.collAgent = null;
+  }
+  const moved = Math.hypot(nx - b.pos.x, nz - b.pos.z);
+  b.speed = dt > 0 ? moved / dt : 0;
+  b.pos.x = nx; b.pos.z = nz;
+  if (zone) {
+    const gy = zone.ground(nx, nz, b.pos.y);
+    b.pos.y = zone.snap || Math.abs(gy - b.pos.y) > 1.5 ? gy : damp(b.pos.y, gy, 16, dt);
+  }
+  // steps & bob
+  // stride lengthens with speed so the steps stay in time with how fast you're actually going
+  // a sprint is mostly longer strides, only a little quicker ones: about 2.7 steps a second walking,
+  // 3.3 flat out
+  const runT = runAmt(b.speed);
+  const stride = lerp(lerp(0.72, 1.82, runT), 0.55, b.crouchT);
+  if (b.speed > 0.15) {
+    b.phase += (b.speed / stride) * Math.PI * dt;
+    b.stillT = 0;
+  } else {
+    // settle phase to nearest step
+    const target = Math.round(b.phase / Math.PI) * Math.PI;
+    b.phase = damp(b.phase, target, 6, dt);
+    b.stillT += dt;
+  }
+  const stepIdx = Math.floor(b.phase / Math.PI);
+  if (stepIdx !== b.lastStep && b.speed > 0.3) {
+    b.lastStep = stepIdx;
+    b.footstep();
+  }
+  b.lastStep = stepIdx;
 }

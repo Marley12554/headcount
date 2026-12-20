@@ -97,6 +97,7 @@ export const input = {
       }
       else if (act === 'inv') { if (this.onInvButton) this.onInvButton(); }
       else if (act === 'pause' && this.onPauseButton) this.onPauseButton();
+      else if (act === 'talk' && this.onTalkButton) this.onTalkButton();
     };
     root.addEventListener('touchstart', (e) => {
       e.preventDefault();

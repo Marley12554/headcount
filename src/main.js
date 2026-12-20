@@ -19,6 +19,7 @@ import { clamp, damp, lerp } from './util.js';
 import { Game } from './game/game.js';
 import { Monster } from './monster/monster.js';
 import { Director } from './monster/director.js';
+import { Partner } from './game/partner.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -92,6 +93,7 @@ async function boot() {
   await step('people', 0.9);
   new Monster(scene);
   new Director();
+  G.partner = new Partner(scene);
   game.init();
   await step('', 1);
   // warm everything up front, so nothing hitches the first time it comes into view (that was the freeze

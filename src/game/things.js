@@ -120,7 +120,7 @@ export function pickup(floor, { id, name, desc = '', x, y, z, build, radius = 0.
       });
     },
   });
-  it.group = grp;
+  it.group = grp; it.isPickup = true;
   return it;
 }
 
