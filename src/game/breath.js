@@ -1,16 +1,14 @@
 // The player's own breathing when winded, rendered as sample math one breath at a time, so no two are the
 // same. What a tired person sounds like close up is air: a soft "hhh" out of an open mouth, and a quieter,
 // gentler draw in. Earlier tries are kept, unused, beside this file: plain filtered hiss (breath_eerie.js:
-// not human), a voiced formant breath (breath_v2.js: "HAA PO"), and v3 (breath_v3.js: human, but a whoosh
-// through an old mic: everything above 3-4 kHz cut, and the air fluttering 7 times a second, which made it
-// sound like little compressors). So here:
-//   the air at the lips: a soft, open top end up to ~9 kHz on its own path, which is the clarity of a breath
-//   heard close (without it, it's a telephone)
-//   a steady flow: the strength drifts only slowly and a little, never flutters
-//   no clear vowel: the mouth's resonances are wider than a spoken vowel's, clear enough to sound like a mouth
-//   no voice, in or out
-//   no hard starts: a breath out swells in over ~100 ms, a breath in over a third of its length
-//   nothing deep or boomy: no nose hum, the bottom kept light
+// not human), a voiced formant breath (breath_v2.js: "HAA PO"), v3 (breath_v3.js: a whoosh through an old
+// mic) and v4 (breath_v4.js: human, but through a mask: a muffled mouth layer and a separate hiss layer
+// summed, so two sources, and a fixed set of narrow-ish resonances, a cavity). So here, one source:
+//   one stream of air through one filter: a gentle slope (darker as it goes up, never cut off) with a single
+//   broad lift where an open mouth carries it, added onto the air itself rather than as a second layer
+//   the mouth moves: that lift drifts down a little as a breath out ends and the mouth relaxes, so it's a
+//   living mouth, not a fixed cavity
+//   no voice, no flutter, no hard starts, nothing deep
 const TAU = Math.PI * 2;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const gauss = () => { let s = 0; for (let i = 0; i < 4; i++) s += Math.random(); return (s - 2) * 1.7; };
@@ -30,35 +28,26 @@ export function renderBreath(sr, { inhale = false, effort = 0.5, dur = null } = 
   const d = dur || (inhale ? rnd(0.45, 0.65) : rnd(0.55, 0.8)) * (1 - e * 0.15);
   const n = Math.ceil(d * sr), out = new Float32Array(n);
   const k = rnd(0.94, 1.06);
-  // the mouth and throat: a relaxed open mouth, resonances wider than a spoken vowel's but clear enough to
-  // sound like a mouth (out: a neutral "uh" shape; in: a little higher, the tongue drawn back)
-  const res = inhale ? [[820 * k, 360, 0.5], [1750 * k, 460, 0.38], [2800 * k, 600, 0.2]] : [[600 * k, 230, 0.62], [1450 * k, 290, 0.45], [2500 * k, 380, 0.24]];
-  const rs = res.map(([f, bw, l]) => ({ r: new Reson(f, bw, sr), l }));
-  const tilt = new OnePole(inhale ? 3200 : 2800, sr);
-  // the air at the lips: the open top end, on its own (high-passed, rolled off very high)
-  let ax = 0, ay = 0; const aK = Math.exp(-TAU * (inhale ? 3200 : 2600) / sr);
-  const aTop = new OnePole(9000, sr), aLvl = inhale ? 0.085 : 0.13;
-  // a slow drift in the flow, never a flutter
+  // the mouth's one lift: where it starts and ends in this breath, how wide, how much
+  const f0 = (inhale ? 1250 : 1050) * k, f1 = (inhale ? 1300 : 820) * k, bw = inhale ? 1100 : 900, lift = inhale ? 1.1 : 1.4;
+  const slope = new OnePole(inhale ? 2400 : 1900, sr), soft = new OnePole(inhale ? 6000 : 6500, sr);
   const drift = new OnePole(2.2, sr);
-  let hpX = 0, hpY = 0; const hpK = Math.exp(-TAU * (inhale ? 220 : 140) / sr);
+  let hpX = 0, hpY = 0; const hpK = Math.exp(-TAU * (inhale ? 200 : 150) / sr);
+  let r = new Reson(f0, bw, sr);
   const att = (inhale ? rnd(0.3, 0.38) : rnd(0.15, 0.2)) * d;
   for (let i = 0; i < n; i++) {
     const u = i / n, t = i / sr;
-    // in: a slow, smooth swell and a gentle close (no edge at either end); out: a soft rise, a long fall
     const env = inhale
       ? Math.pow(Math.sin(0.5 * Math.PI * Math.min(1, t / att)), 2) * Math.pow(Math.cos(0.5 * Math.PI * Math.max(0, (u - 0.62) / 0.38)), 1.5)
       : Math.pow(Math.sin(0.5 * Math.PI * Math.min(1, t / att)), 2) * Math.pow(1 - u, 1.3);
+    // the mouth moving: retune the lift every 5 ms, keeping its state so nothing clicks
+    if ((i & 255) === 0) { const nr = new Reson(f0 + (f1 - f0) * u, bw, sr); nr.y1 = r.y1; nr.y2 = r.y2; r = nr; }
     const flow = 1 + drift.lp(gauss() * 6) * 0.1;
-    const w = gauss() * 0.5 * flow;
-    // the throat and mouth
-    const c = tilt.lp(w);
-    let x = c * 0.25;
-    for (const h of rs) x += h.r.run(c) * h.l;
+    // one stream of air, one shaping: the slope, plus the mouth's lift on that same stream
+    const a = soft.lp(slope.lp(gauss() * 0.5 * flow));
+    const x = a + r.run(a) * lift;
     hpY = hpK * (hpY + x - hpX); hpX = x;
-    // the air at the lips
-    ay = aK * (ay + w - ax); ax = w;
-    const air = aTop.lp(ay) * aLvl;
-    out[i] = (hpY + air) * env;
+    out[i] = hpY * env;
   }
   // levels: the draw in well under the push out (it's the quieter half of a breath)
   let s2 = 0; for (let i = 0; i < n; i++) s2 += out[i] * out[i];
