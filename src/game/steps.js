@@ -58,31 +58,43 @@ export function renderStep(sr, surface, { v = 1, run = 0, foot = 0 } = {}) {
   const out = new Float32Array(len);
   const fv = foot ? rnd(1.0, 1.05) : rnd(0.95, 1.0); // the two feet never quite match
   const add = (i, x) => { if (i >= 0 && i < len) out[i] += x; };
-  // the heel, then the ball of the foot. at a run the foot lands flatter and harder, the two nearly one
-  const gap = lerp(rnd(0.062, 0.095), rnd(0.02, 0.036), run);
-  const strikes = [[0.004, lerp(1, 1.12, run), 1], [0.004 + gap, (S.toe ?? 0.45) * lerp(1, 1.3, run) * rnd(0.8, 1.15), 0]];
+  // the heel, then the ball of the foot. The heel carries the weight and makes the step; the ball comes down
+  // softly a beat later, more pad than click (two equal clicks is what sounded like little hard bird feet).
+  // At a run the foot lands flatter and harder, the two nearly one
+  const gap = lerp(rnd(0.07, 0.11), rnd(0.022, 0.04), run);
+  const strikes = [[0.004, lerp(1, 1.15, run), 1], [0.004 + gap, (S.toe ?? 0.45) * lerp(0.6, 0.95, run) * rnd(0.8, 1.1), 0]];
   for (const [t0, e, heel] of strikes) {
     const i0 = Math.floor(t0 * sr);
-    // the knock: heel and floor meeting, the part of a step you actually hear
-    if (S.knock) {
-      const [kf, kq, kms, kl] = S.knock;
-      const bp = new Biquad('bp', kf * fv * rnd(0.88, 1.12) * (heel ? 1 : 0.9), kq, sr), bp2 = new Biquad('bp', kf * fv * 1.6 * rnd(0.9, 1.1), kq * 0.8, sr);
-      const tau = kms / 1000 * sr * (heel ? 1 : 1.2) * lerp(1, 1.2, run), n = Math.ceil(tau * 7), g = kl * e * lerp(1, 1.12, run) * 2.6;
-      for (let k = 0; k < n; k++) { const env = Math.exp(-k / tau) * Math.min(1, k / (0.0004 * sr)); const w = (Math.random() * 2 - 1) * env; add(i0 + k, (bp.run(w) + bp2.run(w) * 0.45) * g); }
-    }
-    // the hard edge on top: a very short excitation, higher up
-    if (S.click && S.click[3] > 0) {
-      const [cf, cq, cms, cl] = S.click;
-      const bp = new Biquad('bp', cf * fv * rnd(0.9, 1.1) * (heel ? 1 : 0.85), cq, sr), hp = new Biquad('hp', 350, 0.7, sr);
-      const tau = cms / 1000 * sr * (heel ? 1 : 1.3), n = Math.ceil(tau * 7), g = cl * e * lerp(1, 1.05, run) * 2.2;
-      for (let k = 0; k < n; k++) { const env = Math.exp(-k / tau) * Math.min(1, k / (0.0003 * sr)); add(i0 + k, hp.run(bp.run((Math.random() * 2 - 1) * env)) * g); }
-    }
-    // the weight: low-passed noise, not a tone, so it reads as a body landing rather than a drum
+    // the weight: the body coming down through the heel into the floor. Low-passed noise, not a tone, with a
+    // body around 150-250 Hz (what carries on laptop speakers too) and the floor's deeper thump under it,
+    // dying away over a few tens of ms. This is the impact; before, it was 15 ms long and a twentieth of the
+    // sound, so the steps had no weight
     {
       const [tf, tms, tl] = S.thud;
-      const l1 = new Biquad('lp', tf * rnd(0.9, 1.1), 0.75, sr), l2 = new Biquad('lp', tf * 1.4, 0.6, sr);
-      const tau = tms / 1000 * sr * lerp(1, 1.25, run), n = Math.ceil(tau * 6), g = tl * e * lerp(1, 2.4, run) * 5.1 * (heel ? 1 : 0.7);
-      for (let k = 0; k < n; k++) { const env = Math.exp(-k / tau) * Math.min(1, k / (0.0015 * sr)); add(i0 + k, l2.run(l1.run((Math.random() * 2 - 1) * env)) * g); }
+      const fb = tf * rnd(1.3, 1.6), b1 = new Biquad('lp', fb, 1.0, sr), b2 = new Biquad('lp', fb * 1.25, 0.7, sr);
+      const sb1 = new Biquad('lp', 85 * rnd(0.9, 1.1), 1.0, sr), sb2 = new Biquad('lp', 120, 0.7, sr);
+      const att = (heel ? 0.0016 : 0.006) * sr, tau = tms * 2.1 / 1000 * sr * lerp(1, 1.25, run) * (heel ? 1 : 0.75);
+      const n = Math.ceil(tau * 6 + att), g = tl * e * lerp(1, 1.7, run) * (heel ? 1 : 0.35) * 6;
+      for (let k = 0; k < n; k++) {
+        const env = (1 - Math.exp(-k / att)) * Math.exp(-k / tau), w = (Math.random() * 2 - 1) * env;
+        add(i0 + k, (b2.run(b1.run(w)) + sb2.run(sb1.run(w)) * 0.55) * g);
+      }
+    }
+    // the sole meeting the floor: broad and dry, two wide bands placed fresh each step (one narrow band at a
+    // fixed pitch, as before, rang like a hollow box)
+    if (S.knock) {
+      const [kf, , kms, kl] = S.knock;
+      const b1 = new Biquad('bp', kf * fv * rnd(0.75, 1.25) * (heel ? 1 : 0.8), 0.55, sr), b2 = new Biquad('bp', kf * fv * rnd(1.7, 2.4), 0.6, sr);
+      const att = (heel ? 0.0006 : 0.004) * sr, tau = kms / 1000 * sr * (heel ? 1.25 : 1.6) * lerp(1, 1.2, run);
+      const n = Math.ceil(tau * 7 + att), g = kl * e * (heel ? 1 : 0.35) * 1.9;
+      for (let k = 0; k < n; k++) { const env = (1 - Math.exp(-k / att)) * Math.exp(-k / tau), w = (Math.random() * 2 - 1) * env; add(i0 + k, (b1.run(w) + b2.run(w) * 0.5) * g); }
+    }
+    // the hard edge of the heel on a hard floor: a very short tick, higher up (the ball has none)
+    if (S.click && S.click[3] > 0 && heel) {
+      const [cf, cq, cms, cl] = S.click;
+      const bp = new Biquad('bp', cf * fv * rnd(0.9, 1.1), cq * 0.7, sr), hp = new Biquad('hp', 350, 0.7, sr);
+      const tau = cms / 1000 * sr, n = Math.ceil(tau * 7), g = cl * e * lerp(1, 1.05, run) * 1.4;
+      for (let k = 0; k < n; k++) { const env = Math.exp(-k / tau) * Math.min(1, k / (0.0003 * sr)); add(i0 + k, hp.run(bp.run((Math.random() * 2 - 1) * env)) * g); }
     }
     // what rings: damped modes, each nudged so no two steps ring the same
     if (S.modes) for (const [mf, mms, ml] of S.modes) {
