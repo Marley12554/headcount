@@ -320,40 +320,58 @@ export function lockers(B, g, x, z, rot, { n = 4, mat = 'painted_metal' } = {}) 
 
 // a pile of boxes: the bottom ones on the floor (or on whatever y is: a pallet's top) without
 // overlapping each other, and any second layer sitting on top of one of them, never in mid-air
-export function boxes(B, g, x, z, { n = 4, seed = 6, spread = 0.6, coll = true, y = 0 } = {}) {
+// cardboard boxes, the way people leave them: squared up in a short row or block, the rest stacked on top,
+// each nudged a little (a few centimetres, a few degrees), never strewn. ry turns the whole block.
+export function boxes(B, g, x, z, { n = 4, seed = 6, spread = 0.6, coll = true, y = 0, ry = 0 } = {}) {
   const r = mulberry32(seed);
-  let maxH = y;
-  const floor = [];
-  const fits = (bx, bz, rad) => floor.every((p) => Math.hypot(p.x - bx, p.z - bz) > p.rad + rad + 0.01);
-  for (let i = 0; i < n; i++) {
-    let s = 0.35 + r() * 0.25, h = 0.25 + r() * 0.2, d = s * (0.7 + r() * 0.3);
-    const ry = (r() - 0.5) * 0.5;
-    const rad = Math.hypot(s, d) / 2;
-    let spot = null;
-    if (!(floor.length && r() < 0.4)) for (let k = 0; k < 14 && !spot; k++) {
-      const bx = x + (r() - 0.5) * spread, bz = z + (r() - 0.5) * spread;
-      if (fits(bx, bz, rad)) spot = { x: bx, z: bz };
-    }
-    if (spot) {
-      B.box('cardboard', spot.x, y, spot.z, s, h, d, ry);
-      floor.push({ x: spot.x, z: spot.z, rad, s, d, top: y + h, up: false });
-      maxH = Math.max(maxH, y + h);
-    } else {
-      // no room on the floor: stack on a bottom box that has nothing on it yet, a little smaller
-      const base = floor.find((p) => !p.up);
-      if (!base) continue;
-      base.up = true;
-      s = Math.min(s, base.s - 0.04); d = Math.min(d, base.d - 0.04);
-      B.box('cardboard', base.x + (r() - 0.5) * 0.06, base.top, base.z + (r() - 0.5) * 0.06, s, h, d, ry + (r() - 0.5) * 0.2);
-      maxH = Math.max(maxH, base.top + h);
-    }
+  const SIZES = [[0.46, 0.34, 0.32], [0.52, 0.4, 0.36], [0.6, 0.42, 0.4], [0.4, 0.3, 0.26]];
+  const nFloor = Math.max(1, Math.ceil(n * 0.6));
+  // on a pallet (y > 0) the block keeps to the pallet's 1.2 x 1.0 deck
+  const cols = spread < 0.5 || y > 0 ? Math.min(nFloor, 2) : Math.ceil(Math.sqrt(nFloor * 1.5));
+  const rows = Math.ceil(nFloor / cols), cell = 0.62, cw = 0.48;
+  const c = Math.cos(ry), sn = Math.sin(ry);
+  const at = (lx, lz) => [x + lx * c + lz * sn, z - lx * sn + lz * c];
+  const base = [];
+  let maxH = y, k = 0;
+  for (let j = 0; j < rows && k < nFloor; j++) for (let i = 0; i < cols && k < nFloor; i++, k++) {
+    const [w, d, h] = SIZES[Math.floor(r() * SIZES.length)];
+    const lx = (i - (cols - 1) / 2) * cell + (r() - 0.5) * 0.04, lz = (j - (rows - 1) / 2) * cw + (r() - 0.5) * 0.04;
+    const [bx, bz] = at(lx, lz);
+    const a = ry + (r() - 0.5) * 0.1;
+    B.box('cardboard', bx, y, bz, w, h, d, a);
+    base.push({ x: bx, z: bz, w, d, top: y + h, a, up: false });
+    maxH = Math.max(maxH, y + h);
   }
-  if (coll && g && floor.length) {
-    const x0 = Math.min(...floor.map((p) => p.x - p.rad)), x1 = Math.max(...floor.map((p) => p.x + p.rad));
-    const z0 = Math.min(...floor.map((p) => p.z - p.rad)), z1 = Math.max(...floor.map((p) => p.z + p.rad));
+  for (; k < n; k++) {
+    const b = base.find((p) => !p.up) ; if (!b) break;
+    b.up = true;
+    const w = b.w - 0.04 - r() * 0.06, d = b.d - 0.04 - r() * 0.04, h = 0.22 + r() * 0.14;
+    B.box('cardboard', b.x + (r() - 0.5) * 0.04, b.top, b.z + (r() - 0.5) * 0.04, w, h, d, b.a + (r() - 0.5) * 0.12);
+    maxH = Math.max(maxH, b.top + h);
+  }
+  if (coll && g && base.length) {
+    const rad = 0.36;
+    const x0 = Math.min(...base.map((p) => p.x)) - rad, x1 = Math.max(...base.map((p) => p.x)) + rad;
+    const z0 = Math.min(...base.map((p) => p.z)) - rad, z1 = Math.max(...base.map((p) => p.z)) + rad;
     g.rasterBox(x0, z0, x1, z1, maxH);
   }
 }
+
+// chairs round a table: n of them evenly spaced and facing it, tucked in; with mess, one or two pushed
+// back and turned a little, the way a room looks when people got up and left
+export function tableChairs(B, g, x, z, { n = 4, dist = 0.78, seed = 1, start = 0, mess = 0.5, chair = null } = {}) {
+  const r = mulberry32(seed);
+  for (let i = 0; i < n; i++) {
+    const a = start + (i / n) * Math.PI * 2;
+    const out = r() < mess * 0.5 ? 0.15 + r() * 0.2 : 0;
+    const turn = out ? (r() - 0.5) * 0.7 : (r() - 0.5) * 0.12;
+    const cx = x + Math.cos(a) * (dist + out), cz = z + Math.sin(a) * (dist + out);
+    // facing the table: the chair's front is local -z, so turn it to look back along the spoke
+    const ry = Math.atan2(Math.cos(a), Math.sin(a)) + turn;
+    if (chair) chair(B, g, cx, cz, ry, i); else chairOf(B, g, cx, cz, ry, i);
+  }
+}
+function chairOf(B, g, x, z, ry, i) { chair(B, g, x, z, ry, { seed: i }); }
 
 export function papers(B, x, z, { n = 6, seed = 7, spread = 1.5, y = 0.002 } = {}) {
   const r = mulberry32(seed);

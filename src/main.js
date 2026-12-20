@@ -26,7 +26,7 @@ G.debug = params.has('debug');
 // weather: a clear night by default; the storm (rain, lightning, thunder, wet ground, rain on the glass) is
 // kept whole behind ?weather=rain
 G.rain = params.get('weather') === 'rain';
-if (G.debug) G.THREE = { Raycaster: THREE.Raycaster, Vector3: THREE.Vector3, Box3: THREE.Box3 }; // for the audit scripts in tools/
+if (G.debug) G.THREE = { Raycaster: THREE.Raycaster, Vector3: THREE.Vector3, Box3: THREE.Box3, Plane: THREE.Plane, AmbientLight: THREE.AmbientLight, DirectionalLight: THREE.DirectionalLight, OrthographicCamera: THREE.OrthographicCamera }; // for the audit scripts in tools/
 
 async function step(msg, frac) {
   $('loadmsg').textContent = msg;

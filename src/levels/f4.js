@@ -340,12 +340,13 @@ export const f4 = {
     P.vending(B, g, 12.47, 29.4, FW); P.vending(B, g, 12.47, 30.55, FW);
     floor.fixture({ x: 11.6, y: 1.25, z: 30.0, color: 0xbcd2ff, intensity: 3.2, dist: 5.5, on: () => G.flag('power'), flicker: 'buzz' });
     P.cooler(B, g, 12.6, 32.2);
-    roundTable(B, g, 3.2, 30.2); roundTable(B, g, 6.6, 30.4); roundTable(B, g, 4.4, 33.4); roundTable(B, g, 8.4, 33.0);
-    for (const [tx, tz] of [[3.2, 30.2], [6.6, 30.4], [4.4, 33.4], [8.4, 33.0]]) {
-      const n = 2 + Math.floor(r() * 3);
-      for (let i = 0; i < n; i++) { const a = r() * Math.PI * 2; cafeChair(B, g, tx + Math.cos(a) * 0.82, tz + Math.sin(a) * 0.82, -a + Math.PI / 2 + (r() - 0.5) * 0.8); }
+    // four tables on an even grid
+    roundTable(B, g, 3.4, 30.4); roundTable(B, g, 6.9, 30.4); roundTable(B, g, 3.4, 33.4); roundTable(B, g, 6.9, 33.4);
+    for (const [tx, tz] of [[3.4, 30.4], [6.9, 30.4], [3.4, 33.4], [6.9, 33.4]]) {
+      const n = 3 + Math.floor(r() * 2);
+      P.tableChairs(B, g, tx, tz, { n, dist: 0.82, seed: Math.round(tx * 10 + tz), start: r() < 0.5 ? 0 : Math.PI / 4, mess: 0.6, chair: (B, g, x, z, ry) => cafeChair(B, g, x, z, ry) });
     }
-    B.box('cardboard', 6.6, 0.74, 30.4, 0.42, 0.04, 0.42, 0.4); mug(B, 3.4, 0.74, 30.0); mug(B, 8.2, 0.74, 33.2, 'plastic_beige');
+    B.box('cardboard', 6.9, 0.74, 30.4, 0.42, 0.04, 0.42, 0.4); mug(B, 3.6, 0.74, 30.1); mug(B, 7.1, 0.74, 33.2, 'plastic_beige');
     P.couch(B, g, 10.0, 34.95, FN, { w: 2.0 });
     B.box('cork', 9.4, 1.0, 26.612, 1.5, 0.9, 0.02);
     for (let i = 0; i < 7; i++) B.plane('paper', 8.85 + (i % 4) * 0.36, 1.2 + Math.floor(i / 4) * 0.42 + r() * 0.05, 26.624, 0.2, 0.27, 0, 0, (r() - 0.5) * 0.2);

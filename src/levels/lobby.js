@@ -222,11 +222,11 @@ export const lobby = {
       g.rasterBox(x - 1.1, 26.7, x + 1.1, 27.4, 1.9);
     }
     P.table(B, g, 5, 23.5, R0, { w: 3.6, d: 1.2, mat: 'laminate' });
-    P.boxes(B, g, 2.2, 21.5, { n: 6, seed: 11, spread: 1.0 });
+    P.boxes(B, g, 2.0, 21.4, { n: 6, seed: 11, spread: 1.0 }); // parcels waiting, squared up in the corner
     B.box('cardboard', 4.4, 0.74, 23.4, 0.4, 0.3, 0.3, 0.3); B.box('cardboard', 5.6, 0.74, 23.7, 0.5, 0.2, 0.35, -0.2);
     note(floor, 'g_mail', 5.2, 0.745, 23.1, { ry: -0.3 });
     // mail carts
-    for (const [x, z] of [[8.3, 21.8], [8.0, 25.5]]) { B.box('cardboard', x, 0.3, z, 0.8, 0.6, 1.1); B.box('steel_dark', x, 0, z, 0.82, 0.3, 1.12); g.rasterBox(x - 0.42, z - 0.57, x + 0.42, z + 0.57, 0.9); }
+    for (const [x, z] of [[8.3, 21.8], [8.3, 25.0]]) { B.box('cardboard', x, 0.3, z, 0.8, 0.6, 1.1); B.box('steel_dark', x, 0, z, 0.82, 0.3, 1.12); g.rasterBox(x - 0.42, z - 0.57, x + 0.42, z + 0.57, 0.9); }
     // ---------------- café ----------------
     B.box('desk_dark', 38, 0, 20.9, 12, 1.05, 0.7); B.box('laminate', 38, 1.05, 20.9, 12.1, 0.04, 0.8);
     g.rasterBox(31.9, 20.5, 44.1, 21.3, 1.1);
@@ -235,10 +235,13 @@ export const lobby = {
     note(floor, 'g_cafe', 39.4, 1.09, 20.7, { ry: 0.2 });
     const menu = canvasTex(512, 160, (c, w, h) => { c.fillStyle = '#151515'; c.fillRect(0, 0, w, h); c.fillStyle = '#ddd'; c.font = '22px Georgia'; ['DRIP 2.25', 'LATTE 4.10', 'SMILE SPECIAL 0.00 *'].forEach((t, i) => c.fillText(t, 30, 40 + i * 36)); c.font = '12px Arial'; c.fillText('* with Index over 90', 30, 148); });
     B.plane(new THREE.MeshStandardMaterial({ map: menu, roughness: 0.5 }), 38, 2.4, 23.398, 3, 0.94, Math.PI);
-    for (const [x, z] of [[33, 15], [37, 16], [41, 15], [44, 18], [34, 18.5]]) {
+    // café tables in two even rows, each with its chairs round it (a few pushed back where people got up)
+    let ti = 0;
+    for (const z of [15.2, 18.6]) for (const x of [33.2, 37.4, 41.6]) {
       B.cyl('steel_dark', x, 0.37, z, 0.04, 0.04, 0.74, 8); B.cyl('laminate', x, 0.74, z, 0.4, 0.4, 0.03, 18); B.cyl('steel_dark', x, 0.01, z, 0.25, 0.25, 0.02, 12);
       g.rasterBox(x - 0.4, z - 0.4, x + 0.4, z + 0.4, 0.76, { occ: false });
-      for (let k = 0; k < 2; k++) { const a = r() * 6; P.chair(B, g, x + Math.cos(a) * 0.75, z + Math.sin(a) * 0.75, a + Math.PI / 2, { seed: k }); }
+      P.tableChairs(B, g, x, z, { n: ti % 3 === 1 ? 2 : 3, dist: 0.78, seed: 40 + ti, start: ti % 2 ? Math.PI / 6 : 0, mess: 0.6 });
+      ti++;
     }
     P.plant(B, g, 46, 13.6, { seed: 8 });
     // ---------------- wellness room ----------------
@@ -259,8 +262,9 @@ export const lobby = {
     P.wallPanel(B, 12.5, 1.1, 28.62, 0, { w: 0.8, h: 1.0, mat: 'door_fire' });
     sign(B, 'FIRE ALARM CONTROL', 12.5, 2.25, 28.62, 0, 0.6, 0.1, { bg: '#5a1510', fg: '#eee' });
     for (let i = 0; i < 6; i++) B.box(i === 2 ? 'led_amber' : 'plastic_dark', 12.2 + i * 0.12, 1.7, 28.75, 0.04, 0.04, 0.01);
-    P.boxes(B, g, 19, 33.5, { n: 8, seed: 21, spread: 1.6 });
-    P.boxes(B, g, 27.6, 30.2, { n: 4, seed: 22, spread: 0.8 });
+    // stores along the back wall, in blocks
+    P.boxes(B, g, 19, 34.6, { n: 8, seed: 21, spread: 1.6 });
+    P.boxes(B, g, 27.4, 34.9, { n: 4, seed: 22, spread: 0.8 });
     for (const x of [8, 16, 22]) { B.box('plastic_gray', x, 0, 34.6, 0.7, 1.0, 0.5); g.rasterBox(x - 0.35, 34.3, x + 0.35, 34.9, 1.0); }
     P.lockers(B, g, 7.8, 29.35, R0, { n: 5 });
     P.bin(B, g, 13.5, 30.0);
@@ -272,8 +276,9 @@ export const lobby = {
       const st = M('steel_dark'); B.box(st, x, 3.2, 35.25, 3.4, 0.3, 0.3);
       sign(B, 'DOCK ' + (x === 34 ? 1 : 2), x, 3.0, 35.28, Math.PI, 0.5, 0.14, { bg: '#c9a227', fg: '#111' });
     }
-    P.pallet(B, g, 36.5, 31, 0.2); P.boxes(B, g, 36.5, 31, { n: 6, seed: 31, spread: 0.9, y: 0.13 });
-    P.pallet(B, g, 43, 30, 1.2);
+    // pallets squared up in front of the dock doors
+    P.pallet(B, g, 34, 32.6, 0.04); P.boxes(B, g, 34, 32.6, { n: 6, seed: 31, spread: 0.9, y: 0.13, ry: 0.04 });
+    P.pallet(B, g, 40, 32.4, Math.PI / 2 - 0.03);
     B.box('yellow_metal', 42.5, 0, 33.2, 0.6, 0.15, 1.2); B.box('yellow_metal', 42.5, 0.15, 33.85, 0.5, 1.1, 0.1); g.rasterBox(42.1, 32.5, 42.9, 34, 1.2);
     // ---------------- lights ----------------
     // exit signs only over real ways out, each with its own green glow: the side door, the front doors (chained),
