@@ -437,7 +437,7 @@ function buildTurnstiles(floor, g, cabXs) {
   // Push the level arm and it swings forward and down; the next one rises behind it and levels off.
   const ARM = 0.6, HUB_Y = 0.93, Z = 8.5, STEP = Math.PI * 2 / 3, WMAX = 1.6;
   // how quickly a push spins the rotor up (1/s), and the bearing friction that slows it (rad/s^2)
-  const COUPLE = 2.6, FRICTION = 2.4;
+  const COUPLE = 5.0, FRICTION = 2.4;
   const S2 = Math.SQRT1_2;
   const axis = new THREE.Vector3(S2, -S2, 0); // down and out over the lane
   // arm direction at rotor angle ph (0: level, pointing across the lane): (x across, y up, z along the walk)
@@ -488,7 +488,15 @@ function buildTurnstiles(floor, g, cabXs) {
           if (hanging(L, k)) continue;
           const h = armDist(L, k, x, z);
           const pen = r + R_ARM - h.d;
-          if (pen > bd && h.d > 1e-6) { bd = pen; best = [(x - h.px) / h.d * pen, (z - h.pz) / h.d * pen, pen]; }
+          if (pen > bd && h.d > 1e-6) {
+            bd = pen;
+            // inside the lane the arm only ever holds you back along the way you walk: pushed out at right
+            // angles to a turning arm, you were shoved sideways a little more each frame as it swung,
+            // which shook the view. Along the walk, the same overlap is cleared by moving back along z.
+            const inLane = x > L.x0 && x < L.x1;
+            if (inLane) { const nz = (z - h.pz) / h.d; const dz = Math.abs(nz) > 0.2 ? pen / Math.abs(nz) * Math.sign(nz) : 0; best = dz ? [0, Math.min(Math.abs(dz), pen * 3) * Math.sign(dz), pen] : [(x - h.px) / h.d * pen, (z - h.pz) / h.d * pen, pen]; }
+            else best = [(x - h.px) / h.d * pen, (z - h.pz) / h.d * pen, pen];
+          }
         }
       }
       return best;
@@ -508,7 +516,7 @@ function buildTurnstiles(floor, g, cabXs) {
         for (let k = 0; k < 3; k++) {
           if (hanging(L, k)) continue;
           const h = armDist(L, k, a.x, a.z);
-          if (h.d > a.r + R_ARM + 0.03) continue;
+          if (h.d > a.r + R_ARM + 0.06) continue;
           if (a.solid) L.contact = true;
           // the push: what the agent's stride would turn the arm at, if it gave way completely
           // the turn that would carry the touched point of the arm along with them
@@ -523,6 +531,8 @@ function buildTurnstiles(floor, g, cabXs) {
           break;
         }
       }
+      // still being walked into a moment after the last contact (one frame clear of the arm isn't letting go)
+      if (pushed) L.pushT = 0.15; else if ((L.pushT || 0) > 0) { L.pushT -= dt; pushed = true; }
       // friction, and no push: it coasts down
       if (!pushed) L.w -= Math.sign(L.w) * Math.min(Math.abs(L.w), FRICTION * dt);
       if (L.w) {
