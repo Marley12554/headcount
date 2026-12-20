@@ -14,9 +14,12 @@ export async function open({ w = 960, h = 540, touch = false, query = '' } = {})
   page.on('pageerror', (e) => errs.push('pageerror: ' + e.message + '\n' + (e.stack || '').split('\n').slice(0, 5).join('\n')));
   await page.goto(file);
   await page.waitForFunction(() => document.getElementById('loading').classList.contains('hidden') || document.getElementById('loadmsg').textContent.startsWith('error'), null, { timeout: 180000 });
+  // NO_TREES=1: hide the woods' instanced trees and plants (their own audit covers them), for long scripted runs
+  // that only care about the story or the building, which the software renderer otherwise crawls through
+  if (process.env.NO_TREES) await page.evaluate(() => { const F = window.__G && __G.world.ext && __G.world.ext.forest; if (F) for (const m of F.meshes) m.visible = false; });
   const ev = (fn, arg) => page.evaluate(fn, arg);
   const gwait = async (sec) => { const t1 = await page.evaluate(() => __G.t); await page.waitForFunction((t) => __G.t > t, t1 + sec, { timeout: 300000, polling: 100 }); };
-  const shot = async (name) => { await page.screenshot({ path: 'shots/' + name + '.png' }); console.log('shot', name); };
+  const shot = async (name) => { await page.screenshot({ path: 'shots/' + name + '.png', timeout: 300000 }); console.log('shot', name); };
   const close = async () => { console.log(errs.length ? errs.slice(0, 20).join('\n') : 'no errors'); await browser.close(); };
   return { page, ev, gwait, shot, close, errs };
 }

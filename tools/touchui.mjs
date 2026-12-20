@@ -82,7 +82,7 @@ for (const S of shapes) {
   console.log(`${S.name}: ${cards.length} cards: ${cards.map((c) => c.t).join(', ')}`);
   await page.screenshot({ path: `shots/ios_${S.name}_inv_items.png` });
   // tap a card: it opens up close; then close it
-  await tapSel('.invItem[data-id="t_key"]'); await page.waitForTimeout(500);
+  await tapSel('.invItem[data-id="t_key"]'); await page.waitForTimeout(1500); // let it finish opening
   const ins = await page.evaluate(() => ({ reading: !!__G.ui.reading, cls: document.getElementById('paper').className, text: document.getElementById('paperBody').textContent }));
   if (!ins.reading || !/item/.test(ins.cls)) fails.push(`${S.name}: tapping a card didn't open it up close`);
   const pr = await page.evaluate(() => { const r = document.getElementById('paper').getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; });
