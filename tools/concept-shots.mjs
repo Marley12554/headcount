@@ -11,12 +11,12 @@ const prep = `const G = __G, C = window.C, F = 12; const eye = () => G.player.ey
   const look = () => { for (let i = 0; i < 20; i++) G.game.sim(1 / 30); };`;
 // 1 close up, straight at the camera, flashlight off
 await set(new Function('a', prep + `G.flashlight.toggle(false); C.group.visible = true;
-  C.group.position.set(23.5, F, 9.6); C.group.rotation.set(0, 0, 0); C.pose();
-  G.game.tp(23.55, F, 10.35, 0); look(); G.game.aim(23.55, F + 2.24, 9.65); C.track(eye()); return 'ok';`), 0, 'c1');
+  C.group.position.set(23.5, F - 0.5, 9.6); C.group.rotation.set(0, 0, 0); C.pose();
+  G.game.tp(23.56, F, 10.22, 0); look(); G.game.aim(23.56, F + 1.56, 9.68); C.track(eye()); return 'ok';`), 0, 'c1');
 // 2,3 eyes follow: head still, camera off to each side
 for (const [k, side] of [[2, -1], [3, 1]]) await set(new Function('a', prep + `
-  const ang = a * 0.65, r = 1.0; G.game.tp(23.5 + Math.sin(ang) * r, F, 9.6 + Math.cos(ang) * r, 0); look();
-  G.game.aim(23.53, F + 2.2, 9.65); C.track(eye()); return 'side ' + a;`), side, 'c' + k);
+  const ang = a * 0.6, r = 0.75; G.game.tp(23.55 + Math.sin(ang) * r, F, 9.68 + Math.cos(ang) * r, 0); look();
+  G.game.aim(23.56, F + 1.56, 9.68); C.track(eye()); return 'side ' + a;`), side, 'c' + k);
 // 4 office doorway, mid distance, peeking round the jamb
 await set(new Function('a', prep + `const f = G.world.floors.get(3), d = f.doors[4]; d.open(11.6, 25, 50, true); look();
   C.group.position.set(12.0, F - 0.32, 27.35); C.group.rotation.set(0, Math.PI, -0.08); C.pose({ roll: -1.2, yaw: 0.4 });
