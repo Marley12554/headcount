@@ -138,8 +138,76 @@ export const b2 = {
     // ---------------- maintenance office ----------------
     B.box('desk', 16, 0, 1.0, 5.6, 0.92, 0.75); B.box('laminate', 16, 0.92, 1.0, 5.7, 0.05, 0.8);
     g.rasterBox(13.1, 0.6, 18.9, 1.4, 0.97);
-    B.box('door_steel', 16, 1.2, 0.615, 5.4, 1.1, 0.03); // pegboard
-    for (let k = 0; k < 18; k++) B.box(r() < 0.5 ? 'steel' : 'car_paint2', 13.6 + r() * 4.8, 1.3 + r() * 0.85, 0.64, 0.03 + r() * 0.05, 0.12 + r() * 0.2, 0.02, 0, 0, r() - 0.5);
+    // the tool pegboard over the bench: perforated hardboard in a frame, a shadow board with each tool's
+    // outline painted on it, the tools hung on pegs in their places, two of them gone
+    {
+      const PX0 = 13.3, PY0 = 1.2, PW = 5.4, PH = 1.1, PZ = 0.63; // board front face
+      const tools = [
+        ['saw', 13.75], ['hammer', 14.3], ['hammer', 14.6, 0.85], ['wrench', 14.95, 0.24], ['wrench', 15.1, 0.21], ['wrench', 15.24, 0.18], ['wrench', 15.36, 0.15],
+        ['gone', 15.55, 0.16, 'screwdriver'], ['screwdriver', 15.7], ['screwdriver', 15.82], ['screwdriver', 15.94], ['pliers', 16.2], ['pliers', 16.45],
+        ['tape', 16.75], ['gone', 17.05, 0.3, 'hammer'], ['clamp', 17.4], ['clamp', 17.7], ['level', 18.15],
+      ];
+      const pxm = 380, cw = Math.round(PW * pxm), ch = Math.round(PH * pxm);
+      const board = canvasTex(cw, ch, (c, w, h) => {
+        c.fillStyle = '#7a6448'; c.fillRect(0, 0, w, h);
+        const rr = mulberry32(141);
+        for (let i = 0; i < 2500; i++) { c.fillStyle = `rgba(${rr() < 0.5 ? '40,28,16' : '160,140,110'},${rr() * 0.08})`; c.fillRect(rr() * w, rr() * h, 2 + rr() * 30, 1 + rr() * 2); }
+        // painted outlines of each tool, where it hangs
+        c.fillStyle = '#e8e2d2';
+        const U = (u) => (u - PX0) * pxm, V = (v) => h - v * pxm;
+        for (const t of tools) {
+          const kind = t[0] === 'gone' ? t[3] : t[0], u = t[1];
+          const sh = { saw: [0.14, 0.42, 0.25], hammer: [0.13, 0.33, 0.55], wrench: [0.05, (t[2] || 0.2) + 0.04, 0.5], screwdriver: [0.035, 0.24, 0.5], pliers: [0.07, 0.2, 0.55], tape: [0.09, 0.09, 0.6], clamp: [0.12, 0.26, 0.5], level: [0.07, 0.6, 0.35] }[kind];
+          const vc = kind === 'hammer' && t[0] !== 'gone' && t[2] ? t[2] : sh[2];
+          c.fillRect(U(u) - sh[0] / 2 * pxm - 4, V(vc + sh[1] / 2) - 4, sh[0] * pxm + 8, sh[1] * pxm + 8);
+        }
+        // the holes: a one-inch grid
+        c.fillStyle = 'rgba(20,14,8,0.85)';
+        for (let y = 10; y < h; y += 9.65) for (let x = 10; x < w; x += 9.65) { c.beginPath(); c.arc(x, y, 1.7, 0, 7); c.fill(); }
+      });
+      B.box(new THREE.MeshStandardMaterial({ map: board, roughness: 0.85 }), 16, PY0, 0.615, PW, PH, 0.03);
+      for (const [x, y, w, h] of [[16, PY0 - 0.02, PW + 0.06, 0.03], [16, PY0 + PH - 0.01, PW + 0.06, 0.03], [PX0 - 0.015, PY0, 0.03, PH], [PX0 + PW + 0.015, PY0, 0.03, PH]]) B.box('desk_dark', x, y, 0.62, w, h, 0.04);
+      const peg = (u, v) => B.cyl('steel', u, PY0 + v, PZ + 0.025, 0.004, 0.004, 0.05, 6, Math.PI / 2);
+      for (const t of tools) {
+        const [kind, u] = t, y = (v) => PY0 + v;
+        if (kind === 'gone') { peg(u, t[3] === 'hammer' ? 0.72 : 0.62); continue; }
+        if (kind === 'hammer') {
+          const v = t[2] || 0.55;
+          B.box('desk', u, y(v - 0.16), PZ + 0.016, 0.028, 0.3, 0.024); B.box('steel_dark', u, y(v + 0.14), PZ + 0.022, 0.13, 0.035, 0.034);
+          peg(u - 0.04, v + 0.12); peg(u + 0.04, v + 0.12);
+        } else if (kind === 'wrench') {
+          const L = t[2];
+          B.box('steel', u, y(0.5 - L / 2), PZ + 0.008, 0.02, L, 0.007);
+          B.box('steel', u - 0.016, y(0.5 + L / 2 - 0.035), PZ + 0.008, 0.012, 0.045, 0.008); B.box('steel', u + 0.016, y(0.5 + L / 2 - 0.035), PZ + 0.008, 0.012, 0.045, 0.008);
+          B.cyl('steel', u, y(0.5 - L / 2 + 0.005), PZ + 0.008, 0.017, 0.017, 0.008, 10, Math.PI / 2);
+          peg(u, 0.5 + L / 2 - 0.02);
+        } else if (kind === 'screwdriver') {
+          B.cyl(u < 15.8 ? 'door_fire' : 'yellow_metal', u, y(0.62), PZ + 0.02, 0.014, 0.012, 0.1, 10);
+          B.cyl('steel', u, y(0.5), PZ + 0.02, 0.003, 0.003, 0.14, 6);
+          peg(u - 0.02, 0.6); peg(u + 0.02, 0.6);
+        } else if (kind === 'pliers') {
+          for (const sgn of [-1, 1]) {
+            B.box('steel_dark', u + sgn * 0.014, y(0.62), PZ + 0.008, 0.012, 0.06, 0.008, 0, 0, sgn * 0.12);
+            B.box('door_fire', u + sgn * 0.022, y(0.47), PZ + 0.009, 0.016, 0.13, 0.012, 0, 0, -sgn * 0.12);
+          }
+          B.cyl('steel', u, y(0.585), PZ + 0.012, 0.009, 0.009, 0.006, 8, Math.PI / 2);
+          peg(u, 0.665);
+        } else if (kind === 'tape') {
+          B.box('yellow_metal', u, y(0.55), PZ + 0.02, 0.08, 0.08, 0.04); B.box('plastic_dark', u, y(0.57), PZ + 0.041, 0.04, 0.04, 0.002); peg(u, 0.63);
+        } else if (kind === 'clamp') {
+          B.box('steel_dark', u - 0.05, y(0.4), PZ + 0.01, 0.015, 0.24, 0.012); // bar
+          B.box('door_fire', u, y(0.63), PZ + 0.012, 0.1, 0.022, 0.016); B.box('door_fire', u, y(0.43), PZ + 0.012, 0.1, 0.022, 0.016);
+          B.box('plastic_dark', u + 0.04, y(0.47), PZ + 0.012, 0.025, 0.1, 0.02);
+          peg(u - 0.05, 0.66);
+        } else if (kind === 'saw') {
+          B.box('steel', u, y(0.06), PZ + 0.004, 0.11, 0.33, 0.002); B.box('desk', u, y(0.39), PZ + 0.01, 0.12, 0.12, 0.022);
+          peg(u, 0.47);
+        } else if (kind === 'level') {
+          B.box('yellow_metal', u, y(0.05), PZ + 0.012, 0.055, 0.6, 0.022); B.box('glass_int', u, y(0.33), PZ + 0.024, 0.03, 0.05, 0.002); peg(u, 0.62);
+        }
+      }
+    }
+    for (let k = 0; k < 108; k++) r(); // (keeps the rest of the floor's random dressing as it was)
     P.toolChest(B, g, 19.8, 1.1, R180);
     P.desk(B, g, 23.5, 3.2, R0, { seed: 54, w: 1.6 });
     P.chair(B, g, 23.4, 2.4, Math.PI + 0.5);
