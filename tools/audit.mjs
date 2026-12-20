@@ -13,6 +13,9 @@
 //   flash      the flashlight stays on the crosshair walking through every doorway and stair door
 //   reveal     the first sight of each floor through its stair door compiles no shader, uploads no texture
 //   hitch      opening a door compiles no new shaders and costs no long frame
+//   outdoor    outside: the walkable ground (flood fill from the start) stays inside the fence, every place the
+//              game needs outside is reachable on foot, and every tree / fern / shrub stands on the ground with
+//              nothing below head height reaching into the clearing or onto the road
 // usage: npm run dev && CHROME_PATH=... node tools/audit.mjs [section ...]   (default: all)
 // exits non-zero when any section fails, so it can gate a push.
 import { open } from './harness.mjs';
@@ -490,6 +493,80 @@ if (run('turnstile')) {
     return { fail, summary: `${ts.length} lanes, ${n} passes, slowest push ${slowest.toFixed(2)} m/s; beside them ${parallelMin.toFixed(2)} m/s` };
   });
   report('turnstile', res);
+}
+
+// ---------- outdoor ----------
+// the campus in the woods: where you can walk outside, that the fence holds you in with no gap, that every
+// place the game needs outside is reachable on foot from the start, and that every tree, fern and shrub
+// stands on the ground and keeps its branches out of the space you walk in
+if (run('outdoor')) {
+  const res = await ev(() => {
+    const G = __G, W = G.world, E = W.ext, Z = E.zone, S = E.site, fail = [], R = 0.3, GS = 0.25;
+    const b = E.bounds;
+    // 1. flood fill the standing spots from the start, in 0.25 m steps, with the game's own collision
+    const nx = Math.ceil((b.x1 - b.x0 + 4) / GS), x0 = b.x0 - 2, z0 = b.z0 - 2, nz = Math.ceil((b.z1 - b.z0 + 4) / GS);
+    const free = new Uint8Array(nx * nz), seen = new Uint8Array(nx * nz);
+    const ix = (x) => Math.round((x - x0) / GS), iz = (z) => Math.round((z - z0) / GS);
+    const okAt = (x, z) => { const [cx, cz] = Z.collide(x, z, R); return Math.abs(cx - x) + Math.abs(cz - z) < 1e-4 && W.zoneFor({ x, y: E.ground(x, z) + 0.1, z }, null) === Z; };
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) free[j * nx + i] = okAt(x0 + i * GS, z0 + j * GS) ? 1 : 0;
+    // inside the fence by at least m (the road in joins the campus along R2's top edge, so it overlaps R1)
+    const R1 = E.R1, R2 = E.R2;
+    const insideBy = (x, z, m) => (x > R1[0] + m && x < R1[2] - m && z > R1[1] + m && z < R1[3] - m) || (x > R2[0] + m && x < R2[2] - m && z > R2[1] + m && z < R2[3] + 1);
+    const start = [27.5, -41.3];
+    const q = [iz(start[1]) * nx + ix(start[0])];
+    if (!free[q[0]]) fail.push('the start spot is not free to stand in');
+    seen[q[0]] = 1;
+    let reached = 0, leak = 0;
+    while (q.length) {
+      const k = q.pop(), i = k % nx, j = (k - i) / nx, x = x0 + i * GS, z = z0 + j * GS; reached++;
+      // anything you can reach must be inside the fence
+      if (!insideBy(x, z, R - 0.04)) { leak++; if (leak <= 5) fail.push(`reachable spot outside the fence line: ${x.toFixed(2)},${z.toFixed(2)}`); }
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= nx || jj >= nz) continue;
+        const kk = jj * nx + ii; if (seen[kk] || !free[kk]) continue;
+        const xx = x0 + ii * GS, zz = z0 + jj * GS;
+        // a step you can take: no ledge higher than a curb (the ramp is a slope, not a ledge)
+        if (Math.abs(E.ground(xx, zz) - E.ground(x, z)) > 0.3) continue;
+        seen[kk] = 1; q.push(kk);
+      }
+    }
+    if (leak > 5) fail.push(`... ${leak} reachable spots outside the fence in all`);
+    // the places the game needs outside
+    const need = { 'the front entrance': [24, -0.9], 'the side door (propped open)': [48.7, 8.5], 'the side door canopy': [49.6, 8.5], 'the bottom of the garage ramp': [50.4, 31.5], 'the loading dock lane': [30, 41.5], 'the parking lot': [-15, 12], 'where the gondola lands': [39.5, -1.6], 'the plaza by the monument': [38, -15.5], 'the gatehouse': [19.6, -44] };
+    const near = (x, z) => { for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) { const k = (iz(z) + dj) * nx + ix(x) + di; if (seen[k]) return true; } return false; };
+    for (const [name, [x, z]] of Object.entries(need)) if (!near(x, z)) fail.push(`${name} (${x},${z}) can't be reached on foot from the start`);
+    // free spots nobody can get to (a pocket walled off by the props): just counted, a big one is a fault
+    let pocket = 0; for (let k = 0; k < free.length; k++) if (free[k] && !seen[k]) { const i = k % nx, j = (k - i) / nx; if (insideBy(x0 + i * GS, z0 + j * GS, 0)) pocket++; }
+    // 2. the forest
+    const F = E.forest; let nTree = 0, nUnder = 0, worstGap = 0, clip = 0;
+    const m4 = new G.THREE.Vector3();
+    for (const it of F.instances) {
+      if (['fern', 'shrub'].includes(it.kind)) nUnder++; else nTree++;
+      const gy = E.ground(it.x, it.z);
+      if (Math.abs(it.y - gy) > 0.005) fail.push(`${it.tpl.name} at ${it.x.toFixed(1)},${it.z.toFixed(1)} stands at ${it.y.toFixed(3)}, the ground there is ${gy.toFixed(3)}`);
+      // the ground under its foot doesn't fall away below the bottom of the trunk (which is sunk in)
+      const sink = it.kind === 'fern' || it.kind === 'shrub' ? 0.02 : 0.3 * it.s;
+      for (let a = 0; a < 6.28; a += 0.785) {
+        const rr = (it.kind === 'fern' || it.kind === 'shrub' ? 0.15 : 0.45) * it.s, g2 = E.ground(it.x + Math.cos(a) * rr, it.z + Math.sin(a) * rr);
+        const gap = (it.y - sink) - g2; if (gap > worstGap) worstGap = gap;
+        if (gap > 0.012) { fail.push(`${it.tpl.name} at ${it.x.toFixed(1)},${it.z.toFixed(1)}: its foot floats ${(gap * 100).toFixed(1)} cm over the slope`); break; }
+      }
+      // nothing of it below head height reaches into the clearing (or onto the road out)
+      const pts = it.tpl.pts[it.lvl], c = Math.cos(it.ry), s = Math.sin(it.ry);
+      let bad = null;
+      for (const p of pts) {
+        const px = p[0] * it.s, py = p[1] * it.s, pz = p[2] * it.s;
+        const wx = it.x + px * c + pz * s, wz = it.z - px * s + pz * c, wy = it.y + py;
+        if (wy > E.ground(wx, wz) + 2.4) continue;
+        if (S.dist(wx, wz) < 0.12) { bad = [wx, wy, wz]; break; }
+        if (wz < -47 && E.roadDist(wx, wz) < 3.7) { bad = [wx, wy, wz]; break; }
+      }
+      if (bad) { clip++; if (clip <= 8) fail.push(`${it.tpl.name} at ${it.x.toFixed(1)},${it.z.toFixed(1)} reaches into the clearing or onto the road at ${bad.map((v) => v.toFixed(2)).join(',')}`); }
+    }
+    if (clip > 8) fail.push(`... ${clip} plants reach into the walkable space in all`);
+    return { fail, summary: `${reached} spots reachable from the start (${(reached * GS * GS).toFixed(0)} m2), ${leak} outside the fence, ${pocket} walled-off spots; ${nTree} trees and ${nUnder} ferns and shrubs checked, worst foot gap ${(worstGap * 100).toFixed(1)} cm` };
+  });
+  report('outdoor', res);
 }
 
 // ---------- flash ----------

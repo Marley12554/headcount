@@ -3,6 +3,7 @@
 //   1. climb the stairwell from B2 to the roof door, flight by flight, checking every landing height
 //   2. walk out through the stair door onto every playable floor, opening it with E like a player
 //   3. push through a lobby turnstile both ways and watch the arm turn and the player slow
+//   3b. outside: walk from the car at the gate to every place the game uses outside and back
 //   4. screenshots of the places that were reported broken, into shots/
 // usage: npm run dev && CHROME_PATH=... node tools/playtest.mjs
 import { open } from './harness.mjs';
@@ -100,6 +101,35 @@ const ts = await ev(() => {
   return res;
 });
 ts.forEach(log);
+
+// ---- 3b. outside: on foot from the car at the gate to every place the game uses outside, and back ----
+const outside = await ev(() => {
+  const G = __G, P = __P, res = [];
+  P.place(27.5, -0.15, -41.3, Math.PI);
+  const legs = [
+    ['up the road in', [[27.5, -31], [27.5, -22]]],
+    ['onto the plaza', [[27.5, -16], [24, -1.2]]],
+    ['to where the gondola lands', [[39.5, -1.6]]],
+    ['round to the side door', [[50, 2], [49.4, 8.5]]],
+    ['in through the side door', [[46.4, 8.5]], 'floor'],
+    ['back out', [[49.4, 8.5]], 'outside'],
+    ['down the garage ramp', [[51, 11.5], [51, 27], [50.4, 31.5]]],
+    ['back up the ramp to the service drive', [[51, 12.5], [58, 10], [58, 41]]],
+    ['to the loading dock', [[30, 41.5]]],
+    ['through to the parking lot', [[-2, 41.5], [-15, 30], [-15, 10]]],
+    ['round the drive back to the car', [[-15, -22], [24, -24], [27.5, -38]]],
+  ];
+  let ok = 0, t = 0;
+  for (const [name, pts, zone] of legs) {
+    let bad = null;
+    for (const [x, z] of pts) { const r = P.walkTo(x, z, 0.4, 40); t += r.t; if (!r.ok) { bad = `stuck on the way to ${x},${z} at ${r.at}${r.left ? ' (' + r.left + ' m left)' : ''}`; break; } }
+    if (!bad && zone && G.player.zone.kind !== zone) bad = `ended up in zone ${G.player.zone.kind}, expected ${zone}`;
+    if (bad) res.push(`outside, ${name}: ${bad}`); else ok++;
+  }
+  res.push(`outside: walked ${ok}/${legs.length} legs from the car at the gate round the whole campus and back (${t.toFixed(0)} s of walking)`);
+  return res;
+});
+outside.forEach(log);
 
 // ---- 4. screenshots ----
 await ev(() => { const G = __G; G.game.powerOn(); G.flashlight.on = true; G.game.paused = true; });

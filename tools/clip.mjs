@@ -41,9 +41,9 @@ for (const zname of zones) {
       groundAt = (x, z, gy) => W.stair.ground(x, z, gy);
     } else if (zname === 'ext') {
       const E = W.ext, Z = E.zone;
-      for (let x = -29.5; x < 65.5; x += GS) for (let z = -32.8; z < 43.6; z += GS) {
+      for (let x = E.bounds.x0; x < E.bounds.x1; x += GS) for (let z = E.bounds.z0; z < E.bounds.z1; z += GS) {
         const [nx, nz] = Z.collide(x, z, R);
-        if (Math.abs(nx - x) + Math.abs(nz - z) < 1e-4 && !(Z.stuck && Z.stuck()) && W.zoneFor({ x, y: E.ground(x, z) + 0.1, z }, null) === Z) { put(x, z, E.ground(x, z)); nFree++; }
+        if (E.inClearing(x, z) && Math.abs(nx - x) + Math.abs(nz - z) < 1e-4 && !(Z.stuck && Z.stuck()) && W.zoneFor({ x, y: E.ground(x, z) + 0.1, z }, null) === Z) { put(x, z, E.ground(x, z)); nFree++; }
       }
       groups.push(['ext', E.group]);
       groundAt = (x, z) => E.ground(x, z);

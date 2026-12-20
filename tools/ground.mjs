@@ -25,9 +25,9 @@ for (const zname of zones) {
       const E = W.ext, Z = E.zone;
       groups = [E.group];
       groundAt = (x, z) => E.ground(x, z);
-      for (let x = -29.45; x < 65.5; x += 0.2) for (let z = -32.75; z < 43.6; z += 0.2) {
+      for (let x = E.bounds.x0 + 0.05; x < E.bounds.x1; x += 0.2) for (let z = E.bounds.z0 + 0.05; z < E.bounds.z1; z += 0.2) {
         const [nx, nz] = Z.collide(x, z, R);
-        if (Math.abs(nx - x) + Math.abs(nz - z) < 1e-4 && !(Z.stuck && Z.stuck()) && W.zoneFor({ x, y: E.ground(x, z) + 0.1, z }, null) === Z) spots.push([x, z, E.ground(x, z)]);
+        if (E.inClearing(x, z) && Math.abs(nx - x) + Math.abs(nz - z) < 1e-4 && !(Z.stuck && Z.stuck()) && W.zoneFor({ x, y: E.ground(x, z) + 0.1, z }, null) === Z) spots.push([x, z, E.ground(x, z)]);
       }
     } else {
       const L = +zname, f = W.floors.get(L), Z = W.zones.get(L), g = f.grid;
@@ -59,6 +59,8 @@ for (const zname of zones) {
       root.traverse((o) => {
         if (!(o.isMesh || o.isInstancedMesh)) return;
         for (let p = o; p; p = p.parent) if (doorRoots.has(p)) return;
+        // the woods (thousands of leaf cards over each other) have their own check: audit.mjs outdoor
+        if (o.name && o.name.startsWith('forest:') && o.name !== 'forest:floor') return;
         const mat = Array.isArray(o.material) ? o.material[0] : o.material;
         if (mat && mat.visible === false) return;
         const tag = ((mat && mat.name) || (mat && mat.type) || '?') + (mat && mat.transparent ? ' (transparent)' : '');
