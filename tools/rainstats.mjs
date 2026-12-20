@@ -1,7 +1,7 @@
 // Rain texture statistics: kurtosis and crest factor (how spiky), and how much the level jumps 10 ms to 10 ms.
 // A smooth wash sits near noise (kurtosis about 3 or below, crest under 5).
 import fs from 'fs';
-const grab = (src) => { const i = src.indexOf('export function makeRain'); const j = src.indexOf('function makeIR('); return src.slice(i, j).replace('export function makeRain', 'return function makeRain'); };
+const grab = (src) => { const i = src.indexOf('export function makeRain'); const j0 = src.indexOf('// crickets in the woods'), j = j0 > 0 ? j0 : src.indexOf('function makeIR('); return src.slice(i, j).replace('export function makeRain', 'return function makeRain'); };
 const mk = (file) => new Function(grab(fs.readFileSync(file, 'utf8')))();
 const sr = 48000;
 const ctx = { sampleRate: sr, createBuffer: (c, n) => { const d = new Float32Array(n); return { getChannelData: () => d }; } };
@@ -27,4 +27,15 @@ if (old) stat('previous woods', mk(old)(ctx, 8, 'woods').getChannelData());
 const f = mk(new URL('../src/game/audio.js', import.meta.url));
 stat('new woods', f(ctx, 12, 'woods').getChannelData());
 stat('new glass', f(ctx, 6, 'glass').getChannelData());
+// the crickets of a clear night, at the level the game plays them outside (0.065), as a level next to the
+// footsteps (about -29 dB over 60 ms in tools/audiolevels.mjs)
+{
+  const src = fs.readFileSync(new URL('../src/game/audio.js', import.meta.url), 'utf8');
+  const body = src.slice(src.indexOf('export function makeCrickets'), src.indexOf('function makeIR(')).replace('export function makeCrickets', 'return function makeCrickets');
+  const d = new Function(body)()(ctx, 14).getChannelData();
+  let e = 0, pk = 0; for (const x of d) { e += x * x; pk = Math.max(pk, Math.abs(x)); }
+  const db = (v) => (20 * Math.log10(v)).toFixed(1);
+  let w60 = 0; const W = 2880; for (let i = 0; i + W < d.length; i += 480) { let s2 = 0; for (let k = 0; k < W; k++) s2 += d[i + k] ** 2; w60 = Math.max(w60, Math.sqrt(s2 / W)); }
+  console.log('crickets       outside: average', db(Math.sqrt(e / d.length) * 0.065), 'dB, loudest 60 ms', db(w60 * 0.065), 'dB, peak', db(pk * 0.065), 'dB');
+}
 const wn = new Float32Array(sr * 3).map(() => Math.random() * 2 - 1); stat('white noise', wn);

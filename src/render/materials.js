@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import * as T from './textures.js';
+import { G } from '../game/state.js';
 
 const cache = {};
 function std(o) { return new THREE.MeshStandardMaterial(o); }
@@ -71,7 +72,7 @@ const defs = {
   // misc
   glass: () => {
     const m = new THREE.MeshStandardMaterial({ color: 0x9fb2bd, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide });
-    m.alphaMap = T.rainGlass();
+    if (G.rain) m.alphaMap = T.rainGlass();
     return m;
   },
   glass_int: () => new THREE.MeshStandardMaterial({ color: 0xb8c6cc, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide }),

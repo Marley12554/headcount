@@ -85,7 +85,10 @@ for (const S of shapes) {
   await tapSel('.invItem[data-id="t_key"]'); await page.waitForTimeout(1500); // let it finish opening
   const ins = await page.evaluate(() => ({ reading: !!__G.ui.reading, cls: document.getElementById('paper').className, text: document.getElementById('paperBody').textContent }));
   if (!ins.reading || !/item/.test(ins.cls)) fails.push(`${S.name}: tapping a card didn't open it up close`);
-  const pr = await page.evaluate(() => { const r = document.getElementById('paper').getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; });
+  // measure once it has stopped moving (a slow software renderer can still be mid-slide after the wait)
+  const rect = () => page.evaluate(() => { const r = document.getElementById('paper').getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; });
+  let pr = await rect();
+  for (let k = 0; k < 20; k++) { await page.waitForTimeout(300); const q = await rect(); if (Math.abs(q.top - pr.top) + Math.abs(q.left - pr.left) < 0.5) break; pr = q; }
   safe(pr, 'item close-up');
   await page.screenshot({ path: `shots/ios_${S.name}_item.png` });
   // tap outside closes the inventory
@@ -100,7 +103,9 @@ for (const S of shapes) {
   await page.waitForTimeout(300);
   const pz = await page.evaluate(() => [...document.querySelectorAll('#pause .pt, #pause .setting, #pause .btn, #pause .calib')].filter((e) => e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; }));
   const scrolls = await page.evaluate(() => { const p = document.getElementById('pause'); return getComputedStyle(p).overflowY === 'auto' && p.scrollHeight > p.clientHeight; });
-  pz.forEach((r, i) => { if (!scrolls || (r.bottom <= S.h && r.top >= 0)) safe(r, 'pause menu row ' + i); });
+  // in a scrolling menu, only the rows the menu's own box shows right now count (it is kept inside the safe area)
+  const box = await page.evaluate(() => { const r = document.getElementById('pause').getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; });
+  pz.forEach((r, i) => { if (!scrolls || (r.bottom <= box.bottom && r.top >= box.top)) safe(r, 'pause menu row ' + i); });
   // and the first row (the title) must start on screen, inside the safe area
   if (pz.length) safe(pz[0], 'pause title');
   await page.screenshot({ path: `shots/ios_${S.name}_pause.png` });

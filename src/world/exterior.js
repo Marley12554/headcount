@@ -32,7 +32,7 @@ defineMat('granite', () => new THREE.MeshStandardMaterial({ color: 0x2c2b2a, rou
 defineMat('curb', () => { const m = M('sidewalk').clone(); return m; });
 defineMat('lamp_pole', () => new THREE.MeshStandardMaterial({ color: 0x222426, roughness: 0.6, metalness: 0.6 }));
 defineMat('em_amber', () => new THREE.MeshStandardMaterial({ color: 0x221100, emissive: 0xffa020, emissiveIntensity: 0, roughness: 0.4 }));
-defineMat('em_head', () => new THREE.MeshStandardMaterial({ color: 0x333333, emissive: 0xfff6e0, emissiveIntensity: 3, roughness: 0.3 }));
+defineMat('em_head', () => new THREE.MeshStandardMaterial({ color: 0x333333, emissive: 0xfff6e0, emissiveIntensity: 1.6, roughness: 0.3 }));
 defineMat('em_bulb', () => new THREE.MeshStandardMaterial({ color: 0x333333, emissive: 0xdde6ff, emissiveIntensity: 2, roughness: 0.3 }));
 defineMat('paint_line', () => new THREE.MeshStandardMaterial({ color: 0x9a9890, roughness: 0.7 }));
 defineMat('paint_yellow', () => new THREE.MeshStandardMaterial({ color: 0x8f7420, roughness: 0.7 }));
@@ -71,7 +71,53 @@ const rectDist = (R, x, z) => {
   if (dx || dz) return Math.hypot(dx, dz);
   return -Math.min(x - R[0], R[2] - x, z - R[1], R[3] - z);
 };
-const FOG_WOODS = 0x191a1f, FOG_IN = 0x0b0a09;
+const FOG_RAIN = 0x191a1f, FOG_IN = 0x0b0a09;
+// a clear night: the sky at the horizon, which the far trees fade into (the sky dome meets it exactly there,
+// so there's no pale band where the woods end)
+const FOG_CLEAR = 0x10141d;
+const FOG_WOODS = () => (G.rain ? FOG_RAIN : FOG_CLEAR);
+// the clear night sky: deepening blue-black overhead, stars thinning toward the horizon, a dim crescent moon
+const SKY_VS = `varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p; gl_Position.z = gl_Position.w * 0.99999; }`;
+const SKY_FS = `
+uniform vec3 horizon, zenith, moonDir; uniform float time;
+varying vec3 vDir;
+float h21(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
+float stars(vec3 d, float scale, float keep){
+  // a cube map of cells; one star at a random spot in some of them
+  vec3 a = abs(d); vec2 uv; float f;
+  if (a.x > a.y && a.x > a.z) { uv = d.yz / a.x; f = d.x > 0.0 ? 1.0 : 2.0; }
+  else if (a.y > a.z) { uv = d.xz / a.y; f = d.y > 0.0 ? 3.0 : 4.0; }
+  else { uv = d.xy / a.z; f = d.z > 0.0 ? 5.0 : 6.0; }
+  vec2 g = uv * scale, c = floor(g), o = fract(g);
+  float r = h21(c + f * 17.0);
+  if (r < keep) return 0.0;
+  vec2 sp = vec2(h21(c + f * 3.1 + 7.0), h21(c + f * 5.7 + 11.0)) * 0.7 + 0.15;
+  float dd = length(o - sp) * 300.0 / scale;
+  float mag = pow(h21(c * 1.7 + f), 6.0);
+  float tw = 0.85 + 0.15 * sin(time * (1.3 + r * 3.0) + r * 40.0);
+  return smoothstep(1.4, 0.0, dd) * (0.08 + mag * 0.9) * tw;
+}
+void main(){
+  vec3 d = normalize(vDir);
+  float h = d.y;
+  vec3 col = mix(horizon, zenith, smoothstep(0.0, 0.55, h));
+  float ext = smoothstep(0.02, 0.25, h);
+  col += vec3(0.78, 0.82, 0.95) * (stars(d, 300.0, 0.988) * 0.6 + stars(d, 110.0, 0.975)) * ext * 0.55;
+  // the moon: a thin crescent, lit from below the horizon on one side
+  float md = acos(clamp(dot(d, moonDir), -1.0, 1.0));
+  float R = 0.014;
+  if (md < R * 1.2) {
+    vec3 up = normalize(cross(cross(moonDir, vec3(0.0, 1.0, 0.0)), moonDir));
+    vec3 rt = normalize(cross(moonDir, up));
+    vec2 q = vec2(dot(d - moonDir, rt), dot(d - moonDir, up)) / R;
+    float disk = smoothstep(1.0, 0.93, length(q));
+    float shadow = smoothstep(1.0, 0.9, length(q - vec2(0.42, 0.24)));
+    col += vec3(0.62, 0.62, 0.56) * disk * (1.0 - shadow) + vec3(0.02, 0.02, 0.025) * disk * shadow;
+  }
+  // a faint haze round it
+  col += vec3(0.05, 0.055, 0.07) * exp(-md * 18.0) * 0.5;
+  gl_FragColor = vec4(col, 1.0);
+}`;
 const inRect = (R, x, z) => x >= R[0] && x <= R[2] && z >= R[1] && z <= R[3];
 defineMat('grate', () => {
   const t = canvasTex(64, 64, (c, w, h) => {
@@ -230,7 +276,7 @@ export class Exterior {
   surface(x, z) {
     for (const p of this.puddles) if (Math.hypot((x - p.x) / p.rx, (z - p.z) / p.rz) < 1) return 'puddle';
     // the ramp carries the runoff down into the garage; everywhere else is just rained-on
-    if (this.onApron(x, z) || this.onRamp(x, z)) return 'wet';
+    if (G.rain && (this.onApron(x, z) || this.onRamp(x, z))) return 'wet';
     if (this.onVerge(x, z)) return 'gravel';
     return this.ground(x, z) < -0.07 ? 'asphalt' : 'pavement';
   }
@@ -353,7 +399,8 @@ export class Exterior {
       B.pop();
       this.circles.push({ x, z, r: 0.15 });
       const hx = axis === 'x' ? x + face * 1.55 : x, hz = axis === 'x' ? z : z + face * 1.55;
-      if (on) this.fx({ x: hx, y: gy + 6.3, z: hz, color: 0xff9440, intensity: 80, dist: 24, flicker: flick || 'steady', on: true });
+      // high-pressure sodium: warm, but its light falls off within a few metres of the pole
+      if (on) this.fx({ x: hx, y: gy + 6.3, z: hz, color: 0xffbe85, intensity: 45, dist: 15, flicker: flick || 'steady', on: true });
     };
     lamp(9, -16.6, -1, true, 'buzz'); lamp(33, -16.6, -1, true); lamp(50.5, -16.6, -1, false);
     lamp(12, -29.8, 1, false); lamp(44, -29.8, 1, true, 'dying'); lamp(-4, -29.8, 1, false);
@@ -499,8 +546,8 @@ export class Exterior {
     B.box('car_paint3', 9, 0.4, 40.2, 7, 2.8, 2.4); B.box('car_paint3', 13.6, 0.4, 40.2, 2.2, 2.0, 2.3); B.box('car_glass', 14.65, 1.4, 40.2, 0.1, 0.8, 2.0);
     for (const x of [7, 11, 13.6]) for (const s of [-1, 1]) B.cyl('rubber', x, 0.4 * Math.cos(Math.PI / 14), 40.2 + s * 1.0, 0.4, 0.4, 0.3, 14, Math.PI / 2);
     this.box(5.5, 39, 14.8, 41.4, 3.2);
-    // -------- puddles --------
-    for (const [x, z, rx, rz] of [[24, -22, 2.5, 1.2], [36, -20, 1.6, 0.8], [15, -26.5, 3, 1.1], [-8, 10, 2.2, 1.4], [51, 31, 1.8, 1.2], [26, 41, 2, 1.0], [4, -9, 1.2, 0.8], [46, -24, 2.2, 0.9]]) {
+    // -------- puddles (only after rain) --------
+    if (G.rain) for (const [x, z, rx, rz] of [[24, -22, 2.5, 1.2], [36, -20, 1.6, 0.8], [15, -26.5, 3, 1.1], [-8, 10, 2.2, 1.4], [51, 31, 1.8, 1.2], [26, 41, 2, 1.0], [4, -9, 1.2, 0.8], [46, -24, 2.2, 0.9]]) {
       const y = this.ground(x, z) + 0.004;
       const geo = new THREE.CircleGeometry(1, 24); geo.scale(rx, rz, 1);
       B.geo('puddle', geo, x, y, z, 0, -Math.PI / 2);
@@ -682,10 +729,22 @@ export class Exterior {
     this.cloud = cl;
     this.hemi = new THREE.HemisphereLight(0x6a6258, 0x0a0a0c, 0.0);
     this.scene.add(this.hemi);
+    if (!G.rain) {
+      // moonlight and starlight: a faint cool fill from the open sky, enough to make out the treeline
+      this.hemi.color.setHex(0x7c8db0); this.hemi.groundColor.setHex(0x0b0c10);
+      this.hemiBase = 0.18;
+      this.skyU = { horizon: { value: new THREE.Color(FOG_CLEAR) }, zenith: { value: new THREE.Color(0x02030a) }, time: { value: 0 },
+        moonDir: { value: new THREE.Vector3(-0.62, 0.36, -0.7).normalize() } };
+      const sky = new THREE.Mesh(new THREE.SphereGeometry(700, 48, 24), new THREE.ShaderMaterial({ vertexShader: SKY_VS, fragmentShader: SKY_FS, uniforms: this.skyU, side: THREE.BackSide, depthWrite: false, fog: false }));
+      sky.frustumCulled = false; sky.renderOrder = -10; sky.name = 'sky';
+      this.scene.add(sky);
+      this.sky = sky;
+    }
     // environment for wet outdoor surfaces only: the dim cloud deck, and the treeline black against it
     const eq = canvasTex(256, 128, (c, w, h) => {
       const g = c.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0, '#1c1c1e'); g.addColorStop(0.4, '#26262a'); g.addColorStop(0.5, '#2c2c30'); g.addColorStop(0.53, '#0a0a0a'); g.addColorStop(1, '#050505');
+      if (G.rain) { g.addColorStop(0, '#1c1c1e'); g.addColorStop(0.4, '#26262a'); g.addColorStop(0.5, '#2c2c30'); g.addColorStop(0.53, '#0a0a0a'); g.addColorStop(1, '#050505'); }
+      else { g.addColorStop(0, '#030409'); g.addColorStop(0.45, '#0b0e15'); g.addColorStop(0.5, '#0d1018'); g.addColorStop(0.53, '#060606'); g.addColorStop(1, '#030303'); }
       c.fillStyle = g; c.fillRect(0, 0, w, h);
       const r = mulberry32(31);
       c.fillStyle = '#08090a'; c.beginPath(); c.moveTo(0, h * 0.53);
@@ -700,9 +759,16 @@ export class Exterior {
     for (const [k, v] of [['puddle', 1.0], ['asphalt', 0.7], ['pavers', 0.55], ['sidewalk', 0.45], ['car_paint', 0.8], ['car_paint2', 0.8], ['car_paint3', 0.8], ['car_glass', 1.0], ['granite', 0.4], ['curb', 0.3], ['glass', 0.6], ['lamp_pole', 0.4]]) {
       const m = M(k); m.envMap = env; m.envMapIntensity = v; m.needsUpdate = true;
     }
+    if (!G.rain) {
+      // dry ground: matte asphalt and concrete, only the faintest sheen
+      const a = M('asphalt'); a.roughness = 0.88; a.roughnessMap = null; a.envMapIntensity = 0.12; a.needsUpdate = true;
+      for (const k of ['pavers', 'sidewalk', 'granite', 'curb']) M(k).envMapIntensity *= 0.3;
+      const w = M('fl_conc_wet'); w.roughness = 0.85; w.roughnessMap = null; w.needsUpdate = true;
+    }
   }
   setVisible(ext, shell) {
-    this.group.visible = ext; this.shell.visible = shell; this.rain.visible = ext; this.cloud.visible = ext;
+    this.group.visible = ext; this.shell.visible = shell; this.rain.visible = ext && G.rain; this.cloud.visible = ext && G.rain;
+    if (this.sky) this.sky.visible = ext;
     // the headlights stay in the scene and go dark instead: hiding a light changes the light count, and
     // every material in view would recompile for it (a freeze the first time you pass between inside and out)
     this.extVis = ext;
@@ -711,8 +777,8 @@ export class Exterior {
     const f = this.scene.fog;
     if (f && this.fogExt !== ext) {
       this.fogExt = ext;
-      f.near = ext ? 28 : 40; f.far = ext ? 1150 : 420; f.color.setHex(ext ? FOG_WOODS : FOG_IN);
-      if (this.scene.background && this.scene.background.isColor) this.scene.background.setHex(ext ? FOG_WOODS : 0x0c0a09);
+      f.near = ext ? (G.rain ? 28 : 45) : 40; f.far = ext ? (G.rain ? 1150 : 1300) : 420; f.color.setHex(ext ? FOG_WOODS() : FOG_IN);
+      if (this.scene.background && this.scene.background.isColor) this.scene.background.setHex(ext ? FOG_WOODS() : 0x0c0a09);
     }
   }
   update(dt) {
@@ -722,10 +788,11 @@ export class Exterior {
     const fl = G.flashlight;
     if (fl) { this.rainU.fpos.value.copy(fl.pos); this.rainU.fdir.value.copy(fl.dir); this.rainU.fon.value = fl.level; }
     this.cloudMat.map.offset.x = t * 0.0012; this.cloudMat.map.offset.y = t * 0.0005;
+    if (this.sky) { this.sky.position.copy(cam.position); this.skyU.time.value = t; }
     // headlights
-    for (const h of this.heads || []) h.intensity = G.flag('carOff') || this.extVis === false ? 0 : 70;
+    for (const h of this.heads || []) h.intensity = G.flag('carOff') || this.extVis === false ? 0 : 26;
     // lightning: a few flickers, thunder after a delay
-    this.lightT -= dt;
+    if (G.rain) this.lightT -= dt;
     if (this.lightT <= 0) {
       this.lightT = 24 + Math.random() * 40;
       const dist = 0.6 + Math.random() * 3.5;
@@ -747,6 +814,6 @@ export class Exterior {
     this.rainU.flash.value = L;
     this.cloudMat.color.setRGB(0.118 + L * 0.8, 0.118 + L * 0.8, 0.133 + L * 0.8);
     // the mist lights up with the sky
-    if (this.fogExt && this.scene.fog) { this.scene.fog.color.setHex(FOG_WOODS).offsetHSL(0, 0, L * 0.2); if (this.scene.background && this.scene.background.isColor) this.scene.background.copy(this.scene.fog.color); }
+    if (G.rain && this.fogExt && this.scene.fog) { this.scene.fog.color.setHex(FOG_WOODS()).offsetHSL(0, 0, L * 0.2); if (this.scene.background && this.scene.background.isColor) this.scene.background.copy(this.scene.fog.color); }
   }
 }

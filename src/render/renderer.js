@@ -6,9 +6,12 @@ const FINAL_FS = `
 precision highp float;
 varying vec2 vUv;
 uniform sampler2D tScene; uniform sampler2D tBloom;
-uniform float time, exposure, grain, vignette, fade, flash, aberr, bloomAmt, gamma, desat, warp, redTint;
+uniform float time, exposure, grain, vignette, fade, flash, aberr, bloomAmt, gamma, desat, warp, redTint, frame;
 uniform vec2 res;
-float hash(vec2 p){ p = fract(p*vec2(443.897,441.423)); p += dot(p, p.yx+19.19); return fract((p.x+p.y)*p.x); }
+// integer hash (PCG): no visible structure at any scale, and a fresh value every pixel every frame. The old
+// float hash showed faint lines and repeating patterns, worst after the browser scaled the canvas up
+uvec3 pcg3(uvec3 v){ v = v * 1664525u + 1013904223u; v.x += v.y*v.z; v.y += v.z*v.x; v.z += v.x*v.y; v ^= v >> 16u; v.x += v.y*v.z; v.y += v.z*v.x; v.z += v.x*v.y; return v; }
+vec3 rnd3(){ return vec3(pcg3(uvec3(uvec2(gl_FragCoord.xy), uint(frame)))) * (1.0 / 4294967295.0); }
 vec3 aces(vec3 x){ const float a=2.51,b=0.03,c=2.43,d=0.59,e=0.14; return clamp((x*(a*x+b))/(x*(c*x+d)+e),0.0,1.0); }
 void main(){
   vec2 uv = vUv;
@@ -26,20 +29,23 @@ void main(){
   float l = dot(col, vec3(0.299,0.587,0.114));
   col = mix(col, vec3(l), desat);
   col = pow(col, vec3(1.0/2.2));
-  col = pow(col, vec3(gamma));
+  // brightness: a gamma on the dark end only, handed back to the plain picture through the mid-tones, so
+  // the setting decides how much you see in the shadows without dimming or washing out everything else
+  col = mix(pow(col, vec3(gamma)), col, smoothstep(0.12, 0.6, col));
   // vignette
   float v = smoothstep(0.85, 0.2, length(cc*vec2(1.0, 0.85)) * (1.0+vignette*0.4));
   col *= mix(1.0, v, vignette);
-  // film grain, stronger in darks
-  float n = hash(gl_FragCoord.xy + fract(time*13.7)*vec2(71.3, 113.9)) - 0.5;
-  float n2 = hash(gl_FragCoord.xy*0.5 + fract(time*7.1)*vec2(31.1, 17.9)) - 0.5;
-  float gAmt = grain * (0.6 + 0.9*(1.0-smoothstep(0.0,0.5,l)));
-  col += (n*0.75+n2*0.25) * gAmt;
+  // film grain, stronger in darks: one fine, random speck per pixel per frame, the same in all three
+  // channels (film grain has no colour), its size bell-shaped like real grain rather than flat
+  vec3 r = rnd3();
+  float n = (r.x + r.y + r.z) / 3.0 - 0.5;
+  float gAmt = grain * 1.37 * (0.6 + 0.9*(1.0-smoothstep(0.0,0.5,l)));
+  col += n * gAmt;
   col.r += redTint * 0.08 * (1.0 - l);
   col = mix(col, vec3(1.0), flash);
   col *= 1.0 - fade;
   // dither
-  col += (hash(gl_FragCoord.xy*1.31+time) - 0.5) / 255.0;
+  col += (fract(r.x * 7.31 + r.y) - 0.5) / 255.0;
   gl_FragColor = vec4(col, 1.0);
 }`;
 
@@ -54,7 +60,9 @@ void main(){ vec3 s = texture2D(t, vUv).rgb*0.227;
 export class Renderer {
   constructor(container) {
     const r = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false });
-    r.setPixelRatio(1);
+    // the final picture is drawn at the screen's own pixels (up to 2x), so the browser never stretches it,
+    // and the grain stays one speck per real pixel. The scene itself still renders at render scale
+    r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
     r.toneMapping = THREE.NoToneMapping;
@@ -76,7 +84,7 @@ export class Renderer {
     this.uniforms = {
       tScene: { value: this.rt.texture }, tBloom: { value: this.bA.texture }, time: { value: 0 }, exposure: { value: 1 },
       grain: { value: 0.06 }, vignette: { value: 0.75 }, fade: { value: 0 }, flash: { value: 0 }, aberr: { value: 0.012 },
-      bloomAmt: { value: 0.55 }, gamma: { value: 1 }, desat: { value: 0.12 }, warp: { value: 0.03 }, res: { value: new THREE.Vector2() }, redTint: { value: 0 },
+      bloomAmt: { value: 0.55 }, gamma: { value: 1 }, desat: { value: 0.12 }, warp: { value: 0.03 }, res: { value: new THREE.Vector2() }, redTint: { value: 0 }, frame: { value: 0 },
     };
     this.finalMat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FINAL_FS, uniforms: this.uniforms, depthTest: false, depthWrite: false });
     this.brightMat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: BRIGHT_FS, uniforms: { t: { value: this.rt.texture }, thr: { value: 0.9 } }, depthTest: false, depthWrite: false });
@@ -119,6 +127,7 @@ export class Renderer {
       this.uniforms.bloomAmt.value = this.bloomAmt ?? 0.55;
     } else this.uniforms.bloomAmt.value = 0;
     this.uniforms.time.value = t;
+    this.uniforms.frame.value = (this.uniforms.frame.value + 1) % 16777216;
     this.pass(this.finalMat, null);
   }
 }

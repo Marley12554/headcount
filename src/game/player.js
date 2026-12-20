@@ -151,12 +151,15 @@ export class Player {
     this.breathT -= dt;
     // winded: a person catching their breath, in through the mouth and out, about 30-40 breaths a minute at
     // the worst and slowing as you recover. close and dry (no room echo), never on a fixed beat
-    if (this.stamina < 0.5 && this.breathT <= 0 && G.audio) {
-      const v = (0.5 - this.stamina) * 2;
-      const inDur = 0.5 + Math.random() * 0.15;
-      G.audio.play('breathIn', { vol: 0.55 + v * 0.6, rev: 0, effort: v });
-      G.audio.play('breathOut', { vol: 0.6 + v * 0.65, rev: 0, effort: v, delay: inDur + 0.04 + Math.random() * 0.05 });
-      this.breathT = (2.3 - v * 0.75) * (0.9 + Math.random() * 0.2);
+    // it fades in as you tire and eases back out as you recover (no switch at a threshold), and each breath
+    // varies a little in depth and timing
+    if (this.stamina < 0.62 && this.breathT <= 0 && G.audio) {
+      const v = Math.min(1, Math.max(0, (0.62 - this.stamina) / 0.62)) * (0.88 + Math.random() * 0.24);
+      const inDur = (0.62 + Math.random() * 0.28) * (1 - v * 0.12);
+      const vol = 0.12 + v * 0.75;
+      G.audio.play('breathIn', { vol: vol * (0.85 + Math.random() * 0.2), rev: 0, effort: v, dur: inDur });
+      G.audio.play('breathOut', { vol: vol * (0.9 + Math.random() * 0.2), rev: 0, effort: v, delay: inDur + 0.06 + Math.random() * 0.12 });
+      this.breathT = (2.6 - v * 0.95) * (0.85 + Math.random() * 0.3);
     }
   }
   footstep() {

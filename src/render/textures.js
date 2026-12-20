@@ -409,10 +409,12 @@ export function asphalt(key = 'a', { seed = 91 } = {}) {
     });
     paint(rough, (x, y, i) => {
       const p = pud[i];
-      const g = p > 0.58 ? 10 : p > 0.52 ? 70 : 150 + wn[i] * 60;
+      // standing water stays glossy but never mirror-sharp: a mirror-flat texel turns every light into a
+      // blown-out white spot, and per-texel roughness noise into glitter
+      const g = p > 0.58 ? 70 : p > 0.52 ? 110 : 170 + n[i] * 50;
       return [g, g, g];
     });
-    return { map: tex(c), normal: tex(normalFromHeight(hgt, w, h, 1.5), { srgb: false }), rough: tex(rough, { srgb: false }), scale: [6, 6] };
+    return { map: tex(c), normal: tex(normalFromHeight(hgt, w, h, 0.6), { srgb: false }), rough: tex(rough, { srgb: false }), scale: [6, 6] };
   });
 }
 

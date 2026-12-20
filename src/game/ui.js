@@ -75,8 +75,8 @@ export class UI {
       const moved = p && this.readPos && Math.hypot(p.pos.x - this.readPos.x, p.pos.z - this.readPos.z) > 0.9;
       if (this.readT > 0.35 && (input.hit('KeyE') || input.clicked || input.hit('Escape') || moved)) this.closeNote();
     }
-    // inventory: Tab (or the bag button) opens and closes it; the game keeps running behind it
-    if (input.hit('Tab') && G.state === 'play') this.toggleInv();
+    // inventory: I (or the bag button) opens and closes it; the game keeps running behind it
+    if (input.hit('KeyI') && G.state === 'play') this.toggleInv();
     if (this.invOpen) {
       if (G.state !== 'play' || G.game.paused) this.toggleInv(false);
       else if (!input.touchMode) {

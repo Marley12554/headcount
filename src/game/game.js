@@ -12,11 +12,14 @@ import { clamp, damp, lerp, smooth } from '../util.js';
 const $ = (id) => document.getElementById(id);
 const _up = new THREE.Vector3();
 
-// brightness slider 0..1 -> display gamma: 0 darkens the shadows a lot (1.6), 0.5 is neutral (1), 1 lifts
-// them a lot (0.55)
-export const brightGamma = (b) => (b < 0.5 ? 1 + (0.5 - b) * 1.2 : 1 - (b - 0.5) * 0.9);
-// the dark tone the calibration square shows (display value at neutral): just visible on a usual screen
-export const CALIB_TONE = 0.024;
+// brightness slider 0..1 -> a gamma on the dark end of the picture only (the renderer hands mid-tones and
+// highlights back unchanged): 0 deepens the shadows (1.35), 0.5 is neutral, 1 lifts them (0.55). The low end
+// used to reach 1.6 on the whole picture, which crushed everything, mid-tones included
+export const brightGamma = (b) => (b < 0.5 ? 1 + (0.5 - b) * 0.7 : 1 - (b - 0.5) * 0.9);
+// the two calibration squares, as display values at neutral: the first is the darkest detail the game
+// means you to see (keep it just visible), the second is darker than anything that matters (keep it hidden)
+export const CALIB_TONE = 0.04, CALIB_HIDE = 0.013;
+export const DEFAULT_SETTINGS = { sensN: 6, vol: 0.8, bright2: 0.5, scale: 1, shadow: true, invert: false };
 
 export class Game {
   constructor() {
@@ -24,7 +27,7 @@ export class Game {
     this.powerK = 0;
     this.lastZoneKind = null;
     this.paused = false;
-    this.settings = { sensN: 6, vol: 0.8, bright2: 0.5, scale: 1, shadow: true, invert: false };
+    this.settings = { ...DEFAULT_SETTINGS };
     this.checkT = 0;
     this.started = false;
   }
@@ -105,8 +108,8 @@ export class Game {
     G.renderer.uniforms.gamma.value = gm;
     // the calibration square is drawn with the same curve: its inner square is a dark tone from the game,
     // so it vanishes when the slider is low and shows when it's high, exactly as the shadows do
-    const inner = document.querySelector('.calibbox span');
-    if (inner) { const v = Math.round(255 * Math.pow(CALIB_TONE, gm)); inner.style.background = `rgb(${v},${v},${v})`; }
+    const sq = document.querySelectorAll('.calibbox span');
+    sq.forEach((el, i) => { const v = 255 * Math.pow(i ? CALIB_HIDE : CALIB_TONE, gm); el.style.background = `rgb(${v.toFixed(2)},${v.toFixed(2)},${v.toFixed(2)})`; });
     if (G.renderer.scale !== s.scale) G.renderer.setScale(s.scale);
     G.flashlight.spot.castShadow = s.shadow;
     try { localStorage.setItem('headcount.settings', JSON.stringify(s)); } catch (e) { /* ignore */ }
@@ -143,6 +146,11 @@ export class Game {
     doc.addEventListener('fullscreenchange', onFs); doc.addEventListener('webkitfullscreenchange', onFs);
     $('sFull').addEventListener('change', (e) => this.setFullscreen(e.target.checked));
     window.addEventListener('keydown', (e) => { if (e.code === 'Enter' && e.altKey && fsOK) { e.preventDefault(); this.setFullscreen(!fsEl()); } });
+    // Default: every setting back as it ships (fullscreen is the browser's, so it's left as it is); the small
+    // one by the squares puts back only the brightness
+    const refresh = () => { $('sSens').value = s.sensN; $('sVol').value = s.vol; $('sBright').value = s.bright2; $('sScale').value = s.scale; $('sShadow').checked = s.shadow; $('sInvert').checked = s.invert; this.applySettings(); };
+    $('defaultsBtn').addEventListener('click', () => { Object.assign(s, DEFAULT_SETTINGS); refresh(); });
+    $('brightDefault').addEventListener('click', () => { s.bright2 = DEFAULT_SETTINGS.bright2; refresh(); });
     $('startBtn').addEventListener('click', () => this.begin());
     $('resumeBtn').addEventListener('click', () => this.resume());
     $('restartBtn').addEventListener('click', () => { this.resume(); this.respawn(true); });
@@ -309,6 +317,15 @@ export class Game {
       if (def.amb) Object.assign(v, typeof def.amb === 'function' ? def.amb(p.pos) : def.amb);
     }
     if (L >= 20 && k !== 'stair') { v.wind = 0.55; v.rainHi = 0.1; v.rainLo = 0.036; v.rainIn = 0; }
+    if (!G.rain) {
+      // a clear, still night: no rain anywhere, no wind but a breath of it on the roof, and the crickets out
+      // in the trees, loud outside, faint through the glass near the ground, gone higher up and below
+      const out = k === 'outside' || k === 'gondola' || L >= 20;
+      v.rainHi = 0; v.rainLo = 0; v.rainIn = 0;
+      v.wind = L >= 20 && k !== 'stair' ? 0.12 : k === 'gondola' ? 0.1 : 0;
+      // (the loop's own level is 0.12 rms: 0.065 puts them near -42 dB outside, under the footsteps at about -29)
+      v.crickets = k === 'outside' ? 0.065 : out ? Math.max(0.012, 0.05 - L * 0.0018) : (k === 'floor' && L >= 0 && L <= 3 ? 0.009 - L * 0.0025 : k === 'stair' && L >= 0 && L <= 1 ? 0.003 : 0);
+    } else v.crickets = 0;
     const lightningDuck = 1;
     for (const key in v) A.setLoop(key, v[key] * lightningDuck, 0.6);
     if (z && z.reverb && z.reverb !== this.lastReverb) { this.lastReverb = z.reverb; A.setReverb(z.reverb, z.wet ?? 0.3); }

@@ -66,6 +66,45 @@ export function makeRain(ctx, sec = 8, kind = 'woods') {
   for (let i = 0; i < len; i++) d[i] *= g;
   return b;
 }
+// crickets in the woods at night: a handful of field crickets at different distances, each chirping on its
+// own slow beat (three or four short pulses round 4.5 kHz, then a pause), a little uneven, as real ones are.
+// Far ones are quieter and duller. Written around the loop point so it repeats without a seam.
+export function makeCrickets(ctx, sec = 14) {
+  const sr = ctx.sampleRate, len = Math.floor(sr * sec);
+  const b = ctx.createBuffer(1, len, sr);
+  const d = b.getChannelData(0);
+  const TAU = Math.PI * 2;
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const crickets = [
+    { f: 4550, amp: 1.0, per: 0.78, n: 3, lp: 1 }, { f: 4300, amp: 0.55, per: 1.05, n: 4, lp: 0.6 },
+    { f: 4720, amp: 0.4, per: 0.66, n: 3, lp: 0.5 }, { f: 4150, amp: 0.22, per: 1.3, n: 3, lp: 0.35 },
+    { f: 4880, amp: 0.16, per: 0.9, n: 4, lp: 0.3 },
+  ];
+  for (const c of crickets) {
+    let t = rnd() * c.per;
+    // a dull one-pole lowpass per cricket: the farther, the duller
+    const a = c.lp;
+    while (t < sec) {
+      const pulses = c.n + (rnd() < 0.2 ? 1 : 0);
+      for (let k = 0; k < pulses; k++) {
+        const p0 = Math.floor((t + k * 0.034) * sr), m = Math.floor(0.016 * sr), atk = Math.floor(0.002 * sr);
+        let ph = rnd() * TAU, s1 = 0;
+        for (let j = 0; j < m; j++) {
+          const e = j < atk ? j / atk : Math.pow(1 - (j - atk) / (m - atk), 1.6);
+          ph += TAU * c.f * (1 - 0.01 * j / m) / sr;
+          const x = Math.sin(ph) * e * c.amp * (0.85 + rnd() * 0.15);
+          s1 += a * (x - s1);
+          d[(p0 + j) % len] += s1;
+        }
+      }
+      t += c.per * (0.9 + rnd() * 0.25);
+    }
+  }
+  let e = 0; for (let i = 0; i < len; i++) e += d[i] * d[i];
+  const g = 0.12 / Math.sqrt(e / len);
+  for (let i = 0; i < len; i++) d[i] *= g;
+  return b;
+}
 function makeIR(ctx, sec, decay, lp = 1) {
   const len = Math.floor(ctx.sampleRate * sec);
   const b = ctx.createBuffer(2, len, ctx.sampleRate);
@@ -95,6 +134,7 @@ export class Audio {
     this.brown = makeNoise(ctx, 3, 'brown');
     this.rain = makeRain(ctx, 12, 'woods');
     this.rainGlass = makeRain(ctx, 6, 'glass');
+    this.crickets = makeCrickets(ctx, 14);
     this.master = ctx.createGain(); this.master.gain.value = this.vol;
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = 0.005; comp.release.value = 0.2;
@@ -169,8 +209,8 @@ export class Audio {
     if (rev > 0) { const s = this.gain(rev * 0.6); last.connect(s); s.connect(this.revSend); }
     return g;
   }
-  breathBuf(dest, t, inhale, effort) {
-    const sr = this.ctx.sampleRate, x = renderBreath(sr, { inhale, effort });
+  breathBuf(dest, t, inhale, effort, dur = null) {
+    const sr = this.ctx.sampleRate, x = renderBreath(sr, { inhale, effort, dur });
     const b = this.ctx.createBuffer(1, x.length, sr); b.copyToChannel(x, 0);
     const s = this.src(b, false, 1); s.connect(dest); s.start(t);
     return x.length / sr;
@@ -256,6 +296,8 @@ export class Audio {
     // wind
     const wf = this.filt('bandpass', 350, 0.8);
     this.loops.wind = mk(this.pink, [wf], 0); this.loops.wind.bp = wf;
+    // crickets out in the trees (a clear night)
+    this.loops.crickets = mk(this.crickets, [this.filt('highpass', 2500, 0.7)], 0);
     // building air / room tone
     this.loops.room = mk(this.brown, [this.filt('lowpass', 180, 0.7)], 0.0);
     // electrical hum
@@ -473,7 +515,7 @@ const SOUNDS = {
   gasp(d, t) { this.noiseBurst(d, t, { dur: 0.35, f: 1500, q: 1.2, vol: 0.4, a: 0.03, buf: this.pink }); this.noiseBurst(d, t, { dur: 0.25, f: 700, q: 2, vol: 0.2, a: 0.03 }); },
   // the player out of breath: each breath rendered fresh (see breath.js), so it never repeats or chuffs
   breathOut(d, t, o) { this.breathBuf(d, t, false, o.effort ?? 0.5); },
-  breathIn(d, t, o) { this.breathBuf(d, t, true, o.effort ?? 0.5); },
+  breathIn(d, t, o) { this.breathBuf(d, t, true, o.effort ?? 0.5, o.dur ?? null); },
   heart(d, t, o) { const v = o.v ?? 1; this.tone(d, t, { f: 52, f2: 38, dur: 0.12, vol: 0.5 * v }); this.tone(d, t + 0.17, { f: 46, f2: 34, dur: 0.14, vol: 0.38 * v }); },
   plastic(d, t) { for (let i = 0; i < 10; i++) this.noiseBurst(d, t + i * 0.04 + Math.random() * 0.04, { dur: 0.05, f: 3500 + Math.random() * 3000, q: 1.5, vol: 0.16 }); },
   shelf(d, t, o) {

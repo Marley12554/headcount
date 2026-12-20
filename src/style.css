@@ -62,10 +62,11 @@ body.touch #stam { height: 8px; }
 .setting { margin-top: 18px; width: 300px; display: flex; flex-direction: column; font-size: 11px; letter-spacing: .15em; text-transform: uppercase; opacity: .85; }
 .setting.check { flex-direction: row; }
 .setting input[type=range] { margin-top: 8px; accent-color: #b9b1a0; }
-.calib { margin-top: 22px; display: flex; align-items: center; gap: 14px; width: 300px; }
+.calib { margin-top: 22px; display: flex; align-items: center; gap: 10px; width: 300px; }
 .calibbox { width: 46px; height: 46px; background: #000; display: flex; align-items: center; justify-content: center; flex: none; }
 .calibbox span { width: 22px; height: 22px; background: #060606; display: block; }
-.calibtxt { font-size: 11px; opacity: .55; line-height: 1.4; }
+.calibtxt { font-size: 11px; opacity: .55; line-height: 1.4; flex: 1; }
+.btn.tiny { font-size: 9px; padding: 5px 10px; margin-top: 0; opacity: .7; letter-spacing: .2em; flex: none; }
 #ending { background: #000; z-index: 12; opacity: 0; transition: opacity 3s; }
 #ending.show { opacity: 1; }
 #endText { text-align: center; font-family: Georgia, serif; font-size: 17px; line-height: 2; color: #cfc8b6; max-width: 640px; }
@@ -149,7 +150,8 @@ body.touch #paper.item { width: min(360px, 52vw); }
 /* short screens (a phone on its side): the pause menu packs tighter and scrolls rather than running off
    the top and bottom */
 @media (max-height: 520px) {
-  #pause { justify-content: flex-start; overflow-y: auto; padding-top: calc(10px + env(safe-area-inset-top)); padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+  /* the scrolling box itself stops at the safe area, so no row ever scrolls under the notch or the home bar */
+  #pause { justify-content: flex-start; overflow-y: auto; top: env(safe-area-inset-top); bottom: env(safe-area-inset-bottom); padding-top: 10px; padding-bottom: 10px; box-shadow: 0 0 0 200px rgba(0,0,0,.8); }
   #pause .pt { margin-bottom: 0; }
   #pause .setting { margin-top: 4px; }
   #pause .setting input[type=range] { margin-top: 1px; }
