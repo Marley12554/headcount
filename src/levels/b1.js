@@ -10,6 +10,7 @@ import { mulberry32 } from '../util.js';
 import { pushBox } from '../world/stair.js';
 
 defineMat('paint_stall', () => new THREE.MeshStandardMaterial({ color: 0x8f8c80, roughness: 0.8 }));
+defineMat('arm_white', () => new THREE.MeshStandardMaterial({ color: 0xd6d3cb, roughness: 0.5 }));
 defineMat('em_carhead', () => new THREE.MeshStandardMaterial({ color: 0x777777, emissive: 0xffeedd, emissiveIntensity: 0, roughness: 0.3 }));
 
 const HATCH = { x0: 46.0, z0: 15.0, x1: 47.0, z1: 16.0 };
@@ -57,6 +58,8 @@ export const b1 = {
     for (const x of [6, 12, 36, 42]) for (const z of [6, 12, 18, 24, 30]) {
       if (x === 42 && z <= 18 && z >= 12) continue;
       if (x === 42 && z === 24) continue;
+      // the way out to the street door is a clear lane: no columns in it (the slab spans it on the beams)
+      if ((x === 36 || x === 42) && z === 30) continue;
       pillars.push([x, z]);
     }
     for (const [x, z] of [[18, 6], [24, 6], [30, 6], [18, 30], [24, 30], [30, 30], [30, 18], [30, 24]]) pillars.push([x, z]);
@@ -72,14 +75,17 @@ export const b1 = {
     // ---------------- stall lines and drive arrows ----------------
     const stallRow = (x0, x1, z0, z1) => { for (let x = x0; x <= x1 + 0.01; x += 2.7) B.flat('paint_stall', x - 0.05, z0, x + 0.05, z1, 0.004); };
     stallRow(1.2, 16.0, 0.6, 5.4); stallRow(25.5, 39.0, 0.6, 5.4);
-    stallRow(1.2, 16.0, 30.6, 35.4); stallRow(25.5, 41.7, 30.6, 35.4);
+    // the north row stops where the exit lane starts (it used to run on under the lane, spaces cut by it)
+    stallRow(1.2, 16.0, 30.6, 35.4); stallRow(25.5, 28.2, 30.6, 35.4);
+    // two spaces off the lane's south side, between the columns, facing it
+    for (const x of [30.55, 33.25, 35.95]) B.flat('paint_stall', x - 0.05, 23.5, x + 0.05, 28.4, 0.004);
     for (let z = 11; z < 27; z += 2.7) B.flat('paint_stall', 0.6, z - 0.05, 5.0, z + 0.05, 0.004);
     B.flat('paint_yellow', 30.6, 28.9, 47.3, 29.0, 0.004); B.flat('paint_yellow', 30.6, 33.7, 47.3, 33.8, 0.004);
     // ---------------- cars ----------------
     const cars = [
       [3.3, 3.0, R0, 'car_paint'], [8.7, 3.2, R180, 'car_paint3'], [14.1, 3.0, R0, 'car_paint2'],
       [28.2, 3.1, R0, 'car_paint3'], [36.3, 3.0, R180, 'car_paint'],
-      [6.0 - 3.3, 33.0, R180, 'car_paint2'], [11.4, 33.1, R0, 'car_paint'], [33.6, 33.0, R180, 'car_paint3'],
+      [6.0 - 3.3, 33.0, R180, 'car_paint2'], [11.4, 33.1, R0, 'car_paint'], [31.9, 25.95, R180, 'car_paint3'], // (this one was parked in the exit lane)
       [2.8, 15.0, R90, 'car_paint'], [2.8, 20.4, R270, 'car_paint3'],
     ];
     cars.forEach(([x, z, rot, paint], i) => P.car(B, g, x, z, rot, { paint, seed: i }));
@@ -185,10 +191,68 @@ export const b1 = {
     P.chair(B, g, 45.4, 25.0, 0.3);
     B.box('plastic_dark', 44.85, 0.89, 23.9, 0.06, 0.2, 0.05);
     P.papers(B, 45.3, 24.0, { n: 3, seed: 62, spread: 0.4, y: 0.892 });
-    // gate arm, down
-    B.box('yellow_metal', 44.6, 0, 28.6, 0.35, 1.0, 0.35); B.box('steel', 44.6, 0.95, 31.0, 0.08, 0.08, 4.6);
-    for (let k = 0; k < 6; k++) B.box('door_fire', 44.6, 0.951, 29.3 + k * 0.8, 0.082, 0.082, 0.3);
-    g.rasterBox(44.4, 28.4, 44.8, 33.4, 1.0, { occ: false });
+    // ---------------- the way out ----------------
+    // The exit lane runs east along the north side to the street door (z 28.9 to 33.8). On its south side,
+    // between the lane and the attendant's booth, a curbed island carries the pay station (where a driver
+    // heading out has their window) and, past it, the barrier's own cabinet; the arm reaches across the lane
+    // to a rest post. A height bar hangs over the lane's mouth.
+    const IZ0 = 27.15, IZ1 = 28.75, IX0 = 42.2, IX1 = 46.9, IH = 0.15;
+    B.box('wall_conc', (IX0 + IX1) / 2, 0, (IZ0 + IZ1) / 2, IX1 - IX0, IH, IZ1 - IZ0);
+    // painted curb: the top edge and the nose
+    B.box('paint_yellow', (IX0 + IX1) / 2, IH, IZ1 - 0.06, IX1 - IX0, 0.004, 0.12);
+    B.box('paint_yellow', IX0 + 0.06, IH, (IZ0 + IZ1) / 2, 0.12, 0.004, IZ1 - IZ0);
+    B.box('paint_yellow', (IX0 + IX1) / 2, 0.02, IZ1 + 0.003, IX1 - IX0, IH - 0.04, 0.006);
+    B.box('paint_yellow', IX0 - 0.003, 0.02, (IZ0 + IZ1) / 2, 0.006, IH - 0.04, IZ1 - IZ0);
+    g.rasterBox(IX0, IZ0, IX1, IZ1, IH, { occ: false });
+    // a bollard on the island's nose, where a car would clip it first
+    B.cyl('yellow_metal', IX0 + 0.3, IH + 0.5, (IZ0 + IZ1) / 2, 0.09, 0.09, 1.0, 14);
+    B.cyl('yellow_metal', IX0 + 0.3, IH + 1.0, (IZ0 + IZ1) / 2, 0.06, 0.09, 0.04, 14);
+    for (const y of [0.35, 0.75]) B.cyl('plastic_dark', IX0 + 0.3, IH + y, (IZ0 + IZ1) / 2, 0.093, 0.093, 0.08, 14);
+    // pay station: a pedestal and a head angled up toward a driver's window (about 1.05 m), facing the lane
+    {
+      const kx = 43.7, kz = 28.3, y0 = IH;
+      B.box('steel_dark', kx, y0, kz, 0.42, 0.75, 0.32);
+      B.box('painted_metal', kx, y0 + 0.75, kz + 0.02, 0.48, 0.55, 0.36);
+      B.box('painted_metal', kx, y0 + 1.3, kz + 0.02, 0.5, 0.05, 0.42); // hood over the face
+      const face = kz + 0.2;
+      B.box('plastic_dark', kx, y0 + 0.82, face + 0.002, 0.4, 0.44, 0.012);
+      const scr = screen(B, 0.16, 0.1, kx - 0.08, y0 + 1.15, face + 0.011, 0, null, { res: 64 });
+      floor.payScr = scr;
+      B.box('steel', kx + 0.1, y0 + 1.04, face + 0.012, 0.1, 0.012, 0.01);        // ticket slot
+      B.box('plastic_gray', kx - 0.08, y0 + 0.96, face + 0.013, 0.14, 0.09, 0.012); // card reader
+      for (let i = 0; i < 4; i++) B.box('steel_dark', kx + 0.1, y0 + 0.88 + i * 0.022, face + 0.012, 0.09, 0.008, 0.006); // intercom grille
+      B.cyl('led_red', kx + 0.1, y0 + 0.86, face + 0.016, 0.014, 0.014, 0.012, 10, Math.PI / 2);   // call button
+      sign(B, 'PAY HERE · PRESS FOR HELP', kx, y0 + 1.37, face + 0.025, 0, 0.44, 0.06, { bg: '#1f2a33', fg: '#e8e4da', font: 'bold 18px Arial' });
+      g.rasterBox(kx - 0.25, kz - 0.17, kx + 0.25, kz + 0.25, y0 + 1.35);
+    }
+    // the barrier: its own cabinet on the island past the pay station, the arm across the lane at bumper height
+    // to a fork rest on the far side, short of the wall so you can still walk round its end
+    {
+      const bx = 45.6, bz = 28.35, y0 = IH, ay = y0 + 0.88, len = 5.05;
+      B.box('painted_metal', bx, y0, bz, 0.34, 0.95, 0.3);
+      B.box('steel_dark', bx, y0 + 0.95, bz, 0.36, 0.04, 0.32);
+      B.cyl('steel_dark', bx, ay, bz + 0.17, 0.07, 0.07, 0.06, 14, Math.PI / 2); // the pivot hub
+      const z0 = bz + 0.2, z1 = z0 + len;
+      B.box('arm_white', bx, ay - 0.04, (z0 + z1) / 2, 0.08, 0.08, len);
+      for (let k = 0; k < 6; k++) B.box('door_fire', bx, ay - 0.0405, z0 + 0.45 + k * 0.82, 0.081, 0.081, 0.4);
+      B.box('led_red', bx, ay - 0.03, z1 - 0.02, 0.03, 0.03, 0.02);
+      // the rest post: a short yellow fork the arm's end sits in
+      const rz = z1 - 0.12;
+      B.box('yellow_metal', bx, 0, rz, 0.08, ay - 0.08, 0.08);
+      B.box('yellow_metal', bx - 0.06, ay - 0.08, rz, 0.02, 0.1, 0.06); B.box('yellow_metal', bx + 0.06, ay - 0.08, rz, 0.02, 0.1, 0.06);
+      B.box('steel_dark', bx, 0, rz, 0.2, 0.01, 0.2);
+      g.rasterBox(bx - 0.2, bz - 0.17, bx + 0.2, bz + 0.17, y0 + 0.99);
+      g.rasterBox(bx - 0.06, z0, bx + 0.06, z1, ay + 0.04, { occ: false });
+    }
+    // height bar over the lane's mouth, hung from the slab on rods, striped
+    {
+      const hx = 40.5, hz0 = 29.05, hz1 = 33.65, hy = 2.15;
+      for (let k = 0; k < 8; k++) { const za = hz0 + (hz1 - hz0) * k / 8; B.box(k % 2 ? 'plastic_dark' : 'yellow_metal', hx, hy, za + (hz1 - hz0) / 16, 0.1, 0.12, (hz1 - hz0) / 8); }
+      // two hanger rods from the bar up to the slab, each with a plate at the top
+      for (const z of [hz0 + 0.25, hz1 - 0.25]) { B.box('steel_dark', hx, hy + 0.12, z, 0.016, H - hy - 0.12, 0.016); B.box('steel_dark', hx, H - 0.01, z, 0.1, 0.01, 0.1); }
+      sign(B, 'CLEARANCE 6\' 10"', hx - 0.056, hy + 0.06, (hz0 + hz1) / 2, -Math.PI / 2, 0.9, 0.1, { bg: '#c9a227', fg: '#111', font: 'bold 26px Arial' });
+      sign(B, 'CLEARANCE 6\' 10"', hx + 0.056, hy + 0.06, (hz0 + hz1) / 2, Math.PI / 2, 0.9, 0.1, { bg: '#c9a227', fg: '#111', font: 'bold 26px Arial' });
+    }
     // roll-up door from the inside, with its control station
     // (the curtain sits against the wall, whose face is at x 47.4; it stood 5 cm out)
     B.box('painted_metal', 47.35, 0, 31.5, 0.1, 2.9, 5.0);
