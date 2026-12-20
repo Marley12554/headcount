@@ -89,14 +89,21 @@ export class Door {
           B.box('steel_dark', vx, vy - 0.02, z, vw + 0.04, 0.02, 0.008); B.box('steel_dark', vx, vy + vh, z, vw + 0.04, 0.02, 0.008);
           B.box('steel_dark', vx - vw / 2 - 0.01, vy, z, 0.02, vh, 0.008); B.box('steel_dark', vx + vw / 2 + 0.01, vy, z, 0.02, vh, 0.008);
         }
+        // a door that swings both ways (the stair doors: they open away from whoever opens them) has a push
+        // plate on each face and no handle to pull; its closer is a spring in the floor, so nothing on the head
+        if (this.twoWay) {
+          for (const s of [-1, 1]) B.box('steel', w - 0.2, 0.95, s * (ht + 0.002), 0.12, 0.34, 0.004);
+        }
         // push side: panic bar on two housings that sit on the face. pull side: a pull handle.
         const ps = this.swingSide ? this.localSide(-this.swingSide) : -1;
+        if (!this.twoWay) {
         const f = ps * ht;
         B.box('steel_dark', w - 0.15, 0.9, f + ps * 0.035, 0.2, 0.15, 0.07);   // latch housing
         B.box('steel_dark', 0.13, 0.92, f + ps * 0.03, 0.08, 0.11, 0.06);       // hinge-end bracket
         B.box('steel', (0.13 + w - 0.15) / 2, 0.95, f + ps * 0.05, w - 0.33, 0.05, 0.04); // the bar
         pull(-ps, w - 0.08);
         this.pullLocal = -ps;
+        }
       } else {
         for (const s of [-1, 1]) lever(s);
         if (k === 'wood' || k === 'exec') for (const s of [-1, 1]) B.cyl(hw, w - 0.075, 0.84, s * (ht + 0.004), 0.018, 0.018, 0.008, 12, Math.PI / 2); // key cylinder
@@ -206,6 +213,14 @@ export class Door {
     const a = this.base + th;
     const tx = this.hx + Math.cos(a) * this.w, tz = this.hz - Math.sin(a) * this.w;
     return this.axis === 'x' ? Math.sign(tz - this.c) : Math.sign(tx - this.c);
+  }
+  // the same, for the swing that lands the leaf on world side `side` only (a stair door: the floor's grid
+  // knows the floor side; the stairwell side is the stair's own landing, built for it)
+  limitSwingSide(g, side) {
+    const keepP = this.maxPos, keepN = this.maxNeg;
+    this.limitSwing(g);
+    if (this.sideFor(0.8) !== side) this.maxPos = keepP;
+    if (this.sideFor(-0.8) !== side) this.maxNeg = keepN;
   }
   // find how far the leaf can swing each way before its outer part meets something solid in grid g
   limitSwing(g) {

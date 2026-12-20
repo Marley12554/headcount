@@ -783,16 +783,19 @@ if (run('hitch')) {
 if (run('swing')) {
   const res = await ev(() => {
     const G = __G, W = G.world, fail = [], rows = [];
+    // every stair door opens away from whoever opens it (the user's call): from the floor it swings into
+    // the stairwell, from the stairwell out onto the floor, and far enough either way to walk through
     for (const [L, d] of W.stair.doors) {
-      const s = d.swingSide ? -d.swingSide : 1;
-      const th = d.angleAway(s);
-      // where the leaf's free end goes when it opens (the stairwell is the side x > 18.4)
-      const a = d.base + th, tipX = d.hx + Math.cos(a) * d.w;
-      const side = tipX > 18.45 ? 'stair' : 'floor';
-      const want = L === 0 ? 'floor' : 'stair';
-      rows.push(L + ':' + side);
-      if (side !== want) fail.push(`stair door on ${L}: swings into the ${side}, should swing into the ${want}`);
-      if (Math.abs(th) < 1.2) fail.push(`stair door on ${L}: only opens ${(th * 57.3).toFixed(0)} degrees`);
+      const r = [];
+      for (const [from, want] of [[-1, 'stair'], [1, 'floor']]) {
+        const th = d.angleAway(from);
+        const a = d.base + th, tipX = d.hx + Math.cos(a) * d.w;
+        const side = tipX > 18.45 ? 'stair' : 'floor';
+        r.push((from < 0 ? 'from floor ' : 'from stair ') + side + ' ' + (Math.abs(th) * 57.3).toFixed(0));
+        if (side !== want) fail.push(`stair door on ${L}: opened ${from < 0 ? 'from the floor' : 'from the stairwell'} it swings into the ${side}, toward the one opening it`);
+        if (Math.abs(th) < 1.2) fail.push(`stair door on ${L}: opened ${from < 0 ? 'from the floor' : 'from the stairwell'} it only gets ${(Math.abs(th) * 57.3).toFixed(0)} degrees`);
+      }
+      rows.push(L + ':' + r.join('/'));
     }
     // a door held open by something on the floor: the thing touches the leaf, on the side the door would
     // close toward (anywhere else it couldn't hold it)

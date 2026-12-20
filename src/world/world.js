@@ -66,6 +66,8 @@ export class World {
       const d = stair.door(L);
       if (!d || f.def.core === false && !f.def.stairDoor) continue;
       f.grid.dyn.push(d);
+      // how far it can swing out onto this floor before it meets a wall or furniture there
+      d.limitSwingSide(f.grid, -1);
       if (!f._doorMap) f._doorMap = new Map();
       f._doorMap.set('18,20', d);
     }
