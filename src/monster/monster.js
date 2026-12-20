@@ -540,8 +540,11 @@ export class Monster {
       const L = this.level, then = e.then, rel = e.relocate;
       this.vanish();
       if (G.director) G.director.onEnd(then === 'relocate' ? 'relocate' : 'end');
-      if (then === 'relocate' && L !== null && this.playerOnFloor() === L) {
-        this.startPeek(L, { dmin: 3.5, dmax: 10, relocate: rel + 1 });
+      // a relocation that finds nowhere to stand (or the player has left the floor) ends the visit, so the
+      // next one is scheduled. Before, the director stayed held for a visit that never came, for good
+      if (then === 'relocate') {
+        const ok = L !== null && this.playerOnFloor() === L && this.startPeek(L, { dmin: 3.5, dmax: 10, relocate: rel + 1 });
+        if (!ok && G.director) G.director.onEnd('end');
       }
     }
   }
