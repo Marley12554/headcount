@@ -1,11 +1,14 @@
-// The block around the tower: street, plaza, parking lot, garage ramp, alley, neighbours,
-// skyline, rain, lightning, and the tower's facade shell above the lobby.
+// The campus around the tower, in the woods at the end of a private road: the road in and its gate and
+// gatehouse, the plaza, the parking lot, the service drive and garage ramp, the loading dock, a chain-link
+// fence round the clearing with the forest behind it, rain, lightning, and the tower's facade shell above
+// the lobby.
 import * as THREE from 'three';
 import { Builder } from './builder.js';
 import { M, defineMat } from '../render/materials.js';
-import { canvasTex, tex, cnv, fbm, whiteNoise, cityWindows } from '../render/textures.js';
+import { canvasTex, tex, cnv, fbm, whiteNoise } from '../render/textures.js';
+import { Forest, fbm2 } from './forest.js';
 import { G } from '../game/state.js';
-import { clamp, mulberry32, rr } from '../util.js';
+import { clamp, mulberry32, rr, smooth } from '../util.js';
 import { pushBox } from './stair.js';
 import * as P from './props.js';
 
@@ -34,42 +37,42 @@ defineMat('em_bulb', () => new THREE.MeshStandardMaterial({ color: 0x333333, emi
 defineMat('paint_line', () => new THREE.MeshStandardMaterial({ color: 0x9a9890, roughness: 0.7 }));
 defineMat('paint_yellow', () => new THREE.MeshStandardMaterial({ color: 0x8f7420, roughness: 0.7 }));
 defineMat('puddle', () => new THREE.MeshStandardMaterial({ color: 0x020202, roughness: 0.06, metalness: 0.0, transparent: true, opacity: 0.9 }));
-defineMat('hoarding', () => {
-  const t = canvasTex(512, 256, (c, w, h) => {
-    const r = mulberry32(91);
-    c.fillStyle = '#3d4236'; c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 8; i++) { c.fillStyle = `rgba(0,0,0,${0.1 + r() * 0.1})`; c.fillRect(i * 64, 0, 2, h); }
-    c.fillStyle = '#d8d2c0'; c.font = 'bold 34px Arial'; c.textAlign = 'center';
-    c.fillText('HAVERLY PLACE · PHASE II', w / 2, 90);
-    c.font = '18px Arial'; c.fillText('A Haverly Mutual Development', w / 2, 124);
-    c.fillStyle = '#c9b25a'; c.fillRect(60, 160, w - 120, 4);
-    c.fillStyle = '#ddd'; c.font = '14px Arial'; c.fillText('KESSLER & DAUGHTERS CONSTRUCTION · HARD HAT AREA', w / 2, 200);
-    for (let i = 0; i < 200; i++) { c.fillStyle = `rgba(20,15,10,${r() * 0.3})`; c.fillRect(r() * w, r() * h, r() * 12, r() * 40); }
-  }, { wrap: true });
-  return new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 });
-});
+// one diamond of chain-link per texture tile; wires drawn thick enough that the fence still reads a few
+// metres off (thin ones vanish into the mipmaps)
 defineMat('chainlink', () => {
   const t = canvasTex(64, 64, (c, w, h) => {
     c.clearRect(0, 0, w, h);
-    c.strokeStyle = 'rgba(160,165,170,1)'; c.lineWidth = 2;
-    c.beginPath(); c.moveTo(0, 0); c.lineTo(w, h); c.moveTo(w, 0); c.lineTo(0, h); c.stroke();
+    c.strokeStyle = 'rgba(150,156,160,1)'; c.lineWidth = 5; c.lineCap = 'round';
+    for (const ox of [-w, 0, w]) { c.beginPath(); c.moveTo(ox, 0); c.lineTo(ox + w, h); c.moveTo(ox + w, 0); c.lineTo(ox, h); c.stroke(); }
   }, { wrap: true });
   t.repeat.set(1, 1);
-  return new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.5, transparent: false, side: THREE.DoubleSide, roughness: 0.5, metalness: 0.6 });
+  return new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.32, transparent: false, side: THREE.DoubleSide, roughness: 0.45, metalness: 0.6 });
 });
-defineMat('storefront', () => {
-  const t = canvasTex(512, 256, (c, w, h) => {
-    const r = mulberry32(17);
-    c.fillStyle = '#1b1c1d'; c.fillRect(0, 0, w, h);
-    for (let y = 40; y < h; y += 6) { c.fillStyle = `rgba(120,124,128,${0.25 + r() * 0.1})`; c.fillRect(0, y, w, 3); }
-    c.fillStyle = '#0d0d0d'; c.fillRect(0, 0, w, 40);
-    const names = ['DRY CLEANING', 'PHARMACY', 'NAIL & BROW', 'DELI · GROCERY', 'CHECKS CASHED', 'FORMAL WEAR'];
-    c.fillStyle = '#6d675a'; c.font = 'bold 22px Arial'; c.textAlign = 'center';
-    c.fillText(names[Math.floor(r() * names.length)], w / 2, 28);
-    for (let i = 0; i < 30; i++) { c.fillStyle = `rgba(${40 + r() * 60},${30 + r() * 40},${30 + r() * 30},${r() * 0.35})`; c.font = `bold ${10 + r() * 30}px Arial`; c.fillText(['X', 'RK', '//', 'NO', 'ZEE', 'K8'][Math.floor(r() * 6)], r() * w, 60 + r() * 190); }
-  });
-  return new THREE.MeshStandardMaterial({ map: t, roughness: 0.6, metalness: 0.4 });
+defineMat('gravel', () => {
+  const t = canvasTex(256, 256, (c, w, h) => {
+    const r = mulberry32(57);
+    c.fillStyle = '#3c3a37'; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2600; i++) { const v = 40 + r() * 70; c.fillStyle = `rgb(${v + 4},${v + 2},${v})`; c.beginPath(); c.ellipse(r() * w, r() * h, 1 + r() * 3, 1 + r() * 2.2, r() * 3, 0, 6.3); c.fill(); }
+    for (let i = 0; i < 900; i++) { c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(r() * w, r() * h, 1.5, 1.5); }
+  }, { wrap: true });
+  t.repeat.set(1 / 1.6, 1 / 1.6);
+  return new THREE.MeshStandardMaterial({ map: t, roughness: 0.85 });
 });
+// the clearing: everything inside the fence. R1 is the campus, R2 the road in up to its gate
+const R1 = [-27, -31, 66, 44], R2 = [14, -47, 32, -31];
+// gravel verges inside the fence, at the plaza's height
+const VERGES = [[-27, -31, 19, -29], [29, -31, 66, -29], [-27, -29, -26, 43], [-27, 43, -4, 44], [54, 43, 66, 44], [65, -29, 66, 43], [14, -47, 19, -31], [29, -47, 32, -31]];
+// forest floor at the same height just outside it, before the ground starts to roll
+const OUTSTRIPS = [[-29.5, -33.5, -27, 46.5], [-27, 44, 68.5, 46.5], [66, -33.5, 68.5, 44], [-27, -33.5, 11.5, -31], [11.5, -49.5, 14, -31], [34.5, -33.5, 66, -31], [32, -49.5, 34.5, -31], [14, -49.5, 19.5, -47], [28.5, -49.5, 32, -47]];
+// the road out, past the gate, away through the trees
+const ROAD = [[24, -47], [24, -78], [27.5, -112], [38, -150], [56, -198], [82, -252], [112, -310]];
+const rectDist = (R, x, z) => {
+  const dx = Math.max(R[0] - x, 0, x - R[2]), dz = Math.max(R[1] - z, 0, z - R[3]);
+  if (dx || dz) return Math.hypot(dx, dz);
+  return -Math.min(x - R[0], R[2] - x, z - R[1], R[3] - z);
+};
+const FOG_WOODS = 0x191a1f, FOG_IN = 0x0b0a09;
+const inRect = (R, x, z) => x >= R[0] && x <= R[2] && z >= R[1] && z <= R[3];
 defineMat('grate', () => {
   const t = canvasTex(64, 64, (c, w, h) => {
     c.clearRect(0, 0, w, h);
@@ -152,11 +155,29 @@ export class Exterior {
     this.puddles = [];
     this.items = [];
     this.lightT = 18 + Math.random() * 10; this.lightning = 0; this.flashSeq = [];
+    this.R1 = R1; this.R2 = R2; this.ROAD = ROAD;
+    // where the player can be: the fence's outline (the audits read this too)
+    this.bounds = { x0: R1[0], x1: R1[2], z0: R2[1], z1: R1[3] };
+    const ext = this;
+    this.site = {
+      center: [24, 18], radius: 280,
+      dist: (x, z) => Math.min(rectDist(R1, x, z), rectDist(R2, x, z)),
+      roadDist: (x, z) => ext.roadDist(x, z),
+      height: (x, z) => ext.terrain(x, z),
+      // the rolling floor mesh: sunk under the clearing and the road, flush under the strips by the fence
+      floorY: (x, z) => {
+        const d = ext.site.dist(x, z);
+        if (d < 0.5) return -6; // below the garage ramp's apron too
+        if (z < -46 && ext.roadDist(x, z) < 5.6) return -0.35;
+        if (d < 3.2) return -0.08;
+        return ext.terrain(x, z);
+      },
+    };
+    this.forest = new Forest(this.group, this.site);
     this.build();
     this.buildShell();
     this.buildRain();
     this.buildSky();
-    const ext = this;
     this.zone = {
       kind: 'outside', level: 0,
       collide: (x, z, r) => ext.collide(x, z, r),
@@ -166,28 +187,57 @@ export class Exterior {
       reverb: 'outside', wet: 0.22,
     };
   }
-  box(x0, z0, x1, z1, h = 3) { this.boxes.push({ x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1), h }); }
+  box(x0, z0, x1, z1, h = 3) { const b = { x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1), h }; this.boxes.push(b); return b; }
   fx(o) { const f = { ext: true, ...o, pos: new THREE.Vector3(o.x, o.y, o.z) }; this.fixtures.push(f); return f; }
   // ---------- ground and surfaces ----------
   onRamp(x, z) { return x > 49 && x < 53 && z > 12 && z <= 28; }
   onApron(x, z) { return x > 47.6 && x < 53 && z > 28 && z < 34; }
+  // the gravel strip inside the fence (and the road's shoulders up to the gate)
+  onVerge(x, z) {
+    if (inRect(R1, x, z)) return !(x > -26 && x < 65 && z > -29 && z < 43) && !(x > 19 && x < 29 && z < -29) && !(x > -4 && x < 54 && z > 35.6);
+    if (inRect(R2, x, z)) return x < 19 || x > 29;
+    return false;
+  }
+  // inside the fence (the campus or the road in up to its gate)
+  inClearing(x, z) { return inRect(R1, x, z) || inRect(R2, x, z); }
+  roadDist(x, z) {
+    let best = 1e9;
+    for (let k = 0; k < ROAD.length - 1; k++) {
+      const [ax, az] = ROAD[k], [bx, bz] = ROAD[k + 1], vx = bx - ax, vz = bz - az;
+      const t = clamp(((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz), 0, 1);
+      best = Math.min(best, Math.hypot(x - ax - vx * t, z - az - vz * t));
+    }
+    return best;
+  }
+  // the woods' ground: level by the fence and along the road out, rolling further in
+  terrain(x, z) {
+    const d = this.site.dist(x, z);
+    if (d <= 0) return 0;
+    let h = (fbm2(x / 80, z / 80, 3) - 0.45) * 9 + (fbm2(x / 20, z / 20, 9) - 0.5) * 1.4;
+    h *= smooth(clamp((d - 3) / 35, 0, 1));
+    h *= smooth(clamp((this.roadDist(x, z) - 6) / 24, 0, 1));
+    return h;
+  }
   ground(x, z) {
     if (this.onRamp(x, z)) return -4 * (z - 12) / 16;
     if (this.onApron(x, z)) return -4;
-    if (z > -29 && z < -17 && x > -40 && x < 90) return -0.15;
-    if (x > 54 && x < 66 && z > -17 && z < 46) return -0.15;
-    if (x < -4 && z > -14 && z < 46) return -0.15;
-    return 0;
+    const inside = inRect(R1, x, z) || inRect(R2, x, z);
+    if (!inside) return this.terrain(x, z);
+    if (this.onVerge(x, z)) return 0;
+    if (x > -4 && x < 54 && z > -17 && z < 44) return 0; // plaza, walks, service lane
+    return -0.15; // drives, lot, the road in
   }
   surface(x, z) {
     for (const p of this.puddles) if (Math.hypot((x - p.x) / p.rx, (z - p.z) / p.rz) < 1) return 'puddle';
     // the ramp carries the runoff down into the garage; everywhere else is just rained-on
     if (this.onApron(x, z) || this.onRamp(x, z)) return 'wet';
+    if (this.onVerge(x, z)) return 'gravel';
     return this.ground(x, z) < -0.07 ? 'asphalt' : 'pavement';
   }
   collide(x, z, r) {
-    // world bounds
-    x = clamp(x, -29.5 + r, 65.5 - r); z = clamp(z, -32.8 + r, 43.6 - r);
+    // the fence's outline (the runs themselves are boxes too, for the road's narrower part)
+    const b = this.bounds;
+    x = clamp(x, b.x0 + 0.05 + r, b.x1 - 0.05 - r); z = clamp(z, b.z0 + 0.05 + r, b.z1 - 0.05 - r);
     for (let it = 0; it < 3; it++) {
       // the tower itself, except where the side door stands open
       const sd = this.sideDoor;
@@ -220,49 +270,44 @@ export class Exterior {
       if (nn && t0 > 1e-4 && t0 < best) { best = t0; n.set(0, 0, 0); n.setComponent(nn[0], nn[1]); }
     };
     test(0.4, 0.4, 47.6, 35.6, 80);
-    for (const b of this.boxes) test(b.x0, b.z0, b.x1, b.z1, b.h);
+    for (const b of this.boxes) if (!b.see) test(b.x0, b.z0, b.x1, b.z1, b.h);
     if (best >= maxT) return null;
     return { t: best, n };
   }
   // ---------- build ----------
   build() {
     const B = new Builder();
-    const g = null;
-    // big ground: asphalt everywhere (streets + lot), then pavers / sidewalks on top. it stops at the
-    // tower's footprint and at the garage ramp cut, so it never runs through the stair shaft, the lobby
-    // or over the ramp (the tower has its own floors; the ramp goes below grade)
+    // ground: asphalt under the whole clearing (it stops at the tower's footprint and at the garage ramp cut,
+    // so it never runs through the stair shaft, the lobby or over the ramp), paving and gravel verges on top
     for (const [x0, z0, x1, z1] of [
-      [-110, -115, 150, 0.4],
-      [-110, 0.4, 0.4, 35.6], [47.6, 0.4, 150, 12],
-      [47.6, 12, 48.9, 34.3], [53.3, 12, 150, 34.3],
-      [47.6, 34.3, 150, 35.6],
-      [-110, 35.6, 150, 125],
+      [-27, -31, 66, 0.4], [14, -47, 32, -31],
+      [-27, 0.4, 0.4, 35.6], [47.6, 0.4, 66, 12],
+      [47.6, 12, 48.9, 34.3], [53.3, 12, 66, 34.3],
+      [47.6, 34.3, 66, 35.6], [-27, 35.6, 66, 44],
     ]) B.flat('asphalt', x0, z0, x1, z1, -0.15);
-    // lane paint
-    for (let x = -36; x < 88; x += 6) B.box('paint_line', x, -0.149, -23, 3, 0.002, 0.14);
-    B.box('paint_yellow', 26, -0.149, -22.88, 128, 0.002, 0.1); B.box('paint_yellow', 26, -0.149, -23.12, 128, 0.002, 0.1);
-    // bay lines lie on the lot's asphalt, which is a curb below the sidewalk
+    // paint: the front drive's centre line, the road in, the lot's bays
+    B.box('paint_yellow', 30.5, -0.149, -22.88, 69, 0.002, 0.1); B.box('paint_yellow', 30.5, -0.149, -23.12, 69, 0.002, 0.1);
+    for (let z = -46; z < -30; z += 6) B.box('paint_yellow', 24, -0.149, z + 1.5, 0.1, 0.002, 3);
     for (let x = -18; x < -4; x += 2.8) B.box('paint_line', x, -0.149, 4, 0.1, 0.002, 5);
     for (let x = -18; x < -4; x += 2.8) B.box('paint_line', x, -0.149, 20, 0.1, 0.002, 5);
-    // crosswalk at the corner
-    for (let k = 0; k < 7; k++) B.box('paint_line', 57 + k * 1.2, -0.149, -23, 0.6, 0.002, 10);
     // plaza (pavers) in front of the tower and around the east side
     B.flat('pavers', -4, -14, 54, 0.4, 0);
-    // the north sidewalk stops at the side street's mouth instead of paving straight across it
-    B.flat('sidewalk', -40, -17, 54, -14, 0); B.flat('sidewalk', 66, -17, 90, -14, 0);
-    B.flat('sidewalk', -40, -33, 90, -29, 0);
+    B.flat('sidewalk', -4, -17, 54, -14, 0);
     B.flat('sidewalk', 47.6, 0.4, 54, 12, 0); // east strip
     B.flat('sidewalk', 47.6, 12, 49, 28, 0);
     B.flat('sidewalk', 53.3, 12, 54, 34.3, 0);
     B.flat('sidewalk', 47.6, 34.3, 54, 35.6, 0);
-    B.flat('sidewalk', -4, 35.6, 54, 44, 0); // alley
+    B.flat('sidewalk', -4, 35.6, 54, 44, 0); // service lane at the back
     B.flat('sidewalk', -4, 0.4, 0.4, 35.6, 0);
-    // curbs along the parking lot and side street
-    // each curb sits on the sidewalk side of the step, its face exactly where the street drops
-    B.box('curb', -3.96, -0.17, 15, 0.08, 0.17, 58); B.box('curb', 53.96, -0.17, 13.5, 0.08, 0.17, 61);
-    // curb faces
-    B.box('curb', 6, -0.17, -16.96, 96, 0.17, 0.08); B.box('curb', 78, -0.17, -16.96, 24, 0.17, 0.08);
-    B.box('curb', 24, -0.17, -29.04, 132, 0.17, 0.08);
+    // gravel verges inside the fence, a curb up from the asphalt
+    for (const v of VERGES) B.flat('gravel', ...v, 0);
+    // each curb sits on the raised side of the step, its face exactly where the asphalt drops
+    B.box('curb', -3.96, -0.17, 13, 0.08, 0.17, 60); B.box('curb', 53.96, -0.17, 13, 0.08, 0.17, 60);
+    B.box('curb', 25, -0.17, -16.96, 58, 0.17, 0.08);
+    B.box('curb', -3.5, -0.17, -29.04, 45, 0.17, 0.08); B.box('curb', 47, -0.17, -29.04, 36, 0.17, 0.08);
+    B.box('curb', -26.04, -0.17, 7, 0.08, 0.17, 72); B.box('curb', 65.04, -0.17, 7, 0.08, 0.17, 72);
+    B.box('curb', -15, -0.17, 43.04, 22, 0.17, 0.08); B.box('curb', 59.5, -0.17, 43.04, 11, 0.17, 0.08);
+    B.box('curb', 18.96, -0.17, -38, 0.08, 0.17, 18); B.box('curb', 29.04, -0.17, -38, 0.08, 0.17, 18);
     // -------- the plaza --------
     // fountain (dry) west of the entry
     B.cyl('granite', 11, 0.25, -7, 3.2, 3.3, 0.5, 32);
@@ -294,82 +339,136 @@ export class Exterior {
     B.box('steel_dark', 48.4, 2.6, 8.5, 1.6, 0.12, 2.0);
     B.box('em_bulb', 48.1, 2.5, 8.5, 0.1, 0.1, 0.1);
     this.fx({ x: 48.3, y: 2.4, z: 8.5, color: 0xcfdcff, intensity: 7, dist: 8, flicker: 'dying', on: true, mat: M('em_bulb'), matInt: 2 });
-    // -------- streetlights --------
-    const lamp = (x, z, face, on, flick) => {
-      // stands on whatever is under it (the lot and the side street are a curb below the sidewalk)
+    // -------- sodium lights: along the drives, the lot and the road in --------
+    // axis: the arm reaches along z (face +-1) or along x
+    const lamp = (x, z, face, on, flick, axis = 'z') => {
+      // stands on whatever is under it (the drives are a curb below the verges and the plaza)
       const gy = this.ground(x, z);
-      B.push(0, gy, 0);
-      B.cyl('lamp_pole', x, 3.5, z, 0.07, 0.11, 7, 8);
-      B.box('lamp_pole', x, 6.9, z + face * 0.8, 0.12, 0.12, 1.6);
-      B.box('lamp_pole', x, 6.8, z + face * 1.55, 0.35, 0.12, 0.6);
+      B.push(x, gy, z, axis === 'x' ? Math.PI / 2 : 0);
+      B.cyl('lamp_pole', 0, 3.5, 0, 0.07, 0.11, 7, 8);
+      B.box('lamp_pole', 0, 6.9, face * 0.8, 0.12, 0.12, 1.6);
+      B.box('lamp_pole', 0, 6.8, face * 1.55, 0.35, 0.12, 0.6);
       const m = on ? M('em_sodium') : M('plastic_gray');
-      B.box(m, x, 6.79, z + face * 1.55, 0.3, 0.01, 0.5);
+      B.box(m, 0, 6.79, face * 1.55, 0.3, 0.01, 0.5);
       B.pop();
       this.circles.push({ x, z, r: 0.15 });
-      if (on) this.fx({ x, y: gy + 6.3, z: z + face * 1.55, color: 0xff9440, intensity: 80, dist: 24, flicker: flick || 'steady', on: true });
+      const hx = axis === 'x' ? x + face * 1.55 : x, hz = axis === 'x' ? z : z + face * 1.55;
+      if (on) this.fx({ x: hx, y: gy + 6.3, z: hz, color: 0xff9440, intensity: 80, dist: 24, flicker: flick || 'steady', on: true });
     };
     lamp(9, -16.6, -1, true, 'buzz'); lamp(33, -16.6, -1, true); lamp(50.5, -16.6, -1, false);
-    lamp(20, -29.6, 1, false); lamp(44, -29.6, 1, true, 'dying'); lamp(-4, -29.6, 1, false);
-    lamp(-15, 12, 0, true, 'slowpulse'); lamp(64.6, 10, -1, false); lamp(64.6, 34, -1, true, 'buzz');
-    // traffic light at the corner, blinking amber
-    B.cyl('lamp_pole', 53.5, 2.6, -16.6, 0.08, 0.1, 5.2, 8);
-    B.box('plastic_dark', 53.5, 4.4, -16.85, 0.35, 1.0, 0.3);
-    B.box('em_amber', 53.5, 4.85, -17.01, 0.2, 0.2, 0.02);
-    this.circles.push({ x: 53.5, z: -16.6, r: 0.14 });
-    this.fx({ x: 53.5, y: 4.8, z: -17.4, color: 0xffa020, intensity: 2.5, dist: 10, flicker: 'blink', on: true, mat: M('em_amber'), matInt: 3 });
-    // street furniture
-    B.box('steel_dark', 15, 0, -15.8, 0.5, 1.1, 0.4); this.box(14.75, -16, 15.25, -15.6, 1.1); // newspaper box
-    B.box('door_fire', 39, 0, -16.2, 0.3, 0.7, 0.3); this.circles.push({ x: 39, z: -16.2, r: 0.2 }); // hydrant
+    lamp(12, -29.8, 1, false); lamp(44, -29.8, 1, true, 'dying'); lamp(-4, -29.8, 1, false);
+    lamp(-15, 12, 0, true, 'slowpulse'); lamp(-15, 32, 0, false); lamp(64.6, 10, -1, false); lamp(64.6, 34, -1, true, 'buzz');
+    lamp(16.6, -38.5, 1, true, 'steady', 'x'); lamp(31.4, -33, -1, false, null, 'x');
+    // a hydrant and a bin at the plaza's edge
+    B.box('door_fire', 39, 0, -16.2, 0.3, 0.7, 0.3); this.circles.push({ x: 39, z: -16.2, r: 0.2 });
     B.cyl('plastic_dark', 23, 0.45, -15.4, 0.3, 0.28, 0.9, 12); this.circles.push({ x: 23, z: -15.4, r: 0.32 });
-    // bus shelter on the far side
-    B.box('steel_dark', 8, 2.3, -31.6, 4, 0.1, 1.6); B.box('glass_int', 8, 0, -32.35, 4, 2.3, 0.04);
-    B.box('steel_dark', 6.05, 0, -31.6, 0.08, 2.3, 1.6); B.box('desk_dark', 8, 0.45, -32.1, 3, 0.05, 0.4);
-    for (const x of [6.9, 9.1]) B.box('steel_dark', x, 0, -32.12, 0.05, 0.45, 0.3); // bench legs
-    this.box(6, -32.4, 10, -32.2, 2.3); this.box(6, -32.4, 6.1, -30.8, 2.3); this.box(6.5, -32.3, 9.5, -31.9, 0.5);
-    // -------- the far side: storefronts --------
-    for (let i = 0; i < 9; i++) {
-      const x0 = -30 + i * 11, h = 7 + (i * 37 % 5) * 2.5;
-      B.box(i % 2 ? 'brick' : 'wall_conc', x0 + 5.5, -0.15, -40, 11, h + 0.15, 14, 0, 0, 0, 0.5);
-      B.plane('storefront', x0 + 5.5, 1.8, -32.995, 9, 3.4, Math.PI);
-      B.box('steel_dark', x0 + 5.5, 3.6, -32.6, 10, 0.3, 0.8);
-      const m = new THREE.MeshStandardMaterial({ map: cityWindows(i + 3, 0.02), roughness: 0.5, emissive: 0xffffff, emissiveMap: cityWindows(i + 3, 0.02), emissiveIntensity: 0.25 });
-      if (h > 6) B.plane(m, x0 + 5.5, 4.2 + (h - 4.2) / 2, -32.995, 10.4, h - 4.6, Math.PI);
-    }
-    this.box(-40, -33.4, 90, -32.95, 20);
-    // -------- west: parking lot --------
+    // -------- west: the tower's parking lot --------
     B.push(0, -0.15, 0);
     P.car(B, null, -9.5, 4.5, 0, { paint: 'car_paint3' }); this.box(-10.4, 2.3, -8.6, 6.7, 1.4);
     P.car(B, null, -15.1, 20.5, Math.PI, { paint: 'car_paint2' }); this.box(-16, 18.3, -14.2, 22.7, 1.4);
     P.car(B, null, -12.3, 30.5, 0.08); this.box(-13.3, 28.2, -11.3, 32.8, 1.4);
-    // booth + gate arm
-    B.box('plastic_beige', -7, 0, -11.5, 1.6, 2.4, 1.6); B.box('glass_int', -7, 1.0, -12.31, 1.4, 1.1, 0.02); B.box('steel_dark', -7, 2.4, -11.5, 1.9, 0.1, 1.9);
-    this.box(-7.8, -12.3, -6.2, -10.7, 2.4);
-    B.box('yellow_metal', -9.3, 0, -10.5, 0.3, 1.0, 0.3); B.box('door_fire', -11.8, 0.92, -10.5, 4.8, 0.08, 0.08, 0, 0, -0.04);
-    this.box(-9.45, -10.65, -9.15, -10.35, 1);
     B.pop();
-    // chain-link fence on the west edge
-    const fence = (x0, z0, x1, z1, h = 2.4) => {
-      const len = Math.hypot(x1 - x0, z1 - z0), ang = Math.atan2(z1 - z0, x1 - x0);
-      const gy = this.ground((x0 + x1) / 2, (z0 + z1) / 2);
-      B.push(0, gy, 0);
-      const mm = M('chainlink').clone(); mm.map = mm.map.clone(); mm.map.repeat.set(len / 0.12, h / 0.12); mm.map.needsUpdate = true;
-      B.plane(mm, (x0 + x1) / 2, h / 2, (z0 + z1) / 2, len, h, -ang);
-      for (let t = 0; t <= len; t += 3) { const px = x0 + (x1 - x0) * t / len, pz = z0 + (z1 - z0) * t / len; B.cyl('lamp_pole', px, h / 2, pz, 0.03, 0.03, h, 6); }
-      B.pipe('lamp_pole', [x0, h, z0], [x1, h, z1], 0.025);
-      B.pop();
-      this.box(Math.min(x0, x1) - 0.05, Math.min(z0, z1) - 0.05, Math.max(x0, x1) + 0.05, Math.max(z0, z1) + 0.05, h);
+    // -------- chain-link fence round the clearing, the forest right behind it --------
+    // a mesh panel the length of the run (texture in diamonds, the same everywhere), line posts at most 3 m
+    // apart, heavier terminal posts at the ends and a top rail; all of it
+    // stands on the verge, and the collision is the run itself
+    const MESH = 0.06, FH = 2.4;
+    const panel = (x0, z0, x1, z1, y0, y1, u0 = 0) => {
+      const len = Math.hypot(x1 - x0, z1 - z0), nx = -(z1 - z0) / len, nz = (x1 - x0) / len;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute([x0, y0, z0, x1, y0, z1, x1, y1, z1, x0, y1, z0], 3));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute([nx, 0, nz, nx, 0, nz, nx, 0, nz, nx, 0, nz], 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute([u0, y0 / MESH, u0 + len / MESH, y0 / MESH, u0 + len / MESH, y1 / MESH, u0, y1 / MESH], 2));
+      geo.setIndex([0, 1, 2, 0, 2, 3]);
+      B.add('chainlink', geo);
     };
-    fence(-30, -14, -30, 44);
-    B.box('brick', -45, -0.15, 15, 28, 26.15, 70, 0, 0, 0, 0.5);
-    // road closed barriers across the street ends
-    const barrier = (x, z0, z1) => {
-      // each block stands on whatever is under it: street, or the sidewalk a curb higher
-      for (let z = z0; z < z1; z += 2.1) { const gy = Math.min(this.ground(x, z), this.ground(x, z + 2)); B.box('ce_conc', x, gy, z + 1, 0.6, 0.85, 2.0); B.box('door_fire', x, gy + 0.55, z + 1, 0.62, 0.12, 1.9); }
-      this.box(x - 0.3, z0, x + 0.3, z1, 0.85);
+    const post = (x, z, r, top, foot = 0) => {
+      B.cyl('lamp_pole', x, (top + foot - 0.06) / 2, z, r, r, top - foot + 0.06, 10);
+      B.cyl('lamp_pole', x, top + 0.015, z, r + 0.007, r + 0.007, 0.03, 10);
     };
-    barrier(-29.2, -33, -14);
-    barrier(65.4, -33, -17);
-    // -------- east: side street, garage ramp, hoarding --------
+    const fence = (x0, z0, x1, z1) => {
+      const len = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / len, uz = (z1 - z0) / len;
+      panel(x0, z0, x1, z1, 0.05, FH - 0.02);
+      const n = Math.max(1, Math.ceil(len / 3 - 1e-6));
+      for (let i = 0; i <= n; i++) {
+        const t = i / n * len, term = i === 0 || i === n;
+        post(x0 + ux * t, z0 + uz * t, term ? 0.036 : 0.024, term ? FH + 0.06 : FH + 0.02);
+      }
+      B.pipe('lamp_pole', [x0, FH, z0], [x1, FH, z1], 0.021);
+      // you can't walk through chain-link, but you see (and shine a light) straight through it
+      this.box(Math.min(x0, x1) - 0.05, Math.min(z0, z1) - 0.05, Math.max(x0, x1) + 0.05, Math.max(z0, z1) + 0.05, FH).see = true;
+    };
+    const [R1, R2] = [this.R1, this.R2];
+    fence(R1[0], R1[1], R1[0], R1[3]);   // west
+    fence(R1[0], R1[3], R1[2], R1[3]);   // north
+    fence(R1[2], R1[3], R1[2], R1[1]);   // east
+    fence(R1[2], R1[1], R2[2], R1[1]);   // south, east of the road
+    fence(R2[2], R2[3], R2[2], R2[1]);   // along the road in, east side
+    fence(R2[0], R2[1], R2[0], R2[3]);   // along the road in, west side
+    fence(R2[0], R1[1], R1[0], R1[1]);   // south, west of the road
+    // the gate: two chain-link leaves on heavy posts, shut across the road and chained in the middle
+    const GZ = R2[1], GX0 = 18.55, GX1 = 29.45;
+    fence(R2[0], GZ, GX0, GZ); fence(GX1, GZ, R2[2], GZ);
+    for (const x of [GX0, GX1]) post(x, GZ, 0.05, 2.7, -0.15);
+    const leaf = (xa, xb, hingeX) => {
+      const y0 = -0.03, y1 = 2.3, yr = 1.15;
+      B.pipe('lamp_pole', [xa, y0, GZ], [xb, y0, GZ], 0.021); B.pipe('lamp_pole', [xa, y1, GZ], [xb, y1, GZ], 0.021);
+      B.pipe('lamp_pole', [xa, yr, GZ], [xb, yr, GZ], 0.018);
+      B.pipe('lamp_pole', [xa, y0, GZ], [xa, y1, GZ], 0.021); B.pipe('lamp_pole', [xb, y0, GZ], [xb, y1, GZ], 0.021);
+      const hb = hingeX < (xa + xb) / 2 ? xa : xb, lb = hb === xa ? xb : xa;
+      B.pipe('lamp_pole', [hb, y0, GZ], [lb, yr, GZ], 0.014); B.pipe('lamp_pole', [hb, yr, GZ], [lb, y1, GZ], 0.014);
+      panel(Math.min(xa, xb) + 0.02, GZ, Math.max(xa, xb) - 0.02, GZ, y0 + 0.02, y1 - 0.02);
+      // hinges round the post
+      for (const y of [0.3, 2.0]) B.box('steel_dark', (hingeX + hb) / 2, y, GZ, Math.abs(hb - hingeX) + 0.08, 0.06, 0.07);
+    };
+    leaf(GX0 + 0.09, 23.975, GX0); leaf(24.025, GX1 - 0.09, GX1);
+    // a chain wrapped twice round the two middle uprights, and its padlock
+    for (const [y, a] of [[1.02, 0.08], [1.08, -0.06]]) {
+      B.box('steel', 24, y, GZ - 0.035, 0.12, 0.012, 0.012, a); B.box('steel', 24, y, GZ + 0.035, 0.12, 0.012, 0.012, -a);
+      for (const x of [23.95, 24.05]) B.box('steel', x, y, GZ, 0.012, 0.012, 0.08);
+    }
+    B.box('steel', 24.0, 0.93, GZ - 0.04, 0.012, 0.1, 0.012);
+    B.box('steel_dark', 24.0, 0.83, GZ - 0.045, 0.05, 0.06, 0.025);
+    // -------- the gatehouse, on the west shoulder just inside the gate --------
+    {
+      const x0 = 14.8, x1 = 18.4, z0 = -45.9, z1 = -42.1, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, W = x1 - x0, D = z1 - z0;
+      const Y = 0.14, H = 2.5, lo = 1.0, hi = 2.2, t = 0.08;
+      B.box('ce_conc', cx, 0, cz, W + 0.3, Y, D + 0.3);
+      for (const [x, z] of [[x0 + 0.05, z0 + 0.05], [x1 - 0.05, z0 + 0.05], [x0 + 0.05, z1 - 0.05], [x1 - 0.05, z1 - 0.05]]) B.box('steel_dark', x, Y, z, 0.1, H, 0.1);
+      // west wall solid; east (the road) and south glazed above the sill; north has the door
+      B.box('plastic_beige', x0 + t / 2, Y, cz, t, H, D - 0.2);
+      for (const [x, z, w, d] of [[x1 - t / 2, cz, t, D - 0.2], [cx, z0 + t / 2, W - 0.2, t]]) {
+        B.box('plastic_beige', x, Y, z, w, lo, d);
+        B.box('glass_int', x, Y + lo, z, w === t ? 0.02 : w, hi - lo, d === t ? 0.02 : d);
+        B.box('plastic_beige', x, Y + hi, z, w, H - hi, d);
+      }
+      B.box('steel_dark', x1 - t / 2, Y + lo, cz, t + 0.02, hi - lo, 0.06); // mullion
+      const dx0 = 15.2, dx1 = 16.1;
+      B.box('plastic_beige', (x0 + 0.1 + dx0) / 2, Y, z1 - t / 2, dx0 - x0 - 0.1, H, t);
+      B.box('door_steel', (dx0 + dx1) / 2, Y, z1 - t / 2, dx1 - dx0, 2.1, 0.05);
+      B.box('steel', dx1 - 0.08, Y + 1.0, z1 + 0.005, 0.1, 0.03, 0.03);
+      B.box('plastic_beige', (dx0 + dx1) / 2, Y + 2.1, z1 - t / 2, dx1 - dx0, H - 2.1, t);
+      B.box('plastic_beige', (dx1 + x1 - 0.1) / 2, Y, z1 - t / 2, x1 - 0.1 - dx1, lo, t);
+      B.box('glass_int', (dx1 + x1 - 0.1) / 2, Y + lo, z1 - t / 2, x1 - 0.1 - dx1, hi - lo, 0.02);
+      B.box('plastic_beige', (dx1 + x1 - 0.1) / 2, Y + hi, z1 - t / 2, x1 - 0.1 - dx1, H - hi, t);
+      B.box('steel_dark', cx, Y + H, cz, W + 0.5, 0.14, D + 0.5);
+      // inside: the counter under the road window, a dead monitor, a stool
+      B.box('desk_dark', x1 - 0.33, Y + 0.9, cz, 0.5, 0.05, D - 0.5);
+      B.box('desk_dark', x1 - 0.33, Y, cz - D / 2 + 0.3, 0.5, 0.9, 0.04);
+      B.box('plastic_dark', x1 - 0.4, Y + 0.95, cz + 0.4, 0.38, 0.28, 0.06, 0.3);
+      B.box('plastic_dark', x1 - 0.4, Y + 0.95, cz + 0.4, 0.14, 0.02, 0.14, 0.3);
+      B.cyl('steel_dark', x1 - 1.0, Y + 0.33, cz - 0.2, 0.03, 0.03, 0.66, 8); B.cyl('plastic_dark', x1 - 1.0, Y + 0.68, cz - 0.2, 0.18, 0.18, 0.05, 12);
+      // the notice by the window, for whoever drives in
+      const nt = canvasTex(256, 176, (c, w, h) => {
+        c.fillStyle = '#1d3a2c'; c.fillRect(0, 0, w, h); c.strokeStyle = '#d8d4c4'; c.lineWidth = 4; c.strokeRect(8, 8, w - 16, h - 16);
+        c.fillStyle = '#e4e0d0'; c.textAlign = 'center'; c.font = 'bold 30px Arial'; c.fillText('NO CELL', w / 2, 58); c.fillText('SERVICE', w / 2, 94);
+        c.font = 'bold 18px Arial'; c.fillText('BEYOND THIS POINT', w / 2, 132);
+        const r = mulberry32(5); for (let i = 0; i < 300; i++) { c.fillStyle = `rgba(0,0,0,${r() * 0.25})`; c.fillRect(r() * w, r() * h, 1 + r() * 4, 1 + r() * 8); }
+      });
+      B.plane(new THREE.MeshStandardMaterial({ map: nt, roughness: 0.5, metalness: 0.2 }), x1 + 0.006, Y + 0.5, cz - 0.75, 0.56, 0.385, Math.PI / 2);
+      this.box(x0 - 0.15, z0 - 0.15, x1 + 0.15, z1 + 0.15, Y + H + 0.14);
+    }
+    // -------- east: service drive, garage ramp --------
     // ramp walls (retaining, with a pipe rail on top)
     B.box('wall_conc', 48.9, -4, 20, 0.25, 5.0, 16.2); B.pipe('steel', [48.9, 1.0, 12], [48.9, 1.0, 28.1], 0.03);
     B.box('wall_conc', 48.3, -4, 28.1, 1.5, 5.0, 0.25); B.pipe('steel', [47.6, 1.0, 28.1], [49.0, 1.0, 28.1], 0.03);
@@ -386,15 +485,7 @@ export class Exterior {
     B.plane(new THREE.MeshStandardMaterial({ map: rollTex, roughness: 0.5, metalness: 0.5 }), 47.39, -2.4, 31, 4.2, 3.2, Math.PI / 2);
     B.box('yellow_metal', 49.5, -4, 29.4, 0.25, 1.0, 0.25); B.box('yellow_metal', 49.5, -4, 32.6, 0.25, 1.0, 0.25);
     this.circles.push({ x: 49.5, z: 29.4, r: 0.18 }, { x: 49.5, z: 32.6, r: 0.18 });
-    // hoarding along the far side of the side street
-    { const hm = M('hoarding').clone(); hm.map = hm.map.clone(); hm.map.repeat.set(62 / 9, 1); hm.map.needsUpdate = true; B.plane(hm, 66.2, 1.225, 14, 62, 2.75, -Math.PI / 2); B.box('plywood', 66.35, -0.15, 14, 0.1, 2.75, 62); }
-    for (let z = -17; z <= 45; z += 2.4) B.box('plywood', 66.15, -0.15, z, 0.1, 2.75, 0.1);
-    this.box(66.1, -17, 66.6, 46);
-    B.box('wall_conc', 80, -0.15, 14, 26, 18.15, 62, 0, 0, 0, 0.5); // dark half-built structure beyond
-    // -------- back: alley and loading dock --------
-    B.box('brick', 24, -0.15, 50.5, 120, 22.15, 13, 0, 0, 0, 0.5);
-    this.box(-30, 43.9, 66, 46);
-    fence(54, 43.6, 66, 43.6, 2.4);
+    // -------- back: service lane and loading dock --------
     // dock platform
     B.box('wall_conc', 37, 0, 37.4, 14, 1.2, 3.6);
     B.box('rubber', 33, 0.4, 39.25, 0.6, 0.7, 0.12); B.box('rubber', 41, 0.4, 39.25, 0.6, 0.7, 0.12);
@@ -415,39 +506,56 @@ export class Exterior {
       B.geo('puddle', geo, x, y, z, 0, -Math.PI / 2);
       this.puddles.push({ x, z, rx, rz });
     }
-    // -------- the player's car, engine running --------
-    const cx = 27, cz = -27.2;
+    // -------- the player's car, stopped inside the gate, headlights on --------
+    const cx = 25.8, cz = -42.2;
     B.push(0, -0.15, 0);
-    P.car(B, null, cx, cz, -Math.PI / 2, { paint: 'car_paint2' });
-    B.box('em_head', cx + 2.21, 0.55, cz - 0.65, 0.01, 0.1, 0.3); B.box('em_head', cx + 2.21, 0.55, cz + 0.65, 0.01, 0.1, 0.3);
+    P.car(B, null, cx, cz, Math.PI, { paint: 'car_paint2' });
+    B.box('em_head', cx - 0.65, 0.55, cz + 2.21, 0.3, 0.1, 0.01); B.box('em_head', cx + 0.65, 0.55, cz + 2.21, 0.3, 0.1, 0.01);
     B.pop();
-    this.box(cx - 2.2, cz - 0.9, cx + 2.2, cz + 0.9, 1.4);
+    this.box(cx - 0.9, cz - 2.2, cx + 0.9, cz + 2.2, 1.4);
     this.carPos = new THREE.Vector3(cx, 0.6, cz);
     for (const s of [-0.65, 0.65]) {
-      const sp = new THREE.SpotLight(0xfff2d8, 0, 34, 0.42, 0.5, 1.4);
-      sp.position.set(cx + 2.3, 0.62, cz + s);
-      sp.target.position.set(cx + 14, -0.6, cz + s * 0.6 + 1.2);
+      // low beams: they reach the ground a few metres ahead and light the road toward the tower
+      const sp = new THREE.SpotLight(0xfff2d8, 0, 40, 0.34, 0.65, 1.3);
+      sp.position.set(cx + s, 0.62, cz + 2.3);
+      sp.target.position.set(cx + s * 0.6 - 0.8, -0.2, cz + 26);
       sp.castShadow = false;
       this.scene.add(sp); this.scene.add(sp.target);
       (this.heads ||= []).push(sp);
     }
-    // -------- skyline --------
-    const r = mulberry32(808);
-    const SK = new Builder();
-    const skm = [];
-    for (let k = 0; k < 6; k++) {
-      const tx = cityWindows(40 + k, 0.05 + k * 0.01).clone(); tx.repeat.set(1, 0.3); tx.needsUpdate = true;
-      skm.push(new THREE.MeshStandardMaterial({ color: 0x5a5a5a, map: tx, emissive: 0xffffff, emissiveMap: tx, emissiveIntensity: 0.55, roughness: 0.9 }));
+    // -------- the woods --------
+    // forest floor just past the fence (the rolling ground takes over a few metres out), and the road out
+    // past the gate, running away into the trees
+    const ff = this.forest.mats.floor;
+    for (const v of OUTSTRIPS) B.flat(ff, ...v, 0);
+    {
+      const pts = this.ROAD, acc = { p: [], n: [], u: [], i: [] };
+      let s = 0, prev = null;
+      const sample = [];
+      for (let k = 0; k < pts.length - 1; k++) {
+        const [ax, az] = pts[k], [bx, bz] = pts[k + 1], L = Math.hypot(bx - ax, bz - az), n = Math.ceil(L / 3);
+        for (let i = (k ? 1 : 0); i <= n; i++) sample.push([ax + (bx - ax) * i / n, az + (bz - az) * i / n]);
+      }
+      for (let i = 0; i < sample.length; i++) {
+        const [x, z] = sample[i], [nx2, nz2] = sample[Math.min(sample.length - 1, i + 1)], [px2, pz2] = sample[Math.max(0, i - 1)];
+        if (prev) s += Math.hypot(x - prev[0], z - prev[1]);
+        prev = [x, z];
+        const tx = nx2 - px2, tz = nz2 - pz2, tl = Math.hypot(tx, tz), ox = -tz / tl, oz = tx / tl;
+        const w = 4.5 - 0.8 * smooth(clamp(s / 40, 0, 1)), y = s < 5 ? -0.15 + 0.15 * smooth(s / 5) : 0;
+        for (const side of [-1, 1]) { acc.p.push(x + ox * w * side, y, z + oz * w * side); acc.n.push(0, 1, 0); acc.u.push(side * w, -s); }
+        if (i) { const b = i * 2; acc.i.push(b - 2, b, b - 1, b - 1, b, b + 1); }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(acc.p, 3));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(acc.n, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(acc.u, 2));
+      // wound so it faces up
+      const idx = acc.i; for (let k = 0; k < idx.length; k += 3) { const t = idx[k + 1]; idx[k + 1] = idx[k + 2]; idx[k + 2] = t; }
+      geo.setIndex(idx);
+      B.add('asphalt', geo);
     }
-    for (let i = 0; i < 70; i++) {
-      const a = r() * Math.PI * 2, d = 150 + r() * 260;
-      const x = 24 + Math.cos(a) * d, z = 18 + Math.sin(a) * d;
-      const w = 18 + r() * 30, h = 20 + r() * (r() < 0.2 ? 140 : 60);
-      SK.box(skm[i % 6], x, 0, z, w, h, w, a, 0, 0, 1 / 32);
-    }
-    SK.finish(this.group, { shadow: false });
-    // neighbouring tall building west of the lot gets lit windows
     B.finish(this.group);
+    this.forest.buildFloor();
     this.group.traverse((o) => { if (o.isMesh) o.castShadow = false; });
   }
   buildShell() {
@@ -519,7 +627,7 @@ export class Exterior {
       B.box('facade', 0.32, y, 18, 0.16, 0.14, 35.2); B.box('facade', 47.68, y, 18, 0.16, 0.14, 35.2);
     }
     B.finish(this.shell, { shadow: false });
-    // a warm glow spilling from the lit office, visible from the street
+    // a warm glow spilling from the lit office, visible from outside
     this.fx({ x: 39.5, y: 73.6, z: -0.6, color: 0xffa860, intensity: 3.0, dist: 9, on: () => !G.flag('lampOut'), flicker: 'steady' });
   }
   buildRain() {
@@ -544,30 +652,33 @@ export class Exterior {
     this.scene.add(this.rain);
   }
   buildSky() {
-    // low cloud deck lit from below by the city
+    // low cloud deck, dim: no town for miles to light it from below
     const t = canvasTex(512, 512, (c, w, h) => {
       const n = fbm(w, h, 4, 5, 77, 0.55);
       const img = c.createImageData(w, h);
       for (let i = 0; i < w * h; i++) {
         const v = n[i];
-        img.data[i * 4] = 60 + v * 50; img.data[i * 4 + 1] = 44 + v * 36; img.data[i * 4 + 2] = 36 + v * 28; img.data[i * 4 + 3] = 255;
+        img.data[i * 4] = 50 + v * 42; img.data[i * 4 + 1] = 48 + v * 40; img.data[i * 4 + 2] = 50 + v * 42; img.data[i * 4 + 3] = 255;
       }
       c.putImageData(img, 0, 0);
     }, { wrap: true });
     t.repeat.set(3, 3);
-    this.cloudMat = new THREE.MeshBasicMaterial({ map: t, color: 0x2a2420, fog: false, side: THREE.DoubleSide });
+    this.cloudMat = new THREE.MeshBasicMaterial({ map: t, color: 0x1e1e22, fog: false, side: THREE.DoubleSide });
     const cl = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), this.cloudMat);
     cl.rotation.x = Math.PI / 2; cl.position.set(24, 96, 18);
     this.scene.add(cl);
     this.cloud = cl;
     this.hemi = new THREE.HemisphereLight(0x6a6258, 0x0a0a0c, 0.0);
     this.scene.add(this.hemi);
-    // environment for wet outdoor surfaces only: low orange cloud glow, a band of city at the horizon
+    // environment for wet outdoor surfaces only: the dim cloud deck, and the treeline black against it
     const eq = canvasTex(256, 128, (c, w, h) => {
       const g = c.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0, '#2a2018'); g.addColorStop(0.42, '#3c2c20'); g.addColorStop(0.5, '#4a3628'); g.addColorStop(0.53, '#0c0a09'); g.addColorStop(1, '#050505');
+      g.addColorStop(0, '#1c1c1e'); g.addColorStop(0.4, '#26262a'); g.addColorStop(0.5, '#2c2c30'); g.addColorStop(0.53, '#0a0a0a'); g.addColorStop(1, '#050505');
       c.fillStyle = g; c.fillRect(0, 0, w, h);
-      for (let i = 0; i < 260; i++) { c.fillStyle = Math.random() < 0.7 ? 'rgba(255,190,110,.5)' : 'rgba(170,200,255,.4)'; c.fillRect(Math.random() * w, h * 0.43 + Math.random() * h * 0.09, 1, 1); }
+      const r = mulberry32(31);
+      c.fillStyle = '#08090a'; c.beginPath(); c.moveTo(0, h * 0.53);
+      for (let x = 0; x <= w; x += 2) c.lineTo(x, h * (0.5 - 0.012 - r() * 0.035 - (x % 6 === 0 ? r() * 0.03 : 0)));
+      c.lineTo(w, h * 0.53); c.fill();
     }, { wrap: false });
     eq.mapping = THREE.EquirectangularReflectionMapping;
     const pm = new THREE.PMREMGenerator(G.renderer.r);
@@ -583,6 +694,14 @@ export class Exterior {
     // the headlights stay in the scene and go dark instead: hiding a light changes the light count, and
     // every material in view would recompile for it (a freeze the first time you pass between inside and out)
     this.extVis = ext;
+    // out among the trees the fog closes in, so the woods fade into it; inside, it stays as it was
+    // (a little lighter than the trees, the way mist is at night, so the treeline stands out against it)
+    const f = this.scene.fog;
+    if (f && this.fogExt !== ext) {
+      this.fogExt = ext;
+      f.near = ext ? 28 : 40; f.far = ext ? 1150 : 420; f.color.setHex(ext ? FOG_WOODS : FOG_IN);
+      if (this.scene.background && this.scene.background.isColor) this.scene.background.setHex(ext ? FOG_WOODS : 0x0c0a09);
+    }
   }
   update(dt) {
     const t = (this.rainU.time.value += dt);
@@ -592,7 +711,7 @@ export class Exterior {
     if (fl) { this.rainU.fpos.value.copy(fl.pos); this.rainU.fdir.value.copy(fl.dir); this.rainU.fon.value = fl.level; }
     this.cloudMat.map.offset.x = t * 0.0012; this.cloudMat.map.offset.y = t * 0.0005;
     // headlights
-    for (const h of this.heads || []) h.intensity = G.flag('carOff') || this.extVis === false ? 0 : 110;
+    for (const h of this.heads || []) h.intensity = G.flag('carOff') || this.extVis === false ? 0 : 70;
     // lightning: a few flickers, thunder after a delay
     this.lightT -= dt;
     if (this.lightT <= 0) {
@@ -612,8 +731,10 @@ export class Exterior {
     }
     this.lightning = L;
     G.lightning = L;
-    this.hemi.intensity = 0.04 + L * 2.2;
+    this.hemi.intensity = (this.hemiBase ?? 0.04) + L * 2.2;
     this.rainU.flash.value = L;
-    this.cloudMat.color.setRGB(0.165 + L * 0.8, 0.14 + L * 0.8, 0.125 + L * 0.8);
+    this.cloudMat.color.setRGB(0.118 + L * 0.8, 0.118 + L * 0.8, 0.133 + L * 0.8);
+    // the mist lights up with the sky
+    if (this.fogExt && this.scene.fog) { this.scene.fog.color.setHex(FOG_WOODS).offsetHSL(0, 0, L * 0.2); if (this.scene.background && this.scene.background.isColor) this.scene.background.copy(this.scene.fog.color); }
   }
 }

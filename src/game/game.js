@@ -48,7 +48,7 @@ export class Game {
     this.setupPry();
     // exit signs run on battery
     M('em_exit').emissiveIntensity = 1.5;
-    player.setPose(26.4, -0.15, -25.6, Math.PI * 0.94);
+    player.setPose(27.5, -0.15, -41.3, Math.PI);
     player.zone = world.zoneFor(player.pos, ext.zone);
     G.checkpoint = { x: 24, y: 0, z: 7.0, yaw: Math.PI };
     this.loadSettings();
