@@ -2,7 +2,8 @@
 // skull. Posed procedurally every frame from a handful of intentions (walk, stoop, crouch, where the head
 // should be, where the hands should be, how far the jaw has dropped).
 import * as THREE from 'three';
-import { faceTextures, FW, FH, FACE_W, FACE_H, GAPE } from './face.js';
+import { faceTextures, FW, FH, FACE_W, FACE_H, GAPE, EYES, plateZ, mouthRims } from './face.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { cnv, fbm } from '../render/textures.js';
 import { clamp, damp, lerp } from '../util.js';
 
@@ -17,29 +18,10 @@ const e1 = new THREE.Euler();
 // where the face centre sits relative to the head joint, in the head's own frame
 export const FACE_OFF = new THREE.Vector3(0, 0.165, 0.148);
 const UPV = new THREE.Vector3(0, 1, 0);
+// pale, not white: about a fifth of the light that hits it comes back, so under the flashlight it's the palest
+// thing in a dark room without blowing out to a white shape. The face and the head share it, so they match
+const SKIN_TINT = 0x8a857b;
 
-function hairTexture() {
-  const c = cnv(256, 512), x = c.getContext('2d');
-  let s = 7;
-  const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  // clumps of lank strands, matted together, ending at different lengths
-  for (let c = 0; c < 34; c++) {
-    const cx = r() * 256, clen = 230 + r() * 282, cw = 4 + r() * 9;
-    for (let i = 0; i < 16; i++) {
-      const x0 = cx + (r() - 0.5) * cw * 2, len = clen * (0.72 + r() * 0.28), w = 0.7 + r() * 1.9, t = Math.floor(5 + r() * 20);
-      x.strokeStyle = `rgba(${t + 3},${t + 2},${t},${0.8 + r() * 0.2})`; x.lineWidth = w;
-      x.beginPath(); x.moveTo(x0, 0);
-      let xx = x0;
-      for (let y = 0; y <= len; y += 24) { xx += (r() - 0.5) * 3 + (cx - xx) * 0.04 * (y / len); x.lineTo(xx, y); }
-      x.stroke();
-    }
-  }
-  // the scalp end is dense
-  const g = x.createLinearGradient(0, 0, 0, 140); g.addColorStop(0, 'rgba(10,9,8,1)'); g.addColorStop(1, 'rgba(10,9,8,0)');
-  x.fillStyle = g; x.fillRect(0, 0, 256, 140);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping;
-  return t;
-}
 function stainTexture(base, seed) {
   const c = cnv(128, 128), x = c.getContext('2d');
   x.fillStyle = base; x.fillRect(0, 0, 128, 128);
@@ -56,7 +38,7 @@ function stainTexture(base, seed) {
 // skin over a rib cage: horizontal curved shadows, a sternum line, blotches
 function ribTexture() {
   const W = 256, H = 256, c = cnv(W, H), x = c.getContext('2d');
-  x.fillStyle = '#b3ad9f'; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#cec7b9'; x.fillRect(0, 0, W, H);
   const n = fbm(W, H, 6, 4, 23, 0.55);
   const img = x.getImageData(0, 0, W, H), d = img.data;
   for (let i = 0; i < W * H; i++) { const f = 0.86 + n[i] * 0.24, st = Math.max(0, n[i] - 0.64) * 1.4; d[i * 4] = d[i * 4] * f - st * 30; d[i * 4 + 1] = d[i * 4 + 1] * f - st * 36; d[i * 4 + 2] = d[i * 4 + 2] * f - st * 30; }
@@ -81,7 +63,7 @@ function ribTexture() {
 // a neck: two cords down the front, the windpipe between, folds of loose skin. tiles along its length.
 function neckTexture() {
   const W = 128, H = 128, c = cnv(W, H), x = c.getContext('2d');
-  x.fillStyle = '#97928a'; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#c9c2b4'; x.fillRect(0, 0, W, H);
   const n = fbm(W, H, 5, 4, 41, 0.55);
   const img = x.getImageData(0, 0, W, H), d = img.data;
   for (let i = 0; i < W * H; i++) { const f = 0.84 + n[i] * 0.28; d[i * 4] *= f; d[i * 4 + 1] *= f; d[i * 4 + 2] *= f; }
@@ -126,13 +108,12 @@ const grp = (parent, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.po
 export class Body {
   constructor(scene) {
     this.scene = scene;
-    const skin = this.skin = new THREE.MeshStandardMaterial({ color: 0x4d4b45, roughness: 0.52, map: stainTexture('#97928a', 13) });
-    const chestSkin = new THREE.MeshStandardMaterial({ color: 0x4d4b45, roughness: 0.5, map: ribTexture() });
+    // pale, waxy, bloodless skin all over, no hair anywhere: it reads against the dark instead of melting into it
+    const skin = this.skin = new THREE.MeshStandardMaterial({ color: SKIN_TINT, roughness: 0.48, map: stainTexture('#cbc4b5', 13) });
+    const chestSkin = new THREE.MeshStandardMaterial({ color: SKIN_TINT, roughness: 0.46, map: ribTexture() });
     const shirt = skin;
     const slacks = new THREE.MeshStandardMaterial({ color: 0x2a2825, roughness: 0.95 });
-    const hairM = new THREE.MeshStandardMaterial({ color: 0x1a1816, roughness: 0.62, map: hairTexture(), alphaTest: 0.4, side: THREE.DoubleSide });
-    const scalp = new THREE.MeshStandardMaterial({ color: 0x0f0e0d, roughness: 0.7 });
-    this.mats = { skin, shirt, slacks, hairM, scalp };
+    this.mats = { skin, shirt, slacks };
 
     const root = this.root = new THREE.Group();
     root.visible = false;
@@ -169,17 +150,13 @@ export class Body {
     badge.position.set(0, -0.25, 0.115); badge.rotation.x = -0.18; chest.add(badge);
     // ---- neck and head ----
     const neck = this.neck = grp(chest, 0, 0.03, 0.01);
-    const neckM = this.neckMat = new THREE.MeshStandardMaterial({ color: 0x4d4b45, roughness: 0.55, map: neckTexture() });
+    const neckM = this.neckMat = new THREE.MeshStandardMaterial({ color: SKIN_TINT, roughness: 0.5, map: neckTexture() });
     const nm = seg(1, 0.05, 0.043, neckM, 12); nm.rotation.x = Math.PI; nm.position.y = 0; neck.add(nm);
     this.neckMesh = nm;
     const head = this.head = grp(neck, 0, DIM.neck, 0);
     head.rotation.order = 'YXZ';
-    const skull = ball(1, scalp, 0.125, 0.19, 0.15); skull.position.set(0, 0.17, -0.02); head.add(skull);
-    // hair: a curtain round the sides and back, hanging past the shoulders
-    const hairG = new THREE.CylinderGeometry(0.132, 0.16, 0.78, 22, 8, true, 0.85, Math.PI * 2 - 1.7);
-    hairG.translate(0, -0.39, 0);
-    const hair = this.hair = new THREE.Mesh(hairG, hairM); hair.position.set(0, 0.34, -0.03); hair.castShadow = true; head.add(hair);
-    const crown = ball(1, hairM, 0.138, 0.11, 0.16); crown.position.set(0, 0.3, -0.03); head.add(crown);
+    // the bare head, its front shaped to the face so the face is skin on it, not a plate in front of it
+    this.buildHead(head, skin);
     // face plate
     this.buildFace(head);
     // ---- arms ----
@@ -220,18 +197,42 @@ export class Body {
     this.neckLen = DIM.neck;
     this.t = 0;
   }
+  // A bare skull, too long front to back. Where the face goes, its surface is drawn back to sit just behind the
+  // face's own curve, so the face's edge meets the head's skin with no gap and nothing pokes through it; with
+  // hollows behind the eye openings (the eyeballs sit in them) and a deep one behind the mouth.
+  buildHead(head, skin) {
+    const g = new THREE.SphereGeometry(1, 40, 30);
+    const p = g.attributes.position, C = [0, 0.17, -0.025], R = [0.132, 0.205, 0.168];
+    const FY = 0.165, FZ = 0.148, hw = FACE_W / 2, hh = FACE_H / 2;
+    const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+    const eyes = EYES.map(([ex, ey]) => [(ex / FW - 0.5) * FACE_W, (0.5 - ey / FH) * FACE_H]);
+    const mouth = [(GAPE.cx / FW - 0.5) * FACE_W, (0.5 - GAPE.cy / FH) * FACE_H];
+    for (let i = 0; i < p.count; i++) {
+      const nx = p.getX(i), ny = p.getY(i), nz = p.getZ(i);
+      let x = C[0] + nx * R[0], y = C[1] + ny * R[1], z = C[2] + nz * R[2];
+      if (nz > 0) {
+        const lx = x, ly = y - FY;
+        const w = (1 - ss(hw - 0.035, hw - 0.004, Math.abs(lx))) * (1 - ss(hh - 0.05, hh - 0.01, Math.abs(ly))) * ss(0, 0.35, nz);
+        if (w > 0) {
+          let zp = FZ + plateZ(lx, ly) - 0.004;
+          for (const [ex, ey] of eyes) { const d = Math.hypot(lx - ex, ly - ey); zp -= 0.016 * (1 - ss(0.012, 0.024, d)); }
+          { const d = Math.hypot((lx - mouth[0]) / 0.08, (ly - mouth[1]) / 0.085); zp -= 0.04 * (1 - ss(0.75, 1.05, d)); }
+          z = z + (zp - z) * w;
+        }
+      }
+      p.setXYZ(i, x, y, z);
+    }
+    g.computeVertexNormals();
+    const m = this.skull = new THREE.Mesh(g, skin); m.castShadow = true; head.add(m);
+  }
   buildFace(head) {
     const tx = faceTextures('grin');
     this.faceTex = tx;
-    const mat = this.faceMat = new THREE.MeshStandardMaterial({ map: tx.map, normalMap: tx.normal, normalScale: new THREE.Vector2(0.9, 0.9), roughness: 0.66, metalness: 0, alphaTest: 0.5, emissive: 0xffffff, emissiveMap: tx.emis, emissiveIntensity: 0.8, side: THREE.FrontSide });
+    const mat = this.faceMat = new THREE.MeshStandardMaterial({ color: SKIN_TINT, map: tx.map, normalMap: tx.normal, normalScale: new THREE.Vector2(0.9, 0.9), roughness: 0.6, metalness: 0, alphaTest: 0.5, emissive: 0xffffff, emissiveMap: tx.emis, emissiveIntensity: 0.8, side: THREE.FrontSide });
     const g = this.faceGeo = new THREE.PlaneGeometry(FACE_W, FACE_H, 26, 40);
     const p = g.attributes.position, uv = g.attributes.uv;
     this.faceBase = new Float32Array(p.array.length);
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), y = p.getY(i);
-      const z = -x * x / (2 * 0.16) - (y - 0.02) * (y - 0.02) / (2 * 0.55);
-      p.setZ(i, z);
-    }
+    for (let i = 0; i < p.count; i++) p.setZ(i, plateZ(p.getX(i), p.getY(i)));
     this.faceBase.set(p.array);
     this.faceUV = uv.array;
     const face = this.face = new THREE.Mesh(g, mat);
@@ -243,14 +244,114 @@ export class Body {
     const th = this.throat = new THREE.Mesh(new THREE.CircleGeometry(1, 24), new THREE.MeshBasicMaterial({ color: 0x000000 }));
     th.scale.set((GAPE.rx - GAPE.lx) / FW * FACE_W * 0.5, (GAPE.bottom - GAPE.top) / FH * FACE_H * 0.52, 1);
     this.throatY = gy; this.throatSY = th.scale.y;
-    th.position.set(0, 0.165 + gy, 0.124);
+    th.position.set(0, 0.165 + gy, 0.118);
     head.add(th);
+    this.buildEyes(head);
+    this.buildTeeth(head);
     this.setJaw(0);
+  }
+  // Real eyeballs behind the cut-out openings: small, wet, very human. Dark irises with the white showing all
+  // the way round. Their whites glow very faintly, so in the dark two pale eyes are what you see first. As
+  // geometry they stay sharp at any distance, where painted eyes went to mush.
+  buildEyes(head) {
+    const W = 512, H = 256, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const e = document.createElement('canvas'); e.width = W; e.height = H;
+    const x = c.getContext('2d'), xe = e.getContext('2d');
+    // sclera: off-white, a little yellow, veins creeping in from the back
+    const sg = x.createRadialGradient(W * 0.25, H / 2, 10, W * 0.25, H / 2, W * 0.4);
+    sg.addColorStop(0, '#ebe5d8'); sg.addColorStop(0.6, '#ddd3c3'); sg.addColorStop(1, '#b99f94');
+    x.fillStyle = sg; x.fillRect(0, 0, W, H);
+    let sd = 17; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+    for (let k = 0; k < 26; k++) {
+      let px = W * 0.25 + (r() < 0.5 ? -1 : 1) * W * (0.11 + r() * 0.05), py = H * (0.3 + r() * 0.4);
+      x.strokeStyle = `rgba(160,50,44,${0.25 + r() * 0.3})`; x.lineWidth = 0.8 + r() * 0.8; x.beginPath(); x.moveTo(px, py);
+      for (let s2 = 0; s2 < 6; s2++) { px += (px > W * 0.25 ? 1 : -1) * (4 + r() * 6); py += (r() - 0.5) * 8; x.lineTo(px, py); } x.stroke();
+    }
+    // iris: dark brown, fibrous, a dark ring at its edge; the pupil black. (an iris 11.5 mm across on a 25 mm eye:
+    // 27 degrees of arc, so on this wrap it's 0.075 wide by 0.15 tall)
+    const ix = W * 0.25, iy = H / 2, irx = W * 0.075, iry = H * 0.15;
+    x.save(); x.translate(ix, iy); x.scale(irx, iry);
+    const ig = x.createRadialGradient(0, 0, 0.1, 0, 0, 1);
+    ig.addColorStop(0, '#120a06'); ig.addColorStop(0.35, '#3a2416'); ig.addColorStop(0.8, '#2a190f'); ig.addColorStop(1, '#0c0705');
+    x.fillStyle = ig; x.beginPath(); x.arc(0, 0, 1, 0, Math.PI * 2); x.fill();
+    for (let k = 0; k < 90; k++) { const a = r() * Math.PI * 2; x.strokeStyle = r() < 0.5 ? 'rgba(10,6,4,.5)' : 'rgba(110,74,46,.35)'; x.lineWidth = 0.02; x.beginPath(); x.moveTo(Math.cos(a) * 0.32, Math.sin(a) * 0.32); x.lineTo(Math.cos(a) * (0.7 + r() * 0.28), Math.sin(a) * (0.7 + r() * 0.28)); x.stroke(); }
+    x.strokeStyle = '#070403'; x.lineWidth = 0.1; x.beginPath(); x.arc(0, 0, 0.95, 0, Math.PI * 2); x.stroke();
+    x.fillStyle = '#000'; x.beginPath(); x.arc(0, 0, 0.3, 0, Math.PI * 2); x.fill();
+    x.restore();
+    // the glow: the whites only, faint, so they read in pitch dark and nothing round them lights up
+    xe.fillStyle = '#000'; xe.fillRect(0, 0, W, H);
+    const eg = xe.createRadialGradient(W * 0.25, H / 2, 10, W * 0.25, H / 2, W * 0.22);
+    eg.addColorStop(0, '#d8d4c6'); eg.addColorStop(1, '#3a3834');
+    xe.fillStyle = eg; xe.fillRect(0, 0, W, H);
+    xe.save(); xe.translate(ix, iy); xe.scale(irx * 1.05, iry * 1.05); xe.fillStyle = '#000'; xe.beginPath(); xe.arc(0, 0, 1, 0, Math.PI * 2); xe.fill(); xe.restore();
+    const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+    const emis = new THREE.CanvasTexture(e); emis.colorSpace = THREE.SRGBColorSpace;
+    // wet: a clear coat over it catches the flashlight as a hard little highlight
+    const mat = this.eyeMat = new THREE.MeshPhysicalMaterial({ map, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.03, emissive: 0xffffff, emissiveMap: emis, emissiveIntensity: 0.55 });
+    const ER = 0.0135, geo = new THREE.SphereGeometry(ER, 28, 20);
+    this.eyes = [];
+    for (const [ex, ey, sc] of EYES) {
+      const lx = (ex / FW - 0.5) * FACE_W, ly = (0.5 - ey / FH) * FACE_H;
+      const g = new THREE.Group();
+      g.position.set(lx, 0.165 + ly, 0.148 + plateZ(lx, ly) - ER + 0.0022);
+      const m = new THREE.Mesh(geo, mat); g.add(m);
+      head.add(g);
+      this.eyes.push(g);
+    }
+  }
+  // Rows of teeth set in the gums along both rims: small, crowded, uneven, the colour of old ivory. A front row
+  // and a second row just behind it, offset. The lower ones go down with the jaw.
+  buildTeeth(head) {
+    const { up, low } = mouthRims(19, 16);
+    const mk = (pts, row, seed) => {
+      let sd = seed; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+      const geos = [];
+      const n = pts.length;
+      for (let i = 0; i < n; i++) {
+        if (row === 1 && i % 2) continue;
+        const k = row === 1 ? Math.min(n - 1, i + 0.5) : i;
+        const a = pts[Math.floor(k)], b = pts[Math.min(n - 1, Math.ceil(k))];
+        const px = (a[0] + b[0]) / 2, py = (a[1] + b[1]) / 2, ix = (a[2] + b[2]) / 2, iy = (a[3] + b[3]) / 2;
+        const il = Math.hypot(ix, iy) || 1;
+        // canvas px -> plate metres; the tooth starts just inside the lip and points into the mouth
+        const inset = 5 + row * 7;
+        const cx = px + ix / il * inset, cy = py + iy / il * inset;
+        const lx = (cx / FW - 0.5) * FACE_W, ly = (0.5 - cy / FH) * FACE_H;
+        const w = (0.0052 + r() * 0.0022) * (row ? 0.8 : 1), h = (0.0085 + r() * 0.0045) * (row ? 0.85 : 1);
+        const tg = new THREE.ConeGeometry(w / 2, h, 5, 1);
+        tg.scale(1, 1, 0.55);
+        tg.translate(0, -h / 2, 0); // its root at the origin, its tip down -y
+        const ang = Math.atan2(ix / il, iy / il) + (r() - 0.5) * 0.35;
+        const m = new THREE.Matrix4().makeRotationZ(ang);
+        m.premultiply(new THREE.Matrix4().makeRotationX((r() - 0.5) * 0.3));
+        m.premultiply(new THREE.Matrix4().makeTranslation(lx, 0.165 + ly, 0.148 + plateZ(lx, ly) - 0.003 - row * 0.005));
+        tg.applyMatrix4(m);
+        geos.push(tg);
+      }
+      return mergeGeometries(geos, false);
+    };
+    const mat = this.toothMat = new THREE.MeshStandardMaterial({ color: 0xcdbf9c, roughness: 0.35, emissive: 0x2a261c, emissiveIntensity: 0.25 });
+    this.upperTeeth = new THREE.Mesh(mergeGeometries([mk(up, 0, 5), mk(up, 1, 7)], false), mat);
+    this.lowerTeeth = new THREE.Group();
+    this.lowerTeeth.add(new THREE.Mesh(mergeGeometries([mk(low, 0, 11), mk(low, 1, 13)], false), mat));
+    head.add(this.upperTeeth); head.add(this.lowerTeeth);
+  }
+  // the eyes never blink and never stop looking at you
+  aimEyes(dt) {
+    if (!this.eyes) return;
+    const tgt = v1.copy(this.look);
+    for (const g of this.eyes) {
+      g.parent.updateMatrixWorld(true);
+      const lp = g.parent.worldToLocal(v2.copy(tgt)).sub(g.position);
+      const yaw = clamp(Math.atan2(lp.x, lp.z), -0.45, 0.45), pitch = clamp(Math.atan2(-lp.y, Math.hypot(lp.x, lp.z)), -0.35, 0.35);
+      g.rotation.set(pitch, yaw, 0, 'YXZ');
+    }
   }
   setVariant(v) {
     const tx = faceTextures(v);
     this.faceMat.map = tx.map; this.faceMat.normalMap = tx.normal; this.faceMat.emissiveMap = tx.emis; this.faceMat.needsUpdate = true;
     this.throat.visible = v === 'grin';
+    if (this.upperTeeth) { this.upperTeeth.visible = v === 'grin'; this.lowerTeeth.visible = v === 'grin'; }
     this.variant = v;
   }
   // stretch the lower face down (the jaw) and the opening wider
@@ -272,6 +373,8 @@ export class Body {
     this.faceGeo.computeVertexNormals();
     this.throat.scale.y = this.throatSY * (1 + j * 1.15);
     this.throat.position.y = 0.165 + this.throatY - j * 0.068;
+    // the lower teeth ride down with the jaw (they sit where the stretch is full)
+    if (this.lowerTeeth) { this.lowerTeeth.position.y = -j * 0.135; this.lowerTeeth.position.z = j * 0.019; }
   }
   show(on) { this.root.visible = on; }
   place(x, y, z, yaw) { this.root.position.set(x, y, z); this.root.rotation.y = yaw; this._yawSet = true; }
@@ -319,8 +422,7 @@ export class Body {
     this.aimHead(dt, still);
     // arms
     for (const a of this.arms) this.poseArm(a, dt, ph, mv, run);
-    // hair settles slowly
-    this.hair.rotation.x = damp(this.hair.rotation.x, -this._pitch * 0.5 + (run ? 0.25 : 0), 3, dt);
+    this.aimEyes(dt);
     this.setJaw(this.jaw);
   }
   solveSpine(goal, dt) {

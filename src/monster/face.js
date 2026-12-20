@@ -1,17 +1,46 @@
-// The Reference's face. Painted in code: a gaunt composite face that smiles too far, with a pair of eyes
-// that came from somewhere else. Returns colour (with alpha cut out of the mouth), relief and an eye mask.
+// The Reference's face. Painted in code: a flat, pale composite face whose jaw has dropped and stretched far
+// below where a chin should be, the mouth pulled up at the corners into something between a scream and a smile.
+// The eyes are not painted: the openings are cut out and real eyeballs sit behind them (body.js), so they stay
+// sharp at any distance. Returns colour (alpha cut out of the mouth and the eyes), relief and a glow mask.
 import * as THREE from 'three';
 import { cnv, fbm, normalFromHeight } from '../render/textures.js';
 import { mulberry32, clamp } from '../util.js';
 
 export const FW = 512, FH = 768;           // canvas size (px)
 export const FACE_W = 0.26, FACE_H = 0.39; // mesh size (m)
-// the jaw: a long slack opening, wider than a mouth should be. canvas px.
-export const GAPE = { cx: 256, top: 470, corner: 492, lx: 140, rx: 372, bottom: 700, cy: 585 };
-const EYE_L = [178, 300], EYE_R = [334, 295];
+// the jaw: a long opening, far wider than a mouth should be, the corners hauled up. canvas px.
+export const GAPE = { cx: 256, top: 470, corner: 450, lx: 104, rx: 410, bottom: 720, cy: 592 };
+// the eyes: small, set a little too close, one a touch higher. [x, y, size] (size 1 = 80 px across)
+export const EYES = [[186, 298, 0.74], [328, 292, 0.77]];
+const EYE_L = EYES[0], EYE_R = EYES[1];
+// the plate's curve (m): how far the face bends back across and down. body.js builds the head to match
+export const PLATE_CX = 0.14, PLATE_CY = 0.55;
+export const plateZ = (x, y) => -x * x / (2 * PLATE_CX) - (y - 0.02) * (y - 0.02) / (2 * PLATE_CY);
 
-// slightly wrong on purpose: the left corner hangs lower, the jaw has slid a little to the right
-const GP = [[170, 497], [202, 473, 306, 467, 342, 489], [378, 538, 380, 634, 312, 688], [288, 706, 238, 704, 212, 686], [140, 634, 132, 548, 170, 497]];
+// slightly wrong on purpose: the left corner rides higher, the jaw has slid a little to the right
+const GP = [[126, 452], [190, 486, 322, 484, 388, 446], [418, 524, 388, 650, 304, 710], [284, 722, 232, 722, 210, 710], [124, 650, 98, 524, 126, 452]];
+// points along the mouth's rims (canvas px), for the teeth: the upper rim corner to corner, the lower rim round
+// the bottom. Each point carries the inward direction (toward the middle of the opening).
+export function mouthRims(nUp = 18, nLow = 15) {
+  const bz = (a, q, t) => { const u = 1 - t; const x = u * u * u * a[0] + 3 * u * u * t * q[0] + 3 * u * t * t * q[2] + t * t * t * q[4], y = u * u * u * a[1] + 3 * u * u * t * q[1] + 3 * u * t * t * q[3] + t * t * t * q[5]; return [x, y]; };
+  const segP = (i, t) => { const a = GP[(i + GP.length - 1) % GP.length], q = GP[i]; return bz([a[a.length - 2], a[a.length - 1]], q, t); };
+  const inward = (x, y) => { const dx = GAPE.cx - x, dy = GAPE.cy - y, l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l]; };
+  const up = [], low = [];
+  for (let k = 0; k < nUp; k++) { const t = 0.07 + 0.86 * k / (nUp - 1), [x, y] = segP(1, t); up.push([x, y, 0, 1]); }
+  // the lower rim: the bottom of each side and the whole bottom curve
+  const path = [];
+  for (let k = 0; k <= 40; k++) path.push(segP(2, 0.45 + 0.55 * k / 40));
+  for (let k = 1; k <= 40; k++) path.push(segP(3, k / 40));
+  for (let k = 1; k <= 40; k++) path.push(segP(4, 0.55 * k / 40));
+  const L = [0]; for (let i = 1; i < path.length; i++) L.push(L[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
+  for (let k = 0; k < nLow; k++) {
+    const want = L[L.length - 1] * (0.04 + 0.92 * k / (nLow - 1));
+    let i = 1; while (i < L.length - 1 && L[i] < want) i++;
+    const f = (want - L[i - 1]) / (L[i] - L[i - 1] || 1), x = path[i - 1][0] + (path[i][0] - path[i - 1][0]) * f, y = path[i - 1][1] + (path[i][1] - path[i - 1][1]) * f;
+    const [ix, iy] = inward(x, y); low.push([x, y, ix, iy]);
+  }
+  return { up, low };
+}
 function gapeSeg(c, i) { const a = GP[(i + GP.length - 1) % GP.length], q = GP[i]; c.beginPath(); c.moveTo(a[a.length - 2], a[a.length - 1]); c.bezierCurveTo(q[0], q[1], q[2], q[3], q[4], q[5]); }
 function gapePath(c, sx = 1, sy = 1) {
   const g = GAPE;
@@ -123,55 +152,22 @@ function hair(c, h, r, { over = true } = {}) {
 }
 
 function paintEyes(c, e, r) {
-  for (const [ex, ey, sc] of [[EYE_L[0], EYE_L[1], 1], [EYE_R[0], EYE_R[1], 1.06]]) {
-    // the patch: warmer, smoother skin with a hard edge. It does not belong to this face.
-    softDraw(c, 3, (t) => { t.beginPath(); t.ellipse(ex + 1, ey - 1, 54 * sc, 32 * sc, -0.04, 0, Math.PI * 2); t.fillStyle = 'rgba(120,100,86,.2)'; t.fill(); });
+  for (const [ex, ey, sc] of EYES) {
+    // the lids: a crease above, a little bag below, the lower rim wet and pink, a dark upper lash line.
+    // Wide open: no lid covers any of the eye, so the white shows all round
     c.save();
-    c.beginPath(); c.ellipse(ex + 1, ey - 1, 56 * sc, 34 * sc, -0.04, 0, Math.PI * 2); c.clip();
-    for (let i = 0; i < 40; i++) { c.fillStyle = `rgba(120,90,70,${r() * 0.07})`; c.beginPath(); c.arc(ex + (r() - 0.5) * 100, ey + (r() - 0.5) * 56, r() * 6, 0, 7); c.fill(); }
-    // a fold above the lid, a little bag below
-    c.strokeStyle = 'rgba(90,66,50,.55)'; c.lineWidth = 2;
-    c.beginPath(); c.moveTo(ex - 42 * sc, ey - 8); c.quadraticCurveTo(ex, ey - 44 * sc, ex + 44 * sc, ey - 12); c.stroke();
-    c.strokeStyle = 'rgba(90,66,50,.35)'; c.lineWidth = 1.6;
-    c.beginPath(); c.moveTo(ex - 30 * sc, ey + 24 * sc); c.quadraticCurveTo(ex, ey + 33 * sc, ex + 32 * sc, ey + 20 * sc); c.stroke();
+    c.strokeStyle = 'rgba(96,80,70,.5)'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(ex - 46 * sc, ey - 6); c.quadraticCurveTo(ex, ey - 50 * sc, ex + 48 * sc, ey - 10); c.stroke();
+    c.strokeStyle = 'rgba(110,90,80,.35)'; c.lineWidth = 1.6;
+    c.beginPath(); c.moveTo(ex - 34 * sc, ey + 27 * sc); c.quadraticCurveTo(ex, ey + 38 * sc, ex + 36 * sc, ey + 24 * sc); c.stroke();
     c.restore();
-    // sclera: flat, evenly lit, no shadow from the lid
-    eyeOpening(c, ex, ey, sc); c.fillStyle = '#b9b19e'; c.fill();
-    c.save(); eyeOpening(c, ex, ey, sc); c.clip();
-    for (const sd of [-1, 1]) { const sg = c.createRadialGradient(ex + sd * 44 * sc, ey, 2, ex + sd * 44 * sc, ey, 26 * sc); sg.addColorStop(0, 'rgba(90,70,60,.45)'); sg.addColorStop(1, 'rgba(90,70,60,0)'); c.fillStyle = sg; c.fillRect(ex - 50 * sc, ey - 30, 100 * sc, 60); }
-    for (let i = 0; i < 10; i++) {
-      const side = i % 2 ? 1 : -1; c.strokeStyle = `rgba(150,60,50,${0.15 + r() * 0.2})`; c.lineWidth = 0.7;
-      c.beginPath(); let x = ex + side * 40 * sc, y = ey + (r() - 0.5) * 8; c.moveTo(x, y);
-      for (let k = 0; k < 4; k++) { x -= side * (4 + r() * 5); y += (r() - 0.5) * 5; c.lineTo(x, y); } c.stroke();
-    }
-    // iris: real, detailed, and looking at nothing in particular. no catchlight.
-    const ir = 18.5 * sc;
-    const ig = c.createRadialGradient(ex, ey - 1, 2, ex, ey - 1, ir);
-    ig.addColorStop(0, '#3e3d31'); ig.addColorStop(0.35, '#6f6f5a'); ig.addColorStop(0.75, '#7b7d68'); ig.addColorStop(1, '#3a3d34');
-    c.fillStyle = ig; c.beginPath(); c.arc(ex, ey - 1, ir, 0, Math.PI * 2); c.fill();
-    for (let i = 0; i < 70; i++) {
-      const a = r() * Math.PI * 2, r0 = 4 + r() * 3, r1 = ir * (0.6 + r() * 0.38);
-      c.strokeStyle = r() < 0.5 ? `rgba(30,30,22,${0.3 + r() * 0.3})` : `rgba(170,168,140,${0.15 + r() * 0.2})`; c.lineWidth = 0.6;
-      c.beginPath(); c.moveTo(ex + Math.cos(a) * r0, ey - 1 + Math.sin(a) * r0); c.lineTo(ex + Math.cos(a) * r1, ey - 1 + Math.sin(a) * r1); c.stroke();
-    }
-    c.strokeStyle = '#1c1e19'; c.lineWidth = 2.2; c.beginPath(); c.arc(ex, ey - 1, ir - 0.8, 0, Math.PI * 2); c.stroke();
-    c.fillStyle = '#030303'; c.beginPath(); c.arc(ex, ey - 1, 4.2 * sc, 0, Math.PI * 2); c.fill();
-    c.restore();
-    // tear duct
-    const inner = ex < 256 ? 1 : -1;
-    blob(c, ex + inner * 37 * sc, ey + 1, 6, 4, 'rgba(150,84,78,A)', 0.8);
-    // lids: a dark upper line, a thin lower line
-    c.strokeStyle = 'rgba(35,27,22,.9)'; c.lineWidth = 2;
+    softDraw(c, 2, (t) => { eyeOpening(t, ex, ey + 1, sc * 1.08); t.strokeStyle = 'rgba(150,86,80,.7)'; t.lineWidth = 4; t.stroke(); });
+    c.strokeStyle = 'rgba(30,22,18,.95)'; c.lineWidth = 2.6;
     c.beginPath(); c.moveTo(ex - 40 * sc, ey + 1); c.bezierCurveTo(ex - 26 * sc, ey - 26 * sc, ex + 22 * sc, ey - 28 * sc, ex + 41 * sc, ey - 3); c.stroke();
-    c.lineWidth = 1.1; c.strokeStyle = 'rgba(60,44,36,.7)';
-    c.beginPath(); c.moveTo(ex + 41 * sc, ey - 3); c.bezierCurveTo(ex + 26 * sc, ey + 20 * sc, ex - 22 * sc, ey + 22 * sc, ex - 40 * sc, ey + 1); c.stroke();
-    // emissive mask: just the eyes, flat
-    if (e) {
-      // the whites: pale, flat and dead, faintly self-lit so they read in pitch dark
-      eyeOpening(e, ex, ey, sc); e.fillStyle = '#d6d2c2'; e.fill();
-      e.fillStyle = '#4a4a3e'; e.beginPath(); e.arc(ex, ey - 1, ir, 0, Math.PI * 2); e.fill();
-      e.fillStyle = '#000'; e.beginPath(); e.arc(ex, ey - 1, 4.2 * sc, 0, Math.PI * 2); e.fill();
-    }
+    const inner = ex < 256 ? 1 : -1;
+    blob(c, ex + inner * 36 * sc, ey + 1, 6, 4, 'rgba(160,86,80,A)', 0.85);
+    // the opening itself is cut out: the eyeball behind it shows through
+    c.save(); c.globalCompositeOperation = 'destination-out'; eyeOpening(c, ex, ey, sc * 0.9); c.fill(); c.restore();
   }
 }
 
@@ -192,7 +188,8 @@ export function paintFace(variant = 'grin', seed = 41) {
   // ---------- skin ----------
   c.save(); facePath(c); c.clip();
   const base = c.createRadialGradient(256, 330, 40, 256, 400, 380);
-  base.addColorStop(0, '#aaa392'); base.addColorStop(0.55, '#8f887a'); base.addColorStop(1, '#565146');
+  // pale: waxy, bloodless, a little grey-yellow, lighter than anything else in the building
+  base.addColorStop(0, '#ddd7ca'); base.addColorStop(0.55, '#c9c2b3'); base.addColorStop(1, '#a39b8c');
   c.fillStyle = base; c.fillRect(0, 0, FW, FH);
   for (let i = 0; i < 220; i++) {
     const col = ['rgba(110,104,88,A)', 'rgba(150,132,118,A)', 'rgba(116,132,120,A)', 'rgba(90,84,70,A)'][i % 4];
@@ -201,13 +198,13 @@ export function paintFace(variant = 'grin', seed = 41) {
   // baked form: forehead, sockets, temples, cheekbones, the hollows under them, nose, chin
   blob(c, 256, 150, 170, 90, 'rgba(215,208,190,A)', 0.28);
   for (const [ex, ey, k] of [[EYE_L[0], EYE_L[1], 1], [EYE_R[0], EYE_R[1], 1.03]]) {
-    c.save(); c.translate(ex, ey + 2); c.scale(84 * k, 60 * k);
+    c.save(); c.translate(ex, ey + 2); c.scale(62 * k, 44 * k);
     const sg = c.createRadialGradient(0, 0, 0, 0, 0, 1);
-    sg.addColorStop(0, 'rgba(20,14,11,.9)'); sg.addColorStop(0.55, 'rgba(20,14,11,.62)'); sg.addColorStop(1, 'rgba(20,14,11,0)');
+    sg.addColorStop(0, 'rgba(60,44,38,.55)'); sg.addColorStop(0.55, 'rgba(60,44,38,.3)'); sg.addColorStop(1, 'rgba(60,44,38,0)');
     c.fillStyle = sg; c.beginPath(); c.arc(0, 0, 1, 0, 7); c.fill(); c.restore();
   }
-  blob(c, EYE_L[0] + 4, EYE_L[1] - 34, 70, 18, 'rgba(22,16,12,A)', 0.5);
-  blob(c, EYE_R[0] - 4, EYE_R[1] - 34, 72, 18, 'rgba(22,16,12,A)', 0.5);
+  blob(c, EYE_L[0] + 4, EYE_L[1] - 34, 60, 14, 'rgba(60,46,40,A)', 0.3);
+  blob(c, EYE_R[0] - 4, EYE_R[1] - 34, 62, 14, 'rgba(60,46,40,A)', 0.3);
   blob(c, 80, 250, 46, 90, 'rgba(30,25,20,A)', 0.45); blob(c, 432, 246, 46, 90, 'rgba(30,25,20,A)', 0.45);
   blob(c, 118, 372, 62, 34, 'rgba(228,218,198,A)', 0.3, -0.3); blob(c, 394, 368, 62, 34, 'rgba(228,218,198,A)', 0.3, 0.3);
   blob(c, 102, 520, 60, 110, 'rgba(28,22,18,A)', 0.5, 0.25); blob(c, 410, 516, 60, 110, 'rgba(28,22,18,A)', 0.5, -0.25);
@@ -227,7 +224,7 @@ export function paintFace(variant = 'grin', seed = 41) {
   }
   // inner edge darkening so the face rounds off into the hair
   const edge = c.createRadialGradient(256, 380, 160, 256, 400, 360);
-  edge.addColorStop(0, 'rgba(20,16,12,0)'); edge.addColorStop(1, 'rgba(20,16,12,.7)');
+  edge.addColorStop(0, 'rgba(70,62,54,0)'); edge.addColorStop(1, 'rgba(70,62,54,.45)');
   c.fillStyle = edge; c.fillRect(0, 0, FW, FH);
   c.restore();
   // mottling through the whole skin
@@ -272,15 +269,19 @@ export function paintFace(variant = 'grin', seed = 41) {
     blob(h, 256, 516, 80, 10, 'rgba(0,0,0,A)', 0.5);
   } else {
     // skin pulled taut down both sides of the opening, hollows beyond, the chin dragged long
-    blob(c, 154, 596, 22, 118, 'rgba(222,212,194,A)', 0.2, 0.1);
-    blob(c, 358, 596, 22, 118, 'rgba(222,212,194,A)', 0.2, -0.1);
-    blob(c, 116, 590, 40, 140, 'rgba(22,16,12,A)', 0.4, 0.16);
-    blob(c, 396, 590, 40, 140, 'rgba(22,16,12,A)', 0.4, -0.16);
+    blob(c, 112, 580, 22, 128, 'rgba(236,228,212,A)', 0.25, 0.1);
+    blob(c, 400, 576, 22, 128, 'rgba(236,228,212,A)', 0.25, -0.1);
+    blob(c, 84, 560, 34, 140, 'rgba(70,58,50,A)', 0.35, 0.16);
+    blob(c, 428, 556, 34, 140, 'rgba(70,58,50,A)', 0.35, -0.16);
+    // the corners hauled up: the cheeks bunch under the eyes
+    blob(c, 150, 410, 44, 22, 'rgba(236,228,212,A)', 0.3, -0.4); blob(c, 362, 404, 44, 22, 'rgba(236,228,212,A)', 0.3, 0.4);
+    blob(c, 132, 430, 40, 10, 'rgba(80,64,56,A)', 0.35, -0.5); blob(c, 380, 424, 40, 10, 'rgba(80,64,56,A)', 0.35, 0.5);
     blob(c, 256, 728, 62, 16, 'rgba(214,204,186,A)', 0.22);
     blob(c, 256, 712, 70, 10, 'rgba(22,16,12,A)', 0.4);
-    blob(h, 154, 596, 26, 120, 'rgba(255,255,255,A)', 0.4, 0.1); blob(h, 358, 596, 26, 120, 'rgba(255,255,255,A)', 0.4, -0.1);
+    blob(h, 112, 580, 26, 128, 'rgba(255,255,255,A)', 0.4, 0.1); blob(h, 400, 576, 26, 128, 'rgba(255,255,255,A)', 0.4, -0.1);
+    blob(h, 150, 410, 44, 22, 'rgba(255,255,255,A)', 0.45, -0.4); blob(h, 362, 404, 44, 22, 'rgba(255,255,255,A)', 0.45, 0.4);
     // fine creases dragged down from the corners and along the stretched cheeks
-    for (const [cx, sx] of [[170, -1], [342, 1]]) {
+    for (const [cx, sx] of [[126, -1], [388, 1]]) {
       for (let k = 0; k < 7; k++) {
         const x0 = cx + sx * (2 + r() * 8), y0 = GAPE.corner + 4 + k * 14 + r() * 8;
         const len = 18 + r() * 30;
@@ -294,21 +295,18 @@ export function paintFace(variant = 'grin', seed = 41) {
     for (const [i, w] of [[1, 3.2], [2, 5], [3, 9], [4, 5]]) { gapeSeg(c, i); c.lineWidth = w; c.strokeStyle = 'rgba(96,80,74,.7)'; c.stroke(); }
     gapePath(c, 1.008, 1.008); c.lineWidth = 2; c.strokeStyle = 'rgba(30,18,16,.9)'; c.stroke();
     // the corners have split a little
-    for (const [x, y, sx] of [[170, 497, -1], [342, 489, 1]]) {
+    for (const [x, y, sx] of [[126, 452, -1], [388, 446, 1]]) {
       c.strokeStyle = 'rgba(26,14,12,.85)'; c.lineWidth = 1.6;
       c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + sx * 9, y + 4, x + sx * 15, y + 13); c.stroke();
       c.strokeStyle = 'rgba(150,118,108,.35)'; c.lineWidth = 1;
       c.beginPath(); c.moveTo(x + sx * 2, y + 3); c.quadraticCurveTo(x + sx * 10, y + 8, x + sx * 15, y + 16); c.stroke();
     }
-    // inside: wet dark flesh at the rim, then nothing at all
+    // inside: a thin band of wet dark gum at the rim (the teeth are set in it, body.js), then nothing at all
     c.save(); gapePath(c); c.clip();
-    const ig = c.createLinearGradient(0, 468, 0, 704);
-    ig.addColorStop(0, '#1f0b09'); ig.addColorStop(0.16, '#0f0504'); ig.addColorStop(1, '#070303');
-    c.fillStyle = ig; c.fillRect(120, 440, 272, 290);
-    c.strokeStyle = 'rgba(70,34,30,.45)'; c.lineWidth = 4;
-    c.beginPath(); c.moveTo(180, 500); c.bezierCurveTo(210, 482, 300, 476, 334, 495); c.stroke();
+    c.fillStyle = '#1a0807'; c.fillRect(90, 430, 336, 300);
+    gapePath(c, 0.985, 0.985); c.lineWidth = 9; c.strokeStyle = 'rgba(78,22,20,.95)'; c.stroke();
     c.restore();
-    softDraw(c, 12, (t) => { gapePath(t, 0.8, 0.84); t.fillStyle = '#000'; t.fill(); }, 'destination-out');
+    softDraw(c, 2, (t) => { gapePath(t, 0.955, 0.962); t.fillStyle = '#000'; t.fill(); }, 'destination-out');
     h.save(); gapePath(h); h.fillStyle = '#000'; h.fill(); h.restore();
   }
   // averaged: the features sit a few pixels apart from themselves
@@ -323,9 +321,8 @@ export function paintFace(variant = 'grin', seed = 41) {
     c.fillStyle = '#6d6d6d'; c.fillRect(92, 252, 330, 96);
     c.fillStyle = '#2a2a2a'; c.font = 'bold 15px Arial'; c.textAlign = 'center'; c.fillText('EYE REGION EXCLUDED', 256, 306);
   } else paintEyes(c, e, r);
-  hair(c, null, r, { over: variant !== 'ref' });
-  // the plate's own edges: hair thins out into loose ends, never a straight border
-  {
+  // (no hair: the head is bare, and the face's edge meets the head's own skin, painted to match)
+  if (false) {
     const img = c.getImageData(0, 0, FW, FH), d = img.data, rr = mulberry32(seed + 5);
     const fm = cnv(FW, FH), fc = fm.getContext('2d', { willReadFrequently: true });
     facePath(fc); fc.fillStyle = '#fff'; fc.fill();
