@@ -306,7 +306,7 @@ export const b2 = {
           G.audio.play('creak', { pos: { x: 46.5, y: -4, z: 15.5 }, f: 90, vol: 0.5, dur: 0.8 });
           G.setFlag('hatchOpen');
           const b1f = G.world.floors.get(-1);
-          if (b1f && b1f.hatchLid) tween(0.9, (k) => { b1f.hatchLid.rotation.z = 1.95 * (1 - Math.pow(1 - k, 3)); });
+          if (b1f && b1f.setHatch) tween(0.9, (k) => { b1f.setHatch(1 - Math.pow(1 - k, 3)); });
         }
         up();
       },

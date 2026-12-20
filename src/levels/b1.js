@@ -7,6 +7,7 @@ import { G } from '../game/state.js';
 import { note, sign, pipeLabel, tween, wait } from '../game/things.js';
 import { coreDressing, serviceRooms, emergency, powerTroffers, exitFixture, screen, climb, pipeRun } from './common.js';
 import { mulberry32 } from '../util.js';
+import { cnv, normalFromHeight } from '../render/textures.js';
 import { pushBox } from '../world/stair.js';
 
 defineMat('paint_stall', () => new THREE.MeshStandardMaterial({ color: 0x8f8c80, roughness: 0.8 }));
@@ -136,17 +137,58 @@ export const b1 = {
     g.rasterBox(43.2, 16.6, 43.6, 17.0, 1.1);
     note(floor, 'b1_fill', 40.52, 1.5, 16.75, { flat: false, ry: Math.PI / 2, kind: 'card' });
     P.bucket(B, g, 41.7, 13.5); B.box('cardboard', 42.4, 0, 13.3, 0.5, 0.4, 0.4, 0.3); P.footAny(g, 42.4, 13.3, 0.5, 0.4, 0.3, 0.4, { occ: false });
-    // hatch opening: liners, ladder top, lid hinged on the west edge
+    // ---- the floor hatch down to B2 ----
+    // A real floor access hatch: a steel diamond-plate lid sitting flush in a recessed angle frame, hinged on
+    // its east edge (against the wall, so it opens up to lean on it and leaves the way in clear), a flush lift
+    // ring in a pocket by the free edge; a yellow round-tube guardrail bolted to the floor round the opening
+    // on the two open sides, the west side left open where you step onto the ladder. (The old one had a rail
+    // frame made of flat sticks standing up through the closed lid.)
     for (const [x0, z0, x1, z1] of [[46, 15, 46.03, 16], [46.97, 15, 47, 16], [46, 15, 47, 15.03], [46, 15.97, 47, 16]]) B.box('steel_dark', (x0 + x1) / 2, -0.6, (z0 + z1) / 2, x1 - x0, 0.6, z1 - z0);
-    for (const z of [15.25, 15.75]) { B.box('yellow_metal', 46.85, -0.6, z, 0.05, 1.5, 0.05); B.box('yellow_metal', 47.2, 0.85, z, 0.7, 0.04, 0.04); }
-    B.pipe('yellow_metal', [46.85, 0.9, 15.25], [46.85, 0.9, 15.75], 0.025, 6);
-    for (const [x0, z0, x1, z1] of [[45.96, 14.96, 46.0, 16.04], [47.0, 14.96, 47.04, 16.04], [45.96, 14.96, 47.04, 15.0], [45.96, 16.0, 47.04, 16.04]]) B.box('steel', (x0 + x1) / 2, 0, (z0 + z1) / 2, x1 - x0, 0.006, z1 - z0);
-    const lid = new THREE.Group(); lid.position.set(46.0, 0.005, 15.5);
-    const lidM = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.03, 0.98), M('steel')); lidM.position.set(0.49, 0.015, 0); lidM.castShadow = true; lid.add(lidM);
-    const hand = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.04, 0.22), M('steel_dark')); hand.position.set(0.86, 0.05, 0); lid.add(hand);
+    // the ladder's rails stop just under the floor
+    for (const z of [15.25, 15.75]) B.box('yellow_metal', 46.85, -0.6, z, 0.05, 0.57, 0.05);
+    // the frame: a steel angle round the edge, its top flush with the floor, a ledge inside that the lid rests on
+    for (const [x0, z0, x1, z1] of [[45.94, 14.94, 46.0, 16.06], [47.0, 14.94, 47.0, 16.06], [45.94, 14.94, 47.0, 15.0], [45.94, 16.0, 47.0, 16.06]]) if (x1 > x0) B.box('steel', (x0 + x1) / 2, 0, (z0 + z1) / 2, x1 - x0, 0.006, z1 - z0);
+    for (const [x0, z0, x1, z1] of [[46.0, 15.0, 46.04, 16.0], [46.96, 15.0, 47.0, 16.0], [46.0, 15.0, 47.0, 15.04], [46.0, 15.96, 47.0, 16.0]]) B.box('steel_dark', (x0 + x1) / 2, -0.04, (z0 + z1) / 2, x1 - x0, 0.01, z1 - z0);
+    // the guardrail: posts on base plates bolted down, a top rail at 1.07 m and a mid rail, north and south
+    {
+      const R = 0.021;
+      for (const z of [14.9, 16.1]) {
+        for (const x of [45.96, 46.94]) {
+          B.cyl('yellow_metal', x, 0.535, z, R, R, 1.07, 12);
+          B.box('steel_dark', x, 0, z, 0.12, 0.01, 0.12);
+          for (const [dx, dz] of [[-0.04, -0.04], [0.04, -0.04], [-0.04, 0.04], [0.04, 0.04]]) B.cyl('steel', x + dx, 0.014, z + dz, 0.008, 0.008, 0.008, 6);
+        }
+        for (const y of [1.07, 0.53]) B.cyl('yellow_metal', 46.45, y, z, R, R, 0.98, 12, 0, 0, Math.PI / 2);
+        g.rasterBox(45.92, z - 0.04, 46.98, z + 0.04, 1.1, { occ: false });
+      }
+    }
+    // diamond plate: raised lozenges in alternating directions, from a height map
+    const plate = (() => {
+      const W = 128, h = new Float32Array(W * W), c = cnv(W, W), x = c.getContext('2d');
+      for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
+        const cx = (i % 32) - 16, cz = (j % 32) - 16, flip = ((Math.floor(i / 32) + Math.floor(j / 32)) % 2) ? 1 : -1;
+        const u = (cx + flip * cz) * 0.7071, v = (cx - flip * cz) * 0.7071;
+        const d = (u * u) / 100 + (v * v) / 6;
+        h[j * W + i] = d < 1 ? 1 - d * 0.6 : 0;
+      }
+      const img = x.createImageData(W, W);
+      for (let k = 0; k < W * W; k++) { const v = 110 + h[k] * 40 + (Math.random() - 0.5) * 18; img.data[k * 4] = v; img.data[k * 4 + 1] = v + 2; img.data[k * 4 + 2] = v + 6; img.data[k * 4 + 3] = 255; }
+      x.putImageData(img, 0, 0);
+      const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(3, 3);
+      const nrm = new THREE.CanvasTexture(normalFromHeight(h, W, W, 3)); nrm.wrapS = nrm.wrapT = THREE.RepeatWrapping; nrm.repeat.set(3, 3);
+      return new THREE.MeshStandardMaterial({ map, normalMap: nrm, roughness: 0.45, metalness: 0.6 });
+    })();
+    // the lid: its group sits on the hinge line along the east edge, the plate hangs off to the west
+    const lid = new THREE.Group(); lid.position.set(46.975, -0.004, 15.5);
+    const lidM = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.03, 0.95), plate); lidM.position.set(-0.48, -0.015, 0); lidM.castShadow = true; lid.add(lidM);
+    for (const z of [-0.3, 0.3]) { const hg = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.12, 10), M('steel_dark')); hg.rotation.x = Math.PI / 2; hg.position.set(0, -0.012, z); lid.add(hg); }
+    // the lift ring, lying flat in its pocket near the free edge
+    const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.004, 0.12), M('steel_dark')); pocket.position.set(-0.86, 0.0005, 0); lid.add(pocket);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.005, 6, 16), M('steel')); ring.rotation.x = Math.PI / 2; ring.position.set(-0.86, 0.004, 0); lid.add(ring);
     floor.group.add(lid);
     floor.hatchLid = lid;
-    const setLid = (k) => { lid.rotation.z = k * 1.95; };
+    // k: 0 shut, 1 open (up past upright, resting against the wall)
+    const setLid = floor.setHatch = (k) => { lid.rotation.z = -k * 1.585; };
     if (G.flag('hatchOpen')) setLid(1);
     // closed lid is walkable; open hole blocks the cell so you don't walk into it
     const hole = {
@@ -160,7 +202,7 @@ export const b1 = {
     g.dyn.push(hole);
     let creakT = 0;
     floor.interact({
-      pos: new THREE.Vector3(46.86, floor.y + 0.05, 15.5), radius: 0.3, reach: 2.0,
+      pos: new THREE.Vector3(46.12, floor.y + 0.03, 15.5), radius: 0.3, reach: 2.0,
       enabled: () => !G.flag('hatchOpen'),
       hold: 1.3,
       onHold(k, dt) { setLid(Math.sin(G.t * 30) * 0.004 + k * 0.05); creakT -= dt; if (creakT <= 0) { creakT = 0.5; G.audio.play('creak', { pos: { x: 46.6, y: floor.y, z: 15.5 }, f: 110, vol: 0.4 }); } },
