@@ -6,7 +6,7 @@ const FINAL_FS = `
 precision highp float;
 varying vec2 vUv;
 uniform sampler2D tScene; uniform sampler2D tBloom;
-uniform float time, exposure, grain, vignette, fade, flash, aberr, bloomAmt, gamma, desat, warp, redTint, frame;
+uniform float time, exposure, grain, vignette, fade, flash, aberr, bloomAmt, gamma, desat, warp, redTint, frame, winded;
 uniform vec2 res;
 // integer hash (PCG): no visible structure at any scale, and a fresh value every pixel every frame. The old
 // float hash showed faint lines and repeating patterns, worst after the browser scaled the canvas up
@@ -35,6 +35,9 @@ void main(){
   // vignette
   float v = smoothstep(0.85, 0.2, length(cc*vec2(1.0, 0.85)) * (1.0+vignette*0.4));
   col *= mix(1.0, v, vignette);
+  // winded: the edges darken and close in as stamina runs low (the centre, where you're looking, is left alone)
+  float wv = smoothstep(0.95 - winded * 0.4, 0.3 - winded * 0.1, length(cc*vec2(1.0, 0.85)));
+  col *= mix(1.0, wv, winded * 0.7);
   // film grain, stronger in darks: one fine, random speck per pixel per frame, the same in all three
   // channels (film grain has no colour), its size bell-shaped like real grain rather than flat
   vec3 r = rnd3();
@@ -84,7 +87,7 @@ export class Renderer {
     this.uniforms = {
       tScene: { value: this.rt.texture }, tBloom: { value: this.bA.texture }, time: { value: 0 }, exposure: { value: 1 },
       grain: { value: 0.06 }, vignette: { value: 0.75 }, fade: { value: 0 }, flash: { value: 0 }, aberr: { value: 0.012 },
-      bloomAmt: { value: 0.55 }, gamma: { value: 1 }, desat: { value: 0.12 }, warp: { value: 0.03 }, res: { value: new THREE.Vector2() }, redTint: { value: 0 }, frame: { value: 0 },
+      bloomAmt: { value: 0.55 }, gamma: { value: 1 }, desat: { value: 0.12 }, warp: { value: 0.03 }, res: { value: new THREE.Vector2() }, redTint: { value: 0 }, frame: { value: 0 }, winded: { value: 0 },
     };
     this.finalMat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FINAL_FS, uniforms: this.uniforms, depthTest: false, depthWrite: false });
     this.brightMat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: BRIGHT_FS, uniforms: { t: { value: this.rt.texture }, thr: { value: 0.9 } }, depthTest: false, depthWrite: false });

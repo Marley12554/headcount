@@ -73,18 +73,18 @@ export class Player {
     const baseEye = this.forced ?? lerp(1.62, 0.98, this.crouchT);
     this.eye = damp(this.eye, baseEye, 12, dt);
     this.updateCamera(dt);
-    // winded: a person catching their breath, in through the mouth and out with a "huh". It starts while
-    // you're still running (so it's plainly yours), quickens as you tire (about 20 breaths a minute when
-    // you're just puffed, near 55 at the worst) and eases back as you recover. Each breath varies a little.
-    // Your view rises a few millimetres as you breathe in and settles as you breathe out, with the sound.
+    // winded: shown, not heard (the user had the breathing sound taken out; every version of it is kept,
+    // unused, in breath*.js). The edges of the view darken and close in as stamina drops, and badly winded
+    // the view heaves with each (silent) breath and sways a little, slowly; all of it fades as you recover
+    const wantW = Math.min(1, Math.max(0, (0.75 - this.stamina) / 0.75));
+    this.windK = damp(this.windK || 0, wantW, wantW > (this.windK || 0) ? 2.5 : 1.2, dt);
+    if (G.renderer && G.renderer.uniforms.winded) G.renderer.uniforms.winded.value = this.windK;
     this.breathT -= dt;
-    if (this.stamina < 0.8 && this.breathT <= 0 && G.audio) {
+    if (this.stamina < 0.8 && this.breathT <= 0) {
       const v = Math.min(1, Math.max(0, (0.8 - this.stamina) / 0.8)) * (0.9 + Math.random() * 0.2);
       const j = () => 0.92 + Math.random() * 0.16;
       const inDur = (0.6 - v * 0.18) * j(), exDur = (0.74 - v * 0.2) * j(), gap = 0.03 + Math.random() * 0.05;
-      const vol = 0.25 + v * 0.75;
-      G.audio.play('breathIn', { vol: vol * (0.9 + Math.random() * 0.15), rev: 0, effort: v, dur: inDur });
-      G.audio.play('breathOut', { vol: vol * (0.95 + Math.random() * 0.15), rev: 0, effort: v, dur: exDur, delay: inDur + gap });
+      void gap;
       this.heaveIn = inDur; this.heaveOut = exDur; this.heaveT = 0; this.heaveA = 0.3 + v * 0.7;
       this.breathT = (3.0 - v * 1.85) * (0.88 + Math.random() * 0.24);
     }
@@ -136,10 +136,10 @@ export class Player {
     this.flinch = damp(this.flinch || 0, 0, 5, dt);
     const fl = this.flinch * this.flinch;
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
-    const hv = this.heave || 0;
+    const hv = this.heave || 0, sw = Math.max(0, ((this.windK || 0) - 0.35) / 0.65), tt = G.t || 0;
     cam.position.set(this.pos.x + bobX * cos, this.pos.y + this.eye + bobY + hv * 0.007, this.pos.z - bobX * sin);
     cam.rotation.order = 'YXZ';
-    cam.rotation.set(this.pitch + sy + Math.abs(Math.sin(this.phase)) * amp * 0.15 - kk * 0.006 + fl * 0.035 + hv * 0.004, this.yaw + sx - fl * 0.012, this.roll + fl * 0.01);
+    cam.rotation.set(this.pitch + sy + Math.abs(Math.sin(this.phase)) * amp * 0.15 - kk * 0.006 + fl * 0.035 + hv * 0.004 + Math.sin(tt * 1.3) * 0.0025 * sw, this.yaw + sx - fl * 0.012 + Math.sin(tt * 0.9 + 1.7) * 0.003 * sw, this.roll + fl * 0.01 + Math.sin(tt * 1.1) * 0.006 * sw);
     if (fl > 0.01) cam.position.addScaledVector(this.fwd, -fl * 0.05);
     cam.updateMatrixWorld();
     this.fwd.set(0, 0, -1).applyQuaternion(cam.quaternion);
