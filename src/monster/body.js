@@ -20,7 +20,8 @@ export const FACE_OFF = new THREE.Vector3(0, 0.165, 0.148);
 const UPV = new THREE.Vector3(0, 1, 0);
 // pale, not white: about a fifth of the light that hits it comes back, so under the flashlight it's the palest
 // thing in a dark room without blowing out to a white shape. The face and the head share it, so they match
-const SKIN_TINT = 0x8a857b;
+const SKIN_TINT = 0x7a766c;
+const JAW_REST = 0.45;
 
 function stainTexture(base, seed) {
   const c = cnv(128, 128), x = c.getContext('2d');
@@ -259,7 +260,7 @@ export class Body {
     const x = c.getContext('2d'), xe = e.getContext('2d');
     // sclera: off-white, a little yellow, veins creeping in from the back
     const sg = x.createRadialGradient(W * 0.25, H / 2, 10, W * 0.25, H / 2, W * 0.4);
-    sg.addColorStop(0, '#ebe5d8'); sg.addColorStop(0.6, '#ddd3c3'); sg.addColorStop(1, '#b99f94');
+    sg.addColorStop(0, '#a8a090'); sg.addColorStop(0.6, '#938a79'); sg.addColorStop(1, '#6e6457');
     x.fillStyle = sg; x.fillRect(0, 0, W, H);
     let sd = 17; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
     for (let k = 0; k < 26; k++) {
@@ -269,14 +270,14 @@ export class Body {
     }
     // iris: dark brown, fibrous, a dark ring at its edge; the pupil black. (an iris 11.5 mm across on a 25 mm eye:
     // 27 degrees of arc, so on this wrap it's 0.075 wide by 0.15 tall)
-    const ix = W * 0.25, iy = H / 2, irx = W * 0.075, iry = H * 0.15;
+    const ix = W * 0.25, iy = H / 2, irx = W * 0.064, iry = H * 0.128;
     x.save(); x.translate(ix, iy); x.scale(irx, iry);
     const ig = x.createRadialGradient(0, 0, 0.1, 0, 0, 1);
     ig.addColorStop(0, '#120a06'); ig.addColorStop(0.35, '#3a2416'); ig.addColorStop(0.8, '#2a190f'); ig.addColorStop(1, '#0c0705');
     x.fillStyle = ig; x.beginPath(); x.arc(0, 0, 1, 0, Math.PI * 2); x.fill();
     for (let k = 0; k < 90; k++) { const a = r() * Math.PI * 2; x.strokeStyle = r() < 0.5 ? 'rgba(10,6,4,.5)' : 'rgba(110,74,46,.35)'; x.lineWidth = 0.02; x.beginPath(); x.moveTo(Math.cos(a) * 0.32, Math.sin(a) * 0.32); x.lineTo(Math.cos(a) * (0.7 + r() * 0.28), Math.sin(a) * (0.7 + r() * 0.28)); x.stroke(); }
     x.strokeStyle = '#070403'; x.lineWidth = 0.1; x.beginPath(); x.arc(0, 0, 0.95, 0, Math.PI * 2); x.stroke();
-    x.fillStyle = '#000'; x.beginPath(); x.arc(0, 0, 0.3, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#050403'; x.beginPath(); x.arc(0, 0, 0.5, 0, Math.PI * 2); x.fill();
     x.restore();
     // the glow: the whites only, faint, so they read in pitch dark and nothing round them lights up
     xe.fillStyle = '#000'; xe.fillRect(0, 0, W, H);
@@ -287,8 +288,8 @@ export class Body {
     const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
     const emis = new THREE.CanvasTexture(e); emis.colorSpace = THREE.SRGBColorSpace;
     // wet: a clear coat over it catches the flashlight as a hard little highlight
-    const mat = this.eyeMat = new THREE.MeshPhysicalMaterial({ map, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.03, emissive: 0xffffff, emissiveMap: emis, emissiveIntensity: 0.55 });
-    const ER = 0.0135, geo = new THREE.SphereGeometry(ER, 28, 20);
+    const mat = this.eyeMat = new THREE.MeshStandardMaterial({ map, roughness: 0.72, emissive: 0xffffff, emissiveMap: emis, emissiveIntensity: 0.14 });
+    const ER = 0.0115, geo = new THREE.SphereGeometry(ER, 28, 20);
     this.eyes = [];
     for (const [ex, ey, sc] of EYES) {
       const lx = (ex / FW - 0.5) * FACE_W, ly = (0.5 - ey / FH) * FACE_H;
@@ -302,13 +303,14 @@ export class Body {
   // Rows of teeth set in the gums along both rims: small, crowded, uneven, the colour of old ivory. A front row
   // and a second row just behind it, offset. The lower ones go down with the jaw.
   buildTeeth(head) {
-    const { up, low } = mouthRims(19, 16);
+    const { up, low } = mouthRims(12, 8);
     const mk = (pts, row, seed) => {
       let sd = seed; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
       const geos = [];
       const n = pts.length;
       for (let i = 0; i < n; i++) {
-        if (row === 1 && i % 2) continue;
+        if (row === 1) continue; // one row: almost human
+        if (r() < 0.14) continue; // a few missing
         const k = row === 1 ? Math.min(n - 1, i + 0.5) : i;
         const a = pts[Math.floor(k)], b = pts[Math.min(n - 1, Math.ceil(k))];
         const px = (a[0] + b[0]) / 2, py = (a[1] + b[1]) / 2, ix = (a[2] + b[2]) / 2, iy = (a[3] + b[3]) / 2;
@@ -317,8 +319,8 @@ export class Body {
         const inset = 5 + row * 7;
         const cx = px + ix / il * inset, cy = py + iy / il * inset;
         const lx = (cx / FW - 0.5) * FACE_W, ly = (0.5 - cy / FH) * FACE_H;
-        const w = (0.0052 + r() * 0.0022) * (row ? 0.8 : 1), h = (0.0085 + r() * 0.0045) * (row ? 0.85 : 1);
-        const tg = new THREE.ConeGeometry(w / 2, h, 5, 1);
+        const w = 0.0058 + r() * 0.0028, h = 0.0068 + r() * 0.0042;
+        const tg = new THREE.CylinderGeometry(w * 0.42, w / 2, h, 6, 1);
         tg.scale(1, 1, 0.55);
         tg.translate(0, -h / 2, 0); // its root at the origin, its tip down -y
         const ang = Math.atan2(ix / il, iy / il) + (r() - 0.5) * 0.35;
@@ -330,10 +332,10 @@ export class Body {
       }
       return mergeGeometries(geos, false);
     };
-    const mat = this.toothMat = new THREE.MeshStandardMaterial({ color: 0xcdbf9c, roughness: 0.35, emissive: 0x2a261c, emissiveIntensity: 0.25 });
-    this.upperTeeth = new THREE.Mesh(mergeGeometries([mk(up, 0, 5), mk(up, 1, 7)], false), mat);
+    const mat = this.toothMat = new THREE.MeshStandardMaterial({ color: 0xa89c80, roughness: 0.5, emissive: 0x1e1b14, emissiveIntensity: 0.2 });
+    this.upperTeeth = new THREE.Mesh(mk(up, 0, 5), mat);
     this.lowerTeeth = new THREE.Group();
-    this.lowerTeeth.add(new THREE.Mesh(mergeGeometries([mk(low, 0, 11), mk(low, 1, 13)], false), mat));
+    this.lowerTeeth.add(new THREE.Mesh(mk(low, 0, 11), mat));
     head.add(this.upperTeeth); head.add(this.lowerTeeth);
   }
   // the eyes never blink and never stop looking at you
@@ -356,7 +358,8 @@ export class Body {
   }
   // stretch the lower face down (the jaw) and the opening wider
   setJaw(j) {
-    j = clamp(j, 0, 1.2);
+    // its resting state: the jaw already hangs further than a jaw can. Anything the encounters ask for comes on top
+    j = clamp(JAW_REST + j * (1 - JAW_REST * 0.5), 0, 1.2);
     if (Math.abs(j - this.jawShown) < 0.004) return;
     this.jawShown = j;
     const p = this.faceGeo.attributes.position, b = this.faceBase, uv = this.faceUV;

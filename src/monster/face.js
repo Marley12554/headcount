@@ -9,7 +9,7 @@ import { mulberry32, clamp } from '../util.js';
 export const FW = 512, FH = 768;           // canvas size (px)
 export const FACE_W = 0.26, FACE_H = 0.39; // mesh size (m)
 // the jaw: a long opening, far wider than a mouth should be, the corners hauled up. canvas px.
-export const GAPE = { cx: 256, top: 470, corner: 450, lx: 104, rx: 410, bottom: 720, cy: 592 };
+export const GAPE = { cx: 258, top: 478, corner: 494, lx: 164, rx: 352, bottom: 744, cy: 610 };
 // the eyes: small, set a little too close, one a touch higher. [x, y, size] (size 1 = 80 px across)
 export const EYES = [[186, 298, 0.74], [328, 292, 0.77]];
 const EYE_L = EYES[0], EYE_R = EYES[1];
@@ -18,7 +18,7 @@ export const PLATE_CX = 0.14, PLATE_CY = 0.55;
 export const plateZ = (x, y) => -x * x / (2 * PLATE_CX) - (y - 0.02) * (y - 0.02) / (2 * PLATE_CY);
 
 // slightly wrong on purpose: the left corner rides higher, the jaw has slid a little to the right
-const GP = [[126, 452], [190, 486, 322, 484, 388, 446], [418, 524, 388, 650, 304, 710], [284, 722, 232, 722, 210, 710], [124, 650, 98, 524, 126, 452]];
+const GP = [[170, 492], [206, 481, 302, 477, 344, 498], [354, 580, 342, 672, 306, 728], [288, 744, 232, 744, 212, 728], [176, 670, 160, 580, 170, 492]];
 // points along the mouth's rims (canvas px), for the teeth: the upper rim corner to corner, the lower rim round
 // the bottom. Each point carries the inward direction (toward the middle of the opening).
 export function mouthRims(nUp = 18, nLow = 15) {
@@ -29,9 +29,9 @@ export function mouthRims(nUp = 18, nLow = 15) {
   for (let k = 0; k < nUp; k++) { const t = 0.07 + 0.86 * k / (nUp - 1), [x, y] = segP(1, t); up.push([x, y, 0, 1]); }
   // the lower rim: the bottom of each side and the whole bottom curve
   const path = [];
-  for (let k = 0; k <= 40; k++) path.push(segP(2, 0.45 + 0.55 * k / 40));
+  for (let k = 0; k <= 40; k++) path.push(segP(2, 0.82 + 0.18 * k / 40));
   for (let k = 1; k <= 40; k++) path.push(segP(3, k / 40));
-  for (let k = 1; k <= 40; k++) path.push(segP(4, 0.55 * k / 40));
+  for (let k = 1; k <= 40; k++) path.push(segP(4, 0.18 * k / 40));
   const L = [0]; for (let i = 1; i < path.length; i++) L.push(L[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
   for (let k = 0; k < nLow; k++) {
     const want = L[L.length - 1] * (0.04 + 0.92 * k / (nLow - 1));
@@ -153,21 +153,25 @@ function hair(c, h, r, { over = true } = {}) {
 
 function paintEyes(c, e, r) {
   for (const [ex, ey, sc] of EYES) {
-    // the lids: a crease above, a little bag below, the lower rim wet and pink, a dark upper lash line.
-    // Wide open: no lid covers any of the eye, so the white shows all round
+    // nothing in these lids: no crease of a frown, no lift of surprise. Heavy, still, a little low.
     c.save();
-    c.strokeStyle = 'rgba(96,80,70,.5)'; c.lineWidth = 2;
-    c.beginPath(); c.moveTo(ex - 46 * sc, ey - 6); c.quadraticCurveTo(ex, ey - 50 * sc, ex + 48 * sc, ey - 10); c.stroke();
-    c.strokeStyle = 'rgba(110,90,80,.35)'; c.lineWidth = 1.6;
-    c.beginPath(); c.moveTo(ex - 34 * sc, ey + 27 * sc); c.quadraticCurveTo(ex, ey + 38 * sc, ex + 36 * sc, ey + 24 * sc); c.stroke();
+    c.strokeStyle = 'rgba(40,32,28,.5)'; c.lineWidth = 1.6;
+    c.beginPath(); c.moveTo(ex - 44 * sc, ey - 4); c.quadraticCurveTo(ex, ey - 36 * sc, ex + 46 * sc, ey - 8); c.stroke();
+    c.strokeStyle = 'rgba(40,32,28,.4)'; c.lineWidth = 1.4;
+    c.beginPath(); c.moveTo(ex - 32 * sc, ey + 25 * sc); c.quadraticCurveTo(ex, ey + 34 * sc, ex + 34 * sc, ey + 22 * sc); c.stroke();
     c.restore();
-    softDraw(c, 2, (t) => { eyeOpening(t, ex, ey + 1, sc * 1.08); t.strokeStyle = 'rgba(150,86,80,.7)'; t.lineWidth = 4; t.stroke(); });
-    c.strokeStyle = 'rgba(30,22,18,.95)'; c.lineWidth = 2.6;
-    c.beginPath(); c.moveTo(ex - 40 * sc, ey + 1); c.bezierCurveTo(ex - 26 * sc, ey - 26 * sc, ex + 22 * sc, ey - 28 * sc, ex + 41 * sc, ey - 3); c.stroke();
-    const inner = ex < 256 ? 1 : -1;
-    blob(c, ex + inner * 36 * sc, ey + 1, 6, 4, 'rgba(160,86,80,A)', 0.85);
-    // the opening itself is cut out: the eyeball behind it shows through
+    softDraw(c, 2, (t) => { eyeOpening(t, ex, ey + 1, sc * 1.05); t.strokeStyle = 'rgba(70,46,42,.6)'; t.lineWidth = 3; t.stroke(); });
+    // the opening is cut out: the eyeball behind it shows through
     c.save(); c.globalCompositeOperation = 'destination-out'; eyeOpening(c, ex, ey, sc * 0.9); c.fill(); c.restore();
+    // the upper lid comes down over the top third of it, flat and slack
+    c.save(); eyeOpening(c, ex, ey, sc * 0.92); c.clip();
+    const lg = c.createLinearGradient(0, ey - 26 * sc, 0, ey - 6 * sc);
+    lg.addColorStop(0, 'rgba(60,54,46,1)'); lg.addColorStop(0.85, 'rgba(48,42,36,1)'); lg.addColorStop(1, 'rgba(20,16,13,1)');
+    c.fillStyle = lg; c.beginPath(); c.moveTo(ex - 50 * sc, ey - 40 * sc); c.lineTo(ex + 50 * sc, ey - 40 * sc); c.lineTo(ex + 50 * sc, ey - 7 * sc);
+    c.quadraticCurveTo(ex, ey - 3 * sc, ex - 50 * sc, ey - 5 * sc); c.closePath(); c.fill();
+    c.restore();
+    c.strokeStyle = 'rgba(16,12,10,.9)'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(ex - 38 * sc, ey - 4 * sc); c.quadraticCurveTo(ex, ey - 2 * sc, ex + 38 * sc, ey - 6 * sc); c.stroke();
   }
 }
 
@@ -189,7 +193,7 @@ export function paintFace(variant = 'grin', seed = 41) {
   c.save(); facePath(c); c.clip();
   const base = c.createRadialGradient(256, 330, 40, 256, 400, 380);
   // pale: waxy, bloodless, a little grey-yellow, lighter than anything else in the building
-  base.addColorStop(0, '#ddd7ca'); base.addColorStop(0.55, '#c9c2b3'); base.addColorStop(1, '#a39b8c');
+  base.addColorStop(0, '#a29b8d'); base.addColorStop(0.55, '#8c8578'); base.addColorStop(1, '#5f594f');
   c.fillStyle = base; c.fillRect(0, 0, FW, FH);
   for (let i = 0; i < 220; i++) {
     const col = ['rgba(110,104,88,A)', 'rgba(150,132,118,A)', 'rgba(116,132,120,A)', 'rgba(90,84,70,A)'][i % 4];
@@ -198,13 +202,13 @@ export function paintFace(variant = 'grin', seed = 41) {
   // baked form: forehead, sockets, temples, cheekbones, the hollows under them, nose, chin
   blob(c, 256, 150, 170, 90, 'rgba(215,208,190,A)', 0.28);
   for (const [ex, ey, k] of [[EYE_L[0], EYE_L[1], 1], [EYE_R[0], EYE_R[1], 1.03]]) {
-    c.save(); c.translate(ex, ey + 2); c.scale(62 * k, 44 * k);
+    c.save(); c.translate(ex, ey + 4); c.scale(80 * k, 60 * k);
     const sg = c.createRadialGradient(0, 0, 0, 0, 0, 1);
-    sg.addColorStop(0, 'rgba(60,44,38,.55)'); sg.addColorStop(0.55, 'rgba(60,44,38,.3)'); sg.addColorStop(1, 'rgba(60,44,38,0)');
+    sg.addColorStop(0, 'rgba(14,10,8,.95)'); sg.addColorStop(0.5, 'rgba(18,13,10,.75)'); sg.addColorStop(1, 'rgba(24,18,14,0)');
     c.fillStyle = sg; c.beginPath(); c.arc(0, 0, 1, 0, 7); c.fill(); c.restore();
   }
-  blob(c, EYE_L[0] + 4, EYE_L[1] - 34, 60, 14, 'rgba(60,46,40,A)', 0.3);
-  blob(c, EYE_R[0] - 4, EYE_R[1] - 34, 62, 14, 'rgba(60,46,40,A)', 0.3);
+  blob(c, EYE_L[0] + 4, EYE_L[1] - 36, 74, 20, 'rgba(18,13,10,A)', 0.6);
+  blob(c, EYE_R[0] - 4, EYE_R[1] - 36, 76, 20, 'rgba(18,13,10,A)', 0.6);
   blob(c, 80, 250, 46, 90, 'rgba(30,25,20,A)', 0.45); blob(c, 432, 246, 46, 90, 'rgba(30,25,20,A)', 0.45);
   blob(c, 118, 372, 62, 34, 'rgba(228,218,198,A)', 0.3, -0.3); blob(c, 394, 368, 62, 34, 'rgba(228,218,198,A)', 0.3, 0.3);
   blob(c, 102, 520, 60, 110, 'rgba(28,22,18,A)', 0.5, 0.25); blob(c, 410, 516, 60, 110, 'rgba(28,22,18,A)', 0.5, -0.25);
@@ -224,7 +228,7 @@ export function paintFace(variant = 'grin', seed = 41) {
   }
   // inner edge darkening so the face rounds off into the hair
   const edge = c.createRadialGradient(256, 380, 160, 256, 400, 360);
-  edge.addColorStop(0, 'rgba(70,62,54,0)'); edge.addColorStop(1, 'rgba(70,62,54,.45)');
+  edge.addColorStop(0, 'rgba(40,36,30,0)'); edge.addColorStop(1, 'rgba(40,36,30,.6)');
   c.fillStyle = edge; c.fillRect(0, 0, FW, FH);
   c.restore();
   // mottling through the whole skin
@@ -247,7 +251,7 @@ export function paintFace(variant = 'grin', seed = 41) {
   h.fillStyle = '#7a7a7a'; h.fillRect(0, 0, FW, FH);
   blob(h, 256, 180, 190, 140, 'rgba(255,255,255,A)', 0.35);
   blob(h, 256, 258, 150, 22, 'rgba(255,255,255,A)', 0.3);
-  for (const [ex, ey] of [EYE_L, EYE_R]) { blob(h, ex, ey + 4, 66, 48, 'rgba(0,0,0,A)', 0.7); blob(h, ex, ey - 2, 36, 18, 'rgba(255,255,255,A)', 0.55); }
+  for (const [ex, ey] of [EYE_L, EYE_R]) { blob(h, ex, ey + 4, 80, 58, 'rgba(0,0,0,A)', 0.9); blob(h, ex, ey - 40, 80, 18, 'rgba(255,255,255,A)', 0.5); }
   blob(h, 256, 370, 18, 86, 'rgba(255,255,255,A)', 0.7);
   blob(h, 256, 432, 26, 18, 'rgba(255,255,255,A)', 0.7);
   for (const sx of [-1, 1]) { blob(h, 256 + sx * 17, 452, 7, 5, 'rgba(0,0,0,A)', 0.9); blob(h, 256 + sx * 136, 372, 60, 32, 'rgba(255,255,255,A)', 0.55, sx * 0.3); blob(h, 256 + sx * 150, 520, 56, 100, 'rgba(0,0,0,A)', 0.5, -sx * 0.25); blob(h, 256 + sx * 176, 250, 40, 80, 'rgba(0,0,0,A)', 0.4); }
@@ -269,19 +273,16 @@ export function paintFace(variant = 'grin', seed = 41) {
     blob(h, 256, 516, 80, 10, 'rgba(0,0,0,A)', 0.5);
   } else {
     // skin pulled taut down both sides of the opening, hollows beyond, the chin dragged long
-    blob(c, 112, 580, 22, 128, 'rgba(236,228,212,A)', 0.25, 0.1);
-    blob(c, 400, 576, 22, 128, 'rgba(236,228,212,A)', 0.25, -0.1);
-    blob(c, 84, 560, 34, 140, 'rgba(70,58,50,A)', 0.35, 0.16);
-    blob(c, 428, 556, 34, 140, 'rgba(70,58,50,A)', 0.35, -0.16);
-    // the corners hauled up: the cheeks bunch under the eyes
-    blob(c, 150, 410, 44, 22, 'rgba(236,228,212,A)', 0.3, -0.4); blob(c, 362, 404, 44, 22, 'rgba(236,228,212,A)', 0.3, 0.4);
-    blob(c, 132, 430, 40, 10, 'rgba(80,64,56,A)', 0.35, -0.5); blob(c, 380, 424, 40, 10, 'rgba(80,64,56,A)', 0.35, 0.5);
+    // the jaw just hangs: skin drawn thin down both sides of the opening, hollows beyond, nothing pulled up
+    blob(c, 140, 610, 18, 120, 'rgba(176,168,152,A)', 0.22, 0.06);
+    blob(c, 378, 610, 18, 120, 'rgba(176,168,152,A)', 0.22, -0.06);
+    blob(c, 108, 590, 34, 150, 'rgba(30,24,20,A)', 0.45, 0.1);
+    blob(c, 410, 590, 34, 150, 'rgba(30,24,20,A)', 0.45, -0.1);
     blob(c, 256, 728, 62, 16, 'rgba(214,204,186,A)', 0.22);
     blob(c, 256, 712, 70, 10, 'rgba(22,16,12,A)', 0.4);
-    blob(h, 112, 580, 26, 128, 'rgba(255,255,255,A)', 0.4, 0.1); blob(h, 400, 576, 26, 128, 'rgba(255,255,255,A)', 0.4, -0.1);
-    blob(h, 150, 410, 44, 22, 'rgba(255,255,255,A)', 0.45, -0.4); blob(h, 362, 404, 44, 22, 'rgba(255,255,255,A)', 0.45, 0.4);
+    blob(h, 140, 610, 22, 120, 'rgba(255,255,255,A)', 0.35, 0.06); blob(h, 378, 610, 22, 120, 'rgba(255,255,255,A)', 0.35, -0.06);
     // fine creases dragged down from the corners and along the stretched cheeks
-    for (const [cx, sx] of [[126, -1], [388, 1]]) {
+    for (const [cx, sx] of [[170, -1], [344, 1]]) {
       for (let k = 0; k < 7; k++) {
         const x0 = cx + sx * (2 + r() * 8), y0 = GAPE.corner + 4 + k * 14 + r() * 8;
         const len = 18 + r() * 30;
@@ -292,10 +293,10 @@ export function paintFace(variant = 'grin', seed = 41) {
     // lips: thin, pale, stretched to nothing at the corners
     c.lineJoin = 'round';
     c.lineCap = 'round';
-    for (const [i, w] of [[1, 3.2], [2, 5], [3, 9], [4, 5]]) { gapeSeg(c, i); c.lineWidth = w; c.strokeStyle = 'rgba(96,80,74,.7)'; c.stroke(); }
+    for (const [i, w] of [[1, 3], [2, 4], [3, 6], [4, 4]]) { gapeSeg(c, i); c.lineWidth = w; c.strokeStyle = 'rgba(78,64,58,.65)'; c.stroke(); }
     gapePath(c, 1.008, 1.008); c.lineWidth = 2; c.strokeStyle = 'rgba(30,18,16,.9)'; c.stroke();
     // the corners have split a little
-    for (const [x, y, sx] of [[126, 452, -1], [388, 446, 1]]) {
+    for (const [x, y, sx] of [[170, 492, -1], [344, 498, 1]]) {
       c.strokeStyle = 'rgba(26,14,12,.85)'; c.lineWidth = 1.6;
       c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + sx * 9, y + 4, x + sx * 15, y + 13); c.stroke();
       c.strokeStyle = 'rgba(150,118,108,.35)'; c.lineWidth = 1;
@@ -304,7 +305,7 @@ export function paintFace(variant = 'grin', seed = 41) {
     // inside: a thin band of wet dark gum at the rim (the teeth are set in it, body.js), then nothing at all
     c.save(); gapePath(c); c.clip();
     c.fillStyle = '#1a0807'; c.fillRect(90, 430, 336, 300);
-    gapePath(c, 0.985, 0.985); c.lineWidth = 9; c.strokeStyle = 'rgba(78,22,20,.95)'; c.stroke();
+    gapePath(c, 0.985, 0.985); c.lineWidth = 7; c.strokeStyle = 'rgba(52,22,20,.95)'; c.stroke();
     c.restore();
     softDraw(c, 2, (t) => { gapePath(t, 0.955, 0.962); t.fillStyle = '#000'; t.fill(); }, 'destination-out');
     h.save(); gapePath(h); h.fillStyle = '#000'; h.fill(); h.restore();
