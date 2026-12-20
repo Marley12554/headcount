@@ -167,8 +167,10 @@ export class Monster {
       const c = g.clear[i];
       if (c > 2.4 && c < 4.6) out.push([(sx + 0.5) * SS, (sz + 0.5) * SS]);
     }
+    // places to stand in the open: room for its shoulders and hanging arms (0.45 m clear all round), so never
+    // in a doorway or against a frame, where it stood half inside the wall
     const all = [];
-    for (let sz = 1; sz < g.SH - 1; sz += 3) for (let sx = 1; sx < g.SW - 1; sx += 3) if (g.walk[g.si(sx, sz)]) all.push([(sx + 0.5) * SS, (sz + 0.5) * SS]);
+    for (let sz = 1; sz < g.SH - 1; sz += 3) for (let sx = 1; sx < g.SW - 1; sx += 3) { const i = g.si(sx, sz); if (g.walk[i] && g.clear[i] >= 2.3) all.push([(sx + 0.5) * SS, (sz + 0.5) * SS]); }
     const r = { wall: out, all };
     this.cands.set(level, r);
     return r;
@@ -439,6 +441,8 @@ export class Monster {
   solid() {
     if (this.state === 'kill' || this.state === 'well' || this.level === null || this.playerLevel() !== this.level) return;
     const p = G.player.pos, dx = p.x - this.pos.x, dz = p.z - this.pos.z, d = Math.hypot(dx, dz), r = 0.52;
+    // touching it is never safe, whatever it was doing
+    if (d < r + 0.06 && Math.abs(p.y - this.pos.y) < 1.2 && G.state === 'play') { this.kill(); return; }
     if (d < r && d > 1e-4) {
       const z = G.player.zone, nx = this.pos.x + dx / d * r, nz = this.pos.z + dz / d * r;
       const c = z && z.collide ? z.collide(nx, nz, G.player.r, p.y) : [nx, nz];
@@ -555,7 +559,9 @@ export class Monster {
     const d = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
     if (e.reaction) return this.creepReaction(dt, s);
     if (s.noticed) { e.noticedT += dt; if (e.noticedT > 0.1) { e.reaction = this.chooseReaction(s); e.reaction.fromCreep = true; } b.speed = 0; return; }
-    if (s.glimpsed) { b.speed = 0; return; } // caught in the corner of an eye: freeze mid-step
+    // caught in the corner of an eye: freeze mid-step. Not in a doorway or against a frame, where it stood half
+    // in the wall: there it finishes the step into open floor first
+    if (s.glimpsed && !this.tight()) { b.speed = 0; return; }
     if (this.t > e.maxT) { this.goneWhenUnseen(); return; }
     if (d < 1.75 || e.closeT > 0) {
       // right behind them. wait. then come closer, and lean in over the shoulder into the edge of their view.
@@ -908,6 +914,12 @@ export class Monster {
       return d;
     }
     return null;
+  }
+  // too close to a wall or a frame to stand there without its shoulders in it
+  tight() {
+    const g = this.floor && this.floor.grid; if (!g) return false;
+    const i = g.si(Math.floor(this.pos.x / SS), Math.floor(this.pos.z / SS));
+    return g.clear[i] !== undefined && g.clear[i] < 2.0;
   }
   nearDoorway() {
     for (const d of this.doors()) if (Math.hypot(d.mid.x - this.pos.x, d.mid.z - this.pos.z) < 1.0) return true;
