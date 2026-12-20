@@ -384,21 +384,132 @@ export function rack(B, g, x, z, rot, { seed = 8, label = null } = {}) {
   foot(g, x, z, 0.6, 1.0, rot, 2.1);
 }
 
-export function car(B, g, x, z, rot, { paint = 'car_paint', seed = 9, coll = true } = {}) {
+// ---- cars: one shaped body per kind, built once and shared by every car of that kind ----
+// a side profile (length u along the car, front at +u, height v) is extruded across the width with
+// rounded edges: a lower body with the wheel arches cut out, and a narrower cabin on top. Front is local -z.
+const CAR_KINDS = {
+  sedan: {
+    L: 4.6, W: 1.8, wb: 1.36, wr: 0.32, arch: 0.4, rock: 0.22, belt: 0.95, roof: 1.42, cab: 1.5,
+    lower: [[-2.27, 0.3], [-2.08, 0.22], 'archR', 'archF', [2.08, 0.22], [2.3, 0.32], [2.33, 0.55], [2.2, 0.72], [1.95, 0.8], [0.85, 0.95], [-1.5, 0.95], [-2.12, 0.9], [-2.3, 0.76], [-2.33, 0.5]],
+    cabin: [[0.85, 0.9], [-0.05, 1.4], [-1.0, 1.42], [-1.55, 0.92], [-1.55, 0.9]],
+    wind: [[0.8, 0.96], [0.0, 1.37]], rear: [[-1.05, 1.39], [-1.5, 0.96]],
+    winF: [[0.66, 0.99], [-0.02, 1.335], [-0.31, 1.345], [-0.31, 0.99]],
+    winR: [[-0.39, 0.99], [-0.39, 1.35], [-0.99, 1.36], [-1.36, 0.99]],
+    seams: [0.86, -0.35, -0.95], handles: [0.3, -0.72], mirror: 0.68,
+  },
+  suv: {
+    L: 4.7, W: 1.86, wb: 1.42, wr: 0.36, arch: 0.45, rock: 0.3, belt: 1.08, roof: 1.74, cab: 1.56,
+    lower: [[-2.33, 0.36], [-2.12, 0.3], 'archR', 'archF', [2.12, 0.3], [2.33, 0.42], [2.37, 0.7], [2.25, 0.9], [1.95, 0.98], [1.15, 1.08], [-2.2, 1.08], [-2.35, 1.0], [-2.38, 0.6]],
+    cabin: [[1.15, 1.03], [0.4, 1.68], [-2.05, 1.74], [-2.28, 1.12], [-2.28, 1.03]],
+    wind: [[1.1, 1.1], [0.45, 1.64]], rear: [[-2.08, 1.69], [-2.25, 1.15]],
+    winF: [[0.95, 1.12], [0.42, 1.6], [0.0, 1.62], [0.0, 1.12]],
+    winR: [[-0.09, 1.12], [-0.09, 1.63], [-1.25, 1.65], [-1.25, 1.12]],
+    winQ: [[-1.34, 1.12], [-1.34, 1.65], [-1.98, 1.67], [-2.14, 1.12]],
+    seams: [1.16, -0.05, -1.29], handles: [0.55, -0.65], mirror: 0.98,
+  },
+};
+const _carGeo = {};
+function carGeo(kind) {
+  if (_carGeo[kind]) return _carGeo[kind];
+  const K = CAR_KINDS[kind];
+  const shape = (pts) => {
+    const s = new THREE.Shape();
+    let first = true;
+    for (const p of pts) {
+      if (p === 'archR' || p === 'archF') {
+        const cu = p === 'archR' ? -K.wb : K.wb, cv = K.wr, r = K.arch, a = Math.asin((cv - K.rock) / r);
+        const x0 = cu - Math.sqrt(r * r - (cv - K.rock) ** 2);
+        s.lineTo(x0, K.rock);
+        s.absarc(cu, cv, r, Math.PI + a, -a, true);
+        continue;
+      }
+      if (first) { s.moveTo(p[0], p[1]); first = false; } else s.lineTo(p[0], p[1]);
+    }
+    s.closePath();
+    return s;
+  };
+  // extrude the profile across the width, then turn it so length runs along z (front at -z)
+  const ext = (pts, width, bt, bs) => {
+    const g = new THREE.ExtrudeGeometry(shape(pts), { depth: width - 2 * bt, bevelEnabled: true, bevelThickness: bt, bevelSize: bs, bevelSegments: 3, curveSegments: 10 });
+    g.translate(0, 0, -(width - 2 * bt) / 2);
+    g.rotateY(Math.PI / 2);
+    return g;
+  };
+  const lower = ext(K.lower, K.W, 0.09, 0.03);
+  const cabin = ext(K.cabin, K.cab, 0.1, 0.035);
+  // glass: windscreen and rear screen as quads on the raked faces, side windows as flat panels on the cabin sides
+  const quad = ([a, b], w, out) => {
+    const du = b[0] - a[0], dv = b[1] - a[1], len = Math.hypot(du, dv);
+    const nu = dv / len * out, nv = -du / len * out; // outward normal in the profile
+    const m = new THREE.Matrix4();
+    const pa = new THREE.Vector3(0, a[1] + dv / 2 + nv * 0.042, -(a[0] + du / 2 + nu * 0.042));
+    // orient: plane's local y along the rake direction (u->-z, v->y), normal outward
+    const dir = new THREE.Vector3(0, dv, -du).normalize(), nrm = new THREE.Vector3(0, nv, -nu).normalize();
+    const xax = new THREE.Vector3().crossVectors(dir, nrm).normalize();
+    m.makeBasis(xax, dir, nrm); m.setPosition(pa);
+    const q = new THREE.PlaneGeometry(w, len); q.applyMatrix4(m);
+    return q;
+  };
+  const glass = [quad(K.wind, K.cab - 0.24, 1), quad(K.rear, K.cab - 0.3, 1)];
+  const sideX = K.cab / 2 + 0.004;
+  for (const w of [K.winF, K.winR, K.winQ]) {
+    if (!w) continue;
+    for (const s of [-1, 1]) {
+      const sh = new THREE.Shape(); w.forEach((p, k) => (k ? sh.lineTo(p[0], p[1]) : sh.moveTo(p[0], p[1])));
+      const g = new THREE.ShapeGeometry(sh);
+      g.rotateY(Math.PI / 2); // profile u -> -z, facing +x
+      if (s < 0) { g.scale(-1, 1, 1); const ix = g.index.array; for (let q = 0; q < ix.length; q += 3) { const tmp = ix[q + 1]; ix[q + 1] = ix[q + 2]; ix[q + 2] = tmp; } }
+      g.computeVertexNormals();
+      g.translate(s * sideX, 0, 0);
+      glass.push(g);
+    }
+  }
+  // where the nose and tail are at a given height (on the rounded surface), for the lights and grille
+  const edge = (v, front) => {
+    const pts = K.lower.filter((p) => typeof p !== 'string' && (front ? p[0] > 1.5 : p[0] < -1.5));
+    for (let k = 0; k < pts.length - 1; k++) {
+      const [a, b] = [pts[k], pts[k + 1]];
+      if ((a[1] - v) * (b[1] - v) <= 0 && a[1] !== b[1]) { const u = a[0] + (b[0] - a[0]) * (v - a[1]) / (b[1] - a[1]); return -(u + (front ? 0.03 : -0.03)); }
+    }
+    return front ? -K.L / 2 : K.L / 2;
+  };
+  return (_carGeo[kind] = { K, lower, cabin, glass, edge });
+}
+
+export function car(B, g, x, z, rot, { paint = 'car_paint', seed = 9, coll = true, kind = null, headMat = 'laminate' } = {}) {
+  const C = carGeo(kind || (seed % 3 === 1 ? 'suv' : 'sedan')), K = C.K;
   B.push(x, 0, z, rot);
-  B.box(paint, 0, 0.3, 0, 1.78, 0.52, 4.4);
-  B.box(paint, 0, 0.82, 0.15, 1.6, 0.04, 2.2);
-  B.box('car_glass', 0, 0.82, 0.2, 1.56, 0.5, 2.0);
-  B.box(paint, 0, 1.3, 0.25, 1.4, 0.06, 1.5);
-  B.box('car_glass', 0, 0.85, -0.95, 1.5, 0.42, 0.3, 0, 0.9);
-  B.box('car_glass', 0, 0.85, 1.38, 1.5, 0.4, 0.3, 0, -0.9);
-  for (const sx of [-0.8, 0.8]) for (const sz of [-1.35, 1.4]) B.cyl('rubber', sx, 0.32 * Math.cos(Math.PI / 14), sz, 0.32, 0.32, 0.22, 14, 0, 0, Math.PI / 2);
-  B.box('plastic_dark', 0, 0.25, -2.2, 1.7, 0.2, 0.06); B.box('plastic_dark', 0, 0.25, 2.2, 1.7, 0.2, 0.06);
-  B.box('em_red', -0.7, 0.62, 2.205, 0.25, 0.08, 0.01); B.box('em_red', 0.7, 0.62, 2.205, 0.25, 0.08, 0.01);
-  B.box('laminate', -0.65, 0.6, -2.205, 0.3, 0.1, 0.01); B.box('laminate', 0.65, 0.6, -2.205, 0.3, 0.1, 0.01);
+  B.geo(paint, C.lower); B.geo(paint, C.cabin);
+  for (const gl of C.glass) B.geo('car_glass', gl);
+  const hw = K.W / 2, f = -K.L / 2, r = K.L / 2; // front and rear faces in local z
+  // wheels: tyre, rim and hub, sitting in the arches
+  for (const sx of [-1, 1]) for (const sz of [-K.wb, K.wb]) {
+    const tx = sx * (hw - 0.13);
+    B.cyl('rubber', tx, K.wr, sz, K.wr, K.wr, 0.22, 16, 0, 0, Math.PI / 2);
+    B.cyl('steel', tx + sx * 0.112, K.wr, sz, K.wr * 0.62, K.wr * 0.62, 0.01, 16, 0, 0, Math.PI / 2);
+    B.cyl('steel_dark', tx + sx * 0.118, K.wr, sz, 0.05, 0.05, 0.012, 10, 0, 0, Math.PI / 2);
+  }
+  // door seams and handles on both sides, mirrors on the front doors
+  for (const sx of [-1, 1]) {
+    const px = sx * (hw + 0.001);
+    for (const u of K.seams) B.box('black', px, K.rock + 0.04, -u, 0.004, K.belt - K.rock - 0.06, 0.006);
+    for (const u of K.handles) { B.box('plastic_dark', px + sx * 0.008, K.belt - 0.14, -u, 0.018, 0.028, 0.13); }
+    B.box(paint, sx * (hw + 0.07), K.belt + 0.03, -K.mirror, 0.14, 0.11, 0.07);
+    B.box('plastic_dark', sx * (hw + 0.02), K.belt + 0.06, -K.mirror, 0.06, 0.03, 0.04);
+    B.box('car_glass', sx * (hw + 0.07), K.belt + 0.045, -K.mirror + 0.036, 0.11, 0.08, 0.003);
+  }
+  // bumpers, grille, plates, lights
+  const bh = K.rock + 0.1;
+  B.box('plastic_dark', 0, bh - 0.06, f - 0.02, K.W - 0.16, 0.2, 0.12);
+  B.box('plastic_dark', 0, bh - 0.06, r + 0.02, K.W - 0.16, 0.2, 0.12);
+  B.box('plastic_dark', 0, bh + 0.13, C.edge(bh + 0.2, true) + 0.012, 0.8, 0.14, 0.03); // grille
+  B.box('laminate', 0, bh - 0.02, f - 0.085, 0.5, 0.11, 0.01); B.box('laminate', 0, bh - 0.02, r + 0.085, 0.5, 0.11, 0.01); // plates
+  for (const sx of [-1, 1]) {
+    B.box(headMat, sx * 0.6, bh + 0.24, C.edge(bh + 0.29, true) + 0.01, 0.34, 0.1, 0.03);
+    B.box('em_red', sx * 0.64, bh + 0.33, C.edge(bh + 0.38, false) - 0.01, 0.3, 0.1, 0.03);
+  }
   B.pop();
-  // the bumpers and tyres stand a little proud of the body
-  if (coll) foot(g, x, z, 1.9, 4.6, rot, 1.4);
+  if (coll) foot(g, x, z, K.W + 0.1, K.L + 0.2, rot, K.roof);
 }
 
 export function pillar(B, g, x, z, { s = 0.6, h = 2.8, mat = 'wall_conc' } = {}) {

@@ -690,8 +690,7 @@ export class Exterior {
     // -------- the player's car, stopped inside the gate, headlights on --------
     const cx = 25.8, cz = -42.2;
     B.push(0, -0.15, 0);
-    P.car(B, null, cx, cz, Math.PI, { paint: 'car_paint2' });
-    B.box('em_head', cx - 0.65, 0.55, cz + 2.21, 0.3, 0.1, 0.01); B.box('em_head', cx + 0.65, 0.55, cz + 2.21, 0.3, 0.1, 0.01);
+    P.car(B, null, cx, cz, Math.PI, { paint: 'car_paint2', kind: 'sedan', headMat: 'em_head' });
     B.pop();
     this.box(cx - 0.9, cz - 2.2, cx + 0.9, cz + 2.2, 1.4);
     this.carPos = new THREE.Vector3(cx, 0.6, cz);
