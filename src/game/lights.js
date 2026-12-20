@@ -142,11 +142,23 @@ export class LightPool {
       if (fx.mat) fx.mat.emissiveIntensity = (fx.matInt ?? 1) * (fx.sharedMax ? Math.max(fx.mat.__max || 0, f) : f);
       if (!on || !visibleTest(fx)) continue;
       const d2 = viewPos.distanceToSquared(fx.pos);
-      if (d2 > (fx.dist * 2.2) ** 2) continue;
+      // past this a fixture gets no light of its own; its light fades out over the last stretch instead of
+      // being cut at a line (cut at a line, the space round a lamp lit up the moment you stepped inside it)
+      const far = fx.dist * 3.5;
+      if (d2 > far * far) { fx.dfade = 0; continue; }
+      const kd = Math.min(1, Math.max(0, (far - Math.sqrt(d2)) / (far * 0.5)));
+      fx.dfade = kd * kd * (3 - 2 * kd);
       scored.push([fx, fx.intensity / (d2 + 4)]);
     }
     scored.sort((a, b) => b[1] - a[1]);
     const want = scored.slice(0, this.lights.length).map((s) => s[0]);
+    // there are only a few real lights for all the fixtures, so each goes to whichever fixtures matter most
+    // where you stand. A fixture's light used to switch on (over half a second) the moment it made the cut,
+    // which looked like a motion sensor. Now its strength follows how far it is above the cut: one that has
+    // only just made it gives almost nothing, and it grows smoothly as you walk toward it, so the lighting
+    // changes with where you are, never in steps. The glowing fixture itself is lit at every distance.
+    const cut = scored.length > this.lights.length ? scored[this.lights.length][1] : 0;
+    for (const [fx, sc] of scored) { const k = cut > 0 ? Math.min(1, Math.max(0, sc / cut - 1)) : 1; fx.share = k * k * (3 - 2 * k); }
     // keep lights already assigned to wanted fixtures
     const free = [];
     for (const L of this.lights) {
@@ -161,7 +173,7 @@ export class LightPool {
         L.l.position.copy(fx.pos);
         L.l.color.setHex(fx.color);
         L.l.distance = fx.dist;
-        L.l.intensity = fx.intensity * fx.cur * L.w;
+        L.l.intensity = fx.intensity * fx.cur * L.w * (fx.share ?? 1) * (fx.dfade ?? 1);
       } else L.l.intensity = 0;
     }
   }

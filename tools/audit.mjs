@@ -351,7 +351,30 @@ if (run('float')) {
       let g = groups.get(k); if (!g) groups.set(k, g = { n: 0, at: [] }); g.n++; if (g.at.length < 3) g.at.push(`${((q.x0 + q.x1) / 2).toFixed(2)},${q.y0.toFixed(2)},${((q.z0 + q.z1) / 2).toFixed(2)}`);
     }
     for (const [k, g] of groups) fail.push(`${k}: ${g.n} floating, e.g. ${g.at.join(' / ')}`);
-    return { fail, summary: `${P.length} pieces, ${bad.length} not resting on anything` };
+    // doors and door-like slabs off the wall: a tall, broad, thin piece standing on a floor (a door, a frame,
+    // a roll-up door, a panel) has to have a wall right behind one of its faces (within 3 cm); standing on the
+    // floor alone, it used to pass as supported while hanging out in the room
+    let offwall = 0;
+    for (const q of P) {
+      if (q.zone === 'stair' || q.zone === 'ext' || q.moving || q.loose) continue;
+      const L = +q.zone.slice(1), f = W.floors.get(L); if (!f) continue;
+      const dx = q.x1 - q.x0, dz = q.z1 - q.z0, h = q.y1 - q.y0;
+      if (h < 1.8 || Math.min(dx, dz) > 0.35 || Math.max(dx, dz) < 0.7 || q.y0 > f.y + 0.05) continue;
+      if (!/door|painted_metal|frame/.test(q.mat)) continue;
+      // real doors (checked under 'doors': an open leaf stands out in the room by design) and free-standing
+      // shelving are not wall-mounted
+      if (/Door\.buildMesh|stackShelf|bookshelf|lockers/.test(q.src)) continue;
+      const g = 0.03, thinX = dx < dz;
+      const sides = thinX ? [{ ...q, x0: q.x0 - g, x1: q.x0 }, { ...q, x0: q.x1, x1: q.x1 + g }] : [{ ...q, z0: q.z0 - g, z1: q.z0 }, { ...q, z0: q.z1, z1: q.z1 + g }];
+      // inset along the broad axis and in height, so a frame or a floor beside it doesn't count as the wall
+      for (const sd of sides) { if (thinX) { sd.z0 += 0.15; sd.z1 -= 0.15; } else { sd.x0 += 0.15; sd.x1 -= 0.15; } sd.y0 += 0.3; sd.y1 -= 0.3; }
+      const backed = sides.some((sd) => gridTouch(f, sd) || P.some((r) => r !== q && r.zone === q.zone && !r.moving && touch(sd, r) && (r.y1 - r.y0) > 1.5 && Math.min(r.x1 - r.x0, r.z1 - r.z0) >= 0.1 && /wall|conc|block|brick|painted_metal|frame/.test(r.mat)));
+      // or it fills an opening: wall at both ends of it (a roll-up door in its opening)
+      const ends = thinX ? [{ ...q, z0: q.z0 - g, z1: q.z0 }, { ...q, z0: q.z1, z1: q.z1 + g }] : [{ ...q, x0: q.x0 - g, x1: q.x0 }, { ...q, x0: q.x1, x1: q.x1 + g }];
+      const inOpening = ends.every((sd) => gridTouch(f, sd));
+      if (!backed && !inOpening) { offwall++; fail.push(`${q.zone} | ${q.src} | ${q.mat}: stands off the wall at ${((q.x0 + q.x1) / 2).toFixed(2)},${q.y0.toFixed(2)},${((q.z0 + q.z1) / 2).toFixed(2)} (${dx.toFixed(2)} x ${h.toFixed(2)} x ${dz.toFixed(2)})`); }
+    }
+    return { fail, summary: `${P.length} pieces, ${bad.length} not resting on anything, ${offwall} door-like slabs standing off their wall` };
   });
   report('float', res);
 }

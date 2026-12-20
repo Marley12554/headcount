@@ -190,9 +190,10 @@ export const b1 = {
     for (let k = 0; k < 6; k++) B.box('door_fire', 44.6, 0.951, 29.3 + k * 0.8, 0.082, 0.082, 0.3);
     g.rasterBox(44.4, 28.4, 44.8, 33.4, 1.0, { occ: false });
     // roll-up door from the inside, with its control station
-    B.box('painted_metal', 47.3, 0, 31.5, 0.1, 2.9, 5.0);
-    for (let k = 0; k < 30; k++) B.box('steel_dark', 47.24, 0.05 + k * 0.095, 31.5, 0.02, 0.02, 4.9);
-    B.box('steel_dark', 47.0, 2.7, 31.5, 0.5, 0.3, 5.4);
+    // (the curtain sits against the wall, whose face is at x 47.4; it stood 5 cm out)
+    B.box('painted_metal', 47.35, 0, 31.5, 0.1, 2.9, 5.0);
+    for (let k = 0; k < 30; k++) B.box('steel_dark', 47.29, 0.05 + k * 0.095, 31.5, 0.02, 0.02, 4.9);
+    B.box('steel_dark', 47.15, 2.7, 31.5, 0.5, 0.3, 5.4);
     B.box('painted_metal', 47.34, 1.1, 34.4, 0.12, 0.35, 0.2);
     const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.02, 12), M('led_green').clone()); btn.rotation.z = Math.PI / 2; btn.position.set(47.27, 1.35, 34.4); floor.group.add(btn);
     floor.interact({
@@ -209,7 +210,8 @@ export const b1 = {
     for (const x of [46.0, 47.0]) B.cyl('steel_dark', x, (2.3 + H) / 2, 28.9, 0.008, 0.008, H - 2.3, 6);
     sign(B, 'GARAGE CLOSED AFTER 22:00', 46.5, 2.21, 28.912, 0, 1.2, 0.14, { bg: '#2a2c2e' });
     // ---------------- lights ----------------
-    for (const [x, z] of [[17.0, 20.5], [23.5, 9.1], [42.9, 15.5], [46.5, 28.8]]) exitFixture(floor, x, 2.2, z);
+    // (the stair door's exit sign and glow come from coreDressing; the lone green glows that stood here with
+    // no sign and no door are gone)
     powerTroffers(floor, B, [[9, 9], [21, 7.5], [33, 9], [9, 21], [9, 27], [21, 27], [33, 27, 'dying'], [39, 21], [24, 11.5], [44, 15.5]], { dist: 9, intensity: 1.3 });
     emergency(floor, B, 0.55, 2.4, 18, Math.PI / 2, { dist: 8, flicker: 'dying' });
     emergency(floor, B, 30.0, 2.4, 29.3, 0, { dist: 8 });

@@ -251,9 +251,11 @@ export const lobby = {
     sign(B, 'WELLNESS ROOM', 40.398, 1.6, 24.55, -Math.PI / 2, 0.4, 0.1, { bg: '#2c2a26' });
     P.plant(B, g, 46.3, 27.2, { seed: 13, dead: true });
     // ---------------- service hall ----------------
-    B.box('painted_metal', 2.6, 0, 34.7, 2.4, 2.4, 0.3);
-    B.box('door_steel', 2.6, 0, 34.5, 1.8, 2.2, 0.04); sign(B, 'FREIGHT', 2.6, 2.3, 34.47, Math.PI, 0.4, 0.1);
-    g.rasterBox(1.4, 34.4, 3.8, 35, 2.4);
+    // the freight elevator's frame and door, set into the north wall (its face is at z 35.4); they used to
+    // stand 0.55 m out from it
+    B.box('painted_metal', 2.6, 0, 35.25, 2.4, 2.4, 0.3);
+    B.box('door_steel', 2.6, 0, 35.08, 1.8, 2.2, 0.04); sign(B, 'FREIGHT', 2.6, 2.3, 35.05, Math.PI, 0.4, 0.1);
+    g.rasterBox(1.4, 34.95, 3.8, 35.4, 2.4);
     P.wallPanel(B, 12.5, 1.1, 28.62, 0, { w: 0.8, h: 1.0, mat: 'door_fire' });
     sign(B, 'FIRE ALARM CONTROL', 12.5, 2.25, 28.62, 0, 0.6, 0.1, { bg: '#5a1510', fg: '#eee' });
     for (let i = 0; i < 6; i++) B.box(i === 2 ? 'led_amber' : 'plastic_dark', 12.2 + i * 0.12, 1.7, 28.75, 0.04, 0.04, 0.01);
@@ -263,17 +265,24 @@ export const lobby = {
     P.lockers(B, g, 7.8, 29.35, R0, { n: 5 });
     P.bin(B, g, 13.5, 30.0);
     // ---------------- loading ----------------
+    // roll-up dock doors against the north wall (face at z 35.4), the coil box on top against it too; they
+    // used to hang 0.4 m out in the room
     for (const x of [34, 40]) {
-      B.box('painted_metal', x, 0, 34.95, 3.2, 3.2, 0.1);
-      const st = M('steel_dark'); B.box(st, x, 3.2, 34.85, 3.4, 0.3, 0.3);
-      sign(B, 'DOCK ' + (x === 34 ? 1 : 2), x, 3.0, 34.88, Math.PI, 0.5, 0.14, { bg: '#c9a227', fg: '#111' });
+      B.box('painted_metal', x, 0, 35.35, 3.2, 3.2, 0.1);
+      const st = M('steel_dark'); B.box(st, x, 3.2, 35.25, 3.4, 0.3, 0.3);
+      sign(B, 'DOCK ' + (x === 34 ? 1 : 2), x, 3.0, 35.28, Math.PI, 0.5, 0.14, { bg: '#c9a227', fg: '#111' });
     }
     P.pallet(B, g, 36.5, 31, 0.2); P.boxes(B, g, 36.5, 31, { n: 6, seed: 31, spread: 0.9, y: 0.13 });
     P.pallet(B, g, 43, 30, 1.2);
     B.box('yellow_metal', 42.5, 0, 33.2, 0.6, 0.15, 1.2); B.box('yellow_metal', 42.5, 0.15, 33.85, 0.5, 1.1, 0.1); g.rasterBox(42.1, 32.5, 42.9, 34, 1.2);
     // ---------------- lights ----------------
-    for (const [x, z] of [[47 - 0.5, 9.4], [0.5, 12.9], [10, 30], [29.6, 31.5], [40.5, 24.4]]) exitFixture(floor, x, 2.4, z);
+    // exit signs only over real ways out, each with its own green glow: the side door, the front doors (chained),
+    // and the freight door to the dock (the stair door has its own, from coreDressing). There used to be green
+    // glows on bare walls with no sign and no door
+    exitFixture(floor, 47 - 0.5, 2.4, 9.4);
     P.exitSign(B, 47.375, 2.5, 8.5, Math.PI / 2); // over the side door, above the shutter box
+    P.exitSign(B, 24.0, 2.55, 0.625, Math.PI); exitFixture(floor, 24.0, 2.45, 0.9); // over the front doors
+    P.exitSign(B, 2.6, 2.62, 35.375, 0); exitFixture(floor, 2.6, 2.5, 34.9); // over the freight door
     powerTroffers(floor, B, [[24, 10.5], [12, 6], [36, 6], [24, 2.4, 'dying'], [14, 25.5], [32, 25.5], [5, 16.5], [20, 31.5], [38, 31], [38, 17]], { dist: 8, intensity: 1.2 });
     floor.troffers(0, 0, 46, 34, { sx: 4, sz: 4, avoid: (x, z) => (x > 17 && x < 30 && z > 12 && z < 24) });
     // ---------------- shutters ----------------

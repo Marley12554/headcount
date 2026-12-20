@@ -29,7 +29,22 @@ defineMat('led_cam', () => new THREE.MeshBasicMaterial({ color: 0x3dff6a }));
 defineMat('led_amber', () => new THREE.MeshBasicMaterial({ color: 0xffa020 }));
 defineMat('led_red', () => new THREE.MeshBasicMaterial({ color: 0xff2a1a }));
 defineMat('led_blue', () => new THREE.MeshBasicMaterial({ color: 0x3a7dff }));
-defineMat('em_exit', () => new THREE.MeshStandardMaterial({ color: 0x0a2a0a, emissive: 0x30ff60, emissiveIntensity: 0, roughness: 0.4 }));
+// an illuminated EXIT sign face: green letters and a running figure through a white diffuser, the letters
+// lit from behind, the white only faintly (the way a real one reads in the dark: the green is what glows)
+const exitFace = (lit) => canvasTex(512, 200, (c, w, h) => {
+  c.fillStyle = lit ? '#0d1a10' : '#e8ece6'; c.fillRect(0, 0, w, h);
+  c.fillStyle = lit ? '#1a3a20' : '#d4d8d2'; c.fillRect(10, 10, w - 20, h - 20);
+  c.fillStyle = lit ? '#3dff6a' : '#127a32';
+  c.font = 'bold 118px Arial'; c.textBaseline = 'middle'; c.textAlign = 'left'; c.fillText('EXIT', 170, h / 2 + 6);
+  // running figure through a doorway
+  c.lineWidth = 9; c.lineCap = 'round'; c.strokeStyle = c.fillStyle;
+  c.strokeRect(34, 36, 84, 128);
+  c.beginPath(); c.arc(96, 62, 11, 0, Math.PI * 2); c.fill();
+  c.beginPath(); c.moveTo(90, 78); c.lineTo(76, 112); c.lineTo(94, 132); c.lineTo(88, 158);
+  c.moveTo(76, 112); c.lineTo(58, 136); c.lineTo(46, 136);
+  c.moveTo(86, 86); c.lineTo(108, 102); c.moveTo(86, 86); c.lineTo(66, 92); c.lineTo(58, 104); c.stroke();
+}, { wrap: false });
+defineMat('em_exit', () => new THREE.MeshStandardMaterial({ map: exitFace(false), color: 0xffffff, emissive: 0xffffff, emissiveMap: exitFace(true), emissiveIntensity: 0, roughness: 0.4 }));
 defineMat('em_troffer', () => new THREE.MeshStandardMaterial({ color: 0xc9c9c2, emissive: 0xf2f4ff, emissiveIntensity: 0, roughness: 0.5 }));
 defineMat('em_lamp', () => new THREE.MeshStandardMaterial({ color: 0xf5e6c0, emissive: 0xffc070, emissiveIntensity: 3, roughness: 0.6, side: THREE.DoubleSide }));
 defineMat('em_vend', () => new THREE.MeshStandardMaterial({ color: 0x222222, emissive: 0xd8e8ff, emissiveIntensity: 0, roughness: 0.3 }));
@@ -391,10 +406,11 @@ export function pillar(B, g, x, z, { s = 0.6, h = 2.8, mat = 'wall_conc' } = {})
   if (g) g.rasterBox(x - s / 2, z - s / 2, x + s / 2, z + s / 2, h);
 }
 
+// a wall-mounted illuminated EXIT sign: housing on the wall, the lit face toward local -z
 export function exitSign(B, x, y, z, ry) {
   B.push(x, y, z, ry);
   B.box('plastic_gray', 0, 0, 0, 0.36, 0.16, 0.05);
-  B.box('em_exit', 0, 0.02, -0.026, 0.3, 0.12, 0.003);
+  B.box('em_exit', 0, 0.02, -0.026, 0.33, 0.13, 0.003);
   B.pop();
 }
 // battery emergency light: a housing whose back sits 0.04 behind the mount point (on the wall), front

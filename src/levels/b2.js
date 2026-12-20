@@ -374,7 +374,7 @@ export const b2 = {
     B.box('cardboard', 40.5, 0, 33.0, 0.5, 0.03, 0.4, 0.8); // sodden box, flattened
 
     // ---------------- lights ----------------
-    for (const [x, z] of [[17.0, 20.5], [12.9, 10.5], [28.3, 10.5], [11.9, 18.5], [20.5, 28.1]]) exitFixture(floor, x, 2.3, z);
+    // (the stair door's exit sign and glow come from coreDressing; the lone green glows are gone)
     powerTroffers(floor, B, [[20, 10.5], [15, 15], [15, 25.5], [26, 25.5], [35, 25.5, 'dying'], [35, 16], [20, 4], [6, 6], [38, 8.5], [5, 20], [5, 30], [20, 30.5], [44, 15]], { dist: 7, intensity: 1.0 });
     emergency(floor, B, 30.2, 2.6, 10.8, -Math.PI / 2, { dist: 7 });
     emergency(floor, B, 19.0, 2.6, 24.5, Math.PI, { dist: 7, flicker: 'dying' });
