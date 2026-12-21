@@ -125,7 +125,7 @@ export const b2 = {
     sign(B, 'MAIN SWITCHGEAR · 480V', 5.4, 2.05, 1.752, 0, 1.2, 0.14, { bg: '#c9a227', fg: '#111' });
     for (const z of [4.5, 7.0]) { B.box('painted_metal', 0.9, 0.8, z, 0.6, 1.5, 1.6); g.rasterBox(0.6, z - 0.8, 1.2, z + 0.8, 2.3); }
     // someone was sleeping down here
-    B.box('couch', 8.2, 0, 8.4, 0.8, 0.08, 2.0, 0.15); P.footAny(g, 8.2, 8.4, 0.8, 2.0, 0.15, 0.13, { occ: false });
+    B.box('couch', 8.2, 0, 8.4, 0.8, 0.08, 2.0, 0.15); // (a mattress on the floor: you walk over it; it used to stop you dead, with a box wider than the mattress)
     B.box('fabric_blue', 8.15, 0.08, 8.6, 0.75, 0.05, 1.4, 0.15);
     B.box('plastic_beige', 7.2, 0, 10.6, 0.14, 0.1, 0.14);
     // empty cans: lying ones rest on their side, standing ones on their base

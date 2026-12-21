@@ -27,6 +27,8 @@ function brickTex() {
   }, { wrap: true });
   return t;
 }
+defineMat('hydrant_red', () => new THREE.MeshStandardMaterial({ color: 0x8e1810, roughness: 0.55, metalness: 0.15 }));
+defineMat('hydrant_cap', () => new THREE.MeshStandardMaterial({ color: 0x6e6a62, roughness: 0.5, metalness: 0.4 }));
 defineMat('hivis', () => new THREE.MeshStandardMaterial({ color: 0xb8c21c, roughness: 0.8 }));
 defineMat('brick', () => { const t = brickTex(); t.repeat.set(1, 1); return new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 }); });
 defineMat('granite', () => new THREE.MeshStandardMaterial({ color: 0x2c2b2a, roughness: 0.3, metalness: 0.1 }));
@@ -432,7 +434,26 @@ export class Exterior {
     lamp(-15, 12, 0, true, 'slowpulse'); lamp(-15, 32, 0, false); lamp(64.6, 10, -1, false); lamp(64.6, 34, -1, true, 'buzz');
     lamp(16.6, -38.5, 1, true, 'steady', 'x'); lamp(31.4, -33, -1, false, null, 'x');
     // a hydrant and a bin at the plaza's edge
-    B.box('door_fire', 39, 0, -16.2, 0.3, 0.7, 0.3); this.circles.push({ x: 39, z: -16.2, r: 0.2 });
+    // (the hydrant used to be a plain box in the fire door paint, which the flashlight washed out to pink)
+    {
+      const hx = 39, hz = -16.2, R = 'hydrant_red', S = 'hydrant_cap';
+      B.cyl(R, hx, 0.03, hz, 0.15, 0.15, 0.06, 16); // bolt flange on the slab
+      for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; B.cyl('steel_dark', hx + Math.cos(a) * 0.125, 0.07, hz + Math.sin(a) * 0.125, 0.012, 0.012, 0.025, 6); }
+      B.cyl(R, hx, 0.36, hz, 0.1, 0.11, 0.6, 16); // barrel
+      B.cyl(R, hx, 0.5, hz, 0.115, 0.115, 0.04, 16); // the break flange half way up
+      B.cyl(R, hx, 0.69, hz, 0.12, 0.12, 0.06, 16); // bonnet rim
+      B.cyl(R, hx, 0.76, hz, 0.03, 0.11, 0.08, 16); // dome
+      B.cyl('steel_dark', hx, 0.82, hz, 0.022, 0.022, 0.04, 5); // operating nut, five-sided
+      // two hose nozzles out the sides and the big pumper nozzle facing the road, each capped, each cap on a chain
+      for (const s of [-1, 1]) {
+        B.cyl(R, hx + s * 0.14, 0.52, hz, 0.038, 0.038, 0.1, 12, 0, 0, Math.PI / 2);
+        B.cyl(S, hx + s * 0.205, 0.52, hz, 0.044, 0.044, 0.035, 6, 0, 0, Math.PI / 2);
+        B.box('steel_dark', hx + s * 0.16, 0.44, hz + 0.05, 0.08, 0.006, 0.006, 0, 0, s * 0.8);
+      }
+      B.cyl(R, hx, 0.44, hz - 0.14, 0.055, 0.055, 0.09, 14, Math.PI / 2);
+      B.cyl(S, hx, 0.44, hz - 0.2, 0.062, 0.062, 0.035, 6, Math.PI / 2);
+      this.circles.push({ x: hx, z: hz, r: 0.2 });
+    }
     B.cyl('plastic_dark', 23, 0.45, -15.4, 0.3, 0.28, 0.9, 12); this.circles.push({ x: 23, z: -15.4, r: 0.32 });
     // -------- west: the tower's parking lot --------
     B.push(0, -0.15, 0);
