@@ -228,13 +228,20 @@ export const lobby = {
     const DZ = 13.9; // the desk's front face
     // wall to wall now: the counter runs from the west wall to a swing gate at the east wall, with a glass
     // screen on top and a slot to pass things through. Behind it is staff only
-    const RX0 = 29.98, RX1 = 45.8; // the counter's ends; the gate fills the rest to the east wall
+    // (the counter used to stop 0.38 m short of the core wall, and the gate 0.45 m short of the east wall: both
+    // gaps were blocked by collision you couldn't see, so they read as walkways. Now the counter starts at the
+    // core wall's face and a short fixed end piece runs from the gate to the east wall's face)
+    const RX0 = 29.6, RX1 = 45.8, GATE1 = 46.95, EWALL = 47.4; // the counter's ends; the gate, then the end piece, to the east wall
     const RM = (RX0 + RX1) / 2, RW = RX1 - RX0;
     B.box('wall_stone', RM, 0, DZ, RW, 1.08, 0.12);
     B.box('desk_dark', RM, 1.08, DZ - 0.05, RW + 0.04, 0.05, 0.42);
     B.box('desk_dark', 37.5, 0.72, DZ + 0.45, 7.16, 0.04, 0.8);
     for (const x of [33.74, 41.26]) B.box('wall_stone', x, 0, DZ + 0.6, 0.12, 0.72, 1.3);
     g.rasterBox(RX0, DZ - 0.15, RX1, DZ + 0.15, 1.1);
+    // the fixed end piece between the gate and the east wall, the same front and top as the counter
+    B.box('wall_stone', (GATE1 + EWALL) / 2, 0, DZ, EWALL - GATE1, 1.08, 0.12);
+    B.box('desk_dark', (GATE1 + EWALL) / 2, 1.08, DZ - 0.05, EWALL - GATE1, 0.05, 0.42);
+    g.rasterBox(GATE1, DZ - 0.15, EWALL, DZ + 0.15, 1.1);
     // the screen: glass in a thin steel frame from the counter top to just over head height, a gap at the
     // bottom in the middle for passing paper through
     const GZ = DZ + 0.12, GY0 = 1.13, GY1 = 2.05, SLOT0 = 37.3, SLOT1 = 37.7;
@@ -267,7 +274,7 @@ export const lobby = {
     P.plant(B, g, 30.7, 12.9, { seed: 23 });
     // the gate in the counter: waist high, hung off the counter's end, opens away from you like any door
     {
-      const d = new Door({ cx: 45, cz: DZ - 0.5, axis: 'x', a0: RX1, a1: 46.95, y: floor.y, level: floor.level, kind: 'gate', h: 1.08, hinge: 0, swingSide: 0, name: 'reception gate' });
+      const d = new Door({ cx: 45, cz: DZ - 0.5, axis: 'x', a0: RX1, a1: GATE1, y: floor.y, level: floor.level, kind: 'gate', h: 1.08, hinge: 0, swingSide: 0, name: 'reception gate' });
       d.limitSwing(g);
       floor.addDoor(d, {});
     }
