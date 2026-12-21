@@ -18,6 +18,11 @@ export class Flashlight {
     // light bouncing off the lit floor and walls fills a torch's shadow a little; it is never pure black
     s.shadow.intensity = 0.82;
     scene.add(s); scene.add(s.target);
+    // the spill round the beam: a real torch's light doesn't stop at the edge of its hot spot. A wide, weak
+    // cone with no shadow of its own, so what's to either side of where you point shows as dim shapes
+    const sp = this.spill = new THREE.SpotLight(0xffeedd, 0, 22, 1.25, 1, 1.5);
+    sp.castShadow = false;
+    scene.add(sp); scene.add(sp.target);
     this.bounce = new THREE.PointLight(0xffe8d0, 0, 7, 1.6);
     scene.add(this.bounce);
     this.on = false; this.level = 0; this.power = 1;
@@ -25,6 +30,7 @@ export class Flashlight {
     this.pos = new THREE.Vector3();
     this.dir = new THREE.Vector3(0, 0, -1);
     this.baseInt = 75;
+    this.spillK = 0;
     this.flick = 0;
     this.hitDist = 10;
   }
@@ -80,6 +86,10 @@ export class Flashlight {
     const adapt = 0.14 + 0.86 * Math.min(1, Math.max(0, (near - 0.3) / 2.7));
     this.adapt = this.adapt === undefined ? adapt : this.adapt + (adapt - this.adapt) * (1 - Math.exp(-6 * dt));
     this.spot.intensity = this.baseInt * lv * this.adapt;
+    this.spill.position.copy(this.pos);
+    this.spill.target.position.copy(this.spot.target.position);
+    this.spill.target.updateMatrixWorld();
+    this.spill.intensity = this.baseInt * this.spillK * lv * this.adapt;
     // bounce light: estimate hit point
     let hit = null;
     if (G.world && lv > 0.01) {

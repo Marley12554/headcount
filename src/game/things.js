@@ -5,6 +5,7 @@ import { label, canvasTex } from '../render/textures.js';
 import { defineMat, M } from '../render/materials.js';
 import { NOTES } from './notes.js';
 import { easeInOut, mulberry32 } from '../util.js';
+import { heldModel } from './viewmodel.js';
 
 // ---------- tweens ----------
 const tweens = [];
@@ -60,10 +61,20 @@ export function note(floor, id, x, y, z, { ry = 0, flat = true, kind, w = 0.21, 
   if (mesh && flat) B.plane(mat, x, y + 0.004, z, w, h, ry, -Math.PI / 2 + tilt);
   else if (mesh) B.plane(mat, x, y, z, w, h, ry);
   const wy = floor.y + y;
+  // the sheet's shape again, never drawn in the world: what gets the outline when you look at it
+  let proxy = null;
+  if (mesh) {
+    proxy = new THREE.Mesh(new THREE.PlaneGeometry(w, h), paperMat(k, id.length * 7 + id.charCodeAt(0)));
+    proxy.rotation.order = 'YXZ';
+    if (flat) { proxy.position.set(x, y + 0.004, z); proxy.rotation.set(-Math.PI / 2 + tilt, ry, 0); } else { proxy.position.set(x, y, z); proxy.rotation.set(0, ry, 0); }
+    proxy.visible = false; proxy.userData.hlProxy = true;
+    floor.group.add(proxy);
+  }
   const it = floor.interact({
     pos: new THREE.Vector3(x, wy, z), radius: radius ?? Math.max(0.14, Math.max(w, h) * 0.6), reach, throughGlass, noOcclusion,
     use() { readNote(id); if (onRead) onRead(); },
   });
+  it.isNote = true; if (proxy) it.hlObj = proxy;
   return it;
 }
 
@@ -75,13 +86,32 @@ export function readNote(id) {
 }
 export function paperMaterial(kind, id) { return paperMat(kind, id.length * 7 + id.charCodeAt(0)); }
 
-// An item that lifts toward you when taken. build(group) adds meshes at local origin.
+// Taking something: it goes straight into the bag as the thing in your hand (the hotbar's picked slot, and
+// shown in your right hand). The copy in the world comes off where it lay and goes to your hand in a blink.
+// obj is the thing in the world (removed from it); id, name, desc are its inventory entry.
+export function takeIntoHand(obj, { id, name, desc = '', sound = 'pickup', onTaken } = {}) {
+  if (sound && G.audio) G.audio.play(sound, { vol: 0.9, rev: 0.2 });
+  if (id) { G.give(id, name, desc); G.selectNext = id; G.justTook = id; }
+  const par = obj.parent;
+  if (!par) { if (onTaken) onTaken(); return; }
+  const start = obj.position.clone(), s0 = obj.scale.clone();
+  const hand = new THREE.Vector3(0.2, -0.2, -0.42), _v = new THREE.Vector3();
+  const at = () => par.worldToLocal(G.cam.position.clone().add(_v.copy(hand).applyQuaternion(G.cam.quaternion)));
+  tween(0.14, (k) => {
+    const e = k * k;
+    obj.position.lerpVectors(start, at(), e);
+    obj.scale.copy(s0).multiplyScalar(Math.max(0.001, 1 - e * 0.85));
+  }, () => { par.remove(obj); if (onTaken) onTaken(); });
+}
+
+// An item lying in the world that you can take. build(group) adds meshes at local origin.
 export function pickup(floor, { id, name, desc = '', x, y, z, build, radius = 0.16, reach = 1.9, onTake, enabled, holdSec = 0 }) {
   const grp = new THREE.Group();
   grp.position.set(x, y, z);
   build(grp);
   grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   floor.group.add(grp);
+  if (id) heldModel(id, grp);
   let taken = false;
   const it = floor.interact({
     pos: new THREE.Vector3(x, floor.y + y + 0.03, z), radius, reach,
@@ -89,38 +119,10 @@ export function pickup(floor, { id, name, desc = '', x, y, z, build, radius = 0.
     use() {
       if (taken) return;
       taken = true;
-      G.audio && G.audio.play('pickup', { vol: 0.9, rev: 0.2 });
-      // taking it: it lifts up off where it lay and comes to the hand, held a moment just below the middle
-      // of the view, then goes down and to the side into the bag. (It used to head for a point low in front
-      // of you while shrinking, which from a shelf or a cabinet looked like it fell.)
-      const start = grp.position.clone();
-      const hold = new THREE.Vector3(0.02, -0.1, -0.42), bag = new THREE.Vector3(0.2, -0.42, -0.3);
-      const _v = new THREE.Vector3(), _p = new THREE.Vector3();
-      // a big thing is held at a size that fits the hand's view
-      const sz = new THREE.Box3().setFromObject(grp).getSize(new THREE.Vector3()), hs = Math.min(1, 0.2 / Math.max(0.01, sz.x, sz.y, sz.z));
-      const at = (off) => floor.group.worldToLocal(G.cam.position.clone().add(_v.copy(off).applyQuaternion(G.cam.quaternion)));
-      tween(0.9, (k) => {
-        if (k < 0.5) {
-          // up and toward the hand: a small rise first, so it's clearly lifted, never dropped
-          const e = easeInOut(k / 0.5);
-          _p.lerpVectors(start, at(hold), e); _p.y += Math.sin(Math.PI * Math.min(1, e * 1.3)) * 0.08;
-          grp.position.copy(_p); grp.scale.setScalar(1 + (hs - 1) * e);
-          grp.rotation.y += 0.02;
-        } else if (k < 0.72) {
-          grp.position.copy(at(hold)); // held up, to see what it is
-        } else {
-          const e = easeInOut((k - 0.72) / 0.28);
-          grp.position.lerpVectors(at(hold), at(bag), e);
-          grp.scale.setScalar(Math.max(0.001, hs * (1 - e)));
-        }
-      }, () => {
-        floor.group.remove(grp);
-        if (id) G.give(id, name, desc);
-        if (onTake) onTake();
-      });
+      takeIntoHand(grp, { id, name, desc, onTaken: onTake });
     },
   });
-  it.group = grp; it.isPickup = true;
+  it.group = grp; it.isPickup = true; it.itemName = name;
   return it;
 }
 

@@ -1,0 +1,140 @@
+// What E works on, made plain: whatever the crosshair is on gets a bright line round its outline, and an E
+// key sits on that outline's edge with what pressing it does ("Take Generator room key", "Open"). Things
+// with no shape of their own to outline (a wall panel, a switch) get corner marks round them instead.
+// The outline is drawn by the renderer's last pass from a mask (renderer.maskPass): the thing alone,
+// white on black, edge-found in the shader.
+import * as THREE from 'three';
+import { G } from './state.js';
+import { input } from './input.js';
+import { damp } from '../util.js';
+
+const maskMat = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false, side: THREE.DoubleSide });
+const _b = new THREE.Box3(), _v = new THREE.Vector3(), _c = new THREE.Vector3();
+const $ = (id) => document.getElementById(id);
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// the thing to outline for an interactable, if it has one
+export function hlObject(it) {
+  if (!it) return null;
+  if (it.hlObj) return typeof it.hlObj === 'function' ? it.hlObj() : it.hlObj;
+  if (it.door && it.door.pivot) return it.door.pivot;
+  if (it.group && it.group.isObject3D) return it.group;
+  return null;
+}
+// what pressing E does, in a word or two
+export function hlVerb(it) {
+  if (it.verb) return typeof it.verb === 'function' ? it.verb() : it.verb;
+  if (it.isPickup || it.itemName) return 'Take ' + (it.itemName || it.name || '');
+  if (it.door) return it.door.isOpen ? 'Close' : 'Open';
+  if (it.isNote) return 'Read';
+  return 'Use';
+}
+
+export class Highlight {
+  constructor() {
+    this.k = 0; this.cur = null; this.obj = null; this.meshes = [];
+    this.el = $('usePrompt'); this.lbl = this.el && this.el.querySelector('.lbl'); this.key = this.el && this.el.querySelector('.key');
+    this.frame = $('useFrame');
+    G.renderer.maskPass = (r, rt) => this.drawMask(r, rt);
+  }
+  setTarget(it) {
+    if (it === this.cur) return;
+    this.cur = it;
+    this.obj = hlObject(it);
+    this.meshes = [];
+    if (this.obj) this.obj.traverse((o) => { if (o.isMesh) this.meshes.push(o); });
+    if (it && this.lbl) this.lblText = null;
+  }
+  update(dt) {
+    const it = G.interact ? G.interact.target : null;
+    const show = !!it && G.state === 'play' && !(G.ui && (G.ui.reading || G.ui.invOpen));
+    if (show) this.setTarget(it);
+    this.k = damp(this.k, show ? 1 : 0, show ? 18 : 14, dt);
+    if (!show && this.k < 0.02) this.setTarget(null);
+    const U = G.renderer.uniforms;
+    U.hlOn.value = this.obj && this.meshes.length ? this.k : 0;
+    U.hlPulse.value = 0.5 + 0.5 * Math.sin(G.t * 4.2);
+    const ui = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui')) || 1;
+    const th = 2.4 * ui;
+    U.hlPx.value.set(th / innerWidth, th / innerHeight);
+    this.place(show, ui);
+  }
+  // the screen rectangle the thing covers, in CSS pixels
+  rect() {
+    const cam = G.cam, W = innerWidth, H = innerHeight;
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, any = false;
+    const addPt = (v) => {
+      _c.copy(v).applyMatrix4(cam.matrixWorldInverse);
+      if (_c.z > -0.02) _c.z = -0.02; // behind the eye: treat as just in front
+      _c.applyMatrix4(cam.projectionMatrix);
+      const sx = (_c.x * 0.5 + 0.5) * W, sy = (-_c.y * 0.5 + 0.5) * H;
+      x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy); any = true;
+    };
+    if (this.obj && this.meshes.length) {
+      this.obj.updateWorldMatrix(true, true);
+      _b.makeEmpty();
+      for (const m of this.meshes) { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); _b.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld); for (let i = 0; i < 8; i++) addPt(_v.set(i & 1 ? _b.max.x : _b.min.x, i & 2 ? _b.max.y : _b.min.y, i & 4 ? _b.max.z : _b.min.z)); }
+    } else if (this.cur) {
+      const pos = typeof this.cur.pos === 'function' ? this.cur.pos() : this.cur.pos;
+      const r = Math.min(0.5, this.cur.radius || 0.2);
+      const right = _v.set(1, 0, 0).applyQuaternion(cam.quaternion).clone(), up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion);
+      for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) addPt(new THREE.Vector3().copy(pos).addScaledVector(right, a * r).addScaledVector(up, b * r));
+    }
+    if (!any) return null;
+    return { x0: Math.max(0, x0), y0: Math.max(0, y0), x1: Math.min(W, x1), y1: Math.min(H, y1) };
+  }
+  place(show, ui) {
+    const el = this.el; if (!el) return;
+    const on = this.k > 0.02 && this.cur;
+    el.style.opacity = on ? this.k.toFixed(3) : '0';
+    if (this.frame) this.frame.style.opacity = on && !(this.obj && this.meshes.length) ? (this.k * 0.9).toFixed(3) : '0';
+    if (!on) return;
+    const it = this.cur;
+    const text = (it.hold ? 'Hold · ' : '') + hlVerb(it);
+    if (text !== this.lblText) { this.lblText = text; this.lbl.innerHTML = esc(text.trim()); }
+    if (this.key) this.key.textContent = input.touchMode ? '' : 'E';
+    el.classList.toggle('touchy', !!input.touchMode);
+    const r = this.rect(); if (!r) return;
+    const W = innerWidth, H = innerHeight;
+    const midY = (r.y0 + r.y1) / 2;
+    // the E key sits on the outline's right edge, half over it; if that's off the screen, the left edge
+    const ew = el.offsetWidth || 120, eh = el.offsetHeight || 40;
+    const pad = 8 * ui;
+    let x = r.x1 - 14 * ui;
+    if (x + ew > W - pad) x = Math.max(pad, r.x0 - ew + 14 * ui);
+    // never over the crosshair itself
+    if (x < W / 2 + 26 * ui && x + ew > W / 2 - 26 * ui && Math.abs(midY - H / 2) < 30 * ui) x = W / 2 + 26 * ui;
+    const y = Math.min(H - eh - pad, Math.max(pad, midY - eh / 2));
+    el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+    if (this.frame && !(this.obj && this.meshes.length)) {
+      const g = 6 * ui;
+      this.frame.style.transform = `translate(${(r.x0 - g).toFixed(1)}px, ${(r.y0 - g).toFixed(1)}px)`;
+      this.frame.style.width = (r.x1 - r.x0 + 2 * g).toFixed(1) + 'px';
+      this.frame.style.height = (r.y1 - r.y0 + 2 * g).toFixed(1) + 'px';
+    }
+  }
+  drawMask(r, rt) {
+    if (!(this.k > 0.01 && this.obj && this.meshes.length)) return;
+    const undo = [];
+    for (const m of this.meshes) {
+      undo.push([m, m.material, m.visible]);
+      m.material = maskMat;
+      // a stand-in shape (a note's sheet) is kept invisible in the world and only drawn here
+      if (m.userData.hlProxy) m.visible = true;
+    }
+    const vis = this.obj.visible; this.obj.visible = true;
+    const keep = r.getClearColor(this._cc || (this._cc = new THREE.Color())).clone(), ca = r.getClearAlpha();
+    const shadowAuto = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false;
+    try {
+      r.setRenderTarget(rt);
+      r.setClearColor(0x000000, 1);
+      r.clear(true, true, false);
+      r.render(this.obj, G.cam);
+    } finally {
+      for (const [m, mat, v] of undo) { m.material = mat; m.visible = v; }
+      this.obj.visible = vis;
+      r.setClearColor(keep, ca);
+      r.shadowMap.autoUpdate = shadowAuto;
+    }
+  }
+}

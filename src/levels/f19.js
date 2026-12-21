@@ -5,7 +5,8 @@ import * as P from '../world/props.js';
 import { M, defineMat } from '../render/materials.js';
 import { canvasTex, label } from '../render/textures.js';
 import { G } from '../game/state.js';
-import { note, sign, tween, wait, readNote } from '../game/things.js';
+import { note, sign, tween, wait, readNote, takeIntoHand } from '../game/things.js';
+import { heldModel } from '../game/viewmodel.js';
 import { coreDressing, emergency, screen, camPath } from './common.js';
 import { mulberry32, clamp, easeInOut } from '../util.js';
 
@@ -493,6 +494,7 @@ function drawerSetup(floor, B, dx, dz) {
   const tag = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.002, 0.06), new THREE.MeshStandardMaterial({ map: label('BMU', { w: 64, h: 32, bg: '#8a1a10', fg: '#eee', font: 'bold 20px Arial', grime: 0.1 }), roughness: 0.7 }));
   tag.position.set(-0.02, 0, -0.03); tag.rotation.y = 0.4; key.add(tag);
   key.position.set(0.15, 0.096, 0.2); key.rotation.y = -0.5; grp.add(key);
+  heldModel('bmukey', key);
   for (let i = 0; i < 3; i++) { const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.14, 6), M(i ? 'plastic_dark' : 'brass')); pen.rotation.z = Math.PI / 2; pen.rotation.y = 0.1 * i; pen.position.set(-0.35 + i * 0.03, 0.098, 0.3 + i * 0.02); grp.add(pen); }
   const pad = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.01, 0.2), M('paper')); pad.position.set(-0.15, 0.098, 0.25); pad.rotation.y = 0.2; grp.add(pad);
   grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
@@ -515,19 +517,10 @@ function drawerSetup(floor, B, dx, dz) {
     enabled: () => ST.drawerOpen && !ST.keyTaken && !ST.busy,
     use() {
       ST.keyTaken = true;
-      G.audio.play('keys', { vol: 0.8, rev: 0.2 });
       floor.group.attach(key);
-      const start = key.position.clone();
-      tween(0.45, (k) => {
-        const cam = G.cam;
-        const tgt = floor.group.worldToLocal(cam.position.clone().add(new THREE.Vector3(0.02, -0.2, -0.34).applyQuaternion(cam.quaternion)));
-        key.position.lerpVectors(start, tgt, easeInOut(k));
-        key.rotation.y += 0.06; key.rotation.x = -k * 0.9;
-      }, () => {
-        floor.group.remove(key);
-        G.give('bmukey', 'BMU key', 'Red tag. "BMU".');
-      });
+      takeIntoHand(key, { id: 'bmukey', name: 'BMU key', desc: 'Red tag. "BMU".', sound: 'keys' });
     },
+    hlObj: key, itemName: 'BMU key',
   });
 }
 

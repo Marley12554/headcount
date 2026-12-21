@@ -455,6 +455,8 @@ export class Game {
     }
     world.updateVisibility();
     ui.update(dt);
+    if (G.viewmodel) G.viewmodel.update(frozen ? 0 : dt);
+    if (G.highlight) G.highlight.update(dt);
     if (input.touchMode) {
       const playing = running && G.state === 'play';
       if (playing !== this.touchShown) { this.touchShown = playing; document.body.classList.toggle('playing', playing); if (!playing && input.releaseTouches) input.releaseTouches(); }

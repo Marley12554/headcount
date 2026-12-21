@@ -21,6 +21,8 @@ import { Monster } from './monster/monster.js';
 import { planRoute } from './game/route.js';
 import { Director } from './monster/director.js';
 import { Partner } from './game/partner.js';
+import { Viewmodel } from './game/viewmodel.js';
+import { Highlight } from './game/highlight.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -96,6 +98,10 @@ async function boot() {
   new Director();
   G.partner = new Partner(scene);
   game.init();
+  // the hands and what's in them, and the outline and E on what you look at
+  G.viewmodel = new Viewmodel();
+  G.highlight = new Highlight();
+  G.viewmodel.warm();
   await step('', 1);
   // warm everything up front, so nothing hitches the first time it comes into view (that was the freeze
   // when a stair door opened onto a floor you hadn't seen yet): draw one frame with every floor, the

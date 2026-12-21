@@ -5,7 +5,8 @@ import * as P from '../world/props.js';
 import { M, defineMat } from '../render/materials.js';
 import { canvasTex, label } from '../render/textures.js';
 import { G } from '../game/state.js';
-import { note, sign, tween, wait } from '../game/things.js';
+import { note, sign, tween, wait, takeIntoHand } from '../game/things.js';
+import { heldModel } from '../game/viewmodel.js';
 import { Builder } from '../world/builder.js';
 import { coreDressing, emergency, tileHole, camPath } from './common.js';
 import { mulberry32, clamp, easeInOut } from '../util.js';
@@ -447,9 +448,10 @@ function buildCrowbar(floor) {
   // lying on the deck, hook end over the edge
   grp.position.set(14.92, 1.952, 21.72); grp.rotation.y = -0.62;
   floor.group.add(grp);
+  heldModel('crowbar', grp);
   let taken = false;
   floor.interact({
-    pos: new THREE.Vector3(14.64, y + 1.9, 21.5), radius: 0.24, reach: 1.9, looseAim: true,
+    pos: new THREE.Vector3(14.64, y + 1.9, 21.5), radius: 0.24, reach: 1.9, looseAim: true, hlObj: grp, itemName: 'Crowbar',
     enabled: () => !taken,
     use() {
       taken = true;
@@ -467,15 +469,7 @@ function buildCrowbar(floor) {
         ],
         events: [{ t: 0.4, fn: () => {
           G.audio.play('clack', { pos: { x: 14.8, y: y + 1.95, z: 21.6 }, vol: 0.5 });
-          G.audio.play('pickup', { vol: 0.9, rev: 0.2, delay: 0.25 });
-          const start = grp.position.clone(), q0 = grp.quaternion.clone();
-          tween(0.5, (k) => {
-            const tgt = floor.group.worldToLocal(cam.position.clone().add(new THREE.Vector3(0.12, -0.26, -0.42).applyQuaternion(cam.quaternion)));
-            const e = easeInOut(k);
-            grp.position.lerpVectors(start, tgt, e);
-            grp.rotation.z = -e * 1.1;
-            grp.scale.setScalar(1 - e * 0.45);
-          }, () => { floor.group.remove(grp); G.give('crowbar', 'Crowbar', 'Ray\'s.'); });
+          takeIntoHand(grp, { id: 'crowbar', name: 'Crowbar', desc: 'Ray\'s.' });
         } }],
         end: { x: pos.x, y: pos.y, z: pos.z, yaw: toward, pitch: Math.max(pitch, up - 0.5) },
       });

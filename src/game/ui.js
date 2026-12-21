@@ -51,6 +51,15 @@ export class UI {
     if (show !== this.stamShow) { this.stamShow = show; el.classList.toggle('show', show); }
     const tired = show && !!p.exhausted;
     if (tired !== this.stamTired) { this.stamTired = tired; el.classList.toggle('tired', tired); }
+    // the runner beside it, and the run button on a phone: amber running low, red while sprint is spent
+    const lvl = p.exhausted ? 'out' : s < 0.3 ? 'low' : '';
+    const ic = this.stamIcon || (this.stamIcon = $('stamIcon')), rb = this.runBtn || (this.runBtn = $('tbRun'));
+    if (show !== this.iconShow && ic) { this.iconShow = show; ic.classList.toggle('show', show); }
+    if (lvl !== this.stamLvl) {
+      this.stamLvl = lvl;
+      for (const e of [ic, rb]) if (e) { e.classList.toggle('low', lvl === 'low'); e.classList.toggle('out', lvl === 'out'); }
+      el.classList.toggle('low', lvl === 'low');
+    }
     const w = Math.round(s * 500) / 500;
     if (w !== this.stamW && this.stamFill) { this.stamW = w; this.stamFill.style.width = `calc((100% - 2px) * ${w})`; }
   }
@@ -74,12 +83,14 @@ export class UI {
     const items = this.invItems(), key = items.map((i) => i.id).join(',');
     if (key !== this.hotKey) {
       this.hotKey = key;
-      hb.innerHTML = items.map((it, i) => `<div class="hs" data-i="${i}">${itemIcon(it)}</div>`).join('');
+      hb.innerHTML = items.map((it, i) => `<div class="hs" data-i="${i}"><b>${i + 1}</b>${itemIcon(it)}</div>`).join('');
       if (!this.hotWired) { this.hotWired = true; hb.addEventListener('click', (e) => { const s = e.target.closest('.hs'); if (s) this.selectHot(+s.dataset.i); }); }
       this.hotSel = Math.min(this.hotSel ?? 0, items.length - 1);
       // what was in hand got used up: back to the flashlight
       if (G.held && !items.some((i) => i.id === G.held)) this.hotSel = 0;
       if (this.lastCount !== undefined && items.length > this.lastCount) this.hotSel = items.length - 1; // what you just took
+      // what you just took is in your hand, straight away
+      if (G.selectNext) { const j = items.findIndex((i) => i.id === G.selectNext); if (j >= 0) this.hotSel = j; G.selectNext = null; }
       this.lastCount = items.length;
       this.selectHot(this.hotSel);
     }
@@ -87,7 +98,7 @@ export class UI {
       for (let k = 1; k <= 9; k++) if (input.hit('Digit' + k) && k <= items.length) this.selectHot(k - 1);
       if (input.wheel) { this.wheelAcc = (this.wheelAcc || 0) + input.wheel; if (Math.abs(this.wheelAcc) >= 50) { this.selectHot((this.hotSel + Math.sign(this.wheelAcc) + items.length) % items.length); this.wheelAcc = 0; } }
     }
-    if (this.hotLively > 0) { this.hotLively -= dt; if (this.hotLively <= 0) hb.classList.remove('lively'); }
+    if (this.hotLively > 0) { this.hotLively -= dt; if (this.hotLively <= 0) { hb.classList.remove('lively'); const hn = $('hotName'); if (hn) hn.classList.remove('show'); } }
   }
   selectHot(i) {
     const hb = this.hotbar; if (!hb) return;
@@ -95,6 +106,9 @@ export class UI {
     [...hb.children].forEach((c, k) => c.classList.toggle('sel', k === i));
     hb.classList.add('lively'); this.hotLively = 1.6;
     const it = this.invItems()[i]; G.held = it ? it.id : null;
+    // its name, just over the bar, while the bar is lit
+    const hn = $('hotName');
+    if (hn && it) { hn.textContent = it.name; hn.classList.add('show'); }
   }
   update(dt) {
     this.updateStamina(dt);

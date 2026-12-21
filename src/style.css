@@ -11,20 +11,50 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; oversc
 #reticle.on .ring { stroke: rgba(235,228,212,.42); }
 #reticle.on .dot { fill: rgba(240,232,215,.75); }
 #reticle.hide { opacity: 0; }
-#stam { position: absolute; left: 50%; bottom: calc(calc(66px * var(--ui)) + env(safe-area-inset-bottom)); width: min(44vw, calc(580px * var(--ui))); height: calc(7px * var(--ui)); transform: translateX(-50%); box-sizing: border-box; border: calc(1px * var(--ui)) solid rgba(243,229,171,.45); border-radius: calc(4px * var(--ui)); opacity: 0; transition: opacity .6s; }
+#stam { position: absolute; left: 50%; bottom: calc(calc(108px * var(--ui)) + env(safe-area-inset-bottom)); width: min(44vw, calc(580px * var(--ui))); height: calc(7px * var(--ui)); transform: translateX(-50%); box-sizing: border-box; border: calc(1px * var(--ui)) solid rgba(243,229,171,.45); border-radius: calc(4px * var(--ui)); opacity: 0; transition: opacity .6s; }
 #stam i { position: absolute; top: calc(1px * var(--ui)); bottom: calc(1px * var(--ui)); left: 50%; min-width: calc(3px * var(--ui)); transform: translateX(-50%); border-radius: calc(2px * var(--ui)); background: #f3e5ab; }
 #stam.show { opacity: .85; transition: opacity .25s; }
-/* the hotbar: what you're carrying, one small slot each, the one in hand lit */
-#hotbar { position: absolute; left: 50%; bottom: calc(calc(10px * var(--ui)) + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: calc(6px * var(--ui)); opacity: .55; transition: opacity .4s; }
-#hotbar.lively { opacity: .9; transition: opacity .1s; }
-#hotbar .hs { width: calc(40px * var(--ui)); height: calc(40px * var(--ui)); border: calc(1px * var(--ui)) solid rgba(243,229,171,.28); border-radius: calc(4px * var(--ui)); display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.25); }
-#hotbar .hs svg { width: calc(29px * var(--ui)); height: calc(29px * var(--ui)); fill: none; stroke: rgba(243,229,171,.65); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-#hotbar .hs.sel { border-color: rgba(243,229,171,.9); background: rgba(243,229,171,.12); }
-#hotbar .hs.sel svg { stroke: #f3e5ab; }
-body.invOpen #hotbar { opacity: 0; }
+/* the hotbar: what you're carrying, one slot each, numbered, the one in hand lit and its name over the bar */
+#hotbar { position: absolute; left: 50%; bottom: calc(calc(14px * var(--ui)) + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: calc(8px * var(--ui)); opacity: .82; transition: opacity .4s; }
+#hotbar.lively { opacity: 1; transition: opacity .1s; }
+#hotbar .hs { position: relative; width: calc(58px * var(--ui)); height: calc(58px * var(--ui)); box-sizing: border-box; border: calc(1.5px * var(--ui)) solid rgba(243,229,171,.38); border-radius: calc(7px * var(--ui)); display: flex; align-items: center; justify-content: center; background: rgba(10,9,8,.72); transition: transform .12s, border-color .12s, background .12s; }
+#hotbar .hs b { position: absolute; left: calc(5px * var(--ui)); top: calc(3px * var(--ui)); font: 600 calc(12px * var(--ui))/1 'Helvetica Neue', Arial, sans-serif; color: rgba(243,229,171,.6); }
+#hotbar .hs svg { width: calc(40px * var(--ui)); height: calc(40px * var(--ui)); fill: none; stroke: rgba(243,229,171,.72); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#hotbar .hs.sel { border: calc(2.5px * var(--ui)) solid #f3e5ab; background: rgba(46,40,30,.82); transform: translateY(calc(-4px * var(--ui))); box-shadow: 0 0 calc(10px * var(--ui)) rgba(243,229,171,.35); }
+#hotbar .hs.sel svg { stroke: #fbf1c8; }
+#hotbar .hs.sel b { color: #fbf1c8; }
+#hotName { position: absolute; left: 50%; bottom: calc(calc(82px * var(--ui)) + env(safe-area-inset-bottom)); transform: translateX(-50%); font-size: calc(15px * var(--ui)); letter-spacing: .04em; color: #efe6cc; text-shadow: 0 0 calc(4px * var(--ui)) #000, 0 0 calc(2px * var(--ui)) #000; white-space: nowrap; opacity: 0; transition: opacity .5s; }
+#hotName.show { opacity: .95; transition: opacity .1s; }
+body.invOpen #hotbar, body.invOpen #hotName { opacity: 0; }
 /* on a phone the bottom edge belongs to the thumbs: the hotbar sits at the top, and takes taps */
 body.touch #hotbar { bottom: auto; top: calc(calc(10px * var(--ui)) + env(safe-area-inset-top)); pointer-events: auto; }
-body.touch #hotbar .hs { width: calc(42px * var(--ui)); height: calc(42px * var(--ui)); }
+body.touch #hotbar .hs { width: calc(50px * var(--ui)); height: calc(50px * var(--ui)); }
+body.touch #hotbar .hs svg { width: calc(34px * var(--ui)); height: calc(34px * var(--ui)); }
+body.touch #hotName { bottom: auto; top: calc(calc(70px * var(--ui)) + env(safe-area-inset-top)); }
+/* what E does on the thing you're looking at: the key on the edge of its outline, and the words */
+#usePrompt { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: calc(8px * var(--ui)); opacity: 0; will-change: transform, opacity; }
+#usePrompt .key { min-width: calc(30px * var(--ui)); height: calc(30px * var(--ui)); box-sizing: border-box; padding: 0 calc(6px * var(--ui)); border: calc(2px * var(--ui)) solid #f3e5ab; border-radius: calc(6px * var(--ui)); background: rgba(12,10,8,.8); color: #fbf1c8; font: 700 calc(17px * var(--ui))/1 'Helvetica Neue', Arial, sans-serif; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 calc(9px * var(--ui)) rgba(243,229,171,.45), inset 0 calc(-2px * var(--ui)) 0 rgba(243,229,171,.25); }
+#usePrompt .lbl { font-size: calc(16px * var(--ui)); color: #efe6cc; background: rgba(8,7,6,.55); padding: calc(4px * var(--ui)) calc(9px * var(--ui)); border-radius: calc(5px * var(--ui)); white-space: nowrap; text-shadow: 0 0 calc(3px * var(--ui)) #000; }
+#usePrompt.touchy .key { display: none; }
+/* things with no shape to outline get its corners marked instead */
+#useFrame { position: absolute; left: 0; top: 0; opacity: 0; will-change: transform, opacity; }
+#useFrame i { position: absolute; width: calc(12px * var(--ui)); height: calc(12px * var(--ui)); border: 0 solid #f3e5ab; filter: drop-shadow(0 0 calc(3px * var(--ui)) rgba(0,0,0,.9)); }
+#useFrame i:nth-child(1) { left: 0; top: 0; border-left-width: calc(2.5px * var(--ui)); border-top-width: calc(2.5px * var(--ui)); }
+#useFrame i:nth-child(2) { right: 0; top: 0; border-right-width: calc(2.5px * var(--ui)); border-top-width: calc(2.5px * var(--ui)); }
+#useFrame i:nth-child(3) { left: 0; bottom: 0; border-left-width: calc(2.5px * var(--ui)); border-bottom-width: calc(2.5px * var(--ui)); }
+#useFrame i:nth-child(4) { right: 0; bottom: 0; border-right-width: calc(2.5px * var(--ui)); border-bottom-width: calc(2.5px * var(--ui)); }
+/* the runner by the stamina bar: amber when sprint is running low, red and pulsing while it's spent */
+#stamIcon { position: absolute; left: calc(50% - min(22vw, calc(290px * var(--ui))) - calc(34px * var(--ui))); bottom: calc(calc(98px * var(--ui)) + env(safe-area-inset-bottom)); width: calc(26px * var(--ui)); height: calc(26px * var(--ui)); opacity: 0; transition: opacity .6s; }
+#stamIcon svg { width: 100%; height: 100%; fill: none; stroke: #f3e5ab; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; transition: stroke .3s; }
+#stamIcon circle { fill: #f3e5ab; stroke: none; transition: fill .3s; }
+#stamIcon.show { opacity: .9; transition: opacity .25s; }
+#stamIcon.low svg { stroke: #e9a640; } #stamIcon.low circle { fill: #e9a640; }
+#stamIcon.out svg { stroke: #e0533c; } #stamIcon.out circle { fill: #e0533c; }
+#stamIcon.out { animation: stamPulse .85s ease-in-out infinite; }
+#stam.low { border-color: rgba(233,166,64,.6); } #stam.low i { background: #e9a640; }
+#stam.tired { border-color: rgba(224,83,60,.7); } #stam.tired i { background: #e0533c; }
+body.touch #stamIcon { display: none; }
+body.touch .tb#tbRun.low svg { stroke: #e9a640; } body.touch .tb#tbRun.out svg { stroke: #e0533c; } body.touch .tb#tbRun.out { opacity: .45; }
 /* crouching: a small figure in the bottom-left corner while you're down (so it's clear why you can't run) */
 #crouchInd { position: absolute; left: calc(calc(22px * var(--ui)) + env(safe-area-inset-left)); bottom: calc(calc(22px * var(--ui)) + env(safe-area-inset-bottom)); width: calc(40px * var(--ui)); height: calc(40px * var(--ui)); opacity: 0; transition: opacity .2s; }
 #crouchInd svg { width: 100%; height: 100%; fill: none; stroke: #f3e5ab; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
@@ -35,7 +65,7 @@ body.touch #crouchInd { bottom: auto; top: calc(calc(14px * var(--ui)) + env(saf
 #stam.tired i { animation: stamPulse .85s ease-in-out infinite; }
 @keyframes stamPulse { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
 body.touch #stam { height: calc(8px * var(--ui)); bottom: calc(6% + env(safe-area-inset-bottom)); }
-#caption { position: absolute; left: env(safe-area-inset-left); right: env(safe-area-inset-right); bottom: calc(11% + env(safe-area-inset-bottom)); text-align: center; font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-size: calc(19px * var(--ui)); color: rgba(225,218,200,.88); text-shadow: 0 0 calc(6px * var(--ui)) #000, 0 0 calc(2px * var(--ui)) #000; opacity: 0; transition: opacity .6s; padding: 0 20%; letter-spacing: .02em; }
+#caption { position: absolute; left: env(safe-area-inset-left); right: env(safe-area-inset-right); bottom: calc(calc(132px * var(--ui)) + env(safe-area-inset-bottom)); text-align: center; font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-size: calc(19px * var(--ui)); color: rgba(225,218,200,.88); text-shadow: 0 0 calc(6px * var(--ui)) #000, 0 0 calc(2px * var(--ui)) #000; opacity: 0; transition: opacity .6s; padding: 0 20%; letter-spacing: .02em; }
 #caption.show { opacity: 1; transition: opacity .25s; }
 #vcursor { position: absolute; width: calc(10px * var(--ui)); height: calc(10px * var(--ui)); margin: -5px 0 0 -5px; border-radius: 50%; border: calc(1.5px * var(--ui)) solid rgba(240,232,215,.8); display: none; box-shadow: 0 0 calc(4px * var(--ui)) #000; }
 

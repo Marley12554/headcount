@@ -68,15 +68,19 @@ export class Player {
     const wantCrouch = !this.lockMove && (keyCrouch || input.crouchLatch);
     // shift is held; the touch button is a toggle
     const runHeld = input.down('ShiftLeft') || input.down('ShiftRight') || input.runLatch;
+    const wasOut = this.exhausted;
     stepBody(this, dt, { mx, mz, crouch: wantCrouch, run: runHeld });
+    // running yourself dry: a stumble, the head pitching down and to the side, and a moment of slowing
+    if (this.exhausted && !wasOut) { this.stumble = 1; this.stumbleSide = Math.random() < 0.5 ? -1 : 1; }
+    this.stumble = Math.max(0, (this.stumble || 0) - dt / 0.75);
     // eye height
     const baseEye = this.forced ?? lerp(1.62, 0.98, this.crouchT);
     this.eye = damp(this.eye, baseEye, 12, dt);
     this.updateCamera(dt);
     // winded: shown, not heard (the user had the breathing sound taken out; every version of it is kept,
-    // unused, in breath*.js). The edges of the view darken and close in as stamina drops, and badly winded
-    // the view heaves with each (silent) breath and sways a little, slowly; all of it fades as you recover
-    const wantW = Math.min(1, Math.max(0, (0.75 - this.stamina) / 0.75));
+    // unused, in breath*.js). The edges of the view go soft and grey (never darker), the view heaves with
+    // each (silent) breath and sways, slowly, and the hands with it; all of it fades as you recover
+    const wantW = Math.min(1, Math.max(0, (0.6 - this.stamina) / 0.6)) * (this.exhausted ? 1 : 0.85);
     this.windK = damp(this.windK || 0, wantW, wantW > (this.windK || 0) ? 2.5 : 1.2, dt);
     if (G.renderer && G.renderer.uniforms.winded) G.renderer.uniforms.winded.value = this.windK;
     this.breathT -= dt;
@@ -122,7 +126,7 @@ export class Player {
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
     if (this.camAnim) { if (this.camAnim(dt)) return; this.camAnim = null; }
     const sp = Math.min(1, this.speed / 2);
-    const amp = lerp(lerp(0.03, 0.068, runT), 0.018, this.crouchT) * sp;
+    const amp = lerp(lerp(0.03, 0.068, runT), 0.018, this.crouchT) * sp * (1 + (this.windK || 0) * 0.55);
     this.kick = damp(this.kick, 0, 9, dt);
     const kk = this.kick * this.kick;
     const bobY = (Math.abs(Math.sin(this.phase)) - 0.6) * amp - kk * 0.016;
@@ -138,9 +142,11 @@ export class Player {
     const fl = this.flinch * this.flinch;
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
     const hv = this.heave || 0, sw = Math.max(0, ((this.windK || 0) - 0.35) / 0.65), tt = G.t || 0;
-    cam.position.set(this.pos.x + bobX * cos, this.pos.y + this.eye + bobY + hv * 0.007, this.pos.z - bobX * sin);
+    // the stumble: down and to one side, quickly, then back up
+    const st = this.stumble || 0, stK = Math.sin(Math.PI * Math.min(1, (1 - st) * 1.6)) * (st > 0 ? 1 : 0), ss = this.stumbleSide || 1;
+    cam.position.set(this.pos.x + bobX * cos, this.pos.y + this.eye + bobY + hv * 0.016 - stK * 0.07, this.pos.z - bobX * sin);
     cam.rotation.order = 'YXZ';
-    cam.rotation.set(this.pitch + sy + Math.abs(Math.sin(this.phase)) * amp * 0.15 - kk * 0.006 + fl * 0.035 + hv * 0.004 + Math.sin(tt * 1.3) * 0.0025 * sw, this.yaw + sx - fl * 0.012 + Math.sin(tt * 0.9 + 1.7) * 0.003 * sw, this.roll + fl * 0.01 + Math.sin(tt * 1.1) * 0.006 * sw);
+    cam.rotation.set(this.pitch + sy + Math.abs(Math.sin(this.phase)) * amp * 0.15 - kk * 0.006 + fl * 0.035 + hv * 0.009 + Math.sin(tt * 1.3) * 0.005 * sw - stK * 0.09, this.yaw + sx - fl * 0.012 + Math.sin(tt * 0.9 + 1.7) * 0.005 * sw, this.roll + fl * 0.01 + Math.sin(tt * 1.1) * 0.009 * sw + stK * 0.05 * ss);
     if (fl > 0.01) cam.position.addScaledVector(this.fwd, -fl * 0.05);
     cam.updateMatrixWorld();
     this.fwd.set(0, 0, -1).applyQuaternion(cam.quaternion);
@@ -169,6 +175,7 @@ export function stepBody(b, dt, { mx = 0, mz = 0, crouch = false, run = false } 
     : wantRun ? lerp(walkT, RUN, (() => { const u = clamp((analog - 0.45) / 0.3, 0, 1); return u * u * (3 - 2 * u); })())
     : walkT;
   if (zone && zone.speedMul) target *= zone.speedMul;
+  if (b.stumble) target *= 1 - 0.5 * b.stumble;
   // stamina drains only while actually sprinting and starts coming back the moment you stop. run it dry
   // and it has to come back a quarter of the way before you can run again
   b.sprinting = wantRun && target > 2.4;

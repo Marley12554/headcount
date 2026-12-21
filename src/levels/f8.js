@@ -5,7 +5,8 @@ import * as P from '../world/props.js';
 import { M, defineMat } from '../render/materials.js';
 import { canvasTex, label } from '../render/textures.js';
 import { G } from '../game/state.js';
-import { note, sign, tween, wait, readNote, paperMaterial } from '../game/things.js';
+import { note, sign, tween, wait, readNote, paperMaterial, takeIntoHand } from '../game/things.js';
+import { heldModel } from '../game/viewmodel.js';
 import { Builder } from '../world/builder.js';
 import { coreDressing, emergency, powerTroffers, exitFixture } from './common.js';
 import { mulberry32, clamp, easeInOut } from '../util.js';
@@ -292,6 +293,7 @@ function buildMobile(floor, B, g) {
   const bly = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.002, 0.2), M('lanyard')); bly.position.set(0, -0.002, -0.14); bly.rotation.y = 0.3; badge.add(bly);
   badge.position.set(0.09, 0.255, 0.03); badge.rotation.set(-0.08, 0.5, 0.05);
   boxGrp.add(badge);
+  heldModel('badge3', badge);
   target.grp.add(boxGrp);
   const boxState = { open: false, taken: false, busy: false };
   const _w = new THREE.Vector3();
@@ -319,20 +321,10 @@ function buildMobile(floor, B, g) {
     enabled: () => boxState.open && !boxState.taken,
     use() {
       boxState.taken = true;
-      G.audio.play('pickup', { vol: 0.9, rev: 0.2 });
       floor.group.attach(badge);
-      const start = badge.position.clone();
-      tween(0.42, (k) => {
-        const cam = G.cam;
-        const tgt = floor.group.worldToLocal(cam.position.clone().add(new THREE.Vector3(0, -0.22, -0.35).applyQuaternion(cam.quaternion)));
-        const e = easeInOut(k);
-        badge.position.lerpVectors(start, tgt, e);
-        badge.rotation.y += 0.05;
-      }, () => {
-        floor.group.remove(badge);
-        G.give('badge3', 'IT access badge', 'P. Natarajan · Data Center · 15');
-      });
+      takeIntoHand(badge, { id: 'badge3', name: 'IT access badge', desc: 'P. Natarajan · Data Center · 15' });
     },
+    hlObj: badge, itemName: 'IT access badge',
   });
   // S. Tran's letter, slid in front of the boxes on unit 3, Bay A
   const letterU = units[2];
