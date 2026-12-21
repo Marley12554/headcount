@@ -18,7 +18,7 @@ const tmp = V(), tmp2 = V(), UPV = V(0, 1, 0);
 // in the body's frame (x to its right, y up, z forward). The overhead arm has four parts (a short one off the
 // shoulder, a long one up to the ceiling, a short one down, and a long one out to the hand).
 const LIMBS = [
-  { name: 'overhead', at: 'shoulder', len: [0.55, 1.15, 0.5, 1.35], r: [0.05, 0.032], end: 'hand', pref: [0.75, 0.8, 0.35], pole: [0, 1, -0.3] },
+  { name: 'overhead', at: 'shoulder', len: [0.55, 1.15, 0.5, 1.35], r: [0.05, 0.032], end: 'hand', pref: [0.75, 0.8, 0.35], pole: [0.7, 1, 0] },
   { name: 'wallArm', at: 'shoulderL', len: [0.45, 1.1, 1.2], r: [0.048, 0.032], end: 'hand', pref: [-0.9, -0.55, 0.15], pole: [-0.6, 0.2, 0.3] },
   { name: 'legIn', at: 'pelvis', len: [0.9, 1.15], r: [0.058, 0.034], end: 'foot', pref: [-0.25, -1, 0.15], pole: [0, 0.6, 0.5] },
   { name: 'legOut', at: 'pelvis', len: [0.8, 0.7, 1.6], r: [0.055, 0.033], end: 'foot', pref: [0.8, -0.75, -0.1], pole: [0.3, 1, 0] },
@@ -34,12 +34,12 @@ export class Sprawler {
     this.face.renderOrder = 5; this.root.add(this.face);
     // a black skull behind the face, so it has a back from the side
     this.skull = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), BLACK); this.skull.scale.set(1, 1.3, 1.1); this.root.add(this.skull);
-    this.segGeo = new THREE.CylinderGeometry(1, 1, 1, 8, 1); this.segGeo.translate(0, 0.5, 0);
+    this.segGeo = new THREE.CylinderGeometry(0.78, 1, 1, 8, 1); this.segGeo.translate(0, 0.5, 0); // narrower at the far end
     this.knob = new THREE.SphereGeometry(1, 10, 8);
     this.pos = V(); this.fwd = V(0, 0, -1); this.t = 0;
     this.torso = this.chainMeshes(2, [0.075, 0.055]); this.torsoJ = [V(), V(), V()];
     this.limbs = LIMBS.map((d) => ({
-      ...d, reach: d.len.reduce((a, b) => a + b, 0), J: d.len.map(() => V()).concat([V()]),
+      ...d, len: d.len.map((x) => x * 1.12), reach: d.len.reduce((a, b) => a + b, 0) * 1.12, J: d.len.map(() => V()).concat([V()]),
       meshes: this.chainMeshes(d.len.length, d.r), digits: this.digits(d.end),
       plant: null, step: null, lastStep: -1,
     }));
@@ -50,6 +50,7 @@ export class Sprawler {
     for (let i = 0; i < n; i++) {
       const r = r0 + (r1 - r0) * (i / Math.max(1, n - 1));
       const seg = new THREE.Mesh(this.segGeo, BLACK); seg.userData.r = r; this.root.add(seg);
+      const seg2 = new THREE.Mesh(this.segGeo, BLACK); this.root.add(seg2); seg.userData.seg2 = seg2;
       const kn = new THREE.Mesh(this.knob, BLACK); kn.scale.setScalar(r * 1.18); this.root.add(kn);
       out.push({ seg, kn });
     }
@@ -107,6 +108,18 @@ export class Sprawler {
   // FABRIK, anchored at A, reaching for T; the inner joints start from last frame's and are pulled a little
   // toward the limb's bend direction, so knees and elbows keep bending the same way
   solve(L, A, T) {
+    // a limb with a point it has to pass (its elbow on the ceiling, say): solved in two halves, each a chain of its own
+    if (L.via && L.len.length >= 3) {
+      const k = L.viaAt || 2;
+      const a = { len: L.len.slice(0, k), r: L.r, pole: L.pole, reach: L.len.slice(0, k).reduce((x, y) => x + y, 0), J: L.J.slice(0, k + 1), init: L.initA };
+      const b = { len: L.len.slice(k), r: L.r, pole: L.pole, reach: L.len.slice(k).reduce((x, y) => x + y, 0), J: L.J.slice(k), init: L.initB };
+      this.solveChain(a, A, L.via); this.solveChain(b, L.J[k], T);
+      L.initA = a.init; L.initB = b.init;
+      return;
+    }
+    this.solveChain(L, A, T);
+  }
+  solveChain(L, A, T) {
     const J = L.J, n = L.len.length;
     const pole = this.toWorld(L.pole).normalize();
     if (!L.init) { let p = V().copy(A); for (let i = 0; i <= n; i++) { J[i].copy(p); if (i < n) p.addScaledVector(V().subVectors(T, A).normalize().add(V().copy(pole).multiplyScalar(0.4)).normalize(), L.len[i]); } L.init = true; }
@@ -118,7 +131,29 @@ export class Sprawler {
       for (let i = n - 1; i >= 0; i--) { const d = tmp.subVectors(J[i], J[i + 1]).normalize(); J[i].copy(J[i + 1]).addScaledVector(d, L.len[i]); }
       J[0].copy(A);
       for (let i = 0; i < n; i++) { const d = tmp.subVectors(J[i + 1], J[i]).normalize(); J[i + 1].copy(J[i]).addScaledVector(d, L.len[i]); }
+      // nothing goes into the ceiling, a wall or the floor: a joint that would is held just short of the surface,
+      // so a limb pushed up runs along the ceiling instead of through it
+      for (let i = 1; i <= n; i++) this.keepOut(J[i], J[i - 1], (L.r ? L.r[0] : 0.05) + 0.03);
     }
+  }
+  // p is where a joint wants to be, from is the joint before it (inside the room): if the way from one to the other
+  // meets a surface first, p comes back to just short of it
+  keepOut(p, from, margin) {
+    if (!this.grid) return;
+    const d = V().subVectors(p, from), l = d.length(); if (l < 1e-4) return;
+    d.multiplyScalar(1 / l);
+    const h = this.grid.raycast(from.x, from.y - this.fy, from.z, d.x, d.y, d.z, l + margin);
+    if (h && h.t < l + margin) p.copy(from).addScaledVector(d, Math.max(0, h.t - margin));
+  }
+  // for the test: how many short pieces of its limbs are inside something
+  clipCount() {
+    let n = 0; const B = this.bodyPoints(), c = B.mid;
+    for (const L of this.limbs) for (let i = 0; i < L.len.length; i++) for (let k = 1; k <= 4; k++) {
+      const q = V().lerpVectors(L.J[i], L.J[i + 1], k / 5), d = V().subVectors(q, c), l = d.length(); d.multiplyScalar(1 / l);
+      const h = this.grid.raycast(c.x, c.y - this.fy, c.z, d.x, d.y, d.z, l);
+      if (h && h.t < l - 0.02) n++;
+    }
+    return n;
   }
   // hand or foot: digits spread over the surface, pointing on from the wrist, the last bone bending into it
   pose(L, grip) {
@@ -153,7 +188,7 @@ export class Sprawler {
     this.grid = grid; this.fy = fy;
   }
   // a pose given as holds, one per limb, in world space: { overhead: [p, n], ... }
-  setHolds(holds) { for (const L of this.limbs) if (holds[L.name]) { const [p, n] = holds[L.name]; L.plant = { p: V().copy(p), n: V().copy(n) }; L.step = null; L.init = false; } }
+  setHolds(holds) { for (const L of this.limbs) if (holds[L.name]) { const [p, n, via] = holds[L.name]; L.plant = { p: V().copy(p), n: V().copy(n) }; L.via = via ? V().copy(via) : null; L.step = null; L.init = false; L.initA = false; L.initB = false; } }
   // move: the body goes where it's told; limbs left behind step ahead, never more than two at once
   update(dt, camPos) {
     this.t += dt;
@@ -162,6 +197,7 @@ export class Sprawler {
     for (const L of this.limbs) {
       const A = B[L.at];
       if (L.step) {
+        L.via = null;
         L.step.t += dt / L.step.dur;
         if (L.step.t >= 1) { L.plant = L.step.to; L.step = null; }
       } else if (this.grid && stepping < 2 && L.plant) {
@@ -180,12 +216,19 @@ export class Sprawler {
         T.lerp(A, lift * 0.28);
       } else T = L.plant ? L.plant.p : V().copy(A).addScaledVector(this.toWorld(L.pref).normalize(), L.reach * 0.7);
       this.solve(L, A, T);
-      L.meshes.forEach((m, i) => { this.bone(m.seg, L.J[i], L.J[i + 1], m.seg.userData.r, (L.meshes[i + 1] || m).seg.userData.r); m.kn.position.copy(L.J[i + 1]); });
+      // each bone a little bowed (two pieces, the middle pushed out the way the limb bends), thinner toward its end
+      const pole = this.toWorld(L.pole).normalize();
+      L.meshes.forEach((m, i) => {
+        const a = L.J[i], b = L.J[i + 1], l = a.distanceTo(b), r0 = m.seg.userData.r, r1 = (L.meshes[i + 1] || m).seg.userData.r;
+        const mid = V().lerpVectors(a, b, 0.5).addScaledVector(pole, l * 0.035);
+        this.bone(m.seg, a, mid, r0, (r0 + r1) / 2); this.bone(m.seg.userData.seg2, mid, b, (r0 + r1) / 2, r1);
+        m.kn.position.copy(b);
+      });
       this.pose(L, !L.step);
     }
     // torso: shoulder to pelvis through a bend
     const TJ = [B.shoulder, B.mid, B.pelvis];
-    this.torso.forEach((m, i) => { this.bone(m.seg, TJ[i], TJ[i + 1], m.seg.userData.r * 1.05, m.seg.userData.r); m.kn.position.copy(TJ[i + 1]); });
+    this.torso.forEach((m, i) => { const mid = V().lerpVectors(TJ[i], TJ[i + 1], 0.5); this.bone(m.seg, TJ[i], mid, m.seg.userData.r * 1.05, m.seg.userData.r); this.bone(m.seg.userData.seg2, mid, TJ[i + 1], m.seg.userData.r, m.seg.userData.r * 0.95); m.kn.position.copy(TJ[i + 1]); });
     // the head and its face, turned to you
     // the skull sits behind the face (its front just short of the face's plane), so it never covers it
     this.face.position.copy(this.pos);
