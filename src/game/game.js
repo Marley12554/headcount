@@ -218,7 +218,10 @@ export class Game {
     this.duck = 1;
     G.player.updateCamera(0);
     wait(0.4, () => G.ui.fadeBlack(0, 2600));
+    // your own first words, as a thought at the bottom of the screen, once the view has come up
+    wait(2.2, () => { if (G.state === 'play') G.ui.caption('Okay. In, get the proof, get out.', 4.2); });
   }
+  frontLine() { if (G.flag('saidFront')) return; G.setFlag('saidFront'); G.ui.caption('Yeah, front\'s chained. Side door it is. Should be to the left.', 4.6); }
   // debug: teleport
   tp(x, y, z, yaw = G.player.yaw, pitch = 0) {
     const p = G.player;
@@ -495,6 +498,9 @@ export class Game {
   // world events tied to where the player is
   triggers(dt) {
     const p = G.player, z = p.zone;
+    // walking up to the chained front doors: your own thought, once a run (the side door is to your left as you
+    // face them)
+    if (!G.flag('saidFront') && z && z.kind === 'outside' && p.pos.z > -3.5 && p.pos.z < 0.3 && p.pos.x > 21 && p.pos.x < 27) this.frontLine();
     const lobby = G.world.floors.get(0);
     // lockdown: once the player is properly inside and has turned away from the door
     if (!G.flag('sealed') && z && z.kind === 'floor' && z.level === 0) {

@@ -16,7 +16,22 @@ const tv = new THREE.Vector3(), tv2 = new THREE.Vector3(), tq = new THREE.Quater
 
 // what it says. Plain lines, picked at random, never the same one twice running
 const LINES = {
-  follow: ['Right behind you.', 'Okay. Lead the way.', 'With you.', 'Go on, I\'m here.'],
+  follow: ['Right behind you.', 'Okay. Lead the way.', 'With you.', 'Go on, I\'m here.', 'Sticking with you.'],
+  free: ['I\'ll poke around.', 'Okay. I\'ll look around nearby.', 'Doing my thing. Shout if you need me.', 'I\'ll keep close-ish.'],
+  closeEnd: ['I\'m going to have a look around.', 'I\'ll start looking around again.', 'Going to poke around a bit.'],
+  what: ['What?', 'What is it?', '...What?', 'Is there something on my face?', 'You\'re staring.'],
+  spotted: ['Run!', 'Go, go, go!', 'It\'s here. Move!', 'Back! Get back!', 'Run. Now.'],
+  spottedNear: ['Don\'t move.', 'It\'s right there.', 'Slowly. Back away.'],
+  suspicious: ['Hold on.', 'Wait.', 'Did you hear that?', 'Something moved.', 'Shh.'],
+  backOut: ['Not that way.', 'I\'m not going over there.', 'Let\'s not.', 'Nope. Coming back.'],
+  refuse: ['Not a chance.', 'No. It\'s over there.', 'I\'m not going in there.', 'Absolutely not.'],
+  hesitate: ['I heard something over there. You sure?', 'Something was moving that way. Still want me to look?', 'You really want me to go over there?'],
+  careful: ['Okay. Carefully.', 'Fine. Slowly.', 'If I don\'t come back, that\'s on you.'],
+  peek: ['I can see a bit from here.', 'Just looking from the door.'],
+  separated: ['Where\'d you go?', 'Hello?', 'Don\'t leave me back here.'],
+  reunion: ['There you are.', 'Oh, good. You.', 'Don\'t do that.'],
+  lost: ['I lost it.', 'I think it went off.', 'It\'s gone quiet.'],
+  calm: ['Okay.', 'Breathe.', 'We\'re fine. I think.'],
   wait: ['I\'ll stay here.', 'Waiting.', 'I\'ll keep watch.', 'Okay. Don\'t be long.'],
   hide: ['Getting out of sight.', 'Going quiet.', 'Hiding.'],
   hideNo: ['There\'s nowhere to hide here.', 'Nowhere good here.'],
@@ -37,7 +52,7 @@ const LINES = {
   clearAuto: ['Nothing over there.', 'Checked that side. Nothing.', 'Just desks.', 'Nothing useful back there.'],
   item: ['There\'s something in there you might want.', 'Found something. Go have a look.'],
   thing: ['Something\'s in there. Back. Back.', 'Don\'t go in there.'],
-  heard: ['Did you hear that?', 'What was that?', 'Something\'s moving.'],
+  heard: ['Did you hear that?', 'What was that?', 'Something\'s moving.', 'Footsteps. Not ours.', 'That wasn\'t the building settling.'],
   behind: ['Behind you.'],
   still: ['Still with me?', 'We should keep moving.', 'You okay?'],
   outside: ['Not one light on up there.', 'Long way back to the road.', 'Whose idea was this?', 'No signal out here either.', 'It\'s bigger up close.'],
@@ -47,12 +62,15 @@ const LINES = {
 };
 
 const WHEEL = [
-  { id: 'follow', label: 'Follow me' },
+  { id: 'free', label: 'Do your thing' },
+  { id: 'follow', label: 'Stay close' },
   { id: 'wait', label: 'Wait here' },
   { id: 'hide', label: 'Hide' },
   { id: 'check', label: 'Check that room' },
-  { id: 'talk', label: 'Small talk' },
+  { id: 'talk', label: 'Talk' },
 ];
+// how long Stay close lasts before it goes back to doing its own thing
+const CLOSE_SECS = 120;
 
 export class Partner {
   constructor(scene) {
@@ -262,7 +280,7 @@ export class Partner {
     this.hips.rotation.z = Math.sin(G.t * 0.55 + 0.7) * 0.025 * st;
     this.hips.position.x = Math.sin(G.t * 0.55 + 0.7) * 0.012 * st;
     this.torso.rotation.y = this.headYaw * 0.3 + Math.sin(G.t * 0.31) * 0.03 * st;
-    this.head.rotation.y = this.headYaw * 0.7; this.head.rotation.x = this.headPitch;
+    this.head.rotation.y = this.headYaw * 0.7; this.head.rotation.x = this.headPitch; this.head.rotation.z = this.headRoll || 0;
     // mood on the chest light: calm blue, tense amber
     const m = this.mats;
     m.led.emissive.setRGB(lerp(0.44, 1.0, this.tense), lerp(0.7, 0.55, this.tense), lerp(1.0, 0.12, this.tense));
@@ -344,7 +362,7 @@ export class Partner {
     wheel.innerHTML = '<div class="hub"></div>' + WHEEL.map((w, i) => `<div class="opt" data-i="${i}">${w.label}</div>`).join('');
     document.body.appendChild(wheel);
     this.ui = { talk, text: talk.querySelector('span'), wheel, opts: [...wheel.querySelectorAll('.opt')] };
-    // the options sit round a circle, Follow me at the top
+    // the options sit round a circle, Do your thing at the top
     this.ui.opts.forEach((o, i) => {
       const a = -Math.PI / 2 + i * Math.PI * 2 / WHEEL.length;
       o.style.left = `calc(50% + ${Math.cos(a) * 118}px * var(--ui))`; o.style.top = `calc(50% + ${Math.sin(a) * 118}px * var(--ui))`;
@@ -392,7 +410,8 @@ export class Partner {
   command(id) {
     const p = G.player;
     if (id === 'talk') { this.smallTalk(); return; }
-    if (id === 'follow') { this.setMode('follow'); this.searchCool = 20; this.say('follow', { now: true }); return; }
+    if (id === 'follow') { this.setMode('follow'); this.closeUntil = G.t + CLOSE_SECS; this.searchCool = 20; this.say('follow', { now: true }); return; }
+    if (id === 'free') { this.setMode('follow'); this.closeUntil = 0; this.searchCool = 2; this.hideHere = false; this.say('free', { now: true }); return; }
     if (id === 'wait') { this.setMode('wait'); this.say('wait', { now: true }); return; }
     if (id === 'hide') {
       const spot = this.onFloor ? this.findCover() : null;
@@ -405,12 +424,25 @@ export class Partner {
       if (!this.onFloor || !pz || pz.kind !== 'floor' || pz.level !== this.level) { this.say('checkFar', { now: true }); return; }
       const tgt = this.checkTarget();
       if (!tgt) { this.say('checkNo', { now: true }); return; }
+      // its own judgment, from what it has seen and heard itself: it won't walk into what it saw, it asks
+      // once about what it heard (ask again and it goes, carefully), and when it's uneasy it looks from the door
+      const m = this.mem, near = m && m.level === this.level && Math.hypot(m.x - tgt.x, m.z - tgt.z) < 8;
+      let careful = false;
+      if (near && m.kind === 'seen' && G.t - m.t < 40) { this.say('refuse', { now: true }); return; }
+      if (near && G.t - m.t < 25) {
+        if (!(this.asked && G.t - this.asked < 15)) { this.asked = G.t; this.say('hesitate', { now: true }); return; }
+        careful = true;
+      }
+      this.asked = 0;
       // your order, even if it was off on a look of its own: it sees this one through
-      this.setMode('check'); this.goal = tgt; this.path = null; this.at = false; this.saw = null; this.auto = false; this.triedDoor = null; this.say('check', { now: true });
+      this.setMode('check'); this.goal = tgt; this.path = null; this.at = false; this.saw = null; this.auto = false; this.triedDoor = null;
+      this.careful = careful || this.tense > 0.3;
+      this.say(careful ? 'careful' : 'check', { now: true });
     }
   }
   setMode(m) {
-    this.mode = m; this.path = null; this.pi = 0; this.stuckT = 0; this.hideHere = false;
+    this.mode = m; this.path = null; this.pi = 0; this.stuckT = 0; this.hideHere = false; this.moving = false;
+    if (m !== 'check' && m !== 'return') this.careful = false;
     if (m === 'follow') this.rejoin();
   }
 
@@ -422,7 +454,7 @@ export class Partner {
     const p = G.player, side = 1.15;
     // beside you, at your right shoulder
     this.place(p.pos.x + Math.cos(p.yaw) * side + Math.sin(p.yaw) * 0.5, p.pos.y, p.pos.z - Math.sin(p.yaw) * side + Math.cos(p.yaw) * 0.5, p.yaw);
-    this.setMode('follow');
+    this.setMode('follow'); this.closeUntil = 0; this.mem = null; this.seeing = false;
     this.reactT = 25 + Math.random() * 20;
   }
   place(x, y, z, yaw) {
@@ -504,11 +536,15 @@ export class Partner {
     this.sense(dt);
     let intent = { mx: 0, mz: 0, crouch: false, run: false };
     if (G.state === 'play') {
-      if (this.mode === 'follow') this.maybeSearch(dt);
-      if (this.mode === 'follow') intent = this.doFollow(dt);
-      else if (this.mode === 'wait') intent = this.doWait(dt);
+      // Stay close runs out after a while, and it says so
+      if (this.closeUntil && G.t > this.closeUntil && this.mode === 'follow') { this.closeUntil = 0; this.searchCool = 4; if (this.tense < 0.3) this.say('closeEnd'); }
+      if (this.pauseT > 0) this.pauseT -= dt;
+      if (this.mode === 'flee') intent = this.doFlee(dt);
+      else if (this.pauseT > 0 && (this.mode === 'follow' || this.mode === 'check')) intent = this.hold(dt, this.tense > 0.6);
+      else if (this.mode === 'follow') { if (!this.closeUntil) this.maybeSearch(dt); if (this.mode === 'follow') intent = this.doFollow(dt); }
+      if (this.mode === 'wait') intent = this.doWait(dt);
       else if (this.mode === 'hide') intent = this.doHide(dt);
-      else if (this.mode === 'check' || this.mode === 'return') intent = this.doCheck(dt);
+      else if ((this.mode === 'check' || this.mode === 'return') && !(this.pauseT > 0)) intent = this.doCheck(dt);
     }
     // never into it: a step that would take it within reach of the thing in the building isn't taken
     const mo = G.monster;
@@ -517,7 +553,7 @@ export class Partner {
     stepBody(this, dt, intent);
     // walking into something it can't pass: if that's a shut door, it opens it, as you would
     if (Math.abs(intent.mz) > 0.1 && this.speed < 0.35) { this.blockT = (this.blockT || 0) + dt; if (this.blockT > 0.25) { this.openDoorAhead(); this.blockT = 0; } } else this.blockT = 0;
-    if (mo && mo.active && mo.level === this.level && this.onFloor && !this.seizedBy) {
+    if (mo && mo.active && mo.level === this.level && this.onFloor && !this.seizedBy && this.mem && this.mem.kind === 'seen' && G.t - this.mem.t < 4) {
       const d0 = Math.hypot(ox - mo.pos.x, oz - mo.pos.z), d1 = Math.hypot(this.pos.x - mo.pos.x, this.pos.z - mo.pos.z);
       if (d1 < 1.25 && d1 < d0) { this.pos.x = ox; this.pos.z = oz; this.vel.set(0, 0); this.speed = 0; }
     }
@@ -583,14 +619,12 @@ export class Partner {
     const sameFloor = pz && mine && pz.kind === 'floor' && mine.kind === 'floor' && pz.level === mine.level;
     const dP = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
     const fy = sameFloor ? pz.floor.y : 0;
-    if (sameFloor && dP < 9 && pz.floor.grid.walkLine(this.pos.x, this.pos.z, p.pos.x, p.pos.z) && !pz.floor.grid.losBlocked(this.pos.x, 1.0, this.pos.z, p.pos.x, 1.0, p.pos.z)) {
-      void fy;
-      this.offTrail = false; this.ci = cr.length - 1; this.stuckT = 0;
-      if (dP < gap) return this.idle(dt, crouch);
-      return this.steer(p.pos.x, p.pos.z, dt, { run: this.tense < 0.4 && (dP > gap + 2.5 || p.speed > 2.6), crouch, slow: dP < gap + 0.8 });
-    }
-    // off your line, on your floor: the way back to you
-    if (this.offTrail && sameFloor) return this.pathTo(p.pos.x, p.pos.z, dt, { run: dP > 7, crouch, stop: gap, onArrive: () => { this.rejoin(); } });
+    void fy;
+    // on your floor it doesn't walk your footsteps: it picks a spot near you, beside or a little ahead, and
+    // makes its own way there
+    if (sameFloor) { this.offTrail = false; this.ci = cr.length - 1; return this.tagAlong(dt, crouch, pz.floor.grid); }
+    // outside, near you and with nothing in the way: the same
+    if (pz && mine && pz.kind === 'outside' && mine.kind === 'outside' && dP < 10 && !(G.t < (this.outStuckUntil || 0))) { this.ci = cr.length - 1; return this.tagAlong(dt, crouch, null); }
     // along your footsteps, up to a few steps behind where you are now (and if it's been left well behind,
     // somewhere you can't see it, it catches up)
     this.catchUp(dt, false);
@@ -626,9 +660,9 @@ export class Partner {
     this.pSlowT = p.speed < 1.0 ? (this.pSlowT || 0) + dt : 0;
     if (this.searchCool > 0 || this.tense > 0.35 || this.cur && this.talkQ.length) return;
     if (!pz || !mine || pz.kind !== 'floor' || mine.kind !== 'floor' || pz.level !== mine.level) return;
-    // only while you're lingering and looking round a place, not while you're going somewhere
-    // and only once it has caught up with you: nothing between the two of you
-    if (this.pSlowT < 2 || Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) > 5 || !pz.floor.grid.walkLine(this.pos.x, this.pos.z, p.pos.x, p.pos.z) || this.tight()) { this.searchCool = 0.5; return; }
+    // doing its own thing: it goes and looks at places near you while you search or walk, not while you're
+    // running somewhere, and only once it's near you (and nothing it heard is putting it off)
+    if (p.speed > 2.6 || this.pSlowT < 0.8 && p.speed > 1.0 || Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) > 7 || this.tight()) { this.searchCool = 0.5; return; }
     const spot = this.searchSpot();
     this.searchCool = spot ? 0 : 3;
     if (!spot) return;
@@ -655,7 +689,10 @@ export class Partner {
       if (age < 90) continue;
       // somewhere you can't see from where you are is worth more than somewhere you can
       const hidden = g.losBlocked(e.x, e.y - f.y, e.z, x, 1.2, z) ? 1 : 0;
-      const sc = hidden * 2 + Math.random() * 0.6 - Math.abs(r - 5) * 0.1;
+      const ahead = ((x - p.pos.x) * -Math.sin(p.yaw) + (z - p.pos.z) * -Math.cos(p.yaw)) / r;
+      const m = this.mem, scary = m && m.level === this.level && G.t - m.t < 30 && Math.hypot(m.x - x, m.z - z) < 8;
+      if (scary) continue;
+      const sc = hidden * 2 + ahead * 0.8 + Math.random() * 0.6 - Math.abs(r - 5) * 0.1;
       if (sc > bestS) { bestS = sc; best = { x, z, key }; }
     }
     if (best && best.key) this.seen.set(best.key, G.t);
@@ -687,17 +724,64 @@ export class Partner {
     }
     return false;
   }
+  // Tagging along, the way a friend does: a loose spot near you (to one side, a little behind while you walk,
+  // beside you when you stop), not the exact line you walked and not your exact position. It only sets off
+  // when that spot has got well away from it, cuts its own corners, and settles when it's near enough.
+  tagAlong(dt, crouch, g) {
+    const p = G.player, close = this.closeUntil > G.t;
+    const pv = Math.hypot(p.vel.x, p.vel.y), moving = pv > 0.6;
+    // which way you're going: the way you walk, else the way you face
+    let hx, hz;
+    if (moving) { hx = p.vel.x / pv; hz = p.vel.y / pv; } else { hx = -Math.sin(p.yaw); hz = -Math.cos(p.yaw); }
+    if (this.side === undefined || (this.sideT = (this.sideT || 0) - dt) <= 0) { this.side = this.side === undefined ? 1 : (Math.random() < 0.25 ? -this.side : this.side); this.sideT = 20 + Math.random() * 25; }
+    // on Stay close it keeps right beside you; doing its own thing it keeps a looser distance
+    const lat = close ? 1.25 : 2.2, back = moving ? (close ? 0.6 : 1.4) : (close ? 0.1 : 0.6);
+    let tx = p.pos.x + hz * this.side * lat - hx * back, tz = p.pos.z - hx * this.side * lat - hz * back;
+    if (g) {
+      if (!g.navOk(Math.floor(tx / SS), Math.floor(tz / SS)) || g.losBlocked(p.pos.x, 1.0, p.pos.z, tx, 1.0, tz)) {
+        // the other side, else the nearest open floor to you
+        const ox = p.pos.x - hz * this.side * lat - hx * back, oz = p.pos.z + hx * this.side * lat - hz * back;
+        if (g.navOk(Math.floor(ox / SS), Math.floor(oz / SS)) && !g.losBlocked(p.pos.x, 1.0, p.pos.z, ox, 1.0, oz)) { tx = ox; tz = oz; this.side = -this.side; }
+        else { const w = g.nearestWalkable(p.pos.x - hx * back, p.pos.z - hz * back, 2); if (w) { tx = (w[0] + 0.5) * SS; tz = (w[1] + 0.5) * SS; } }
+      }
+    }
+    const dT = Math.hypot(tx - this.pos.x, tz - this.pos.z), dP = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
+    // it sets off once the spot is a few steps away, and stops once it's about there
+    const go = close ? 1.5 : 2.6, stop = close ? 0.55 : 1.1;
+    if (!this.moving && dT > go) this.moving = true;
+    if (this.moving && dT < stop) this.moving = false;
+    if (!this.moving) { this.lostT = 0; return this.idle(dt, crouch); }
+    const run = this.tense < 0.4 && (dP > 6 || (p.speed > 2.6 && dP > 2.5));
+    const slow = dT < 1.6 && !run;
+    if (!g) {
+      const out = this.steer(tx, tz, dt, { run, crouch, slow });
+      // outside, something in the way: fall back on your trail for a while
+      this.outStuck = Math.abs(out.mz) > 0.1 && this.speed < 0.3 ? (this.outStuck || 0) + dt : Math.max(0, (this.outStuck || 0) - dt);
+      if (this.outStuck > 1) { this.rejoin(); this.outStuckUntil = G.t + 4; }
+      return out;
+    }
+    if (g.walkLine(this.pos.x, this.pos.z, tx, tz)) { this.path = null; const out = this.steer(tx, tz, dt, { run, crouch, slow }); if (Math.abs(out.mz) > 0.1 && this.speed < 0.3) { this.stuckT += dt; if (this.stuckT > 0.25) this.openDoorAhead(); } else this.stuckT = 0; return out; }
+    // round a corner: a path, replanned only when the spot has moved on
+    if (!this.tagGoal || Math.hypot(this.tagGoal.x - tx, this.tagGoal.z - tz) > 1.5) { this.tagGoal = { x: tx, z: tz }; this.path = null; }
+    const out = this.pathTo(this.tagGoal.x, this.tagGoal.z, dt, { run, crouch, stop, onArrive: () => { this.moving = false; } });
+    // too far behind and out of your sight: it catches up, as it does between floors
+    if (dP > 30) this.catchUp(dt, false);
+    return out;
+  }
+  // standing where it is (a pause to listen, a flinch): it doesn't step
+  hold(dt, crouch) { this.moving = false; return { mx: 0, mz: 0, crouch, run: false }; }
   doFollowNext(dt, crouch, behind) {
     const c = this.crumbs[this.ci]; if (!c) return this.idle(dt, crouch);
     return this.steer(c.x, c.z, dt, { run: this.tense < 0.4 && behind > 4.5, crouch });
   }
   idle(dt, crouch) {
-    const p = G.player;
-    // beside you it faces roughly the way you're facing, the way two people searching together stand; further
-    // off it turns to keep you in view
-    const d = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
-    const want = d < 4 ? p.yaw + Math.sin(G.t * 0.13 + 1.3) * 0.5 : Math.atan2(-(p.pos.x - this.pos.x), -(p.pos.z - this.pos.z));
-    if (Math.abs(angDiff(this.yaw, want)) > 0.7) this.yaw = dampAngle(this.yaw, want, 2.2, dt);
+    // standing, it keeps facing the way it was. Its body only comes round, slowly, when what it's looking at is
+    // further round than its neck goes (you, staring at it from behind; a sound). It never copies where you face.
+    if (this.lookWant !== undefined) {
+      const off = angDiff(this.yaw, this.lookWant);
+      if (Math.abs(off) > 0.95) this.turnT = (this.turnT || 0) + dt; else this.turnT = 0;
+      if (this.turnT > 0.35 || (this.turning && Math.abs(off) > 0.25)) { this.turning = true; this.yaw += clamp(off * 2.2, -1.3, 1.3) * dt; } else this.turning = false;
+    }
     this.stuckT = 0;
     return { mx: 0, mz: 0, crouch, run: false };
   }
@@ -827,8 +911,16 @@ export class Partner {
     if (this.mode === 'check') {
       if (this.saw === 'thing') { this.mode = 'return'; this.path = null; }
       else if (!this.at) {
-        return this.pathTo(this.goal.x, this.goal.z, dt, { stop: 0.5, run: this.tense < 0.4 && Math.hypot(this.goal.x - this.pos.x, this.goal.z - this.pos.z) > 3, onArrive: (ok) => {
+        const cf = this.careful;
+        return this.pathTo(this.goal.x, this.goal.z, dt, { stop: cf ? 2.0 : 0.5, crouch: cf, run: !cf && this.tense < 0.4 && Math.hypot(this.goal.x - this.pos.x, this.goal.z - this.pos.z) > 3, onArrive: (ok) => {
           if (ok === false) { this.mode = 'return'; this.at = false; return; }
+          // uneasy: it looks from where it is, from the doorway, and doesn't go in
+          if (cf) {
+            const d = this.doorAt(this.goal.x, this.goal.z) || this.doorAt(this.pos.x, this.pos.z);
+            if (d && !d.isOpen && d.lock) { d.jiggle = 0.25; this.say('locked', { now: true }); this.endCheck(); return; }
+            if (d && !d.isOpen) { G.noiseSrc = 'partner'; d.open(this.pos.x, this.pos.z, 0.6, true); G.noiseSrc = null; }
+            this.say('peek'); this.at = true; this.lookT = 0; return;
+          }
           // a shut door where it was sent: it tries it, as you would
           const d = this.doorAt(this.goal.x, this.goal.z);
           if (d && !d.isOpen && !this.triedDoor) {
@@ -873,25 +965,112 @@ export class Partner {
   }
 
   // ================= what it notices =================
+  // What it knows about the thing in the building is only what it has seen and heard itself: where its own head
+  // is pointed, with nothing in between, and what it can hear from where it stands. Not your screen, not whether
+  // you've seen it, not where it really is.
+  perceive() {
+    const mo = G.monster, f = this.onFloor ? this.zone.floor : null;
+    const same = mo && mo.active && mo.level !== null && mo.level === this.level && f;
+    const was = this.seeing;
+    this.seeing = false;
+    if (!same) return;
+    const h = this.headPos(tv), d = Math.hypot(mo.pos.x - h.x, mo.pos.z - h.z);
+    // sight: in front of its cameras (about 150 degrees across), within 24 m, nothing solid between
+    const look = this.yaw + this.headYaw;
+    const a = Math.abs(angDiff(look, Math.atan2(-(mo.pos.x - h.x), -(mo.pos.z - h.z))));
+    if (d < 24 && (a < 1.3 || d < 1.6) && !f.grid.losBlocked(h.x, h.y - f.y, h.z, mo.pos.x, mo.pos.y + 1.7 - f.y, mo.pos.z)) {
+      this.seeing = true;
+      this.mem = { x: mo.pos.x, z: mo.pos.z, t: G.t, kind: 'seen', level: this.level };
+      if (!was) this.onSighting();
+      return;
+    }
+    // hearing: its steps, louder the faster it goes; a rough idea of where, not the spot
+    const sp = mo.body ? mo.body.speed : 0;
+    if (sp > 0.3 && d < (sp > 2 ? 16 : 10)) {
+      const keepSeen = this.mem && this.mem.kind === 'seen' && G.t - this.mem.t < 3;
+      if (!keepSeen) this.mem = { x: mo.pos.x + (Math.random() - 0.5) * 3, z: mo.pos.z + (Math.random() - 0.5) * 3, t: G.t, kind: 'heard', level: this.level };
+      this.onHeard();
+    }
+  }
+  // it has just seen it. Away from you, it turns and runs back to you (another way if that way goes past it) and
+  // tells you to run; hiding or told to wait, it stays put and keeps very quiet
+  onSighting() {
+    const p = G.player, line = !this.lastSpot || G.t - this.lastSpot > 12;
+    this.lastSpot = G.t;
+    if (this.mode === 'hide' || this.hideHere) { if (line) this.say('spottedNear', { now: true }); return; }
+    if (this.mode === 'wait') { if (line) this.say('spottedNear', { now: true }); this.setMode('follow'); }
+    this.endCheckQuiet();
+    this.setMode('flee'); this.fleeT = 0; this.fleeGoal = null;
+    if (line) this.say('spotted', { now: true });
+    void p;
+  }
+  onHeard() {
+    if (this.seeing || (this.heardAt && G.t - this.heardAt < 7)) return;
+    this.heardAt = G.t;
+    const m = this.mem;
+    // it stops to listen, and looks that way
+    if (this.mode === 'follow' || this.mode === 'check' || this.mode === 'return') this.pauseT = 0.8 + Math.random() * 0.6;
+    // a look of its own heading that way: it backs out of it
+    if (this.mode === 'check' && this.goal && Math.hypot(this.goal.x - m.x, this.goal.z - m.z) < 7) {
+      if (this.auto) { this.say('backOut', { now: true }); this.endCheck(); return; }
+      if (!this.careful) { this.say('backOut', { now: true }); this.mode = 'return'; this.path = null; return; }
+    }
+    if (!this.heardSaidT || G.t - this.heardSaidT > 35) { this.heardSaidT = G.t; this.say(Math.random() < 0.5 ? 'suspicious' : 'heard'); }
+  }
+  endCheckQuiet() { this.at = false; this.saw = null; this.auto = false; this.triedDoor = null; this.lookSweep = 0; this.path = null; }
+  // running from what it saw: to you, unless the way to you goes past it; then away from it first
+  doFlee(dt) {
+    const p = G.player, f = this.onFloor ? this.zone.floor : null;
+    this.fleeT += dt;
+    if (!f) { this.setMode('follow'); return this.idle(dt, false); }
+    const g = f.grid, m = this.mem, dP = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
+    const unsafe = (path) => { if (!path || !m) return false; for (let i = 1; i < path.length; i++) { const q = path[i]; if (Math.hypot(q[0] - this.pos.x, q[1] - this.pos.z) > 1.0 && Math.hypot(q[0] - m.x, q[1] - m.z) < 3) return true; } return false; };
+    this.fleePlanT = (this.fleePlanT || 0) - dt;
+    if (!this.fleeGoal || this.fleePlanT <= 0) {
+      this.fleePlanT = 1.0;
+      const pz = p.zone, toYou = pz && pz.kind === 'floor' && pz.level === this.level ? g.findPath(this.pos.x, this.pos.z, p.pos.x, p.pos.z, 20000) : null;
+      if (toYou && !unsafe(toYou)) this.fleeGoal = { you: true };
+      else if (!this.fleeGoal || this.fleeGoal.you) {
+        // away from it, the best of a few directions that doesn't go past it
+        const ax = this.pos.x - (m ? m.x : this.pos.x), az = this.pos.z - (m ? m.z : this.pos.z), a0 = Math.atan2(az, ax);
+        let best = null;
+        for (const da of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]) {
+          const w = g.nearestWalkable(this.pos.x + Math.cos(a0 + da) * 9, this.pos.z + Math.sin(a0 + da) * 9, 3); if (!w) continue;
+          const x = (w[0] + 0.5) * SS, z = (w[1] + 0.5) * SS, pa = g.findPath(this.pos.x, this.pos.z, x, z, 15000);
+          if (pa && !unsafe(pa)) { best = { x, z }; break; }
+        }
+        this.fleeGoal = best || { you: true };
+        this.path = null;
+      }
+    }
+    const seenAgo = m ? G.t - m.t : 99;
+    // safe again: near you, or well away from it and not seeing it for a while
+    if (this.fleeT > 2 && seenAgo > 2.5 && (dP < 3 || (m && Math.hypot(this.pos.x - m.x, this.pos.z - m.z) > 13))) {
+      this.setMode('follow'); this.closeUntil = G.t + 25; return this.idle(dt, false);
+    }
+    if (this.fleeT > 14) { this.setMode('follow'); return this.idle(dt, false); }
+    if (this.fleeGoal.you) {
+      if (dP < 2.2) return this.hold(dt, false);
+      return this.pathTo(p.pos.x, p.pos.z, dt, { run: true, stop: 2.0 });
+    }
+    return this.pathTo(this.fleeGoal.x, this.fleeGoal.z, dt, { run: true, stop: 0.8, onArrive: () => { this.fleeGoal = { you: true }; this.path = null; } });
+  }
   sense(dt) {
     const mo = G.monster, p = G.player;
-    let tense = 0;
     const same = mo && mo.active && mo.level !== null && mo.level === this.level && this.onFloor;
-    if (same) {
-      const d = Math.hypot(mo.pos.x - this.pos.x, mo.pos.z - this.pos.z);
-      tense = mo.state === 'hunt' ? 1 : clamp((16 - d) / 10, 0.3, 0.9);
-    }
+    // how scared it is: from what it has seen and heard, nothing else
+    const m = this.mem, ago = m ? G.t - m.t : 99;
+    const tense = this.seeing ? 1 : m && m.kind === 'seen' && ago < 10 ? 0.8 : m && ago < 6 ? 0.5 : 0;
     this.tense = damp(this.tense, tense, tense > this.tense ? 3 : 0.4, dt);
     this.senseT = (this.senseT || 0) - dt;
     if (this.senseT > 0) return;
-    this.senseT = 0.2;
+    this.senseT = 0.15;
+    this.perceive();
     const f = this.onFloor ? this.zone.floor : null;
     const h = this.headPos(tv);
-    // in a room it's checking: did it see it, or something you'd want?
+    // in a room it's checking: something you'd want?
     if (f && this.mode === 'check') {
-      if (same && Math.hypot(mo.pos.x - h.x, mo.pos.z - h.z) < 14 && !f.grid.losBlocked(h.x, h.y - f.y, h.z, mo.pos.x, mo.pos.y + 1.9 - f.y, mo.pos.z)) {
-        if (this.saw !== 'thing') { this.saw = 'thing'; this.say('thing', { now: true }); }
-      } else if (!this.saw) {
+      if (!this.saw) {
         for (const it of G.interact.items) {
           if (!it.isPickup || (it.enabled && !it.enabled()) || it.level !== this.level || this.pointed.has(it)) continue;
           const q = it.pos;
@@ -899,42 +1078,41 @@ export class Partner {
         }
       }
     }
-    // it heard something of the thing's, close: says so (not often)
-    this.reactT -= 0.2;
-    if (same && this.reactT <= 0 && mo.state !== 'hunt') {
-      const d = Math.hypot(mo.pos.x - this.pos.x, mo.pos.z - this.pos.z);
-      if (d < 14 && mo.body && mo.body.speed > 0.3) { this.say('heard'); this.reactT = 40 + Math.random() * 30; }
-    }
     // it can see it behind you and you're looking the other way
-    this.behindT -= 0.2;
-    if (same && this.behindT <= 0 && f) {
+    this.behindT -= 0.15;
+    if (same && this.seeing && this.behindT <= 0 && f) {
       const dm = Math.hypot(mo.pos.x - p.pos.x, mo.pos.z - p.pos.z);
       const toM = tv2.set(mo.pos.x - p.pos.x, 0, mo.pos.z - p.pos.z).normalize();
       const fw = Math.hypot(p.fwd.x, p.fwd.z) || 1;
       const facing = (toM.x * p.fwd.x + toM.z * p.fwd.z) / fw;
-      if (dm < 9 && facing < -0.4 && !f.grid.losBlocked(h.x, h.y - f.y, h.z, mo.pos.x, mo.pos.y + 1.9 - f.y, mo.pos.z)) { this.say('behind', { now: true }); this.behindT = 30; }
+      if (dm < 9 && facing < -0.4 && this.mode !== 'flee') { this.say('behind', { now: true }); this.behindT = 30; }
     }
     // a friend, not a dog: it notices what you do. You picked something up
     const n = G.invOrder ? G.invOrder.length : 0;
     if (this.invN !== undefined && n > this.invN && this.tense < 0.5 && Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) < 9) this.say('goodFind');
     this.invN = n;
     // you tried a door and it was locked
-    this.hintT = (this.hintT || 0) - 0.2;
+    this.hintT = (this.hintT || 0) - 0.15;
     if (f && this.hintT <= 0 && this.tense < 0.5) for (const d of this.doors()) {
       if (d.jiggle > 0.1 && d !== this.triedDoor && Math.hypot(d.mid.x - p.pos.x, d.mid.z - p.pos.z) < 2) { (this.triedDoors = this.triedDoors || new Set()).add(d); this.say('lockedHint'); this.hintT = 45; break; }
     }
     // it was close and now it's gone
     if (this.tense > 0.7) this.wasScared = true;
     else if (this.wasScared && this.tense < 0.2) { this.wasScared = false; this.say('relief'); }
+    // apart and back together
+    const pz = p.zone, apart = !pz || !this.zone || pz.kind !== this.zone.kind || (pz.kind === 'floor' && pz.level !== this.level) || Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) > 22;
+    this.apartT = apart && this.mode !== 'wait' && this.mode !== 'hide' ? (this.apartT || 0) + 0.15 : 0;
+    if (this.apartT > 12 && !this.apartSaid && this.tense < 0.4) { this.apartSaid = true; this.say('separated'); }
+    if (this.apartSaid && !apart && Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) < 5 && this.tense < 0.4) { this.apartSaid = false; this.say('reunion'); }
     // a long time on one floor
     if (p.zone && p.zone.kind === 'floor') {
       if (this.floorL !== p.zone.level) { this.floorL = p.zone.level; this.floorT = 0; this.suggested = false; }
-      this.floorT += 0.2;
+      this.floorT += 0.15;
       if (this.floorT > 240 && !this.suggested && this.tense < 0.3 && !this.cur) { this.suggested = true; this.say('suggest'); }
     }
     // proactive: it brings things up on its own, never when the thing in the building is close (then it keeps
     // quiet, and whispers if it has to speak)
-    this.proT = (this.proT ?? 20) - 0.2;
+    this.proT = (this.proT ?? 20) - 0.15;
     const calm = this.tense < 0.3 && !this.cur && !this.talkQ.length;
     if (calm && p.zone) {
       // somewhere new
@@ -956,34 +1134,66 @@ export class Partner {
       if (this.proT <= -40) { this.say(this.zone && this.zone.kind === 'outside' ? 'outside' : 'chat'); this.proT = 60 + Math.random() * 60; }
     }
     // you've stood still a long while
-    this.stillSaidT -= 0.2;
+    this.stillSaidT -= 0.15;
     if (p.stillT > 75 && this.stillSaidT <= 0 && this.tense < 0.3 && !this.cur) { this.say('still'); this.stillSaidT = 200; }
   }
+  // Where it looks comes from what it's interested in, never from where you're looking: what it saw or heard,
+  // you when it talks to you or when you keep looking at it (a beat late, the way a person notices), now and then
+  // the thing you've been looking at for a while, where it's walking, and little glances round a room.
   updateLook(dt) {
-    const p = G.player;
-    // what it looks at: where it's going when it walks, you when it's standing with you, the room when it's
-    // looking round in one
-    let yaw = 0, pitch = 0;
-    if (this.mode === 'check' && this.at) yaw = this.lookSweep || 0;
+    const p = G.player, h = this.headPos(tv2);
+    let want = null, pitch = 0, strong = false;
+    const at = (x, y, z) => { want = Math.atan2(-(x - h.x), -(z - h.z)); pitch = clamp(Math.atan2(y - h.y, Math.hypot(x - h.x, z - h.z)), -0.5, 0.4); };
+    // are you looking at it: your view on it, close enough, nothing between
+    const e = p.eyePos(tv), dx = h.x - e.x, dy = h.y - e.y, dz = h.z - e.z, dl = Math.hypot(dx, dy, dz) || 1;
+    const staring = dl < 14 && (dx * p.fwd.x + dy * p.fwd.y + dz * p.fwd.z) / dl > 0.975 && this.seenByPlayer();
+    if (staring) { if (!this.stareT) this.stareDelay = 0.5 + Math.random() * 0.7; this.stareT = (this.stareT || 0) + dt; this.unstareT = 0; }
+    else { this.unstareT = (this.unstareT || 0) + dt; if (this.unstareT > 0.6) { this.stareT = 0; this.gagDone = false; } }
+    // what you've been looking at a while (not it)
+    this.gazeS = (this.gazeS || 0) - dt;
+    if (this.gazeS <= 0) {
+      this.gazeS = 0.25;
+      const hit = G.world.raycast(e, p.fwd, 12), t = hit ? hit.t : 12, gx = e.x + p.fwd.x * t, gy = e.y + p.fwd.y * t, gz = e.z + p.fwd.z * t;
+      if (this.gazeP && Math.hypot(gx - this.gazeP.x, gz - this.gazeP.z) < 0.8 && !staring) this.gazeStill = (this.gazeStill || 0) + 0.25; else this.gazeStill = 0;
+      this.gazeP = { x: gx, y: gy, z: gz };
+      if (this.gazeStill > 2.2 && !this.shareT && (!this.shareCool || G.t > this.shareCool) && Math.random() < 0.5 && Math.hypot(gx - h.x, gz - h.z) > 1.5) { this.shareT = 2.4 + Math.random(); this.shareDelay = 0.5 + Math.random() * 0.5; this.shareP = { ...this.gazeP }; this.shareCool = G.t + 14; }
+    }
+    if (this.shareT > 0) { if (this.shareDelay > 0) this.shareDelay -= dt; else this.shareT -= dt; }
+    // a bit of business while you stare at it: a head tilt, a look behind itself, or a word
+    if (this.stareT > 4 && !this.gagDone && (!this.gagCool || G.t > this.gagCool)) {
+      this.gagDone = true; this.gagCool = G.t + 25;
+      const r = Math.random();
+      this.gag = r < 0.4 ? 'tilt' : r < 0.7 ? 'behind' : 'what'; this.gagT = this.gag === 'behind' ? 1.4 : 1.8;
+      if (this.gag === 'what') this.say('what', { now: true });
+    }
+    if (this.gagT > 0) this.gagT -= dt;
+    const m = this.mem, threat = m && m.level === this.level && (this.seeing || G.t - m.t < 3);
+    if (this.mode === 'flee') { const v = Math.hypot(this.vel.x, this.vel.y); if (v > 0.3) want = Math.atan2(-this.vel.x, -this.vel.y); if (this.seeing) at(G.monster.pos.x, G.monster.pos.y + 1.7, G.monster.pos.z); strong = true; }
+    else if (threat) { at(m.x, h.y, m.z); strong = true; }
+    else if (this.gagT > 0 && this.gag === 'behind') { want = this.yaw + Math.PI * 0.6 * (this.side || 1); pitch = 0; }
+    else if (this.cur && dl < 10) { at(e.x, e.y, e.z); strong = true; if (this.cur) pitch += Math.sin(G.t * 9) * 0.015; }
+    else if (this.stareT > this.stareDelay) { at(e.x, e.y, e.z); strong = true; }
+    else if (this.mode === 'check' && this.at) { want = this.yaw + (this.lookSweep || 0); }
+    else if (this.shareT > 0 && this.shareDelay <= 0 && this.shareP) { at(this.shareP.x, this.shareP.y, this.shareP.z); strong = Math.abs(angDiff(this.yaw, want)) < 1.6; }
     else {
-      // its eyes go where a person's would: round the room in little glances, back to you now and then (and
-      // always while it talks to you), ahead and to the sides as it walks
+      // little glances: round the room standing, ahead and to the sides walking; now and then at you
       this.glanceT -= dt;
       if (this.glanceT <= 0) {
         const r = Math.random();
-        this.glance = r < 0.25 ? 'you' : (Math.random() - 0.5) * (this.speed > 0.3 ? 1.2 : 2.2);
+        this.glance = r < (this.speed > 0.3 ? 0.08 : 0.14) ? 'you' : (Math.random() - 0.5) * (this.speed > 0.3 ? 1.1 : 1.9);
         this.glancePitch = (Math.random() - 0.6) * 0.35;
-        this.glanceT = 1.2 + Math.random() * 2.6;
+        this.glanceT = 1.4 + Math.random() * 2.8;
       }
-      if (this.cur || this.glance === 'you') {
-        const e = p.eyePos(tv), h = this.headPos(tv2);
-        const want = Math.atan2(-(e.x - h.x), -(e.z - h.z));
-        yaw = clamp(angDiff(this.yaw, want), -1.1, 1.1);
-        pitch = clamp(Math.atan2(e.y - h.y, Math.hypot(e.x - h.x, e.z - h.z)), -0.5, 0.4);
-        if (this.cur) pitch += Math.sin(G.t * 9) * 0.015; // a small nod as it talks
-      } else { yaw = this.glance; pitch = this.glancePitch; }
+      if (this.glance === 'you' && dl < 12) at(e.x, e.y, e.z);
+      else { want = this.yaw + (typeof this.glance === 'number' ? this.glance : 0); pitch = this.glancePitch || 0; }
     }
-    this.headYaw = damp(this.headYaw, yaw, 3.2, dt); this.headPitch = damp(this.headPitch, pitch, 3.2, dt);
+    if (want === null) want = this.yaw;
+    // the body follows only the things it really means to look at, and only when standing (see idle)
+    this.lookWant = strong ? want : undefined;
+    const yaw = clamp(angDiff(this.yaw, want), -1.15, 1.15);
+    const rate = strong ? 2.6 : 3.2;
+    this.headYaw = damp(this.headYaw, yaw, rate, dt); this.headPitch = damp(this.headPitch, pitch, rate, dt);
+    this.headRoll = damp(this.headRoll || 0, this.gagT > 0 && this.gag === 'tilt' ? 0.32 : 0, 3, dt);
   }
   // its flashlight is its own: on while it's moving or looking round a room, lowered and switched off when it
   // has stood still beside you for a while, off when it's hiding. It doesn't copy yours.

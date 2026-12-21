@@ -7,6 +7,10 @@
 //   5. caught: the thing in the building finds it alone, it's gone for the run, you aren't touched
 //   6. movement is yours: the same stepBody numbers (top speed walking, sprinting, crouched; stamina)
 //   7. screenshots into shots/: its face, following on the stairs, the talk wheel, a line on screen
+//   9. a friend, not a follower: never mirrors where you look; looks back a beat after you stare at it, and
+//      doesn't turn away when you walk backwards looking at it; stops beside you on Stay close; sees the thing
+//      on its own and runs back to you with a warning; a plain sprint is no alarm; won't go where it saw it,
+//      asks once about where it heard it
 //   8. a teammate: shut in with you at the entrance, searches on its own, tries a locked door and says so,
 //      talks only about where it is, its own flashlight, T opens the wheel
 // usage: npm run dev && CHROME_PATH=... node tools/partner.mjs [only=1,2,...]
@@ -107,13 +111,16 @@ if (want(1)) {
     if (L) {
       const [vx, vz] = L.walk, yw = Math.atan2(-vx, -vz);
       P.place(L.wx - vx * 1.2, 0, L.wz - vz * 1.2, yw); G.partner.place(L.wx - vx * 1.9, 0, L.wz - vz * 1.9, yw); G.partner.setMode('follow'); P.reset();
-      const a0 = L.angle;
+      const a0 = L.angle, all0 = f.turnstiles.reduce((s, l) => s + Math.abs(l.angle), 0);
       P.walkTo(L.wx + vx * 2.3, L.wz + vz * 2.3, 0.2, 10); P.walkTo(L.wx + vx * 4.0, L.wz + vz * 4.0, 0.3, 8);
       const a1 = L.angle; P.idle(6);
       const past = (G.partner.pos.x - L.wx) * vx + (G.partner.pos.z - L.wz) * vz, turned = ((L.angle - a0) * 180 / Math.PI).toFixed(0);
       rows.push(`turnstile: you through, arm turned ${((a1 - a0) * 180 / Math.PI).toFixed(0)} deg; partner ${past.toFixed(2)} m past the line after, arm turned ${turned} deg in all, biggest partner step ${P.watch.maxJump.toFixed(2)} m`);
       if (past < 0.9) fails.push(`the partner didn't get through the turnstile (${past.toFixed(2)} m past, ${P.pa()})`);
-      if (Math.abs(L.angle - a0) < 4.1) fails.push(`the arm turned ${turned} deg for the two of you; it should be two thirds of a turn each`);
+      // (it may take the lane beside yours, as a person walking beside you would)
+      const all = f.turnstiles.reduce((s, l) => s + Math.abs(l.angle), 0) - all0;
+      rows.push(`turnstiles: ${(all * 180 / Math.PI).toFixed(0)} deg of turning in all lanes for the two of you`);
+      if (all < 4.1) fails.push(`the arms turned ${(all * 180 / Math.PI).toFixed(0)} deg for the two of you; it should be two thirds of a turn each`);
       if (P.watch.teleports) fails.push('the partner jumped going through the turnstile');
     } else fails.push('no turnstiles');
     return { rows, fails };
@@ -334,6 +341,121 @@ if (want(8)) {
   // T opens the wheel
   const t = await ev(() => { const G = __G, P = __P; G.partner.closeWheel(false); G.input.pressed = { KeyT: true }; P.frame({ KeyT: true }); const open1 = G.partner.wheelOpen; G.partner.closeWheel(false); return open1; });
   log('  T: wheel ' + (t ? 'opens' : 'did not open')); verdict('talk key', t ? [] : ['T did not open the talk wheel']);
+}
+
+// ---- 9. a friend ----
+if (want(9)) {
+  const r = await ev(() => {
+    const G = __G, P = __P, fails = [], rows = [], pa = G.partner, f = G.world.floors.get(3), g = f.grid, Y = f.y;
+    const ad = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
+    const facing = () => pa.yaw + pa.headYaw;
+    const toYou = () => Math.atan2(-(G.player.pos.x - pa.pos.x), -(G.player.pos.z - pa.pos.z));
+    // a long open run of floor: start, direction, the length that's clear with a metre and a half either side
+    let lane = null;
+    // (scanned over the whole floor, half a metre apart, the longest such run wins)
+    for (let x = 2; x < g.W - 2 && !lane; x += 0.5) for (let z = 2; z < g.Hc - 2 && !lane; z += 0.5) {
+      if (!g.navOk(Math.floor(x * 5), Math.floor(z * 5))) continue;
+      for (const [dx, dz] of [[1, 0], [0, 1]]) {
+        const L = 21, ok = (o) => g.walkLine(x - dz * o, z + dx * o, x + dx * L - dz * o, z + dz * L + dx * o);
+        if (ok(0) && ok(1.1) && ok(-1.1)) { lane = { x, z, dx, dz, L }; break; }
+      }
+    }
+    if (!lane) return { rows, fails: ['no long open run of floor on floor 4 to test on'] };
+    const yawAlong = Math.atan2(-lane.dx, -lane.dz);
+    rows.push(`test run: ${lane.x.toFixed(1)},${lane.z.toFixed(1)} heading ${lane.dx},${lane.dz}, ${lane.L} m`);
+    P.quiet(); pa.enable(true);
+    // (a) never mirrors: you stand and sweep your view left and right; its facing must not track yours
+    P.place(lane.x, Y, lane.z, yawAlong); pa.place(lane.x + lane.dz * 1.3, Y, lane.z - lane.dx * 1.3, yawAlong + 0.4); pa.setMode('follow'); pa.closeUntil = 0; pa.searchCool = 1e9; P.idle(2);
+    let match = 0, n = 0;
+    for (let t = 0; t < 14; t += 1 / 30) { G.player.yaw = yawAlong + Math.sin(t * 0.9) * 1.3; P.frame({}); if (t > 2) { n++; if (Math.abs(ad(facing(), G.player.yaw)) < 0.25) match++; } }
+    rows.push(`mirror: its facing matched yours in ${(100 * match / n).toFixed(0)}% of frames while you swept your view`);
+    if (match / n > 0.5) fails.push(`it mirrors where you look (${(100 * match / n).toFixed(0)}% of frames)`);
+    pa.searchCool = 3;
+    // (b) you walk backwards looking at it, then stop: it doesn't turn away
+    P.place(lane.x + lane.dx * 2, Y, lane.z + lane.dz * 2, yawAlong); pa.place(lane.x + lane.dx * 5, Y, lane.z + lane.dz * 5, yawAlong); pa.setMode('follow'); pa.searchCool = 1e9; P.idle(0.5);
+    let away = 0, last = 0;
+    const lookAtIt = () => { const h = pa.headPos(new G.THREE.Vector3()); G.game.aim(h.x, h.y, h.z); };
+    for (let t = 0; t < 7; t += 1 / 30) { lookAtIt(); P.frame(t < 3.5 ? { KeyS: true } : {}); if (t > 4.5) { const c = Math.cos(ad(facing(), toYou())); if (c < -0.3) away++; last = c; } }
+    rows.push(`walking backwards looking at it: at the end it faces you ${last.toFixed(2)} (1 = straight at you), turned away in ${away} frames`);
+    if (away > 3) fails.push('it turned away from you while you looked at it');
+    if (last < 0.6) fails.push('after you stopped looking at it, it never looked back at you');
+    // (c) it looks back a beat after you turn to stare at it, not at once
+    P.place(lane.x, Y, lane.z, yawAlong); pa.place(lane.x + lane.dz * 1.6, Y, lane.z - lane.dx * 1.6, 0); pa.setMode('follow'); pa.searchCool = 1e9; P.idle(1.5);
+    // turned square away from you, then you look at it
+    // (standing where it is, so it isn't also walking over to you)
+    pa.setMode('wait'); pa.yaw = toYou() + Math.PI; pa.headYaw = 0; pa.stareT = 0; P.idle(0.1);
+    let c03 = null, cEnd = null;
+    const tr = [];
+    for (let t = 0; t < 5; t += 1 / 30) { lookAtIt(); P.frame({}); const c = Math.cos(ad(facing(), toYou())); if (t < 0.3) c03 = c; if (t < 3.7) cEnd = c; if (Math.round(t * 30) % 15 === 0) tr.push(`${t.toFixed(1)}:${c.toFixed(2)}`); }
+    rows.push('  facing you over 5 s: ' + tr.join(' ') + (pa.gag ? ` (then: ${pa.gag})` : ''));
+    pa.setMode('follow');
+    rows.push(`look back: facing you ${c03.toFixed(2)} at 0.3 s, ${cEnd.toFixed(2)} at 3.6 s`);
+    if (cEnd < 0.8) fails.push('you stared at it and it never looked back');
+    if (c03 > 0.8) fails.push('it snapped round to you the instant you looked');
+    pa.searchCool = 3;
+    // (d) Stay close: you walk and stop; it stops beside you, not right behind
+    P.place(lane.x, Y, lane.z, yawAlong); pa.place(lane.x - lane.dx * 1.2, Y, lane.z - lane.dz * 1.2, yawAlong); P.cmd('follow'); P.idle(0.5);
+    P.walkTo(lane.x + lane.dx * 12, lane.z + lane.dz * 12, 0.3, 12); P.idle(3);
+    const ox = pa.pos.x - G.player.pos.x, oz = pa.pos.z - G.player.pos.z, od = Math.hypot(ox, oz), behind = -(ox * lane.dx + oz * lane.dz) / (od || 1);
+    rows.push(`stay close: stopped ${od.toFixed(2)} m from you, ${behind > 0.92 ? 'right behind you' : 'beside you'} (${behind.toFixed(2)})`);
+    if (od < 0.7 || od > 3) fails.push(`it stopped ${od.toFixed(2)} m from you`);
+    if (behind > 0.92) fails.push('it stopped right behind you, not beside you');
+    // (e) a plain sprint, nothing about: no alarm
+    P.quiet(); pa.mem = null; pa.setMode('follow'); pa.closeUntil = 0;
+    P.place(lane.x, Y, lane.z, yawAlong); pa.place(lane.x - lane.dx * 1.5, Y, lane.z - lane.dz * 1.5, yawAlong); P.idle(0.5);
+    const alarm = new Set(['spotted', 'spottedNear', 'suspicious', 'backOut', 'behind']);
+    const s0 = pa.say.bind(pa), said = []; pa.say = (k, o) => { said.push(k); return s0(k, o); };
+    P.walkTo(lane.x + lane.dx * 20, lane.z + lane.dz * 20, 0.4, 10, true); let maxT = 0, fled = false;
+    for (let t = 0; t < 4; t += 1 / 30) { P.frame({}); maxT = Math.max(maxT, pa.tense); if (pa.mode === 'flee') fled = true; }
+    pa.say = s0;
+    const bad = said.filter((k) => alarm.has(k));
+    rows.push(`plain sprint: tense at most ${maxT.toFixed(2)}, fled ${fled}, lines ${said.join(', ') || 'none'}`);
+    if (bad.length || fled || maxT > 0.2) fails.push('it panicked on a plain sprint with nothing about: ' + (bad.join(', ') || 'fled or tense'));
+    // (f) it sees the thing ahead while you look the other way: it runs back to you and tells you to run
+    P.quiet(); pa.mem = null;
+    P.place(lane.x, Y, lane.z, yawAlong + Math.PI); // you, facing back the way you came
+    // it has gone on ahead to look at something further along
+    pa.place(lane.x + lane.dx * 6, Y, lane.z + lane.dz * 6, yawAlong); pa.setMode('check'); pa.auto = true; pa.goal = { x: lane.x + lane.dx * 13, z: lane.z + lane.dz * 13 }; pa.at = false; pa.searchCool = 1e9; pa.headYaw = 0; P.idle(0.4);
+    const mo = G.monster, d0 = P.dist();
+    mo.appear(3, lane.x + lane.dx * 19, lane.z + lane.dz * 19, yawAlong + Math.PI);
+    const said2 = []; pa.say = (k, o) => { said2.push(k); return s0(k, o); };
+    let sawAt = null, minToMo = 99, maxSp = 0, t = 0;
+    for (; t < 5; t += 1 / 30) {
+      P.frame({}); G.player.yaw = yawAlong + Math.PI;
+      if (pa.seeing && sawAt === null) sawAt = t;
+      if (sawAt !== null) { maxSp = Math.max(maxSp, pa.speed); minToMo = Math.min(minToMo, Math.hypot(pa.pos.x - mo.pos.x, pa.pos.z - mo.pos.z)); }
+      if (pa.dead || pa.seizedBy) break;
+    }
+    pa.say = s0;
+    const d1 = P.dist();
+    rows.push(`spotted it: saw it at ${sawAt === null ? 'never' : sawAt.toFixed(2) + ' s'}, said ${said2.join(', ') || 'nothing'}, ${d0.toFixed(1)} m from you before, ${d1.toFixed(1)} m after, top speed ${maxSp.toFixed(1)} m/s, mode ${pa.mode}${pa.seizedBy || pa.dead ? ' (caught)' : ''}`);
+    if (sawAt === null) fails.push('it never saw the thing standing in front of it');
+    else {
+      if (!said2.includes('spotted')) fails.push('it saw it and said nothing to warn you');
+      if (!(pa.seizedBy || pa.dead) && d1 > d0 - 2) fails.push(`it didn't come back to you (${d0.toFixed(1)} m to ${d1.toFixed(1)} m)`);
+      if (maxSp < 3) fails.push(`it didn't run (top speed ${maxSp.toFixed(1)} m/s)`);
+    }
+    P.quiet(); pa.enable(true);
+    // (g) it won't go where it saw it, and asks once about where it heard it
+    P.place(lane.x, Y, lane.z, yawAlong); pa.place(lane.x + lane.dz * 1.3, Y, lane.z - lane.dx * 1.3, yawAlong); P.idle(0.3);
+    const tgt = pa.checkTarget();
+    if (tgt) {
+      const said3 = []; pa.say = (k, o) => { said3.push(k); return s0(k, o); };
+      pa.mem = { x: tgt.x, z: tgt.z, t: G.t, kind: 'seen', level: 3 }; const p0 = pa.pos.clone();
+      P.cmd('check'); P.idle(3);
+      const moved = Math.hypot(pa.pos.x - p0.x, pa.pos.z - p0.z);
+      pa.mem = { x: tgt.x, z: tgt.z, t: G.t, kind: 'heard', level: 3 };
+      P.cmd('check'); const m1 = pa.mode; P.idle(0.5); pa.mem = { x: tgt.x, z: tgt.z, t: G.t, kind: 'heard', level: 3 }; P.cmd('check'); const m2 = pa.mode, careful = pa.careful;
+      pa.say = s0;
+      rows.push(`orders: where it saw it -> ${said3[0]}, moved ${moved.toFixed(2)} m; where it heard it -> ${said3[1]} (mode ${m1}), asked again -> ${said3[2]} (mode ${m2}, careful ${careful})`);
+      if (said3[0] !== 'refuse' || moved > 1.5) fails.push('it went toward where it had seen the thing');
+      if (said3[1] !== 'hesitate' || m1 === 'check') fails.push('it went straight toward where it heard something, without asking');
+      if (m2 !== 'check' || !careful) fails.push('asked again, it didn\'t go carefully');
+      pa.mem = null; pa.setMode('follow');
+    } else fails.push('nowhere to send it on the test run');
+    return { rows, fails };
+  });
+  r.rows.forEach((s) => log('  ' + s)); verdict('friend', r.fails);
 }
 
 // ---- 7. pictures ----

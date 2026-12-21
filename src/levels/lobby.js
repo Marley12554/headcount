@@ -161,7 +161,7 @@ export const lobby = {
       // chain through both pull handles, sagging, links alternating flat and edge-on, padlock at the low point
       for (let k = 0; k < 9; k++) { B.push(xc - 0.12 + k * 0.03, 1.0 - Math.sin(Math.PI * k / 8) * 0.05, 0.62, 0, (k % 2) * Math.PI / 2, 0); B.box('steel_dark', 0, -0.006, 0, 0.04, 0.012, 0.02); B.pop(); }
       B.box('yellow_metal', xc, 0.874, 0.62, 0.06, 0.07, 0.025);
-      floor.interact({ pos: new THREE.Vector3(xc, 1.0, 0.65), radius: 0.4, reach: 1.8, use() { G.audio.play('chain', { pos: { x: xc, y: 1, z: 0.6 } }); G.audio.play('rattle', { pos: { x: xc, y: 1, z: 0.6 }, vol: 0.4 }); } });
+      floor.interact({ pos: new THREE.Vector3(xc, 1.0, 0.65), radius: 0.4, reach: 1.8, use() { G.audio.play('chain', { pos: { x: xc, y: 1, z: 0.6 } }); G.audio.play('rattle', { pos: { x: xc, y: 1, z: 0.6 }, vol: 0.4 }); if (G.game && G.game.frontLine) G.game.frontLine(); } });
     }
     // ---------------- security office (x1..9, z13..19) ----------------
     B.box('desk', 4.5, 0, 13.55, 5, 0.9, 0.6); B.box('laminate', 4.5, 0.9, 13.5, 5.1, 0.04, 0.7);
