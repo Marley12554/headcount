@@ -159,7 +159,7 @@ export class Audio {
   gain(v = 1) { const g = this.ctx.createGain(); g.gain.value = v; return g; }
   osc(type, f) { const o = this.ctx.createOscillator(); o.type = type; o.frequency.value = f; return o; }
   // destination for a sound: positional or not
-  out({ pos = null, vol = 1, occl = 0, rev = 1, bus = null } = {}) {
+  out({ pos = null, vol = 1, occl = 0, rev = 1, bus = null, ref = 1.2, roll = 1.1 } = {}) {
     const ctx = this.ctx;
     const g = this.gain(vol);
     let node = g;
@@ -167,7 +167,7 @@ export class Audio {
     let last = node;
     if (pos) {
       const p = ctx.createPanner();
-      p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = 1.2; p.rolloffFactor = 1.1; p.maxDistance = 80;
+      p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = ref; p.rolloffFactor = roll; p.maxDistance = 80;
       if (p.positionX) { p.positionX.value = pos.x; p.positionY.value = pos.y; p.positionZ.value = pos.z; } else p.setPosition(pos.x, pos.y, pos.z);
       node.connect(p); last = p;
     }
@@ -234,7 +234,7 @@ export class Audio {
     if (!this.ok) return;
     const ctx = this.ctx;
     const t = ctx.currentTime + (o.delay || 0);
-    const d = this.out({ pos: o.pos, vol: o.vol ?? 1, occl: o.occl || 0, rev: o.rev ?? 1 });
+    const d = this.out({ pos: o.pos, vol: o.vol ?? 1, occl: o.occl || 0, rev: o.rev ?? 1, ref: o.ref ?? 1.2, roll: o.roll ?? 1.1 });
     const fn = this.sounds[name];
     if (fn) fn.call(this, d, t, o);
   }

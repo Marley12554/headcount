@@ -40,7 +40,7 @@
   <div id="startBtn" class="btn">Begin</div>
   <div id="partnerBtn" class="btn small">AI partner: Off</div>
   <div id="contBtn" class="btn hidden">Continue</div>
-  <div class="ctl desk">WASD move · Mouse look · E interact · F light · Shift run · Ctrl crouch · I pockets<span class="pq"> · Q talk</span> · Alt+Enter fullscreen</div>
+  <div class="ctl desk">WASD move · Mouse look · E interact · F light · Shift run · Ctrl crouch · I pockets<span class="pq"> · T talk</span> · Alt+Enter fullscreen</div>
   <div class="ctl tch">Left thumb moves · Drag to look</div>
   <div id="titleSettings" class="btn small">Settings</div>
 </div>
@@ -56,9 +56,29 @@
   <div class="setting check"><label><input id="sCrouch" type="checkbox"> Toggle crouch</label></div>
   <div class="setting check" id="sFullRow"><label><input id="sFull" type="checkbox"> Fullscreen</label></div>
   <div class="calib"><div class="calibbox"><span></span></div><div class="calibbox"><span></span></div><div class="calibtxt">Left square just visible, right square hidden.</div><div id="brightDefault" class="btn tiny">Default</div></div>
+  <div id="controlsBtn" class="btn small">Controls</div>
   <div id="defaultsBtn" class="btn small">Default</div>
   <div id="restartBtn" class="btn small">Restart from checkpoint</div>
 </div>
+<div id="controls" class="hidden">
+  <div class="pt">Controls</div>
+  <div class="ckeys">
+    <div><b>W A S D</b><span>Move</span></div>
+    <div><b>Mouse</b><span>Look</span></div>
+    <div><b>Shift</b><span>Run</span></div>
+    <div><b>Ctrl</b><span>Crouch</span></div>
+    <div><b>E</b><span>Use, open, pick up</span></div>
+    <div><b>F</b><span>Flashlight</span></div>
+    <div><b>I</b><span>Pockets</span></div>
+    <div><b>1&#8209;9 / scroll</b><span>Choose what to hold</span></div>
+    <div class="pq"><b>T</b><span>Talk to your partner (hold)</span></div>
+    <div><b>H</b><span>Controls</span></div>
+    <div><b>Esc</b><span>Pause and settings</span></div>
+    <div><b>Alt+Enter</b><span>Fullscreen</span></div>
+  </div>
+  <div id="controlsBack" class="btn small">Back</div>
+</div>
+<div id="hintH">Press H to see the controls</div>
 <div id="ending" class="hidden"><div id="endText"></div></div>
 <div id="clickcatch" class="hidden">Click to continue</div>
 <script>/*JS*/</script>

@@ -84,10 +84,10 @@ export const lobby = {
     const r = mulberry32(7);
     coreDressing(floor, B, g, { seed: 1 });
     // ---------------- atrium ----------------
-    // reception desk: three segments
-    B.box('wall_stone', 24, 0, 4.7, 7.6, 1.08, 0.12);
-    B.box('desk_dark', 24, 1.08, 4.65, 7.8, 0.05, 0.42);
-    B.box('desk_dark', 24, 0.72, 5.15, 7.4, 0.04, 0.8);
+    // reception desk: one front run butted into the two end panels, so there's no gap at either end
+    B.box('wall_stone', 24, 0, 4.7, 8.3, 1.08, 0.12);
+    B.box('desk_dark', 24, 1.08, 4.65, 8.36, 0.05, 0.42);
+    B.box('desk_dark', 24, 0.72, 5.15, 8.06, 0.04, 0.8);
     B.box('wall_stone', 19.9, 0, 5.3, 0.12, 1.08, 1.3); B.box('wall_stone', 28.1, 0, 5.3, 0.12, 1.08, 1.3);
     g.rasterBox(19.8, 4.55, 28.2, 4.85, 1.1); g.rasterBox(19.8, 4.55, 20.0, 6.0, 1.1); g.rasterBox(28.0, 4.55, 28.2, 6.0, 1.1);
     for (const x of [21.5, 24, 26.5]) {

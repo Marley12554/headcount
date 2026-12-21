@@ -147,8 +147,12 @@ export class FloorGrid {
 
   // rasterize a prop footprint (world coords relative to floor). subcells whose centers lie inside.
   rasterBox(x0, z0, x1, z1, h, { mv = 1, occ = true, kind = K.PROP, y0 = 0 } = {}) {
-    const sx0 = Math.ceil(x0 * SUB - 0.5 + 1e-4), sx1 = Math.floor(x1 * SUB - 0.5 - 1e-4);
-    const sz0 = Math.ceil(z0 * SUB - 0.5 + 1e-4), sz1 = Math.floor(z1 * SUB - 0.5 - 1e-4);
+    let sx0 = Math.ceil(x0 * SUB - 0.5 + 1e-4), sx1 = Math.floor(x1 * SUB - 0.5 - 1e-4);
+    let sz0 = Math.ceil(z0 * SUB - 0.5 + 1e-4), sz1 = Math.floor(z1 * SUB - 0.5 - 1e-4);
+    // a box thinner than a cell that misses every cell centre (a glass panel, a rail) still has to block:
+    // it takes the cell its middle is in
+    if (sx1 < sx0) { sx0 = sx1 = Math.floor((x0 + x1) / 2 * SUB); this.thinFixed = (this.thinFixed || 0) + 1; }
+    if (sz1 < sz0) { sz0 = sz1 = Math.floor((z0 + z1) / 2 * SUB); this.thinFixed = (this.thinFixed || 0) + 1; }
     for (let sz = sz0; sz <= sz1; sz++) for (let sx = sx0; sx <= sx1; sx++) {
       if (sx < 0 || sz < 0 || sx >= this.SW || sz >= this.SH) continue;
       const i = this.si(sx, sz);

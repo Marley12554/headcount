@@ -7,6 +7,8 @@
 //   5. caught: the thing in the building finds it alone, it's gone for the run, you aren't touched
 //   6. movement is yours: the same stepBody numbers (top speed walking, sprinting, crouched; stamina)
 //   7. screenshots into shots/: its face, following on the stairs, the talk wheel, a line on screen
+//   8. a teammate: shut in with you at the entrance, searches on its own, tries a locked door and says so,
+//      talks only about where it is, its own flashlight, T opens the wheel
 // usage: npm run dev && CHROME_PATH=... node tools/partner.mjs [only=1,2,...]
 import { open } from './harness.mjs';
 import fs from 'fs';
@@ -60,6 +62,23 @@ const log = (s) => { out.push(s); console.log(s); };
 const verdict = (name, fails) => log(`== ${name}: ${fails.length ? 'FAIL' : 'ok'}` + (fails.length ? '\n  - ' + fails.join('\n  - ') : ''));
 
 // ---- 1. follow outside, into the lobby, through a turnstile ----
+// ---- 8a. the entrance, when section 1 (which walks in through the same door) isn't run ----
+if (want(8) && !want(1)) {
+  const r = await ev(() => {
+    const G = __G, P = __P, fails = [], rows = [], pa = G.partner;
+    // the entrance: you go in through the side door and turn into the lobby; the building shuts behind you.
+    // It must not shut on the partner
+    P.place(39.5, -0.15, -1.6, Math.PI); pa.enable(true); P.reset(); pa.place(38.5, -0.15, -2.4, 0); pa.setMode('follow'); P.idle(0.5);
+    for (const [x, z] of [[50, 2], [49.4, 8.5], [46.4, 8.5], [43.0, 8.5], [38.0, 8.6]]) { const w = P.walkTo(x, z, 0.45, 30); if (!w.ok) { fails.push('you got stuck at ' + w.at); break; } }
+    P.idle(5);
+    rows.push(`entrance: sealed=${!!G.flag('sealed')}, partner in ${pa.zone ? pa.zone.kind : '-'} at ${P.pa()}`);
+    if (!G.flag('sealed')) fails.push('the building never shut behind you');
+    if (!pa.zone || pa.zone.kind !== 'floor') fails.push('the partner was left outside');
+    return { rows, fails };
+  });
+  r.rows.forEach((s) => log('  ' + s)); verdict('shut in together', r.fails);
+}
+
 if (want(1)) {
   const r = await ev(() => {
     const G = __G, P = __P, fails = [], rows = [];
@@ -71,8 +90,14 @@ if (want(1)) {
       P.idle(4);
       const d = P.dist();
       rows.push(`${name}: partner ${d.toFixed(1)} m from you (${P.pa()})`);
-      if (d > 4.5) fails.push(`${name}: the partner was ${d.toFixed(1)} m away after you stopped`);
+      // (once you stop, it may go and look round on its own: that's searching, not lagging)
+      if (d > 4.5 && !(G.partner.mode === 'check' && G.partner.auto)) fails.push(`${name}: the partner was ${d.toFixed(1)} m away after you stopped`);
     }
+    // one step further in: the building shuts behind the two of you, never on it
+    P.walkTo(38.0, 8.6, 0.45, 20); P.idle(5);
+    rows.push(`shut in: sealed=${!!G.flag('sealed')}, partner in ${G.partner.zone ? G.partner.zone.kind : '-'}`);
+    if (!G.flag('sealed')) fails.push('the building never shut behind you');
+    if (!G.partner.zone || G.partner.zone.kind !== 'floor') fails.push('the partner was left outside');
     const W = P.watch;
     rows.push(`walk: ${W.frames} frames, biggest step ${W.maxJump.toFixed(2)} m, ${W.teleports} catch-ups, ${W.overlap} frames standing in you, furthest ${W.maxBehind.toFixed(1)} m`);
     if (W.overlap > 3) fails.push(`it stood inside you for ${W.overlap} frames`);
@@ -179,12 +204,17 @@ if (want(4)) {
       if (!best || t > best.t) best = { a, t };
     }
     G.player.yaw = best.a; G.player.pitch = 0; G.player.updateCamera(0);
+    const trace = []; const s0 = pa.say.bind(pa), m0 = pa.setMode.bind(pa);
+    pa.say = (k, o) => { trace.push('say ' + k); return s0(k, o); }; pa.setMode = (m) => { trace.push('mode ' + m); return m0(m); };
     P.cmd('check');
     const said = pa.cur ? pa.cur.text : (pa.talkQ[0] || {}).text;
     let maxD = 0, back = false, t = 0;
-    while (t < 40) { P.frame({}); t += 1 / 30; maxD = Math.max(maxD, P.dist()); if (maxD > 3 && pa.mode === 'follow') { back = true; break; } }
-    P.idle(1);
-    const report = pa.cur ? pa.cur.text : '';
+    const heard = new Set();
+    while (t < 40) { P.frame({}); t += 1 / 30; maxD = Math.max(maxD, P.dist()); if (pa.cur && pa.cur.text !== said) heard.add(pa.cur.text); if (maxD > 3 && pa.mode === 'follow') { back = true; break; } }
+    for (let k = 0; k < 90; k++) { P.frame({}); if (pa.cur && pa.cur.text !== said) heard.add(pa.cur.text); }
+    P.idle(1); pa.say = s0; pa.setMode = m0;
+    const report = [...heard].join(' / ');
+    if (!report) rows.push('  trace: ' + trace.slice(0, 12).join(', '));
     rows.push(`check: sent ${best.t.toFixed(1)} m off ("${said}"), went as far as ${maxD.toFixed(1)} m, back=${back} in ${t.toFixed(1)} s, then "${report}"`);
     if (maxD < 3) fails.push('it didn\'t go to check the room');
     if (!back) fails.push('it didn\'t come back from checking');
@@ -260,6 +290,49 @@ if (want(6)) {
     return { rows, fails };
   });
   r.rows.forEach((s) => log('  ' + s)); verdict('movement', r.fails);
+}
+
+// ---- 8. a teammate ----
+if (want(8)) {
+  const r = await ev(() => {
+    const G = __G, P = __P, fails = [], rows = [], pa = G.partner;
+    // searching: you linger on floor 4; it goes and looks on its own
+    const f = G.world.floors.get(3), g = f.grid, w0 = g.nearestWalkable(12, 6.5, 3), X = (w0[0] + 0.5) * 0.2, Z = (w0[1] + 0.5) * 0.2;
+    P.place(X, f.y, Z, 0); pa.place(X + 1.2, f.y, Z + 0.4, 0); pa.setMode('follow'); pa.searchCool = 0;
+    let searched = 0, said = new Set(), far = 0;
+    for (let k = 0; k < 30 * 25; k++) { P.frame({}); if (pa.mode === 'check' && pa.auto) searched++; far = Math.max(far, P.dist()); if (pa.cur) said.add(pa.cur.text); }
+    rows.push(`searching: ${(searched / 30).toFixed(1)} s of its own looking in 25 s of you standing still, as far as ${far.toFixed(1)} m; said: ${[...said].join(' / ') || '(nothing)'}`);
+    if (searched < 30) fails.push('it never went looking on its own while you lingered');
+    // the locked office door on floor 4: sent to check it, it tries it and says it's locked, never "empty"
+    const door = f.doors.find((d) => d.lock); P.idle(0.1);
+    if (door) {
+      const ww = g.nearestWalkable(door.mid.x + 1.6, door.mid.z, 1.5) || g.nearestWalkable(door.mid.x - 1.6, door.mid.z, 1.5);
+      const sx = (ww[0] + 0.5) * 0.2, sz = (ww[1] + 0.5) * 0.2;
+      P.place(sx + 1.2, f.y, sz + 0.8, 0); pa.place(sx, f.y, sz + 0.4, 0); pa.setMode('wait');
+      pa.goal = { x: sx, z: sz }; pa.mode = 'check'; pa.auto = false; pa.at = false; pa.saw = null; pa.path = null; pa.triedDoor = null;
+      const lines = new Set();
+      for (let k = 0; k < 30 * 8; k++) { P.frame({}); if (pa.cur) lines.add(pa.cur.text); }
+      const all = [...lines].join(' / ');
+      rows.push(`locked door: still locked=${!!door.lock}, said: ${all || '(nothing)'}`);
+      if (!/lock/i.test(all)) fails.push('it didn\'t say the door was locked');
+      if (/empty|nothing in there|nobody in there|clear/i.test(all)) fails.push('it said the room was clear without getting in');
+    } else fails.push('no locked door on floor 4 to try');
+    // where it talks: outside it never says "in here"
+    pa.place(27.5, -0.15, -30, 0); pa.zone = pa.zoneAt(); const bad = [];
+    for (let k = 0; k < 40; k++) { pa.talkQ = []; pa.cur = null; pa.smallTalk(); const t = pa.talkQ[0] && pa.talkQ[0].text; if (t && /in here|this floor|floors|desks/i.test(t)) bad.push(t); }
+    rows.push(`outside small talk: ${bad.length ? 'said ' + bad[0] : 'nothing about being inside in 40 tries'}`);
+    if (bad.length) fails.push('outside it talked about being inside: ' + bad[0]);
+    // its flashlight is its own: yours off, it walking, its on
+    G.flashlight.toggle(false); P.place(X, f.y, Z, 0); pa.place(X + 3, f.y, Z + 3, 0); pa.setMode('follow');
+    for (let k = 0; k < 20; k++) P.frame({});
+    rows.push(`flashlight: yours ${G.flashlight.on}, its ${pa.lightOn} while it moves`);
+    if (!pa.lightOn) fails.push('its light only follows yours');
+    return { rows, fails };
+  });
+  r.rows.forEach((s) => log('  ' + s)); verdict('teammate', r.fails);
+  // T opens the wheel
+  const t = await ev(() => { const G = __G, P = __P; G.partner.closeWheel(false); G.input.pressed = { KeyT: true }; P.frame({ KeyT: true }); const open1 = G.partner.wheelOpen; G.partner.closeWheel(false); return open1; });
+  log('  T: wheel ' + (t ? 'opens' : 'did not open')); verdict('talk key', t ? [] : ['T did not open the talk wheel']);
 }
 
 // ---- 7. pictures ----

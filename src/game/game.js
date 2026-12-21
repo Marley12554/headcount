@@ -173,8 +173,17 @@ export class Game {
     $('restartBtn').addEventListener('click', () => { this.resume(); this.respawn(true); });
     $('titleSettings').addEventListener('click', () => { this.settingsFromTitle = true; $('title').classList.add('hidden'); $('pause').classList.remove('hidden'); $('restartBtn').classList.add('hidden'); $('resumeBtn').textContent = 'Back'; });
     $('clickcatch').addEventListener('click', () => { input.lock(); });
+    // H: the controls, any time in play. The game pauses behind them
+    window.addEventListener('keydown', (e) => {
+      if (e.code !== 'KeyH' || e.repeat || !this.started || input.touchMode) return;
+      if (this.controlsOpen) this.closeControls(); else if (G.state === 'play' && !this.paused) this.openControls();
+    });
+    window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && this.controlsOpen) this.closeControls(); });
+    $('controlsBack').addEventListener('click', () => this.closeControls());
+    $('controlsBtn').addEventListener('click', () => { $('pause').classList.add('hidden'); this.controlsFromPause = true; this.openControls(); });
     input.onLockChange = (locked) => {
       if (locked) { $('clickcatch').classList.add('hidden'); $('pause').classList.add('hidden'); this.paused = false; G.audio.setDuck(this.duck ?? 1, 0.1); return; }
+      if (this.controlsOpen) return;
       if (G.state === 'play' || G.state === 'cut') this.pause();
     };
     input.onPauseButton = () => { if ((G.state === 'play' || G.state === 'cut') && !this.paused) this.pause(); };
@@ -188,6 +197,7 @@ export class Game {
   begin() {
     if (this.started) return;
     this.started = true;
+    this.firstHint();
     G.audio.init();
     if (G.world.ext) G.audio.placeCrickets(G.world.ext.cricketSpots);
     this.applySettings();
@@ -236,6 +246,30 @@ export class Game {
     this.started = true; G.debug = true;
     $('title').classList.add('hidden');
     G.state = 'play';
+  }
+  openControls() {
+    this.controlsOpen = true; if (!this.settingsFromTitle) this.paused = true;
+    if (input.releaseTouches) input.releaseTouches();
+    if (G.partner) G.partner.closeWheel(false);
+    $('controls').classList.remove('hidden');
+    G.audio.setDuck(0.25, 0.2);
+    if (document.pointerLockElement) document.exitPointerLock();
+  }
+  closeControls() {
+    this.controlsOpen = false;
+    $('controls').classList.add('hidden');
+    // opened from the pause menu: back to it; otherwise straight back into the game
+    if (this.controlsFromPause || this.settingsFromTitle) { this.controlsFromPause = false; $('pause').classList.remove('hidden'); return; }
+    this.paused = false;
+    G.audio.setDuck(this.duck ?? 1, 0.2);
+    input.lock();
+  }
+  // a first play gets one line, no box: how to find the controls. It fades on its own
+  firstHint() {
+    if (input.touchMode) return;
+    try { if (localStorage.getItem('hc_hintH')) return; localStorage.setItem('hc_hintH', '1'); } catch (e) { /* private mode: show it anyway */ }
+    const el = $('hintH');
+    setTimeout(() => { el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 4600); }, 1800);
   }
   pause() {
     if (G.debug && !input.locked && !this.paused && !this.settingsFromTitle) { if (!this.wantPause) return; }
@@ -464,7 +498,9 @@ export class Game {
     const lobby = G.world.floors.get(0);
     // lockdown: once the player is properly inside and has turned away from the door
     if (!G.flag('sealed') && z && z.kind === 'floor' && z.level === 0) {
-      if ((p.pos.x < 44 && p.fwd.x < -0.2) || p.pos.x < 39) lobby.lockdown();
+      // with the partner along, not until it's through the door too (or you're well inside)
+      const pa = G.partner, paOut = pa && pa.enabled && pa.alive && pa.mode === 'follow' && pa.zone && pa.zone.kind === 'outside';
+      if (((p.pos.x < 44 && p.fwd.x < -0.2) && !paOut) || p.pos.x < 39) lobby.lockdown();
     }
     for (const f of G.world.floors.values()) if (f.trigger && z && z.floor === f) f.trigger(p, dt);
   }

@@ -24,6 +24,10 @@ function itemIcon(it, big = false) {
 
 export class UI {
   constructor() {
+    // everything on screen is drawn in --ui steps: 1 on a laptop or phone, bigger on a big screen (about 1.6 on a 1440p one),
+    // so the HUD and the menus are the same size to the eye whatever the screen
+    const uiScale = () => { const k = Math.min(innerWidth / 1500, innerHeight / 820); document.documentElement.style.setProperty('--ui', Math.max(1, Math.min(2, k)).toFixed(3)); };
+    uiScale(); addEventListener('resize', uiScale);
     this.ret = $('reticle'); this.cap = $('caption');
     this.invEl = $('invScreen'); this.invGrid = this.invEl ? this.invEl.querySelector('.invGrid') : null; this.invOpen = false;
     this.wireInv();
