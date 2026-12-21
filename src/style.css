@@ -153,17 +153,23 @@ body.touch .ctl.tch { display: block; }
 .tb.sm { width: calc(32px * var(--ui)); height: calc(32px * var(--ui)); }
 /* right thumb: Sprint is the big circle; Crouch, Use and Flashlight sit round it in one tight arc
    (60 degrees, centred up and to the left), 92 px from its centre. Sizes are a third smaller than before. */
-#tbRun { right: calc(calc(26px * var(--ui)) + env(safe-area-inset-right)); bottom: calc(calc(34px * var(--ui)) + env(safe-area-inset-bottom)); width: calc(54px * var(--ui)); height: calc(54px * var(--ui)); }
+/* right thumb: run where the thumb rests, in from the corner; the other three on a 100 px arc round it,
+   35-40 deg apart (60 px between centres), clear of the hotbar and the stamina bar */
+#tbRun { right: calc(calc(68px * var(--ui)) + env(safe-area-inset-right)); bottom: calc(calc(68px * var(--ui)) + env(safe-area-inset-bottom)); width: calc(54px * var(--ui)); height: calc(54px * var(--ui)); }
 #tbRun svg { width: 66%; height: 66%; stroke-width: 2.3; }
 #tbRun svg .hd { fill: rgba(230,222,205,.45); stroke: none; }
 #tbRun.on svg .hd { fill: rgba(240,232,215,.85); }
 /* big centre at right 53, bottom 61; small buttons 42 px: centre - 21 */
-#tbCrouch { right: calc(calc(121px * var(--ui)) + env(safe-area-inset-right)); bottom: calc(calc(64px * var(--ui)) + env(safe-area-inset-bottom)); width: calc(42px * var(--ui)); height: calc(42px * var(--ui)); } /* 165 deg */
-#tbUse { right: calc(calc(97px * var(--ui)) + env(safe-area-inset-right)); bottom: calc(calc(105px * var(--ui)) + env(safe-area-inset-bottom)); width: calc(42px * var(--ui)); height: calc(42px * var(--ui)); } /* 135 deg */
-#tbUse svg circle { stroke: rgba(230,222,205,.3); }
+#tbCrouch { right: calc(calc(160px * var(--ui)) + env(safe-area-inset-right)); bottom: calc(calc(119px * var(--ui)) + env(safe-area-inset-bottom)); width: calc(46px * var(--ui)); height: calc(46px * var(--ui)); } /* 152 deg */
+#tbCrouch svg { width: 66%; height: 66%; stroke-width: 2.3; }
+#tbCrouch svg .hd { fill: rgba(230,222,205,.45); stroke: none; }
+#tbCrouch.on svg .hd { fill: rgba(240,232,215,.85); }
+#tbUse { right: calc(calc(110px * var(--ui)) + env(safe-area-inset-right)); bottom: calc(calc(165px * var(--ui)) + env(safe-area-inset-bottom)); width: calc(46px * var(--ui)); height: calc(46px * var(--ui)); } /* 112 deg */
+#tbUse svg { width: 74%; height: 74%; stroke-width: 1.8; }
+#tbUse svg path { stroke: rgba(230,222,205,.3); }
 #tbUse.live { border-color: rgba(240,232,215,.45); }
-#tbUse.live svg circle { stroke: rgba(240,232,215,.85); fill: rgba(240,232,215,.12); }
-#tbLight { right: calc(calc(56px * var(--ui)) + env(safe-area-inset-right)); bottom: calc(calc(129px * var(--ui)) + env(safe-area-inset-bottom)); width: calc(42px * var(--ui)); height: calc(42px * var(--ui)); } /* 105 deg */
+#tbUse.live svg path { stroke: rgba(240,232,215,.85); fill: rgba(240,232,215,.12); }
+#tbLight { right: calc(calc(41px * var(--ui)) + env(safe-area-inset-right)); bottom: calc(calc(167px * var(--ui)) + env(safe-area-inset-bottom)); width: calc(46px * var(--ui)); height: calc(46px * var(--ui)); } /* 72 deg */
 #tbInv { right: calc(calc(64px * var(--ui)) + env(safe-area-inset-right)); top: calc(calc(14px * var(--ui)) + env(safe-area-inset-top)); }
 #tbPause { right: calc(calc(22px * var(--ui)) + env(safe-area-inset-right)); top: calc(calc(14px * var(--ui)) + env(safe-area-inset-top)); }
 #tbTalk { right: calc(calc(106px * var(--ui)) + env(safe-area-inset-right)); top: calc(calc(14px * var(--ui)) + env(safe-area-inset-top)); display: none; }
