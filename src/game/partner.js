@@ -453,20 +453,41 @@ export class Partner {
     const talk = document.createElement('div'); talk.id = 'ptalk';
     talk.innerHTML = '<svg viewBox="0 0 20 20"><rect x="2" y="5" width="16" height="11" rx="2"/><circle cx="8" cy="10.5" r="2.6"/><circle cx="14" cy="9" r="1.3"/></svg><b class="who">Clyde</b><span></span>';
     hud.appendChild(talk);
-    const make = (key, items, title) => {
+    // a radial menu: solid wedges round a hub, one per choice, Cancel the wedge at the bottom; the choice under the
+    // mouse (or finger) lights up. Drawn as one SVG so it keeps its shape at any size
+    const make = (key, items, title, hubIcon) => {
       const el = document.createElement('div'); el.className = 'pwheel'; if (key === 'T') el.id = 'pwheel';
-      el.innerHTML = `<div class="hub"><div class="name">${title}</div></div>` + items.map((w, i) => `<div class="opt${ICONS[w.id] ? ' ico' : ''}${w.id === 'danger' ? ' warn' : ''}" data-i="${i}">${ICONS[w.id] || ''}<span>${w.label}</span></div>`).join('') + `<div class="opt cancel">${CANCEL_SVG}<span>Cancel</span></div>`;
+      const n = items.length, N = n + 1, A = Math.PI * 2 / N, R = 97, r = 31, gap = 0.018;
+      const pt = (rad, a) => `${(Math.cos(a) * rad).toFixed(2)} ${(Math.sin(a) * rad).toFixed(2)}`;
+      const wedge = (k) => {
+        const a = Math.PI / 2 + k * A, a0 = a - A / 2 + gap, a1 = a + A / 2 - gap, big = A > Math.PI ? 1 : 0;
+        return `M${pt(R, a0)} A${R} ${R} 0 ${big} 1 ${pt(R, a1)} L${pt(r + 3, a1)} A${r + 3} ${r + 3} 0 ${big} 0 ${pt(r + 3, a0)} Z`;
+      };
+      // a label in its wedge: one or two short lines, under the choice's icon if it has one
+      const label = (k, text, icon) => {
+        const a = Math.PI / 2 + k * A, rm = (R + r) / 2 + 3, cx = Math.cos(a) * rm, cy = Math.sin(a) * rm;
+        const words = text.split(' '); let lines = [text];
+        if (text.length > 7 && words.length > 1) { let best = 1, bd = 99; for (let i = 1; i < words.length; i++) { const l = words.slice(0, i).join(' ').length, m = words.slice(i).join(' ').length; if (Math.abs(l - m) < bd) { bd = Math.abs(l - m); best = i; } } lines = [words.slice(0, best).join(' '), words.slice(best).join(' ')]; }
+        const ic = icon ? `<g transform="translate(${(cx - 7).toFixed(1)} ${(cy - 18).toFixed(1)}) scale(0.58)" class="wi">${icon.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '')}</g>` : '';
+        const y0 = cy + (icon ? 5 : 0) - (lines.length - 1) * 5;
+        return ic + lines.map((ln, i) => `<text x="${cx.toFixed(1)}" y="${(y0 + i * 10).toFixed(1)}">${ln}</text>`).join('');
+      };
+      let svg = `<svg class="ring" viewBox="-100 -100 200 200" aria-hidden="true"><circle class="rim" r="99"/>`;
+      items.forEach((w, i) => { const k = slotOf(i, n); svg += `<g class="opt${w.id === 'danger' ? ' warn' : ''}" data-i="${i}"><path class="w" d="${wedge(k)}"/>${label(k, w.label, ICONS[w.id])}</g>`; });
+      svg += `<g class="opt cancel"><path class="w" d="${wedge(0)}"/><g transform="translate(-7 ${((R + r) / 2 - 11).toFixed(1)}) scale(0.58)" class="wi">${CANCEL_SVG.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '')}</g><text x="0" y="${((R + r) / 2 + 12).toFixed(1)}">Cancel</text></g>`;
+      svg += `<circle class="hubc" r="${r}"/><g class="hubi" transform="translate(-9 -17) scale(0.75)">${hubIcon}</g><text class="hubt" x="0" y="17">${title}</text></svg>`;
+      el.innerHTML = svg;
       document.body.appendChild(el);
-      const W = { key, items, el, opts: [...el.querySelectorAll('.opt:not(.cancel)')], cancel: el.querySelector('.cancel') };
-      const n = items.length, A = Math.PI * 2 / (n + 1);
-      const place = (o, k) => { const a = Math.PI / 2 + k * A; o.style.left = `calc(50% + ${(Math.cos(a) * 140).toFixed(1)}px * var(--ui))`; o.style.top = `calc(50% + ${(Math.sin(a) * 140).toFixed(1)}px * var(--ui))`; };
-      W.opts.forEach((o, i) => { place(o, slotOf(i, n)); o.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.wheelSel = i; this.closeWheel(true); }); });
-      place(W.cancel, 0);
+      const W = { key, items, el, opts: [...el.querySelectorAll('.opt:not(.cancel)')], cancel: el.querySelector('.opt.cancel') };
+      W.opts.forEach((o, i) => o.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.wheelSel = i; this.closeWheel(true); }));
       W.cancel.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.wheelSel = CANCEL; this.closeWheel(false); });
       el.addEventListener('pointerdown', (e) => { if (e.target === el) { e.preventDefault(); this.closeWheel(false); } });
       return W;
     };
-    this.wheels = { T: make('T', WHEEL, 'Clyde'), Q: make('Q', MARKS, 'Mark') };
+    // Clyde's spark (as on his chest) and a pin, for the middle of each wheel
+    const SPARK = '<g fill="none" stroke="#ff9a52" stroke-width="2.6" stroke-linecap="round"><path d="M12 2.5v19M2.5 12h19M5.3 5.3l13.4 13.4M18.7 5.3L5.3 18.7"/></g><circle cx="12" cy="12" r="2.4" fill="#ff9a52"/>';
+    const PIN = '<path d="M12 22s7-7.2 7-12.2A7 7 0 0 0 5 9.8C5 14.8 12 22 12 22z" fill="none" stroke="#ff9a52" stroke-width="2.2" stroke-linejoin="round"/><circle cx="12" cy="9.8" r="2.4" fill="#ff9a52"/>';
+    this.wheels = { T: make('T', WHEEL, 'Clyde', SPARK), Q: make('Q', MARKS, 'Mark', PIN) };
     const markLayer = document.createElement('div'); markLayer.id = 'pmarks'; hud.appendChild(markLayer);
     this.ui = { talk, text: talk.querySelector('span'), wheel: this.wheels.T.el, markLayer };
     input.onTalkButton = () => { if (this.wheelOpen) this.closeWheel(false); else this.openWheel('T'); };

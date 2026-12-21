@@ -182,20 +182,30 @@ body.partnerOn #tbMark { display: flex; }
 #ptalk { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(17% + env(safe-area-inset-bottom)); max-width: 70%; display: flex; align-items: center; gap: calc(8px * var(--ui)); opacity: 0; transition: opacity .5s; font-family: 'Helvetica Neue', Arial, sans-serif; font-size: calc(15px * var(--ui)); letter-spacing: .04em; color: rgba(196,214,232,.9); text-shadow: 0 0 calc(5px * var(--ui)) #000, 0 0 calc(2px * var(--ui)) #000; }
 #ptalk.show { opacity: 1; transition: opacity .15s; }
 #ptalk .who { font-weight: 600; color: rgba(255,170,110,.85); letter-spacing: .08em; }
-#pwheel .hub .name, .pwheel .hub .name { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-family: 'Helvetica Neue', Arial, sans-serif; font-size: calc(12px * var(--ui)); letter-spacing: .2em; text-transform: uppercase; color: rgba(255,170,110,.7); }
-#pwheel .opt.cancel, .pwheel .opt.cancel { display: flex; flex-direction: column; align-items: center; gap: calc(3px * var(--ui)); padding: calc(4px * var(--ui)) calc(8px * var(--ui)); border-color: transparent; background: none; font-size: calc(11px * var(--ui)); color: rgba(196,214,232,.55); }
-#pwheel .opt.cancel svg, .pwheel .opt.cancel svg { width: calc(26px * var(--ui)); height: calc(26px * var(--ui)); }
-#pwheel .opt.cancel.sel, .pwheel .opt.cancel.sel { color: #ffb4a0; border-color: transparent; background: none; transform: translate(-50%, -50%) scale(1.15); }
 #ptalk.whisper { font-size: calc(13px * var(--ui)); color: rgba(196,214,232,.6); font-style: italic; }
 #ptalk svg { width: calc(16px * var(--ui)); height: calc(16px * var(--ui)); flex: none; fill: none; stroke: rgba(150,190,230,.75); stroke-width: 1.5; }
-/* the talk wheel: five choices round a ring */
-#pwheel, .pwheel { position: fixed; inset: 0; display: none; pointer-events: none; }
-#pwheel.show, .pwheel.show { display: block; pointer-events: auto; }
+/* Clyde's wheels: a radial menu, sized with the rest of the HUD (and never more than about two thirds of the
+   screen's height, on a phone) */
+.pwheel { position: fixed; inset: 0; display: none; pointer-events: none; background: radial-gradient(circle at 50% 50%, rgba(0,0,0,.45), rgba(0,0,0,0) 55%); }
+.pwheel.show { display: block; pointer-events: auto; }
+.pwheel .ring { position: absolute; left: 50%; top: 50%; width: min(calc(300px * var(--ui)), 68vh, 68vw); height: min(calc(300px * var(--ui)), 68vh, 68vw); transform: translate(-50%, -50%); overflow: visible; font-family: 'Helvetica Neue', Arial, sans-serif; }
+.pwheel .rim { fill: none; stroke: rgba(196,214,232,.1); stroke-width: .6; }
+.pwheel .opt { cursor: pointer; }
+.pwheel .opt .w { fill: rgba(9,12,15,.86); stroke: rgba(196,214,232,.2); stroke-width: .6; transition: fill .12s, stroke .12s; }
+.pwheel .opt text { fill: rgba(206,222,236,.8); font-size: 8.6px; letter-spacing: .03em; text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
+.pwheel .opt .wi { color: rgba(206,222,236,.75); pointer-events: none; }
+.pwheel .opt.sel .w { fill: rgba(34,48,62,.95); stroke: rgba(255,170,110,.9); stroke-width: 1.1; }
+.pwheel .opt.sel text, .pwheel .opt.sel .wi { fill: #fff; color: #fff; }
+.pwheel .opt.warn text, .pwheel .opt.warn .wi { fill: rgba(255,176,120,.9); color: rgba(255,176,120,.9); }
+.pwheel .opt.warn.sel .w { fill: rgba(70,36,18,.95); }
+.pwheel .opt.cancel .w { fill: rgba(9,12,15,.7); }
+.pwheel .opt.cancel text, .pwheel .opt.cancel .wi { fill: rgba(196,214,232,.55); color: rgba(196,214,232,.55); }
+.pwheel .opt.cancel.sel .w { fill: rgba(60,22,20,.92); stroke: rgba(255,140,120,.85); }
+.pwheel .opt.cancel.sel text, .pwheel .opt.cancel.sel .wi { fill: #ffc0b0; color: #ffc0b0; }
+.pwheel .hubc { fill: rgba(6,8,10,.94); stroke: rgba(255,170,110,.45); stroke-width: .8; }
+.pwheel .hubt { fill: rgba(255,170,110,.85); font-size: 6.4px; letter-spacing: .22em; text-anchor: middle; dominant-baseline: middle; text-transform: uppercase; }
 /* over the touch controls (which cover the whole screen), so a tap reaches the choices */
 body.touch .pwheel.show { z-index: 9; touch-action: none; }
-#pwheel .hub, .pwheel .hub { position: absolute; left: 50%; top: 50%; width: calc(236px * var(--ui)); height: calc(236px * var(--ui)); transform: translate(-50%, -50%); border-radius: 50%; border: calc(1px * var(--ui)) solid rgba(196,214,232,.18); background: radial-gradient(circle, rgba(0,0,0,.5), rgba(0,0,0,.15) 70%, rgba(0,0,0,0) 72%); }
-#pwheel .opt, .pwheel .opt { position: absolute; transform: translate(-50%, -50%); padding: calc(6px * var(--ui)) calc(11px * var(--ui)); border: calc(1px * var(--ui)) solid rgba(196,214,232,.25); border-radius: calc(4px * var(--ui)); background: rgba(8,10,12,.7); font-family: 'Helvetica Neue', Arial, sans-serif; font-size: calc(13px * var(--ui)); letter-spacing: .06em; color: rgba(196,214,232,.75); white-space: nowrap; cursor: pointer; }
-#pwheel .opt.sel, .pwheel .opt.sel { color: #e6eef6; border-color: rgba(196,214,232,.8); background: rgba(40,60,80,.55); }
 #rotate { position: fixed; inset: 0; z-index: 40; background: #000; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 28px; }
 /* a phone, standing up, that turns onto its side, waits, and stands back up, over and over */
 #rotate svg { width: 110px; height: 110px; fill: none; stroke: rgba(236,228,210,.9); stroke-width: 2.4; stroke-linejoin: round; overflow: visible; }
@@ -261,10 +271,6 @@ body:not(.partnerOn) #controls .ckeys .pq { display: none; }
 #hintH { position: fixed; left: 0; right: 0; top: 17%; text-align: center; pointer-events: none; z-index: 6; font-size: calc(15px * var(--ui)); letter-spacing: .08em; color: rgba(226,220,206,.9); text-shadow: 0 calc(1px * var(--ui)) calc(4px * var(--ui)) rgba(0,0,0,.9); opacity: 0; transition: opacity 4s ease; }
 #hintH.show { opacity: 1; transition: opacity .6s ease; }
 
-.pwheel .opt.ico { display: flex; align-items: center; gap: calc(6px * var(--ui)); }
-.pwheel .opt.ico svg { width: calc(18px * var(--ui)); height: calc(18px * var(--ui)); }
-.pwheel .opt.warn { color: rgba(255,176,120,.8); }
-.pwheel .opt.warn.sel { color: #ffcf9e; border-color: rgba(255,170,110,.8); background: rgba(80,40,20,.55); }
 #pmarks { position: fixed; inset: 0; pointer-events: none; z-index: 4; }
 #pmarks { contain: strict; transform: translateZ(0); }
 .pmark { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: calc(2px * var(--ui)); color: rgba(214,228,240,.92); will-change: transform; backface-visibility: hidden; transition: opacity .25s; font-family: 'Helvetica Neue', Arial, sans-serif; font-size: calc(11px * var(--ui)); letter-spacing: .06em; text-shadow: 0 0 calc(3px * var(--ui)) #000, 0 0 calc(2px * var(--ui)) #000; }
