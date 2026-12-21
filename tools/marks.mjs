@@ -1,5 +1,5 @@
 // The Q wheel's marks and You go first: Search goes and looks where you aimed, Watch stands off and faces it,
-// Danger is walked round and refused, Clear takes a mark off, You go first keeps a few steps ahead of you.
+// Danger is walked round and refused, looking at a mark and pressing Q takes it off, You go first keeps a few steps ahead of you.
 // usage: npm run dev && CHROME_PATH=... node tools/marks.mjs
 import { open } from './harness.mjs';
 const { ev, close } = await open({ w: 960, h: 540 });
@@ -14,12 +14,12 @@ const r = await ev(() => {
   const cmds = []; const c0 = pa.command.bind(pa); pa.command = (id) => { cmds.push(id); return c0(id); };
   const fresh = () => { place(16, 25.25, E); pa.enable(true); pa.place(15.2, 12, 25.6, E); pa.setMode('follow'); pa.searchCool = 1e9; (pa.marks || []).slice().forEach((m) => pa.dropMark(m)); said.length = 0; cmds.length = 0; idle(0.5); };
 
-  // the Q key itself: hold Q, move the mouse up-left (Search), let go
+  // the Q key itself: hold Q, move the mouse left (Search), let go
   fresh();
   I.pressed.KeyQ = true; frame({ KeyQ: true });
   rows.push(`Q pressed: wheel ${pa.wheelOpen ? 'open' : 'shut'} (${pa.wk})`);
   if (!pa.wheelOpen || pa.wk !== 'Q') fails.push('Q did not open the mark wheel');
-  frame({ KeyQ: true }, { mdx: -40, mdy: -100 }); rows.push(`  aiming up-left picks ${pa.wheel.items[pa.wheelSel] ? pa.wheel.items[pa.wheelSel].id : pa.wheelSel}`);
+  frame({ KeyQ: true }, { mdx: -110, mdy: -10 }); rows.push(`  aiming left picks ${pa.wheel.items[pa.wheelSel] ? pa.wheel.items[pa.wheelSel].id : pa.wheelSel}`);
   frame({});
   if (cmds[0] !== 'search') fails.push(`letting go of Q said ${cmds[0] || 'nothing'}, not search`);
   // Search: it goes and looks, the mark shows while it does, and goes when it's done
@@ -53,10 +53,33 @@ const r = await ev(() => {
   said.length = 0; pa.openWheel('Q'); pa.wheelSel = 0; pa.closeWheel(true); idle(0.3);
   rows.push(`  a search at it: mode ${pa.mode}, said ${said.join(',')}`);
   if (pa.mode === 'check') fails.push('it went to search a spot marked dangerous');
-  // clearing it
-  pa.openWheel('Q'); pa.wheelSel = 3; pa.closeWheel(true);
-  rows.push(`  cleared: ${!(pa.marks || []).some((m) => m.kind === 'danger')}`);
-  if ((pa.marks || []).some((m) => m.kind === 'danger')) fails.push('clear did not remove the danger mark');
+  // taking it off: look at it and the crosshair snaps onto it; Q then removes it, with no wheel
+  if (dm) {
+    const nEl = () => document.querySelectorAll('#pmarks .pmark').length;
+    G.game.aim(dm.x, dm.y, dm.z); idle(0.2);
+    const snapped = pa.snapMark === dm, hidden = document.body.classList.contains('markSnap');
+    // moving the aim round it a while leaves nothing behind: one icon per mark, always
+    let most = 0; for (let k = 0; k < 90; k++) { G.game.aim(dm.x + Math.sin(k * 0.4) * 1.2, dm.y + Math.cos(k * 0.3) * 0.6, dm.z + Math.cos(k * 0.5) * 1.2); frame(); most = Math.max(most, nEl()); }
+    G.game.aim(dm.x + 3, dm.y + 2, dm.z); idle(0.2);
+    const offSnap = !pa.snapMark && !document.body.classList.contains('markSnap');
+    rows.push(`  looking at it: snapped ${snapped}, crosshair hidden ${hidden}; looking off it: let go ${offSnap}; icons on screen while aiming round it, at most ${most} for ${(pa.marks || []).length} marks`);
+    if (!snapped || !hidden) fails.push('looking at the mark did not snap the crosshair onto it');
+    if (!offSnap) fails.push('the snap stayed after looking away');
+    if (most > (pa.marks || []).length) fails.push('more mark icons than marks while aiming round');
+    G.game.aim(dm.x, dm.y, dm.z); idle(0.2);
+    I.pressed.KeyQ = true; frame({ KeyQ: true }); frame({});
+    const gone = !(pa.marks || []).some((m) => m.kind === 'danger');
+    rows.push(`  Q while snapped: mark gone ${gone}, wheel ${pa.wheelOpen ? 'open' : 'shut'}, icons left ${nEl()}, said ${said.slice(-1)}`);
+    if (!gone) fails.push('Q on the snapped mark did not remove it');
+    if (pa.wheelOpen) fails.push('Q on the snapped mark opened the wheel');
+    if (nEl()) fails.push('the removed mark left its icon on screen');
+    // and Q anywhere else still opens the wheel
+    G.game.tp(16, 12, 25.25, E, 0); idle(0.1); I.pressed.KeyQ = true; frame({ KeyQ: true });
+    rows.push(`  Q looking elsewhere: wheel ${pa.wheelOpen ? 'open' : 'shut'}`);
+    if (!pa.wheelOpen) fails.push('Q away from any mark did not open the wheel');
+    I.pressed.Escape = true; frame({}); frame({});
+    if (pa.wheel && pa.wheel.items.some((w) => w.id === 'clear')) fails.push('Clear mark is still on the wheel');
+  }
   // three at most, and they lapse
   for (let k = 0; k < 4; k++) { G.game.tp(16, 12, 25.25, E + (k - 1.5) * 0.15, 0); pa.openWheel('Q'); pa.wheelSel = 2; pa.closeWheel(true); }
   const nD = (pa.marks || []).filter((m) => m.kind === 'danger').length;

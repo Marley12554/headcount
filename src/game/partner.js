@@ -110,7 +110,6 @@ const MARKS = [
   { id: 'search', label: 'Search' },
   { id: 'watch', label: 'Watch' },
   { id: 'danger', label: 'Danger' },
-  { id: 'clear', label: 'Clear mark' },
 ];
 const DANGER_SECS = 90, MAX_DANGER = 3;
 // the ring has one more slot than there are options: Cancel, at the bottom; the options fill the rest,
@@ -470,7 +469,11 @@ export class Partner {
   updateWheel() {
     if (!this.enabled || !this.alive) { if (this.wheelOpen) this.closeWheel(false); return; }
     if (!this.wheelOpen) {
-      if (G.state === 'play' && !G.ui.reading) { if (input.hit('KeyT')) this.openWheel('T'); else if (input.hit('KeyQ')) this.openWheel('Q'); }
+      if (G.state === 'play' && !G.ui.reading) {
+        if (input.hit('KeyT')) this.openWheel('T');
+        // aiming right at a mark (the crosshair has snapped onto it): Q takes it away, no wheel
+        else if (input.hit('KeyQ')) { if (this.snapMark && this.marks && this.marks.includes(this.snapMark)) { this.removeMark(this.snapMark); } else this.openWheel('Q'); }
+      }
       return;
     }
     if (G.state !== 'play') { this.closeWheel(false); return; }
@@ -1445,13 +1448,13 @@ export class Partner {
     const m = { kind, x, z, y: fy + (kind === 'danger' ? 1.1 : 1.3), level: G.player.zone ? G.player.zone.level : this.level, t: G.t, ...extra };
     if (this.ui.markLayer) {
       m.el = document.createElement('div'); m.el.className = 'pmark ' + kind;
-      m.el.innerHTML = ICONS[kind] + '<span></span>'; m.txt = m.el.querySelector('span');
+      m.el.innerHTML = `<div class="ic">${ICONS[kind].replace('<svg ', '<svg class="halo" ')}${ICONS[kind]}</div><span></span>`; m.txt = m.el.querySelector('span');
       this.ui.markLayer.appendChild(m.el);
     }
     (this.marks = this.marks || []).push(m);
     return m;
   }
-  dropMark(m) { if (!m) return; if (m.el) m.el.remove(); this.marks = (this.marks || []).filter((k) => k !== m); if (this.jobMark === m) this.jobMark = null; }
+  dropMark(m) { if (!m) return; if (this.snapMark === m) this.setSnap(null); if (m.el) m.el.remove(); this.marks = (this.marks || []).filter((k) => k !== m); if (this.jobMark === m) this.jobMark = null; }
   // one job at a time: a new Search or Watch replaces the last one
   setJobMark(kind, x, z) { this.dropMark(this.jobMark); this.jobMark = this.newMark(kind, x, z, { mode: kind === 'search' ? 'check' : 'watch' }); }
   dangers() { return (this.marks || []).filter((m) => m.kind === 'danger' && m.level === this.level); }
@@ -1499,6 +1502,20 @@ export class Partner {
     this.newMark('danger', a.x, a.z, { y: a.y });
     this.path = null;
     this.say(this.tense > 0.4 ? 'markedDangerQuiet' : 'markedDanger', { now: true });
+  }
+  // a mark you took away: a job's mark ends the job, a danger mark is forgotten
+  removeMark(m) {
+    if (!m) return;
+    if (m === this.jobMark) { this.dropMark(m); this.setMode('follow'); this.say('follow', { now: true }); }
+    else { this.dropMark(m); this.path = null; this.say('markCleared', { now: true }); }
+    this.setSnap(null);
+  }
+  setSnap(m) {
+    if (this.snapMark === m) return;
+    if (this.snapMark && this.snapMark.el) this.snapMark.el.classList.remove('snap');
+    this.snapMark = m;
+    if (m && m.el) m.el.classList.add('snap');
+    document.body.classList.toggle('markSnap', !!m);
   }
   clearMark() {
     if (!this.qAim || !this.marks || !this.marks.length) return;
@@ -1588,21 +1605,28 @@ export class Partner {
     return this.pathTo(this.leadGoal.x, this.leadGoal.z, dt, { stop: 0.5, run: d > 4 && this.tense < 0.3, crouch: this.tense > 0.5 });
   }
   updateMarks(dt) {
-    const M = this.marks; if (!M || !M.length) return;
+    const M = this.marks; if (!M || !M.length) { this.setSnap(null); return; }
     // a danger mark lasts a minute and a half; a job's mark goes with the job
     for (const m of [...M]) {
       if (m.kind === 'danger' && G.t - m.t > DANGER_SECS) this.dropMark(m);
       else if (m === this.jobMark && this.mode !== m.mode) this.dropMark(m);
     }
-    const cam = G.cam, p = G.player; if (!cam || !p) return;
+    const cam = G.cam, p = G.player; if (!cam || !p) { this.setSnap(null); return; }
     const W = innerWidth, H = innerHeight, pl = p.zone ? p.zone.level : null;
+    // the crosshair snaps onto a mark it's close to on screen (the nearest, within a small circle round the middle)
+    const ui = parseFloat(document.documentElement.style.getPropertyValue('--ui')) || 1, R = 30 * ui;
+    let snap = null, sd = R;
     for (const m of this.marks) {
       if (!m.el) continue;
       tv.set(m.x, m.y, m.z).project(cam);
       const behind = tv.z > 1 || m.level !== pl;
       if (behind) { m.el.style.display = 'none'; continue; }
       m.el.style.display = '';
-      m.el.style.transform = `translate(${((tv.x + 1) / 2 * W).toFixed(1)}px, ${((1 - tv.y) / 2 * H).toFixed(1)}px) translate(-50%, -50%)`;
+      const sx = (tv.x + 1) / 2 * W, sy = (1 - tv.y) / 2 * H;
+      m.el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%)`;
+      // the icon's middle sits a little above the element's (the distance is under it)
+      const dc = Math.hypot(sx - W / 2, sy - 7 * ui - H / 2);
+      if (dc < sd && !this.wheelOpen && G.state === 'play') { sd = dc; snap = m; }
       const d = Math.hypot(m.x - p.pos.x, m.z - p.pos.z);
       m.txt.textContent = Math.round(d * 3.281) + ' ft';
       // faint through walls
@@ -1612,6 +1636,7 @@ export class Partner {
         const hit = G.world.raycast(e, tv.set(dx / l, dy / l, dz / l), l); m.el.classList.toggle('hid', !!(hit && hit.t < l - 0.4));
       }
     }
+    this.setSnap(snap);
   }
   checkTarget(aim = null) {
     const p = G.player, e = aim ? aim.e : p.eyePos(new THREE.Vector3()), f = aim ? aim.f : p.fwd;

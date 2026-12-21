@@ -218,7 +218,16 @@ body:not(.partnerOn) #controls .ckeys .pq { display: none; }
 .pwheel .opt.warn { color: rgba(255,176,120,.8); }
 .pwheel .opt.warn.sel { color: #ffcf9e; border-color: rgba(255,170,110,.8); background: rgba(80,40,20,.55); }
 #pmarks { position: fixed; inset: 0; pointer-events: none; z-index: 4; }
-.pmark { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: calc(2px * var(--ui)); color: rgba(214,228,240,.92); filter: drop-shadow(0 0 calc(3px * var(--ui)) rgba(0,0,0,.9)); transition: opacity .25s; font-family: 'Helvetica Neue', Arial, sans-serif; font-size: calc(11px * var(--ui)); letter-spacing: .06em; }
-.pmark svg { width: calc(22px * var(--ui)); height: calc(22px * var(--ui)); }
+#pmarks { contain: strict; transform: translateZ(0); }
+.pmark { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: calc(2px * var(--ui)); color: rgba(214,228,240,.92); will-change: transform; backface-visibility: hidden; transition: opacity .25s; font-family: 'Helvetica Neue', Arial, sans-serif; font-size: calc(11px * var(--ui)); letter-spacing: .06em; text-shadow: 0 0 calc(3px * var(--ui)) #000, 0 0 calc(2px * var(--ui)) #000; }
+.pmark .ic { position: relative; width: calc(22px * var(--ui)); height: calc(22px * var(--ui)); transition: transform .12s; }
+.pmark svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.pmark svg.halo * { stroke: rgba(0,0,0,.8); stroke-width: 4.5; fill: none; }
+.pmark svg.halo circle[fill] { fill: rgba(0,0,0,.8); }
+.pmark.snap { color: #fff; }
+.pmark.snap .ic { transform: scale(1.3); }
+.pmark.snap.danger { color: rgba(255,196,160,1); }
+.pmark.snap .ic::after { content: ''; position: absolute; inset: calc(-7px * var(--ui)); border: calc(1.5px * var(--ui)) solid currentColor; border-radius: 50%; opacity: .85; }
+body.markSnap #reticle { opacity: 0; }
 .pmark.danger { color: rgba(255,150,96,.95); }
 .pmark.hid { opacity: .35; }
