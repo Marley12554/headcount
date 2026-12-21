@@ -24,6 +24,7 @@ import { Partner } from './game/partner.js';
 import { Viewmodel } from './game/viewmodel.js';
 import { Highlight } from './game/highlight.js';
 import { setupPWA } from './game/pwa.js';
+import { setupWheelTouch } from './game/wheeltouch.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -102,6 +103,7 @@ async function boot() {
   // the hands and what's in them, and the outline and E on what you look at
   G.viewmodel = new Viewmodel();
   G.highlight = new Highlight();
+  setupWheelTouch();
   G.viewmodel.warm();
   await step('', 1);
   // warm everything up front, so nothing hitches the first time it comes into view (that was the freeze
