@@ -9,6 +9,7 @@ import { note, pickup, sign, tween, wait } from '../game/things.js';
 import { coreDressing, emergency, powerTroffers, exitFixture, screen } from './common.js';
 import { pushBox } from '../world/stair.js';
 import { mulberry32 } from '../util.js';
+for (const [n, c] of [['yellow', 0xd8b023], ['blue', 0x2f5fa8], ['green', 0x3d8a4a], ['white', 0xd8d8d0]]) defineMat('keytag_' + n, () => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6 }));
 import { Door } from '../game/doors.js';
 
 function slatTex(grille) {
@@ -195,21 +196,76 @@ export const lobby = {
     // key cabinet with its door hanging open (it used to be turned the wrong way, 19 degrees from shut, so the
     // cabinet read as a blank grey box). A header across the top carries the KEYS plate, where it reads with
     // the door open, and the keypad with its status light, lit green while the cabinet stands open
-    B.box('door_steel', 10.35, 1.2, 17.6, 0.1, 0.7, 0.55);
-    B.push(10.29, 1.2, 17.32, 1.9); B.box('door_steel', 0.27, 0, 0, 0.55, 0.7, 0.02); B.pop();
+    {
+      // a steel key cabinet: a shallow box with rolled front edges, a printed hook board inside, five rows of
+      // six hooks, keys on most of them (brass and nickel, round and square bows) with coloured tags, a few
+      // empty hooks, and the door with its cam lock and a key register taped inside
+      const kr = mulberry32(77), X0 = 10.30, XB = 10.384, Y0 = 1.2, Y1 = 1.9, Z0 = 17.325, Z1 = 17.875;
+      const ROWS = [1.80, 1.68, 1.56, 1.44, 1.32], COLS = [0, 1, 2, 3, 4, 5].map((c) => 17.39 + c * 0.088);
+      const GEN = [4, 3]; // the Generator room key's hook (row, column)
+      B.box('door_steel', 10.392, Y0, 17.6, 0.016, Y1 - Y0, Z1 - Z0); // back
+      for (const y of [Y0, Y1 - 0.014]) B.box('door_steel', 10.35, y, 17.6, 0.1, 0.014, Z1 - Z0);
+      for (const z of [Z0 + 0.007, Z1 - 0.007]) B.box('door_steel', 10.35, Y0, z, 0.1, Y1 - Y0, 0.014);
+      for (const z of [Z0 + 0.007, Z1 - 0.007]) B.cyl('door_steel', X0 + 0.002, (Y0 + Y1) / 2, z, 0.008, 0.008, Y1 - Y0, 8);
+      for (const y of [Y0 + 0.007, Y1 - 0.007]) B.cyl('door_steel', X0 + 0.002, y, 17.6, 0.008, 0.008, Z1 - Z0, 8, Math.PI / 2);
+      // the hook board, numbered above each hook
+      const board = canvasTex(256, 328, (c, w, h) => {
+        c.fillStyle = '#6f726e'; c.fillRect(0, 0, w, h);
+        c.fillStyle = '#e4e2da'; c.font = 'bold 13px Arial'; c.textAlign = 'center';
+        ROWS.forEach((y, ri) => COLS.forEach((z, ci) => {
+          const u = (z - 17.35) / 0.5 * w, v = (1.87 - y) / 0.64 * h;
+          c.fillText(String(ri * 6 + ci + 1), u, v - 7);
+          c.fillStyle = '#4a4c49'; c.fillRect(u - 4, v - 2, 8, 3); c.fillStyle = '#e4e2da';
+        }));
+      });
+      B.plane(new THREE.MeshStandardMaterial({ map: board, roughness: 0.85 }), XB - 0.0005, 1.55, 17.6, 0.5, 0.64, -Math.PI / 2);
+      const TAGS = ['keytag_yellow', 'keytag_blue', 'keytag_green', 'keytag_white', 'keytag_blue', 'keytag_yellow'];
+      ROWS.forEach((hy, ri) => COLS.forEach((z, ci) => {
+        B.box('steel', 10.36, hy, z, 0.045, 0.006, 0.006); // the hook, out from the board
+        B.box('steel', 10.339, hy, z, 0.004, 0.016, 0.006); // its upturned tip
+        if (ri === GEN[0] && ci === GEN[1]) return; // the Generator room key hangs here (a pickup, below)
+        if (kr() < 0.3) return; // an empty hook
+        const brass = kr() < 0.55, km = brass ? 'yellow_metal' : 'steel', x = 10.345;
+        B.cyl('steel', x, hy - 0.002, z, 0.012, 0.012, 0.002, 10, 0, 0, Math.PI / 2); // split ring over the hook
+        if (kr() < 0.5) B.cyl(km, x, hy - 0.022, z, 0.009, 0.009, 0.003, 8, 0, 0, Math.PI / 2); // round bow
+        else B.box(km, x, hy - 0.031, z, 0.003, 0.017, 0.016); // square bow
+        const len = 0.024 + kr() * 0.014;
+        B.box(km, x, hy - 0.03 - len, z, 0.002, len + 0.001, 0.006); // blade
+        for (let k = 0; k < 3; k++) B.box(km, x, hy - 0.034 - k * len / 3 - kr() * 0.004, z + 0.0035, 0.002, 0.003, 0.002 + kr() * 0.002); // cuts
+        B.box(TAGS[(ri + ci * 2) % TAGS.length], x - 0.002, hy - 0.055, z + 0.013, 0.003, 0.04, 0.018); // tag
+      }));
+      // the door: rolled edges all round, a cam lock on its face, the key register taped inside
+      B.push(10.29, Y0, 17.32, 1.9);
+      B.box('door_steel', 0.27, 0, 0, 0.55, 0.7, 0.02);
+      for (const y of [0.007, 0.693]) B.cyl('door_steel', 0.275, y, 0, 0.011, 0.011, 0.55, 8, 0, 0, Math.PI / 2);
+      for (const x of [0.007, 0.543]) B.cyl('door_steel', x, 0.35, 0, 0.011, 0.011, 0.7, 8);
+      B.cyl('steel', 0.49, 0.35, 0.013, 0.012, 0.012, 0.008, 12, Math.PI / 2);
+      B.box('steel_dark', 0.49, 0.346, 0.0175, 0.0025, 0.009, 0.001);
+      const reg = canvasTex(192, 256, (c, w, h) => {
+        c.fillStyle = '#e6e1d2'; c.fillRect(0, 0, w, h); c.fillStyle = '#222'; c.font = 'bold 15px Arial'; c.textAlign = 'center';
+        c.fillText('KEY REGISTER', w / 2, 22); c.font = '9px Arial'; c.textAlign = 'left';
+        c.strokeStyle = '#8a857a'; c.lineWidth = 1;
+        for (let k = 0; k < 15; k++) { const y = 40 + k * 14; c.beginPath(); c.moveTo(10, y + 3); c.lineTo(w - 10, y + 3); c.stroke(); c.fillText(String(k + 1), 12, y); }
+        c.fillText('28   GEN RM · B2', 12, 40 + 15 * 14);
+      });
+      B.plane(new THREE.MeshStandardMaterial({ map: reg, roughness: 0.9 }), 0.27, 0.4, -0.0105, 0.3, 0.4, Math.PI);
+      B.pop();
+    }
     B.box('steel_dark', 10.335, 1.9, 17.6, 0.13, 0.14, 0.55);
     sign(B, 'KEYS', 10.268, 1.97, 17.52, -Math.PI / 2, 0.24, 0.085, { bg: '#d8d2c0', fg: '#141414', font: 'bold 44px Arial' });
     B.box('plastic_dark', 10.264, 1.925, 17.79, 0.012, 0.06, 0.07); // keypad
     for (let k = 0; k < 6; k++) B.box('plastic_gray', 10.257, 1.935 + Math.floor(k / 3) * 0.022, 17.77 + (k % 3) * 0.02, 0.004, 0.014, 0.014);
     B.box('led_green', 10.264, 2.005, 17.79, 0.008, 0.012, 0.012); // status light
     floor.fixture({ x: 10.12, y: 1.86, z: 17.6, color: 0x7dffa8, intensity: 0.45, dist: 1.5, on: true, flicker: 'steady' });
-    for (let i = 0; i < 12; i++) { const hz = 17.4 + (i % 4) * 0.12, hy = 1.75 - Math.floor(i / 4) * 0.2; B.box('steel', 10.28, hy, hz, 0.04, 0.008, 0.008); if (i !== 6 && r() < 0.35) B.box('yellow_metal', 10.27, hy - 0.074, hz, 0.005, 0.07, 0.03); }
     pickup(floor, {
-      id: 'genkey', name: 'Generator room key', desc: 'Brass. Red tag: GEN RM · B2', x: 10.272, y: 1.33, z: 17.64,
+      id: 'genkey', name: 'Generator room key', desc: 'Brass. Red tag: GEN RM · B2', x: 10.345, y: 1.318, z: 17.654,
       build(grp) {
-        const k = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.06, 0.018), M('yellow_metal')); grp.add(k);
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.003, 6, 14), M('steel')); ring.position.y = 0.04; ring.rotation.y = Math.PI / 2; grp.add(ring);
-        const tag = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.05, 0.03), M('door_fire')); tag.position.set(0, -0.05, 0.012); grp.add(tag);
+        // a heavier brass key than the rest, on its own big red tag with a white label band, so it stands out
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.0025, 6, 14), M('steel')); ring.rotation.y = Math.PI / 2; grp.add(ring);
+        const bow = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.004, 10), M('yellow_metal')); bow.rotation.z = Math.PI / 2; bow.position.y = -0.022; grp.add(bow);
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.0025, 0.036, 0.008), M('yellow_metal')); blade.position.y = -0.05; grp.add(blade);
+        const tag = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.064, 0.028), M('door_fire')); tag.position.set(-0.002, -0.052, 0.017); grp.add(tag);
+        const band = new THREE.Mesh(new THREE.BoxGeometry(0.0045, 0.013, 0.024), M('paper')); band.position.set(-0.002, -0.042, 0.017); grp.add(band);
       },
     });
     P.filing(B, g, 1.45, 18.6, R90, { h: 1.3 });
