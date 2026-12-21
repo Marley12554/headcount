@@ -1,0 +1,191 @@
+// TEST BUILD (branch monster/sprawler): the new creature from the user's picture, outside the game.
+// The face is cut straight from the picture and always turns to face the camera. The body is the picture's
+// skeleton in 3D: stick-thin matte black limbs with knobbly joints, the same joints and proportions, long
+// fingers and toes with claws. Every hand and foot is planted on a wall, the floor or the ceiling; as the body
+// moves, a limb that has been left too far behind lets go and steps to a new hold ahead (inverse kinematics,
+// FABRIK, on each limb).
+import * as THREE from 'three';
+import faceURL from './sprawler_face.png';
+
+const BLACK = new THREE.MeshStandardMaterial({ color: 0x060606, roughness: 0.95, metalness: 0 });
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const tmp = V(), tmp2 = V(), UPV = V(0, 1, 0);
+
+// The limbs, read off the picture. Lengths in metres; 'pref' is the way the limb reaches out to find a hold,
+// in the body's frame (x to its right, y up, z forward). The overhead arm has four parts (a short one off the
+// shoulder, a long one up to the ceiling, a short one down, and a long one out to the hand).
+const LIMBS = [
+  { name: 'overhead', at: 'shoulder', len: [0.55, 1.15, 0.5, 1.35], r: [0.034, 0.022], end: 'hand', pref: [0.75, 0.8, 0.35], pole: [0, 1, -0.3] },
+  { name: 'wallArm', at: 'shoulderL', len: [0.4, 1.0, 1.05], r: [0.032, 0.022], end: 'hand', pref: [-0.9, -0.55, 0.15], pole: [-0.6, 0.2, 0.3] },
+  { name: 'legIn', at: 'pelvis', len: [0.9, 1.15], r: [0.04, 0.022], end: 'foot', pref: [-0.25, -1, 0.15], pole: [0, 0.6, 0.5] },
+  { name: 'legOut', at: 'pelvis', len: [0.6, 0.5, 1.3], r: [0.038, 0.022], end: 'foot', pref: [0.8, -0.75, -0.1], pole: [0.3, 1, 0] },
+];
+
+export class Sprawler {
+  constructor(scene) {
+    this.scene = scene;
+    this.root = new THREE.Group(); this.root.name = 'sprawler'; scene.add(this.root);
+    // the face: a flat cut-out from the picture, unlit (it shows as it does in the picture), always turned to you
+    const tex = new THREE.TextureLoader().load(faceURL); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    this.face = new THREE.Mesh(new THREE.PlaneGeometry(0.29, 0.375), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false, fog: true }));
+    this.face.renderOrder = 5; this.root.add(this.face);
+    // a black skull behind the face, so it has a back from the side
+    this.skull = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), BLACK); this.skull.scale.set(1, 1.3, 1.1); this.root.add(this.skull);
+    this.segGeo = new THREE.CylinderGeometry(1, 1, 1, 8, 1); this.segGeo.translate(0, 0.5, 0);
+    this.knob = new THREE.SphereGeometry(1, 10, 8);
+    this.pos = V(); this.fwd = V(0, 0, -1); this.t = 0;
+    this.torso = this.chainMeshes(2, [0.05, 0.035]); this.torsoJ = [V(), V(), V()];
+    this.limbs = LIMBS.map((d) => ({
+      ...d, reach: d.len.reduce((a, b) => a + b, 0), J: d.len.map(() => V()).concat([V()]),
+      meshes: this.chainMeshes(d.len.length, d.r), digits: this.digits(d.end),
+      plant: null, step: null, lastStep: -1,
+    }));
+  }
+  // one tapered black tube per bone, a knob at every joint
+  chainMeshes(n, [r0, r1]) {
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const r = r0 + (r1 - r0) * (i / Math.max(1, n - 1));
+      const seg = new THREE.Mesh(this.segGeo, BLACK); seg.userData.r = r; this.root.add(seg);
+      const kn = new THREE.Mesh(this.knob, BLACK); kn.scale.setScalar(r * 1.55); this.root.add(kn);
+      out.push({ seg, kn });
+    }
+    return out;
+  }
+  // fingers (five, long) or toes (four): two bones each, the last tapering to a claw
+  digits(kind) {
+    const n = kind === 'hand' ? 5 : 4, out = [];
+    for (let i = 0; i < n; i++) {
+      const bones = [];
+      for (let k = 0; k < 3; k++) {
+        const seg = new THREE.Mesh(this.segGeo, BLACK); seg.userData.r = [0.011, 0.008, 0.0035][k]; this.root.add(seg); bones.push(seg);
+      }
+      out.push(bones);
+    }
+    return out;
+  }
+  bone(mesh, a, b, r0, r1 = r0) {
+    const d = tmp.subVectors(b, a), l = d.length() || 1e-4;
+    mesh.position.copy(a); mesh.quaternion.setFromUnitVectors(UPV, d.multiplyScalar(1 / l));
+    mesh.scale.set((r0 + r1) / 2, l, (r0 + r1) / 2);
+  }
+  // the body's frame: right, up, forward
+  frame() {
+    const f = this.fwd, r = V().crossVectors(f, UPV).normalize();
+    return { f, r, u: UPV };
+  }
+  toWorld(v3) { const { f, r, u } = this.frame(); return V().addScaledVector(r, v3[0]).addScaledVector(u, v3[1]).addScaledVector(f, v3[2]); }
+  // where the body's parts are, given the root (the head) and its sway
+  bodyPoints() {
+    const { f, r, u } = this.frame(), H = this.pos;
+    const sw = this.sway || 0;
+    const shoulder = V().copy(H).addScaledVector(u, -0.12).addScaledVector(f, -0.1).addScaledVector(r, 0.02);
+    const shoulderL = V().copy(H).addScaledVector(u, -0.2).addScaledVector(r, -0.12).addScaledVector(f, -0.05);
+    const pelvis = V().copy(H).addScaledVector(f, -0.95).addScaledVector(u, -0.45 + sw * 0.1).addScaledVector(r, 0.35);
+    const mid = V().lerpVectors(shoulder, pelvis, 0.45).addScaledVector(u, -0.12).addScaledVector(r, 0.08);
+    return { shoulder, shoulderL, pelvis, mid };
+  }
+  // a hold for a limb: a ray from where it's attached, out its preferred way (turned a little at random),
+  // to the first wall, floor or ceiling within reach
+  findHold(L, A, grid, fy, ahead = 0.6) {
+    const pref = this.toWorld(L.pref).normalize();
+    let best = null;
+    for (let k = 0; k < 14; k++) {
+      const d = V().copy(pref).add(V((Math.random() - 0.5) * 0.7, (Math.random() - 0.5) * 0.7, (Math.random() - 0.5) * 0.7)).addScaledVector(this.fwd, ahead).normalize();
+      const h = grid.raycast(A.x, A.y - fy, A.z, d.x, d.y, d.z, L.reach * 0.92);
+      if (!h || h.t < L.reach * 0.4) continue;
+      const p = V(A.x + d.x * h.t, A.y + d.y * h.t, A.z + d.z * h.t), n = V(h.nx, h.ny, h.nz);
+      // closer to the preferred way and further ahead scores better
+      const s = d.dot(pref) + d.dot(this.fwd) * 0.5 - Math.abs(h.t - L.reach * 0.75) * 0.6;
+      if (!best || s > best.s) best = { p, n, s };
+    }
+    return best;
+  }
+  // FABRIK, anchored at A, reaching for T; the inner joints start from last frame's and are pulled a little
+  // toward the limb's bend direction, so knees and elbows keep bending the same way
+  solve(L, A, T) {
+    const J = L.J, n = L.len.length;
+    const pole = this.toWorld(L.pole).normalize();
+    if (!L.init) { let p = V().copy(A); for (let i = 0; i <= n; i++) { J[i].copy(p); if (i < n) p.addScaledVector(V().subVectors(T, A).normalize().add(V().copy(pole).multiplyScalar(0.4)).normalize(), L.len[i]); } L.init = true; }
+    const dist = A.distanceTo(T);
+    if (dist > L.reach * 0.995) T = V().copy(A).addScaledVector(V().subVectors(T, A).normalize(), L.reach * 0.995);
+    for (let i = 1; i < n; i++) J[i].addScaledVector(pole, 0.06);
+    for (let it = 0; it < 12; it++) {
+      J[n].copy(T);
+      for (let i = n - 1; i >= 0; i--) { const d = tmp.subVectors(J[i], J[i + 1]).normalize(); J[i].copy(J[i + 1]).addScaledVector(d, L.len[i]); }
+      J[0].copy(A);
+      for (let i = 0; i < n; i++) { const d = tmp.subVectors(J[i + 1], J[i]).normalize(); J[i + 1].copy(J[i]).addScaledVector(d, L.len[i]); }
+    }
+  }
+  // hand or foot: digits spread over the surface, pointing on from the wrist, the last bone bending into it
+  pose(L, grip) {
+    const J = L.J, n = L.len.length, wrist = J[n], fore = V().subVectors(J[n], J[n - 1]).normalize();
+    const N = L.plant && !L.step ? L.plant.n : V().copy(fore).multiplyScalar(-1);
+    let along = V().copy(fore).addScaledVector(N, -fore.dot(N)); if (along.lengthSq() < 1e-4) along = V().crossVectors(N, this.frame().r); along.normalize();
+    const side = V().crossVectors(N, along).normalize();
+    const nd = L.digits.length, hand = L.end === 'hand';
+    const lens = hand ? [0.13, 0.11, 0.09] : [0.1, 0.09, 0.07];
+    L.digits.forEach((bones, i) => {
+      const a = (i - (nd - 1) / 2) * (hand ? 0.32 : 0.36) + (hand && i === 0 ? -0.35 : 0);
+      const dir = V().copy(along).multiplyScalar(Math.cos(a)).addScaledVector(side, Math.sin(a)).normalize();
+      let p = V().copy(wrist).addScaledVector(N, 0.015);
+      for (let k = 0; k < 3; k++) {
+        // flat on the surface when gripping, curled in toward the palm when the limb is in the air
+        const curl = grip ? [0.15, -0.1, -0.5][k] : [0.6, 1.0, 1.2][k];
+        const d = V().copy(dir).multiplyScalar(Math.cos(curl)).addScaledVector(N, Math.sin(curl) * (grip ? 1 : -1)).normalize();
+        const q = V().copy(p).addScaledVector(d, lens[k]);
+        this.bone(bones[k], p, q, bones[k].userData.r, bones[k].userData.r * 0.6);
+        p = q; dir.copy(d);
+      }
+    });
+  }
+  // place it: head at pos, heading fwd. With fresh=true every limb finds a new hold
+  set(pos, fwd, grid, fy, fresh = false) {
+    this.pos.copy(pos); this.fwd.copy(fwd).setY(0).normalize();
+    const B = this.bodyPoints();
+    for (const L of this.limbs) {
+      const A = B[L.at];
+      if (fresh || !L.plant) { L.plant = this.findHold(L, A, grid, fy, 0) || L.plant; L.step = null; L.init = false; }
+    }
+    this.grid = grid; this.fy = fy;
+  }
+  // a pose given as holds, one per limb, in world space: { overhead: [p, n], ... }
+  setHolds(holds) { for (const L of this.limbs) if (holds[L.name]) { const [p, n] = holds[L.name]; L.plant = { p: V().copy(p), n: V().copy(n) }; L.step = null; L.init = false; } }
+  // move: the body goes where it's told; limbs left behind step ahead, never more than two at once
+  update(dt, camPos) {
+    this.t += dt;
+    const B = this.bodyPoints();
+    let stepping = this.limbs.filter((L) => L.step).length;
+    for (const L of this.limbs) {
+      const A = B[L.at];
+      if (L.step) {
+        L.step.t += dt / L.step.dur;
+        if (L.step.t >= 1) { L.plant = L.step.to; L.step = null; }
+      } else if (this.grid && stepping < 2 && L.plant) {
+        const d = A.distanceTo(L.plant.p), behind = V().subVectors(L.plant.p, A).dot(this.fwd);
+        if (d > L.reach * 0.96 || behind < -L.reach * 0.45) {
+          const to = this.findHold(L, A, this.grid, this.fy, 0.9);
+          if (to) { L.step = { from: L.plant, to, t: 0, dur: 0.42 + Math.random() * 0.15 }; stepping++; }
+        }
+      }
+      let T;
+      if (L.step) {
+        const s = L.step.t, e = s * s * (3 - 2 * s);
+        T = V().lerpVectors(L.step.from.p, L.step.to.p, e).addScaledVector(V().subVectors(A, T || A).normalize(), 0);
+        // lifted off the surface and drawn in toward the body on the way
+        const lift = Math.sin(Math.PI * s);
+        T.lerp(A, lift * 0.28);
+      } else T = L.plant ? L.plant.p : V().copy(A).addScaledVector(this.toWorld(L.pref).normalize(), L.reach * 0.7);
+      this.solve(L, A, T);
+      L.meshes.forEach((m, i) => { this.bone(m.seg, L.J[i], L.J[i + 1], m.seg.userData.r, (L.meshes[i + 1] || m).seg.userData.r); m.kn.position.copy(L.J[i + 1]); });
+      this.pose(L, !L.step);
+    }
+    // torso: shoulder to pelvis through a bend
+    const TJ = [B.shoulder, B.mid, B.pelvis];
+    this.torso.forEach((m, i) => { this.bone(m.seg, TJ[i], TJ[i + 1], m.seg.userData.r * 1.05, m.seg.userData.r); m.kn.position.copy(TJ[i + 1]); });
+    // the head and its face, turned to you
+    this.skull.position.copy(this.pos).addScaledVector(this.fwd, -0.06);
+    this.face.position.copy(this.pos);
+    if (camPos) { this.face.lookAt(camPos); this.skull.lookAt(camPos); this.face.position.addScaledVector(tmp2.subVectors(camPos, this.pos).normalize(), 0.06); }
+  }
+}

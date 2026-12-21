@@ -19,6 +19,7 @@ import { clamp, damp, lerp } from './util.js';
 import { Game } from './game/game.js';
 import { Monster } from './monster/monster.js';
 import { Director } from './monster/director.js';
+import { Sprawler } from './monster/sprawler.js';
 import { Partner } from './game/partner.js';
 
 const $ = (id) => document.getElementById(id);
@@ -94,6 +95,7 @@ async function boot() {
   new Monster(scene);
   new Director();
   G.partner = new Partner(scene);
+  if (G.debug) G.Sprawler = Sprawler; // test build only
   game.init();
   await step('', 1);
   // warm everything up front, so nothing hitches the first time it comes into view (that was the freeze
