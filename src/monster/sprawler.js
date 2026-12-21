@@ -7,7 +7,10 @@
 import * as THREE from 'three';
 import faceURL from './sprawler_face.png';
 
-const BLACK = new THREE.MeshStandardMaterial({ color: 0x060606, roughness: 0.95, metalness: 0 });
+// matte black, and untouched by the haze, so it stays a hard black shape at any distance: something laid over the
+// corridor rather than part of it
+// (unlit: a lit black still went pale gray under the flashlight; the picture's body is a flat black shape)
+const BLACK = new THREE.MeshBasicMaterial({ color: 0x040404, fog: false });
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const tmp = V(), tmp2 = V(), UPV = V(0, 1, 0);
 
@@ -15,10 +18,10 @@ const tmp = V(), tmp2 = V(), UPV = V(0, 1, 0);
 // in the body's frame (x to its right, y up, z forward). The overhead arm has four parts (a short one off the
 // shoulder, a long one up to the ceiling, a short one down, and a long one out to the hand).
 const LIMBS = [
-  { name: 'overhead', at: 'shoulder', len: [0.55, 1.15, 0.5, 1.35], r: [0.034, 0.022], end: 'hand', pref: [0.75, 0.8, 0.35], pole: [0, 1, -0.3] },
-  { name: 'wallArm', at: 'shoulderL', len: [0.4, 1.0, 1.05], r: [0.032, 0.022], end: 'hand', pref: [-0.9, -0.55, 0.15], pole: [-0.6, 0.2, 0.3] },
-  { name: 'legIn', at: 'pelvis', len: [0.9, 1.15], r: [0.04, 0.022], end: 'foot', pref: [-0.25, -1, 0.15], pole: [0, 0.6, 0.5] },
-  { name: 'legOut', at: 'pelvis', len: [0.6, 0.5, 1.3], r: [0.038, 0.022], end: 'foot', pref: [0.8, -0.75, -0.1], pole: [0.3, 1, 0] },
+  { name: 'overhead', at: 'shoulder', len: [0.55, 1.15, 0.5, 1.35], r: [0.05, 0.032], end: 'hand', pref: [0.75, 0.8, 0.35], pole: [0, 1, -0.3] },
+  { name: 'wallArm', at: 'shoulderL', len: [0.45, 1.1, 1.2], r: [0.048, 0.032], end: 'hand', pref: [-0.9, -0.55, 0.15], pole: [-0.6, 0.2, 0.3] },
+  { name: 'legIn', at: 'pelvis', len: [0.9, 1.15], r: [0.058, 0.034], end: 'foot', pref: [-0.25, -1, 0.15], pole: [0, 0.6, 0.5] },
+  { name: 'legOut', at: 'pelvis', len: [0.8, 0.7, 1.6], r: [0.055, 0.033], end: 'foot', pref: [0.8, -0.75, -0.1], pole: [0.3, 1, 0] },
 ];
 
 export class Sprawler {
@@ -27,14 +30,14 @@ export class Sprawler {
     this.root = new THREE.Group(); this.root.name = 'sprawler'; scene.add(this.root);
     // the face: a flat cut-out from the picture, unlit (it shows as it does in the picture), always turned to you
     const tex = new THREE.TextureLoader().load(faceURL); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-    this.face = new THREE.Mesh(new THREE.PlaneGeometry(0.29, 0.375), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false, fog: true }));
+    this.face = new THREE.Mesh(new THREE.PlaneGeometry(0.29, 0.375), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false, fog: false }));
     this.face.renderOrder = 5; this.root.add(this.face);
     // a black skull behind the face, so it has a back from the side
     this.skull = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), BLACK); this.skull.scale.set(1, 1.3, 1.1); this.root.add(this.skull);
     this.segGeo = new THREE.CylinderGeometry(1, 1, 1, 8, 1); this.segGeo.translate(0, 0.5, 0);
     this.knob = new THREE.SphereGeometry(1, 10, 8);
     this.pos = V(); this.fwd = V(0, 0, -1); this.t = 0;
-    this.torso = this.chainMeshes(2, [0.05, 0.035]); this.torsoJ = [V(), V(), V()];
+    this.torso = this.chainMeshes(2, [0.075, 0.055]); this.torsoJ = [V(), V(), V()];
     this.limbs = LIMBS.map((d) => ({
       ...d, reach: d.len.reduce((a, b) => a + b, 0), J: d.len.map(() => V()).concat([V()]),
       meshes: this.chainMeshes(d.len.length, d.r), digits: this.digits(d.end),
@@ -47,7 +50,7 @@ export class Sprawler {
     for (let i = 0; i < n; i++) {
       const r = r0 + (r1 - r0) * (i / Math.max(1, n - 1));
       const seg = new THREE.Mesh(this.segGeo, BLACK); seg.userData.r = r; this.root.add(seg);
-      const kn = new THREE.Mesh(this.knob, BLACK); kn.scale.setScalar(r * 1.55); this.root.add(kn);
+      const kn = new THREE.Mesh(this.knob, BLACK); kn.scale.setScalar(r * 1.18); this.root.add(kn);
       out.push({ seg, kn });
     }
     return out;
@@ -81,7 +84,7 @@ export class Sprawler {
     const sw = this.sway || 0;
     const shoulder = V().copy(H).addScaledVector(u, -0.12).addScaledVector(f, -0.1).addScaledVector(r, 0.02);
     const shoulderL = V().copy(H).addScaledVector(u, -0.2).addScaledVector(r, -0.12).addScaledVector(f, -0.05);
-    const pelvis = V().copy(H).addScaledVector(f, -0.95).addScaledVector(u, -0.45 + sw * 0.1).addScaledVector(r, 0.35);
+    const pelvis = V().copy(H).addScaledVector(f, -0.5).addScaledVector(u, -0.5 + sw * 0.1).addScaledVector(r, -0.8);
     const mid = V().lerpVectors(shoulder, pelvis, 0.45).addScaledVector(u, -0.12).addScaledVector(r, 0.08);
     return { shoulder, shoulderL, pelvis, mid };
   }
@@ -184,8 +187,13 @@ export class Sprawler {
     const TJ = [B.shoulder, B.mid, B.pelvis];
     this.torso.forEach((m, i) => { this.bone(m.seg, TJ[i], TJ[i + 1], m.seg.userData.r * 1.05, m.seg.userData.r); m.kn.position.copy(TJ[i + 1]); });
     // the head and its face, turned to you
-    this.skull.position.copy(this.pos).addScaledVector(this.fwd, -0.06);
+    // the skull sits behind the face (its front just short of the face's plane), so it never covers it
     this.face.position.copy(this.pos);
-    if (camPos) { this.face.lookAt(camPos); this.skull.lookAt(camPos); this.face.position.addScaledVector(tmp2.subVectors(camPos, this.pos).normalize(), 0.06); }
+    if (camPos) {
+      const toCam = tmp2.subVectors(camPos, this.pos).normalize();
+      this.face.lookAt(camPos); this.skull.lookAt(camPos);
+      this.face.position.addScaledVector(toCam, 0.06);
+      this.skull.position.copy(this.pos).addScaledVector(toCam, -0.11);
+    } else this.skull.position.copy(this.pos).addScaledVector(this.fwd, -0.11);
   }
 }
