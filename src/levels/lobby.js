@@ -20,7 +20,16 @@ function slatTex(grille) {
       for (let y = 0; y < h; y += 24) c.fillRect(0, y, w, 4);
     } else {
       c.fillStyle = '#6c6f71'; c.fillRect(0, 0, w, h);
-      for (let y = 0; y < h; y += 8) { c.fillStyle = 'rgba(0,0,0,.4)'; c.fillRect(0, y, w, 2); c.fillStyle = 'rgba(255,255,255,.08)'; c.fillRect(0, y + 3, w, 2); }
+      // roller shutter slats, about 7.5 cm each (24 px of a 0.8 m tile): a rounded steel profile, a dark joint
+      // where one slat hooks into the next, and a row of small vents along each
+      for (let y = 0; y < h; y += 24) {
+        const gr = c.createLinearGradient(0, y, 0, y + 24);
+        gr.addColorStop(0, '#4a4d4f'); gr.addColorStop(0.18, '#7d8183'); gr.addColorStop(0.55, '#6e7274'); gr.addColorStop(0.86, '#55585a'); gr.addColorStop(1, '#2c2e2f');
+        c.fillStyle = gr; c.fillRect(0, y, w, 24);
+        c.fillStyle = 'rgba(0,0,0,.65)'; c.fillRect(0, y + 22, w, 2);
+        c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(0, y + 4, w, 1);
+        c.fillStyle = 'rgba(0,0,0,.45)'; for (let x = 6; x < w; x += 16) c.fillRect(x, y + 11, 7, 2);
+      }
       for (let i = 0; i < 40; i++) { c.fillStyle = `rgba(60,40,20,${Math.random() * 0.15})`; c.fillRect(Math.random() * w, Math.random() * h, 3, 10 + Math.random() * 40); }
     }
   }, { wrap: true });
@@ -318,8 +327,8 @@ export const lobby = {
     // exit signs only over real ways out, each with its own green glow: the side door, the front doors (chained),
     // and the freight door to the dock (the stair door has its own, from coreDressing). There used to be green
     // glows on bare walls with no sign and no door
-    exitFixture(floor, 47 - 0.5, 2.4, 9.4);
-    P.exitSign(B, 47.375, 2.5, 8.5, Math.PI / 2); // over the side door, above the shutter box
+    exitFixture(floor, 47 - 0.5, 2.95, 8.9);
+    P.exitSign(B, 47.375, 2.86, 8.5, Math.PI / 2); // over the side door, on the wall above the shutter housing
     P.exitSign(B, 24.0, 2.55, 0.625, Math.PI); exitFixture(floor, 24.0, 2.45, 0.9); // over the front doors
     P.exitSign(B, 2.6, 2.62, 35.375, 0); exitFixture(floor, 2.6, 2.5, 34.9); // over the freight door
     powerTroffers(floor, B, [[24, 10.5], [12, 6], [36, 6], [24, 2.4, 'dying'], [14, 25.5], [32, 25.5], [5, 16.5], [20, 31.5], [38, 31], [38, 17]], { dist: 8, intensity: 1.2 });
@@ -385,7 +394,7 @@ function buildShutters(floor, B, g) {
   const H = g.ceil;
   const sections = [];
   const solid = slatTex(false), grille = slatTex(true);
-  const add = (geoW, geoH, x, yTop, z, ry, grilleType) => {
+  const add = (geoW, geoH, x, yTop, z, ry, grilleType, housing = true) => {
     const m = new THREE.MeshStandardMaterial({ map: (grilleType ? grille : solid).clone(), roughness: 0.5, metalness: 0.6, alphaTest: grilleType ? 0.5 : 0, side: THREE.DoubleSide });
     m.map.repeat.set(geoW / 0.8, 0.0001); m.map.needsUpdate = true;
     const geo = new THREE.PlaneGeometry(geoW, geoH); geo.translate(0, -geoH / 2, 0);
@@ -395,24 +404,33 @@ function buildShutters(floor, B, g) {
     floor.group.add(mesh);
     const s = { mesh, m, h: geoH, k: 0, target: 0, w: geoW, speed: 1 };
     sections.push(s);
-    // housing
-    B.box('steel_dark', x, yTop, z, ry ? 0.16 : geoW + 0.1, 0.2, ry ? geoW + 0.1 : 0.16);
+    // housing (the side walls' shutters share one continuous housing, built below)
+    if (housing) B.box('steel_dark', x, yTop, z, ry ? 0.16 : geoW + 0.1, 0.2, ry ? geoW + 0.1 : 0.16);
     return s;
   };
   // front grille, one per bay
   const bays = [[1, 6], [7, 12], [13, 18], [19, 24], [25, 30], [31, 36], [37, 42], [43, 47]];
   for (const [a, b] of bays) add(b - a, H - 0.25, (a + b) / 2, H - 0.2, 0.86, 0, true);
-  // side windows: contiguous runs of W cells on x=0 and x=47
+  // side windows: contiguous runs of W cells on x=0 and x=47. Every shutter on a side wall rolls down from the
+  // same line (2.6 m), the side door's too, so their housings make one straight run along the wall instead of
+  // boxes at two heights butting into each other and the exit sign
+  const spans = { 0: [], 47: [] };
   for (const [x, zx] of [[0, 0.68], [47, 47.32]]) {
     let run = null;
     for (let z = 1; z <= 35; z++) {
       const c = g.ch(x, z);
       if (c === 'W') { if (!run) run = [z, z]; else run[1] = z; }
-      if (c !== 'W' && run) { add(run[1] - run[0] + 1, 1.72, zx, 2.6, (run[0] + run[1] + 1) / 2, Math.PI / 2, false); run = null; }
+      if (c !== 'W' && run) { add(run[1] - run[0] + 1, 1.72, zx, 2.6, (run[0] + run[1] + 1) / 2, Math.PI / 2, false, false); spans[x].push([run[0], run[1] + 1]); run = null; }
     }
   }
-  // side door
-  const door = add(1.1, 2.2, 47.31, 2.22, 8.5, Math.PI / 2, false);
+  // side door: its shutter comes down from the same housing, in front of the door's own frame, to the floor
+  const door = add(1.1, 2.6, 47.31, 2.6, 8.5, Math.PI / 2, false, false);
+  spans[47].push([7.95, 9.05]);
+  for (const [x, zx] of [[0, 0.68], [47, 47.32]]) {
+    const list = spans[x].sort((a, b) => a[0] - b[0]), merged = [];
+    for (const sp of list) { const last = merged[merged.length - 1]; if (last && sp[0] - last[1] < 1.6) last[1] = Math.max(last[1], sp[1]); else merged.push([...sp]); }
+    for (const [a, b] of merged) B.box('steel_dark', zx, 2.6, (a + b) / 2, 0.16, 0.2, b - a + 0.1);
+  }
   door.door = true;
   floor.shutters = sections;
   floor.shutterDoor = door;
@@ -433,7 +451,7 @@ function buildShutters(floor, B, g) {
       if (door.k < 0.5 || Math.abs(dx) < 1e-6) return null;
       const t = (47.31 - ox) / dx; if (t < 0 || t > maxT) return null;
       const zz = oz + dz * t, yy = oy + dy * t;
-      if (zz < 7.9 || zz > 9.1 || yy > 2.22) return null;
+      if (zz < 7.9 || zz > 9.1 || yy > 2.6) return null;
       return { t, nx: -Math.sign(dx), ny: 0, nz: 0 };
     },
   });
