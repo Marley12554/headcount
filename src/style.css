@@ -56,7 +56,7 @@ body.touch #hotbar { pointer-events: auto; }
 #stam.tired { border-color: rgba(224,83,60,.7); } #stam.tired i { background: #e0533c; }
 body.touch .tb#tbRun.low svg { stroke: #e9a640; } body.touch .tb#tbRun.out svg { stroke: #e0533c; } body.touch .tb#tbRun.out { opacity: .45; }
 /* crouching: a small figure in the bottom-left corner while you're down (so it's clear why you can't run) */
-#crouchInd { position: absolute; left: calc(calc(22px * var(--ui)) + env(safe-area-inset-left)); bottom: calc(calc(22px * var(--ui)) + env(safe-area-inset-bottom)); width: calc(40px * var(--ui)); height: calc(40px * var(--ui)); opacity: 0; transition: opacity .2s; }
+#crouchInd { position: absolute; left: calc(calc(22px * var(--ui)) + env(safe-area-inset-left)); bottom: calc(calc(20px * var(--ui)) + env(safe-area-inset-bottom)); width: calc(52px * var(--ui)); height: calc(52px * var(--ui)); opacity: 0; transition: opacity .2s; }
 #crouchInd svg { width: 100%; height: 100%; fill: none; stroke: #f3e5ab; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 #crouchInd circle { fill: #f3e5ab; stroke: none; }
 #crouchInd.show { opacity: .85; }
