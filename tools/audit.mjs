@@ -880,7 +880,7 @@ if (run('zfight')) {
     let meshes = 0;
     G.scene.traverse((m) => {
       if (!m.isMesh || m.isInstancedMesh || m.isSkinnedMesh || !m.geometry || !m.geometry.attributes.position) return;
-      let p = m, skip = false; while (p) { if (p.userData && (p.userData.moving || p.userData.fx)) skip = true; if (p.name === 'monster' || p.name === 'sprawler' || p.name === 'player' || p.name === 'partner' || p.name === 'elevcar') skip = true; p = p.parent; }
+      let p = m, skip = false; while (p) { if (p.userData && (p.userData.moving || p.userData.fx || p.userData.hlProxy)) skip = true; if (p === m && p.visible === false) skip = true; if (p.name === 'monster' || p.name === 'sprawler' || p.name === 'player' || p.name === 'partner' || p.name === 'elevcar') skip = true; p = p.parent; }
       if (skip) return;
       const mat = Array.isArray(m.material) ? m.material[0] : m.material;
       if (!mat || mat.isShaderMaterial || mat.polygonOffset || mat.depthWrite === false || mat.visible === false || (mat.transparent && mat.opacity < 0.05)) return;
