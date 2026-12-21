@@ -5,19 +5,9 @@ import { G } from '../game/state.js';
 import { Body, HIP, FACE_OFF } from './body.js';
 import { STAIR as S } from '../world/mapdraw.js';
 import { clamp, damp, lerp, angDiff, dampAngle } from '../util.js';
+import { Brain, stairSolid, placeOf } from './brain.js';
 
 const SUBN = 5, SS = 0.2;
-// is this point inside the stairwell's concrete (landings, flights, walls)? the well itself is open.
-function stairSolid(x, y, z) {
-  if (x < S.x0 || x > S.x1 || z < S.z0 || z > S.z1) return true;
-  if (x > S.wx0 && x < S.wx1 && z > S.mid && z < S.land) return false;
-  const yl = y - Math.floor(y / 4) * 4;
-  if (z >= S.land) return yl > 3.76 || yl < 0.02;
-  if (z <= S.mid) return yl > 1.76 && yl < 2.02;
-  const run = S.land - S.mid;
-  const fl = x >= S.wx1 ? 2 * (S.land - z) / run : 2 + 2 * (z - S.mid) / run;
-  return (yl > fl - 0.5 && yl < fl + 0.02) || (yl + 4 > fl - 0.5 && yl + 4 < fl + 0.02);
-}
 const FACE_UP = 0.165;             // face centre above the head joint
 const STAND_FACE = HIP + 0.04 + 0.64 + 0.03 + 0.22 + FACE_UP; // ~2.42
 const tv = new THREE.Vector3(), tv2 = new THREE.Vector3(), tv3 = new THREE.Vector3();
@@ -37,6 +27,8 @@ export class Monster {
     this.stepPhase = 0; this.clickT = 0; this.waitT = 0;
     this.face = new THREE.Vector3();
     this.cands = new Map();
+    this.brain = new Brain(this);
+    this.spawned = false;
     G.monster = this;
   }
   get floor() { return this.level === null ? null : G.world.floors.get(this.level); }
@@ -55,8 +47,8 @@ export class Monster {
   }
   // can the player see this world point (ignoring view direction)?
   canSee(pt) {
-    if (this.level === null || this.playerLevel() !== this.level) return false;
-    return this.clear(this.eye(tv3), pt);
+    const p = G.player, B = this.brain;
+    return B.lineClear(this.eye(tv3), placeOf(p.pos, p.zone), pt, B.myPlace());
   }
   view(pt) {
     const cam = G.cam;
@@ -134,7 +126,9 @@ export class Monster {
     this.body.show(false); this.body.speed = 0;
     this.level = null; this.path = null; this.trailMode = false;
   }
+  // (tests: park it out of the way; nothing in play calls this any more)
   reset() {
+    this.spawned = true;
     this.vanish();
     this.trail.length = 0;
     this.presence = 0;
@@ -349,33 +343,22 @@ export class Monster {
     this.setState('stand', { kind: 'stand', noticedT: 0, reaction: null, unseenT: 0, holdT: rand(25, 40), gasped: false });
     return true;
   }
+  // it stepped out at you (from a peek, a stand, a creep): from here it's a hunt. `from` only places it, for tests
   startHunt(level, from = null) {
     if (this.state === 'take' && this.enc && !this.enc.held) { this.enc.held = true; this.enc.pa.taken(); }
-    if (from) {
-      this.appear(level, from.x, from.z, Math.atan2(G.player.pos.x - from.x, G.player.pos.z - from.z), from.y);
-    }
-    this.lastKnown = G.player.pos.clone();
-    this.lostT = 0; this.repathT = 0;
-    this.setState('hunt', { kind: 'hunt', windup: from ? 0 : 0.8, huntT: 0 });
+    if (from) { this.appear(level, from.x, from.z, Math.atan2(G.player.pos.x - from.x, G.player.pos.z - from.z), from.y); this.brain.where = 'floor'; }
+    const p = G.player;
+    this.brain.believe({ who: 'player', ...placeOf(p.pos, p.zone), x: p.pos.x, y: p.pos.y, z: p.pos.z, kind: 'seen', vx: p.vel.x, vz: p.vel.y });
+    this.brain.huntNow('it decided');
     this.body.jaw = Math.max(this.body.jaw, 0.6);
     if (G.audio) G.audio.play('mjaw', { pos: this.face, vol: 0.8 });
     if (G.director) G.director.onHunt();
     return true;
   }
-  // stand hidden somewhere near a noise and come and look
+  // something heard at a place (a knock at a door): it comes to see, from wherever it is
   startInvestigate(level, at) {
     const f = G.world.floors.get(level); if (!f) return false;
-    // a spot it could actually walk from: the same side of every locked door as the noise
-    let sp = null, p = null;
-    for (let k = 0; k < 6 && !p; k++) {
-      sp = this.findHidden(level, { dmin: k < 3 ? 6 : 4, dmax: k < 3 ? 18 : 26, behind: 0.3, needPath: false });
-      if (sp) p = f.grid.findPath(sp.x, sp.z, at.x, at.z, 20000);
-    }
-    if (!p) return false;
-    this.appear(level, sp.x, sp.z, 0);
-    this.path = p; this.pi = 1;
-    this.lastKnown = new THREE.Vector3(at.x, f.y, at.z);
-    this.setState('search', { kind: 'search', lookT: 0, walk: 1.1 });
+    this.brain.heard({ x: at.x, y: f.y, z: at.z, r: 14, kind: 'knock', level, src: null });
     return true;
   }
   // in the stairwell: a face over the rail, floors above (or below), looking down the well
@@ -405,28 +388,71 @@ export class Monster {
     return true;
   }
 
+  // ---- the same scenes, walked to: it is already where it will lean out from (or stand, or creep from) ----
+  beginPeek(sp) {
+    const b = this.body;
+    this.yaw = sp.yaw; b.crouch = sp.cr;
+    this.setState('peek', { spot: sp, out: 0, noticedT: 0, reaction: null, unseenT: 0, holdT: rand(16, 26), relocate: 0, kind: 'peek', gasped: false });
+    b.speed = 0;
+    return true;
+  }
+  beginStand(sp) {
+    this.yaw = sp.yaw;
+    this.setState('stand', { kind: 'stand', noticedT: 0, reaction: null, unseenT: 0, holdT: rand(25, 40), gasped: false });
+    this.body.speed = 0;
+    return true;
+  }
+  beginCreep() {
+    const g = this.floor && this.floor.grid; if (!g) return false;
+    const p = G.player.pos, np = g.findPath(this.pos.x, this.pos.z, p.x, p.z, 20000);
+    if (!np) return false;
+    this.path = np; this.pi = 1;
+    this.setState('creep', { kind: 'creep', noticedT: 0, reaction: null, waitT: 0, closeT: 0, gasped: false, maxT: 70 });
+    return true;
+  }
+  // over the rail of the half landing it's on, looking down (or up) the well at you
+  beginWell() {
+    const p = G.player, up = this.pos.y > p.pos.y;
+    const y0 = Math.floor(this.pos.y / 4) * 4 + 2;
+    const x = clamp(this.pos.x, S.wx0 + 0.15, S.wx1 - 0.15), z = S.mid - 0.42;
+    this.setState('well', { kind: 'well', L: Math.round(y0 / 4), y0, up, tx: x, tz: z, at: false, noticedT: 0, unseenT: 0, holdT: rand(14, 22), gone: false });
+    return true;
+  }
+  wellPose() {
+    const e = this.enc, b = this.body, x = this.pos.x, y0 = e.y0, z = this.pos.z;
+    this.yaw = 0;
+    b.crouch = 0; b.stoop = 0; b.jaw = 0.1; b.speed = 0;
+    b.headGoal = new THREE.Vector3(0, e.up ? 1.25 : 1.45, e.up ? 0.85 : 0.7);
+    b.lookW = 1; b.look.copy(this.eye(tv)); b.pitchMax = 1.5;
+    for (const a of b.arms) { a.mode = 'ik'; a.w = 1; a.grip = 0.7; a.target.set(x + a.sx * 0.25, y0 + 1.05, S.mid - 0.02); a.pole.set(x + a.sx * 0.6, y0 + 0.6, z - 0.4); }
+  }
+
   // ================= per frame =================
+  // its first place: low in the building, before anyone is inside. From then on it only ever walks
+  spawn() {
+    this.spawned = true;
+    const f = G.world && G.world.floors.get(-2); if (!f) return;
+    const c = this.candidates(-2).all;
+    let best = null, bd = -1;
+    for (const q of c) { const d = Math.hypot(q[0] - 18.5, q[1] - 20.5); if (d > bd) { bd = d; best = q; } }
+    if (!best) return;
+    this.appear(-2, best[0], best[1], 0);
+    this.brain.where = 'floor';
+    this.brain.setPlan('dormant', 'waiting below', { force: true });
+  }
   update(dt) {
-    this.recordTrail();
+    if (!this.spawned && G.world && G.world.floors.size && !this.finale) this.spawn();
     if (this.finale) { this.updateFinale(dt); this.updateAudio(dt, null); return; }
     if (!this.active) { this.updateAudio(dt, null); return; }
     this.t += dt;
-    const b = this.body;
-    b.look.copy(this.eye(tv2));
-    // the player left: drop whatever this was (a hunt follows)
-    if (this.state !== 'hunt' && this.state !== 'kill' && this.state !== 'take' && this.state !== 'well' && this.level !== null && this.playerLevel() !== this.level) {
-      const s0 = this.sense();
-      if (!s0.glimpsed) { this.vanish(); this.updateAudio(dt, null); return; }
-    }
+    const b = this.body, B = this.brain;
+    b.look.copy(this.eye(tv2)); b.lookW = this.state === 'roam' || this.state === 'dormant' ? 0 : 1;
     const s = this.state === 'kill' || this.state === 'take' ? null : (this.state === 'well' ? this.senseWell() : this.sense());
+    B.update(dt);
     switch (this.state) {
       case 'peek': this.doPeek(dt, s); break;
       case 'creep': this.doCreep(dt, s); break;
       case 'stand': this.doStand(dt, s); break;
-      case 'hunt': this.doHunt(dt, s); break;
-      case 'search': this.doSearch(dt, s); break;
-      case 'leave': this.doLeave(dt, s); break;
-      case 'watchgone': this.doWatchGone(dt, s); break;
       case 'well': this.doWell(dt, s); break;
       case 'kill': this.doKill(dt); break;
       case 'take': this.doTake(dt); break;
@@ -434,14 +460,24 @@ export class Monster {
     if (!this.active) { this.updateAudio(dt, null); return; }
     if (s) this.react(dt, s);
     this.solid();
-    const still = this.body.speed < 0.05 && (this.state === 'peek' || this.state === 'stand' || this.state === 'creep' || this.state === 'well' || this.state === 'watchgone');
+    // the head turns only so far on that neck: past that the body comes round, slowly
+    if (b.lookW > 0 && b.speed < 0.3 && !b.headGoal && this.state !== 'kill' && this.state !== 'take' && this.state !== 'well') {
+      const want = Math.atan2(b.look.x - this.pos.x, b.look.z - this.pos.z);
+      if (Math.abs(angDiff(this.yaw, want)) > 0.85) this.yaw = dampAngle(this.yaw, want, 1.6, dt);
+    }
+    const still = this.body.speed < 0.05 && (this.state === 'peek' || this.state === 'stand' || this.state === 'creep' || this.state === 'well' || this.state === 'stalk' || this.state === 'ambush');
     b.root.position.copy(this.pos);
     b.root.rotation.y = this.yaw;
     b.update(dt, still);
+    // drawn only where it could be seen from where you are (it's still there either way)
+    const w = G.world, where = B.where;
+    b.root.visible = where === 'floor' ? !!(w.visLevels && w.visLevels.has(this.level)) : where === 'stair' ? !!w.stairVis : false;
     this.updateAudio(dt, s);
   }
   solid() {
-    if (this.state === 'kill' || this.state === 'well' || this.level === null || this.playerLevel() !== this.level) return;
+    if (this.state === 'kill' || this.state === 'well') return;
+    const pz = placeOf(G.player.pos, G.player.zone), me = this.brain.myPlace();
+    if (pz.where !== me.where || (me.where === 'floor' && pz.level !== me.level)) return;
     const p = G.player.pos, dx = p.x - this.pos.x, dz = p.z - this.pos.z, d = Math.hypot(dx, dz), r = 0.52;
     // touching it is never safe, whatever it was doing
     if (d < r + 0.06 && Math.abs(p.y - this.pos.y) < 1.2 && G.state === 'play') { this.kill(); return; }
@@ -449,14 +485,6 @@ export class Monster {
       const z = G.player.zone, nx = this.pos.x + dx / d * r, nz = this.pos.z + dz / d * r;
       const c = z && z.collide ? z.collide(nx, nz, G.player.r, p.y) : [nx, nz];
       p.x = c[0]; p.z = c[1];
-    }
-  }
-  recordTrail() {
-    const p = G.player.pos, tr = this.trail, last = tr[tr.length - 1];
-    if (!last || Math.hypot(p.x - last.x, p.z - last.z) > 0.35 || Math.abs(p.y - last.y) > 0.3) {
-      const z = G.player.zone;
-      tr.push({ x: p.x, y: p.y, z: p.z, kind: z ? z.kind : 'x' });
-      if (tr.length > 260) tr.shift();
     }
   }
   // the player's reaction to seeing it: a breath in, a flinch
@@ -533,26 +561,11 @@ export class Monster {
   }
   tooClose(r) { return Math.hypot(G.player.pos.x - this.pos.x, G.player.pos.z - this.pos.z) < r; }
   withdrawFrom(e) { e.reaction = { kind: 'withdraw', t: 0, delay: 0 }; }
-  // leave the scene the moment nobody is looking
+  // the scene is over: it decides again from where it stands (it doesn't go anywhere it couldn't walk)
   goneWhenUnseen(then = null) {
-    this.setState('watchgone', { kind: 'gone', then, unseenT: 0, prevLevel: this.level, relocate: (this.enc && this.enc.relocate) || 0 });
-  }
-  doWatchGone(dt, s) {
-    const e = this.enc;
-    this.body.speed = 0;
-    if (s.glimpsed) { e.unseenT = 0; return; }
-    e.unseenT += dt;
-    if (e.unseenT > 0.25) {
-      const L = this.level, then = e.then, rel = e.relocate;
-      this.vanish();
-      if (G.director) G.director.onEnd(then === 'relocate' ? 'relocate' : 'end');
-      // a relocation that finds nowhere to stand (or the player has left the floor) ends the visit, so the
-      // next one is scheduled. Before, the director stayed held for a visit that never came, for good
-      if (then === 'relocate') {
-        const ok = L !== null && this.playerOnFloor() === L && this.startPeek(L, { dmin: 3.5, dmax: 10, relocate: rel + 1 });
-        if (!ok && G.director) G.director.onEnd('end');
-      }
-    }
+    if (this.body.pitchMax > 1.2) this.body.pitchMax = 1.1;
+    if (G.director) G.director.onEnd('end');
+    this.brain.resume(then === 'relocate' ? 'leaned back; somewhere else next' : 'the scene is over');
   }
 
   // ---- creep: it moves only while it isn't being watched ----
@@ -623,7 +636,7 @@ export class Monster {
       if (s.noticed) r.watched = (r.watched || 0) + dt; else r.away = (r.away || 0) + dt;
       if (r.kind === 'withdraw' && r.t > r.delay + 1.2 || r.watched > (r.dur || 5)) {
         // back away, still facing them, out of the light
-        this.setState('leave', { kind: 'leave', backing: true, walk: 0.6 });
+        this.goneWhenUnseen();
         return;
       }
       if ((r.away || 0) > 0.6) this.goneWhenUnseen();
@@ -653,55 +666,10 @@ export class Monster {
       return;
     }
     if (s.noticed) r.watched = (r.watched || 0) + dt; else r.away = (r.away || 0) + dt;
-    if ((r.watched || 0) > (r.dur || 3)) this.setState('leave', { kind: 'leave', backing: false, walk: 0.9 });
+    if ((r.watched || 0) > (r.dur || 3)) this.goneWhenUnseen();
     else if ((r.away || 0) > 0.5) this.goneWhenUnseen();
   }
 
-  // ---- hunt ----
-  doHunt(dt, s) {
-    const e = this.enc, b = this.body, p = G.player;
-    e.huntT += dt;
-    if (e.windup > 0) { e.windup -= dt; b.speed = 0; b.jaw = Math.min(1, b.jaw + dt); return; }
-    b.gait = 'run';
-    b.jaw = damp(b.jaw, 0.85, 2, dt);
-    const sameLevel = this.level !== null && this.playerLevel() === this.level;
-    const seeP = sameLevel && this.clear(tv.set(this.pos.x, this.pos.y + 2.3, this.pos.z), this.eye(tv2)) && Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) < 32;
-    // hearing: loud steps nearby give the player away even round corners
-    let heard = false;
-    for (const n of G.noises) if (n.src !== 'partner' && G.t - n.t < 0.3 && n.level === this.level && Math.hypot(n.x - this.pos.x, n.z - this.pos.z) < n.r) heard = true;
-    // the partner, when there is one: it goes after whichever of you it has, the nearer one when it has both
-    if (this.huntPartner(dt, seeP, heard)) return;
-    if (seeP || heard) { this.lastKnown.copy(p.pos); this.lostT = 0; } else this.lostT += dt;
-    // reach
-    const dx = p.pos.x - this.pos.x, dz = p.pos.z - this.pos.z, dh = Math.hypot(dx, dz);
-    if (dh < 0.95 && Math.abs(p.pos.y - this.pos.y) < 1.2 && (seeP || dh < 0.7) && G.state === 'play') { this.kill(); return; }
-    // the player is on another floor or in the stairs: follow exactly where they went
-    const onFloorNav = this.level !== null && this.playerOnFloor() === this.level && !this.trailMode;
-    if (!onFloorNav) {
-      if (!this.trailMode) this.enterTrail();
-      if (this.trailMode) { this.followTrail(dt, 3.6); return; }
-    }
-    this.huntOn(dt);
-  }
-  // after what it last knew: give up when it's lost it a while, otherwise head there
-  huntOn(dt) {
-    const e = this.enc;
-    if (this.lostT > 4.5 || e.huntT > 45) {
-      this.prey = null;
-      this.setState('search', { kind: 'search', lookT: 0, walk: 1.3 });
-      this.path = null;
-      return;
-    }
-    this.repathT -= dt;
-    if (this.repathT <= 0 || !this.path) {
-      this.repathT = 0.35;
-      const tgt = this.lastKnown;
-      const np = this.floor.grid.findPath(this.pos.x, this.pos.z, tgt.x, tgt.z, 30000);
-      if (np) { this.path = np; this.pi = 1; }
-    }
-    const fl = this.floor;
-    this.followPath(dt, fl && fl.level === 20 ? 3.3 : 3.75, { stopAt: 0.5, quietDoors: false });
-  }
   // the AI partner as prey. Returns true when this frame's hunt was after it. With no partner (or one that
   // isn't on this floor) nothing here runs and the hunt is exactly as before
   partnerSense() {
@@ -712,21 +680,6 @@ export class Monster {
     let heardPa = false;
     for (const n of G.noises) if (n.src === 'partner' && G.t - n.t < 0.3 && n.level === this.level && Math.hypot(n.x - this.pos.x, n.z - this.pos.z) < n.r) heardPa = true;
     return { pa, dPa, seePa, heardPa };
-  }
-  huntPartner(dt, seeP, heard) {
-    const ps = this.partnerSense();
-    if (!ps) { if (this.prey) { this.prey = null; this.lostT = Math.max(this.lostT, 1.5); } return false; }
-    const { pa, dPa, seePa, heardPa } = ps, p = G.player;
-    const dP = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
-    if (this.prey === pa) { if ((seeP || heard) && dP < dPa * 0.6) this.prey = null; }
-    else if ((seePa || heardPa) && (!(seeP || heard) || dPa < dP * 0.8)) { this.prey = pa; this.path = null; this.repathT = 0; }
-    if (this.prey !== pa) return false;
-    if (seePa || heardPa) { this.lastKnown.copy(pa.pos); this.lostT = 0; } else this.lostT += dt;
-    // you, right there, are still in reach
-    if (dP < 0.95 && Math.abs(p.pos.y - this.pos.y) < 1.2 && seeP && G.state === 'play') { this.kill(); return true; }
-    if (dPa < 0.95 && Math.abs(pa.pos.y - this.pos.y) < 1.2 && G.state === 'play') { this.takePartner(pa); return true; }
-    this.huntOn(dt);
-    return true;
   }
   takePartner(pa) {
     this.prey = null;
@@ -764,142 +717,10 @@ export class Monster {
     }
     if (e.held) b.jaw = damp(b.jaw, 0.7, 1.5, dt);
     if (this.t > 2.6) {
-      this.lastKnown.copy(G.player.pos); this.lostT = 0;
-      this.setState('search', { kind: 'search', lookT: 0, walk: 1.3 });
-      this.path = null;
+      b.headGoal = null; for (const a of b.arms) a.mode = 'hang';
+      this.brain.setPlan('search', 'it has the robot; the other one was with it', { force: true, from: this.brain.k.belief ? this.brain.k.belief.t : G.t });
     }
   }
-  enterTrail() {
-    const tr = this.trail;
-    let bi = -1, bd = 3.5;
-    for (let i = Math.max(0, tr.length - 200); i < tr.length; i++) {
-      const c = tr[i], d = Math.hypot(c.x - this.pos.x, c.z - this.pos.z) + Math.abs(c.y - this.pos.y) * 2;
-      if (d < bd) { bd = d; bi = i; }
-    }
-    if (bi < 0) { this.lostT = 99; return; }
-    this.trailMode = true; this.ti = bi;
-  }
-  followTrail(dt, speed) {
-    const tr = this.trail, b = this.body;
-    if (this.ti >= tr.length) {
-      // caught up with where they are
-      this.trailMode = false;
-      const L = this.playerOnFloor();
-      if (L !== null && Math.abs(this.pos.y - L * 4) < 0.6) { this.level = L; this.path = null; this.repathT = 0; }
-      else this.lostT += dt;
-      return;
-    }
-    const c = tr[this.ti];
-    if (c.kind !== 'floor' && c.kind !== 'stair') { this.trailMode = false; this.lostT = 99; return; }
-    const Lp = this.playerOnFloor();
-    if (Lp !== null && c.kind === 'floor' && Math.abs(this.pos.y - Lp * 4) < 0.35) {
-      this.trailMode = false; this.level = Lp; this.pos.y = Lp * 4; this.path = null; this.repathT = 0; return;
-    }
-    const dx = c.x - this.pos.x, dz = c.z - this.pos.z, dy = c.y - this.pos.y, d = Math.hypot(dx, dz, dy);
-    if (d < 0.3) { this.ti++; return; }
-    const st = Math.min(d, speed * dt);
-    this.pos.x += dx / d * st; this.pos.z += dz / d * st; this.pos.y += dy / d * st;
-    this.yaw = dampAngle(this.yaw, Math.atan2(dx, dz), 8, dt);
-    b.speed = speed;
-    // which floor is it on now (for doors, sight, the shelving on 8)
-    const L = Math.round(this.pos.y / 4);
-    this.level = Math.abs(this.pos.y - L * 4) < 0.5 && G.world.floors.has(L) && c.kind === 'floor' ? L : (c.kind === 'floor' ? L : this.level);
-    this.stairDoorAhead(speed > 2);
-    if (this.level !== null && c.kind === 'floor') {
-      const dd = this.doorAhead(dx / (d || 1), dz / (d || 1));
-      if (dd) dd.open(this.pos.x, this.pos.z, 1.6, false);
-    }
-    this.footsteps(dt, speed > 2 ? 1 : 0.2);
-    if (G.state !== 'play') return;
-    const p = G.player, dh = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
-    if (dh < 0.95 && Math.abs(p.pos.y - this.pos.y) < 1.0) this.kill();
-  }
-  stairDoorAhead(loud) {
-    const st = G.world.stair; if (!st) return;
-    const L = Math.round(this.pos.y / 4), d = st.door(L);
-    if (!d || d.isOpen || d.lock && d.monsterOk === false) return;
-    if (Math.hypot(d.mid.x - this.pos.x, d.mid.z - this.pos.z) < 1.1 && Math.abs(this.pos.y - L * 4) < 0.6) d.open(this.pos.x, this.pos.z, loud ? 1.5 : 0.5, !loud);
-  }
-
-  // ---- search: go to where they were, look around ----
-  doSearch(dt, s) {
-    const e = this.enc, b = this.body, p = G.player;
-    b.gait = 'walk';
-    b.jaw = damp(b.jaw, 0.25, 0.8, dt);
-    const sameLevel = this.level !== null && this.playerLevel() === this.level;
-    if (sameLevel) {
-      const dP = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
-      const sees = this.clear(tv.set(this.pos.x, this.pos.y + 2.3, this.pos.z), this.eye(tv2));
-      let heard = false;
-      for (const n of G.noises) if (n.src !== 'partner' && G.t - n.t < 0.3 && n.level === this.level && Math.hypot(n.x - this.pos.x, n.z - this.pos.z) < n.r * 0.8) heard = true;
-      const lit = G.flashlight.on || this.lit(G.player.pos);
-      if (G.director && G.director.canHunt() && ((sees && dP < (lit ? 14 : 6) && (G.player.crouching ? dP < 4 : true)) || heard)) { this.startHunt(this.level); return; }
-    }
-    {
-      const ps = this.partnerSense();
-      if (ps && G.director && G.director.canHunt()) {
-        const { pa, dPa, seePa } = ps;
-        let heardPa = false;
-        for (const n of G.noises) if (n.src === 'partner' && G.t - n.t < 0.3 && n.level === this.level && Math.hypot(n.x - this.pos.x, n.z - this.pos.z) < n.r * 0.8) heardPa = true;
-        if ((seePa && dPa < (pa.lightOn ? 14 : 6) && (pa.crouching ? dPa < 4 : true)) || heardPa) { this.startHunt(this.level); this.prey = pa; this.lastKnown.copy(pa.pos); return; }
-      }
-    }
-    if (!this.lastKnown || this.level === null) { this.goneWhenUnseen(); return; }
-    const dk = Math.hypot(this.lastKnown.x - this.pos.x, this.lastKnown.z - this.pos.z);
-    if (dk > 0.8 && e.lookT === 0) {
-      this.repathT -= dt;
-      if (this.repathT <= 0 || !this.path) { this.repathT = 2; const np = this.floor.grid.findPath(this.pos.x, this.pos.z, this.lastKnown.x, this.lastKnown.z, 20000); this.path = np; this.pi = 1; if (!np) e.lookT = 0.01; }
-      if (this.path) this.followPath(dt, e.walk || 1.3, { stopAt: 0.6, quietDoors: true });
-      if (this.t > 25) e.lookT = 0.01;
-      return;
-    }
-    // look around: the head goes where the body doesn't
-    b.speed = 0;
-    e.lookT += dt;
-    b.lookW = 1;
-    const a = this.yaw + Math.sin(e.lookT * 0.9) * 2.2;
-    b.look.set(this.pos.x + Math.sin(a) * 4, this.pos.y + 1.6, this.pos.z + Math.cos(a) * 4);
-    if (e.lookT > 6) this.setState('leave', { kind: 'leave', backing: false, walk: 1.15 });
-  }
-  // ---- leave: walk off and go when unseen ----
-  doLeave(dt, s) {
-    const e = this.enc, b = this.body;
-    b.gait = 'walk';
-    b.jaw = damp(b.jaw, 0.05, 0.5, dt);
-    b.headGoal = null; for (const a of b.arms) a.mode = 'hang';
-    b.crouch = damp(b.crouch, 0, 2, dt);
-    if (!e.target) {
-      this.path = null;
-      const P = G.player.pos;
-      for (let k = 0; k < 6 && !this.path && this.level !== null; k++) {
-        e.target = this.findAway(this.level);
-        if (!e.target) break;
-        const pth = this.floor.grid.findPath(this.pos.x, this.pos.z, e.target.x, e.target.z, 20000);
-        const segD = (a, b) => { const vx = b[0] - a[0], vz = b[1] - a[1], l2 = vx * vx + vz * vz || 1e-9, t = clamp(((P.x - a[0]) * vx + (P.z - a[1]) * vz) / l2, 0, 1); return Math.hypot(a[0] + vx * t - P.x, a[1] + vz * t - P.z); };
-        const lim = Math.min(1.1, Math.hypot(this.pos.x - P.x, this.pos.z - P.z) - 0.1);
-        if (pth && !pth.some((q, i) => i > 0 && segD(pth[i - 1], q) < lim)) { this.path = pth; this.pi = 1; }
-      }
-      if (!this.path) { e.target = true; this.goneWhenUnseen(); return; }
-    }
-    const p = G.player, d = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
-    if (!s.glimpsed && (d > 7 || this.t > 2.5)) { this.vanish(); if (G.director) G.director.onEnd('end'); return; }
-    if (this.t > 30) { this.goneWhenUnseen(); return; }
-    if (e.backing) {
-      // keep the face on them while it goes
-      const tgt = this.path && this.path[this.pi];
-      if (tgt) {
-        const dx = tgt[0] - this.pos.x, dz = tgt[1] - this.pos.z, dd = Math.hypot(dx, dz);
-        if (dd < 0.25) this.pi++;
-        else { const st = Math.min(dd, (e.walk || 0.6) * dt); this.move(dx / dd * st, dz / dd * st); b.speed = e.walk || 0.6; }
-        this.yaw = dampAngle(this.yaw, Math.atan2(p.pos.x - this.pos.x, p.pos.z - this.pos.z), 2, dt);
-        if (this.pi >= this.path.length) this.goneWhenUnseen();
-      }
-      return;
-    }
-    this.followPath(dt, e.walk || 1.1, { stopAt: 0.3, quietDoors: true });
-    if (this.path && this.pi >= this.path.length) this.goneWhenUnseen();
-  }
-
   // ---- the well ----
   senseWell() {
     const s = this._sw || (this._sw = {});
@@ -921,31 +742,33 @@ export class Monster {
     return s;
   }
   doWell(dt, s) {
-    const e = this.enc;
-    if (G.player.zone && G.player.zone.kind !== 'stair') { if (!s.glimpsed) { this.vanish(); return; } }
-    if (!e.gone && Math.abs(G.player.pos.y - e.y0) < 3) { if (!s.glimpsed) { this.vanish(); if (G.director) G.director.onEnd('end'); return; } e.gone = true; }
-    if (e.gone) {
-      if (!s.glimpsed) { this.vanish(); if (G.director) G.director.onEnd('end'); return; }
-      // still in sight: back away from the rail, out of the gap
-      const b = this.body;
-      e.goneT = (e.goneT || 0) + dt;
-      if (e.goneT > 0.6 && this.pos.z > S.z0 + 0.3) { this.pos.z -= 0.7 * dt; b.root.position.z = this.pos.z; b.speed = 0.5; }
-      for (const a of b.arms) a.mode = 'hang';
-      return;
+    const e = this.enc, b = this.body;
+    if (!e.at) {
+      // the last steps to the rail
+      const dx = e.tx - this.pos.x, dz = e.tz - this.pos.z, d = Math.hypot(dx, dz);
+      this.pos.y = damp(this.pos.y, e.y0, 6, dt);
+      if (d > 0.04) { const st = Math.min(d, 0.9 * dt); this.pos.x += dx / d * st; this.pos.z += dz / d * st; this.yaw = dampAngle(this.yaw, 0, 5, dt); b.speed = 0.9; return; }
+      e.at = true; this.pos.y = e.y0; this.wellPose();
     }
-    if (s.noticed) {
+    // you've come too close, or left the stairs, or looked long enough: it pulls back off the rail, and goes
+    // on (it is still on that half landing)
+    const p = G.player;
+    if (!e.gone && (Math.abs(p.pos.y - e.y0) < 3 || (p.zone && p.zone.kind !== 'stair'))) e.gone = true;
+    if (s.noticed && !e.gone) {
       e.noticedT += dt;
-      // it pulls back from the rail the instant it is seen. then it's not there.
-      if (e.noticedT > 0.35) {
-        const b = this.body;
-        b.headGoal.z = damp(b.headGoal.z, 0.05, 9, dt);
-        b.headGoal.y = damp(b.headGoal.y, STAND_FACE - FACE_UP, 9, dt);
-        for (const a of b.arms) a.mode = 'hang';
-        if (e.noticedT > 0.8) e.gone = true;
-      }
-    } else {
-      e.unseenT += dt;
-      if (e.unseenT > e.holdT) { this.vanish(); if (G.director) G.director.onEnd('end'); }
+      if (e.noticedT > 0.35) e.gone = true;
+    } else if (!e.gone) { e.unseenT += dt; if (e.unseenT > e.holdT) e.gone = true; }
+    if (!e.gone) return;
+    e.goneT = (e.goneT || 0) + dt;
+    b.headGoal.z = damp(b.headGoal.z, 0.05, 9, dt);
+    b.headGoal.y = damp(b.headGoal.y, STAND_FACE - FACE_UP, 9, dt);
+    for (const a of b.arms) a.mode = 'hang';
+    if (e.goneT > 0.5) {
+      // back from the rail onto the landing, then whatever it was doing
+      const tz = S.mid - 1.0;
+      if (this.pos.z > tz + 0.05) { this.pos.z = Math.max(tz, this.pos.z - 0.9 * dt); b.speed = 0.6; return; }
+      b.pitchMax = 1.1; b.headGoal = null;
+      this.goneWhenUnseen();
     }
   }
 
@@ -968,9 +791,23 @@ export class Monster {
     // doors on the way
     const door = this.doorAhead(dx / (d || 1), dz / (d || 1));
     if (door) {
-      door.open(this.pos.x, this.pos.z, quietDoors ? 0.45 : 1.6, quietDoors);
+      G.noiseSrc = 'monster'; door.open(this.pos.x, this.pos.z, quietDoors ? 0.45 : 1.6, quietDoors); G.noiseSrc = null;
+      this.brain.k.opened.add(door); this.brain.k.openedT.set(door, G.t);
       this.waitT = quietDoors ? 0.9 : 0.25;
+      this.doorWait = door;
       return;
+    }
+    // a door it has just opened, still swinging: out of the leaf's way, and through once it's open
+    if (this.doorWait) {
+      const dw = this.doorWait;
+      if ((dw.openAmt ?? 1) < 0.8 && Math.hypot(dw.mid.x - this.pos.x, dw.mid.z - this.pos.z) < 1.8 && this.t < 1e9) {
+        const pu = dw.collide && dw.collide(this.pos.x, this.pos.z, 0.32);
+        if (pu) { this.pos.x += pu[0]; this.pos.z += pu[1]; }
+        b.speed = damp(b.speed, 0, 10, dt);
+        this.doorWaitT = (this.doorWaitT || 0) + dt;
+        if (this.doorWaitT < 3) return;
+      }
+      this.doorWait = null; this.doorWaitT = 0;
     }
     // stoop under door heads
     b.stoop = damp(b.stoop, this.nearDoorway() ? 0.75 : 0.05, 6, dt);
@@ -1022,70 +859,85 @@ export class Monster {
   }
 
   // ================= death =================
+  // the catch: your head is snapped round to it, the face fills the view, the jaw drops, a shriek, the screen
+  // shakes, then black. Fast: under a second from contact to black
   kill() {
     if (this.state === 'kill') return;
     const p = G.player;
+    this.brain.onKill('player');
     this.setState('kill', { kind: 'kill' });
     G.state = 'cut';
     G.ui.closeNote();
     p.lockMove = true; p.lockLook = true;
     const b = this.body;
-    // turn the player round to it
     const e = this.eye(new THREE.Vector3());
     const yaw0 = p.yaw, pitch0 = p.pitch;
     const tgtYaw = Math.atan2(-(this.pos.x - p.pos.x), -(this.pos.z - p.pos.z));
     let t = 0;
     p.camAnim = (dt) => {
       t += dt;
-      const k = clamp(t / 0.22, 0, 1), kk = 1 - (1 - k) * (1 - k);
+      const k = clamp(t / 0.09, 0, 1), kk = 1 - (1 - k) * (1 - k);
       p.yaw = yaw0 + angDiff(yaw0, tgtYaw) * kk;
       const f = b.headWorld(new THREE.Vector3());
       const pt = Math.atan2(f.y - e.y, Math.hypot(f.x - e.x, f.z - e.z));
       p.pitch = lerp(pitch0, pt, kk);
-      const cam = G.cam;
-      cam.position.set(p.pos.x, p.pos.y + p.eye, p.pos.z);
+      const cam = G.cam, sh = p.shake || 0;
+      cam.position.set(p.pos.x + (Math.random() - 0.5) * sh, p.pos.y + p.eye + (Math.random() - 0.5) * sh, p.pos.z + (Math.random() - 0.5) * sh);
       cam.rotation.order = 'YXZ';
-      cam.rotation.set(p.pitch + (Math.random() - 0.5) * 0.004, p.yaw + (Math.random() - 0.5) * 0.004, 0);
+      cam.rotation.set(p.pitch + (Math.random() - 0.5) * sh * 1.5, p.yaw + (Math.random() - 0.5) * sh * 1.5, (Math.random() - 0.5) * sh);
       cam.updateMatrixWorld();
       p.fwd.set(0, 0, -1).applyQuaternion(cam.quaternion);
       return true;
     };
-    G.audio.play('gasp', { vol: 1 });
+    p.shake = 0.06; p.encShake = 0.05;
+    G.audio.play('scare', { vol: 1 });
     G.audio.play('mjaw', { pos: this.face, vol: 1 });
     if (G.director) G.director.onKill();
   }
   doKill(dt) {
     const b = this.body, p = G.player;
-    b.speed = 0; b.gait = 'walk';
-    // close the last of the distance, face to face, and open
+    b.speed = 0; b.gait = 'run';
+    p.encShake = this.t < 0.7 ? 0.05 : 0.02;
+    // the last of the distance in a blink, face to face, the jaw dropping wide
     const e = this.eye(new THREE.Vector3());
     const dx = this.pos.x - p.pos.x, dz = this.pos.z - p.pos.z, d = Math.hypot(dx, dz) || 1;
-    const want = 0.95;
-    this.pos.x = p.pos.x + dx / d * lerp(d, want, Math.min(1, dt * 6));
-    this.pos.z = p.pos.z + dz / d * lerp(d, want, Math.min(1, dt * 6));
+    const want = 0.72;
+    this.pos.x = p.pos.x + dx / d * lerp(d, want, Math.min(1, dt * 22));
+    this.pos.z = p.pos.z + dz / d * lerp(d, want, Math.min(1, dt * 22));
     this.yaw = Math.atan2(-dx, -dz);
-    const goal = e.clone().addScaledVector(new THREE.Vector3(dx / d, 0, dz / d), 0.34); goal.y -= 0.03;
+    const goal = e.clone().addScaledVector(new THREE.Vector3(dx / d, 0, dz / d), 0.27); goal.y -= 0.04;
     b.headGoal = this.headGoalFor(goal, e, b.headGoal && b.headGoal !== goal ? b.headGoal : new THREE.Vector3());
-    b.jaw = Math.min(1.2, b.jaw + dt * 1.1);
-    b.tilt = damp(b.tilt, 0.3, 2, dt);
+    b.jaw = Math.min(1.25, b.jaw + dt * 5);
+    b.tilt = damp(b.tilt, 0.3, 6, dt);
     const rx = dz / d, rz = -dx / d; // right of the line from it to the player
     for (const a of b.arms) {
-      a.mode = 'ik'; a.grip = Math.min(1, (a.grip || 0) + dt * 2);
+      a.mode = 'ik'; a.grip = Math.min(1, (a.grip || 0) + dt * 6);
       a.target.set(p.pos.x - rx * a.sx * 0.26 + dx / d * 0.05, p.pos.y + 1.35, p.pos.z - rz * a.sx * 0.26 + dz / d * 0.05);
       a.pole.set(this.pos.x - rx * a.sx * 0.8, this.pos.y + 1.2, this.pos.z - rz * a.sx * 0.8);
     }
-    if (this.t > 1.05 && !this.enc.black) {
+    if (this.t > 0.85 && !this.enc.black) {
       this.enc.black = true;
       G.ui.fadeBlack(1, 0);
-      G.audio.setDuck(0.0, 0.05);
+      G.audio.setDuck(0.0, 0.04);
       G.audio.play('sting', { vol: 0.9 });
       G.deaths++;
     }
-    if (this.t > 3.4 && !this.enc.respawned) {
+    if (this.t > 2.8 && !this.enc.respawned) {
       this.enc.respawned = true;
+      p.encShake = 0; p.shake = 0;
       G.audio.setDuck(1, 1.5);
       G.game.respawn();
     }
+  }
+  // you're back (at your checkpoint): it isn't. It's where it was, done with you for now
+  onPlayerRespawn(ck) {
+    const b = this.body;
+    if (!this.active) return;
+    b.headGoal = null; b.tilt = 0; for (const a of b.arms) a.mode = 'hang';
+    if (this.state === 'kill' || this.state === 'hunt' || this.state === 'take') this.state = 'fed';
+    this.brain.afterRespawn(ck);
+    if (this.breath) this.breath.set(0, 0.2);
+    this.presence = 0;
   }
 
   // ================= audio and dread =================
@@ -1095,8 +947,10 @@ export class Monster {
     let pres = 0, br = 0;
     if (this.active && this.state !== 'kill') {
       const d = this.pos.distanceTo(p.pos);
-      const near = clamp((14 - d) / 11, 0, 1);
-      pres = this.state === 'hunt' ? 1 : this.state === 'well' ? 0.35 : near * (this.state === 'creep' ? 0.9 : 0.6);
+      const mp = this.brain.myPlace(), pp = placeOf(p.pos, p.zone);
+      const near = clamp((14 - d) / 11, 0, 1) * (mp.where === pp.where && mp.level === pp.level ? 1 : 0.3);
+      const aware = this.brain.seeP || this.state === 'peek' || this.state === 'stand' || this.state === 'creep' || this.state === 'stalk' || this.state === 'approach';
+      pres = this.state === 'hunt' ? 1 : this.state === 'well' ? 0.35 : near * (this.state === 'creep' ? 0.9 : aware ? 0.6 : 0.25);
       br = clamp((3.8 - d) / 2.6, 0, 1) * (this.state === 'hunt' ? 0.6 : 1);
     }
     if (this.finale && this.finale.cur) pres = 0.5;

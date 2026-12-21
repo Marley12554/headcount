@@ -467,7 +467,7 @@ export class Body {
       lp.sub(hl); lp.y -= FACE_OFF.y;
       yaw = Math.atan2(lp.x, lp.z);
       pitch = Math.atan2(lp.y, Math.hypot(lp.x, lp.z));
-      yaw = clamp(yaw, -2.7, 2.7) * this.lookW; pitch = clamp(pitch, -(this.pitchMax || 1.1), this.pitchMax || 1.1) * this.lookW;
+      yaw = clamp(yaw, -(this.yawMax || 1.05), this.yawMax || 1.05) * this.lookW; pitch = clamp(pitch, -(this.pitchMax || 1.1), this.pitchMax || 1.1) * this.lookW;
     }
     // owl-like: the head snaps most of the way, then creeps the rest. when still it is perfectly still.
     const k = still ? 14 : 7;

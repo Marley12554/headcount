@@ -1,0 +1,1038 @@
+// The thing's mind. It is always somewhere in the building and gets anywhere only on foot: along the floors, through
+// doors, up and down the stairs, and up the lift shaft to the floor the stairs don't reach. It knows only what it
+// has seen or heard itself, keeps a record of you (where you hid, how you leave a floor, what you do when you see
+// it), and picks what to do from that, for a reason it could give.
+import * as THREE from 'three';
+import { G } from '../game/state.js';
+import { planRoute, stairDoorSpot } from '../game/route.js';
+import { STAIR as S, ELEV as EV } from '../world/mapdraw.js';
+import { clamp, damp, angDiff, dampAngle } from '../util.js';
+
+const SS = 0.2;
+const tv = new THREE.Vector3(), tv2 = new THREE.Vector3(), tv3 = new THREE.Vector3();
+const rand = (a, b) => a + Math.random() * (b - a);
+const SHAFT = new Set([-2, -1, 0, 3, 7, 10]);      // floors with a lift landing
+const LANDING = [24.5, 12.85], IN_SHAFT = [24.5, 15.5];
+const DOOR_MOUTH = [18.3, 20.6];
+
+// is this point inside the stairwell's concrete (landings, flights, walls)? the well itself is open.
+export function stairSolid(x, y, z) {
+  if (x < S.x0 || x > S.x1 || z < S.z0 || z > S.z1) return true;
+  if (x > S.wx0 && x < S.wx1 && z > S.mid && z < S.land) return false;
+  const yl = y - Math.floor(y / 4) * 4;
+  if (z >= S.land) return yl > 3.76 || yl < 0.02;
+  if (z <= S.mid) return yl > 1.76 && yl < 2.02;
+  const run = S.land - S.mid;
+  const fl = x >= S.wx1 ? 2 * (S.land - z) / run : 2 + 2 * (z - S.mid) / run;
+  return (yl > fl - 0.5 && yl < fl + 0.02) || (yl + 4 > fl - 0.5 && yl + 4 < fl + 0.02);
+}
+const inStairXZ = (x, z) => x > S.x0 - 0.05 && x < S.x1 && z > S.z0 && z < S.z1;
+
+// where something is: a floor, the stairs, the lift shaft (or the car), or out of the building
+export function placeOf(pos, zone) {
+  const k = zone ? zone.kind : 'outside';
+  if (k === 'floor' || k === 'plenum') return { where: 'floor', level: zone.level };
+  if (k === 'stair') return { where: 'stair', level: Math.round(pos.y / 4) };
+  if (k === 'elev') return { where: 'elev', level: Math.round(pos.y / 4) };
+  return { where: 'outside', level: null };
+}
+
+export class Brain {
+  constructor(mo) {
+    this.mo = mo;
+    this.plan = 'dormant'; this.why = ''; this.planT = 0; this.decideT = 0; this.senseT = 0;
+    this.where = 'floor';
+    this.legs = null; this.li = 0; this.legGoal = null; this.legPath = 0;
+    this.lastNoiseT = 0;
+    // what it knows
+    this.k = {
+      belief: null,              // the latest on where you (or Clyde) are: {who, where, level, x, y, z, t, kind, vx, vz}
+      hides: [],                 // places it found you hiding {level, x, z, n, t}
+      exits: new Map(),          // level -> {stair, elev}: how it has known you to leave that floor
+      floorSeen: new Map(),      // level -> when it last had any sign of you there
+      react: { ran: 0, hid: 0, stared: 0 },  // what you did, the times you saw it
+      doors: new Map(),          // door -> open as it last saw it
+      opened: new Set(),         // doors it opened itself (not a sign of anyone)
+      openedT: new Map(),        // ... and when (their closing a little later is its own doing too)
+      patrol: new Map(),         // level -> Map(cell -> when it last walked there)
+      lostAt: null, kills: [],
+      dull: [],                  // sounds it went to and found nothing behind: the same again there is ignored a while
+      searched: [],
+    };
+    this.seeP = false; this.seePa = false; this.noticed = false; this.noticedT = 0;
+    this.watchReact = null; this.pd = {};
+    this.nextGlimpse = 60;
+    this.log = [];
+  }
+  get canHunt() { const D = G.director; return D ? D.canHunt() : false; }
+  info() {
+    const b = this.k.belief;
+    return { plan: this.plan, why: this.why, where: this.where, level: this.mo.level,
+      belief: b && { who: b.who, kind: b.kind, where: b.where, level: b.level, age: +(G.t - b.t).toFixed(1) },
+      seeP: this.seeP, seePa: this.seePa, hides: this.k.hides.length, react: { ...this.k.react }, legs: this.legs ? this.legs.length - this.li : 0 };
+  }
+  note(s) { this.log.push(`${G.t.toFixed(1)} ${s}`); if (this.log.length > 60) this.log.shift(); }
+  setPlan(p, why, data = {}) {
+    if (this.plan === p && !data.force) { this.why = why; return false; }
+    this.note(`${this.plan} -> ${p}: ${why}`);
+    this.plan = p; this.why = why; this.planT = 0; this.pd = data; this.legs = null;
+    if (p === 'search' || p === 'investigate') this.foundThis = false;
+    const mo = this.mo;
+    mo.state = p; mo.t = 0; mo.enc = { kind: p };
+    mo.body.crouch = 0; mo.body.headGoal = null; for (const a of mo.body.arms) a.mode = 'hang';
+    this.lunge = null;
+    return true;
+  }
+
+  // ================= where it is =================
+  // the monster's own place, kept up as it moves
+  myPlace() { return { where: this.where, level: this.where === 'floor' ? this.mo.level : Math.round(this.mo.pos.y / 4) }; }
+  headPos(v = tv) { return this.mo.body.headWorld(v); }
+  facing() { return this.mo.yaw + (this.mo.body._yaw || 0); }
+
+  // a clear line between a and b, each in its own place. Only the stairwell, its open doors and a shared floor
+  // let sight through (the lift shaft and the car keep it in)
+  lineClear(a, pa, b, pb) {
+    if (pa.where === 'floor' && pb.where === 'floor') {
+      if (pa.level !== pb.level) return false;
+      const f = G.world.floors.get(pa.level); if (!f) return false;
+      return !f.grid.losBlocked(a.x, a.y - f.y, a.z, b.x, b.y - f.y, b.z);
+    }
+    if (pa.where === 'stair' && pb.where === 'stair') {
+      const n = Math.ceil(a.distanceTo(b) / 0.15);
+      for (let k = 1; k < n; k++) { const t = k / n; if (stairSolid(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t)) return false; }
+      return true;
+    }
+    // one on a floor, one in the stairs: only through that floor's open stair door, the stair one on its landing
+    if ((pa.where === 'floor' && pb.where === 'stair') || (pa.where === 'stair' && pb.where === 'floor')) {
+      const [fp, sp, fl] = pa.where === 'floor' ? [a, b, pa.level] : [b, a, pb.level];
+      const d = G.world.stair && G.world.stair.door(fl);
+      if (!d || d.openAmt < 0.35) return false;
+      if (Math.abs(sp.y - (fl * 4 + 1.5)) > 1.6 || sp.z < S.land - 0.2) return false;
+      const f = G.world.floors.get(fl); if (!f) return false;
+      return !f.grid.losBlocked(fp.x, fp.y - f.y, fp.z, DOOR_MOUTH[0], sp.y - f.y, DOOR_MOUTH[1]);
+    }
+    return false;
+  }
+
+  // can it see this one: how far it can make them out depends on their light, the room's light and how low they are
+  seeWho(pos, zone, { light = false, crouch = false, fast = false } = {}) {
+    const mo = this.mo, me = this.myPlace(), them = placeOf(pos, zone);
+    if (them.where === 'outside') return false;
+    if (them.where === 'elev') { const el = G.world.elev; if (!el || el.moving || el.doorT < 0.5) return false; them.where = 'floor'; }
+    const h = this.headPos(tv), c = tv2.set(pos.x, pos.y + (crouch ? 0.7 : 1.2), pos.z);
+    const d = h.distanceTo(c);
+    let range = light ? 30 : (mo.lit(c) ? 17 : crouch ? 4.5 : 9);
+    if (fast) range += 4;
+    if (d > range) return false;
+    // its view: wide, but not behind it (a light pointed at it always shows)
+    const f = this.facing(), fx = Math.sin(f), fz = Math.cos(f), dx = c.x - h.x, dz = c.z - h.z, dl = Math.hypot(dx, dz) || 1;
+    if (d > 2.2 && (fx * dx + fz * dz) / dl < Math.cos(1.25) && !light) return false;
+    if (this.lineClear(h, me, c, them)) return true;
+    // the head and shoulders over a low partition
+    c.y = pos.y + (crouch ? 1.0 : 1.62);
+    return this.lineClear(h, me, c, them);
+  }
+
+  // ================= senses =================
+  perceive(dt) {
+    const mo = this.mo, p = G.player, K = this.k;
+    this.senseT -= dt;
+    if (this.senseT <= 0) {
+      this.senseT = 0.1;
+      const fl = G.flashlight;
+      this.seeP = G.state === 'play' && this.seeWho(p.pos, p.zone, { light: fl.on && fl.level > 0.5, crouch: p.crouching, fast: p.speed > 3 });
+      if (this.seeP) this.believe({ who: 'player', ...placeOf(p.pos, p.zone), x: p.pos.x, y: p.pos.y, z: p.pos.z, kind: 'seen', vx: p.vel.x, vz: p.vel.y });
+      const pa = G.partner;
+      this.seePa = !!(pa && pa.active !== false && pa.huntable && mo.level !== null && pa.huntable(mo.level) && this.seeWho(pa.pos, pa.zone, { light: pa.lightOn, crouch: pa.crouching }));
+      if (this.seePa && !this.seeP) this.believe({ who: 'partner', where: 'floor', level: mo.level, x: pa.pos.x, y: pa.pos.y, z: pa.pos.z, kind: 'seen', vx: pa.vel ? pa.vel.x : 0, vz: pa.vel ? pa.vel.y : 0 });
+      this.traces();
+    }
+    // hearing: every noise since the last look, if it carried this far
+    for (const n of G.noises) {
+      if (n.t <= this.lastNoiseT) continue;
+      if (n.src === 'monster' || this.ownDoor(n)) continue;
+      if (this.hears(n)) this.heard(n);
+    }
+    if (G.noises.length) this.lastNoiseT = Math.max(this.lastNoiseT, G.noises[G.noises.length - 1].t);
+    // coming at it: how fast you've been closing on it
+    { const dx = mo.pos.x - p.pos.x, dz = mo.pos.z - p.pos.z, dl = Math.hypot(dx, dz) || 1; this.pApproach = damp(this.pApproach || 0, (p.vel.x * dx + p.vel.y * dz) / dl, 3, dt); }
+    // being looked at: what you do about it goes on the record
+    const s = mo._s;
+    const nowNoticed = !!(s && s.noticed);
+    if (nowNoticed && !this.noticed) { this.noticedT = 0; this.watchReact = { t: 0, x: p.pos.x, z: p.pos.z, seen: 0 }; }
+    this.noticed = nowNoticed;
+    if (nowNoticed) this.noticedT += dt;
+    if (this.watchReact) {
+      const w = this.watchReact; w.t += dt; if (nowNoticed) w.seen += dt;
+      if (w.t > 2.5) {
+        const moved = Math.hypot(p.pos.x - w.x, p.pos.z - w.z);
+        if (moved > 5.5) K.react.ran++;
+        else if (p.crouching || !this.seeP) K.react.hid++;
+        else if (w.seen > 1.6) K.react.stared++;
+        this.watchReact = null;
+      }
+    }
+  }
+  // a door it went through, swinging shut behind it a little later
+  ownDoor(n) {
+    if (n.kind !== 'door') return false;
+    for (const [d, t] of this.k.openedT) if (G.t - t < 25 && Math.hypot(d.mid.x - n.x, d.mid.z - n.z) < 1.5 && Math.abs((d.y ?? n.y) - n.y) < 1.5) return true;
+    return false;
+  }
+  hears(n) {
+    const mo = this.mo, me = this.myPlace();
+    const nStair = inStairXZ(n.x, n.z) && n.kind !== 'door';
+    const nearDoor = Math.hypot(n.x - 18.5, n.z - 20.6) < 5;
+    const dy = Math.abs(n.y - mo.pos.y);
+    if (me.where === 'shaft') return n.kind === 'elevator' || (Math.hypot(n.x - LANDING[0], n.z - LANDING[1]) < 6 && dy < 3 && n.r > 4);
+    if (me.where === 'floor') {
+      if (nStair) return nearDoor && n.level === mo.level && Math.hypot(n.x - mo.pos.x, n.z - mo.pos.z) < n.r;
+      // the lift: the car arriving rings up and down the shaft, heard from near its landing
+      if (n.kind === 'elevator') return Math.hypot(LANDING[0] - mo.pos.x, LANDING[1] - mo.pos.z) < 9 && Math.abs(n.level - mo.level) <= 4;
+      if (n.level === mo.level) return Math.hypot(n.x - mo.pos.x, n.z - mo.pos.z) < n.r;
+      // something loud through the slab, from the floor just above or below
+      return n.r >= 10 && Math.abs(n.level - mo.level) === 1 && Math.hypot(n.x - mo.pos.x, n.z - mo.pos.z) < n.r * 0.35;
+    }
+    if (me.where === 'stair') {
+      // the stairwell carries sound up and down
+      if (nStair || nearDoor) return dy < 11 && Math.hypot(n.x - mo.pos.x, n.z - mo.pos.z, dy * 0.6) < n.r * 1.6;
+      // from a landing, the floor behind its door (muffled unless the door's open)
+      const L = Math.round(mo.pos.y / 4);
+      if (n.level === L && Math.abs(mo.pos.y - L * 4) < 1 && mo.pos.z > S.land - 0.3) {
+        const d = G.world.stair && G.world.stair.door(L), k = d && d.openAmt > 0.3 ? 1 : 0.55;
+        return Math.hypot(n.x - DOOR_MOUTH[0], n.z - DOOR_MOUTH[1]) < n.r * k;
+      }
+      return false;
+    }
+    return false;
+  }
+  heard(n) {
+    const K = this.k, partner = n.src === 'partner';
+    const nStair = inStairXZ(n.x, n.z) && n.kind !== 'door';
+    const err = clamp(n.r * 0.1, 0.4, 2.5);
+    const x = n.x + (Math.random() - 0.5) * err, z = n.z + (Math.random() - 0.5) * err;
+    // the stair door, or the lift: that's how they leave (or come onto) this floor
+    if (n.kind === 'door' && Math.hypot(n.x - 18.5, n.z - 20.6) < 2.5) this.exitSeen(n.level, 'stair');
+    if (n.kind === 'elevator') this.exitSeen(n.level, 'elev');
+    if (K.dull.some((q) => q.kind === n.kind && q.level === n.level && Math.hypot(q.x - n.x, q.z - n.z) < 3.5 && G.t - q.t < 120) && n.r < 20) return;
+    const b = K.belief;
+    // a fresh sighting outweighs a sound
+    if (b && b.kind === 'seen' && G.t - b.t < 1.5) return;
+    if (this.debugHear) this.note(`heard ${n.kind} r ${n.r} on ${n.level} at ${Math.hypot(n.x - this.mo.pos.x, n.z - this.mo.pos.z).toFixed(1)} m`);
+    // a run of sounds close together is someone moving about: it can follow that like a trail
+    this.heardRun = (this.heardRun || []).filter((q) => G.t - q.t < 10); this.heardRun.push({ t: G.t, x: n.x, z: n.z, level: n.level });
+    const prev = this.heardRun.length > 1 ? this.heardRun[this.heardRun.length - 2] : null;
+    const vx = prev && G.t - prev.t > 0.2 && prev.level === n.level ? clamp((n.x - prev.x) / (G.t - prev.t), -3, 3) : 0, vz = prev && G.t - prev.t > 0.2 && prev.level === n.level ? clamp((n.z - prev.z) / (G.t - prev.t), -3, 3) : 0;
+    this.believe({ who: partner ? 'partner' : 'player', where: nStair ? 'stair' : 'floor', level: n.level, x, y: nStair ? n.y : n.level * 4, z, kind: 'heard', loud: n.r, sound: n.kind, sx: n.x, sz: n.z, vx, vz, run: this.heardRun.length });
+  }
+  exitSeen(level, how) {
+    const e = this.k.exits.get(level) || { stair: 0, elev: 0 }; e[how]++; this.k.exits.set(level, e);
+  }
+  // went to a sound and nothing was there
+  nothingThere(b) { if (b && b.kind === 'heard') { this.k.dull.push({ kind: b.sound, level: b.level, x: b.sx ?? b.x, z: b.sz ?? b.z, t: G.t }); if (this.k.dull.length > 20) this.k.dull.shift(); } }
+  believe(b) {
+    b.t = G.t;
+    const K = this.k;
+    K.belief = b;
+    if (b.where === 'floor') K.floorSeen.set(b.level, G.t);
+  }
+  // signs: a door it last saw shut that someone has opened since
+  traces() {
+    const mo = this.mo, K = this.k;
+    if (this.where !== 'floor' || mo.level === null) return;
+    this.traceT = (this.traceT || 0) - 0.1;
+    if (this.traceT > 0) return;
+    this.traceT = 0.5;
+    const f = mo.floor; if (!f) return;
+    const h = this.headPos(tv);
+    for (const d of mo.doors()) {
+      const dd = Math.hypot(d.mid.x - mo.pos.x, d.mid.z - mo.pos.z);
+      if (dd > 10) continue;
+      if (f.grid.losBlocked(h.x, h.y - f.y, h.z, d.mid.x, 1.2, d.mid.z, { ignoreDyn: true })) continue;
+      const was = K.doors.get(d), open = d.isOpen;
+      if (was === false && open && !K.opened.has(d) && (!K.belief || G.t - K.belief.t > 6)) {
+        this.note(`door found open on ${mo.level}`);
+        this.believe({ who: 'player', where: 'floor', level: mo.level, x: d.mid.x, y: f.y, z: d.mid.z, kind: 'trace', vx: 0, vz: 0 });
+      }
+      K.doors.set(d, open);
+      if (!open) K.opened.delete(d);
+    }
+  }
+
+  // ================= deciding =================
+  decide() {
+    const mo = this.mo, K = this.k, p = G.player, b = K.belief, age = b ? G.t - b.t : 1e9;
+    const canHunt = this.canHunt;
+    if (this.plan === 'fed' && G.t < this.fedUntil) return;
+    if (this.plan === 'goto') return; // (held: walking where it was sent, for tests)
+    // still in the building's lower parts until someone has been inside a while
+    if (this.plan === 'dormant') return;
+    const seeing = this.seeP || this.seePa;
+    if (seeing) {
+      const who = this.prey();
+      const d = Math.hypot(who.pos.x - mo.pos.x, who.pos.z - mo.pos.z);
+      // found you, out looking: wherever that was is somewhere you hide
+      if (who === p && (this.plan === 'search' || this.plan === 'investigate') && !this.foundThis && (p.crouching || p.speed < 0.4)) { this.foundThis = true; this.foundAt(mo.level, p.pos.x, p.pos.z); this.note('found you hiding'); }
+      // right there: it never backs off from someone this close who came at it (or once it's hunting at all)
+      if (d < 3.4 && (canHunt || who !== p || (this.pApproach || 0) > 0.35)) return this.setPlan('hunt', 'close enough to take');
+      // and walking at it is never a way to make it go: it comes to meet you
+      if (who === p && d < 7 && (this.pApproach || 0) > 0.5 && (this.noticed || canHunt)) return this.setPlan('hunt', 'they came at it');
+      // once it has gone for you it doesn't change its mind while it can still see you
+      if (this.plan === 'hunt' && this.planT < 8) return;
+      if (canHunt) {
+        const unaware = who === p ? !this.noticed && !this.lookingAtMe() : true;
+        if (d < 14 && unaware && this.reach(who.pos) < 22) return this.setPlan('hunt', 'it can reach them before they know');
+        if (this.noticed && d < 10) return this.setPlan('hunt', 'seen, and near enough to commit');
+        if (this.plan === 'hunt') return this.setPlan('hunt', 'still after them');
+      }
+      if (this.noticed && who === p) {
+        // what you did the other times decides it
+        const R = K.react;
+        if (canHunt && R.stared >= 2 && R.stared > R.ran + R.hid) return this.setPlan('approach', 'they only ever stand and look');
+        if (this.plan === 'watch') return;
+        // seen again so soon after slipping away: it stops hiding, and just looks back
+        const recent = (this.retreats || []).filter((t) => G.t - t < 25);
+        if (recent.length >= 2) { this.retreats = []; return this.setPlan('watch', 'seen again and again: it stops hiding and looks back'); }
+        if (this.plan !== 'retreat') (this.retreats || (this.retreats = [])).push(G.t);
+        return this.setPlan('retreat', 'seen: back out of sight and come at them another way');
+      }
+      if (this.plan === 'retreat' && this.planT < 6) return;
+      if (this.plan === 'watch' && this.planT < 12) return;
+      return this.setPlan('stalk', canHunt ? 'watching; waiting for its moment' : 'watching them');
+    }
+    if (this.plan === 'hunt' && b && age < 3.5) return;
+    if (this.plan === 'watch' && this.planT < 4) return;
+    if (this.plan === 'retreat' && this.planT < 8 && this.legs) return;
+    if (b && age < 30) {
+      if (this.plan === 'search' && this.pd.from === b.t) return;
+      if (b.kind === 'seen' || this.plan === 'hunt') {
+        if (canHunt && this.searchedFor === b.t) return this.plan === 'roam' || this.plan === 'ambush' ? undefined : this.setPlan('roam', 'searched there already');
+        if (canHunt) return this.setPlan('search', this.plan === 'hunt' ? 'lost them; they went somewhere near' : 'saw them a moment ago', { from: b.t });
+        return this.setPlan('stalk', 'they are near; keep close and out of sight');
+      }
+      if (this.plan === 'investigate' && this.pd.from === b.t) return;
+      // someone moving about close by, heard again and again: that's them, near. Keep with them by ear
+      const dB = Math.hypot(b.x - mo.pos.x, b.z - mo.pos.z) + Math.abs((b.level ?? 0) - (this.myPlace().level ?? 0)) * 6;
+      if (b.kind === 'heard' && (b.run || 0) >= 3 && age < 2 && dB < 14) {
+        if (canHunt) return this.setPlan('hunt', 'it can hear them moving, close: it follows the sound');
+        if (this.plan !== 'stalk') return this.setPlan('stalk', 'it can hear them moving about, close');
+        return;
+      }
+      if (this.plan === 'stalk' && age < 8) return;
+      if (this.plan === 'search' && age > 6) return;
+      return this.setPlan('investigate', b.kind === 'trace' ? 'a door that was shut is open' : 'heard something', { from: b.t });
+    }
+    if (this.plan === 'search' || this.plan === 'ambush' || this.plan === 'investigate') return;
+    if (b && age < 150 && b.where === 'floor' && canHunt && !this.ambushedFor(b)) return this.setPlan('ambush', 'they have to leave that floor some way', { from: b.t, level: b.level });
+    if (this.plan !== 'roam') this.setPlan('roam', 'nothing to go on: walk the building and listen');
+  }
+  ambushedFor(b) { return this.lastAmbush === b.t; }
+  prey() {
+    const p = G.player, pa = G.partner, mo = this.mo;
+    if (this.seeP && this.seePa) {
+      const dP = Math.hypot(p.pos.x - mo.pos.x, p.pos.z - mo.pos.z), dA = Math.hypot(pa.pos.x - mo.pos.x, pa.pos.z - mo.pos.z);
+      return dA < dP * 0.8 ? pa : p;
+    }
+    return this.seePa && !this.seeP ? pa : p;
+  }
+  lookingAtMe() {
+    const p = G.player, h = this.headPos(tv3), e = p.eyePos(tv2), dx = h.x - e.x, dy = h.y - e.y, dz = h.z - e.z, d = Math.hypot(dx, dy, dz) || 1;
+    return (dx * p.fwd.x + dy * p.fwd.y + dz * p.fwd.z) / d > 0.8;
+  }
+  // how far it would have to walk to reach this point on its own floor (1e9: no way)
+  reach(pos) {
+    const mo = this.mo; if (this.where !== 'floor' || !mo.floor) return 1e9;
+    const pth = mo.floor.grid.findPath(mo.pos.x, mo.pos.z, pos.x, pos.z, 16000);
+    if (!pth) return 1e9;
+    let L = 0; for (let i = 1; i < pth.length; i++) L += Math.hypot(pth[i][0] - pth[i - 1][0], pth[i][1] - pth[i - 1][1]);
+    return L;
+  }
+
+  // ================= per frame =================
+  update(dt) {
+    const mo = this.mo;
+    this.planT += dt;
+    this.perceive(dt);
+    // the actions it does with its whole body run themselves; this waits for them to hand back
+    if (mo.state === 'peek' || mo.state === 'stand' || mo.state === 'creep' || mo.state === 'well' || mo.state === 'kill' || mo.state === 'take') return false;
+    this.decideT -= dt;
+    if (this.decideT <= 0) { this.decideT = 0.3; this.decide(); }
+    this.encShake = 0;
+    switch (this.plan) {
+      case 'dormant': this.doDormant(dt); break;
+      case 'roam': this.doRoam(dt); break;
+      case 'investigate': this.doInvestigate(dt); break;
+      case 'search': this.doSearch(dt); break;
+      case 'ambush': this.doAmbush(dt); break;
+      case 'stalk': this.doStalk(dt); break;
+      case 'approach': this.doApproach(dt); break;
+      case 'retreat': this.doRetreat(dt); break;
+      case 'watch': this.doWatch(dt); break;
+      case 'hunt': this.doHunt(dt); break;
+      case 'fed': this.doFed(dt); break;
+      case 'goto': this.walk(dt); break;
+    }
+    G.player.encShake = this.encShake;
+    return true;
+  }
+
+  // ================= getting about =================
+  // walk to a place anywhere in the building. speed in m/s; sneak keeps it out of your sight where it can
+  go(dest, { speed = 1.2, sneak = false, stopAt = 0.45 } = {}) {
+    this.legs = this.planLegs(dest);
+    this.li = 0; this.legPath = null; this.goOpts = { speed, sneak, stopAt }; this.dest = dest;
+    this.mo.path = null;
+    return !!this.legs;
+  }
+  arrived() { return this.legs && this.li >= this.legs.length; }
+  planLegs(dest) {
+    const mo = this.mo, me = this.myPlace();
+    const pass = (d) => !d || d.monsterOk !== false && (!d.lock || d.lock.type !== 'chain' || this.k.roofOpen || d.isOpen);
+    const from = { level: me.level, x: mo.pos.x, z: mo.pos.z, inStair: me.where === 'stair' };
+    if (me.where === 'shaft') {
+      // finish the climb to the nearest landing first, then plan the rest from that floor
+      const L = this.shaftLevel();
+      return [{ kind: 'shaft', x: IN_SHAFT[0], y: L * 4, z: IN_SHAFT[1] }, { kind: 'pry', level: L }, { kind: 'floor', level: L, x: LANDING[0], z: LANDING[1], unpry: L, enter: true }, { kind: 'replan' }];
+    }
+    if (dest.where === 'stair') {
+      const r = this.stairLegs(from, { level: dest.level, x: 19.6, z: 20.6 }, pass);
+      if (!r) return null;
+      // the stairs part only: stop on that landing
+      const cut = r.findIndex((w) => w.kind === 'stair' && w.level === dest.level && Math.abs(w.y - dest.level * 4) < 0.1 && w.x === 19.6);
+      return cut >= 0 ? r.slice(0, cut + 1) : r;
+    }
+    const to = { level: dest.level, x: dest.x, z: dest.z };
+    if (from.level === to.level && !from.inStair) return [{ kind: 'floor', level: to.level, x: to.x, z: to.z }];
+    const r = this.stairLegs(from, to, pass);
+    if (r) return r;
+    return this.shaftLegs(from, to, pass);
+  }
+  stairLegs(from, to, pass) {
+    return planRoute(from, to, { pass: (d) => pass(d) });
+  }
+  // the lift shaft: prise the landing doors, climb, prise the ones on the floor it wants (only between floors
+  // that have a landing, and not through the car)
+  shaftLegs(from, to, pass) {
+    if (!SHAFT.has(to.level)) return null;
+    // the car was in its way just now: not that way for a while
+    if (this.k.carBlockT && G.t - this.k.carBlockT < 40 && from.level !== undefined && this.where !== 'shaft') return null;
+    let pre = [], start = from.level;
+    if (from.inStair || !SHAFT.has(from.level)) {
+      // by the stairs to the nearest floor with a landing, then the shaft
+      const cands = [...SHAFT].filter((L) => L !== to.level && G.world.floors.has(L)).sort((a, b) => Math.abs(a - from.level) - Math.abs(b - from.level));
+      let got = null;
+      for (const L of cands) { const r = planRoute(from, { level: L, x: LANDING[0], z: LANDING[1] }, { pass }); if (r) { got = r; start = L; break; } }
+      if (!got) return null;
+      pre = got;
+    } else pre = [{ kind: 'floor', level: start, x: LANDING[0], z: LANDING[1] }];
+    return [...pre,
+      { kind: 'pry', level: start },
+      { kind: 'shaft', x: IN_SHAFT[0], y: start * 4, z: IN_SHAFT[1], unpry: start },
+      { kind: 'shaft', x: IN_SHAFT[0] - 1.2, y: start * 4 + 0.3, z: IN_SHAFT[1] + 1.4 },
+      { kind: 'shaft', x: IN_SHAFT[0] - 1.2, y: to.level * 4 + 0.3, z: IN_SHAFT[1] + 1.4, climb: true },
+      { kind: 'shaft', x: IN_SHAFT[0], y: to.level * 4, z: IN_SHAFT[1] },
+      { kind: 'pry', level: to.level },
+      { kind: 'floor', level: to.level, x: LANDING[0], z: LANDING[1], unpry: to.level, enter: true },
+      { kind: 'floor', level: to.level, x: to.x, z: to.z }];
+  }
+  shaftLevel() { return clamp(Math.round(this.mo.pos.y / 4), -2, 10); }
+
+  // one step of whatever leg it is on. Returns true while moving
+  walk(dt) {
+    const mo = this.mo, b = mo.body;
+    if (!this.legs || this.li >= this.legs.length) { b.speed = damp(b.speed, 0, 8, dt); return false; }
+    const w = this.legs[this.li], o = this.goOpts;
+    const last = this.li === this.legs.length - 1;
+    if (w.kind === 'floor') {
+      if (this.where === 'shaft') {
+        // out through the gap it made, onto the landing
+        return this.straight(dt, { x: w.x, y: w.level * 4, z: w.z }, 0.9, () => { this.where = 'floor'; mo.level = w.level; mo.pos.y = w.level * 4; this.li++; this.legPath = null; });
+      }
+      // in through the stair door: straight through the doorway and a couple of steps on, clear of its leaf
+      if ((w.enter || w.straight) && (this.where === 'stair' || this.throughDoor)) {
+        this.throughDoor = !w.straight;
+        if (this.where === 'stair' && Math.abs(mo.pos.y - w.level * 4) < 0.6) { const dr = G.world.stair && G.world.stair.door(w.level); if (dr && dr.openAmt < 0.5) { this.stairDoor(o.speed > 2); b.speed = damp(b.speed, 0, 8, dt); return true; } }
+        return this.straight(dt, { x: w.x, y: w.level * 4, z: w.z }, Math.min(o.speed, 2), () => { this.where = 'floor'; mo.level = w.level; mo.pos.y = w.level * 4; this.li++; this.legPath = null; });
+      }
+      this.throughDoor = false;
+      if (this.where !== 'floor' || mo.level !== w.level) {
+        // coming off the stairs or out of the shaft onto this floor
+        if (Math.abs(mo.pos.y - w.level * 4) < 0.6) { this.where = 'floor'; mo.level = w.level; mo.pos.y = w.level * 4; }
+        else { this.li++; return true; }
+      }
+      if (w.unpry !== undefined) this.pry(w.unpry, Math.max(0, (this.pryHold || 0) - dt)), this.pryHold = Math.max(0, (this.pryHold || 0) - dt);
+      const f = mo.floor;
+      // pressing on and getting nowhere (something in the way the map doesn't know of): go round it
+      if (mo.waitT <= 0 && b.speed > 0.4) {
+        const sk = this.stuck || (this.stuck = { x: mo.pos.x, z: mo.pos.z, t: 0, n: 0, bad: [] });
+        sk.t += dt;
+        if (sk.t > 1.5) {
+          if (Math.hypot(mo.pos.x - sk.x, mo.pos.z - sk.z) < 0.25) {
+            sk.n++; sk.bad.push([mo.pos.x, mo.pos.z, G.t]); if (sk.bad.length > 8) sk.bad.shift();
+            let dn = null; for (const dd of mo.doors()) if (Math.hypot(dd.mid.x - mo.pos.x, dd.mid.z - mo.pos.z) < 1.6) dn = dd;
+            const why = dn ? `door ${dn.kind} open ${dn.isOpen} ${dn.openAmt.toFixed(2)}${dn.closing ? ' closing' : ''}` : 'no door';
+            this.note(`stuck at ${mo.pos.x.toFixed(1)},${mo.pos.z.toFixed(1)} on ${mo.level} (${why})`);
+            (this.stuckLog || (this.stuckLog = [])).push({ level: mo.level, x: mo.pos.x, z: mo.pos.z, t: G.t, why });
+            if (sk.n >= 3) { sk.n = 0; this.legs = null; return false; }
+            this.legPath = null;
+          } else sk.n = 0;
+          sk.t = 0; sk.x = mo.pos.x; sk.z = mo.pos.z;
+        }
+      }
+      if (!this.legPath || this.legPath.w !== w || (o.repath && (this.repT -= dt) <= 0)) {
+        this.repT = o.repath || 99;
+        const ex0 = o.sneak ? this.sneakCost() : this.avoidCost(), bad = this.stuck ? this.stuck.bad.filter((q) => G.t - q[2] < 30) : [];
+        const ex = bad.length ? (sx, sz) => { const x = (sx + 0.5) * SS, z = (sz + 0.5) * SS; let c = ex0 ? ex0(sx, sz) : 0; for (const q of bad) if (Math.hypot(x - q[0], z - q[1]) < 0.8) c += 25; return c; } : ex0;
+        const pth = f.grid.findPath(mo.pos.x, mo.pos.z, w.x, w.z, 30000, ex) || f.grid.findPath(mo.pos.x, mo.pos.z, w.x, w.z, 30000);
+        if (!pth) { this.legs = null; this.note('no way to ' + w.level + ' ' + w.x.toFixed(1) + ',' + w.z.toFixed(1)); return false; }
+        this.legPath = { w }; mo.path = pth; mo.pi = 1;
+      }
+      const d = Math.hypot(w.x - mo.pos.x, w.z - mo.pos.z);
+      const pe = mo.path[mo.path.length - 1], dEnd = pe ? Math.hypot(pe[0] - mo.pos.x, pe[1] - mo.pos.z) : d;
+      if (d < (last ? o.stopAt : 0.4) || dEnd < (last ? o.stopAt + 0.1 : 0.45) || mo.pi >= mo.path.length) { this.li++; this.legPath = null; return !last; }
+      // at the stair door with it already open: straight through (its leaf stands in the way of the last step)
+      if (w.door && d < 1.7) { const dr = G.world.stair && G.world.stair.door(mo.level); if (dr && dr.openAmt > 0.5) { this.li++; this.legPath = null; return true; } }
+      if (w.door || (this.legs[this.li + 1] && this.legs[this.li + 1].kind === 'stair')) this.stairDoor(o.speed > 2);
+      const before = this.doorStates();
+      mo.followPath(dt, o.speed, { stopAt: last ? o.stopAt : 0.05, quietDoors: o.speed < 2 });
+      this.markOpened(before);
+      this.patrolMark();
+      return true;
+    }
+    if (w.kind === 'stair') {
+      if (this.where === 'floor') {
+        // through the stair door first
+        const dr = G.world.stair && G.world.stair.door(mo.level);
+        if (dr && !dr.isOpen) { this.stairDoor(o.speed > 2); b.speed = damp(b.speed, 0, 8, dt); return true; }
+        if (dr && dr.openAmt < 0.5) { b.speed = damp(b.speed, 0, 8, dt); return true; }
+        this.where = 'stair'; mo.level = null;
+      }
+      return this.straight(dt, w, o.speed, () => { this.li++; });
+    }
+    if (w.kind === 'pry') {
+      // prise the lift's landing doors apart, slowly, then slip through the gap
+      const el = G.world.elev;
+      if (el && el.level === w.level && !el.moving) { b.speed = 0; this.waitCar = (this.waitCar || 0) + dt; if (this.waitCar > 20) { this.legs = null; } return true; }
+      this.waitCar = 0;
+      this.pryT = (this.pryT || 0) + dt;
+      this.pry(w.level, clamp(this.pryT / 1.3, 0, 1));
+      b.speed = 0;
+      if (this.pryT < 0.05 && G.audio) G.audio.play('pry', { pos: { x: LANDING[0], y: w.level * 4 + 1, z: 13.4 }, vol: 0.6 });
+      if (this.pryT > 1.4) { this.pryT = 0; this.pryHold = 1.2; this.li++; }
+      return true;
+    }
+    if (w.kind === 'replan') { this.legs = this.planLegs(this.dest); this.li = 0; this.legPath = null; return !!this.legs; }
+    if (w.kind === 'shaft') {
+      if (this.where !== 'shaft') { this.where = 'shaft'; mo.level = null; }
+      if (w.unpry !== undefined) { this.pryHold = Math.max(0, (this.pryHold || 0) - dt); this.pry(w.unpry, clamp(this.pryHold / 1.2, 0, 1)); }
+      // the car is in the way: wait for it to move
+      const el = G.world.elev;
+      if (w.climb && el && Math.min(mo.pos.y, w.y) - 0.5 < el.y + 2.6 && Math.max(mo.pos.y, w.y) + 2.6 > el.y) {
+        b.speed = 0; this.carWait = (this.carWait || 0) + dt;
+        // it won't wait for ever: back out the way it came and think again
+        if (this.carWait > 15) { this.carWait = 0; this.k.carBlockT = G.t; this.note('the car is in the way'); this.legs = this.planLegs(this.dest); this.li = 0; return !!this.legs; }
+        return true;
+      }
+      this.carWait = 0;
+      return this.straight(dt, w, w.climb ? 1.4 : 1.0, () => { this.li++; });
+    }
+    this.li++;
+    return true;
+  }
+  straight(dt, w, speed, done) {
+    const mo = this.mo, b = mo.body;
+    const dx = w.x - mo.pos.x, dz = w.z - mo.pos.z, dy = w.y - mo.pos.y, d = Math.hypot(dx, dz, dy);
+    if (d < 0.25) { done(); return true; }
+    const v = damp(b.speed, speed, 4, dt), st = Math.min(d, v * dt);
+    mo.pos.x += dx / d * st; mo.pos.z += dz / d * st; mo.pos.y += dy / d * st;
+    if (Math.hypot(dx, dz) > 0.05) mo.yaw = dampAngle(mo.yaw, Math.atan2(dx, dz), speed > 2 ? 9 : 4, dt);
+    b.speed = v; b.gait = speed > 2 ? 'run' : 'walk';
+    mo.footsteps(dt, speed > 2 ? 1 : 0.15);
+    // its weight on the landing door as it goes through
+    if (this.where === 'stair') this.stairDoor(speed > 2);
+    return true;
+  }
+  stairDoor(loud) {
+    const st = G.world.stair, mo = this.mo; if (!st) return;
+    const L = Math.round(mo.pos.y / 4), d = st.door(L);
+    if (!d || d.isOpen || d.monsterOk === false) return;
+    if (Math.hypot(d.mid.x - mo.pos.x, d.mid.z - mo.pos.z) < 1.4 && Math.abs(mo.pos.y - L * 4) < 0.6) { G.noiseSrc = 'monster'; d.open(mo.pos.x, mo.pos.z, loud ? 1.5 : 0.5, !loud); G.noiseSrc = null; this.k.opened.add(d); this.k.openedT.set(d, G.t); if (this.where === 'floor') mo.doorWait = d; }
+  }
+  pry(L, amt) {
+    const el = G.world.elev, ld = el && el.landing.get(L);
+    if (ld) ld.pry = amt;
+  }
+  doorStates() { const m = new Map(); for (const d of this.mo.doors()) m.set(d, d.isOpen); return m; }
+  markOpened(before) { for (const [d, o] of before) if (!o && d.isOpen) this.k.opened.add(d); }
+  patrolMark() {
+    const mo = this.mo; if (mo.level === null) return;
+    let m = this.k.patrol.get(mo.level); if (!m) this.k.patrol.set(mo.level, m = new Map());
+    m.set(((mo.pos.x / 4) | 0) * 100 + ((mo.pos.z / 4) | 0), G.t);
+  }
+  // path costs: out of your sight where it can manage it, and well round you
+  sneakCost() {
+    const p = G.player, mo = this.mo, f = mo.floor, pp = placeOf(p.pos, p.zone);
+    if (!f || pp.where !== 'floor' || pp.level !== mo.level) return this.avoidCost();
+    const E = p.eyePos(new THREE.Vector3()), g = f.grid, cache = new Map(), leaf = this.avoidCost();
+    return (sx, sz) => {
+      if (leaf && leaf(sx, sz) >= 1e6) return 1e6;
+      const cx = (sx / 5) | 0, cz = (sz / 5) | 0, k = cx * 1000 + cz;
+      let v = cache.get(k);
+      if (v === undefined) {
+        const x = cx + 0.5, z = cz + 0.5, dd = Math.hypot(x - E.x, z - E.z);
+        v = dd > 30 ? 0 : (g.losBlocked(x, 1.5, z, E.x, E.y - f.y, E.z, { ignoreDyn: true }) ? 0 : 2.5) + (dd < 3 ? 6 : 0);
+        cache.set(k, v);
+      }
+      return v;
+    };
+  }
+  // an open door's leaf stands out into the room where the map has nothing: its paths go round it
+  avoidCost() {
+    const mo = this.mo, leaves = [];
+    for (const d of mo.doors()) if (d.isOpen && Math.abs(d.theta) > 0.25 && d.tip && Math.hypot(d.mid.x - mo.pos.x, d.mid.z - mo.pos.z) < 25) leaves.push([d.hx / SS, d.hz / SS, d.tip.x / SS, d.tip.y / SS]);
+    if (!leaves.length) return null;
+    const LR = 0.34 / SS;
+    return (sx, sz) => {
+      const cx = sx + 0.5, cz = sz + 0.5;
+      for (const l of leaves) { const vx = l[2] - l[0], vz = l[3] - l[1], t = Math.max(0, Math.min(1, ((cx - l[0]) * vx + (cz - l[1]) * vz) / (vx * vx + vz * vz || 1))); if (Math.hypot(cx - l[0] - vx * t, cz - l[1] - vz * t) < LR) return 1e6; }
+      return 0;
+    };
+  }
+
+  // ================= plans =================
+  doDormant(dt) {
+    // below ground until someone has been in the building a while
+    const D = G.director;
+    if (D && D.insideT > 60) { this.setPlan('roam', 'someone is in the building'); return; }
+    this.doRoam(dt, [-2, -1]);
+  }
+  // no lead: walk the floors you've been on lately and the parts it hasn't walked in a while; stop and listen
+  doRoam(dt, onlyLevels = null) {
+    const mo = this.mo, b = mo.body;
+    if (this.pd.pause > 0) {
+      this.pd.pause -= dt; b.speed = damp(b.speed, 0, 6, dt);
+      this.lookAround(dt, 2.0);
+      return;
+    }
+    if (!this.legs || this.arrived()) {
+      if (this.legs && this.arrived()) { const lis = this.dest && this.dest.where === 'stair'; this.pd.pause = lis ? rand(14, 26) : rand(1.5, 4); this.pd.n = (this.pd.n || 0) + 1; this.legs = null; return; }
+      // now and then it goes and listens in the stairwell, where the sounds of every floor carry
+      this.pd.k = (this.pd.k || 0) + 1;
+      const b0 = this.k.belief, idle = !b0 || G.t - b0.t > 75;
+      if (!onlyLevels && this.pd.k % (idle ? 3 : 5) === 0) {
+        const L = this.myPlace().level, opts = [...G.world.floors.keys()].filter((q) => q >= -2 && q <= 18).sort((a, b) => Math.abs(a - L) - Math.abs(b - L)).slice(0, 4);
+        const ls = opts[(Math.random() * opts.length) | 0];
+        if (this.go({ where: 'stair', level: ls }, { speed: 1.2, sneak: true })) return;
+      }
+      const dest = this.roamDest(onlyLevels);
+      if (!dest || !this.go(dest, { speed: rand(1.0, 1.25), sneak: true })) { this.pd.pause = 2; return; }
+    }
+    b.crouch = damp(b.crouch, 0, 2, dt);
+    this.walk(dt);
+  }
+  roamDest(onlyLevels) {
+    const mo = this.mo, K = this.k, me = this.myPlace();
+    // which floor: where there was any sign of you, recently, counts most; staying put a while counts too
+    let level = me.where === 'floor' ? mo.level : me.level;
+    const levels = onlyLevels || [...G.world.floors.keys()];
+    const b0 = K.belief, idle = !b0 || G.t - b0.t > 75;
+    if ((this.pd.n || 0) >= (idle ? 2 : 3) || !levels.includes(level) || onlyLevels) {
+      let best = null, bs = -1e9;
+      for (const L of levels) {
+        if (!G.world.floors.has(L)) continue;
+        const seen = K.floorSeen.get(L), rec = seen !== undefined ? Math.exp(-(G.t - seen) / 150) * 4 : 0;
+        const sc = rec + (L === level ? 0.6 : 0) + Math.random() * 1.5 - Math.abs(L - level) * 0.05;
+        if (sc > bs) { bs = sc; best = L; }
+      }
+      if (best !== level) this.pd.n = 0;
+      level = best;
+    }
+    const cands = mo.candidates(level).all, pm = K.patrol.get(level);
+    let best = null, bs = -1e9;
+    for (let n = 0; n < 40; n++) {
+      const c = cands[(Math.random() * cands.length) | 0]; if (!c) continue;
+      const last = pm && pm.get(((c[0] / 4) | 0) * 100 + ((c[1] / 4) | 0));
+      const stale = last === undefined ? 1 : clamp((G.t - last) / 200, 0, 1);
+      const d = level === mo.level ? Math.hypot(c[0] - mo.pos.x, c[1] - mo.pos.z) : 10;
+      const sc = stale * 3 - Math.abs(d - 14) * 0.08 + Math.random();
+      if (sc > bs) { bs = sc; best = c; }
+    }
+    return best && { where: 'floor', level, x: best[0], z: best[1] };
+  }
+  lookAround(dt, rate = 1) {
+    const mo = this.mo, b = mo.body;
+    this.lookPh = (this.lookPh || 0) + dt * 0.8 * rate;
+    b.lookW = 1;
+    const a = mo.yaw + Math.sin(this.lookPh) * 0.95;
+    b.look.set(mo.pos.x + Math.sin(a) * 4, mo.pos.y + 1.6, mo.pos.z + Math.cos(a) * 4);
+  }
+  // go to where the sound was (quickly if it was loud and it is hunting by now), then search there
+  doInvestigate(dt) {
+    const mo = this.mo, b = this.k.belief;
+    if (!b) { this.setPlan('roam', 'nothing there'); return; }
+    if (!this.legs) {
+      const fast = this.canHunt && (b.loud || 0) >= 10;
+      if (!this.go(b, { speed: fast ? 2.6 : 1.35, sneak: !fast, stopAt: 1.2 })) { this.setPlan('roam', 'cannot get there'); return; }
+    }
+    if (!this.walk(dt) || this.arrived()) {
+      if (this.canHunt) this.setPlan('search', 'nothing in sight where the sound was', { from: b.t, force: true });
+      else { this.pd.look = (this.pd.look || 0) + dt; mo.body.speed = 0; this.lookAround(dt); if (this.pd.look > 4) { this.nothingThere(b); this.setPlan('roam', 'looked; nothing'); } }
+    }
+  }
+  // lost them: go through the places near where they were that someone could be out of sight in, the ones it has
+  // found you in before first, then the way you were heading
+  doSearch(dt) {
+    const mo = this.mo, K = this.k, b = K.belief;
+    if (!b) { this.setPlan('roam', 'nothing to search from'); return; }
+    if (!this.pd.spots) {
+      this.searchedFor = b.t;
+      this.pd.spots = this.searchSpots(b);
+      if (!this.pd.spots.length && b.where === 'floor') this.pd.spots = [{ where: 'floor', level: b.level, x: b.x, z: b.z }];
+      this.pd.i = 0; this.pd.look = 0;
+      K.lostAt = { level: b.level, x: b.x, z: b.z, t: G.t };
+      this.note(`search ${this.pd.spots.length} spots on ${b.level}`);
+    }
+    const sp = this.pd.spots[this.pd.i];
+    if (!sp) {
+      // came up empty: they will have to leave that floor some way
+      this.nothingThere(b);
+      this.setPlan(this.canHunt && b.where === 'floor' ? 'ambush' : 'roam', 'searched and found nothing', { from: b.t, level: b.level });
+      return;
+    }
+    if (this.pd.look > 0) {
+      this.pd.look -= dt; mo.body.speed = damp(mo.body.speed, 0, 8, dt); this.lookAround(dt, 1.5);
+      if (this.pd.look <= 0) { this.pd.i++; this.legs = null; }
+      return;
+    }
+    if (!this.legs && !this.go(sp, { speed: 1.5, sneak: false, stopAt: 0.7 })) { this.pd.i++; return; }
+    if (!this.walk(dt) || this.arrived()) this.pd.look = rand(1.2, 2);
+  }
+  searchSpots(b) {
+    const mo = this.mo, K = this.k, out = [];
+    if (b.where === 'stair') return [{ where: 'stair', level: b.level }];
+    const f = G.world.floors.get(b.level); if (!f) return out;
+    const g = f.grid;
+    for (const h of K.hides) if (h.level === b.level && Math.hypot(h.x - b.x, h.z - b.z) < 20) out.push({ where: 'floor', level: b.level, x: h.x, z: h.z, sc: 10 + h.n });
+    const vl = Math.hypot(b.vx || 0, b.vz || 0);
+    const cands = mo.candidates(b.level).wall;
+    for (let n = 0; n < 160 && out.length < 40; n++) {
+      const c = cands[(Math.random() * cands.length) | 0]; if (!c) continue;
+      const dx = c[0] - b.x, dz = c[1] - b.z, d = Math.hypot(dx, dz);
+      if (d < 1.5 || d > 13) continue;
+      // somewhere out of sight of where they were
+      if (!g.losBlocked(b.x, 1.4, b.z, c[0], 1.0, c[1], { ignoreDyn: true })) continue;
+      const ahead = vl > 0.3 ? (dx * b.vx + dz * b.vz) / (d * vl) : 0;
+      out.push({ where: 'floor', level: b.level, x: c[0], z: c[1], sc: 5 - d * 0.25 + ahead * 2.5 + Math.random() });
+    }
+    out.sort((a, c) => c.sc - a.sc);
+    // spread out: not two spots on top of each other
+    const pick = [];
+    for (const s of out) { if (pick.every((q) => Math.hypot(q.x - s.x, q.z - s.z) > 3)) pick.push(s); if (pick.length >= 5) break; }
+    return pick;
+  }
+  // wait out of sight by the way off the floor you have used, listening
+  doAmbush(dt) {
+    const mo = this.mo, K = this.k;
+    if (!this.pd.spot) {
+      const L = this.pd.level ?? (K.belief && K.belief.level);
+      if (L === undefined || L === null) { this.setPlan('roam', 'no floor to watch'); return; }
+      const ex = K.exits.get(L) || { stair: 0, elev: 0 };
+      // the way off that floor: the stairs, unless they're shut there, or it has known you take the lift
+      const sd = G.world.stair && G.world.stair.door(L), stairShut = !sd || sd.barricade || (sd.lock && sd.lock.type === 'never');
+      const how = SHAFT.has(L) && (stairShut || ex.elev > ex.stair) ? 'elev' : 'stair';
+      const at = how === 'elev' ? { x: LANDING[0], z: LANDING[1] } : stairDoorSpot(L);
+      this.pd.spot = at && this.ambushSpot(L, at);
+      this.pd.at = at; this.pd.how = how; this.lastAmbush = this.pd.from;
+      if (!this.pd.spot) { this.setPlan('roam', 'nowhere to wait'); return; }
+      this.note(`ambush on ${L} by the ${how}`);
+      this.go(this.pd.spot, { speed: 1.6, sneak: true, stopAt: 0.3 });
+    }
+    if (this.legs && !this.arrived()) { this.walk(dt); return; }
+    // there: still, low, the head on the way they'd come
+    const b = mo.body;
+    b.speed = damp(b.speed, 0, 8, dt); b.crouch = damp(b.crouch, 0.45, 1.5, dt);
+    b.lookW = 1; b.look.set(this.pd.at.x, mo.pos.y + 1.4, this.pd.at.z);
+    mo.yaw = dampAngle(mo.yaw, Math.atan2(this.pd.at.x - mo.pos.x, this.pd.at.z - mo.pos.z), 1.5, dt);
+    this.pd.wait = (this.pd.wait || 0) + dt;
+    if (this.pd.wait > 55) this.setPlan('roam', 'waited; nobody came');
+  }
+  ambushSpot(L, at) {
+    const mo = this.mo, f = G.world.floors.get(L); if (!f) return null;
+    const g = f.grid, cands = mo.candidates(L).all;
+    let best = null, bs = -1e9;
+    for (let n = 0; n < 120; n++) {
+      const c = cands[(Math.random() * cands.length) | 0]; if (!c) continue;
+      const d = Math.hypot(c[0] - at.x, c[1] - at.z);
+      if (d < 2.5 || d > 8) continue;
+      // it can see the way off the floor, from somewhere off the obvious line to it
+      if (g.losBlocked(c[0], 1.6, c[1], at.x, 1.2, at.z, { ignoreDyn: true })) continue;
+      const sc = -Math.abs(d - 5) + (g.clear[g.si(Math.floor(c[0] * 5), Math.floor(c[1] * 5))] < 3.2 ? 1.5 : 0) + Math.random();
+      if (sc > bs) { bs = sc; best = c; }
+    }
+    return best && { where: 'floor', level: L, x: best[0], z: best[1] };
+  }
+  // you are near: keep within reach, out of sight, behind you; now and then let itself be seen, on purpose
+  doStalk(dt) {
+    const mo = this.mo, K = this.k, b = K.belief, p = G.player;
+    if (!b) { this.setPlan('roam', 'lost them'); return; }
+    const pp = placeOf(p.pos, p.zone);
+    const same = this.where === 'floor' && pp.where === 'floor' && pp.level === mo.level && b.level === mo.level;
+    // a glimpse, when it's been long enough since the last one and you're on its floor
+    if (same && G.t > this.nextGlimpse && G.t - b.t < 6 && this.glimpse(dt)) return;
+    if (this.where === 'stair' && pp.where === 'stair' && G.t > this.nextGlimpse && this.wellGlimpse()) return;
+    // where to wait: 9 to 15 m off, out of your sight, behind you if it can. Where it is will do while it's
+    // still hidden there and at about that distance, and it moves only while you face away from it
+    this.pd.reT = (this.pd.reT || 0) - dt;
+    if (this.pd.reT <= 0 && this.legs && this.arrived() && same) {
+      const E = p.eyePos(tv2), d = Math.hypot(mo.pos.x - p.pos.x, mo.pos.z - p.pos.z);
+      const hid = mo.hiddenFrom(E, mo.pos.x, mo.floor.y, mo.pos.z, [0.6, 1.4, 2.3], mo.level);
+      if (hid && d > 8 && d < 20) this.pd.reT = rand(2, 4);
+    }
+    const facingMe = same && this.facedBy(55);
+    if (this.planT < (this.pd.hold ?? 0) || (facingMe && this.legs && this.arrived())) { const bd = mo.body; bd.speed = damp(bd.speed, 0, 8, dt); bd.lookW = 1; bd.look.set(b.x, b.y + 1.5, b.z); return; }
+    if (!this.legs || (this.arrived() && this.pd.reT <= 0) || this.pd.reT < -8) {
+      this.pd.reT = rand(3, 6);
+      const spot = same ? this.stalkSpot(b) : null;
+      const dest = spot || (b.where === 'stair' ? { where: 'stair', level: b.level } : { where: 'floor', level: b.level, x: b.x, z: b.z });
+      if (!spot && Math.hypot(b.x - mo.pos.x, b.z - mo.pos.z) < 10 && same) { this.legs = []; this.li = 0; }
+      else if (!this.go(dest, { speed: same ? 1.3 : 1.8, sneak: true, stopAt: spot ? 0.4 : 9 })) { this.legs = []; this.li = 0; }
+    }
+    if (this.legs && !this.arrived()) { mo.body.crouch = damp(mo.body.crouch, 0.25, 2, dt); this.walk(dt); return; }
+    const bd = mo.body;
+    bd.speed = damp(bd.speed, 0, 8, dt); bd.crouch = damp(bd.crouch, 0.35, 1.5, dt);
+    bd.lookW = 1; bd.look.set(b.x, b.y + 1.5, b.z);
+  }
+  stalkSpot(b) {
+    const mo = this.mo, f = G.world.floors.get(b.level); if (!f) return null;
+    const E = G.player.eyePos(new THREE.Vector3()), fw = G.player.fwd, cands = mo.candidates(b.level).all;
+    let best = null, bs = -1e9;
+    for (let n = 0; n < 70; n++) {
+      const c = cands[(Math.random() * cands.length) | 0]; if (!c) continue;
+      const dx = c[0] - E.x, dz = c[1] - E.z, d = Math.hypot(dx, dz);
+      if (d < 10 || d > 18) continue;
+      if (!mo.hiddenFrom(E, c[0], f.y, c[1], [0.5, 1.3, 2.2], b.level)) continue;
+      const ahead = (dx * fw.x + dz * fw.z) / d, dm = Math.hypot(c[0] - mo.pos.x, c[1] - mo.pos.z);
+      const sc = -ahead * 2 - Math.abs(d - 13) * 0.2 - dm * 0.06 + Math.random() * 0.6;
+      if (sc > bs) { bs = sc; best = c; }
+    }
+    return best && { where: 'floor', level: b.level, x: best[0], z: best[1] };
+  }
+  // a glimpse it has to walk to: a corner to lean round, the dark end of a long view, or right up behind you
+  glimpse(dt) {
+    const mo = this.mo, p = G.player, L = mo.level, D = G.director;
+    const phase = D ? D.phase : 1;
+    if (!this.pd.gl) {
+      const slow = p.speed < 0.6, away = !this.lookingAtMe();
+      const kinds = [];
+      if (phase >= 1 && slow && away && Math.hypot(p.pos.x - mo.pos.x, p.pos.z - mo.pos.z) < 16) kinds.push('creep');
+      kinds.push('peek', 'peek'); if (phase >= 1) kinds.push('stand');
+      const kind = kinds[(Math.random() * kinds.length) | 0];
+      let spot = null;
+      if (kind === 'peek') {
+        for (const sp of mo.findPeek(L, phase === 0 ? { dmin: 9, dmax: 16, behind: 0.6 } : { dmin: 4, dmax: 13, behind: 1 })) {
+          if (Math.hypot(sp.x - mo.pos.x, sp.z - mo.pos.z) > 18) continue;
+          spot = sp; break;
+        }
+      } else if (kind === 'stand') {
+        const sp = mo.findStand(L); if (sp && Math.hypot(sp.x - mo.pos.x, sp.z - mo.pos.z) < 22) spot = sp;
+      } else spot = { x: mo.pos.x, z: mo.pos.z };
+      if (!spot) { this.nextGlimpse = G.t + 8; return false; }
+      this.pd.gl = { kind, spot };
+      if (kind !== 'creep') this.go({ where: 'floor', level: L, x: spot.x, z: spot.z }, { speed: 1.3, sneak: true, stopAt: 0.2 });
+      this.note('going to show itself: ' + kind);
+    }
+    const gl = this.pd.gl;
+    if (gl.kind !== 'creep' && this.legs && !this.arrived()) { mo.body.crouch = damp(mo.body.crouch, 0.3, 2, dt); this.walk(dt); if (this.planT > 25) { this.pd.gl = null; this.nextGlimpse = G.t + 10; } return true; }
+    if (!this.legs && gl.kind !== 'creep') { this.pd.gl = null; this.nextGlimpse = G.t + 10; return false; }
+    // there: hand over to the body
+    this.pd.gl = null;
+    this.nextGlimpse = G.t + (D ? D.nextCool() : 60);
+    const ok = gl.kind === 'peek' ? mo.beginPeek(gl.spot) : gl.kind === 'stand' ? mo.beginStand(gl.spot) : mo.beginCreep();
+    if (!ok) this.nextGlimpse = G.t + 10; else this.note('glimpse: ' + gl.kind);
+    return true;
+  }
+  wellGlimpse() {
+    const mo = this.mo, p = G.player, dy = mo.pos.y - p.pos.y;
+    if (Math.abs(dy) < 6 || Math.abs(dy) > 14) return false;
+    // only from a half landing, which it is on as it goes up or down
+    if (mo.pos.z > S.mid + 0.2) return false;
+    this.nextGlimpse = G.t + (G.director ? G.director.nextCool() : 60);
+    return mo.beginWell();
+  }
+  // they keep standing and watching: so it comes, slowly, while being watched
+  doApproach(dt) {
+    const mo = this.mo, p = G.player;
+    if (!this.legs || (this.pd.reT = (this.pd.reT || 0) - dt) <= 0) { this.pd.reT = 0.6; this.go({ where: 'floor', level: mo.level, x: p.pos.x, z: p.pos.z }, { speed: 0.7, stopAt: 0.6 }); }
+    this.walk(dt);
+    mo.body.jaw = damp(mo.body.jaw, 0.5, 0.6, dt);
+    mo.body.lookW = 1; mo.body.look.copy(p.eyePos(tv));
+    this.encShake = 0.002;
+  }
+  // it has stopped hiding from you: perfectly still, looking back at you, for as long as you look
+  doWatch(dt) {
+    const mo = this.mo, b = mo.body, p = G.player;
+    b.speed = damp(b.speed, 0, 8, dt); b.crouch = damp(b.crouch, 0, 2, dt);
+    b.lookW = 1; b.look.copy(p.eyePos(tv));
+    b.jaw = damp(b.jaw, 0.35, 0.4, dt);
+    this.pd.away = this.noticed ? 0 : (this.pd.away || 0) + dt;
+    if (this.pd.away > 2.5) { this.nextGlimpse = Math.max(this.nextGlimpse, G.t + 45); this.setPlan('retreat', 'you looked away', { force: true }); }
+  }
+  // seen when it didn't mean to be: out of sight, fast, and then it comes another way (it doesn't leave)
+  doRetreat(dt) {
+    const mo = this.mo;
+    if (!this.pd.spot) {
+      this.pd.spot = this.coverSpot();
+      if (!this.pd.spot) {
+        // nowhere to go: it stays, perfectly still, looking back
+        mo.body.speed = damp(mo.body.speed, 0, 8, dt); mo.body.lookW = 1; mo.body.look.copy(G.player.eyePos(tv));
+        if (this.planT > 4) this.setPlan('stalk', 'held still; still watching');
+        return;
+      }
+      this.go(this.pd.spot, { speed: 2.7, sneak: true, stopAt: 0.3 });
+      this.nextGlimpse = Math.max(this.nextGlimpse, G.t + 25);
+    }
+    if (!this.walk(dt) || this.arrived()) { this.setPlan('stalk', 'out of sight again', { hold: rand(8, 14) }); this.legs = []; this.li = 0; }
+  }
+  // are you facing its way (within this many degrees), whether or not you can see it
+  facedBy(deg) {
+    const p = G.player, mo = this.mo, dx = mo.pos.x - p.pos.x, dz = mo.pos.z - p.pos.z, d = Math.hypot(dx, dz) || 1;
+    return (dx * p.fwd.x + dz * p.fwd.z) / (d * (Math.hypot(p.fwd.x, p.fwd.z) || 1)) > Math.cos(deg / 57.3);
+  }
+  coverSpot() {
+    const mo = this.mo, f = mo.floor; if (!f || this.where !== 'floor') return null;
+    const E = G.player.eyePos(new THREE.Vector3()), cands = mo.candidates(mo.level).all, P = G.player.pos;
+    let best = null, bs = -1e9;
+    for (let n = 0; n < 80; n++) {
+      const c = cands[(Math.random() * cands.length) | 0]; if (!c) continue;
+      const dm = Math.hypot(c[0] - mo.pos.x, c[1] - mo.pos.z); if (dm < 2 || dm > 14) continue;
+      if (!mo.hiddenFrom(E, c[0], f.y, c[1], [0.6, 1.4, 2.3], mo.level)) continue;
+      // not past them
+      const ax = c[0] - mo.pos.x, az = c[1] - mo.pos.z, bx = mo.pos.x - P.x, bz = mo.pos.z - P.z;
+      const away = (ax * bx + az * bz) / ((Math.hypot(ax, az) * Math.hypot(bx, bz)) || 1);
+      if (away < -0.2) continue;
+      const sc = -dm * 0.3 + away + Math.random() * 0.5;
+      if (sc > bs) { bs = sc; best = c; }
+    }
+    return best && { where: 'floor', level: mo.level, x: best[0], z: best[1] };
+  }
+  // after you (or Clyde): straight at you while it can see you, to where you were when it can't, and the last
+  // few metres in one rush
+  doHunt(dt) {
+    const mo = this.mo, K = this.k, p = G.player, b = K.belief;
+    const bd = mo.body;
+    this.encShake = this.seeP ? 0.004 : 0.0015;
+    bd.jaw = damp(bd.jaw, 0.85, 2, dt);
+    if (this.lunge) return this.doLunge(dt);
+    if (!b) { this.setPlan('search', 'lost them'); return; }
+    const prey = b.who === 'partner' && G.partner ? G.partner : p;
+    const seen = prey === p ? this.seeP : this.seePa;
+    const d = Math.hypot(prey.pos.x - mo.pos.x, prey.pos.z - mo.pos.z), dy = Math.abs(prey.pos.y - mo.pos.y);
+    // in reach: take them
+    if (d < 0.95 && dy < 1.2 && G.state === 'play') { if (prey === p) mo.kill(); else mo.takePartner(prey); return; }
+    if (seen && d < 3.2 && dy < 0.8 && this.where === 'floor' && mo.floor && mo.floor.grid.walkLine(mo.pos.x, mo.pos.z, prey.pos.x, prey.pos.z)) {
+      this.lunge = { t: 0, prey, x0: mo.pos.x, z0: mo.pos.z };
+      bd.jaw = 1.1;
+      if (G.audio) G.audio.play('mjaw', { pos: mo.face, vol: 1 });
+      return;
+    }
+    // where it's going: you, if it can see you; else where you were, a little on the way you were going
+    this.pd.reT = (this.pd.reT || 0) - dt;
+    if (!this.legs || this.pd.reT <= 0 || this.arrived()) {
+      this.pd.reT = 0.35;
+      let tgt;
+      if (seen) tgt = { ...placeOf(prey.pos, prey.zone), x: prey.pos.x, z: prey.pos.z };
+      else {
+        const k = clamp(G.t - b.t, 0, 1.5);
+        tgt = { where: b.where, level: b.level, x: b.x + (b.vx || 0) * k, z: b.z + (b.vz || 0) * k };
+        const f = G.world.floors.get(b.level);
+        if (f && b.where === 'floor') { const w = f.grid.nearestWalkable(tgt.x, tgt.z, 2); if (w) { tgt.x = (w[0] + 0.5) * SS; tgt.z = (w[1] + 0.5) * SS; } else { tgt.x = b.x; tgt.z = b.z; } }
+        if (this.arrived() && !seen) { this.setPlan('search', 'got there; they are gone', { from: b.t }); return; }
+      }
+      if (tgt.where === 'elev' || tgt.where === 'outside') tgt = { where: 'floor', level: b.level, x: b.x, z: b.z };
+      const fast = G.world.floors.get(tgt.level);
+      if (!this.go(tgt, { speed: fast && tgt.level === 20 ? 3.3 : 3.75, stopAt: 0.5 })) { this.setPlan('search', 'no way to where they went', { from: b.t }); return; }
+    }
+    bd.gait = 'run';
+    this.walk(dt);
+  }
+  doLunge(dt) {
+    const mo = this.mo, L = this.lunge, bd = mo.body, prey = L.prey, p = G.player;
+    L.t += dt;
+    this.encShake = 0.014;
+    bd.gait = 'run';
+    if (L.t < 0.14) { bd.speed = 0; mo.yaw = dampAngle(mo.yaw, Math.atan2(prey.pos.x - mo.pos.x, prey.pos.z - mo.pos.z), 14, dt); bd.lookW = 1; bd.look.copy(prey === p ? p.eyePos(tv) : prey.headPos(tv)); return; }
+    const dx = prey.pos.x - mo.pos.x, dz = prey.pos.z - mo.pos.z, d = Math.hypot(dx, dz);
+    if (d < 0.9 && Math.abs(prey.pos.y - mo.pos.y) < 1.2 && G.state === 'play') { this.lunge = null; if (prey === p) mo.kill(); else mo.takePartner(prey); return; }
+    if (L.t > 0.62) { this.lunge = null; this.pd.reT = 0; this.legs = null; return; }
+    const sp = 8.5, st = Math.min(d, sp * dt), x0 = mo.pos.x, z0 = mo.pos.z;
+    mo.move(dx / (d || 1) * st, dz / (d || 1) * st);
+    mo.yaw = dampAngle(mo.yaw, Math.atan2(dx, dz), 12, dt);
+    bd.speed = sp;
+    mo.footsteps(dt, 1);
+    // stopped dead against something: the rush is spent
+    if (Math.hypot(mo.pos.x - x0, mo.pos.z - z0) < st * 0.3) { this.lunge = null; this.pd.reT = 0; this.legs = null; }
+  }
+  // it took someone: it stays with that a while, then goes off. It doesn't know where you'll be next
+  doFed(dt) {
+    const mo = this.mo;
+    if (this.planT < 3) { mo.body.speed = damp(mo.body.speed, 0, 6, dt); mo.body.jaw = damp(mo.body.jaw, 0.4, 0.8, dt); return; }
+    if (!this.legs) {
+      const away = this.pd.at && this.awayFrom(this.pd.at, this.pd.alsoAway);
+      if (!away || !this.go(away, { speed: 1.2 })) { this.legs = []; }
+    }
+    if (this.legs.length && !this.arrived()) this.walk(dt);
+    else mo.body.speed = damp(mo.body.speed, 0, 6, dt);
+    if (G.t >= this.fedUntil && (this.arrived() || !this.legs.length)) this.setPlan('roam', 'done there');
+  }
+  awayFrom(at, also) {
+    const mo = this.mo, L = mo.level;
+    if (this.where !== 'floor' || L === null) return null;
+    const cands = mo.candidates(L).all;
+    let best = null, bs = -1e9;
+    for (let n = 0; n < 60; n++) {
+      const c = cands[(Math.random() * cands.length) | 0]; if (!c) continue;
+      let sc = Math.min(28, Math.hypot(c[0] - at.x, c[1] - at.z));
+      if (also && also.level === L) sc = Math.min(sc, Math.hypot(c[0] - also.x, c[1] - also.z) * 1.2);
+      sc += Math.random() * 2;
+      if (sc > bs) { bs = sc; best = c; }
+    }
+    return best && { where: 'floor', level: L, x: best[0], z: best[1] };
+  }
+
+  // ================= what happened =================
+  // the body hands back after a glimpse, a creep, a stare. It doesn't vanish: it decides again from where it is
+  resume(why) {
+    const mo = this.mo;
+    mo.body.headGoal = null; mo.body.crouch = 0; for (const a of mo.body.arms) a.mode = 'hang';
+    this.plan = 'resume'; this.legs = null;
+    this.setPlan(this.seeP && this.noticed && !this.canHunt ? 'retreat' : 'stalk', why, { force: true });
+  }
+  // the body went straight to a hunt (it stepped out at you)
+  huntNow(why) { this.setPlan('hunt', why, { force: true }); }
+  // you were found somewhere out of sight: that's a hiding place
+  foundAt(level, x, z) {
+    const K = this.k;
+    const h = K.hides.find((q) => q.level === level && Math.hypot(q.x - x, q.z - z) < 2.5);
+    if (h) { h.n++; h.t = G.t; } else K.hides.push({ level, x, z, n: 1, t: G.t });
+    if (K.hides.length > 24) K.hides.shift();
+  }
+  onKill(who) {
+    const mo = this.mo, K = this.k, p = G.player;
+    const at = { level: mo.level, x: mo.pos.x, z: mo.pos.z };
+    if (who === 'player') K.kills.push(at);
+    this.lastAt = at;
+  }
+  // you came back (at your checkpoint). It knows nothing of that: it was busy where it took you
+  afterRespawn(ck) {
+    const K = this.k;
+    K.belief = null;
+    this.fedUntil = G.t + 24;
+    this.setPlan('fed', 'it has had you', { force: true, at: this.lastAt || { x: this.mo.pos.x, z: this.mo.pos.z }, alsoAway: ck ? { level: ck.L, x: ck.x, z: ck.z } : null });
+  }
+  // the director's story beats
+  told(b, plan, why) {
+    this.believe({ who: 'player', vx: 0, vz: 0, kind: 'seen', ...b });
+    this.setPlan(plan, why, { force: true, from: G.t });
+  }
+}

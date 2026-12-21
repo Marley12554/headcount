@@ -260,7 +260,9 @@ export class Elevator {
     for (const [lv, ld] of this.landing) {
       const op = lv === this.level && !this.moving ? o : 0;
       ld.open = op;
-      for (const d of ld.panels) d.m.position.x = 24.5 + d.s * (0.25 + op * 0.47);
+      // prised a little way apart from inside the shaft (or the hall) by something that came through
+      const pr = Math.max(op, (ld.pry || 0) * 0.42);
+      for (const d of ld.panels) d.m.position.x = 24.5 + d.s * (0.25 + pr * 0.47);
     }
     this.car.position.y = this.y;
     this.fixture.pos.set(24.5, this.y + 2.2, 15.5);
