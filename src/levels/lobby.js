@@ -192,12 +192,20 @@ export const lobby = {
     B.box('plastic_dark', 10.375, 2.04, 15.4, 0.05, 0.22, 0.54);
     const head = screen(B, 0.5, 0.2, 10.348, 2.15, 15.4, -Math.PI / 2, null);
     floor.headcount = head;
-    // key cabinet with its door hanging open
+    // key cabinet with its door hanging open (it used to be turned the wrong way, 19 degrees from shut, so the
+    // cabinet read as a blank grey box). A header across the top carries the KEYS plate, where it reads with
+    // the door open, and the keypad with its status light, lit green while the cabinet stands open
     B.box('door_steel', 10.35, 1.2, 17.6, 0.1, 0.7, 0.55);
-    B.push(10.29, 1.2, 17.32, -1.9); B.box('door_steel', 0.27, 0, 0, 0.55, 0.7, 0.02); B.pop();
+    B.push(10.29, 1.2, 17.32, 1.9); B.box('door_steel', 0.27, 0, 0, 0.55, 0.7, 0.02); B.pop();
+    B.box('steel_dark', 10.335, 1.9, 17.6, 0.13, 0.14, 0.55);
+    sign(B, 'KEYS', 10.268, 1.97, 17.52, -Math.PI / 2, 0.24, 0.085, { bg: '#d8d2c0', fg: '#141414', font: 'bold 44px Arial' });
+    B.box('plastic_dark', 10.264, 1.925, 17.79, 0.012, 0.06, 0.07); // keypad
+    for (let k = 0; k < 6; k++) B.box('plastic_gray', 10.257, 1.935 + Math.floor(k / 3) * 0.022, 17.77 + (k % 3) * 0.02, 0.004, 0.014, 0.014);
+    B.box('led_green', 10.264, 2.005, 17.79, 0.008, 0.012, 0.012); // status light
+    floor.fixture({ x: 10.12, y: 1.86, z: 17.6, color: 0x7dffa8, intensity: 0.45, dist: 1.5, on: true, flicker: 'steady' });
     for (let i = 0; i < 12; i++) { const hz = 17.4 + (i % 4) * 0.12, hy = 1.75 - Math.floor(i / 4) * 0.2; B.box('steel', 10.28, hy, hz, 0.04, 0.008, 0.008); if (i !== 6 && r() < 0.35) B.box('yellow_metal', 10.27, hy - 0.074, hz, 0.005, 0.07, 0.03); }
     pickup(floor, {
-      id: 'genkey', name: 'Generator room key', desc: 'Brass. Red tag: GEN RM · B2', x: 10.24, y: 1.33, z: 17.64,
+      id: 'genkey', name: 'Generator room key', desc: 'Brass. Red tag: GEN RM · B2', x: 10.272, y: 1.33, z: 17.64,
       build(grp) {
         const k = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.06, 0.018), M('yellow_metal')); grp.add(k);
         const ring = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.003, 6, 14), M('steel')); ring.position.y = 0.04; ring.rotation.y = Math.PI / 2; grp.add(ring);
