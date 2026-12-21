@@ -844,6 +844,44 @@ if (want(16)) {
   r.rows.forEach((s) => log('  ' + s)); verdict('items already taken', r.fails);
 }
 
+// ---- 17. shut doors in its way: it stops, opens them and lets them swing, and never walks into one ----
+if (want(17)) {
+  const r = await ev(() => {
+    const G = __G, P = __P, fails = [], rows = [], pa = G.partner;
+    // plain unlocked hinged doors on the office floors, each with walkable floor both sides
+    const picks = [];
+    for (const L of [3, 7, 10, 0]) { const f = G.world.floors.get(L); if (!f) continue; for (const d of f.doors) {
+      if (d.lock || d.w < 0.8 || d.kind === 'glass' || d.kind === 'fire') continue;
+      const n = d.axis === 'x' ? [0, 1] : [1, 0], g = f.grid, ok = (q) => g.navOk(Math.floor(q[0] * 5), Math.floor(q[1] * 5));
+      const A = [d.mid.x - n[0] * 2.4, d.mid.z - n[1] * 2.4], B = [d.mid.x + n[0] * 3.2, d.mid.z + n[1] * 3.2];
+      if (ok(A) && ok(B)) picks.push({ d, f, n, A, B }); if (picks.length >= 6) break; } if (picks.length >= 6) break; }
+    if (!picks.length) return { rows, fails: ['no doors found'] };
+    let worst = 0, total = 0, stuck = 0;
+    for (const { d, f, n, A, B } of picks) {
+      // you're already through (it's shut behind you); it is told to come to you
+      d.setAngle(0); d.target = 0;
+      P.place(B[0], f.y, B[1], 0); pa.enable(true); pa.place(A[0], f.y, A[1], 0); pa.setMode('follow'); pa.closeUntil = G.t + 30; pa.searchCool = 1e9; pa.lockedDoors = new Set(); P.reset();
+      let touch = 0, through = -1;
+      for (let t = 0; t < 12; t += 1 / 30) {
+        P.frame({});
+        // touching the shut leaf: its middle within its own width of the hinge-to-tip line while the door is still shut
+        const ax = d.hx, az = d.hz, vx = d.tip.x - ax, vz = d.tip.y - az, k = Math.max(0, Math.min(1, ((pa.pos.x - ax) * vx + (pa.pos.z - az) * vz) / (vx * vx + vz * vz)));
+        const dl = Math.hypot(pa.pos.x - ax - vx * k, pa.pos.z - az - vz * k);
+        // (pressing on: walking at it and getting nowhere, beside a door that's still shut)
+        if (d.openAmt < 0.5 && dl < pa.r + 0.25 && (pa.blockT || 0) > 0) touch++;
+        const past = (pa.pos.x - d.mid.x) * n[0] + (pa.pos.z - d.mid.z) * n[1];
+        if (through < 0 && past > 0.6) through = t;
+      }
+      worst = Math.max(worst, touch); total += touch; if (through < 0) stuck++;
+      rows.push(`door on ${f.level} at ${d.mid.x.toFixed(1)},${d.mid.z.toFixed(1)}: through after ${through < 0 ? 'never' : through.toFixed(1) + ' s'}, ${touch} frames against the shut door`);
+    }
+    if (worst > 3) fails.push(`walked into a shut door for ${worst} frames`);
+    if (stuck) fails.push(`${stuck} doors it never got through`);
+    return { rows, fails };
+  });
+  r.rows.forEach((s) => log('  ' + s)); verdict('shut doors in the way', r.fails);
+}
+
 // ---- 7. pictures ----
 if (want(7)) {
   // its face, in your torchlight, in the lobby

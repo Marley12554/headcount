@@ -122,6 +122,12 @@ const CANCEL_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" 
 // how long Stay close lasts before it goes back to doing its own thing
 const CLOSE_SECS = 120;
 
+// do the segments p-q and a-b cross?
+function segCross(px, pz, qx, qz, ax, az, bx, bz) {
+  const d1 = (qx - px) * (az - pz) - (qz - pz) * (ax - px), d2 = (qx - px) * (bz - pz) - (qz - pz) * (bx - px);
+  const d3 = (bx - ax) * (pz - az) - (bz - az) * (px - ax), d4 = (bx - ax) * (qz - az) - (bz - az) * (qx - ax);
+  return d1 * d2 < 0 && d3 * d4 < 0;
+}
 export class Partner {
   constructor(scene) {
     this.scene = scene;
@@ -811,6 +817,20 @@ export class Partner {
     const mo = G.monster;
     this.zone = this.zoneAt();
     if (this.backT > 0) { this.backT -= dt; intent = { mx: 0, mz: 0.45, crouch: false, run: false }; }
+    // a shut door in front of it, in the way of where it's walking: it stops short, opens it and lets it swing
+    // before it goes on (instead of walking into the door and finding out). A locked one: it stops, and knows
+    if (intent.mz < -0.1) {
+      const dd = this.doorInWay(0.95);
+      if (dd) {
+        if (dd.lock && !dd.isOpen) { (this.lockedDoors || (this.lockedDoors = new Set())).add(dd); this.path = null; this.route = null; intent = { ...intent, mx: 0, mz: 0, run: false }; }
+        else {
+          if (!dd.isOpen) { G.noiseSrc = 'partner'; dd.open(this.pos.x, this.pos.z, 1, this.tense > 0.5); G.noiseSrc = null; }
+          if (dd.openAmt < 0.6 && (this.doorWaitT || 0) < 3) { intent = { ...intent, mx: 0, mz: 0, run: false }; this.vel.multiplyScalar(0.5); this.doorWaitT = (this.doorWaitT || 0) + dt; }
+          // (it won't open, something holds it: it stops trying that way)
+          else if (dd.openAmt < 0.6) { (this.lockedDoors || (this.lockedDoors = new Set())).add(dd); this.path = null; this.route = null; this.doorWaitT = 0; intent = { ...intent, mx: 0, mz: 0, run: false }; }
+        }
+      } else this.doorWaitT = 0;
+    }
     const ox = this.pos.x, oz = this.pos.z;
     stepBody(this, dt, intent);
     // walking into something it can't pass: if that's a shut door, it opens it, as you would
@@ -1320,6 +1340,21 @@ export class Partner {
     if (sd && Math.abs(this.pos.y - this.level * 4) < 1.2) list.push(sd);
     if (this.zone && this.zone.kind === 'outside' && G.world.ext && G.world.ext.doors) for (const d of G.world.ext.doors) list.push(d);
     return list;
+  }
+  // the door whose leaf, as it stands, crosses the next stretch of its walk (its own width either side counted)
+  doorInWay(len) {
+    const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), r = this.r + 0.08;
+    for (const d of this.doors()) {
+      if (d.openAmt > 0.6 || !d.tip) continue;
+      if (Math.hypot(d.mid.x - this.pos.x, d.mid.z - this.pos.z) > len + 1.2 || Math.abs((d.mid.y ?? this.pos.y) - this.pos.y) > 1.6) continue;
+      // the leaf: hinge to tip; is it crossed by the walk ahead (at the middle and either side of it)?
+      const ax = d.hx, az = d.hz, bx = d.tip.x, bz = d.tip.y;
+      for (const side of [-1, 0, 1]) {
+        const px = this.pos.x + fz * r * side, pz = this.pos.z - fx * r * side, qx = px + fx * (len + r), qz = pz + fz * (len + r);
+        if (segCross(px, pz, qx, qz, ax, az, bx, bz)) return d;
+      }
+    }
+    return null;
   }
   openDoorAhead() {
     const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
