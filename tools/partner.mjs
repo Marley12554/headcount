@@ -501,6 +501,22 @@ if (want(10)) {
     if (walkF && slide / walkF > 0.1) fails.push(`it pressed along walls or things (${(100 * slide / walkF).toFixed(0)}% of walking frames)`);
     if (stuckMax > 4) fails.push(`it was stuck for ${stuckMax.toFixed(1)} s`);
     if (inside === null) fails.push('it never came inside');
+    // hide outside, you wander off, then Stay close: it comes after you and never walks round and round a spot
+    {
+      G.world.floors.get(0).unseal(); pa.mode = 'follow'; pa.crumbs.length = 0; pa.ci = 0;
+      P.place(27.5, -0.15, -41.3, Math.PI); pa.place(28.3, -0.15, -42.2, Math.PI); P.idle(0.5);
+      P.walkTo(27.5, -31, 0.45, 20); P.idle(1); P.cmd('hide'); P.idle(2);
+      P.walkTo(29, -27, 0.45, 20); P.walkTo(26, -25, 0.45, 20); P.walkTo(27.5, -22, 0.45, 20); P.idle(1);
+      P.cmd('follow');
+      let turn = [], circ = 0, last = pa.yaw, reached = null;
+      for (let t = 0; t < 12; t += 1 / 30) {
+        P.frame({}); const dy = Math.abs(ad(last, pa.yaw)); last = pa.yaw; turn.push(dy); if (turn.length > 120) turn.shift();
+        circ = Math.max(circ, turn.reduce((a, b) => a + b, 0)); if (reached === null && P.dist() < 4) reached = t;
+      }
+      rows.push(`hide, then Stay close: turned ${circ.toFixed(1)} rad in its worst 4 s; with you after ${reached === null ? 'never' : reached.toFixed(1) + ' s'} (${P.pa()})`);
+      if (circ > 7) fails.push(`it went round and round after hiding (${circ.toFixed(1)} rad in 4 s)`);
+      if (reached === null) fails.push('after hiding it never came back to you');
+    }
     // indoors: you walk off down a corridor beside a wall, Stay close; same checks
     const f = G.world.floors.get(3), g = f.grid; slide = 0; walkF = 0; win = []; spinMax = 0;
     const w0 = g.nearestWalkable(38, 12.5, 3), X = (w0[0] + 0.5) * 0.2, Z = (w0[1] + 0.5) * 0.2;
@@ -563,6 +579,18 @@ if (want(12)) {
       rows.push(`you walk up to it, watching it: it moved ${mv.toFixed(2)} m, looking at you ${faced.toFixed(2)} (1 = straight at you)`);
       if (mv > 0.6) fails.push(`it moved away as you came up to it (${mv.toFixed(2)} m)`);
       if (faced < 0.7) fails.push('it didn\'t look back at you');
+    }
+    // (a3) a close, held stare: it looks back, does a bit of business, then says something, every time
+    for (let rep = 0; rep < 2; rep++) {
+      P.place(X, f.y, Z, 0); pa.place(X + 1.8, f.y, Z - 1.2, 0); pa.setMode('wait'); pa.askedWhat = -1e9; P.idle(1.5);
+      const s0b = pa.say.bind(pa), said = []; pa.say = (k, o) => { said.push(k); return s0b(k, o); };
+      let gag = null;
+      for (let t = 0; t < 7.5; t += 1 / 30) { const dx = pa.pos.x - G.player.pos.x, dz = pa.pos.z - G.player.pos.z, dy = pa.headPos(new G.THREE.Vector3()).y - G.player.eyePos(new G.THREE.Vector3()).y; G.player.yaw = Math.atan2(-dx, -dz); G.player.pitch = Math.atan2(dy, Math.hypot(dx, dz)); P.frame({}); if (pa.gagT > 0 && !gag) gag = pa.gag; }
+      pa.say = s0b;
+      rows.push(`stare ${rep + 1}: gesture ${gag || 'none'}, lines ${said.join(', ') || 'none'}`);
+      if (!said.includes('what')) fails.push(`a close, held stare got no word from it (try ${rep + 1})`);
+      if (!gag) fails.push(`a close, held stare got no gesture (try ${rep + 1})`);
+      for (let t = 0; t < 1.5; t += 1 / 30) { G.player.yaw += 0.05; P.frame({}); }
     }
     // (b) the thing is standing down the floor, doing nothing; you stare it down with the partner beside you
     P.place(X, f.y, Z, 0); pa.place(X + 1.6, f.y, Z + 0.8, 0); pa.setMode('follow'); P.idle(2);
