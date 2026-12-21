@@ -40,8 +40,9 @@ void main(){
   // brightness: a gamma on the dark end only, handed back to the plain picture through the mid-tones, so
   // the setting decides how much you see in the shadows without dimming or washing out everything else
   col = mix(pow(col, vec3(gamma)), col, smoothstep(0.12, 0.6, col));
-  // vignette
-  float v = smoothstep(0.85, 0.2, length(cc*vec2(1.0, 0.85)) * (1.0+vignette*0.4));
+  // vignette: a lens's slight falloff in the far corners only. (It used to take the edges of the view down
+  // to a quarter of their brightness, which with the dark building left only the flashlight's circle to see)
+  float v = smoothstep(1.0, 0.45, length(cc*vec2(1.0, 0.85)));
   col *= mix(1.0, v, vignette);
   // winded: colour drains from the edges of the view (the blur above does the rest); nothing gets darker
   float lw = dot(col, vec3(0.299,0.587,0.114));
@@ -108,7 +109,7 @@ export class Renderer {
     this.quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.uniforms = {
       tScene: { value: this.rt.texture }, tBloom: { value: this.bA.texture }, time: { value: 0 }, exposure: { value: 1 },
-      grain: { value: 0.06 }, vignette: { value: 0.75 }, fade: { value: 0 }, flash: { value: 0 }, aberr: { value: 0.012 },
+      grain: { value: 0.06 }, vignette: { value: 0.22 }, fade: { value: 0 }, flash: { value: 0 }, aberr: { value: 0.012 },
       bloomAmt: { value: 0.55 }, gamma: { value: 1 }, desat: { value: 0.12 }, warp: { value: 0.03 }, res: { value: new THREE.Vector2() }, redTint: { value: 0 }, frame: { value: 0 }, winded: { value: 0 },
       tMask: { value: null }, hlOn: { value: 0 }, hlPulse: { value: 0 }, hlPx: { value: new THREE.Vector2() }, hlCol: { value: new THREE.Color(1.0, 0.93, 0.7) },
     };

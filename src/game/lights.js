@@ -30,7 +30,7 @@ export class Flashlight {
     this.pos = new THREE.Vector3();
     this.dir = new THREE.Vector3(0, 0, -1);
     this.baseInt = 75;
-    this.spillK = 0;
+    this.spillK = 0.022;
     this.flick = 0;
     this.hitDist = 10;
   }

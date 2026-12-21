@@ -50,7 +50,7 @@ async function boot() {
   scene.add(cam);
   renderer.onResize = (w, h) => { cam.aspect = w / h; cam.updateProjectionMatrix(); };
   renderer.resize();
-  const amb = new THREE.AmbientLight(0x8890a0, 0.012);
+  const amb = new THREE.AmbientLight(0x8890a0, 0.022);
   scene.add(amb);
   G.ambient = amb;
 
