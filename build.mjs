@@ -14,7 +14,10 @@ const css = fs.readFileSync('src/style.css', 'utf8');
 let out = html.replace('/*CSS*/', () => css).replace('/*JS*/', () => js.replace(/<\/script/g, '<\\/script'));
 // the build's version: a hash of the game. It goes into the page and into sw.js, so every build that changes
 // anything makes a new offline copy that installed games pick up (see src/sw.js)
-const version = crypto.createHash('sha256').update(out).digest('hex').slice(0, 12) + (dev ? '-dev' : '');
+const h = crypto.createHash('sha256').update(out);
+// the icons and the manifest too, so a new icon also makes a new offline copy
+for (const f of ['manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png']) if (fs.existsSync(f)) h.update(fs.readFileSync(f));
+const version = h.digest('hex').slice(0, 12) + (dev ? '-dev' : '');
 out = out.split('__HCBUILD__').join(version);
 fs.writeFileSync('index.html', out);
 fs.writeFileSync('sw.js', fs.readFileSync('src/sw.js', 'utf8').split('__HCBUILD__').join(version));
