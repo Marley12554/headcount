@@ -285,3 +285,11 @@ body:not(.partnerOn) #controls .ckeys .pq { display: none; }
 body.markSnap #reticle { opacity: 0; }
 .pmark.danger { color: rgba(255,150,96,.95); }
 .pmark.hid { opacity: .35; }
+
+/* the graphics part of settings: headings, dropdowns, and the menu scrolls when it's taller than the screen */
+#pause { overflow-y: auto; justify-content: safe center; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+#pause .sgroup { margin-top: calc(22px * var(--ui)); width: calc(300px * var(--ui)); font-size: calc(10px * var(--ui)); letter-spacing: .35em; text-transform: uppercase; color: rgba(233,217,166,.75); border-bottom: calc(1px * var(--ui)) solid rgba(220,212,195,.18); padding-bottom: calc(4px * var(--ui)); }
+.setting.sel { flex-direction: row; align-items: center; justify-content: space-between; }
+.setting select { font: inherit; letter-spacing: .05em; color: #e6dfcf; background: rgba(20,18,16,.9); border: calc(1px * var(--ui)) solid rgba(220,212,195,.3); border-radius: calc(4px * var(--ui)); padding: calc(4px * var(--ui)) calc(8px * var(--ui)); }
+#fps { position: absolute; left: calc(calc(10px * var(--ui)) + env(safe-area-inset-left)); top: calc(calc(8px * var(--ui)) + env(safe-area-inset-top)); font: 600 calc(13px * var(--ui))/1 'Helvetica Neue', Arial, sans-serif; color: rgba(200,240,190,.9); text-shadow: 0 0 calc(3px * var(--ui)) #000; display: none; }
+#fps.show { display: block; }

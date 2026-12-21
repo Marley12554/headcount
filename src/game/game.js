@@ -19,7 +19,15 @@ export const brightGamma = (b) => (b < 0.5 ? 1 + (0.5 - b) * 0.7 : 1 - (b - 0.5)
 // the two calibration squares, as display values at neutral: the first is the darkest detail the game
 // means you to see (keep it just visible), the second is darker than anything that matters (keep it hidden)
 export const CALIB_TONE = 0.04, CALIB_HIDE = 0.013;
-export const DEFAULT_SETTINGS = { sensN: 6, vol: 0.8, bright2: 0.5, scale: 1, shadow: true, invert: false, crouchToggle: false, partner: false };
+export const DEFAULT_SETTINGS = { sensN: 6, vol: 0.8, bright2: 0.5, scale: 1, shadow: true, invert: false, crouchToggle: false, partner: false, preset: 'high', shadowQ: 'high', glow: true, lens: true, grain: true, fps: false };
+// graphics presets: what each sets. High is the game as it was made; Ultra adds sharper shadows
+export const PRESETS = {
+  low: { scale: 0.7, shadowQ: 'low', glow: false, lens: false },
+  medium: { scale: 0.85, shadowQ: 'low', glow: true, lens: true },
+  high: { scale: 1, shadowQ: 'high', glow: true, lens: true },
+  ultra: { scale: 1, shadowQ: 'ultra', glow: true, lens: true },
+};
+const SHADOW_MAP = { low: 512, high: 1024, ultra: 2048 };
 
 // the crickets' bus level outside (see cricketBus)
 const CRICKETS = 0.14;
@@ -103,6 +111,12 @@ export class Game {
     // phones once started at render scale 0.8; they now get full graphics like a computer (the slider still
     // lowers it). A phone that kept the old 0.8 goes back to full, once
     if (input.touchMode && !this.settings.phoneHD) { if (this.settings.scale === 0.8 || !saved) this.settings.scale = 1; this.settings.phoneHD = true; }
+    // older saves had only a shadows on/off box
+    let hadQ = true; try { hadQ = !saved || !!JSON.parse(saved).shadowQ; } catch (e) { /* ignore */ }
+    if (!hadQ) this.settings.shadowQ = this.settings.shadow === false ? 'off' : 'high';
+    // a phone starts at full quality: Ultra
+    let hadPreset = false; try { hadPreset = !!(saved && JSON.parse(saved).preset); } catch (e) { /* ignore */ }
+    if (!hadPreset && input.touchMode) Object.assign(this.settings, PRESETS.ultra, { preset: 'ultra' });
     const s = this.settings;
     // older saves kept the raw multiplier
     if (s.sens !== undefined && s.sensN === undefined) s.sensN = Math.min(10, Math.max(1, s.sens / 0.4));
@@ -111,7 +125,8 @@ export class Game {
     if (s.bright !== undefined && s.bright2 === undefined) s.bright2 = Math.min(1, Math.max(0, 0.5 + (s.bright - 1) * 0.6));
     delete s.bright;
     $('sSens').value = s.sensN; $('sVol').value = s.vol; $('sBright').value = s.bright2; $('sScale').value = s.scale;
-    $('sShadow').checked = s.shadow; $('sInvert').checked = s.invert; $('sCrouch').checked = !!s.crouchToggle;
+    $('sInvert').checked = s.invert; $('sCrouch').checked = !!s.crouchToggle;
+    this.refreshGfx();
     this.applySettings();
   }
   applySettings() {
@@ -129,17 +144,41 @@ export class Game {
     const sq = document.querySelectorAll('.calibbox span');
     sq.forEach((el, i) => { const v = 255 * Math.pow(i ? CALIB_HIDE : CALIB_TONE, gm); el.style.background = `rgb(${v.toFixed(2)},${v.toFixed(2)},${v.toFixed(2)})`; });
     if (G.renderer.scale !== s.scale) G.renderer.setScale(s.scale);
-    G.flashlight.spot.castShadow = s.shadow;
+    // graphics
+    s.shadow = s.shadowQ !== 'off';
+    const sp = G.flashlight.spot;
+    sp.castShadow = s.shadow;
+    const ms = SHADOW_MAP[s.shadowQ] || 1024;
+    if (sp.shadow.mapSize.x !== ms) { sp.shadow.mapSize.set(ms, ms); if (sp.shadow.map) { sp.shadow.map.dispose(); sp.shadow.map = null; } }
+    const U = G.renderer.uniforms;
+    G.renderer.bloom = s.glow !== false;
+    U.aberr.value = s.lens === false ? 0 : 0.012; U.warp.value = s.lens === false ? 0 : 0.03;
+    U.grain.value = s.grain === false ? 0 : 0.06;
+    if ($('sScaleN')) $('sScaleN').textContent = Math.round(s.scale * 100) + '%';
+    const fe = $('fps'); if (fe) fe.classList.toggle('show', !!s.fps);
     // the AI partner is chosen on the start screen: off unless you turn it on
     document.body.classList.toggle('partnerOn', !!s.partner);
     if ($('partnerBtn')) $('partnerBtn').textContent = 'AI partner (Clyde): ' + (s.partner ? 'On' : 'Off');
     try { localStorage.setItem('headcount.settings', JSON.stringify(s)); } catch (e) { /* ignore */ }
   }
+  // the graphics controls show what the settings are
+  refreshGfx() {
+    const s = this.settings;
+    $('sPreset').value = s.preset || 'custom'; $('sScale').value = s.scale; $('sShadowQ').value = s.shadowQ || 'high';
+    $('sGlow').checked = s.glow !== false; $('sLens').checked = s.lens !== false; $('sGrain').checked = s.grain !== false; $('sFps').checked = !!s.fps;
+  }
   wireUI() {
     const s = this.settings;
     const bind = (id, k, f = parseFloat) => $(id).addEventListener('input', (e) => { s[k] = e.target.type === 'checkbox' ? e.target.checked : f(e.target.value); this.applySettings(); });
-    bind('sSens', 'sensN'); bind('sVol', 'vol'); bind('sBright', 'bright2'); bind('sScale', 'scale');
-    bind('sShadow', 'shadow'); bind('sInvert', 'invert'); bind('sCrouch', 'crouchToggle');
+    bind('sSens', 'sensN'); bind('sVol', 'vol'); bind('sBright', 'bright2');
+    $('sScale').addEventListener('input', (e) => { s.scale = parseFloat(e.target.value); s.preset = 'custom'; this.refreshGfx(); this.applySettings(); });
+    bind('sInvert', 'invert'); bind('sCrouch', 'crouchToggle');
+    // graphics: the preset sets the rest; changing any of the rest makes it Custom
+    $('sPreset').addEventListener('change', (e) => { const p = PRESETS[e.target.value]; s.preset = e.target.value; if (p) Object.assign(s, p); this.refreshGfx(); this.applySettings(); });
+    const gfx = (id, k, read) => $(id).addEventListener(id === 'sScale' ? 'input' : 'change', (e) => { s[k] = read(e.target); s.preset = 'custom'; this.refreshGfx(); this.applySettings(); });
+    gfx('sShadowQ', 'shadowQ', (t) => t.value); gfx('sGlow', 'glow', (t) => t.checked); gfx('sLens', 'lens', (t) => t.checked);
+    $('sGrain').addEventListener('change', (e) => { s.grain = e.target.checked; this.applySettings(); });
+    $('sFps').addEventListener('change', (e) => { s.fps = e.target.checked; this.applySettings(); });
     // fullscreen: the browser's own (Safari needs the webkit names). The box follows the real state, since
     // Esc or the browser can leave fullscreen without asking us; Alt+Enter toggles it in game
     const doc = document, root = document.documentElement;
@@ -169,8 +208,8 @@ export class Game {
     window.addEventListener('keydown', (e) => { if (e.code === 'Enter' && e.altKey && fsOK) { e.preventDefault(); this.setFullscreen(!fsEl()); } });
     // Default: every setting back as it ships (fullscreen is the browser's, so it's left as it is); the small
     // one by the squares puts back only the brightness
-    const refresh = () => { $('sSens').value = s.sensN; $('sVol').value = s.vol; $('sBright').value = s.bright2; $('sScale').value = s.scale; $('sShadow').checked = s.shadow; $('sInvert').checked = s.invert; $('sCrouch').checked = !!s.crouchToggle; this.applySettings(); };
-    $('defaultsBtn').addEventListener('click', () => { Object.assign(s, DEFAULT_SETTINGS); s.phoneHD = true; refresh(); });
+    const refresh = () => { $('sSens').value = s.sensN; $('sVol').value = s.vol; $('sBright').value = s.bright2; $('sInvert').checked = s.invert; $('sCrouch').checked = !!s.crouchToggle; this.refreshGfx(); this.applySettings(); };
+    $('defaultsBtn').addEventListener('click', () => { Object.assign(s, DEFAULT_SETTINGS); s.phoneHD = true; if (input.touchMode) Object.assign(s, PRESETS.ultra, { preset: 'ultra' }); refresh(); });
     $('brightDefault').addEventListener('click', () => { s.bright2 = DEFAULT_SETTINGS.bright2; refresh(); });
     $('startBtn').addEventListener('click', () => this.begin());
     $('partnerBtn').addEventListener('click', () => { if (this.started) return; s.partner = !s.partner; this.applySettings(); });
@@ -448,6 +487,12 @@ export class Game {
   }
   frame(dt) {
     const { world, player, cam, renderer, flashlight, lights, ui, interact, audio } = G;
+    // the frame rate, when it's asked for in settings: real frames over the last half second
+    if (this.settings.fps) {
+      const now = performance.now(); this.fpsN = (this.fpsN || 0) + 1;
+      if (!this.fpsT0) this.fpsT0 = now;
+      if (now - this.fpsT0 > 500) { const el = $('fps'); if (el) el.textContent = Math.round(this.fpsN * 1000 / (now - this.fpsT0)) + ' fps'; this.fpsN = 0; this.fpsT0 = now; }
+    }
     // paused in play: the world stands still, lights and their flicker, the grain and the clock included
     const frozen = (G.state === 'play' || G.state === 'cut') && this.paused;
     if (!frozen) G.t += dt;
