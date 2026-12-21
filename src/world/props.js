@@ -313,8 +313,9 @@ export function lockers(B, g, x, z, rot, { n = 4, mat = 'painted_metal' } = {}) 
   for (let i = 0; i < n; i++) {
     const lx = -w / 2 + 0.2 + i * 0.4;
     B.box(mat, lx, 0, 0, 0.39, 1.9, 0.5);
-    for (let k = 0; k < 5; k++) B.box('steel_dark', lx, 1.45 + k * 0.05, -0.252, 0.2, 0.015, 0.005);
-    B.box('steel', lx + 0.13, 0.95, -0.26, 0.02, 0.1, 0.02);
+    // doors (vents, handle) on local +z; the back (local -z) is the side that goes against the wall
+    for (let k = 0; k < 5; k++) B.box('steel_dark', lx, 1.45 + k * 0.05, 0.252, 0.2, 0.015, 0.005);
+    B.box('steel', lx + 0.13, 0.95, 0.26, 0.02, 0.1, 0.02);
   }
   B.pop();
   foot(g, x, z, w, 0.6, rot, 1.9);

@@ -279,7 +279,7 @@ export const lobby = {
     });
     P.filing(B, g, 1.45, 18.6, R90, { h: 1.3 });
     P.filing(B, g, 1.45, 17.9, R90, { h: 1.3 });
-    P.lockers(B, g, 3.5, 19.2, R180, { n: 4 });
+    P.lockers(B, g, 3.5, 20.145, R180, { n: 4 }); // back to the wall at z 20.4
     P.bin(B, g, 7.8, 14.0);
     P.poster(B, 'safety', 0.602, 1.6, 15.4, 0.5, 0.7, Math.PI / 2);
     // ---------------- mail room ----------------
@@ -373,7 +373,7 @@ export const lobby = {
     P.boxes(B, g, 19, 34.6, { n: 8, seed: 21, spread: 1.6 });
     P.boxes(B, g, 27.4, 34.9, { n: 4, seed: 22, spread: 0.8 });
     for (const x of [8, 16, 22]) { B.box('plastic_gray', x, 0, 34.6, 0.7, 1.0, 0.5); g.rasterBox(x - 0.35, 34.3, x + 0.35, 34.9, 1.0); }
-    P.lockers(B, g, 7.8, 29.35, R0, { n: 5 });
+    P.lockers(B, g, 7.8, 28.855, R0, { n: 5 }); // back to the wall at z 28.6
     P.bin(B, g, 13.5, 30.0);
     // ---------------- loading ----------------
     // roll-up dock doors against the north wall (face at z 35.4), the coil box on top against it too; they

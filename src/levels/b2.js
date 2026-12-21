@@ -215,7 +215,7 @@ export const b2 = {
     note(floor, 'b2_dave', 23.32, 1.05, 3.33, { flat: false, ry: Math.PI });
     P.filing(B, g, 27.6, 1.0, R180, { h: 1.3 });
     P.filing(B, g, 27.6, 1.7, R180, { h: 1.3 });
-    P.lockers(B, g, 13.4, 6.0, R90, { n: 4 });
+    P.lockers(B, g, 12.855, 6.0, R90, { n: 4 }); // back to the wall at x 12.6
     // key board: one empty hook labelled FUEL STOR
     B.box('desk_dark', 29.38, 1.3, 4.5, 0.04, 0.6, 1.0);
     const tags = ['GEN RM', 'ELEC', 'BOILER', 'FUEL STOR', 'PUMP', 'CAGES'];
