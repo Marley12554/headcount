@@ -1106,7 +1106,7 @@ export class Monster {
     if (this.breath) { this.breath.move(this.face); this.breathV = damp(this.breathV, br * 0.55, 3, dt); this.breath.set(this.breathV, 0.1); }
     // neck clicks when the head turns fast
     this.clickT -= dt;
-    if (this.active && this.body.headTurnRate > 2.2 && this.clickT <= 0 && this.state !== 'hunt') { this.clickT = 1.3; A.play('mclick', { pos: this.face, vol: 0.5 }); }
+    if (this.active && this.body.headTurnRate > 2.2 && this.clickT <= 0 && this.state !== 'hunt' && s && s.faceVis) { this.clickT = 1.3; A.play('mclick', { pos: this.face, vol: 0.5 }); }
     // heart
     this.heartT = (this.heartT || 0) - dt;
     if ((p.fear || 0) > 0.45 && this.heartT <= 0) { this.heartT = 1.05 - p.fear * 0.45; A.play('heart', { v: p.fear, vol: 0.8 }); }

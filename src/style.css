@@ -141,6 +141,8 @@ body.partnerOn #tbTalk { display: flex; }
 /* the AI partner's lines: upright and small, a cooler tone than your own thoughts, a little camera before them */
 #ptalk { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(17% + env(safe-area-inset-bottom)); max-width: 70%; display: flex; align-items: center; gap: calc(8px * var(--ui)); opacity: 0; transition: opacity .5s; font-family: 'Helvetica Neue', Arial, sans-serif; font-size: calc(15px * var(--ui)); letter-spacing: .04em; color: rgba(196,214,232,.9); text-shadow: 0 0 calc(5px * var(--ui)) #000, 0 0 calc(2px * var(--ui)) #000; }
 #ptalk.show { opacity: 1; transition: opacity .15s; }
+#ptalk .who { font-weight: 600; color: rgba(255,170,110,.85); letter-spacing: .08em; }
+#pwheel .hub .name { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-family: 'Helvetica Neue', Arial, sans-serif; font-size: calc(12px * var(--ui)); letter-spacing: .2em; text-transform: uppercase; color: rgba(255,170,110,.7); }
 #ptalk.whisper { font-size: calc(13px * var(--ui)); color: rgba(196,214,232,.6); font-style: italic; }
 #ptalk svg { width: calc(16px * var(--ui)); height: calc(16px * var(--ui)); flex: none; fill: none; stroke: rgba(150,190,230,.75); stroke-width: 1.5; }
 /* the talk wheel: five choices round a ring */

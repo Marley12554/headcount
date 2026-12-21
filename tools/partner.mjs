@@ -11,6 +11,12 @@
 //      doesn't turn away when you walk backwards looking at it; stops beside you on Stay close; sees the thing
 //      on its own and runs back to you with a warning; a plain sprint is no alarm; won't go where it saw it,
 //      asks once about where it heard it
+//  10. outdoors and walls: from the car past the planters and down the colonnade to the side door, Stay
+//      close asked again and again on the way; it never spins on the spot, never presses along a wall, and is
+//      inside with you soon after you go in
+//  11. orders: Check that room goes to the door you're looking at; a locked door is tried, remembered, stepped
+//      back from, and not pushed against; sent there again it says it's still locked; Hide right after that
+//      gets it into cover, low
 //   8. a teammate: shut in with you at the entrance, searches on its own, tries a locked door and says so,
 //      talks only about where it is, its own flashlight, T opens the wheel
 // usage: npm run dev && CHROME_PATH=... node tools/partner.mjs [only=1,2,...]
@@ -304,7 +310,9 @@ if (want(6)) {
 if (want(8)) {
   const r = await ev(() => {
     const G = __G, P = __P, fails = [], rows = [], pa = G.partner;
-    // searching: you linger on floor 4; it goes and looks on its own
+    // searching: you linger on floor 4; it goes and looks on its own (places it has looked at in the sections
+    // before don't count: it remembers those for ten minutes, as it should)
+    pa.seen.clear(); pa.closeUntil = 0; // (Stay close, from an earlier part, would rightly keep it beside you)
     const f = G.world.floors.get(3), g = f.grid, w0 = g.nearestWalkable(12, 6.5, 3), X = (w0[0] + 0.5) * 0.2, Z = (w0[1] + 0.5) * 0.2;
     P.place(X, f.y, Z, 0); pa.place(X + 1.2, f.y, Z + 0.4, 0); pa.setMode('follow'); pa.searchCool = 0;
     let searched = 0, said = new Set(), far = 0;
@@ -331,7 +339,7 @@ if (want(8)) {
     rows.push(`outside small talk: ${bad.length ? 'said ' + bad[0] : 'nothing about being inside in 40 tries'}`);
     if (bad.length) fails.push('outside it talked about being inside: ' + bad[0]);
     // its flashlight is its own: yours off, it walking, its on
-    G.flashlight.toggle(false); P.place(X, f.y, Z, 0); pa.place(X + 3, f.y, Z + 3, 0); pa.setMode('follow');
+    G.flashlight.toggle(false); P.place(X, f.y, Z, 0); { const fw = g.nearestWalkable(X + 6, Z + 4, 3) || g.nearestWalkable(X - 6, Z - 4, 3); pa.place((fw[0] + 0.5) * 0.2, f.y, (fw[1] + 0.5) * 0.2, 0); } pa.setMode('follow'); pa.lightIdle = 0; pa.closeUntil = 0;
     for (let k = 0; k < 20; k++) P.frame({});
     rows.push(`flashlight: yours ${G.flashlight.on}, its ${pa.lightOn} while it moves`);
     if (!pa.lightOn) fails.push('its light only follows yours');
@@ -456,6 +464,213 @@ if (want(9)) {
     return { rows, fails };
   });
   r.rows.forEach((s) => log('  ' + s)); verdict('friend', r.fails);
+}
+
+// ---- 10. outdoors and walls ----
+if (want(10)) {
+  const r = await ev(() => {
+    const G = __G, P = __P, fails = [], rows = [], pa = G.partner;
+    // the building may have shut behind you in an earlier part: open it again for this walk in
+    G.world.floors.get(0).unseal(); pa.mode = 'follow'; pa.crumbs.length = 0; pa.ci = 0;
+    P.quiet(); P.place(27.5, -0.15, -41.3, Math.PI); pa.enable(true); pa.place(28.3, -0.15, -42.2, Math.PI); P.reset(); P.idle(0.5);
+    const ad = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
+    let spinMax = 0, win = [], slide = 0, walkF = 0, lastYaw = pa.yaw, px = pa.pos.x, pz = pa.pos.z, k = 0, stuckT = 0, stuckMax = 0, best = 1e9;
+    const watch = () => {
+      const vx = (pa.pos.x - px) * 30, vz = (pa.pos.z - pz) * 30, v = Math.hypot(vx, vz); px = pa.pos.x; pz = pa.pos.z;
+      const dy = Math.abs(ad(lastYaw, pa.yaw)); lastYaw = pa.yaw;
+      // turning on the spot: how much it turned in the last two seconds while hardly moving
+      win.push(v < 0.4 ? dy : 0); if (win.length > 60) win.shift(); spinMax = Math.max(spinMax, win.reduce((a, b) => a + b, 0));
+      // walking one way while facing another: pressed against something and sliding along it
+      if (v > 0.8) { walkF++; if (Math.abs(ad(pa.yaw, Math.atan2(-vx, -vz))) > 0.5) slide++; }
+      // stuck: wanting to come to you and getting no nearer
+      const d = P.dist(); if (d > 4 && d > best - 0.2) stuckT += 1 / 30; else { stuckT = 0; best = d; } if (d < best) best = d; stuckMax = Math.max(stuckMax, stuckT);
+      // Stay close, asked again and again
+      if (++k % 90 === 0) P.cmd('follow');
+    };
+    const pts = [[27.5, -22], [27.5, -16], [35, -7], [39.6, -7], [40.5, -1.4], [46, -1.4], [48.7, 1.5], [48.7, 6.2], [46.4, 8.5], [43, 8.5], [38, 8.6]];
+    let inT = null, tt = 0;
+    for (const [x, z] of pts) {
+      const p = G.player; let t = 0;
+      while (t < 25) { const dx = x - p.pos.x, dz = z - p.pos.z; if (Math.hypot(dx, dz) < 0.45) break; p.yaw = Math.atan2(-dx, -dz); P.frame({ KeyW: true }); watch(); t += 1 / 30; tt += 1 / 30; }
+      if (inT === null && G.player.zone && G.player.zone.kind === 'floor') inT = tt;
+    }
+    let inside = null;
+    for (let t = 0; t < 15; t += 1 / 30) { P.frame({}); watch(); if (inside === null && pa.zone && pa.zone.kind === 'floor') inside = t; }
+    rows.push(`walk in: turned on the spot at most ${spinMax.toFixed(1)} rad in 2 s; slid along something in ${walkF ? (100 * slide / walkF).toFixed(0) : 0}% of walking frames; longest stuck ${stuckMax.toFixed(1)} s; inside ${inside === null ? 'never' : inside.toFixed(1) + ' s after you stopped'} (${P.pa()})`);
+    if (spinMax > 4) fails.push(`it spun on the spot (${spinMax.toFixed(1)} rad in 2 s)`);
+    if (walkF && slide / walkF > 0.1) fails.push(`it pressed along walls or things (${(100 * slide / walkF).toFixed(0)}% of walking frames)`);
+    if (stuckMax > 4) fails.push(`it was stuck for ${stuckMax.toFixed(1)} s`);
+    if (inside === null) fails.push('it never came inside');
+    // indoors: you walk off down a corridor beside a wall, Stay close; same checks
+    const f = G.world.floors.get(3), g = f.grid; slide = 0; walkF = 0; win = []; spinMax = 0;
+    const w0 = g.nearestWalkable(38, 12.5, 3), X = (w0[0] + 0.5) * 0.2, Z = (w0[1] + 0.5) * 0.2;
+    P.place(X, f.y, Z, Math.PI); pa.place(X + 1.2, f.y, Z - 0.6, Math.PI); P.cmd('follow'); P.idle(0.5); px = pa.pos.x; pz = pa.pos.z; lastYaw = pa.yaw;
+    for (const [x, z] of [[X, Z + 9], [X - 6, Z + 9], [X - 6, Z + 3], [X, Z]]) {
+      const tgt = g.nearestWalkable(x, z, 2); if (!tgt) continue;
+      const tx = (tgt[0] + 0.5) * 0.2, tz = (tgt[1] + 0.5) * 0.2, p = G.player; let t = 0;
+      while (t < 12) { const dx = tx - p.pos.x, dz = tz - p.pos.z; if (Math.hypot(dx, dz) < 0.45) break; p.yaw = Math.atan2(-dx, -dz); P.frame({ KeyW: true }); watch(); t += 1 / 30; }
+      for (let i = 0; i < 45; i++) { P.frame({}); watch(); }
+    }
+    rows.push(`indoors: turned on the spot at most ${spinMax.toFixed(1)} rad in 2 s; slid along something in ${walkF ? (100 * slide / walkF).toFixed(0) : 0}% of walking frames`);
+    if (spinMax > 4) fails.push(`indoors it spun on the spot (${spinMax.toFixed(1)} rad in 2 s)`);
+    if (walkF && slide / walkF > 0.1) fails.push(`indoors it pressed along walls (${(100 * slide / walkF).toFixed(0)}% of walking frames)`);
+    return { rows, fails };
+  });
+  r.rows.forEach((s) => log('  ' + s)); verdict('outdoors and walls', r.fails);
+}
+
+// ---- 12. calm: it stays put while you look at it, keeps its head when the thing is only standing there, and
+// doesn't spin on the stairs ----
+if (want(12)) {
+  const r = await ev(() => {
+    const G = __G, P = __P, fails = [], rows = [], pa = G.partner, mo = G.monster;
+    const f = G.world.floors.get(3), g = f.grid;
+    P.quiet(); pa.enable(true); pa.mem = null; pa.closeUntil = 0; pa.searchCool = 1e9;
+    // (a) you stop, then turn to look at it: it doesn't walk round you
+    const w0 = g.nearestWalkable(30, 20, 6), X = (w0[0] + 0.5) * 0.2, Z = (w0[1] + 0.5) * 0.2;
+    P.place(X, f.y, Z, 0); pa.place(X + 1.6, f.y, Z + 0.8, 0); pa.setMode('follow'); P.idle(3);
+    const a0 = pa.pos.clone(), yaw0 = G.player.yaw, want = Math.atan2(-(pa.pos.x - G.player.pos.x), -(pa.pos.z - G.player.pos.z));
+    let moved = 0;
+    for (let t = 0; t < 5; t += 1 / 30) { const k = Math.min(1, t / 1); G.player.yaw = yaw0 + (((want - yaw0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * k; P.frame({}); moved = Math.max(moved, Math.hypot(pa.pos.x - a0.x, pa.pos.z - a0.z)); }
+    rows.push(`you turn to look at it: it moved ${moved.toFixed(2)} m`);
+    if (moved > 0.4) fails.push(`it walked off round you when you turned to look at it (${moved.toFixed(2)} m)`);
+    // and while you keep turning round on the spot
+    const a1 = pa.pos.clone(); let moved2 = 0;
+    for (let t = 0; t < 8; t += 1 / 30) { G.player.yaw += 0.9 / 30; P.frame({}); moved2 = Math.max(moved2, Math.hypot(pa.pos.x - a1.x, pa.pos.z - a1.z)); }
+    rows.push(`you turn round on the spot: it moved ${moved2.toFixed(2)} m`);
+    if (moved2 > 0.6) fails.push(`it orbited you as you turned (${moved2.toFixed(2)} m)`);
+    // (a2) you walk up to it from a few metres off and stop in front of it, following it with your eyes: it
+    // stays where it is and looks back
+    {
+      // a start a few metres off with a clear walk straight to it
+      const ox = pa.pos.x, oz = pa.pos.z; let sx = null, sz = null;
+      for (let a = 0; a < Math.PI * 2 && sx === null; a += Math.PI / 12) { const cx = ox + Math.cos(a) * 5.5, cz = oz + Math.sin(a) * 5.5; if (g.navOk(Math.floor(cx / 0.2), Math.floor(cz / 0.2)) && g.walkLine(cx, cz, ox, oz)) { sx = cx; sz = cz; } }
+      if (sx === null) fails.push('(test) no clear start to walk up to it from');
+      else { P.place(sx, f.y, sz, 0); P.idle(0.2); pa.moving = false; }
+      const b0 = pa.pos.clone(); let mv = 0, faced = -1;
+      for (let t = 0; t < 6; t += 1 / 30) {
+        const dx = pa.pos.x - G.player.pos.x, dz = pa.pos.z - G.player.pos.z, d = Math.hypot(dx, dz);
+        G.player.yaw = Math.atan2(-dx, -dz);
+        P.frame(d > 1.5 ? { KeyW: true } : {});
+        mv = Math.max(mv, Math.hypot(pa.pos.x - b0.x, pa.pos.z - b0.z));
+      }
+      // (best over a few seconds: a little business of its own, like a look over its shoulder, is allowed)
+      for (let t = 0; t < 3; t += 1 / 30) {
+        const dx = pa.pos.x - G.player.pos.x, dz = pa.pos.z - G.player.pos.z; G.player.yaw = Math.atan2(-dx, -dz); P.frame({}); mv = Math.max(mv, Math.hypot(pa.pos.x - b0.x, pa.pos.z - b0.z));
+        const look = pa.yaw + pa.headYaw, toYou = Math.atan2(-(G.player.pos.x - pa.pos.x), -(G.player.pos.z - pa.pos.z));
+        faced = Math.max(faced, Math.cos(look - toYou));
+      }
+      rows.push(`you walk up to it, watching it: it moved ${mv.toFixed(2)} m, looking at you ${faced.toFixed(2)} (1 = straight at you)`);
+      if (mv > 0.6) fails.push(`it moved away as you came up to it (${mv.toFixed(2)} m)`);
+      if (faced < 0.7) fails.push('it didn\'t look back at you');
+    }
+    // (b) the thing is standing down the floor, doing nothing; you stare it down with the partner beside you
+    P.place(X, f.y, Z, 0); pa.place(X + 1.6, f.y, Z + 0.8, 0); pa.setMode('follow'); P.idle(2);
+    let best = null;
+    for (let a = 0; a < Math.PI * 2; a += Math.PI / 16) {
+      const e = G.player.eyePos(new G.THREE.Vector3()), d = new G.THREE.Vector3(-Math.sin(a), 0, -Math.cos(a));
+      const h = G.world.raycast(e, d, 20), t = h ? h.t : 20; if (!best || t > best.t) best = { a, t };
+    }
+    const D = Math.min(12, best.t - 1), mx = X - Math.sin(best.a) * D, mz = Z - Math.cos(best.a) * D;
+    const mw = g.nearestWalkable(mx, mz, 1.5);
+    mo.appear(3, (mw[0] + 0.5) * 0.2, (mw[1] + 0.5) * 0.2, best.a);
+    mo.setState('stand', { kind: 'stand', noticedT: 0, reaction: { kind: 'stare', t: 0, watched: -1e9, away: -1e9, dur: 1e9 }, unseenT: 0, holdT: 1e9, gasped: false });
+    G.player.yaw = best.a; pa.headYaw = 0; pa.yaw = best.a;
+    { // beside you, somewhere it has a clear view of it too
+      const rx = Math.cos(best.a), rz = -Math.sin(best.a), fx = -Math.sin(best.a), fz = -Math.cos(best.a); let put = false;
+      for (const [u, v] of [[0.9, 0], [-0.9, 0], [0.9, -0.8], [-0.9, -0.8], [0, -1.2], [0.6, 0.6], [-0.6, 0.6]]) {
+        const x = X + rx * u + fx * v, z = Z + rz * u + fz * v;
+        if (!g.navOk(Math.floor(x / 0.2), Math.floor(z / 0.2)) || g.losBlocked(x, 1.6, z, mo.pos.x, 1.7, mo.pos.z)) continue;
+        pa.place(x, f.y, z, best.a); put = true; break;
+      }
+      if (!put) pa.place(X + rx * 0.9, f.y, Z + rz * 0.9, best.a);
+      pa.yaw = best.a; pa.moving = false;
+    }
+    const s0 = pa.say.bind(pa), said = []; pa.say = (k, o) => { said.push(k); return s0(k, o); };
+    let maxSp = 0, fled = false, maxT = 0, saw = false;
+    for (let t = 0; t < 20; t += 1 / 30) { P.frame({}); G.player.yaw = best.a; mo.pos.set(mo.pos.x, mo.pos.y, mo.pos.z); if (mo.state !== 'stand') mo.state = 'stand'; maxSp = Math.max(maxSp, pa.speed); maxT = Math.max(maxT, pa.tense); if (pa.mode === 'flee') fled = true; if (pa.seeing) saw = true; }
+    pa.say = s0;
+    if (!saw) fails.push('(test) it never saw the thing standing there');
+    const warn = said.filter((k) => /spotted|seenAway|suspicious|heard|backOut/.test(k));
+    rows.push(`it only stands there, ${D.toFixed(1)} m off: lines ${said.join(', ') || 'none'}, ran ${maxSp > 3}, fled ${fled}, tense at most ${maxT.toFixed(2)}`);
+    if (said.includes('spotted')) fails.push('it shouted to run while the thing only stood there');
+    if (warn.length > 1) fails.push(`it kept warning (${warn.length} times in 20 s)`);
+    if (fled || maxSp > 3) fails.push('it panicked and ran with nothing coming');
+    if (maxT > 0.6) fails.push(`it was frantic (tense ${maxT.toFixed(2)})`);
+    // now it comes: one "run", then no more of it
+    const said2 = []; pa.say = (k, o) => { said2.push(k); return s0(k, o); };
+    mo.startHunt(3); mo.enc.windup = 0;
+    for (let t = 0; t < 4; t += 1 / 30) { P.frame({}); G.player.yaw = best.a; if (G.state !== 'play' || said2.includes('spotted')) break; }
+    pa.say = s0;
+    const runs = said2.filter((k) => k === 'spotted').length;
+    rows.push(`then it comes: lines ${said2.join(', ') || 'none'}`);
+    if (runs !== 1) fails.push(`when it came, "run" was said ${runs} times`);
+    P.quiet(); pa.seizedBy = null; pa.enable(true); G.state = 'play'; G.player.lockMove = false; G.player.lockLook = false; G.player.camAnim = null; if (G.ui.fadeBlack) G.ui.fadeBlack(0, 0); pa.mem = null; pa.tense = 0; pa.setMode('follow');
+    // (c) stairs and landings: up three flights with Stay close asked again and again; it never spins
+    P.place(21.65, -8, 19.6, Math.PI); pa.place(21.65, -8, 20.6, Math.PI); pa.setMode('follow'); P.idle(1);
+    const ad = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
+    let win = [], spin = 0, lastYaw = pa.yaw, px = pa.pos.x, pz = pa.pos.z, k = 0;
+    const watch = () => { const v = Math.hypot(pa.pos.x - px, pa.pos.z - pz) * 30; px = pa.pos.x; pz = pa.pos.z; const dy = Math.abs(ad(lastYaw, pa.yaw)); lastYaw = pa.yaw; win.push(v < 0.4 ? dy : 0); if (win.length > 60) win.shift(); spin = Math.max(spin, win.reduce((a, b) => a + b, 0)); if (++k % 90 === 0) P.cmd('follow'); };
+    for (let L = -2; L < 1; L++) {
+      for (const [x, z] of [[21.65, 18.0], [21.65, 14.5], [19.35, 14.5], [19.35, 19.3]]) { const p = G.player; let t = 0; while (t < 12) { const dx = x - p.pos.x, dz = z - p.pos.z; if (Math.hypot(dx, dz) < 0.3) break; p.yaw = Math.atan2(-dx, -dz); P.frame({ KeyW: true }); watch(); t += 1 / 30; } }
+      for (let i = 0; i < 60; i++) { P.frame({}); watch(); }
+    }
+    rows.push(`stairs: turned on the spot at most ${spin.toFixed(1)} rad in 2 s; you at y ${G.player.pos.y.toFixed(1)}, it ${P.dist().toFixed(1)} m from you at the top (${P.pa()})`);
+    if (G.player.pos.y < -0.5) fails.push('you never got up the stairs (test)');
+    if (spin > 4) fails.push(`it spun on the stairs (${spin.toFixed(1)} rad in 2 s)`);
+    if (P.dist() > 5) fails.push(`it was left ${P.dist().toFixed(1)} m behind on the stairs`);
+    return { rows, fails };
+  });
+  r.rows.forEach((s) => log('  ' + s)); verdict('calm', r.fails);
+}
+
+// ---- 11. orders and locked doors ----
+if (want(11)) {
+  const r = await ev(() => {
+    const G = __G, P = __P, fails = [], rows = [], pa = G.partner, f = G.world.floors.get(0), g = f.grid;
+    P.quiet(); pa.enable(true); pa.lockedDoors = new Set();
+    const door = f.doors.find((d) => d.name === 'security');
+    if (!door || !door.lock) return { rows, fails: ['no locked security office door to test with'] };
+    // you stand out in the lobby, a few metres off, looking at the door
+    const w = g.nearestWalkable(door.mid.x + 2.5, door.mid.z - 3.5, 2), X = (w[0] + 0.5) * 0.2, Z = (w[1] + 0.5) * 0.2;
+    P.place(X, 0, Z, 0); pa.place(X + 1.2, 0, Z - 0.6, 0); pa.setMode('follow'); P.idle(0.5);
+    G.game.aim(door.mid.x, 1.2, door.mid.z);
+    const said = []; const s0 = pa.say.bind(pa); pa.say = (k, o) => { said.push(k); return s0(k, o); };
+    const tgt = pa.checkTarget();
+    rows.push(`looking at the security office door: target door ${tgt && tgt.door ? (tgt.door === door ? 'is that door' : 'is ANOTHER door') : 'none'}`);
+    if (!tgt || tgt.door !== door) fails.push('Check that room did not pick the door you were looking at');
+    P.cmd('check');
+    let t = 0, pressT = 0, said1 = null;
+    for (; t < 15; t += 1 / 30) {
+      P.frame({});
+      const dd = Math.hypot(pa.pos.x - door.mid.x, pa.pos.z - door.mid.z);
+      if (dd < 0.75 && pa.speed < 0.2) pressT += 1 / 30;
+      if (said.includes('locked')) { said1 = t; break; }
+    }
+    P.idle(2.5);
+    const away = Math.hypot(pa.pos.x - door.mid.x, pa.pos.z - door.mid.z);
+    rows.push(`sent to it: said ${said.join(', ')}, ${said1 === null ? 'never said it was locked' : 'locked after ' + said1.toFixed(1) + ' s'}, pressed against it ${pressT.toFixed(1)} s, ${away.toFixed(2)} m from it after`);
+    if (said1 === null) fails.push('it never said the door was locked');
+    if (pressT > 1.5) fails.push(`it stood pressed against the door for ${pressT.toFixed(1)} s`);
+    if (away < 0.8) fails.push(`it stayed against the door (${away.toFixed(2)} m)`);
+    // sent again: it remembers
+    said.length = 0; P.place(X, 0, Z, 0); G.game.aim(door.mid.x, 1.2, door.mid.z); const p1 = pa.pos.clone();
+    P.cmd('check'); P.idle(2);
+    rows.push(`sent again: said ${said.join(', ') || 'nothing'}, moved ${Math.hypot(pa.pos.x - p1.x, pa.pos.z - p1.z).toFixed(2)} m`);
+    if (said[0] !== 'stillLocked') fails.push('sent to a door it knew was locked, it went again instead of saying so');
+    // pressed against the locked door on a path that runs through it, then told to hide
+    pa.place(door.mid.x, 0, door.mid.z - 0.75, 0); pa.setMode('check'); pa.goal = { x: door.mid.x, z: door.mid.z + 2.5 }; pa.goalDoor = null; pa.at = false; pa.auto = false; P.idle(1.5);
+    said.length = 0; const h0 = pa.pos.clone(); P.cmd('hide');
+    let hidden = null;
+    for (let t2 = 0; t2 < 10; t2 += 1 / 30) { P.frame({}); if (hidden === null && pa.hideHere && pa.crouching) hidden = t2; }
+    pa.say = s0;
+    rows.push(`hide after being stuck: said ${said.join(', ') || 'nothing'}, ${hidden === null ? 'never hid' : 'hidden and low after ' + hidden.toFixed(1) + ' s'}, moved ${Math.hypot(pa.pos.x - h0.x, pa.pos.z - h0.z).toFixed(1)} m, light ${pa.lightOn ? 'on' : 'off'}`);
+    if (hidden === null) fails.push('told to hide, it never got into cover and down');
+    if (pa.lightOn) fails.push('hiding with its light on');
+    pa.setMode('follow');
+    return { rows, fails };
+  });
+  r.rows.forEach((s) => log('  ' + s)); verdict('orders and locked doors', r.fails);
 }
 
 // ---- 7. pictures ----

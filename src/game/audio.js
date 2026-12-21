@@ -538,7 +538,17 @@ const SOUNDS = {
   // the player out of breath: each breath rendered fresh (see breath.js), so it never repeats or chuffs
   breathOut(d, t, o) { this.breathBuf(d, t, false, o.effort ?? 0.5, o.dur ?? null); },
   breathIn(d, t, o) { this.breathBuf(d, t, true, o.effort ?? 0.5, o.dur ?? null); },
-  heart(d, t, o) { const v = o.v ?? 1; this.tone(d, t, { f: 52, f2: 38, dur: 0.12, vol: 0.5 * v }); this.tone(d, t + 0.17, { f: 46, f2: 34, dur: 0.14, vol: 0.38 * v }); },
+  // The heartbeat. It used to be a loud 52 Hz sine with a 5 ms attack: laptop and phone speakers can't play that
+  // low, and a loud enough try at it makes them rattle and crackle. Now the beat sits higher (where small speakers
+  // work), with a softer start and a muffled thump on top, and much less of the deep part
+  heart(d, t, o) {
+    const v = o.v ?? 1;
+    for (const [dt, k] of [[0, 1], [0.17, 0.78]]) {
+      this.tone(d, t + dt, { f: 78, f2: 58, dur: 0.13, vol: 0.3 * v * k, a: 0.014 });
+      this.tone(d, t + dt, { f: 156, f2: 116, dur: 0.09, vol: 0.15 * v * k, a: 0.012 });
+      this.noiseBurst(d, t + dt, { dur: 0.08, f: 220, type: 'lowpass', q: 0.7, vol: 0.2 * v * k, a: 0.01, buf: this.brown });
+    }
+  },
   plastic(d, t) { for (let i = 0; i < 10; i++) this.noiseBurst(d, t + i * 0.04 + Math.random() * 0.04, { dur: 0.05, f: 3500 + Math.random() * 3000, q: 1.5, vol: 0.16 }); },
   shelf(d, t, o) {
     const dur = o.dur || 2;

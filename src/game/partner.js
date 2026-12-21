@@ -22,6 +22,7 @@ const LINES = {
   what: ['What?', 'What is it?', '...What?', 'Is there something on my face?', 'You\'re staring.'],
   spotted: ['Run!', 'Go, go, go!', 'It\'s here. Move!', 'Back! Get back!', 'Run. Now.'],
   spottedNear: ['Don\'t move.', 'It\'s right there.', 'Slowly. Back away.'],
+  seenAway: ['Saw it. Coming back to you.', 'It\'s up there. I\'m coming back.', 'Something\'s down there. Coming to you.'],
   suspicious: ['Hold on.', 'Wait.', 'Did you hear that?', 'Something moved.', 'Shh.'],
   backOut: ['Not that way.', 'I\'m not going over there.', 'Let\'s not.', 'Nope. Coming back.'],
   refuse: ['Not a chance.', 'No. It\'s over there.', 'I\'m not going in there.', 'Absolutely not.'],
@@ -39,6 +40,7 @@ const LINES = {
   checkNo: ['Check where?', 'Point me at it.'],
   checkFar: ['Not from here.', 'Get me on the same floor first.'],
   clear: ['Nothing in there.', 'Empty.', 'It\'s clear. Just old furniture.', 'Nobody in there.'],
+  noWay: ['I couldn\'t get over there.', 'No way through to it from here.', 'Can\'t reach it. Something\'s in the way.'],
   goodFind: ['Good find.', 'That\'ll be useful.', 'Hang on to that.', 'Nice. What is it?'],
   lockedHint: ['Locked. There\'s probably a key somewhere on this floor.', 'Won\'t budge. We could look for a way round.', 'Locked from this side.'],
   relief: ['I think it\'s gone.', 'Okay. Okay. Let\'s keep moving.', 'That was close.'],
@@ -49,6 +51,7 @@ const LINES = {
   stairs: ['Up or down?', 'I hate these stairs.', 'Keep a hand on the rail.'],
   chat: ['Do you think whoever worked here knew?', 'I keep thinking I hear the lift.', 'If you find a map, I\'d love to see it.', 'You\'re doing fine.', 'I wonder how long the power\'s been out.', 'We should stick together on the next floor.'],
   locked: ['Locked.', 'It\'s locked.', 'Won\'t open. Locked.'],
+  stillLocked: ['Still locked.', 'That one\'s locked. We tried it.', 'Locked, remember?', 'Same door. Still locked.'],
   clearAuto: ['Nothing over there.', 'Checked that side. Nothing.', 'Just desks.', 'Nothing useful back there.'],
   item: ['There\'s something in there you might want.', 'Found something. Go have a look.'],
   thing: ['Something\'s in there. Back. Back.', 'Don\'t go in there.'],
@@ -180,6 +183,28 @@ export class Partner {
     // shoulder straps in safety orange, well proud of the chest top
     box(m.stripe, 0.05, 0.025, 0.27, 0.15, 0.548, 0, torso); box(m.stripe, 0.05, 0.025, 0.27, -0.15, 0.548, 0, torso);
     this.chestLed = box(m.led, 0.05, 0.012, 0.012, 0.1, 0.46, -0.146, torso);
+    // a hand-painted orange spark on the chest plate, below the light: uneven rays, no two the same length
+    {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+      const cx = cv.getContext('2d'); cx.lineCap = 'round'; cx.strokeStyle = '#f0782f';
+      const rays = [[0.02, 52, 13], [0.93, 46, 11], [1.83, 55, 12], [2.68, 44, 10], [3.62, 50, 12], [4.5, 47, 11], [5.4, 53, 12]];
+      for (const [a, len, w] of rays) {
+        // a brush stroke: thick at the middle, thinner to the tip, with a slight bend
+        for (let i = 0; i < 6; i++) {
+          const t0 = i / 6, t1 = (i + 1) / 6, bend = 0.06;
+          cx.lineWidth = w * (1 - t0 * 0.55);
+          cx.beginPath();
+          cx.moveTo(64 + Math.cos(a + bend * t0) * len * t0, 64 + Math.sin(a + bend * t0) * len * t0);
+          cx.lineTo(64 + Math.cos(a + bend * t1) * len * t1, 64 + Math.sin(a + bend * t1) * len * t1);
+          cx.stroke();
+        }
+      }
+      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+      const em = new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.3, roughness: 0.65, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+      const spark = new THREE.Mesh(new THREE.PlaneGeometry(0.095, 0.095), em);
+      spark.position.set(0.082, 0.37, -0.1415); spark.rotation.y = Math.PI; torso.add(spark);
+      this.spark = spark;
+    }
     this.arms = [];
     for (const s of [-1, 1]) {
       const sh = new THREE.Group(); sh.position.set(s * 0.265, 0.5, 0); torso.add(sh);
@@ -227,7 +252,7 @@ export class Partner {
     cyl(m.joint, 0.005, 0.16, 0.09, 0.26, 0.06, head);
     cyl(m.stripe, 0.009, 0.012, 0.09, 0.345, 0.06, head);
     // one mesh per material per moving part, so the whole robot is a couple of dozen draws, not sixty
-    const keep = new Set([this.chestLed, this.recLed]);
+    const keep = new Set([this.chestLed, this.recLed, this.spark]);
     root.traverse((g) => {
       if (!g.isGroup) return;
       const byMat = new Map();
@@ -356,10 +381,10 @@ export class Partner {
     const $ = (id) => document.getElementById(id);
     const hud = $('hud'); if (!hud) { this.ui = { talk: document.createElement('div'), text: document.createElement('span') }; return; }
     const talk = document.createElement('div'); talk.id = 'ptalk';
-    talk.innerHTML = '<svg viewBox="0 0 20 20"><rect x="2" y="5" width="16" height="11" rx="2"/><circle cx="8" cy="10.5" r="2.6"/><circle cx="14" cy="9" r="1.3"/></svg><span></span>';
+    talk.innerHTML = '<svg viewBox="0 0 20 20"><rect x="2" y="5" width="16" height="11" rx="2"/><circle cx="8" cy="10.5" r="2.6"/><circle cx="14" cy="9" r="1.3"/></svg><b class="who">Clyde</b><span></span>';
     hud.appendChild(talk);
     const wheel = document.createElement('div'); wheel.id = 'pwheel';
-    wheel.innerHTML = '<div class="hub"></div>' + WHEEL.map((w, i) => `<div class="opt" data-i="${i}">${w.label}</div>`).join('');
+    wheel.innerHTML = '<div class="hub"><div class="name">Clyde</div></div>' + WHEEL.map((w, i) => `<div class="opt" data-i="${i}">${w.label}</div>`).join('');
     document.body.appendChild(wheel);
     this.ui = { talk, text: talk.querySelector('span'), wheel, opts: [...wheel.querySelectorAll('.opt')] };
     // the options sit round a circle, Do your thing at the top
@@ -414,16 +439,20 @@ export class Partner {
     if (id === 'free') { this.setMode('follow'); this.closeUntil = 0; this.searchCool = 2; this.hideHere = false; this.say('free', { now: true }); return; }
     if (id === 'wait') { this.setMode('wait'); this.say('wait', { now: true }); return; }
     if (id === 'hide') {
+      this.coverFailed = []; this.hideTries = 0;
       const spot = this.onFloor ? this.findCover() : null;
       if (!spot) { this.say('hideNo', { now: true }); this.setMode('wait'); this.hideHere = true; return; }
       this.setMode('hide'); this.goal = spot; this.path = null; this.say('hide', { now: true });
       return;
     }
-    if (id === 'check') {
+    if (id === 'check') { this.noWay = false;
       const pz = p.zone;
       if (!this.onFloor || !pz || pz.kind !== 'floor' || pz.level !== this.level) { this.say('checkFar', { now: true }); return; }
       const tgt = this.checkTarget();
       if (!tgt) { this.say('checkNo', { now: true }); return; }
+      // a door it already knows is locked (it tried it, or heard you try it): it says so and stays
+      this.lockedDoors = this.lockedDoors || new Set();
+      if (tgt.door && tgt.door.lock && this.lockedDoors.has(tgt.door)) { this.say('stillLocked', { now: true }); return; }
       // its own judgment, from what it has seen and heard itself: it won't walk into what it saw, it asks
       // once about what it heard (ask again and it goes, carefully), and when it's uneasy it looks from the door
       const m = this.mem, near = m && m.level === this.level && Math.hypot(m.x - tgt.x, m.z - tgt.z) < 8;
@@ -435,7 +464,7 @@ export class Partner {
       }
       this.asked = 0;
       // your order, even if it was off on a look of its own: it sees this one through
-      this.setMode('check'); this.goal = tgt; this.path = null; this.at = false; this.saw = null; this.auto = false; this.triedDoor = null;
+      this.setMode('check'); this.goal = tgt; this.goalDoor = tgt.door; this.path = null; this.at = false; this.saw = null; this.auto = false; this.triedDoor = null;
       this.careful = careful || this.tense > 0.3;
       this.say(careful ? 'careful' : 'check', { now: true });
     }
@@ -549,6 +578,7 @@ export class Partner {
     // never into it: a step that would take it within reach of the thing in the building isn't taken
     const mo = G.monster;
     this.zone = this.zoneAt();
+    if (this.backT > 0) { this.backT -= dt; intent = { mx: 0, mz: 0.45, crouch: false, run: false }; }
     const ox = this.pos.x, oz = this.pos.z;
     stepBody(this, dt, intent);
     // walking into something it can't pass: if that's a shut door, it opens it, as you would
@@ -598,11 +628,17 @@ export class Partner {
     for (const d of this.doors()) if (Math.hypot(d.mid.x - this.pos.x, d.mid.z - this.pos.z) < 1.6) return true;
     return false;
   }
-  steer(tx, tz, dt, { run = false, crouch = false, slow = false } = {}) {
+  steer(tx, tz, dt, { run = false, crouch = false, slow = false, loose = false } = {}) {
     if (run && this.tight()) run = false;
+    // keep its distance from walls and things: aim at a point pushed half a metre clear of them, so it walks a
+    // line with room either side instead of pressing along a wall
+    if (this.zone && this.zone.collide && !this.doors().some((d) => Math.hypot(d.mid.x - this.pos.x, d.mid.z - this.pos.z) < 2.6)) { G.probing = true; const c = this.zone.collide(tx, tz, 0.55, this.pos.y); G.probing = false; if (Math.hypot(c[0] - tx, c[1] - tz) < 0.6) { tx = c[0]; tz = c[1]; } }
     const dx = tx - this.pos.x, dz = tz - this.pos.z, d = Math.hypot(dx, dz);
     if (d < 0.05) return { mx: 0, mz: 0, crouch, run: false };
     const want = Math.atan2(-dx, -dz);
+    // a loose spot beside you that has ended up just behind it isn't worth turning round for: it stops instead
+    // of spinning on the spot. (A step of a route is: it turns and walks it)
+    if (loose && d < 1.2 && Math.abs(angDiff(this.yaw, want)) > 1.6) { this.moving = false; return { mx: 0, mz: 0, crouch, run: false }; }
     this.yaw = dampAngle(this.yaw, want, 6, dt);
     // turning on the spot first when it has to face the other way, as a person would
     const off = Math.abs(angDiff(this.yaw, want));
@@ -623,8 +659,6 @@ export class Partner {
     // on your floor it doesn't walk your footsteps: it picks a spot near you, beside or a little ahead, and
     // makes its own way there
     if (sameFloor) { this.offTrail = false; this.ci = cr.length - 1; return this.tagAlong(dt, crouch, pz.floor.grid); }
-    // outside, near you and with nothing in the way: the same
-    if (pz && mine && pz.kind === 'outside' && mine.kind === 'outside' && dP < 10 && !(G.t < (this.outStuckUntil || 0))) { this.ci = cr.length - 1; return this.tagAlong(dt, crouch, null); }
     // along your footsteps, up to a few steps behind where you are now (and if it's been left well behind,
     // somewhere you can't see it, it catches up)
     this.catchUp(dt, false);
@@ -644,7 +678,7 @@ export class Partner {
     for (let k = this.ci + 1; k < Math.min(cr.length - 1, this.ci + 14); k++) {
       const n = cr[k]; if (n.jump || Math.abs(n.y - this.pos.y) > 0.4 || n.kind !== c.kind) break;
       if (this.cum - n.cum < gap) break;
-      if (g ? !g.walkLine(this.pos.x, this.pos.z, n.x, n.z) : k - this.ci > 6) break;
+      if (g ? !g.walkLine(this.pos.x, this.pos.z, n.x, n.z) : k - this.ci > 2) break;
       t = n;
     }
     const out = this.steer(t.x, t.z, dt, { run: this.tense < 0.4 && (behind > gap + 2.5 || p.speed > 2.6), crouch });
@@ -686,7 +720,9 @@ export class Partner {
       const x = (w[0] + 0.5) * SS, z = (w[1] + 0.5) * SS;
       const key = Math.round(x / 3) + ',' + Math.round(z / 3) + ',' + this.level;
       const age = G.t - (this.seen.get(key) ?? -1e9);
-      if (age < 90) continue;
+      if (age < 600) continue;
+      let nearLocked = false; if (this.lockedDoors) for (const d of this.lockedDoors) if (d.lock && Math.hypot(d.mid.x - x, d.mid.z - z) < 2.2) nearLocked = true;
+      if (nearLocked) continue;
       // somewhere you can't see from where you are is worth more than somewhere you can
       const hidden = g.losBlocked(e.x, e.y - f.y, e.z, x, 1.2, z) ? 1 : 0;
       const ahead = ((x - p.pos.x) * -Math.sin(p.yaw) + (z - p.pos.z) * -Math.cos(p.yaw)) / r;
@@ -698,10 +734,25 @@ export class Partner {
     if (best && best.key) this.seen.set(best.key, G.t);
     return best;
   }
+  foundLocked(d) {
+    d.jiggle = 0.25; if (G.audio) G.audio.play('locked', { pos: { x: d.mid.x, y: this.pos.y + 1, z: d.mid.z } });
+    (this.lockedDoors = this.lockedDoors || new Set()).add(d);
+    this.say('locked', { now: true }); this.endCheck(); this.backT = 0.55;
+  }
+  // a locked door straight ahead of it, close (what it's pressed against when a path runs through one)
+  lockedAhead() {
+    const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
+    for (const d of this.doors()) {
+      if (d.isOpen || !d.lock) continue;
+      const ox = d.mid.x - this.pos.x, oz = d.mid.z - this.pos.z, dist = Math.hypot(ox, oz);
+      if (dist < 1.3 && (ox * fx + oz * fz) / (dist || 1) > 0.3) return d;
+    }
+    return null;
+  }
   endCheck() { this.at = false; this.saw = null; this.auto = false; this.triedDoor = null; this.lookSweep = 0; this.path = null; this.searchCool = 5 + Math.random() * 7; this.setMode('follow'); }
   // a door near a point (the place it was sent to look)
-  doorAt(x, z) {
-    let best = null, bd = 1.7;
+  doorAt(x, z, within = 1.7) {
+    let best = null, bd = within;
     for (const d of this.doors()) { const dd = Math.hypot(d.mid.x - x, d.mid.z - z); if (dd < bd) { bd = dd; best = d; } }
     return best;
   }
@@ -720,7 +771,7 @@ export class Partner {
     if (!this.zone || this.zone.kind !== 'outside' || !pz || pz.kind !== 'floor' || pz.level !== 0) return false;
     const f = pz.floor, g = f.grid, spots = [[46.2, 8.5], [45.2, 8.5], [44.2, 8.3]];
     for (const [x, z] of spots) {
-      if (!g.navOk || g.navOk(x, z)) { this.pos.set(x, f.y, z); this.vel.set(0, 0); this.yaw = Math.PI / 2; this.zone = this.zoneAt(); this.crumbs.length = 0; this.ci = 0; this.offTrail = true; return true; }
+      if (!g.navOk || g.navOk(Math.floor(x / SS), Math.floor(z / SS))) { this.pos.set(x, f.y, z); this.vel.set(0, 0); this.yaw = Math.PI / 2; this.zone = this.zoneAt(); this.crumbs.length = 0; this.ci = 0; this.offTrail = true; return true; }
     }
     return false;
   }
@@ -732,7 +783,21 @@ export class Partner {
     const pv = Math.hypot(p.vel.x, p.vel.y), moving = pv > 0.6;
     // which way you're going: the way you walk, else the way you face
     let hx, hz;
-    if (moving) { hx = p.vel.x / pv; hz = p.vel.y / pv; } else { hx = -Math.sin(p.yaw); hz = -Math.cos(p.yaw); }
+    // Standing, it's the way you were last going, not the way you're looking now: turning to look at it must
+    // never move the spot it's heading for (it would walk round you, out of your view)
+    if (moving) { hx = p.vel.x / pv; hz = p.vel.y / pv; this.tagHead = [hx, hz]; }
+    else if (this.tagHead) { [hx, hz] = this.tagHead; }
+    else { hx = -Math.sin(p.yaw); hz = -Math.cos(p.yaw); this.tagHead = [hx, hz]; }
+    // already near you with nothing between, and you're standing: it stays where it is
+    {
+      const dP0 = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
+      // you walking up to it: you're coming to it, so it waits for you and doesn't step round you
+      const toward = moving && dP0 < 7 && ((this.pos.x - p.pos.x) * hx + (this.pos.z - p.pos.z) * hz) / (dP0 || 1) > 0.6;
+      // (never stopping in a turnstile or a doorway, where it would stand in the way)
+      const tight = this.tight();
+      if (toward && dP0 > 0.7 && !tight) { this.moving = false; this.path = null; this.lostT = 0; return this.idle(dt, crouch); }
+      if (!tight && !moving && !this.moving && dP0 > 0.8 && dP0 < (close ? 2.8 : 4.2) && (!g || !g.losBlocked(p.pos.x, 1.0, p.pos.z, this.pos.x, 1.0, this.pos.z))) { this.lostT = 0; return this.idle(dt, crouch); }
+    }
     if (this.side === undefined || (this.sideT = (this.sideT || 0) - dt) <= 0) { this.side = this.side === undefined ? 1 : (Math.random() < 0.25 ? -this.side : this.side); this.sideT = 20 + Math.random() * 25; }
     // on Stay close it keeps right beside you; doing its own thing it keeps a looser distance
     const lat = close ? 1.25 : 2.2, back = moving ? (close ? 0.6 : 1.4) : (close ? 0.1 : 0.6);
@@ -748,19 +813,18 @@ export class Partner {
     const dT = Math.hypot(tx - this.pos.x, tz - this.pos.z), dP = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
     // it sets off once the spot is a few steps away, and stops once it's about there
     const go = close ? 1.5 : 2.6, stop = close ? 0.55 : 1.1;
-    if (!this.moving && dT > go) this.moving = true;
+    if (!this.moving && dT > go && !(G.t < (this.tagRestUntil || 0))) { this.moving = true; this.tagBest = dT; this.tagBestT = G.t; }
     if (this.moving && dT < stop) this.moving = false;
+    // not getting any closer (something in the way it can't get round): it stops trying for a moment and takes
+    // the other side of you next time, rather than pushing at it
+    if (this.moving) {
+      if (dT < this.tagBest - 0.3) { this.tagBest = dT; this.tagBestT = G.t; }
+      else if (G.t - this.tagBestT > 1.6) { this.moving = false; this.side = -(this.side || 1); this.tagRestUntil = G.t + 1.0; this.path = null; this.tagGoal = null; }
+    }
     if (!this.moving) { this.lostT = 0; return this.idle(dt, crouch); }
     const run = this.tense < 0.4 && (dP > 6 || (p.speed > 2.6 && dP > 2.5));
     const slow = dT < 1.6 && !run;
-    if (!g) {
-      const out = this.steer(tx, tz, dt, { run, crouch, slow });
-      // outside, something in the way: fall back on your trail for a while
-      this.outStuck = Math.abs(out.mz) > 0.1 && this.speed < 0.3 ? (this.outStuck || 0) + dt : Math.max(0, (this.outStuck || 0) - dt);
-      if (this.outStuck > 1) { this.rejoin(); this.outStuckUntil = G.t + 4; }
-      return out;
-    }
-    if (g.walkLine(this.pos.x, this.pos.z, tx, tz)) { this.path = null; const out = this.steer(tx, tz, dt, { run, crouch, slow }); if (Math.abs(out.mz) > 0.1 && this.speed < 0.3) { this.stuckT += dt; if (this.stuckT > 0.25) this.openDoorAhead(); } else this.stuckT = 0; return out; }
+    if (g.walkLine(this.pos.x, this.pos.z, tx, tz)) { this.path = null; const out = this.steer(tx, tz, dt, { run, crouch, slow, loose: true }); if (Math.abs(out.mz) > 0.1 && this.speed < 0.3) { this.stuckT += dt; if (this.stuckT > 0.25) this.openDoorAhead(); } else this.stuckT = 0; return out; }
     // round a corner: a path, replanned only when the spot has moved on
     if (!this.tagGoal || Math.hypot(this.tagGoal.x - tx, this.tagGoal.z - tz) > 1.5) { this.tagGoal = { x: tx, z: tz }; this.path = null; }
     const out = this.pathTo(this.tagGoal.x, this.tagGoal.z, dt, { run, crouch, stop, onArrive: () => { this.moving = false; } });
@@ -856,52 +920,120 @@ export class Partner {
     while (this.pi < P.length - 1 && Math.hypot(P[this.pi][0] - this.pos.x, P[this.pi][1] - this.pos.z) < 0.4) this.pi++;
     const w = P[Math.min(this.pi, P.length - 1)];
     const out = this.steer(w[0], w[1], dt, { run, crouch });
-    if (Math.abs(out.mz) > 0.1 && this.speed < 0.3) { this.stuckT += dt; if (this.stuckT > 0.25) this.openDoorAhead(); if (this.stuckT > 3) { this.path = null; this.stuckT = 0; } } else this.stuckT = 0;
+    if (Math.abs(out.mz) > 0.1 && this.speed < 0.3) {
+      this.stuckT += dt; if (this.stuckT > 0.25) this.openDoorAhead();
+      // a locked door in the way: it doesn't stand pushing at it
+      const ld = this.stuckT > 0.4 && this.lockedAhead();
+      if (ld) {
+        this.stuckT = 0; this.path = null;
+        if (this.mode === 'check') { this.foundLocked(ld); return { mx: 0, mz: 0, crouch, run: false }; }
+        (this.lockedDoors = this.lockedDoors || new Set()).add(ld);
+        this.moving = false; this.tagRestUntil = G.t + 2; this.backT = 0.55; if (onArrive) onArrive(false);
+        return { mx: 0, mz: 0, crouch, run: false };
+      }
+      if (this.stuckT > 3) { this.path = null; this.stuckT = 0; }
+    } else this.stuckT = 0;
     return out;
   }
   // somewhere out of the way near it: tight against walls and furniture, away from doorways, reachable
   findCover() {
     const g = this.zone.floor.grid, fy = this.zone.floor.y;
     const sx0 = Math.floor(this.pos.x / SS), sz0 = Math.floor(this.pos.z / SS);
-    let best = null, bs = -1e9;
-    const R = 40; // subcells, 8 m
-    for (let dz = -R; dz <= R; dz += 2) for (let dx = -R; dx <= R; dx += 2) {
+    let best = null, bs = -1e9; const cands = [];
+    const R = 70; // subcells, 14 m
+    for (let dz = -R; dz <= R; dz += 3) for (let dx = -R; dx <= R; dx += 3) {
       const sx = sx0 + dx, sz = sz0 + dz;
       if (!g.navOk(sx, sz)) continue;
       const c = g.clear[g.si(sx, sz)];
-      if (c === undefined || c < 1.7 || c > 3.2) continue;
+      if (c === undefined || c < 1.7 || c > 4) continue;
       const x = (sx + 0.5) * SS, z = (sz + 0.5) * SS, d = Math.hypot(x - this.pos.x, z - this.pos.z);
-      if (d > 8) continue;
+      if (d > 14) continue;
       // how closed in: of eight directions, how many hit something within a metre and a half
       let shut = 0;
       for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; if (g.losBlocked(x, 0.6, z, x + Math.cos(a) * 1.5, 0.6, z + Math.sin(a) * 1.5)) shut++; }
       let nearDoor = false;
       for (const dd of this.doors()) if (Math.hypot(dd.mid.x - x, dd.mid.z - z) < 1.6) nearDoor = true;
       const s = shut * 1.0 - d * 0.18 - (nearDoor ? 4 : 0);
-      if (s > bs) { bs = s; best = { x, z }; }
+      // (a nook with things round it on three sides or more; failing that, against a wall or a big piece of
+      // furniture, out of the open)
+      if (shut >= 2) cands.push({ x, z, s: s + (shut >= 3 ? 10 : 0) });
     }
-    void fy;
-    if (!best || bs < 3) return null;
-    return best;
+    void fy; void best; void bs;
+    // the best few it can actually get to: a path there, not much longer than the straight line, and not
+    // through a door that's locked (or a spot it already failed to reach)
+    cands.sort((a, b) => b.s - a.s);
+    const locked = [...this.doors()].filter((d) => d.lock && !d.isOpen);
+    // does a stretch of path go through a door's opening (the line of the doorway, between its jambs)
+    const through = (d, ax, az, bx, bz) => {
+      const c = d.c, [pu, pv, qu, qv] = d.axis === 'x' ? [ax, az, bx, bz] : [az, ax, bz, bx];
+      if ((pv - c) * (qv - c) > 0) return false;
+      const t = Math.abs(qv - pv) < 1e-9 ? 0 : (c - pv) / (qv - pv), u = pu + (qu - pu) * t;
+      return u > d.a0 - 0.1 && u < d.a1 + 0.1;
+    };
+    let tries = 0;
+    for (const c of cands) {
+      if (this.coverFailed && this.coverFailed.some((f) => Math.hypot(f.x - c.x, f.z - c.z) < 1)) continue;
+      // (cheap first: somewhere straight through a locked door, or round in a room it can't get into)
+      if (locked.some((d) => through(d, this.pos.x, this.pos.z, c.x, c.z))) continue;
+      if (++tries > 30) break;
+      const path = g.findPath(this.pos.x, this.pos.z, c.x, c.z, 40000); if (!path) continue;
+      let len = 0, bad = false;
+      for (let i = 1; i < path.length; i++) {
+        const ax = path[i - 1][0], az = path[i - 1][1], bx = path[i][0], bz = path[i][1], vx = bx - ax, vz = bz - az, ll = vx * vx + vz * vz;
+        len += Math.sqrt(ll);
+        for (const d of locked) if (through(d, ax, az, bx, bz)) bad = true;
+      }
+      if (bad || len > Math.hypot(c.x - this.pos.x, c.z - this.pos.z) * 3 + 3 || len > 18) continue;
+      return { x: c.x, z: c.z };
+    }
+    return null;
   }
   doHide(dt) {
     const g = this.goal;
     if (!this.onFloor) { this.mode = 'wait'; this.hideHere = true; return this.idle(dt, true); }
     if (!g) return this.idle(dt, true);
-    return this.pathTo(g.x, g.z, dt, { crouch: false, stop: 0.35, run: this.tense < 0.6 && Math.hypot(g.x - this.pos.x, g.z - this.pos.z) > 3, onArrive: (ok) => { if (ok !== false) { this.mode = 'wait'; this.hideHere = true; this.goal = null; } else { this.say('hideNo'); this.mode = 'wait'; this.hideHere = true; } } });
+    const dg = Math.hypot(g.x - this.pos.x, g.z - this.pos.z);
+    // it goes low for the last couple of metres
+    return this.pathTo(g.x, g.z, dt, { crouch: dg < 2, stop: 0.35, run: this.tense < 0.6 && dg > 3, onArrive: (ok) => {
+      if (ok !== false) { this.mode = 'wait'; this.hideHere = true; this.goal = null; return; }
+      // couldn't get there: the next best place, twice more, then where it stands
+      (this.coverFailed = this.coverFailed || []).push(g); this.hideTries = (this.hideTries || 0) + 1;
+      const next = this.hideTries < 3 ? this.findCover() : null;
+      if (next) { this.goal = next; this.path = null; return; }
+      this.say('hideNo'); this.mode = 'wait'; this.hideHere = true; this.goal = null;
+    } });
   }
-  // where you're looking: a few metres in, short of whatever the view hits
+  // what you're looking at: a door your view is on (the nearest to the middle of your view, as far as the view
+  // goes), else the spot your view reaches, however far down a corridor that is
   checkTarget() {
     const p = G.player, e = p.eyePos(new THREE.Vector3()), f = p.fwd;
-    const hit = G.world.raycast(e, f, 16);
-    const t = hit ? hit.t : 16;
+    const hit = G.world.raycast(e, f, 40);
+    const t = hit ? hit.t : 40;
     if (t < 2.2) return null;
-    const g = this.zone.floor.grid, fy = this.zone.floor.y;
-    const tx = e.x + f.x * (t - 0.6), tz = e.z + f.z * (t - 0.6);
-    const w = g.nearestWalkable(tx, tz, 1.5);
-    if (!w) return null;
-    void fy;
-    return { x: (w[0] + 0.5) * SS, z: (w[1] + 0.5) * SS };
+    const g = this.zone.floor.grid, fl = Math.hypot(f.x, f.z) || 1;
+    let door = null, bestA = 0.12;
+    for (const d of this.doors()) {
+      const vx = d.mid.x - e.x, vz = d.mid.z - e.z, dist = Math.hypot(vx, vz);
+      if (dist < 1.2 || dist > t * Math.hypot(f.x, f.z) / fl + 1.5) continue;
+      const a = Math.acos(clamp((vx * f.x + vz * f.z) / (dist * fl), -1, 1));
+      if (a < bestA) { bestA = a; door = d; }
+    }
+    if (door) {
+      // just this side of it, as you'd stand to try it
+      const vx = e.x - door.mid.x, vz = e.z - door.mid.z, l = Math.hypot(vx, vz) || 1;
+      const w = g.nearestWalkable(door.mid.x + vx / l * 0.9, door.mid.z + vz / l * 0.9, 1.2);
+      if (w) return { x: (w[0] + 0.5) * SS, z: (w[1] + 0.5) * SS, door };
+    }
+    // the far end of your view, coming back along it until it's somewhere to stand (a view out of a window
+    // runs on outside the building)
+    for (let k = t - 0.6; k > 1.5; k -= 0.8) {
+      const w = g.nearestWalkable(e.x + f.x * k, e.z + f.z * k, 1.2);
+      if (!w) continue;
+      const wx = (w[0] + 0.5) * SS, wz = (w[1] + 0.5) * SS;
+      // somewhere you can see, that it can actually walk to (not behind a glass wall or a counter)
+      if (!g.losBlocked(e.x, e.y - this.zone.floor.y, e.z, wx, 1.2, wz) && g.findPath(this.pos.x, this.pos.z, wx, wz, 25000)) return { x: wx, z: wz, door: null };
+    }
+    return null;
   }
   doCheck(dt) {
     const p = G.player;
@@ -913,22 +1045,19 @@ export class Partner {
       else if (!this.at) {
         const cf = this.careful;
         return this.pathTo(this.goal.x, this.goal.z, dt, { stop: cf ? 2.0 : 0.5, crouch: cf, run: !cf && this.tense < 0.4 && Math.hypot(this.goal.x - this.pos.x, this.goal.z - this.pos.z) > 3, onArrive: (ok) => {
-          if (ok === false) { this.mode = 'return'; this.at = false; return; }
+          if (ok === false) { this.mode = 'return'; this.at = false; this.noWay = true; return; }
           // uneasy: it looks from where it is, from the doorway, and doesn't go in
           if (cf) {
-            const d = this.doorAt(this.goal.x, this.goal.z) || this.doorAt(this.pos.x, this.pos.z);
-            if (d && !d.isOpen && d.lock) { d.jiggle = 0.25; this.say('locked', { now: true }); this.endCheck(); return; }
+            const d = this.goalDoor || this.doorAt(this.goal.x, this.goal.z, 1.2) || this.doorAt(this.pos.x, this.pos.z, 1.2);
+            if (d && !d.isOpen && d.lock) { this.foundLocked(d); return; }
             if (d && !d.isOpen) { G.noiseSrc = 'partner'; d.open(this.pos.x, this.pos.z, 0.6, true); G.noiseSrc = null; }
             this.say('peek'); this.at = true; this.lookT = 0; return;
           }
           // a shut door where it was sent: it tries it, as you would
-          const d = this.doorAt(this.goal.x, this.goal.z);
+          const d = this.goalDoor || this.doorAt(this.goal.x, this.goal.z, 1.7);
           if (d && !d.isOpen && !this.triedDoor) {
             this.triedDoor = d; (this.triedDoors = this.triedDoors || new Set()).add(d);
-            if (d.lock) {
-              d.jiggle = 0.25; if (G.audio) G.audio.play('locked', { pos: { x: d.mid.x, y: this.pos.y + 1, z: d.mid.z } });
-              this.say('locked', { now: true }); this.endCheck(); return;
-            }
+            if (d.lock) { this.foundLocked(d); return; }
             G.noiseSrc = 'partner'; d.open(this.pos.x, this.pos.z, 1, this.tense > 0.5); G.noiseSrc = null;
             // and goes through to look in
             const dx = d.mid.x - this.pos.x, dz = d.mid.z - this.pos.z, l = Math.hypot(dx, dz) || 1;
@@ -958,7 +1087,10 @@ export class Partner {
       run: urgent, stop: 2.2,
       onArrive: () => {
         // its own looks report only when there's something to say, or now and then
-        if (!urgent && (this.saw === 'item' || !this.auto || Math.random() < 0.3)) this.say(this.saw === 'item' ? 'item' : this.auto ? 'clearAuto' : 'clear');
+        // it only says a place was clear if it got there and looked
+        if (this.noWay) { if (!this.auto) this.say('noWay'); }
+        else if (!urgent && (this.saw === 'item' || !this.auto || Math.random() < 0.3)) this.say(this.saw === 'item' ? 'item' : this.auto ? 'clearAuto' : 'clear');
+        this.noWay = false;
         this.saw = null; this.auto = false; this.searchCool = 5 + Math.random() * 7; this.setMode('follow');
       },
     });
@@ -980,29 +1112,53 @@ export class Partner {
     const a = Math.abs(angDiff(look, Math.atan2(-(mo.pos.x - h.x), -(mo.pos.z - h.z))));
     if (d < 24 && (a < 1.3 || d < 1.6) && !f.grid.losBlocked(h.x, h.y - f.y, h.z, mo.pos.x, mo.pos.y + 1.7 - f.y, mo.pos.z)) {
       this.seeing = true;
-      this.mem = { x: mo.pos.x, z: mo.pos.z, t: G.t, kind: 'seen', level: this.level };
+      // how much of a threat it is, from what it can see: coming for someone, close, or only there
+      const threat = mo.state === 'hunt' || mo.state === 'kill' ? 1 : d < 4 ? 0.75 : d < 9 ? 0.5 : 0.35;
+      this.mem = { x: mo.pos.x, z: mo.pos.z, t: G.t, kind: 'seen', level: this.level, threat };
       if (!was) this.onSighting();
+      else if (!this.warnedRun && (mo.state === 'hunt' || mo.state === 'kill')) this.onSighting(true);
       return;
     }
     // hearing: its steps, louder the faster it goes; a rough idea of where, not the spot
     const sp = mo.body ? mo.body.speed : 0;
     if (sp > 0.3 && d < (sp > 2 ? 16 : 10)) {
       const keepSeen = this.mem && this.mem.kind === 'seen' && G.t - this.mem.t < 3;
-      if (!keepSeen) this.mem = { x: mo.pos.x + (Math.random() - 0.5) * 3, z: mo.pos.z + (Math.random() - 0.5) * 3, t: G.t, kind: 'heard', level: this.level };
+      if (!keepSeen) this.mem = { x: mo.pos.x + (Math.random() - 0.5) * 3, z: mo.pos.z + (Math.random() - 0.5) * 3, t: G.t, kind: 'heard', level: this.level, threat: sp > 2 ? 0.6 : 0.3 };
       this.onHeard();
     }
   }
   // it has just seen it. Away from you, it turns and runs back to you (another way if that way goes past it) and
   // tells you to run; hiding or told to wait, it stays put and keeps very quiet
-  onSighting() {
-    const p = G.player, line = !this.lastSpot || G.t - this.lastSpot > 12;
-    this.lastSpot = G.t;
-    if (this.mode === 'hide' || this.hideHere) { if (line) this.say('spottedNear', { now: true }); return; }
-    if (this.mode === 'wait') { if (line) this.say('spottedNear', { now: true }); this.setMode('follow'); }
-    this.endCheckQuiet();
-    this.setMode('flee'); this.fleeT = 0; this.fleeGoal = null;
-    if (line) this.say('spotted', { now: true });
-    void p;
+  // One warning per encounter, matched to what it's actually doing: "Run!" only when it's coming (hunting, or
+  // right on top of you); one quiet line when it's only there, watching; then nothing more for that encounter
+  // unless it starts coming
+  onSighting(escalate = false) {
+    const p = G.player, mo = G.monster, enc = mo && mo.enc;
+    if (enc !== this.warnEnc) { this.warnEnc = enc; this.warnedCalm = false; this.warnedRun = false; }
+    const dMo = mo ? Math.hypot(mo.pos.x - this.pos.x, mo.pos.z - this.pos.z) : 99;
+    const dPMo = mo ? Math.hypot(mo.pos.x - p.pos.x, mo.pos.z - p.pos.z) : 99;
+    // coming for someone, or right on top of one of you; or it has gone on ahead alone and the thing is there in
+    // front of it: then it runs. Otherwise it's only there, and so is the warning
+    const dP0 = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
+    const coming = !!mo && (mo.state === 'hunt' || mo.state === 'kill' || dMo < 3 || dPMo < 3 || (dP0 > 5 && dMo < 15 && this.mode !== 'hide' && this.mode !== 'wait'));
+    const quiet = (k) => { if (!this.warnedCalm && (!this.lastCalm || G.t - this.lastCalm > 20)) { this.warnedCalm = true; this.lastCalm = G.t; this.say(k, { now: true }); } };
+    if (this.mode === 'hide' || this.hideHere) { quiet('spottedNear'); return; }
+    if (this.mode === 'wait' && !coming) { quiet('spottedNear'); return; }
+    if (coming) {
+      this.endCheckQuiet();
+      this.fleeUrgent = true;
+      if (this.mode !== 'flee') { this.setMode('flee'); this.fleeT = 0; this.fleeGoal = null; }
+      if (!this.warnedRun) { this.warnedRun = true; this.say('spotted', { now: true }); }
+      return;
+    }
+    if (escalate) return;
+    // only there, watching. Away from you, it comes back to you; beside you, it stays put with you
+    const dP = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
+    if (dP > 5 || this.mode === 'check' || this.mode === 'return') {
+      this.endCheckQuiet();
+      this.fleeUrgent = false; this.setMode('flee'); this.fleeT = 0; this.fleeGoal = null;
+      quiet('seenAway');
+    } else quiet('spottedNear');
   }
   onHeard() {
     if (this.seeing || (this.heardAt && G.t - this.heardAt < 7)) return;
@@ -1051,16 +1207,18 @@ export class Partner {
     if (this.fleeT > 14) { this.setMode('follow'); return this.idle(dt, false); }
     if (this.fleeGoal.you) {
       if (dP < 2.2) return this.hold(dt, false);
-      return this.pathTo(p.pos.x, p.pos.z, dt, { run: true, stop: 2.0 });
+      return this.pathTo(p.pos.x, p.pos.z, dt, { run: !!this.fleeUrgent, stop: 2.0 });
     }
-    return this.pathTo(this.fleeGoal.x, this.fleeGoal.z, dt, { run: true, stop: 0.8, onArrive: () => { this.fleeGoal = { you: true }; this.path = null; } });
+    return this.pathTo(this.fleeGoal.x, this.fleeGoal.z, dt, { run: !!this.fleeUrgent, stop: 0.8, onArrive: () => { this.fleeGoal = { you: true }; this.path = null; } });
   }
   sense(dt) {
     const mo = G.monster, p = G.player;
     const same = mo && mo.active && mo.level !== null && mo.level === this.level && this.onFloor;
     // how scared it is: from what it has seen and heard, nothing else
     const m = this.mem, ago = m ? G.t - m.t : 99;
-    const tense = this.seeing ? 1 : m && m.kind === 'seen' && ago < 10 ? 0.8 : m && ago < 6 ? 0.5 : 0;
+    // matched to the danger it has actually perceived: wary when it's only there, scared when it's coming
+    const th = m && m.threat !== undefined ? m.threat : 0.5;
+    const tense = this.seeing ? th : m && m.kind === 'seen' && ago < 10 ? th * 0.8 : m && ago < 6 ? th * 0.8 : 0;
     this.tense = damp(this.tense, tense, tense > this.tense ? 3 : 0.4, dt);
     this.senseT = (this.senseT || 0) - dt;
     if (this.senseT > 0) return;
@@ -1094,7 +1252,7 @@ export class Partner {
     // you tried a door and it was locked
     this.hintT = (this.hintT || 0) - 0.15;
     if (f && this.hintT <= 0 && this.tense < 0.5) for (const d of this.doors()) {
-      if (d.jiggle > 0.1 && d !== this.triedDoor && Math.hypot(d.mid.x - p.pos.x, d.mid.z - p.pos.z) < 2) { (this.triedDoors = this.triedDoors || new Set()).add(d); this.say('lockedHint'); this.hintT = 45; break; }
+      if (d.jiggle > 0.1 && d !== this.triedDoor && Math.hypot(d.mid.x - p.pos.x, d.mid.z - p.pos.z) < 2) { (this.triedDoors = this.triedDoors || new Set()).add(d); if (d.lock) (this.lockedDoors = this.lockedDoors || new Set()).add(d); this.say('lockedHint'); this.hintT = 45; break; }
     }
     // it was close and now it's gone
     if (this.tense > 0.7) this.wasScared = true;
@@ -1146,7 +1304,7 @@ export class Partner {
     const at = (x, y, z) => { want = Math.atan2(-(x - h.x), -(z - h.z)); pitch = clamp(Math.atan2(y - h.y, Math.hypot(x - h.x, z - h.z)), -0.5, 0.4); };
     // are you looking at it: your view on it, close enough, nothing between
     const e = p.eyePos(tv), dx = h.x - e.x, dy = h.y - e.y, dz = h.z - e.z, dl = Math.hypot(dx, dy, dz) || 1;
-    const staring = dl < 14 && (dx * p.fwd.x + dy * p.fwd.y + dz * p.fwd.z) / dl > 0.975 && this.seenByPlayer();
+    const staring = dl < 7 && (dx * p.fwd.x + dy * p.fwd.y + dz * p.fwd.z) / dl > 0.975 && this.seenByPlayer();
     if (staring) { if (!this.stareT) this.stareDelay = 0.5 + Math.random() * 0.7; this.stareT = (this.stareT || 0) + dt; this.unstareT = 0; }
     else { this.unstareT = (this.unstareT || 0) + dt; if (this.unstareT > 0.6) { this.stareT = 0; this.gagDone = false; } }
     // what you've been looking at a while (not it)
@@ -1160,10 +1318,11 @@ export class Partner {
     }
     if (this.shareT > 0) { if (this.shareDelay > 0) this.shareDelay -= dt; else this.shareT -= dt; }
     // a bit of business while you stare at it: a head tilt, a look behind itself, or a word
-    if (this.stareT > 4 && !this.gagDone && (!this.gagCool || G.t > this.gagCool)) {
-      this.gagDone = true; this.gagCool = G.t + 25;
-      const r = Math.random();
-      this.gag = r < 0.4 ? 'tilt' : r < 0.7 ? 'behind' : 'what'; this.gagT = this.gag === 'behind' ? 1.4 : 1.8;
+    if (this.stareT > 5 && dl < 4.5 && !this.gagDone && (!this.gagCool || G.t > this.gagCool)) {
+      this.gagDone = true; this.gagCool = G.t + 40;
+      const r = Math.random(), canAsk = !this.askedWhat || G.t - this.askedWhat > 180;
+      this.gag = r < 0.5 ? 'tilt' : r < 0.85 || !canAsk ? 'behind' : 'what'; this.gagT = this.gag === 'behind' ? 1.4 : 1.8;
+      if (this.gag === 'what') this.askedWhat = G.t;
       if (this.gag === 'what') this.say('what', { now: true });
     }
     if (this.gagT > 0) this.gagT -= dt;

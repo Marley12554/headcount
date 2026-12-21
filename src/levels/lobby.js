@@ -433,6 +433,8 @@ function buildShutters(floor, B, g) {
       if (i % 3 === 1) G.audio.play('shutter', { pos: { x: s.mesh.position.x, y: 3, z: s.mesh.position.z }, dur: 2.2, vol: 0.9, delay });
     }
   };
+  // (tests: back to before the building shut, so a walk in from outside can be run again)
+  floor.unseal = () => { G.setFlag('sealed', false); if (G.world.ext) G.world.ext.sideDoor.shut = false; for (const s of sections) { s.k = s.target = 0; s.mesh.scale.y = 0.0001; s.m.map.repeat.y = 0.0001; } };
   floor.sealInstant = () => { G.setFlag('sealed'); if (G.world.ext) G.world.ext.sideDoor.shut = true; for (const s of sections) { s.k = s.target = 1; s.mesh.scale.y = 1; s.m.map.repeat.y = s.h / 0.8; } };
 }
 
@@ -532,7 +534,7 @@ function buildTurnstiles(floor, g, cabXs, { line = null } = {}) {
   g.dyn.push({
     name: 'turnstiles',
     collide(wx, wz, r) {
-      if (g.agent === 'monster') return null;
+      if (g.agent === 'monster' || G.probing) return null; // (a probe for clear space, not a body pushing)
       const [x, z] = toL(wx, wz);
       const dt = Math.min(0.05, G.dt || 1 / 60);
       for (const L of lanes) {

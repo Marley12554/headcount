@@ -66,7 +66,8 @@ export class Game {
     M('em_exit').emissiveIntensity = 1.5;
     player.setPose(27.5, -0.15, -41.3, Math.PI);
     player.zone = world.zoneFor(player.pos, ext.zone);
-    G.checkpoint = { x: 24, y: 0, z: 7.0, yaw: Math.PI };
+    // until you reach a stairwell landing, a restart puts you just inside the side door, facing into the lobby
+    G.checkpoint = { x: 45.6, y: 0, z: 8.5, yaw: Math.PI / 2 };
     this.loadSettings();
     this.wireUI();
     G.state = 'title';
@@ -127,7 +128,7 @@ export class Game {
     G.flashlight.spot.castShadow = s.shadow;
     // the AI partner is chosen on the start screen: off unless you turn it on
     document.body.classList.toggle('partnerOn', !!s.partner);
-    if ($('partnerBtn')) $('partnerBtn').textContent = 'AI partner: ' + (s.partner ? 'On' : 'Off');
+    if ($('partnerBtn')) $('partnerBtn').textContent = 'AI partner (Clyde): ' + (s.partner ? 'On' : 'Off');
     try { localStorage.setItem('headcount.settings', JSON.stringify(s)); } catch (e) { /* ignore */ }
   }
   wireUI() {
