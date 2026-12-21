@@ -119,21 +119,33 @@ export class Elevator {
     const grp = new THREE.Group();
     const B = new Builder();
     const z = 13.5 - 0.15;
-    // frame
-    B.box('steel', 23.92, y, z, 0.1, 2.25, 0.06); B.box('steel', 25.08, y, z, 0.1, 2.25, 0.06); B.box('steel', 24.5, y + 2.15, z, 1.26, 0.12, 0.06);
-    // call panel
-    B.box('steel', 25.55, y + 0.95, z + 0.035, 0.1, 0.3, 0.03);
+    // The opening is 1 m (x 24 to 25) and 2.12 m high; the hall's wall face is at z 13.4. The leaves run in
+    // a slot 1 cm behind the wall face (z 13.41 to 13.44) and slide into the wall either side, out of sight.
+    // frame: two jambs and a header in brushed steel, standing 3 cm proud of the wall
+    B.box('steel', 23.93, y, 13.345, 0.14, 2.27, 0.05); B.box('steel', 25.07, y, 13.345, 0.14, 2.27, 0.05);
+    B.box('steel', 24.5, y + 2.12, 13.345, 1.28, 0.15, 0.05);
+    // the returns: dark steel lining the cut through the wall, so no raw wall edge shows round the leaves
+    B.box('steel_dark', 23.985, y, 13.5, 0.03, 2.135, 0.24); B.box('steel_dark', 25.015, y, 13.5, 0.03, 2.135, 0.24);
+    B.box('steel_dark', 24.5, y + 2.12, 13.5, 1.06, 0.03, 0.24);
+    // sill at the floor: a brushed plate with the leaves' guide groove
+    B.box('steel', 24.5, y, 13.39, 1.14, 0.006, 0.16); B.box('black', 24.5, y + 0.0005, 13.425, 1.06, 0.006, 0.008);
+    // call panel: a plate with the button set in a bezel
+    B.box('steel', 25.56, y + 0.94, 13.385, 0.12, 0.32, 0.03); B.cyl('steel_dark', 25.56, y + 1.1, 13.368, 0.032, 0.032, 0.006, 18, Math.PI / 2);
     B.finish(grp);
     const panels = [];
     for (const s of [-1, 1]) {
-      const p = new THREE.Mesh(new THREE.BoxGeometry(0.5, 2.1, 0.03), M('steel'));
-      p.position.set(24.5 + s * 0.25, y + 1.05, z + 0.04);
-      p.castShadow = true; p.receiveShadow = true;
+      // each leaf fills its half of the opening, a 6 mm seam between them; a dark rubber strip on the meeting edge
+      const p = new THREE.Group();
+      const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.494, 2.115, 0.03), M('steel'));
+      leaf.position.y = 2.115 / 2; leaf.castShadow = true; leaf.receiveShadow = true; p.add(leaf);
+      const edge = new THREE.Mesh(new THREE.BoxGeometry(0.008, 2.115, 0.032), M('rubber'));
+      edge.position.set(-s * 0.243, 2.115 / 2, 0); p.add(edge);
+      p.position.set(24.5 + s * 0.25, y, 13.425);
       grp.add(p); panels.push({ m: p, s });
     }
     const cmat = new THREE.MeshStandardMaterial({ color: 0x777777, emissive: 0xffb050, emissiveIntensity: 0, roughness: 0.3, metalness: 0.6 });
     const cb = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.015, 14), cmat);
-    cb.rotation.x = Math.PI / 2; cb.position.set(25.55, y + 1.1, z + 0.013);
+    cb.rotation.x = Math.PI / 2; cb.position.set(25.56, y + 1.1, 13.361);
     grp.add(cb);
     const ind = canvasTex(128, 48, (c) => { c.fillStyle = '#050505'; c.fillRect(0, 0, 128, 48); });
     const indm = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.11), new THREE.MeshBasicMaterial({ map: ind }));
@@ -162,7 +174,7 @@ export class Elevator {
     });
     floor.grid.shaftOpen = (sx, sz) => self.level === L && !self.moving && land.open > 0.8 && sx >= 23 * 5 && sx < 26 * 5;
     this.items.push({
-      pos: new THREE.Vector3(25.55, y + 1.1, z - 0.02), radius: 0.06, reach: 1.6, level: L,
+      pos: new THREE.Vector3(25.56, y + 1.1, z - 0.02), radius: 0.06, reach: 1.6, level: L,
       use: () => this.call(L, land),
     });
   }
