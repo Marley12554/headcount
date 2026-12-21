@@ -195,8 +195,13 @@ body.touch .pwheel.show { z-index: 9; touch-action: none; }
 #pwheel .hub, .pwheel .hub { position: absolute; left: 50%; top: 50%; width: calc(236px * var(--ui)); height: calc(236px * var(--ui)); transform: translate(-50%, -50%); border-radius: 50%; border: calc(1px * var(--ui)) solid rgba(196,214,232,.18); background: radial-gradient(circle, rgba(0,0,0,.5), rgba(0,0,0,.15) 70%, rgba(0,0,0,0) 72%); }
 #pwheel .opt, .pwheel .opt { position: absolute; transform: translate(-50%, -50%); padding: calc(6px * var(--ui)) calc(11px * var(--ui)); border: calc(1px * var(--ui)) solid rgba(196,214,232,.25); border-radius: calc(4px * var(--ui)); background: rgba(8,10,12,.7); font-family: 'Helvetica Neue', Arial, sans-serif; font-size: calc(13px * var(--ui)); letter-spacing: .06em; color: rgba(196,214,232,.75); white-space: nowrap; cursor: pointer; }
 #pwheel .opt.sel, .pwheel .opt.sel { color: #e6eef6; border-color: rgba(196,214,232,.8); background: rgba(40,60,80,.55); }
-#rotate { position: fixed; inset: 0; z-index: 40; background: #000; display: none; align-items: center; justify-content: center; }
-#rotate svg { width: calc(72px * var(--ui)); fill: none; stroke: rgba(230,222,205,.5); stroke-width: 1.6; stroke-linecap: round; }
+#rotate { position: fixed; inset: 0; z-index: 40; background: #000; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 28px; }
+/* a phone, standing up, that turns onto its side, waits, and stands back up, over and over */
+#rotate svg { width: 110px; height: 110px; fill: none; stroke: rgba(236,228,210,.9); stroke-width: 2.4; stroke-linejoin: round; overflow: visible; }
+#rotate .isl { fill: rgba(236,228,210,.9); stroke: none; }
+#rotate .ph { transform-origin: 30px 30px; transform-box: view-box; animation: rotPhone 2.8s ease-in-out infinite; }
+@keyframes rotPhone { 0%, 18% { transform: rotate(0deg); } 45%, 78% { transform: rotate(-90deg); } 100% { transform: rotate(0deg); } }
+#rotate p { margin: 0; font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 17px; letter-spacing: .03em; color: rgba(236,228,210,.9); text-align: center; padding: 0 24px; }
 @media (orientation: portrait) { body.touch #rotate { display: flex; } }
 body.touch #paper { width: min(calc(560px * var(--ui)), 86vw); padding: calc(26px * var(--ui)) calc(30px * var(--ui)); font-size: calc(13.5px * var(--ui)); max-height: 88vh; overflow-y: auto; }
 
