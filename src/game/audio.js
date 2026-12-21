@@ -1,6 +1,7 @@
 // Procedural audio: everything is synthesized. No assets.
 import { clamp, rr } from '../util.js';
 import { renderStep } from './steps.js';
+import { renderTurnstile } from './turnstileSound.js';
 import { renderBreath } from './breath.js';
 import { cricketPatch } from './crickets.js';
 
@@ -577,7 +578,23 @@ const SOUNDS = {
   unplug(d, t) { this.clicks(d, t, 2, { spread: 0.03, f: 1800, vol: 0.4 }); this.thump(d, t, { f: 160, vol: 0.2, dur: 0.05 }); },
   alarmBeep(d, t) { for (let i = 0; i < 3; i++) this.tone(d, t + i * 0.25, { f: 2900, dur: 0.12, vol: 0.12, type: 'square', curve: 'lin' }); },
   rattle(d, t) { for (let i = 0; i < 6; i++) this.clicks(d, t + i * 0.05, 1, { f: 1400, vol: 0.4 }); this.thump(d, t, { f: 80, vol: 0.4, dur: 0.1 }); },
-  turnstile(d, t) { this.clicks(d, t, 3, { spread: 0.05, f: 2400, vol: 0.4 }); this.thump(d, t + 0.18, { f: 120, vol: 0.3, dur: 0.08 }); },
+  // the tripod turnstile: o.kind 'tick' (the pawl over a ratchet tooth as the arm turns) or 'index' (the
+  // ka-chunk as the arm lands on its next stop). A small pool of each, rendered on first use, never the same
+  // one twice running
+  turnstile(d, t, o) {
+    const kind = o.kind === 'tick' ? 'tick' : 'index';
+    const pools = this.tsPools || (this.tsPools = {});
+    const p = pools[kind] || (pools[kind] = { bufs: [], last: -1 });
+    let i;
+    if (p.bufs.length < 5) {
+      const sr = this.ctx.sampleRate, x = renderTurnstile(sr, kind);
+      const b = this.ctx.createBuffer(1, x.length, sr); b.copyToChannel(x, 0);
+      i = p.bufs.push(b) - 1;
+    } else { i = Math.floor(Math.random() * (p.bufs.length - 1)); if (i >= p.last) i++; }
+    p.last = i;
+    const s = this.src(p.bufs[i], false, rr(0.97, 1.03)), g = this.gain(rr(0.9, 1.05));
+    s.connect(g); g.connect(d); s.start(t);
+  },
   tear(d, t) { for (let i = 0; i < 14; i++) this.noiseBurst(d, t + i * 0.025, { dur: 0.03, f: 2500 + Math.random() * 2500, q: 1, vol: 0.18 }); },
   climb(d, t) { this.thump(d, t, { f: 90, vol: 0.4, dur: 0.12 }); this.noiseBurst(d, t + 0.1, { dur: 0.3, f: 1800, q: 0.6, vol: 0.2 }); this.thump(d, t + 0.4, { f: 70, vol: 0.5, dur: 0.15 }); },
   tile(d, t) { this.noiseBurst(d, t, { dur: 0.2, f: 1500, q: 0.6, vol: 0.25 }); this.clicks(d, t, 3, { f: 2500, vol: 0.2 }); },
