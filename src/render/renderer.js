@@ -126,9 +126,23 @@ export class Renderer {
     this.bloom = true;
     this.resize();
     window.addEventListener('resize', () => this.resize());
+    // a phone that leaves the game and comes back (or turns while it's away) doesn't always say so with a
+    // resize: the picture kept the size it had in portrait and filled only part of the screen. These are the
+    // ways back in; and render() checks the size against the screen every frame anyway
+    const again = () => { this.resize(); setTimeout(() => this.resize(), 60); setTimeout(() => this.resize(), 400); };
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) again(); });
+    window.addEventListener('pageshow', again);
+    window.addEventListener('orientationchange', again);
+    window.addEventListener('focus', again);
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', () => this.resize());
   }
   resize() {
     const w = window.innerWidth, h = window.innerHeight;
+    const changed = w !== this.lw || h !== this.lh;
+    this.lw = w; this.lh = h;
+    // the HUD's scale goes with the screen too (ui.js listens for resize): tell it, once per real change
+    if (changed && this.lw0 !== undefined && !this.inResize) { this.inResize = true; try { window.dispatchEvent(new Event('resize')); } finally { this.inResize = false; } }
+    this.lw0 = w;
     this.r.setSize(w, h);
     const rw = Math.max(2, Math.floor(w * this.scale)), rh = Math.max(2, Math.floor(h * this.scale));
     this.rt.setSize(rw, rh);
@@ -147,6 +161,9 @@ export class Renderer {
   }
   render(scene, cam, t) {
     const r = this.r;
+    // the drawn picture no longer matches the screen (see the constructor): fit it now
+    const cv = r.domElement;
+    if (Math.abs(cv.clientWidth - window.innerWidth) > 1 || Math.abs(cv.clientHeight - window.innerHeight) > 1 || window.innerWidth !== this.lw || window.innerHeight !== this.lh) this.resize();
     r.setRenderTarget(this.rt);
     r.render(scene, cam);
     // drawn over the world after it, into the same picture: the hands and what's in them (viewmodel.js),
