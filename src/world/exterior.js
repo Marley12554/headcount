@@ -391,11 +391,26 @@ export class Exterior {
     B.cyl('granite', 11, 1.45, -7, 0.9, 0.5, 0.12, 16);
     P.papers(B, 11, -7.5, { n: 9, seed: 3, spread: 3.5, y: 0.526 });
     this.circles.push({ x: 11, z: -7, r: 3.3 });
-    // planters with dead shrubs
-    for (const [x, z, w, d] of [[3, -3, 4, 1.6], [37, -3, 4, 1.6], [44, -9, 1.6, 5], [3, -11, 4, 1.6], [37, -11, 4, 1.6]]) {
-      B.box('granite', x, 0, z, w, 0.55, d); B.box('soil', x, 0.55, z, w - 0.2, 0.02, d - 0.2);
-      const r = mulberry32(x * 7 + z);
-      for (let k = 0; k < 5; k++) { const px = x + (r() - 0.5) * (w - 0.6), pz = z + (r() - 0.5) * (d - 0.6); for (let j = 0; j < 6; j++) { B.push(px, 0.56, pz, r() * 6, 0, 0.3 + r() * 0.6); B.box('plant_dead', 0, 0, 0, 0.02, 0.5 + r() * 0.5, 0.02); B.pop(); } }
+    // planters of ornamental grass gone to seed, each centred on a bay of the facade behind it (between two
+    // pilasters), so it lines up with the building from the plaza; the pair east of the entry used to straddle a
+    // pilaster and the west pair sat half a metre off theirs
+    for (const [x, z, w, d] of [[3.56, -3, 4, 1.6], [39.5, -3, 4, 1.6], [44.94, -9, 1.6, 5], [3.56, -11, 4, 1.6], [39.5, -11, 4, 1.6]]) {
+      B.box('granite', x, 0, z, w, 0.55, d); B.box('soil', x, 0.545, z, w - 0.2, 0.025, d - 0.2);
+      // a cap along the rim, a little proud of the walls
+      B.box('granite', x, 0.55, z - d / 2 + 0.06, w + 0.02, 0.04, 0.14); B.box('granite', x, 0.55, z + d / 2 - 0.06, w + 0.02, 0.04, 0.14);
+      B.box('granite', x - w / 2 + 0.06, 0.55, z, 0.14, 0.04, d - 0.26); B.box('granite', x + w / 2 - 0.06, 0.55, z, 0.14, 0.04, d - 0.26);
+      const r = mulberry32(Math.round(x * 7 + z));
+      // clumps in a loose row down the middle, each a fan of thin blades, straw and dry olive, bent out
+      const n = Math.max(3, Math.round(Math.max(w, d) / 0.55));
+      for (let k = 0; k < n; k++) {
+        const f = (k + 0.5) / n - 0.5, px = x + (w > d ? f * (w - 0.5) : (r() - 0.5) * 0.3), pz = z + (w > d ? (r() - 0.5) * 0.3 : f * (d - 0.5));
+        for (let j = 0; j < 16; j++) {
+          const a = r() * Math.PI * 2, lean = 0.15 + r() * 0.55;
+          B.push(px + Math.cos(a) * 0.03, 0.565, pz + Math.sin(a) * 0.03, a, 0, lean);
+          B.box(r() < 0.65 ? 'plant_dead' : 'plant_dry', 0, 0, 0, 0.012, 0.3 + r() * 0.45, 0.006);
+          B.pop();
+        }
+      }
       this.box(x - w / 2, z - d / 2, x + w / 2, z + d / 2, 0.55);
     }
     // flagpoles (no flags), halyards slapping
@@ -414,6 +429,49 @@ export class Exterior {
     B.box('steel_dark', 48.4, 2.6, 8.5, 1.6, 0.12, 2.0);
     B.box('em_bulb', 48.1, 2.5, 8.5, 0.1, 0.1, 0.1);
     this.fx({ x: 48.3, y: 2.4, z: 8.5, color: 0xcfdcff, intensity: 7, dist: 8, flicker: 'dying', on: true, mat: M('em_bulb'), matInt: 2 });
+    // -------- the service yard: where the east drive ends at the back fence --------
+    // The service drive round the east side turns west along the back to the loading dock; past the turn it used
+    // to run on into the fence for no reason. That end is now the building's bin store, east of the turn and
+    // clear of the way to the dock: a concrete pad in a three-sided block enclosure open to the drive, a big
+    // dumpster, the recycling carts and a stack of pallets inside, and a hatched no-parking box in front of it
+    {
+      const Y = -0.15, X0 = 59.4, X1 = 64.6, Z0 = 37.4, Z1 = 42.8, H = 1.8, T = 0.2;
+      B.box('ce_conc', (X0 + X1) / 2, Y, (Z0 + Z1) / 2, X1 - X0, 0.035, Z1 - Z0);
+      B.box('wall_conc', X0 + T / 2, Y, (Z0 + Z1) / 2, T, H, Z1 - Z0); this.box(X0, Z0, X0 + T, Z1, H);
+      B.box('wall_conc', X1 - T / 2, Y, (Z0 + Z1) / 2, T, H, Z1 - Z0); this.box(X1 - T, Z0, X1, Z1, H);
+      B.box('wall_conc', (X0 + X1) / 2, Y, Z1 - T / 2, X1 - X0 - 2 * T, H, T); this.box(X0, Z1 - T, X1, Z1, H);
+      for (const x of [X0 + T / 2, X1 - T / 2]) B.box('wall_conc', x, Y + H, (Z0 + Z1) / 2, T + 0.04, 0.06, Z1 - Z0 + 0.04); // caps
+      B.box('wall_conc', (X0 + X1) / 2, Y + H, Z1 - T / 2, X1 - X0 - 2 * T - 0.02, 0.06, T + 0.04);
+      // steel bollards guarding the open end's corners
+      for (const x of [X0 + 0.35, X1 - 0.35]) { B.cyl('yellow_metal', x, Y + 0.5, Z0 - 0.25, 0.08, 0.08, 1.0, 12); this.circles.push({ x, z: Z0 - 0.25, r: 0.1 }); }
+      // two front-load dumpsters against the back wall, lids shut, fork pockets on the sides
+      for (const [x, lidUp] of [[60.85, 0.12]]) {
+        const W = 2.0, D = 1.25, Hd = 1.25, z = Z1 - T - 0.15 - D / 2;
+        B.box('dumpster', x, Y + 0.12, z, W, Hd, D);
+        B.box('dumpster', x, Y + 0.12 + Hd - 0.06, z, W + 0.06, 0.08, D + 0.06); // rolled rim
+        B.box('rubber', x, Y + 0.12 + Hd + 0.02, z - D / 4, W - 0.06, 0.04, D / 2 + 0.02, 0, -lidUp); // lids, the front one a little open
+        B.box('rubber', x, Y + 0.12 + Hd + 0.02, z + D / 4, W - 0.06, 0.04, D / 2 - 0.02);
+        for (const sx of [-1, 1]) B.box('steel_dark', x + sx * (W / 2 + 0.05), Y + 0.75, z, 0.1, 0.14, D * 0.7); // fork pockets
+        for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) B.cyl('rubber', x + sx * (W / 2 - 0.15), Y + 0.06, z + sz * (D / 2 - 0.15), 0.06, 0.06, 0.06, 10, Math.PI / 2);
+        this.box(x - W / 2 - 0.1, z - D / 2, x + W / 2 + 0.1, z + D / 2, Y + 1.45);
+      }
+      // the recycling carts by the east wall
+      for (const [x, z, ry] of [[63.0, 42.05, 0.1], [63.8, 42.0, -0.08]]) {
+        B.box('recycle_blue', x, Y + 0.08, z, 0.6, 0.95, 0.7, ry); B.box('recycle_blue', x, Y + 1.03, z, 0.64, 0.05, 0.74, ry);
+        this.box(x - 0.35, z - 0.4, x + 0.35, z + 0.4, Y + 1.08);
+      }
+      // pallets stacked inside, by the east wall
+      for (let k = 0; k < 4; k++) {
+        const py = Y + k * 0.112, ry = (k % 2 ? 0.05 : -0.03);
+        for (const dz of [-0.5, 0, 0.5]) B.box('plywood', 63.6, py, 38.7 + dz, 1.0, 0.09, 0.1, ry);
+        for (let j = 0; j < 5; j++) B.box('plywood', 63.6 + (j - 2) * 0.24, py + 0.09, 38.7, 0.14, 0.022, 1.2, ry);
+      }
+      this.box(63.05, 38.05, 64.15, 39.35, Y + 0.45);
+      // no parking: a yellow-hatched box on the drive in front of it
+      const hz0 = 34.4, hz1 = Z0 - 0.4;
+      for (const [x0, z0, x1, z1] of [[X0, hz0, X1, hz0 + 0.1], [X0, hz1 - 0.1, X1, hz1], [X0, hz0, X0 + 0.1, hz1], [X1 - 0.1, hz0, X1, hz1]]) B.box('paint_yellow', (x0 + x1) / 2, Y + 0.001, (z0 + z1) / 2, x1 - x0, 0.002, z1 - z0);
+      for (let x = X0 + 0.8; x < X1 - 0.3; x += 1.0) B.box('paint_yellow', x, Y + 0.001, (hz0 + hz1) / 2, 0.1, 0.002, (hz1 - hz0) * 1.12, 0.7);
+    }
     // -------- sodium lights: along the drives, the lot and the road in --------
     // axis: the arm reaches along z (face +-1) or along x
     const lamp = (x, z, face, on, flick, axis = 'z') => {
@@ -623,7 +681,7 @@ export class Exterior {
       B.sphere(frame, gx, 0.28, z1 - 0.3, 0.04);
       B.box('ce_conc', gx - 0.3, 0, z1 - 0.3, 0.3, 0.06, 0.22); // splash block
       for (const y of [0.9, 1.9]) B.box(frame, gx + 0.03, y, z1 - 0.3, 0.06, 0.02, 0.04); // straps to the wall
-      B.plane(streak, x0 - 0.004, Y + H - 0.5, z0 + 0.6, 0.8, 0.9, -Math.PI / 2); // rust run from the gutter
+      B.plane(streak, x0 + 0.0106, Y + H - 0.5, z0 + 0.6, 0.8, 0.9, -Math.PI / 2); // rust run from the gutter, 2 mm off the panel (which sits 6 mm in from the posts) once lifted
       // a wall pack over the door, long dead
       B.box(trim, (dx0 + dx1) / 2, Y + 2.25, z1 + 0.06, 0.22, 0.16, 0.12);
       B.box('glass_int', (dx0 + dx1) / 2, Y + 2.24, z1 + 0.125, 0.16, 0.1, 0.01);
@@ -684,7 +742,7 @@ export class Exterior {
     B.box('fl_conc_wet', 51, -2 - 0.12, 20, 4, 0.12, rampLen, 0, rampAng);
     B.box('fl_conc_wet', 50.3, -4.2, 31, 5.4, 0.203, 6); // 3 mm over the slab edge it meets
     // garage roll-up door in the building wall below grade
-    B.box('wall_conc', 47.5, -4, 31, 0.19, 3.99, 6.0); // a hair inside the tower's own wall faces and under its floor, so the two never share a face
+    B.box('wall_conc', 47.5, -4, 31, 0.19, 3.97, 6.0); // a hair inside the tower's own wall faces and under its floor, so the two never share a face
     const rollTex = canvasTex(256, 256, (c, w, h) => { c.fillStyle = '#57595b'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 10) { c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(0, y, w, 2); c.fillStyle = 'rgba(255,255,255,.06)'; c.fillRect(0, y + 3, w, 2); } c.fillStyle = '#b8a040'; c.font = 'bold 22px Arial'; c.textAlign = 'center'; c.fillText('GARAGE CLOSED', w / 2, 128); });
     // on the ramp side of the wall (x 47.6), where you see it from the ramp: the curtain in its guide rails,
     // a steel frame round the opening, a bottom bar with its seal, and the coil housing over the head. (It

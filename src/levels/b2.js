@@ -319,7 +319,7 @@ export const b2 = {
     const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.04, 12), M('steel')); hub.rotation.z = Math.PI / 2; lever.add(hub);
     floor.group.add(lever); gen.lever = lever;
     // the instruction card and the warning, on the side you see as you come in
-    note(floor, 'b2_panel', 32.3, 1.35, 5.4755, { flat: false, ry: 0, kind: 'card', w: 0.13, h: 0.18 });
+    note(floor, 'b2_panel', 32.3, 1.35, 5.4785, { flat: false, ry: 0, kind: 'card', w: 0.13, h: 0.18 });
     sign(B, 'WARNING · MAY START AUTOMATICALLY', 32.55, 1.38, 5.477, 0, 0.36, 0.09, { bg: '#c9a227', fg: '#111', font: 'bold 22px Arial' });
     // conduit from the cabinet's top over to the generator
     pipeRun(B, 'steel_dark', [[32.6, 1.7, 4.8], [32.6, 2.6, 4.8], [35.5, 2.6, 4.8], [35.5, 2.15, 4.8]], 0.022);

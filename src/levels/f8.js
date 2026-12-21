@@ -132,8 +132,10 @@ export const f8 = {
       const st = 1 + Math.floor(ss() * 4);
       for (let k = 0; k < st; k++) {
         const ry = (ss() - 0.5) * 0.2;
-        B.box('box_old', bx + (ss() - 0.5) * 0.08, k * 0.32, bz + (ss() - 0.5) * 0.08, 0.42, 0.32, 0.32, ry);
-        if (k === st - 1 || ss() < 0.4) B.plane(boxLabelMat('SS-' + String(ssn).padStart(3, '0'), ssn), bx, k * 0.32 + 0.16, bz - 0.163, 0.2, 0.1, FS + ry);
+        const jx = bx + (ss() - 0.5) * 0.08, jz = bz + (ss() - 0.5) * 0.08;
+        B.box('box_old', jx, k * 0.32, jz, 0.42, 0.32, 0.32, ry);
+        // the label on the box's own front face (turned and shifted with it), 3 mm proud
+        if (k === st - 1 || ss() < 0.4) B.plane(boxLabelMat('SS-' + String(ssn).padStart(3, '0'), ssn), jx - Math.sin(ry) * 0.165, k * 0.32 + 0.16, jz - Math.cos(ry) * 0.165, 0.2, 0.1, FS + ry);
         ssn++;
       }
       g.rasterBox(bx - 0.25, bz - 0.2, bx + 0.25, bz + 0.2, st * 0.32, { occ: false });
