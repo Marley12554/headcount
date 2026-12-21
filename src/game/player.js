@@ -21,7 +21,7 @@ export class Player {
     this.lookLimit = null;
     this.camAnim = null; // function(dt) -> true while overriding camera
     this.zone = null;
-    this.fear = 0; this.shake = 0;
+    this.fear = 0; this.shake = 0; this.encShake = 0;
     this.r = 0.3;
     this.speed = 0;
     this.headOff = new THREE.Vector3();
@@ -130,7 +130,8 @@ export class Player {
     const strafe = this.vel.x * Math.cos(this.yaw) - this.vel.y * Math.sin(this.yaw);
     this.roll = damp(this.roll, -strafe * 0.006 + Math.sin(this.phase) * (0.003 + runT * 0.004) * sp, 6, dt);
     // fear shake
-    this.shake = damp(this.shake, this.fear * 0.004, 3, dt);
+    // shake comes from what's happening (being seen, chased, caught), not from how near it is
+    this.shake = damp(this.shake, this.encShake || 0, 3, dt);
     const sx = (Math.random() - 0.5) * this.shake, sy = (Math.random() - 0.5) * this.shake;
     // a flinch: the head jerks back a touch and settles
     this.flinch = damp(this.flinch || 0, 0, 5, dt);

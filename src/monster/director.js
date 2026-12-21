@@ -26,6 +26,8 @@ export class Director {
     return up >= 2 ? 2 : 1;
   }
   canHunt() { return this.phase >= 2 && !this.finale; }
+  // it no longer sends the thing anywhere: the thing walks the building on its own (see brain.js). This only
+  // keeps time: how long you've been inside, which floors, and story beats waiting to land
   update(dt) {
     const mo = G.monster, p = G.player;
     if (!mo || G.state !== 'play' || this.finale) return;
@@ -35,39 +37,7 @@ export class Director {
     if (this.pending) {
       this.pending.t -= dt;
       if (this.pending.t <= 0) { const f = this.pending.fn; this.pending = null; f(); }
-      return;
     }
-    if (mo.active) return;
-    // loud things bring it sooner
-    for (const n of G.noises) if (G.t - n.t < dt * 1.5 && n.r > 9) this.cool -= n.r * 0.15;
-    this.cool -= dt;
-    // the stairwell: only ever a face looking down (or up) the well
-    if (k === 'stair') {
-      this.stairT += dt;
-      if (this.cool <= 0 && this.stairT > 3 && this.insideT > 120 && p.pitch !== undefined && this.wellDone < 3 && Math.random() < dt * 0.25) {
-        if (mo.startWell()) { this.wellDone++; this.began(); }
-      }
-      return;
-    }
-    this.stairT = 0;
-    if (k !== 'floor' || z.level === 20) return;
-    if (this.insideT < 75 || this.cool > 0) return;
-    if (p.camAnim || p.lockMove) return;
-    const L = z.level, ph = this.phase;
-    const r = Math.random();
-    let ok = false;
-    if (ph === 0) {
-      // before the lights: only ever far off, and gone when looked at
-      ok = r < 0.7 ? mo.startPeek(L, { dmin: 9, dmax: 16, behind: 0.6 }) : mo.startStand(L);
-    } else {
-      const wPeek = ph === 1 ? 0.45 : 0.35, wCreep = ph === 1 ? 0.35 : 0.45;
-      if (r < wPeek) ok = mo.startPeek(L, { dmin: 4, dmax: 13, behind: 1 });
-      else if (r < wPeek + wCreep) ok = mo.startCreep(L);
-      else ok = mo.startStand(L);
-      if (!ok) ok = mo.startPeek(L, { dmin: 4, dmax: 15, behind: 0.5 });
-    }
-    if (ok) this.began();
-    else this.cool = 4; // nowhere to stand right now: try again shortly
   }
   began() {
     this.encounters++;
@@ -86,33 +56,26 @@ export class Director {
   onNoticed(state, d) { this.boldness = clamp(this.boldness + 0.03, 0.1, 0.92); }
   onHunt() { this.hunts++; this.cool = 9999; }
   onKill() { this.boldness = clamp(this.boldness - 0.2, 0.1, 0.92); }
-  onRespawn() { this.cool = 40; this.pending = null; }
+  onRespawn() { this.pending = null; }
   // story beats elsewhere in the building
   onEvent(name, pos) {
     const mo = G.monster; if (!mo) return;
-    const p = G.player;
-    if (name === 'maint') { this.boldness = clamp(this.boldness + 0.15, 0.1, 0.92); if (!mo.active) this.cool = Math.min(this.cool, 12); }
+    const p = G.player, B = mo.brain;
+    if (name === 'maint') { this.boldness = clamp(this.boldness + 0.15, 0.1, 0.92); }
     else if (name === 'knock' && pos) {
-      // something heard that. it comes to see what it was.
-      if (mo.active || this.phase < 1) return;
+      // it hears that, if it's anywhere it could (the brain decides): a knock carries a long way
       const L = Math.round(pos.y / 4);
-      // where the knocking came from: whoever was standing at the door, not the room behind it
       const near = Math.hypot(p.pos.x - pos.x, p.pos.z - pos.z) < 3;
-      const at = near ? { x: p.pos.x, y: pos.y, z: p.pos.z } : { x: pos.x, y: pos.y, z: pos.z };
-      let tries = 0;
-      const go = () => {
-        if (mo.active || !p.zone || p.zone.kind !== 'floor' || p.zone.level !== L) return;
-        if (mo.startInvestigate(L, at)) this.began();
-        else if (++tries < 4) this.pending = { t: 1.5, fn: go };
-      };
-      this.pending = { t: rand(5, 9), fn: go };
+      const at = near ? { x: p.pos.x, y: pos.y, z: p.pos.z } : pos;
+      const n = { x: at.x, y: L * 4, z: at.z, r: 26, kind: 'knock', level: L, src: null };
+      if (B.hears(n) || B.myPlace().level === L) B.heard(n);
     } else if (name === 'indexOff') {
-      // it knows what was just done to it
+      // it knows what was just done to it, and where: it comes for you, from wherever it is
       const L = p.zone && p.zone.level;
       this.pending = { t: 5, fn: () => this.forceHunt(L) };
     } else if (name === 'bmu') {
-      // the alarm on the roof. it comes up the stairs and out of the door.
-      this.pending = { t: rand(9, 12), fn: () => this.roofHunt() };
+      // the alarm on the roof. it comes up the stairs and out of the door, which it breaks open
+      this.pending = { t: rand(4, 6), fn: () => this.roofHunt() };
     } else if (name === 'gondola') {
       this.finale = true; this.pending = null;
       if (mo.active && mo.state !== 'kill') mo.vanish();
@@ -121,18 +84,14 @@ export class Director {
   forceHunt(L) {
     const mo = G.monster, p = G.player;
     if (!p.zone || p.zone.kind !== 'floor' || p.zone.level !== L) return;
-    if (mo.active) { if (mo.state !== 'hunt' && mo.state !== 'kill') mo.startHunt(L); return; }
-    const sp = mo.findHidden(L, { dmin: 10, dmax: 18, behind: 0.6 });
-    if (sp) { mo.startHunt(L, sp); this.began(); }
+    mo.brain.told({ where: 'floor', level: L, x: p.pos.x, y: p.pos.y, z: p.pos.z }, 'hunt', 'it knows what you did, and where');
+    this.hunts++;
   }
   roofHunt() {
-    const mo = G.monster, p = G.player, st = G.world.stair;
-    if (this.finale || mo.active) return;
-    const d = st && st.door(20);
-    if (!p.zone || p.zone.kind !== 'floor' || p.zone.level !== 20 || !d) { this.pending = { t: 6, fn: () => this.roofHunt() }; return; }
-    // through the stair door, which it opens
-    mo.startHunt(20, { x: 17.4, y: 80, z: 20.5 });
-    d.open(17.4, 20.5, 1.4, false);
-    this.began();
+    const mo = G.monster, p = G.player;
+    if (this.finale) return;
+    mo.brain.k.roofOpen = true;
+    mo.brain.told({ where: 'floor', level: 20, x: p.pos.x, y: p.pos.y, z: p.pos.z }, 'hunt', 'the alarm: it knows where that is');
+    this.hunts++;
   }
 }

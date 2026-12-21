@@ -32,7 +32,7 @@ export function canPass(d, fromX, fromZ) {
 
 // from {level, x, z, inStair} to {level, x, z}. null if there's no way (no floor there, no grid, a stair door
 // it can't get through)
-export function planRoute(from, to) {
+export function planRoute(from, to, { pass = canPass } = {}) {
   const out = [];
   if (from.level === to.level && !from.inStair) {
     out.push({ kind: 'floor', level: to.level, x: to.x, z: to.z });
@@ -41,7 +41,7 @@ export function planRoute(from, to) {
   const st = G.world.stair;
   if (!from.inStair) {
     const d0 = stairDoorSpot(from.level); if (!d0) return null;
-    if (st && !canPass(st.door(from.level), d0.x, d0.z)) return null;
+    if (st && !pass(st.door(from.level), d0.x, d0.z)) return null;
     out.push({ kind: 'floor', level: from.level, x: d0.x, z: d0.z, door: true });
     out.push({ kind: 'stair', level: from.level, x: DOOR_STAIR[0], z: DOOR_STAIR[1], y: from.level * 4 });
   } else {
@@ -57,7 +57,7 @@ export function planRoute(from, to) {
     out.push({ kind: 'stair', level: L + step, x: DOOR_STAIR[0], z: DOOR_STAIR[1], y: (L + step) * 4 });
   }
   const d1 = stairDoorSpot(to.level); if (!d1) return null;
-  if (st && !canPass(st.door(to.level), DOOR_STAIR[0], DOOR_STAIR[1])) return null;
+  if (st && !pass(st.door(to.level), DOOR_STAIR[0], DOOR_STAIR[1])) return null;
   out.push({ kind: 'floor', level: to.level, x: d1.x, z: d1.z, door: true, enter: true });
   // a couple of steps straight on into the floor first, clear of the door leaf (it swings out this side)
   const f1 = G.world.floors.get(to.level), w = f1 && f1.grid.nearestWalkable(d1.x - 1.6, d1.z - 0.3, 1.0);

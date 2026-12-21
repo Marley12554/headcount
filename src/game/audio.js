@@ -586,6 +586,14 @@ const SOUNDS = {
   sting(d, t) { // low distorted swell for death cut (not a jump scare stinger: very low)
     this.tone(d, t, { f: 30, f2: 22, dur: 2.5, vol: 0.5, a: 0.4, curve: 'lin' });
   },
+  // the catch: a torn, rising shriek over a hit, short and loud (not clipped: the layers stay well under full scale)
+  scare(d, t) {
+    this.thump(d, t, { f: 46, vol: 0.9, dur: 0.5 });
+    for (const [f0, f1, k] of [[420, 1250, 1], [610, 1720, 0.7], [890, 2380, 0.45]]) this.tone(d, t + 0.01, { f: f0, f2: f1, dur: 0.62, vol: 0.075 * k, type: 'sawtooth', a: 0.012, curve: 'lin' });
+    const n = this.noiseBurst(d, t, { dur: 0.7, f: 900, q: 1.6, vol: 0.42, a: 0.008, curve: 'lin' });
+    n.fl.frequency.setValueAtTime(700, t); n.fl.frequency.exponentialRampToValueAtTime(3400, t + 0.5);
+    this.noiseBurst(d, t, { dur: 0.35, f: 180, type: 'lowpass', q: 0.7, vol: 0.5, a: 0.005, buf: this.brown });
+  },
   hit(d, t) { this.thump(d, t, { f: 50, vol: 1, dur: 0.6 }); },
   wiper(d, t) { this.noiseBurst(d, t, { dur: 0.4, f: 1000, q: 2, vol: 0.06, a: 0.1, curve: 'lin' }); },
   lighter(d, t) { this.clicks(d, t, 1, { f: 3200, vol: 0.25 }); },

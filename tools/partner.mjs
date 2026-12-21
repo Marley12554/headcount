@@ -388,8 +388,8 @@ if (want(9)) {
     P.place(lane.x + lane.dx * 2, Y, lane.z + lane.dz * 2, yawAlong); pa.place(lane.x + lane.dx * 5, Y, lane.z + lane.dz * 5, yawAlong); pa.setMode('follow'); pa.searchCool = 1e9; P.idle(0.5);
     let away = 0, last = 0, best = -1;
     const lookAtIt = () => { const h = pa.headPos(new G.THREE.Vector3()); G.game.aim(h.x, h.y, h.z); };
-    for (let t = 0; t < 7; t += 1 / 30) { lookAtIt(); P.frame(t < 3.5 ? { KeyS: true } : {}); if (t > 4.5) { const c = Math.cos(ad(facing(), toYou())); if (c < -0.3) away++; last = c; if (!pa.gag || pa.gag === 'tilt') best = Math.max(best, c); } }
-    rows.push(`walking backwards looking at it: once you stopped it faced you ${best.toFixed(2)} at best (1 = straight at you), ${last.toFixed(2)} at the end${pa.gag === 'behind' ? ' (mid glance over its shoulder, one of the stare gestures)' : ''}, turned away in ${away} frames`);
+    for (let t = 0; t < 7; t += 1 / 30) { lookAtIt(); P.frame(t < 3.5 ? { KeyS: true } : {}); if (t > 4.5) { const c = Math.cos(ad(facing(), toYou())); if (c < -0.3) away++; last = c; if (!(pa.gagT > 0 && pa.gag === 'behind')) best = Math.max(best, c); } }
+    rows.push(`walking backwards looking at it: once you stopped it faced you ${best.toFixed(2)} at best (1 = straight at you), ${last.toFixed(2)} at the end${pa.gagT > 0 && pa.gag === 'behind' ? ' (mid glance over its shoulder, one of the stare gestures)' : ''}, turned away in ${away} frames`);
     if (away > 3) fails.push('it turned away from you while you looked at it');
     if (best < 0.8) fails.push('after you stopped, it never looked back at you');
     // (c) it looks back a beat after you turn to stare at it, not at once

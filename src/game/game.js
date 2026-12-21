@@ -336,7 +336,7 @@ export class Game {
       p.fear = 0; p.stamina = 1; p.exhausted = false;
       if (G.partner) G.partner.onRespawn(c);
       G.ui.closeNote();
-      if (G.monster) G.monster.reset();
+      if (G.monster) G.monster.onPlayerRespawn(c);
       if (G.director) G.director.onRespawn();
       G.state = 'play';
       this.duck = 1; G.audio.setDuck(1, 1.5);

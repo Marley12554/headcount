@@ -18,6 +18,7 @@ import { updateTweens, wait, tween } from './game/things.js';
 import { clamp, damp, lerp } from './util.js';
 import { Game } from './game/game.js';
 import { Monster } from './monster/monster.js';
+import { planRoute } from './game/route.js';
 import { Director } from './monster/director.js';
 import { Partner } from './game/partner.js';
 
@@ -113,6 +114,7 @@ async function boot() {
   };
   requestAnimationFrame(loop);
   window.__G = G;
+  window.__route = planRoute; // (for the test tools: a way on foot between floors)
 }
 
 export function warmUp(renderer, scene, cam) {
