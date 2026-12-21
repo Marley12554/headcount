@@ -12,8 +12,8 @@ execSync(`rm -rf /tmp/www && mkdir -p ${WWW} && cp ${SRC}/index.html ${SRC}/sw.j
 const srv = spawn('python3', ['-m', 'http.server', '8123', '--bind', '127.0.0.1'], { cwd: '/tmp/www', stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 800));
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH, args: ['--no-sandbox', '--in-process-gpu', '--no-zygote', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const ctx = await browser.newContext({ viewport: { width: 932, height: 430 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
-const page = await ctx.newPage();
+const ctx = await browser.newContext({ viewport: { width: 932, height: 430 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+const page = await ctx.newPage(); page.setDefaultTimeout(300000);
 const errs = []; page.on('pageerror', (e) => errs.push(e.message));
 const URL = 'http://127.0.0.1:8123/headcount/';
 const loaded = () => page.waitForFunction(() => document.getElementById('loading').classList.contains('hidden') || document.getElementById('loadmsg').textContent.startsWith('error'), null, { timeout: 300000 });
@@ -54,13 +54,14 @@ await ctx.setOffline(false);
 // the touch layout, in game
 await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('headcount.settings') || '{}'); s.partner = true; localStorage.setItem('headcount.settings', JSON.stringify(s)); });
 await page.goto(URL + '?debug'); await loaded();
-const t = await page.evaluate(() => { const G = __G; return { touch: document.body.classList.contains('touch'), scale: G.game.settings.scale }; });
+const t = await page.evaluate(() => { const G = __G; return { touch: document.body.classList.contains('touch'), scale: G.game.settings.scale, rt: G.renderer.rt.width, want: Math.floor(innerWidth * devicePixelRatio) }; });
 await page.tap('#startBtn'); await page.waitForTimeout(4000);
 await page.screenshot({ path: 'shots/phone-ingame.png', timeout: 300000 });
 const btns = await page.evaluate(() => [...document.querySelectorAll('#touch .tb')].map((b) => { const r = b.getBoundingClientRect(); return b.id + ':' + (r.width > 0 && getComputedStyle(b).display !== 'none' ? 'shown' : 'hidden'); }));
 console.log('touch', JSON.stringify(t), btns.join(' '));
 if (!t.touch) fails.push('not in touch mode on a phone');
-if (t.scale !== 0.8) fails.push('phone render scale ' + t.scale);
+if (t.scale !== 1) fails.push('phone render scale ' + t.scale);
+if (t.rt !== t.want) fails.push('phone 3D not drawn at the screen\'s pixel density: ' + t.rt + ', wanted ' + t.want);
 if (!btns.includes('tbMark:shown')) fails.push('no mark button with Clyde on');
 console.log(errs.length ? errs.join('\n') : 'no errors');
 console.log(fails.length ? 'FAIL\n- ' + fails.join('\n- ') : 'ok');

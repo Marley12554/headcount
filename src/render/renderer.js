@@ -86,10 +86,11 @@ export class Renderer {
     const r = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false });
     // the final picture is drawn at the screen's own pixels (up to 2x), so the browser never stretches it,
     // and the grain stays one speck per real pixel. The scene itself still renders at render scale
-    // on a phone, up to 1.5x (its screen is 3x: the grain and the final pass at full 3x cost a lot for
-    // nothing you can see at arm's length)
+    // on a phone, its own full pixel density (3x on an iPhone), and the 3D drawn at that density too
+    // (below): drawn at the screen's point size, a phone's picture was a third of its real sharpness
     const phone = !!(window.matchMedia && matchMedia('(hover: none) and (pointer: coarse)').matches);
-    r.setPixelRatio(Math.min(phone ? 1.5 : 2, window.devicePixelRatio || 1));
+    this.density = phone ? Math.min(3, window.devicePixelRatio || 1) : 1;
+    r.setPixelRatio(Math.min(phone ? 3 : 2, window.devicePixelRatio || 1));
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
     r.toneMapping = THREE.NoToneMapping;
@@ -144,7 +145,7 @@ export class Renderer {
     if (changed && this.lw0 !== undefined && !this.inResize) { this.inResize = true; try { window.dispatchEvent(new Event('resize')); } finally { this.inResize = false; } }
     this.lw0 = w;
     this.r.setSize(w, h);
-    const rw = Math.max(2, Math.floor(w * this.scale)), rh = Math.max(2, Math.floor(h * this.scale));
+    const rw = Math.max(2, Math.floor(w * this.scale * (this.density || 1))), rh = Math.max(2, Math.floor(h * this.scale * (this.density || 1)));
     this.rt.setSize(rw, rh);
     this.mask.setSize(rw, rh);
     this.uniforms.tMask.value = this.mask.texture;
