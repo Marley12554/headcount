@@ -57,6 +57,17 @@ const LINES = {
   thing: ['Something\'s in there. Back. Back.', 'Don\'t go in there.'],
   heard: ['Did you hear that?', 'What was that?', 'Something\'s moving.', 'Footsteps. Not ours.', 'That wasn\'t the building settling.'],
   behind: ['Behind you.'],
+  watch: ['I\'ll keep an eye on it.', 'Watching it.', 'Got it. I\'ll tell you if anything moves.', 'Eyes on it.'],
+  watchSaw: ['Something there. Where you marked.', 'It\'s there. The spot you marked.', 'Movement. Right where you said.'],
+  watchHeard: ['I heard something by the spot.', 'Something over there. By your mark.'],
+  markedDanger: ['Okay. Staying clear of that.', 'Noted. Not going near it.', 'Got it. We go round.', 'Avoiding that.'],
+  markedDangerQuiet: ['Got it.', 'Okay.', 'Round it.'],
+  markCleared: ['Okay, forgetting that one.', 'Fine. Cleared.', 'Okay.'],
+  markedNo: ['You marked that as bad. Not going there.', 'That\'s the spot you said to avoid.', 'You told me to stay away from there.'],
+  lead: ['Me? Fine.', 'Why is it always me.', 'Okay, okay. Stay close.', 'Right. Me first. Great.', 'If I scream, run.'],
+  leadNoSeen: ['I\'m not going first. I saw it up there.', 'No. It was ahead of us. I saw it.', 'Not that way. Not first.'],
+  leadNoHeard: ['I heard something ahead. You sure?', 'Something\'s up there. I\'ll stay with you.', 'I\'m not walking into that noise first.'],
+  leadBalk: ['Not past that. You marked it.', 'That\'s the spot you said to avoid.'],
   still: ['Still with me?', 'We should keep moving.', 'You okay?'],
   outside: ['Not one light on up there.', 'Long way back to the road.', 'Whose idea was this?', 'No signal out here either.', 'It\'s bigger up close.'],
   early: ['It\'s colder in here than it was outside.', 'Nobody\'s been in here for a while.', 'The lot lights were still on. Odd.', 'Whose idea was this?', 'Listen to it. The whole place is holding its breath.'],
@@ -64,18 +75,33 @@ const LINES = {
   late: ['We\'re higher up than I thought.', 'If we get split up, keep going.', 'I don\'t like how quiet it is.', 'Whatever happens, it\'s been good company.', 'Not much further. I think.'],
 };
 
+// T: orders that don't need a place
 const WHEEL = [
   { id: 'free', label: 'Do your thing' },
   { id: 'follow', label: 'Stay close' },
+  { id: 'lead', label: 'You go first' },
   { id: 'wait', label: 'Wait here' },
   { id: 'hide', label: 'Hide' },
-  { id: 'check', label: 'Check that room' },
   { id: 'talk', label: 'Talk' },
 ];
+// Q: marks on the spot you're aiming at
+const ICONS = {
+  search: '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 15l5.5 5.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
+  watch: '<svg viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>',
+  danger: '<svg viewBox="0 0 24 24"><path d="M12 3L22.5 20.5h-21z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 9.5v5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.4" r="1.25" fill="currentColor"/></svg>',
+  clear: '<svg viewBox="0 0 24 24"><path d="M5 7h14M9.5 7V4.8h5V7M7 7l1 13h8l1-13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>',
+};
+const MARKS = [
+  { id: 'search', label: 'Search' },
+  { id: 'watch', label: 'Watch' },
+  { id: 'danger', label: 'Danger' },
+  { id: 'clear', label: 'Clear mark' },
+];
+const DANGER_SECS = 90, MAX_DANGER = 3;
 // the ring has one more slot than there are options: Cancel, at the bottom; the options fill the rest,
 // going clockwise from just left of the top
-const SLOTS = WHEEL.length + 1, SLOT_A = Math.PI * 2 / SLOTS;
-const slotOf = (i) => (i + 2) % WHEEL.length + 1; // option i -> slot 1..6 (slot 0 is Cancel); Do your thing upper left
+// slot 0 (straight down) is Cancel; the options take the other slots clockwise, the first one just left of the top
+const slotOf = (i, n) => (i + Math.floor(n / 2) - 1 + n) % n + 1;
 const CANCEL = -2;
 const CANCEL_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.2 8.2l7.6 7.6M15.8 8.2l-7.6 7.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 // how long Stay close lasts before it goes back to doing its own thing
@@ -389,63 +415,67 @@ export class Partner {
     const talk = document.createElement('div'); talk.id = 'ptalk';
     talk.innerHTML = '<svg viewBox="0 0 20 20"><rect x="2" y="5" width="16" height="11" rx="2"/><circle cx="8" cy="10.5" r="2.6"/><circle cx="14" cy="9" r="1.3"/></svg><b class="who">Clyde</b><span></span>';
     hud.appendChild(talk);
-    const wheel = document.createElement('div'); wheel.id = 'pwheel';
-    wheel.innerHTML = '<div class="hub"><div class="name">Clyde</div></div>' + WHEEL.map((w, i) => `<div class="opt" data-i="${i}">${w.label}</div>`).join('') + `<div class="opt cancel">${CANCEL_SVG}<span>Cancel</span></div>`;
-    document.body.appendChild(wheel);
-    this.ui = { talk, text: talk.querySelector('span'), wheel, opts: [...wheel.querySelectorAll('.opt')], cancel: wheel.querySelector('.cancel') };
-    // slot k sits at 180 degrees + k slots, clockwise from the top: slot 0 (Cancel) is straight down
-    const place = (o, k) => {
-      const a = Math.PI / 2 + k * SLOT_A; // screen angle: +y is down
-      o.style.left = `calc(50% + ${(Math.cos(a) * 140).toFixed(1)}px * var(--ui))`; o.style.top = `calc(50% + ${(Math.sin(a) * 140).toFixed(1)}px * var(--ui))`;
+    const make = (key, items, title) => {
+      const el = document.createElement('div'); el.className = 'pwheel'; if (key === 'T') el.id = 'pwheel';
+      el.innerHTML = `<div class="hub"><div class="name">${title}</div></div>` + items.map((w, i) => `<div class="opt${ICONS[w.id] ? ' ico' : ''}${w.id === 'danger' ? ' warn' : ''}" data-i="${i}">${ICONS[w.id] || ''}<span>${w.label}</span></div>`).join('') + `<div class="opt cancel">${CANCEL_SVG}<span>Cancel</span></div>`;
+      document.body.appendChild(el);
+      const W = { key, items, el, opts: [...el.querySelectorAll('.opt:not(.cancel)')], cancel: el.querySelector('.cancel') };
+      const n = items.length, A = Math.PI * 2 / (n + 1);
+      const place = (o, k) => { const a = Math.PI / 2 + k * A; o.style.left = `calc(50% + ${(Math.cos(a) * 140).toFixed(1)}px * var(--ui))`; o.style.top = `calc(50% + ${(Math.sin(a) * 140).toFixed(1)}px * var(--ui))`; };
+      W.opts.forEach((o, i) => { place(o, slotOf(i, n)); o.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.wheelSel = i; this.closeWheel(true); }); });
+      place(W.cancel, 0);
+      W.cancel.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.wheelSel = CANCEL; this.closeWheel(false); });
+      el.addEventListener('pointerdown', (e) => { if (e.target === el) { e.preventDefault(); this.closeWheel(false); } });
+      return W;
     };
-    this.ui.opts.forEach((o, i) => {
-      place(o, slotOf(i));
-      o.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.wheelSel = i; this.closeWheel(true); });
-    });
-    place(this.ui.cancel, 0);
-    this.ui.cancel.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.wheelSel = CANCEL; this.closeWheel(false); });
-    wheel.addEventListener('pointerdown', (e) => { if (e.target === wheel) { e.preventDefault(); this.closeWheel(false); } });
-    input.onTalkButton = () => { if (this.wheelOpen) this.closeWheel(false); else this.openWheel(); };
+    this.wheels = { T: make('T', WHEEL, 'Clyde'), Q: make('Q', MARKS, 'Mark') };
+    const markLayer = document.createElement('div'); markLayer.id = 'pmarks'; hud.appendChild(markLayer);
+    this.ui = { talk, text: talk.querySelector('span'), wheel: this.wheels.T.el, markLayer };
+    input.onTalkButton = () => { if (this.wheelOpen) this.closeWheel(false); else this.openWheel('T'); };
   }
-  openWheel() {
-    if (!this.enabled || !this.alive || G.state !== 'play') return;
+  openWheel(key = 'T') {
+    if (!this.enabled || !this.alive || G.state !== 'play' || !this.wheels) return;
+    this.wk = key; this.wheel = this.wheels[key];
+    // a mark goes where you were aiming when you opened it (the view stays put while the wheel is up)
+    if (key === 'Q') { const p = G.player; this.qAim = { e: p.eyePos(new THREE.Vector3()), f: p.fwd.clone(), level: p.zone && p.zone.level }; }
     this.wheelOpen = true; this.wheelSel = -1; this.wx = 0; this.wy = 0;
-    this.ui.wheel.classList.add('show'); document.body.classList.add('wheelOpen');
+    this.wheel.el.classList.add('show'); document.body.classList.add('wheelOpen');
     if (G.player) G.player.wheelLook = true;
     this.markWheel();
   }
   closeWheel(choose) {
     if (!this.wheelOpen) return;
     this.wheelOpen = false;
-    this.ui.wheel.classList.remove('show'); document.body.classList.remove('wheelOpen');
+    this.wheel.el.classList.remove('show'); document.body.classList.remove('wheelOpen');
     if (G.player) G.player.wheelLook = false;
-    if (choose && this.wheelSel >= 0) this.command(WHEEL[this.wheelSel].id);
+    if (choose && this.wheelSel >= 0) this.command(this.wheel.items[this.wheelSel].id);
   }
-  markWheel() { this.ui.opts.forEach((o, i) => o.classList.toggle('sel', i === this.wheelSel)); this.ui.cancel.classList.toggle('sel', this.wheelSel === CANCEL); }
+  markWheel() { const W = this.wheel; if (!W) return; W.opts.forEach((o, i) => o.classList.toggle('sel', i === this.wheelSel)); W.cancel.classList.toggle('sel', this.wheelSel === CANCEL); }
   updateWheel() {
     if (!this.enabled || !this.alive) { if (this.wheelOpen) this.closeWheel(false); return; }
     if (!this.wheelOpen) {
-      if (input.hit('KeyT') && G.state === 'play' && !G.ui.reading) this.openWheel();
+      if (G.state === 'play' && !G.ui.reading) { if (input.hit('KeyT')) this.openWheel('T'); else if (input.hit('KeyQ')) this.openWheel('Q'); }
       return;
     }
     if (G.state !== 'play') { this.closeWheel(false); return; }
-    // the mouse picks a direction while the wheel is up; letting go of Q (or a click) says it
+    const key = this.wk === 'Q' ? 'KeyQ' : 'KeyT', n = this.wheel.items.length;
+    // the mouse picks a direction while the wheel is up; letting go of the key (or a click) says it
     this.wx = clamp(this.wx + input.mdx, -140, 140); this.wy = clamp(this.wy + input.mdy, -140, 140);
     // the middle changes nothing, so a swipe across to the far side passes straight through;
     // the bottom slot is Cancel (and a right-click or Esc cancels too)
     if (Math.hypot(this.wx, this.wy) > 28) {
       let a = Math.atan2(this.wy, this.wx) - Math.PI / 2; a = ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-      const k = Math.round(a / SLOT_A) % SLOTS;
-      this.wheelSel = k === 0 ? CANCEL : WHEEL.findIndex((w, i) => slotOf(i) === k);
+      const k = Math.round(a / (Math.PI * 2 / (n + 1))) % (n + 1);
+      this.wheelSel = k === 0 ? CANCEL : this.wheel.items.findIndex((w, i) => slotOf(i, n) === k);
     }
     if (input.rclicked || input.hit('Escape') || (G.game && G.game.paused)) { this.closeWheel(false); return; }
     let dk = -1;
-    for (let k = 1; k <= WHEEL.length; k++) if (input.hit('Digit' + k)) dk = k - 1;
+    for (let k = 1; k <= n; k++) if (input.hit('Digit' + k)) dk = k - 1;
     // the number keys belong to the wheel while it's up, not the hotbar
     for (let k = 1; k <= 9; k++) delete input.pressed['Digit' + k];
     if (dk >= 0) { this.wheelSel = dk; this.closeWheel(true); return; }
     this.markWheel();
-    if (!input.touchMode && (!input.down('KeyT') || input.clicked)) this.closeWheel(true);
+    if (!input.touchMode && (!input.down(key) || input.clicked)) this.closeWheel(true);
   }
   command(id) {
     const p = G.player;
@@ -460,10 +490,15 @@ export class Partner {
       this.setMode('hide'); this.goal = spot; this.path = null; this.say('hide', { now: true });
       return;
     }
-    if (id === 'check') { this.noWay = false;
+    if (id === 'lead') return this.startLead();
+    if (id === 'watch') return this.startWatch();
+    if (id === 'danger') return this.markDanger();
+    if (id === 'clear') return this.clearMark();
+    if (id === 'search' || id === 'check') { this.noWay = false;
       const pz = p.zone;
       if (!this.onFloor || !pz || pz.kind !== 'floor' || pz.level !== this.level) { this.say('checkFar', { now: true }); return; }
-      const tgt = this.checkTarget();
+      const aim = id === 'search' && this.qAim ? this.qAim : null;
+      const tgt = this.checkTarget(aim);
       if (!tgt) { this.say('checkNo', { now: true }); return; }
       // a door it already knows is locked (it tried it, or heard you try it): it says so and stays
       this.lockedDoors = this.lockedDoors || new Set();
@@ -473,6 +508,8 @@ export class Partner {
       const m = this.mem, near = m && m.level === this.level && Math.hypot(m.x - tgt.x, m.z - tgt.z) < 8;
       let careful = false;
       if (near && m.kind === 'seen' && G.t - m.t < 40) { this.say('refuse', { now: true }); return; }
+      const ap = aim ? this.aimPoint(aim) : null;
+      if (this.inDanger(tgt.x, tgt.z, 2.5) || (ap && this.inDanger(ap.x, ap.z, 2.5))) { this.say('markedNo', { now: true }); return; }
       if (near && G.t - m.t < 25) {
         if (!(this.asked && G.t - this.asked < 15)) { this.asked = G.t; this.say('hesitate', { now: true }); return; }
         careful = true;
@@ -480,11 +517,13 @@ export class Partner {
       this.asked = 0;
       // your order, even if it was off on a look of its own: it sees this one through
       this.setMode('check'); this.goal = tgt; this.goalDoor = tgt.door; this.path = null; this.at = false; this.saw = null; this.auto = false; this.triedDoor = null;
+      if (aim) this.setJobMark('search', tgt.door ? tgt.door.mid.x : ap.x, tgt.door ? tgt.door.mid.z : ap.z);
       this.careful = careful || this.tense > 0.3;
       this.say(careful ? 'careful' : 'check', { now: true });
     }
   }
   setMode(m) {
+    if (this.jobMark && m !== this.jobMark.mode) this.dropMark(this.jobMark);
     this.mode = m; this.path = null; this.pi = 0; this.stuckT = 0; this.hideHere = false; this.moving = false;
     if (m !== 'check' && m !== 'return') this.careful = false;
     if (m === 'follow') this.rejoin();
@@ -588,6 +627,8 @@ export class Partner {
       else if (this.mode === 'follow') { if (!this.closeUntil) this.maybeSearch(dt); if (this.mode === 'follow') intent = this.doFollow(dt); }
       if (this.mode === 'wait') intent = this.doWait(dt);
       else if (this.mode === 'hide') intent = this.doHide(dt);
+      else if (this.mode === 'watch') intent = this.doWatch(dt);
+      else if (this.mode === 'lead') intent = this.doLead(dt);
       else if ((this.mode === 'check' || this.mode === 'return') && !(this.pauseT > 0)) intent = this.doCheck(dt);
     }
     // never into it: a step that would take it within reach of the thing in the building isn't taken
@@ -615,6 +656,7 @@ export class Partner {
     this.root.position.copy(this.pos); this.root.rotation.set(0, this.yaw, 0);
     this.root.visible = this.visibleNow();
     this.updateTalk(dt);
+    this.updateMarks(dt);
   }
   // your footsteps, as a line it can walk: every 0.35 m you move, and what kind of place it was
   recordTrail(p) {
@@ -959,7 +1001,7 @@ export class Partner {
     this.repathT -= dt;
     if (!this.path || this.repathT <= 0) {
       this.repathT = 0.8;
-      const np = g.findPath(this.pos.x, this.pos.z, x, z, 25000);
+      const np = g.findPath(this.pos.x, this.pos.z, x, z, 25000, this.avoidCost(x, z));
       if (np) { this.path = np; this.pi = 1; } else if (!this.path) { if (onArrive) onArrive(false); return { mx: 0, mz: 0, crouch, run: false }; }
     }
     if (Math.hypot(x - this.pos.x, z - this.pos.z) < stop) { this.path = null; if (onArrive) onArrive(true); return { mx: 0, mz: 0, crouch, run: false }; }
@@ -1047,8 +1089,172 @@ export class Partner {
   }
   // what you're looking at: a door your view is on (the nearest to the middle of your view, as far as the view
   // goes), else the spot your view reaches, however far down a corridor that is
-  checkTarget() {
-    const p = G.player, e = p.eyePos(new THREE.Vector3()), f = p.fwd;
+  // ================= marks (Q) =================
+  // where the ray you were aiming along first meets something solid, on your floor
+  // the floor you can see furthest along it (a ray through glass or out of a window runs on, so it comes back
+  // until it's floor you can actually see)
+  aimPoint(aim) {
+    const hit = G.world.raycast(aim.e, aim.f, 40), t = hit ? Math.max(0.5, hit.t - 0.15) : 40;
+    const fl = G.world.floors.get(aim.level != null ? aim.level : this.level), e = aim.e, f = aim.f;
+    if (fl && fl.grid) {
+      const g = fl.grid;
+      for (let k = t; k > 0.8; k -= 0.4) {
+        const w = g.nearestWalkable(e.x + f.x * k, e.z + f.z * k, 0.7); if (!w) continue;
+        const wx = (w[0] + 0.5) * SS, wz = (w[1] + 0.5) * SS;
+        if (g.losBlocked(e.x, e.y - fl.y, e.z, wx, 1.0, wz)) continue;
+        const kk = Math.hypot(wx - e.x, wz - e.z);
+        return { x: wx, y: fl.y + 1.0, z: wz, t: kk };
+      }
+    }
+    return { x: e.x + f.x * t, y: e.y + f.y * t, z: e.z + f.z * t, t };
+  }
+  newMark(kind, x, z, extra = {}) {
+    const fy = this.zone && this.zone.floor ? this.zone.floor.y : G.player.pos.y;
+    const m = { kind, x, z, y: fy + (kind === 'danger' ? 1.1 : 1.3), level: G.player.zone ? G.player.zone.level : this.level, t: G.t, ...extra };
+    if (this.ui.markLayer) {
+      m.el = document.createElement('div'); m.el.className = 'pmark ' + kind;
+      m.el.innerHTML = ICONS[kind] + '<span></span>'; m.txt = m.el.querySelector('span');
+      this.ui.markLayer.appendChild(m.el);
+    }
+    (this.marks = this.marks || []).push(m);
+    return m;
+  }
+  dropMark(m) { if (!m) return; if (m.el) m.el.remove(); this.marks = (this.marks || []).filter((k) => k !== m); if (this.jobMark === m) this.jobMark = null; }
+  // one job at a time: a new Search or Watch replaces the last one
+  setJobMark(kind, x, z) { this.dropMark(this.jobMark); this.jobMark = this.newMark(kind, x, z, { mode: kind === 'search' ? 'check' : 'watch' }); }
+  dangers() { return (this.marks || []).filter((m) => m.kind === 'danger' && m.level === this.level); }
+  inDanger(x, z, r = 2.5) { return this.dangers().some((m) => Math.hypot(m.x - x, m.z - z) < r); }
+  // a marked danger costs extra to walk near, so it goes the long way round unless there's no other
+  avoidCost(gx, gz) {
+    const D = this.dangers().filter((m) => Math.hypot(m.x - gx, m.z - gz) > 3);
+    if (!D.length) return null;
+    const pts = D.map((m) => [m.x / SS, m.z / SS]), R = 3.2 / SS, R2 = R * R;
+    const N2 = (2.4 / SS) ** 2;
+    return (sx, sz) => { let c = 0; for (const q of pts) { const dx = sx - q[0], dz = sz - q[1], d2 = dx * dx + dz * dz; if (d2 < N2) c += 6; else if (d2 < R2) c += 1.5 * (1 - d2 / R2); } return c; };
+  }
+  markDanger() {
+    if (!this.qAim) return;
+    const a = this.aimPoint(this.qAim), D = (this.marks || []).filter((m) => m.kind === 'danger');
+    if (D.length >= MAX_DANGER) this.dropMark(D[0]);
+    this.newMark('danger', a.x, a.z, { y: a.y });
+    this.path = null;
+    this.say(this.tense > 0.4 ? 'markedDangerQuiet' : 'markedDanger', { now: true });
+  }
+  clearMark() {
+    if (!this.qAim || !this.marks || !this.marks.length) return;
+    const a = this.aimPoint(this.qAim), e = this.qAim.e, f = this.qAim.f;
+    // the mark nearest the line you're looking along
+    let best = null, bd = 2.2;
+    for (const m of this.marks) {
+      const vx = m.x - e.x, vz = m.z - e.z, t = Math.max(0, vx * f.x + vz * f.z), d = Math.hypot(vx - f.x * t, vz - f.z * t);
+      const dd = Math.min(d, Math.hypot(m.x - a.x, m.z - a.z));
+      if (dd < bd) { bd = dd; best = m; }
+    }
+    if (!best) return;
+    if (best === this.jobMark) { this.dropMark(best); this.setMode('follow'); this.say('follow', { now: true }); }
+    else { this.dropMark(best); this.path = null; this.say('markCleared', { now: true }); }
+  }
+  // Watch: from a spot where it can see the place (not on top of it), facing it, until you say otherwise
+  startWatch() {
+    const p = G.player, pz = p.zone;
+    if (!this.qAim) return;
+    if (!this.onFloor || !pz || pz.kind !== 'floor' || pz.level !== this.level) { this.say('checkFar', { now: true }); return; }
+    const a = this.aimPoint(this.qAim), g = this.zone.floor.grid, e = this.qAim.e, f = this.qAim.f, fy = this.zone.floor.y;
+    const m = this.mem;
+    if (m && m.kind === 'seen' && m.level === this.level && G.t - m.t < 40 && Math.hypot(m.x - a.x, m.z - a.z) < 6) { this.say('refuse', { now: true }); return; }
+    // back along your line of sight from the place, 3 to 6 m off it, somewhere it can stand and walk to
+    let spot = null;
+    const bx = e.x - a.x, bz = e.z - a.z, bl = Math.hypot(bx, bz) || 1;
+    for (let k = Math.min(bl - 0.5, 4.5); k > 1; k -= 0.5) {
+      const w = g.nearestWalkable(a.x + bx / bl * k, a.z + bz / bl * k, 1.0); if (!w) continue;
+      const wx = (w[0] + 0.5) * SS, wz = (w[1] + 0.5) * SS;
+      if (g.losBlocked(wx, 1.3, wz, a.x, a.y - fy, a.z)) continue;
+      if (this.inDanger(wx, wz, 2.5)) continue;
+      if (!g.findPath(this.pos.x, this.pos.z, wx, wz, 25000)) continue;
+      spot = { x: wx, z: wz }; break;
+    }
+    if (!spot) { const w = g.nearestWalkable(e.x, e.z, 1.5); if (w) spot = { x: (w[0] + 0.5) * SS, z: (w[1] + 0.5) * SS }; }
+    if (!spot) { this.say('noWay', { now: true }); return; }
+    this.setMode('watch'); this.goal = spot; this.watchAt = { x: a.x, y: a.y, z: a.z }; this.at = false;
+    this.setJobMark('watch', a.x, a.z); this.jobMark.y = a.y;
+    this.say('watch', { now: true });
+  }
+  doWatch(dt) {
+    if (!this.onFloor) { this.setMode('follow'); return this.idle(dt, false); }
+    if (!this.at) return this.pathTo(this.goal.x, this.goal.z, dt, { stop: 0.4, run: this.tense < 0.3 && Math.hypot(this.goal.x - this.pos.x, this.goal.z - this.pos.z) > 4, onArrive: (ok) => { this.at = true; } });
+    return { mx: 0, mz: 0, crouch: this.tense > 0.5, run: false };
+  }
+  // You go first: a few steps ahead the way you're heading, opening doors and looking round corners before you get there
+  startLead() {
+    if (!this.onFloor) { this.say('checkFar', { now: true }); return; }
+    // something it saw or heard up ahead lately: it says so, and it doesn't
+    const p = G.player, h = this.tagHead || { x: p.fwd.x, z: p.fwd.z };
+    const m = this.mem;
+    if (m && m.level === this.level && G.t - m.t < 30) {
+      const ax = m.x - p.pos.x, az = m.z - p.pos.z, ahead = ax * h.x + az * h.z;
+      if (ahead > 0 && Math.hypot(ax, az) < 16) { this.say(m.kind === 'seen' ? 'leadNoSeen' : 'leadNoHeard', { now: true }); return; }
+    }
+    this.setMode('lead'); this.leadT = 0; this.say('lead', { now: true });
+  }
+  doLead(dt) {
+    const p = G.player, pz = p.zone;
+    if (!this.onFloor || !pz || pz.kind !== 'floor' || pz.level !== this.level) { this.setMode('follow'); return this.idle(dt, false); }
+    const g = this.zone.floor.grid;
+    // which way you're going: where you've been walking, or failing that where you're looking
+    const v = Math.hypot(p.vel.x, p.vel.y);
+    if (v > 0.6) { const hx = p.vel.x / v, hz = p.vel.y / v; this.leadHead = { x: hx, z: hz }; }
+    if (!this.leadHead) this.leadHead = { x: p.fwd.x / (Math.hypot(p.fwd.x, p.fwd.z) || 1), z: p.fwd.z / (Math.hypot(p.fwd.x, p.fwd.z) || 1) };
+    this.leadT -= dt;
+    if (this.leadT <= 0 || !this.leadGoal) {
+      this.leadT = 0.9;
+      // the furthest point 3 to 6 m ahead of you it can see you from and get to, not through a wall
+      let goal = null;
+      for (let k = 6; k >= 3; k -= 0.5) {
+        const w = g.nearestWalkable(p.pos.x + this.leadHead.x * k, p.pos.z + this.leadHead.z * k, 0.8); if (!w) continue;
+        const wx = (w[0] + 0.5) * SS, wz = (w[1] + 0.5) * SS;
+        if (!g.walkLine(p.pos.x, p.pos.z, wx, wz) && !g.findPath(p.pos.x, p.pos.z, wx, wz, 6000)) continue;
+        if (this.inDanger(wx, wz, 3)) { if (!this.balkSaid || G.t - this.balkSaid > 12) { this.balkSaid = G.t; this.say('leadBalk'); } goal = null; break; }
+        goal = { x: wx, z: wz }; break;
+      }
+      if (goal && (!this.leadGoal || Math.hypot(goal.x - this.leadGoal.x, goal.z - this.leadGoal.z) > 0.8)) { this.leadGoal = goal; this.path = null; }
+      if (!goal) this.leadGoal = null;
+    }
+    // something it has just seen or heard ahead: it stops leading and comes back beside you
+    if (this.mem && G.t - this.mem.t < 3 && this.mem.level === this.level) { this.say(this.mem.kind === 'seen' ? 'leadNoSeen' : 'leadNoHeard'); this.setMode('follow'); return this.idle(dt, true); }
+    if (!this.leadGoal) return this.idle(dt, false);
+    const d = Math.hypot(this.leadGoal.x - this.pos.x, this.leadGoal.z - this.pos.z);
+    if (d < 0.6) { this.leadLook = (this.leadLook || 0) + dt; return { mx: 0, mz: 0, crouch: this.tense > 0.4, run: false }; }
+    this.leadLook = 0;
+    return this.pathTo(this.leadGoal.x, this.leadGoal.z, dt, { stop: 0.5, run: d > 4 && this.tense < 0.3, crouch: this.tense > 0.5 });
+  }
+  updateMarks(dt) {
+    const M = this.marks; if (!M || !M.length) return;
+    // a danger mark lasts a minute and a half; a job's mark goes with the job
+    for (const m of [...M]) {
+      if (m.kind === 'danger' && G.t - m.t > DANGER_SECS) this.dropMark(m);
+      else if (m === this.jobMark && this.mode !== m.mode) this.dropMark(m);
+    }
+    const cam = G.cam, p = G.player; if (!cam || !p) return;
+    const W = innerWidth, H = innerHeight, pl = p.zone ? p.zone.level : null;
+    for (const m of this.marks) {
+      if (!m.el) continue;
+      tv.set(m.x, m.y, m.z).project(cam);
+      const behind = tv.z > 1 || m.level !== pl;
+      if (behind) { m.el.style.display = 'none'; continue; }
+      m.el.style.display = '';
+      m.el.style.transform = `translate(${((tv.x + 1) / 2 * W).toFixed(1)}px, ${((1 - tv.y) / 2 * H).toFixed(1)}px) translate(-50%, -50%)`;
+      const d = Math.hypot(m.x - p.pos.x, m.z - p.pos.z);
+      m.txt.textContent = Math.round(d * 3.281) + ' ft';
+      // faint through walls
+      m.occT = (m.occT || 0) - dt;
+      if (m.occT <= 0) {
+        m.occT = 0.25; const e = p.eyePos(tv2); const dx = m.x - e.x, dy = m.y - e.y, dz = m.z - e.z, l = Math.hypot(dx, dy, dz) || 1;
+        const hit = G.world.raycast(e, tv.set(dx / l, dy / l, dz / l), l); m.el.classList.toggle('hid', !!(hit && hit.t < l - 0.4));
+      }
+    }
+  }
+  checkTarget(aim = null) {
+    const p = G.player, e = aim ? aim.e : p.eyePos(new THREE.Vector3()), f = aim ? aim.f : p.fwd;
     const hit = G.world.raycast(e, f, 40);
     const t = hit ? hit.t : 40;
     if (t < 2.2) return null;
@@ -1073,7 +1279,7 @@ export class Partner {
       if (!w) continue;
       const wx = (w[0] + 0.5) * SS, wz = (w[1] + 0.5) * SS;
       // somewhere you can see, that it can actually walk to (not behind a glass wall or a counter)
-      if (!g.losBlocked(e.x, e.y - this.zone.floor.y, e.z, wx, 1.2, wz) && g.findPath(this.pos.x, this.pos.z, wx, wz, 25000)) return { x: wx, z: wz, door: null };
+      if (!g.losBlocked(e.x, e.y - this.zone.floor.y, e.z, wx, 1.2, wz) && g.findPath(this.pos.x, this.pos.z, wx, wz, 25000)) return { x: wx, z: wz, door: null, hx: e.x + f.x * t, hz: e.z + f.z * t };
     }
     return null;
   }
@@ -1185,6 +1391,8 @@ export class Partner {
     const coming = !!mo && (mo.state === 'hunt' || mo.state === 'kill' || dMo < 3 || dPMo < 3 || (dP0 > 5 && dMo < 15 && this.mode !== 'hide' && this.mode !== 'wait'));
     const quiet = (k) => { if (!this.warnedCalm && (!this.lastCalm || G.t - this.lastCalm > 20)) { this.warnedCalm = true; this.lastCalm = G.t; this.say(k, { now: true }); } };
     if (this.mode === 'hide' || this.hideHere) { quiet('spottedNear'); return; }
+    // watching a spot you marked and it's there: that's what it was watching for
+    if (this.mode === 'watch' && this.watchAt && mo && Math.hypot(mo.pos.x - this.watchAt.x, mo.pos.z - this.watchAt.z) < 7 && !coming) { quiet('watchSaw'); return; }
     if (this.mode === 'wait' && !coming) { quiet('spottedNear'); return; }
     if (coming) {
       this.endCheckQuiet();
@@ -1213,6 +1421,7 @@ export class Partner {
       if (this.auto) { this.say('backOut', { now: true }); this.endCheck(); return; }
       if (!this.careful) { this.say('backOut', { now: true }); this.mode = 'return'; this.path = null; return; }
     }
+    if (this.mode === 'watch' && this.watchAt && m && Math.hypot(m.x - this.watchAt.x, m.z - this.watchAt.z) < 7) { this.heardSaidT = G.t; this.say('watchHeard'); return; }
     if (!this.heardSaidT || G.t - this.heardSaidT > 35) { this.heardSaidT = G.t; this.say(Math.random() < 0.5 ? 'suspicious' : 'heard'); }
   }
   endCheckQuiet() { this.at = false; this.saw = null; this.auto = false; this.triedDoor = null; this.lookSweep = 0; this.path = null; }
@@ -1346,7 +1555,7 @@ export class Partner {
     const at = (x, y, z) => { want = Math.atan2(-(x - h.x), -(z - h.z)); pitch = clamp(Math.atan2(y - h.y, Math.hypot(x - h.x, z - h.z)), -0.5, 0.4); };
     // are you looking at it: your view on it, close enough, nothing between
     const e = p.eyePos(tv), dx = h.x - e.x, dy = h.y - e.y, dz = h.z - e.z, dl = Math.hypot(dx, dy, dz) || 1;
-    const staring = dl < 7 && (dx * p.fwd.x + dy * p.fwd.y + dz * p.fwd.z) / dl > 0.975 && this.seenByPlayer();
+    const staring = dl < 7 && this.mode !== 'lead' && Math.hypot(p.vel.x, p.vel.y) < 1.2 && (dx * p.fwd.x + dy * p.fwd.y + dz * p.fwd.z) / dl > 0.975 && this.seenByPlayer();
     if (staring) { if (!this.stareT) this.stareDelay = 0.5 + Math.random() * 0.7; this.stareT = (this.stareT || 0) + dt; this.unstareT = 0; }
     else { this.unstareT = (this.unstareT || 0) + dt; if (this.unstareT > 0.6) { this.stareT = 0; this.gagDone = false; } }
     // what you've been looking at a while (not it)
@@ -1380,6 +1589,8 @@ export class Partner {
     else if (this.cur && dl < 10) { at(e.x, e.y, e.z); strong = true; if (this.cur) pitch += Math.sin(G.t * 9) * 0.015; }
     else if (this.stareT > this.stareDelay) { at(e.x, e.y, e.z); strong = true; }
     else if (this.mode === 'check' && this.at) { want = this.yaw + (this.lookSweep || 0); }
+    else if (this.mode === 'watch' && this.at && this.watchAt) { at(this.watchAt.x, this.watchAt.y, this.watchAt.z); strong = true; }
+    else if (this.mode === 'lead' && this.leadHead && this.speed < 0.3 && this.leadLook > 0.4) { want = Math.atan2(-this.leadHead.x, -this.leadHead.z) + Math.sin(this.leadLook * 1.3) * 0.9; }
     else if (this.shareT > 0 && this.shareDelay <= 0 && this.shareP) { at(this.shareP.x, this.shareP.y, this.shareP.z); strong = Math.abs(angDiff(this.yaw, want)) < 1.6; }
     else {
       // little glances: round the room standing, ahead and to the sides walking; now and then at you
@@ -1407,7 +1618,7 @@ export class Partner {
     const p = G.player, near = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) < 4.5;
     if (this.speed > 0.3 || !near || this.mode === 'check' || this.mode === 'return') this.lightIdle = 0; else this.lightIdle = (this.lightIdle || 0) + dt;
     const hiding = this.hideHere || this.mode === 'hide';
-    const want = !this.seizedBy && this.alive && !hiding && (this.mode === 'check' || this.mode === 'return' || this.lightIdle < 6);
+    const want = !this.seizedBy && this.alive && !hiding && (this.mode === 'check' || this.mode === 'return' || this.mode === 'watch' || this.mode === 'lead' || this.lightIdle < 6);
     if (want !== this.lightOn) { this.lightOn = want; if (G.audio && this.root.visible) { const h = this.headPos(tv); G.audio.play('flash', { on: want, pos: { x: h.x, y: h.y - 0.4, z: h.z }, vol: 0.35 }); } }
     this.lightK = damp(this.lightK, this.lightOn ? 1 : 0, 10, dt);
     const s = this.spot;

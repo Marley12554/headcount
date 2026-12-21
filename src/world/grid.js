@@ -410,7 +410,9 @@ export class FloorGrid {
     }
     return null;
   }
-  findPath(x0, z0, x1, z1, maxNodes = 60000) {
+  // extra(sx, sz), if given, adds a cost to stepping onto that subcell: a place to give a wide berth, for a
+  // reason the caller knows (somewhere it was seen, a marked danger), without walling it off
+  findPath(x0, z0, x1, z1, maxNodes = 60000, extra = null) {
     if (this.navPrep) this.navPrep();
     const s = this.nearestWalkable(x0, z0, 2), g = this.nearestWalkable(x1, z1, 3);
     if (!s || !g) return null;
@@ -454,7 +456,7 @@ export class FloorGrid {
         if (ddx && ddz && (!this.navOk(cx + ddx, cz) || !this.navOk(cx, cz + ddz))) continue;
         const ni = nz * W + nx;
         if (st[ni] === gen + 1) continue;
-        const ng = gs[c] + cost + (this.clear[ni] < 4 ? 0.4 : 0);
+        const ng = gs[c] + cost + (this.clear[ni] < 4 ? 0.4 : 0) + (extra ? extra(nx, nz) : 0);
         if (st[ni] !== gen || ng < gs[ni]) { gs[ni] = ng; par[ni] = c; st[ni] = gen; push(ni, ng + h(ni)); }
       }
     }
@@ -462,7 +464,7 @@ export class FloorGrid {
     const pts = [];
     for (let c = gi; c !== -1; c = par[c]) pts.push([(c % W + 0.5) * SS, (((c / W) | 0) + 0.5) * SS]);
     pts.reverse();
-    return this.smoothPath(pts);
+    return this.smoothPath(pts, extra);
   }
   walkLine(ax, az, bx, bz) {
     const len = Math.hypot(bx - ax, bz - az), n = Math.ceil(len / (SS * 0.5));
@@ -473,13 +475,16 @@ export class FloorGrid {
     }
     return true;
   }
-  smoothPath(pts) {
+  // a shortcut is taken only where it's walkable and, with an extra cost, no dearer than the path it skips
+  // (or the straight line would cut back through the place the path went round)
+  smoothPath(pts, extra = null) {
     if (pts.length < 3) return pts;
     const out = [pts[0]];
+    const lineCost = (ax, az, bx, bz) => { const n = Math.ceil(Math.hypot(bx - ax, bz - az) / SS); let c = 0; for (let k = 1; k <= n; k++) { const t = k / n; c += extra(Math.floor((ax + (bx - ax) * t) * SUB), Math.floor((az + (bz - az) * t) * SUB)); } return c; };
     let a = 0;
     while (a < pts.length - 1) {
       let b = pts.length - 1;
-      while (b > a + 1 && !this.walkLine(pts[a][0], pts[a][1], pts[b][0], pts[b][1])) b--;
+      while (b > a + 1 && (!this.walkLine(pts[a][0], pts[a][1], pts[b][0], pts[b][1]) || (extra && lineCost(pts[a][0], pts[a][1], pts[b][0], pts[b][1]) > 0.5))) b--;
       out.push(pts[b]); a = b;
     }
     return out;

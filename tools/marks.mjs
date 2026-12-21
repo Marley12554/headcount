@@ -1,0 +1,108 @@
+// The Q wheel's marks and You go first: Search goes and looks where you aimed, Watch stands off and faces it,
+// Danger is walked round and refused, Clear takes a mark off, You go first keeps a few steps ahead of you.
+// usage: npm run dev && CHROME_PATH=... node tools/marks.mjs
+import { open } from './harness.mjs';
+const { ev, close } = await open({ w: 960, h: 540 });
+const r = await ev(() => {
+  const G = __G, I = G.input, pa = G.partner, fails = [], rows = [];
+  G.game.startHeadless(); G.game.powerOn(); G.monster.reset && G.monster.reset(); G.monster.active = false; G.director.cool = 1e9; G.director.canHunt = () => false;
+  const frame = (keys = {}, extra = {}) => { I.keys = keys; I.mdx = 0; I.mdy = 0; Object.assign(I, extra); G.game.sim(1 / 30, () => G.world.updateVisibility()); I.endFrame(); };
+  const idle = (s, until) => { for (let t = 0; t < s; t += 1 / 30) { frame(); if (until && until()) return t; } return s; };
+  const place = (x, z, yaw, pitch = 0) => { G.game.tp(x, 12, z, yaw, pitch); G.player.vel.set(0, 0); };
+  const E = -Math.PI / 2; // facing +x along the floor 3 corridor
+  const said = []; const s0 = pa.say.bind(pa); pa.say = (k, o) => { said.push(k); return s0(k, o); };
+  const cmds = []; const c0 = pa.command.bind(pa); pa.command = (id) => { cmds.push(id); return c0(id); };
+  const fresh = () => { place(16, 25.25, E); pa.enable(true); pa.place(15.2, 12, 25.6, E); pa.setMode('follow'); (pa.marks || []).slice().forEach((m) => pa.dropMark(m)); said.length = 0; cmds.length = 0; idle(0.5); };
+
+  // the Q key itself: hold Q, move the mouse up-left (Search), let go
+  fresh();
+  I.pressed.KeyQ = true; frame({ KeyQ: true });
+  rows.push(`Q pressed: wheel ${pa.wheelOpen ? 'open' : 'shut'} (${pa.wk})`);
+  if (!pa.wheelOpen || pa.wk !== 'Q') fails.push('Q did not open the mark wheel');
+  frame({ KeyQ: true }, { mdx: -40, mdy: -100 }); rows.push(`  aiming up-left picks ${pa.wheel.items[pa.wheelSel] ? pa.wheel.items[pa.wheelSel].id : pa.wheelSel}`);
+  frame({});
+  if (cmds[0] !== 'search') fails.push(`letting go of Q said ${cmds[0] || 'nothing'}, not search`);
+  // Search: it goes and looks, the mark shows while it does, and goes when it's done
+  const hadMark = !!(pa.jobMark && pa.jobMark.kind === 'search');
+  let reach = 99; const t1 = idle(30, () => { reach = Math.min(reach, Math.hypot(pa.pos.x - (pa.goal ? pa.goal.x : 99), pa.pos.z - (pa.goal ? pa.goal.z : 99))); return pa.mode === 'follow'; });
+  rows.push(`search: mark shown ${hadMark}, got within ${reach.toFixed(1)} m of the spot, done after ${t1.toFixed(1)} s, said ${said.join(',')}, mark left ${!!pa.jobMark}`);
+  if (!hadMark) fails.push('no search mark');
+  if (pa.mode !== 'follow' || pa.jobMark) fails.push('search did not finish and clear its mark');
+  if (!said.includes('clear') && !said.includes('item')) fails.push('it never reported what it found');
+
+  // Watch: it stands off the spot, faces it, and stays
+  fresh(); pa.openWheel('Q'); pa.wheelSel = 1; pa.closeWheel(true);
+  idle(12);
+  const w = pa.watchAt, dW = w ? Math.hypot(pa.pos.x - w.x, pa.pos.z - w.z) : 0;
+  const face = w ? Math.atan2(-(w.x - pa.pos.x), -(w.z - pa.pos.z)) : 0, look = pa.yaw + (pa.headYaw || 0);
+  const off = Math.abs(Math.atan2(Math.sin(face - look), Math.cos(face - look)));
+  rows.push(`watch: mode ${pa.mode}, there ${pa.at}, ${dW.toFixed(1)} m from the spot, facing it within ${(off * 57.3).toFixed(0)} deg, mark ${pa.jobMark ? pa.jobMark.kind : 'none'}`);
+  if (pa.mode !== 'watch' || !pa.at) fails.push('watch: it did not get to its spot');
+  if (dW < 1 || dW > 7) fails.push(`watch: stood ${dW.toFixed(1)} m from the spot`);
+  if (off > 0.6) fails.push('watch: not facing the spot');
+  // a T order ends the watch and its mark
+  pa.command('follow'); idle(0.2);
+  if (pa.jobMark) fails.push('the watch mark stayed after Stay close');
+
+  // Danger: marked down the corridor; a search there is refused, You go first won't go past it, it can be cleared
+  fresh(); G.game.tp(16, 12, 25.25, E, 0); pa.openWheel('Q'); pa.wheelSel = 2; pa.closeWheel(true);
+  const dm = (pa.marks || []).find((m) => m.kind === 'danger');
+  rows.push(`danger: mark at ${dm ? dm.x.toFixed(1) + ',' + dm.z.toFixed(1) : 'none'}, said ${said.join(',')}`);
+  if (!dm) fails.push('no danger mark');
+  // a search aimed at the same spot
+  said.length = 0; pa.openWheel('Q'); pa.wheelSel = 0; pa.closeWheel(true); idle(0.3);
+  rows.push(`  a search at it: mode ${pa.mode}, said ${said.join(',')}`);
+  if (pa.mode === 'check') fails.push('it went to search a spot marked dangerous');
+  // clearing it
+  pa.openWheel('Q'); pa.wheelSel = 3; pa.closeWheel(true);
+  rows.push(`  cleared: ${!(pa.marks || []).some((m) => m.kind === 'danger')}`);
+  if ((pa.marks || []).some((m) => m.kind === 'danger')) fails.push('clear did not remove the danger mark');
+  // three at most, and they lapse
+  for (let k = 0; k < 4; k++) { G.game.tp(16, 12, 25.25, E + (k - 1.5) * 0.15, 0); pa.openWheel('Q'); pa.wheelSel = 2; pa.closeWheel(true); }
+  const nD = (pa.marks || []).filter((m) => m.kind === 'danger').length;
+  idle(92);
+  const nD2 = (pa.marks || []).filter((m) => m.kind === 'danger').length;
+  rows.push(`  four danger marks made, ${nD} kept; after 92 s, ${nD2} left`);
+  if (nD !== 3) fails.push(`kept ${nD} danger marks, not 3`);
+  if (nD2) fails.push('danger marks did not lapse');
+
+  // a danger mark in an open room bends its path round it (when there's room to)
+  const f0 = G.world.floors.get(3), g = f0.grid;
+  let best = null;
+  for (let tries = 0; tries < 400 && !best; tries++) {
+    const ax = 14 + Math.random() * 30, az = 4 + Math.random() * 40, bx = ax + (Math.random() - 0.5) * 16, bz = az + (Math.random() - 0.5) * 16;
+    const p0 = g.findPath(ax, az, bx, bz, 25000); if (!p0 || p0.length < 3) continue;
+    const mid = p0[Math.floor(p0.length / 2)];
+    if (Math.hypot(mid[0] - ax, mid[1] - az) < 4 || Math.hypot(mid[0] - bx, mid[1] - bz) < 4) continue;
+    const ws = g.nearestWalkable(mid[0], mid[1], 0.1); if (!ws) continue;
+    // open floor round the middle
+    let open = 0; for (let a = 0; a < 8; a++) { const q = g.nearestWalkable(mid[0] + Math.cos(a) * 2.5, mid[1] + Math.sin(a) * 2.5, 0.1); if (q) open++; }
+    if (open < 7) continue;
+    best = { ax, az, bx, bz, mx: mid[0], mz: mid[1], p0 };
+  }
+  if (best) {
+    pa.place(best.ax, 12, best.az, 0); (pa.marks || []).slice().forEach((m) => pa.dropMark(m));
+    const dmk = pa.newMark('danger', best.mx, best.mz);
+    const p1 = g.findPath(best.ax, best.az, best.bx, best.bz, 25000, pa.avoidCost(best.bx, best.bz));
+    const minD = (P) => Math.min(...P.map((q) => Math.hypot(q[0] - best.mx, q[1] - best.mz)));
+    rows.push(`  open floor: closest pass ${minD(best.p0).toFixed(1)} m without the mark, ${p1 ? minD(p1).toFixed(1) : '-'} m with it`);
+    if (!p1 || minD(p1) < 2) fails.push('the path did not bend round the danger mark');
+    pa.dropMark(dmk);
+  } else rows.push('  (no open spot found to test the bend)');
+
+  // You go first: walking the corridor, it keeps ahead of you
+  fresh(); pa.command('lead'); idle(1);
+  let ahead = 0, n = 0, far = 0;
+  for (let t = 0; t < 14; t += 1 / 30) {
+    const p = G.player; p.yaw = E;
+    frame(p.pos.x < 30 ? { KeyW: true } : {});
+    if (t > 3 && p.pos.x < 30) { n++; const lead = pa.pos.x - p.pos.x; if (lead > 1) ahead++; if (lead > 7.5) far++; }
+  }
+  rows.push(`you go first: ahead of you ${(ahead / Math.max(1, n) * 100).toFixed(0)}% of the walk, too far ahead ${far} frames, said ${said.join(',')}`);
+  if (ahead / Math.max(1, n) < 0.6) fails.push('You go first: it did not keep ahead');
+  if (far > 10) fails.push('You go first: it ran off too far ahead');
+  return { rows, fails };
+});
+r.rows.forEach((s) => console.log('  ' + s));
+console.log(r.fails.length ? 'FAIL\n- ' + r.fails.join('\n- ') : 'ok');
+await close();
