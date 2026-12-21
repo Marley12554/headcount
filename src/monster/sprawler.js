@@ -10,7 +10,15 @@ import faceURL from './sprawler_face.png';
 // matte black, and untouched by the haze, so it stays a hard black shape at any distance: something laid over the
 // corridor rather than part of it
 // (unlit: a lit black still went pale gray under the flashlight; the picture's body is a flat black shape)
-const BLACK = new THREE.MeshBasicMaterial({ color: 0x040404, fog: false });
+// flat black that ignores the room's light (it shouldn't belong there), with only a faint cold edge where a
+// limb turns away from you, so it reads as a thin round shape and not a cut-out
+const BLACK = new THREE.ShaderMaterial({
+  uniforms: { rim: { value: new THREE.Color(0x0c0d0f) } },
+  vertexShader: `varying vec3 vN; varying vec3 vV;
+    void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+  fragmentShader: `uniform vec3 rim; varying vec3 vN; varying vec3 vV;
+    void main() { float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); gl_FragColor = vec4(rim * pow(f, 3.2), 1.0); }`,
+});
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const tmp = V(), tmp2 = V(), UPV = V(0, 1, 0);
 
@@ -20,8 +28,8 @@ const tmp = V(), tmp2 = V(), UPV = V(0, 1, 0);
 const LIMBS = [
   { name: 'overhead', at: 'shoulder', len: [0.55, 1.15, 0.5, 1.35], r: [0.05, 0.032], end: 'hand', pref: [0.75, 0.8, 0.35], pole: [0.7, 1, 0] },
   { name: 'wallArm', at: 'shoulderL', len: [0.45, 1.1, 1.2], r: [0.048, 0.032], end: 'hand', pref: [-0.9, -0.55, 0.15], pole: [-0.6, 0.2, 0.3] },
-  { name: 'legIn', at: 'pelvis', len: [0.9, 1.15], r: [0.058, 0.034], end: 'foot', pref: [-0.25, -1, 0.15], pole: [0, 0.6, 0.5] },
-  { name: 'legOut', at: 'pelvis', len: [0.8, 0.7, 1.6], r: [0.055, 0.033], end: 'foot', pref: [0.8, -0.75, -0.1], pole: [0.3, 1, 0] },
+  { name: 'legIn', at: 'pelvis', len: [0.9, 1.15], r: [0.046, 0.028], end: 'foot', pref: [-0.25, -1, 0.15], pole: [0, 0.6, 0.5] },
+  { name: 'legOut', at: 'pelvis', len: [0.8, 0.7, 1.6], r: [0.044, 0.027], end: 'foot', pref: [0.8, -0.75, -0.1], pole: [0.3, 1, 0] },
 ];
 
 export class Sprawler {
@@ -51,7 +59,7 @@ export class Sprawler {
       const r = r0 + (r1 - r0) * (i / Math.max(1, n - 1));
       const seg = new THREE.Mesh(this.segGeo, BLACK); seg.userData.r = r; this.root.add(seg);
       const seg2 = new THREE.Mesh(this.segGeo, BLACK); this.root.add(seg2); seg.userData.seg2 = seg2;
-      const kn = new THREE.Mesh(this.knob, BLACK); kn.scale.setScalar(r * 1.18); this.root.add(kn);
+      const kn = new THREE.Mesh(this.knob, BLACK); kn.scale.setScalar(r * 1.04); this.root.add(kn);
       out.push({ seg, kn });
     }
     return out;
