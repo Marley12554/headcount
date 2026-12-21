@@ -122,12 +122,12 @@ function bookshelfAt(B, g, x, z, rot, len, seed) {
 }
 
 // a gently blinking work/emergency light fixture pair helper
-export function emergency(floor, B, x, y, z, ry, { dist = 8, intensity = 1.6, flicker = 'buzz', on = () => G.flag('power') } = {}) {
-  // mount flush on the nearest wall, lamps facing the room
-  const m = wallMount(floor.grid, x, y, z, 0.04);
+export function emergency(floor, B, x, y, z, ry, { dist = 8, intensity = 1.6, flicker = 'buzz', on = () => G.flag('power'), snap = true } = {}) {
+  // mount flush on the nearest wall, lamps facing the room (snap: false when x, z, ry already put it on a column)
+  const m = snap ? wallMount(floor.grid, x, y, z, 0.04) : null;
   if (m) { x = m.x; z = m.z; ry = m.ry; }
   P.emergLight(B, x, y, z, ry);
-  const fx = x + (m ? -Math.sin(ry) * 0.12 : 0), fz = z + (m ? -Math.cos(ry) * 0.12 : 0);
+  const fx = x + (m || !snap ? -Math.sin(ry) * 0.12 : 0), fz = z + (m || !snap ? -Math.cos(ry) * 0.12 : 0);
   floor.fixture({ x: fx, y: y - 0.15, z: fz, color: 0xffeccc, intensity: intensity * 5, dist, on, flicker });
 }
 

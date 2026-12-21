@@ -279,7 +279,7 @@ export const lobby = {
     });
     P.filing(B, g, 1.45, 18.6, R90, { h: 1.3 });
     P.filing(B, g, 1.45, 17.9, R90, { h: 1.3 });
-    P.lockers(B, g, 3.5, 20.145, R180, { n: 4 }); // back to the wall at z 20.4
+    P.lockers(B, g, 3.5, 20.145, R0, { n: 4 }); // back to the wall at z 20.4
     P.bin(B, g, 7.8, 14.0);
     P.poster(B, 'safety', 0.602, 1.6, 15.4, 0.5, 0.7, Math.PI / 2);
     // ---------------- mail room ----------------
@@ -366,14 +366,14 @@ export const lobby = {
     B.box('painted_metal', 2.6, 0, 35.25, 2.4, 2.4, 0.3);
     B.box('door_steel', 2.6, 0, 35.08, 1.8, 2.2, 0.04); sign(B, 'FREIGHT', 2.6, 2.3, 35.05, Math.PI, 0.4, 0.1);
     g.rasterBox(1.4, 34.95, 3.8, 35.4, 2.4);
-    P.wallPanel(B, 12.5, 1.1, 28.62, 0, { w: 0.8, h: 1.0, mat: 'door_fire' });
+    P.wallPanel(B, 12.5, 1.1, 28.72, Math.PI, { w: 0.8, h: 1.0, mat: 'door_fire' }); // door toward the room, back on the wall at 28.6
     sign(B, 'FIRE ALARM CONTROL', 12.5, 2.25, 28.62, 0, 0.6, 0.1, { bg: '#5a1510', fg: '#eee' });
-    for (let i = 0; i < 6; i++) B.box(i === 2 ? 'led_amber' : 'plastic_dark', 12.2 + i * 0.12, 1.7, 28.75, 0.04, 0.04, 0.01);
+    for (let i = 0; i < 6; i++) B.box(i === 2 ? 'led_amber' : 'plastic_dark', 12.2 + i * 0.12, 1.7, 28.726, 0.04, 0.04, 0.01);
     // stores along the back wall, in blocks
     P.boxes(B, g, 19, 34.6, { n: 8, seed: 21, spread: 1.6 });
     P.boxes(B, g, 27.4, 34.9, { n: 4, seed: 22, spread: 0.8 });
     for (const x of [8, 16, 22]) { B.box('plastic_gray', x, 0, 34.6, 0.7, 1.0, 0.5); g.rasterBox(x - 0.35, 34.3, x + 0.35, 34.9, 1.0); }
-    P.lockers(B, g, 7.8, 28.855, R0, { n: 5 }); // back to the wall at z 28.6
+    P.lockers(B, g, 7.8, 28.855, R180, { n: 5 }); // back to the wall at z 28.6
     P.bin(B, g, 13.5, 30.0);
     // ---------------- loading ----------------
     // roll-up dock doors against the north wall (face at z 35.4), the coil box on top against it too; they

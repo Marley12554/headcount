@@ -105,6 +105,7 @@ export class Floor {
     g.cellMat.fill(0); g.floorMat.fill(0); g.ceilMat.fill(0);
     for (const r of def.regions || []) g.region(r[0], r[1], r[2], r[3], r[4]);
     this.B = new Builder();
+    this.B.level = this.level; // which floor its pieces are on (the wall-prop registry reads it)
     // distance from a point (floor-local) back along (dx, dz) to a wall of this floor, for seating signs
     this.B.mount = (x, y, z, dx, dz, maxT) => { const h = this.grid.raycast(x, y, z, dx, 0, dz, maxT); return h && h.ny === 0 ? h.t : null; };
   }

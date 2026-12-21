@@ -8,6 +8,13 @@ import { canvasTex } from '../render/textures.js';
 export const R0 = 0, R90 = Math.PI / 2, R180 = Math.PI, R270 = -Math.PI / 2;
 
 // footprint helper: local w (x) d (z), rotated
+// every floor-standing prop with a front (doors, drawers, a screen, a seat) and every wall-mounted fitting
+// records where it went, its size and which way its front faces, so the wall-prop check can find one that
+// faces into its wall or stands off it. Call it right after B.push: front is local -z for all of them.
+export function wallReg(B, kind, w, d, h, { mount = false, back = d / 2 } = {}) {
+  const e = B.top.elements, fl = Math.hypot(e[8], e[10]) || 1;
+  (globalThis.__WALL_PROPS || (globalThis.__WALL_PROPS = [])).push({ kind, L: B.level, x: e[12], y: e[13], z: e[14], fx: -e[8] / fl, fz: -e[10] / fl, w, d, h, mount, back });
+}
 export function foot(g, x, z, w, d, rot, h, opts) {
   const q = Math.round(rot / R90) & 1;
   const ww = q ? d : w, dd = q ? w : d;
@@ -158,7 +165,7 @@ export function chair(B, g, x, z, ry, { seed = 1, coll = true } = {}) {
 }
 
 export function filing(B, g, x, z, rot, { h = 1.3, drawers = 4, mat = 'painted_metal', w = 0.4 } = {}) {
-  B.push(x, 0, z, rot);
+  B.push(x, 0, z, rot); wallReg(B, 'filing cabinet', w, 0.6, h);
   B.box(mat, 0, 0, 0, w, h, 0.6);
   for (let i = 0; i < drawers; i++) { const y = 0.05 + (i * (h - 0.1)) / drawers; B.box(mat, 0, y + 0.02, -0.305, w - 0.04, (h - 0.1) / drawers - 0.03, 0.01); B.box('steel', 0, y + (h - 0.1) / drawers - 0.12, -0.32, 0.12, 0.02, 0.02); }
   B.pop();
@@ -167,7 +174,7 @@ export function filing(B, g, x, z, rot, { h = 1.3, drawers = 4, mat = 'painted_m
 
 export function bookshelf(B, g, x, z, rot, { w = 1.0, h = 2.0, d = 0.4, seed = 2, mat = 'painted_metal', fill = 0.8 } = {}) {
   const r = mulberry32(seed);
-  B.push(x, 0, z, rot);
+  B.push(x, 0, z, rot); wallReg(B, 'bookshelf', w, d, h);
   B.box(mat, -w / 2 + 0.015, 0, 0, 0.03, h, d); B.box(mat, w / 2 - 0.015, 0, 0, 0.03, h, d); B.box(mat, 0, 0, d / 2 - 0.012, w - 0.008, h - 0.006, 0.02);
   const n = Math.round(h / 0.4);
   for (let i = 0; i <= n; i++) {
@@ -237,7 +244,7 @@ export function table(B, g, x, z, rot, { w = 3, d = 1.2, h = 0.74, mat = 'desk_d
 }
 
 export function couch(B, g, x, z, rot, { w = 2.0, mat = 'couch' } = {}) {
-  B.push(x, 0, z, rot);
+  B.push(x, 0, z, rot); wallReg(B, 'couch', w, 0.8, 0.8);
   B.box(mat, 0, 0.1, 0, w, 0.32, 0.8);
   B.box(mat, 0, 0.1, 0.3, w, 0.7, 0.2);
   B.box(mat, -w / 2 + 0.1, 0.1, 0, 0.2, 0.55, 0.8); B.box(mat, w / 2 - 0.1, 0.1, 0, 0.2, 0.55, 0.8);
@@ -265,7 +272,7 @@ export function plant(B, g, x, z, { seed = 5, dead = true, h = 1.2 } = {}) {
 export function bin(B, g, x, z) { B.cyl('plastic_dark', x, 0.17, z, 0.16, 0.13, 0.34, 10); if (g) g.rasterBox(x - 0.2, z - 0.2, x + 0.2, z + 0.2, 0.35, { occ: false }); }
 
 export function copier(B, g, x, z, rot) {
-  B.push(x, 0, z, rot);
+  B.push(x, 0, z, rot); wallReg(B, 'copier', 1.0, 0.6, 1.05);
   B.box('plastic_beige', 0, 0, 0, 1.0, 0.9, 0.6); B.box('plastic_gray', 0, 0.9, 0.05, 0.9, 0.15, 0.5); B.box('plastic_dark', 0.3, 1.05, -0.15, 0.25, 0.02, 0.15);
   B.box('plastic_gray', -0.55, 0.65, 0, 0.12, 0.05, 0.4);
   B.pop();
@@ -273,7 +280,7 @@ export function copier(B, g, x, z, rot) {
 }
 
 export function vending(B, g, x, z, rot) {
-  B.push(x, 0, z, rot);
+  B.push(x, 0, z, rot); wallReg(B, 'vending machine', 1.0, 0.8, 1.9);
   B.box('plastic_dark', 0, 0, 0, 1.0, 1.9, 0.8);
   B.box('em_vend', -0.12, 0.5, -0.405, 0.65, 1.3, 0.01);
   for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) B.box(['car_paint2', 'yellow_metal', 'plastic_beige', 'car_paint'][(i + j) % 4], -0.38 + j * 0.13, 0.62 + i * 0.25, -0.33, 0.09, 0.15, 0.06);
@@ -284,7 +291,7 @@ export function vending(B, g, x, z, rot) {
 }
 
 export function fridge(B, g, x, z, rot) {
-  B.push(x, 0, z, rot);
+  B.push(x, 0, z, rot); wallReg(B, 'fridge', 0.8, 0.7, 1.8);
   B.box('laminate', 0, 0, 0, 0.8, 1.8, 0.7); B.box('plastic_gray', 0, 1.15, -0.36, 0.78, 0.01, 0.01);
   B.box('steel', 0.32, 0.6, -0.37, 0.03, 0.4, 0.03); B.box('steel', 0.32, 1.25, -0.37, 0.03, 0.3, 0.03);
   B.pop();
@@ -292,7 +299,7 @@ export function fridge(B, g, x, z, rot) {
 }
 
 export function counter(B, g, x, z, rot, { w = 2.4, sink = true, micro = true } = {}) {
-  B.push(x, 0, z, rot);
+  B.push(x, 0, z, rot); wallReg(B, 'kitchen counter', w, 0.6, 0.92);
   B.box('laminate', 0, 0, 0, w, 0.88, 0.6); B.box('desk', 0, 0.88, 0, w + 0.02, 0.04, 0.62);
   for (let i = 0; i < Math.floor(w / 0.6); i++) { B.box('laminate', -w / 2 + 0.3 + i * 0.6, 0.06, -0.305, 0.56, 0.76, 0.01); B.box('steel', -w / 2 + 0.3 + i * 0.6, 0.72, -0.32, 0.14, 0.02, 0.02); }
   if (sink) { B.box('steel', -w / 4, 0.86, 0, 0.5, 0.07, 0.38); B.cyl('steel', -w / 4, 1.05, 0.22, 0.015, 0.015, 0.3, 8); B.box('steel', -w / 4, 1.18, 0.12, 0.03, 0.03, 0.22); }
@@ -309,13 +316,12 @@ export function cooler(B, g, x, z) {
 
 export function lockers(B, g, x, z, rot, { n = 4, mat = 'painted_metal' } = {}) {
   const w = n * 0.4;
-  B.push(x, 0, z, rot);
+  B.push(x, 0, z, rot); wallReg(B, 'lockers', n * 0.4, 0.5, 1.9);
   for (let i = 0; i < n; i++) {
     const lx = -w / 2 + 0.2 + i * 0.4;
     B.box(mat, lx, 0, 0, 0.39, 1.9, 0.5);
-    // doors (vents, handle) on local +z; the back (local -z) is the side that goes against the wall
-    for (let k = 0; k < 5; k++) B.box('steel_dark', lx, 1.45 + k * 0.05, 0.252, 0.2, 0.015, 0.005);
-    B.box('steel', lx + 0.13, 0.95, 0.26, 0.02, 0.1, 0.02);
+    for (let k = 0; k < 5; k++) B.box('steel_dark', lx, 1.45 + k * 0.05, -0.252, 0.2, 0.015, 0.005);
+    B.box('steel', lx + 0.13, 0.95, -0.26, 0.02, 0.1, 0.02);
   }
   B.pop();
   foot(g, x, z, w, 0.6, rot, 1.9);
@@ -547,7 +553,7 @@ export function pillar(B, g, x, z, { s = 0.6, h = 2.8, mat = 'wall_conc' } = {})
 
 // a wall-mounted illuminated EXIT sign: housing on the wall, the lit face toward local -z
 export function exitSign(B, x, y, z, ry) {
-  B.push(x, y, z, ry);
+  B.push(x, y, z, ry); wallReg(B, 'exit sign', 0.36, 0.05, 0.16, { mount: true, back: 0.025 });
   B.box('plastic_gray', 0, 0, 0, 0.36, 0.16, 0.05);
   B.box('em_exit', 0, 0.02, -0.026, 0.33, 0.13, 0.003);
   B.pop();
@@ -555,7 +561,7 @@ export function exitSign(B, x, y, z, ry) {
 // battery emergency light: a housing whose back sits 0.04 behind the mount point (on the wall), front
 // toward local -z, with two round lamp heads on short necks on top, tipped down, and a test light
 export function emergLight(B, x, y, z, ry) {
-  B.push(x, y, z, ry);
+  B.push(x, y, z, ry); wallReg(B, 'emergency light', 0.3, 0.08, 0.12, { mount: true, back: 0.04 });
   B.box('plastic_beige', 0, 0, 0, 0.3, 0.12, 0.08);
   for (const s of [-1, 1]) {
     B.cyl('plastic_beige', s * 0.095, 0.1375, -0.005, 0.012, 0.012, 0.035, 8); // neck on the housing top
@@ -568,7 +574,7 @@ export function emergLight(B, x, y, z, ry) {
   B.pop();
 }
 export function wallPanel(B, x, y, z, ry, { w = 0.5, h = 0.7, d = 0.12, mat = 'painted_metal' } = {}) {
-  B.push(x, y, z, ry);
+  B.push(x, y, z, ry); wallReg(B, 'wall panel', w, d, h, { mount: true, back: d });
   B.box(mat, 0, 0, d / 2, w, h, d);
   B.box('steel', w / 2 - 0.05, h / 2, -0.005, 0.02, 0.08, 0.02);
   B.pop();
@@ -593,7 +599,7 @@ export function frame(B, x, y, z, ry, w, h, kind) {
   B.pop();
 }
 export function whiteboard(B, x, y, z, ry, w = 2, h = 1.1) {
-  B.push(x, y, z, ry);
+  B.push(x, y, z, ry); wallReg(B, 'whiteboard', w, 0.02, h, { mount: true, back: 0.02 });
   B.box('frame_light', 0, 0, 0.01, w + 0.04, h + 0.04, 0.02);
   B.box('laminate', 0, 0.02, 0, w, h, 0.02);
   B.box('frame_light', 0, -0.02, -0.04, w * 0.8, 0.02, 0.08);
@@ -646,7 +652,7 @@ export function workLight(B, x, z, h = 1.6) {
   B.pop();
 }
 export function toolChest(B, g, x, z, rot) {
-  B.push(x, 0, z, rot);
+  B.push(x, 0, z, rot); wallReg(B, 'tool chest', 0.9, 0.5, 0.95);
   B.box('car_paint2', 0, 0.1, 0, 0.9, 0.85, 0.5);
   for (let i = 0; i < 5; i++) B.box('steel', 0, 0.2 + i * 0.15, -0.255, 0.8, 0.012, 0.012);
   for (const sx of [-0.4, 0.4]) for (const sz of [-0.2, 0.2]) B.cyl('rubber', sx, 0.05, sz, 0.05, 0.05, 0.04, 8, Math.PI / 2);

@@ -160,7 +160,7 @@ export const f15 = {
     }
     sign(B, 'BATTERY ROOM · NO OPEN FLAME', 7.5, 2.2, 24.62, 0, 1.4, 0.14, { bg: '#c9a227', fg: '#111', font: 'bold 22px Arial' });
     B.box('painted_metal', 15.36, 0.6, 33.0, 0.08, 1.4, 0.8);
-    emergency(floor, B, 0.65, 2.5, 33.0, FE, { dist: 7, flicker: 'buzz', intensity: 0.8 });
+    emergency(floor, B, 0.7, 2.5, 30.7, FE, { dist: 7, flicker: 'buzz', intensity: 0.8 });
     // ---------------- staging (south) ----------------
     for (let i = 0; i < 5; i++) P.boxes(B, g, 17.5 + i * 1.8, 33.8 + r() * 0.6, { n: 3, seed: 1520 + i, spread: 0.6 });
     palletJack(B, g, 22.0, 30.0, 0.7);

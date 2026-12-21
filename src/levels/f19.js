@@ -438,7 +438,7 @@ function haverlyOffice(floor, B, g, r) {
   sofa(B, g, 46.9, 4.6, FW, { w: 2.4, mat: 'leather_blk' });
   B.box('blanket', 46.75, 0.44, 4.4, 0.8, 0.06, 1.7, 0.1, 0, 0.08);
   B.box('paper', 46.6, 0.45, 5.4, 0.35, 0.12, 0.25, 0.3);
-  P.bookshelf(B, g, 36.85, 4.0, FE, { w: 2.0, h: 2.4, d: 0.36, mat: 'walnut', seed: 19 });
+  P.bookshelf(B, g, 36.78, 4.0, FE, { w: 2.0, h: 2.4, d: 0.36, mat: 'walnut', seed: 19 });
   B.box('walnut', 38.0, 0, 7.0, 0.7, 0.66, 0.5); B.cyl('bottle_a', 37.9, 0.8, 7.0, 0.05, 0.06, 0.28, 10); B.cyl('glass_int', 38.15, 0.71, 6.92, 0.035, 0.03, 0.09, 10);
   g.rasterBox(37.6, 6.7, 38.4, 7.3, 0.7);
   P.plant(B, g, 46.9, 7.8, { seed: 1977, h: 1.6 });
@@ -765,8 +765,8 @@ function mediaRoom(floor, B, g, r) {
 }
 
 function pantry(floor, B, g, r) {
-  P.counter(B, g, 4.0, 30.0, FS, { w: 5.2 });
-  P.fridge(B, g, 10.8, 30.1, FS);
+  P.counter(B, g, 4.0, 29.9, FS, { w: 5.2 });
+  P.fridge(B, g, 10.8, 29.98, FS);
   B.box('steel', 6.1, 0.92, 29.95, 0.3, 0.42, 0.3); // coffee machine
   // island with the catering nobody ate
   B.box('walnut', 5.0, 0, 32.6, 2.6, 0.9, 1.0); B.box('marble', 5.0, 0.9, 32.6, 2.7, 0.04, 1.1);

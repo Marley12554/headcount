@@ -208,14 +208,14 @@ export const b2 = {
       }
     }
     for (let k = 0; k < 108; k++) r(); // (keeps the rest of the floor's random dressing as it was)
-    P.toolChest(B, g, 19.8, 1.1, R180);
+    P.toolChest(B, g, 19.8, 0.86, R180);
     P.desk(B, g, 23.5, 3.2, R0, { seed: 54, w: 1.6 });
     P.chair(B, g, 23.4, 2.4, Math.PI + 0.5);
     note(floor, 'b2_memo', 23.2, 0.76, 3.1, { ry: 0.25 });
     note(floor, 'b2_dave', 23.32, 1.05, 3.33, { flat: false, ry: Math.PI });
-    P.filing(B, g, 27.6, 1.0, R180, { h: 1.3 });
-    P.filing(B, g, 27.6, 1.7, R180, { h: 1.3 });
-    P.lockers(B, g, 12.855, 6.0, R90, { n: 4 }); // back to the wall at x 12.6
+    P.filing(B, g, 27.6, 0.91, R180, { h: 1.3 });
+    P.filing(B, g, 28.02, 0.91, R180, { h: 1.3 }); // side by side, backs to the wall
+    P.lockers(B, g, 12.855, 6.0, R270, { n: 4 }); // back to the wall at x 12.6
     // key board: one empty hook labelled FUEL STOR
     B.box('desk_dark', 29.38, 1.3, 4.5, 0.04, 0.6, 1.0);
     const tags = ['GEN RM', 'ELEC', 'BOILER', 'FUEL STOR', 'PUMP', 'CAGES'];

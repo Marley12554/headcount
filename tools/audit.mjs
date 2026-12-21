@@ -912,6 +912,68 @@ if (run('parking')) {
   report('parking', res);
 }
 
+// ---------- wallprops ----------
+// every floor-standing prop with a front (lockers, cabinets, shelves, vending, fridges, counters, couches, a copier,
+// a tool chest) faces into its room, not into a wall: the wall in front of it is no nearer than the one behind;
+// the ones that belong against a wall stand on it (back within 6 cm, not 10-45 cm off it), and none pokes into
+// it; every wall-mounted fitting (exit signs, emergency lights, panels, whiteboards) sits on its wall
+if (run('wallprops')) {
+  const res = await ev(() => {
+    const G = __G, fail = [];
+    const props = globalThis.__WALL_PROPS || [];
+    const SUB = 5, SOLID = new Set([1, 2, 3, 4, 5, 6, 9, 10, 12]); // wall, window, glass, door, partition, fill, stair, shaft, stud
+    const FLUSH = new Set(['lockers', 'bookshelf', 'filing cabinet', 'vending machine', 'fridge', 'kitchen counter', 'tool chest']);
+    const floors = [...G.world.floors.values()];
+    let n = 0, skipped = 0;
+    // distance from (x, z) along (dx, dz) to the first wall-like cell at height ly; 9 when none within 3 m
+    const cast = (g, x, z, dx, dz, ly) => {
+      for (let t = 0; t <= 3; t += 0.005) {
+        const sx = Math.floor((x + dx * t) * SUB), sz = Math.floor((z + dz * t) * SUB);
+        if (sx < 0 || sz < 0 || sx >= g.SW || sz >= g.SH) return 9;
+        const i = g.si(sx, sz);
+        if (!SOLID.has(g.k[i])) continue;
+        if ((ly >= g.lo0[i] && ly <= g.hi0[i]) || (ly >= g.lo1[i] && ly <= g.hi1[i])) return t;
+      }
+      return 9;
+    };
+    const castAny = (g, x, z, dx, dz, ly) => {
+      for (let t = 0; t <= 3; t += 0.005) {
+        const sx = Math.floor((x + dx * t) * SUB), sz = Math.floor((z + dz * t) * SUB);
+        if (sx < 0 || sz < 0 || sx >= g.SW || sz >= g.SH) return 9;
+        const i = g.si(sx, sz);
+        if (g.k[i] && ((ly >= g.lo0[i] && ly <= g.hi0[i]) || (ly >= g.lo1[i] && ly <= g.hi1[i]) || (ly >= g.ol0[i] && ly <= g.oh0[i]))) return t;
+      }
+      return 9;
+    };
+    for (const p of props) {
+      const f = p.L === undefined ? null : G.world.floors.get(p.L);
+      if (!f) { skipped++; if (globalThis.__WP_DBG) fail.push(`skipped ${p.kind} L${p.L} ${p.x.toFixed(1)},${p.z.toFixed(1)}`); continue; }
+      const g = f.grid, ly = p.y + (p.mount ? 0 : Math.min(p.h, 1.2) * 0.5); // y is floor-local
+      if (p.x < 0 || p.z < 0 || p.x * SUB >= g.SW || p.z * SUB >= g.SH) { skipped++; continue; }
+      n++;
+      const sx = -p.fz, sz = p.fx, half = Math.max(0, p.w / 2 - 0.08);
+      let gb = 9, gf = 9;
+      for (const u of [-half, 0, half]) {
+        const x = p.x + sx * u, z = p.z + sz * u;
+        gb = Math.min(gb, cast(g, x, z, -p.fx, -p.fz, ly) - p.back);
+        gf = Math.min(gf, cast(g, x, z, p.fx, p.fz, ly) - (p.d - p.back));
+      }
+      const where = `${p.kind} on ${f.name || 'L' + p.L} at ${p.x.toFixed(2)},${p.y.toFixed(1)},${p.z.toFixed(2)}`;
+      if (p.mount) {
+        // on a column or other built-in (a prop cell, only 20 cm fine): something solid within a cell behind it
+        if (gb > 0.02 && castAny(g, p.x, p.z, -p.fx, -p.fz, ly) - p.back > 0.22) fail.push(`${where}: ${gb > 3 ? 'no wall behind it' : `stands ${(gb * 100).toFixed(0)} cm off its wall`}`);
+        else if (gb < -0.015) fail.push(`${where}: sunk ${(-gb * 100).toFixed(0)} cm into its wall`);
+        continue;
+      }
+      if (gf < 0.35 && gb > gf + 0.2) fail.push(`${where}: faces into a wall ${(gf * 100).toFixed(0)} cm in front of it (${gb > 3 ? 'open' : (gb * 100).toFixed(0) + ' cm'} behind)`);
+      else if (FLUSH.has(p.kind) && gb > 0.06 && gb < 0.45 && gf > gb) fail.push(`${where}: stands ${(gb * 100).toFixed(0)} cm off the wall behind it`);
+      if (gb < -0.015) fail.push(`${where}: its back is ${(-gb * 100).toFixed(0)} cm into the wall`);
+    }
+    return { fail, summary: `${n} wall props checked (${skipped} outside the floor plans)` };
+  });
+  report('wallprops', res);
+}
+
 // ---------- zfight ----------
 // two surfaces in the same plane (within 0.35 mm indoors, 1 mm outside, where you see things from further off and
 // the depth buffer is coarser), facing the same way, overlapping by more than 2 cm2: the

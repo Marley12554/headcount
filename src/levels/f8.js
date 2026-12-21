@@ -76,7 +76,7 @@ export const f8 = {
     P.chair(B, g, 21.0, 3.1, FS + 0.4); P.chair(B, g, 22.4, 3.0, FS - 0.2);
     B.box('plastic_dark', 21.0, 1.09, 4.05, 0.5, 0.34, 0.06); B.box('screen_off', 21.0, 1.12, 4.02, 0.46, 0.28, 0.005);
     for (const [x, z] of [[17.0, 3.0], [16.2, 6.0], [26.0, 2.5], [27.6, 5.5]]) cart(B, g, x, z, r() * 0.6 - 0.3, r);
-    P.filing(B, g, 15.3, 1.0, FS, { h: 1.35 }); P.filing(B, g, 15.75, 1.0, FS, { h: 1.35 }); P.filing(B, g, 16.2, 1.0, FS, { h: 1.35, drawers: 3 });
+    P.filing(B, g, 15.3, 0.91, FS, { h: 1.35 }); P.filing(B, g, 15.75, 0.91, FS, { h: 1.35 }); P.filing(B, g, 16.2, 0.91, FS, { h: 1.35, drawers: 3 });
     // microfiche reader
     B.box('desk', 27.0, 0, 1.0, 1.4, 0.74, 0.7); g.rasterBox(26.3, 0.6, 27.7, 1.4, 0.76);
     B.box('plastic_beige', 27.0, 0.74, 1.05, 0.55, 0.5, 0.5); B.box('screen_off', 27.0, 0.88, 0.79, 0.4, 0.32, 0.01, 0, -0.15);

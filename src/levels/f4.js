@@ -333,7 +333,7 @@ export const f4 = {
     // ---------------- break room ----------------
     P.counter(B, g, 3.4, 26.92, FS, { w: 4.2 });
     B.box('laminate', 3.4, 1.42, 26.78, 4.2, 0.72, 0.34); B.box('steel_dark', 3.4, 1.41, 26.95, 4.2, 0.01, 0.01);
-    P.fridge(B, g, 6.1, 27.02, FS);
+    P.fridge(B, g, 6.1, 26.98, FS);
     sign(B, 'PLEASE LABEL YOUR FOOD', 6.1, 1.35, 27.372, 0, 0.36, 0.1, { bg: '#e8e2d0', fg: '#222', font: 'bold 20px Arial' });
     B.box('plastic_dark', 1.9, 0.92, 27.0, 0.22, 0.36, 0.25); B.cyl('glass_int', 1.9, 1.0, 26.93, 0.06, 0.06, 0.12, 12); // coffee maker
     mug(B, 2.4, 0.92, 27.1); mug(B, 2.55, 0.92, 26.95, 'plastic_beige'); mug(B, 4.9, 0.92, 27.12);
