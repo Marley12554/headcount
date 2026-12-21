@@ -742,7 +742,7 @@ export class Exterior {
     B.box('fl_conc_wet', 51, -2 - 0.12, 20, 4, 0.12, rampLen, 0, rampAng);
     B.box('fl_conc_wet', 50.3, -4.2, 31, 5.4, 0.203, 6); // 3 mm over the slab edge it meets
     // garage roll-up door in the building wall below grade
-    B.box('wall_conc', 47.5, -4, 31, 0.19, 3.97, 6.0); // a hair inside the tower's own wall faces and under its floor, so the two never share a face
+    B.box('wall_conc', 47.5, -4, 31, 0.18, 3.99, 6.0); // a hair inside the tower's own wall faces and under its floor, so the two never share a face
     const rollTex = canvasTex(256, 256, (c, w, h) => { c.fillStyle = '#57595b'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 10) { c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(0, y, w, 2); c.fillStyle = 'rgba(255,255,255,.06)'; c.fillRect(0, y + 3, w, 2); } c.fillStyle = '#b8a040'; c.font = 'bold 22px Arial'; c.textAlign = 'center'; c.fillText('GARAGE CLOSED', w / 2, 128); });
     // on the ramp side of the wall (x 47.6), where you see it from the ramp: the curtain in its guide rails,
     // a steel frame round the opening, a bottom bar with its seal, and the coil housing over the head. (It
