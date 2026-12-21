@@ -113,60 +113,99 @@ export class Partner {
       c.castShadow = true; parent.add(c); return c;
     };
     const root = this.root = new THREE.Group(); root.visible = false; root.name = 'partner';
+    // Every overlay (bands, plates, seams, lights) stands at least 6 mm off the surface under it and is either
+    // narrower or wider than it by a clear margin, so no two faces sit close enough to flicker against each other.
+    const seam = (w, h, d, x, y, z, parent) => box(m.joint, w, h, d, x, y, z, parent);
     const hips = this.hips = new THREE.Group(); hips.position.y = 0.97; root.add(hips);
     box(m.body, 0.32, 0.15, 0.21, 0, 0.02, 0, hips);
+    box(m.plate, 0.22, 0.09, 0.02, 0, 0.0, -0.118, hips); // belt buckle plate
+    seam(0.3, 0.012, 0.226, 0, 0.075, 0, hips); // waist seam
     this.legs = [];
     for (const s of [-1, 1]) {
       const hip = new THREE.Group(); hip.position.set(s * 0.105, -0.02, 0); hips.add(hip);
-      cyl(m.joint, 0.055, 0.12, 0, 0, 0, hip, 'x');
+      cyl(m.joint, 0.055, 0.14, 0, 0, 0, hip, 'x');
+      cyl(m.plate, 0.062, 0.02, s * 0.075, 0, 0, hip, 'x', 18); // hip cover, outside face
+      cyl(m.stripe, 0.03, 0.008, s * 0.089, 0, 0, hip, 'x', 14);
       box(m.body, 0.115, 0.42, 0.13, 0, -0.22, 0, hip);
-      box(m.plate, 0.12, 0.2, 0.02, 0, -0.2, -0.07, hip);
+      box(m.plate, 0.09, 0.22, 0.02, 0, -0.2, -0.078, hip); // thigh plate
+      seam(0.06, 0.01, 0.01, 0, -0.1, -0.09, hip); seam(0.06, 0.01, 0.01, 0, -0.3, -0.09, hip);
+      cyl(m.joint, 0.012, 0.3, 0, -0.22, 0.075, hip); // piston down the back of the thigh
       const knee = new THREE.Group(); knee.position.y = -0.45; hip.add(knee);
-      cyl(m.joint, 0.05, 0.11, 0, 0, 0, knee, 'x');
+      cyl(m.joint, 0.05, 0.125, 0, 0, 0, knee, 'x');
+      box(m.plate, 0.09, 0.1, 0.05, 0, 0.0, -0.065, knee); // knee cap
       box(m.body, 0.1, 0.42, 0.115, 0, -0.23, 0, knee);
-      box(m.plate, 0.105, 0.24, 0.02, 0, -0.2, -0.065, knee);
+      box(m.plate, 0.08, 0.24, 0.02, 0, -0.22, -0.07, knee); // shin plate
+      box(m.stripe, 0.116, 0.03, 0.131, 0, -0.36, 0, knee); // ankle band
       const ankle = new THREE.Group(); ankle.position.y = -0.46; knee.add(ankle);
-      box(m.joint, 0.115, 0.06, 0.25, 0, -0.03, -0.045, ankle);
+      cyl(m.joint, 0.035, 0.1, 0, 0.0, 0, ankle, 'x');
+      box(m.joint, 0.12, 0.035, 0.27, 0, -0.045, -0.05, ankle); // sole
+      box(m.body, 0.11, 0.05, 0.16, 0, -0.005, -0.02, ankle); // upper
+      box(m.plate, 0.112, 0.045, 0.07, 0, -0.02, -0.15, ankle); // toe cap
+      box(m.plate, 0.1, 0.04, 0.05, 0, -0.02, 0.07, ankle); // heel
       this.legs.push({ s, hip, knee, ankle });
     }
     const torso = this.torso = new THREE.Group(); torso.position.y = 0.1; hips.add(torso);
     cyl(m.joint, 0.09, 0.12, 0, 0.04, 0, torso);
-    box(m.body, 0.42, 0.44, 0.24, 0, 0.32, 0, torso);
-    box(m.plate, 0.34, 0.2, 0.02, 0, 0.38, -0.125, torso);
-    box(m.body, 0.3, 0.34, 0.11, 0, 0.32, 0.175, torso); // battery pack
-    box(m.stripe, 0.05, 0.03, 0.26, 0.17, 0.53, 0, torso); box(m.stripe, 0.05, 0.03, 0.26, -0.17, 0.53, 0, torso);
-    this.chestLed = box(m.led, 0.05, 0.012, 0.01, 0.1, 0.44, -0.137, torso);
+    box(m.body, 0.3, 0.12, 0.19, 0, 0.12, 0, torso); // abdomen, narrower than the chest
+    seam(0.28, 0.012, 0.2, 0, 0.165, 0, torso);
+    box(m.body, 0.42, 0.34, 0.24, 0, 0.37, 0, torso); // chest
+    box(m.plate, 0.32, 0.18, 0.02, 0, 0.4, -0.13, torso); // chest plate
+    seam(0.012, 0.16, 0.012, 0, 0.4, -0.142, torso); // centre seam
+    for (let i = 0; i < 4; i++) seam(0.1, 0.008, 0.012, -0.1, 0.33 + i * 0.022, -0.142, torso); // vent slats
+    for (const x of [-0.145, 0.145]) for (const y of [0.32, 0.48]) cyl(m.joint, 0.008, 0.01, x, y, -0.142, torso, 'z', 8); // bolts
+    // battery pack on the back, with cooling fins and a handle
+    box(m.body, 0.3, 0.32, 0.1, 0, 0.35, 0.17, torso);
+    for (let i = 0; i < 5; i++) seam(0.24, 0.01, 0.012, 0, 0.26 + i * 0.045, 0.226, torso);
+    box(m.stripe, 0.12, 0.03, 0.02, 0, 0.5, 0.228, torso);
+    // collar
+    box(m.body, 0.24, 0.05, 0.17, 0, 0.555, 0, torso);
+    // shoulder straps in safety orange, well proud of the chest top
+    box(m.stripe, 0.05, 0.025, 0.27, 0.15, 0.548, 0, torso); box(m.stripe, 0.05, 0.025, 0.27, -0.15, 0.548, 0, torso);
+    this.chestLed = box(m.led, 0.05, 0.012, 0.012, 0.1, 0.46, -0.146, torso);
     this.arms = [];
     for (const s of [-1, 1]) {
       const sh = new THREE.Group(); sh.position.set(s * 0.265, 0.5, 0); torso.add(sh);
-      cyl(m.joint, 0.055, 0.1, 0, 0, 0, sh, 'x');
+      cyl(m.joint, 0.055, 0.11, 0, 0, 0, sh, 'x');
+      box(m.plate, 0.13, 0.09, 0.14, s * 0.015, 0.03, 0, sh); // shoulder cover
+      box(m.stripe, 0.135, 0.022, 0.145, s * 0.015, 0.084, 0, sh);
       box(m.body, 0.09, 0.29, 0.1, 0, -0.16, 0, sh);
-      box(m.stripe, 0.096, 0.04, 0.106, 0, -0.08, 0, sh);
+      box(m.stripe, 0.108, 0.04, 0.118, 0, -0.1, 0, sh); // arm band
       const el = new THREE.Group(); el.position.y = -0.31; sh.add(el);
-      cyl(m.joint, 0.042, 0.09, 0, 0, 0, el, 'x');
+      cyl(m.joint, 0.042, 0.1, 0, 0, 0, el, 'x');
+      cyl(m.plate, 0.046, 0.016, s * 0.052, 0, 0, el, 'x', 16); // elbow cover
       box(m.body, 0.08, 0.27, 0.085, 0, -0.14, 0, el);
-      box(m.joint, 0.075, 0.09, 0.06, 0, -0.32, -0.005, el);
+      box(m.plate, 0.06, 0.16, 0.016, 0, -0.15, -0.05, el); // forearm plate
+      // a hand: palm and four short fingers curled a little, thumb across
+      box(m.joint, 0.07, 0.075, 0.05, 0, -0.31, -0.005, el);
+      for (let f = 0; f < 4; f++) box(m.joint, 0.014, 0.05, 0.02, -0.024 + f * 0.016, -0.37, -0.016, el);
+      box(m.joint, 0.016, 0.04, 0.018, s * -0.043, -0.31, -0.03, el);
       this.arms.push({ s, sh, el });
     }
     // a torch in the right hand, pointing along the forearm
     const torch = new THREE.Group(); torch.position.set(0, -0.34, -0.01); torch.rotation.x = -Math.PI / 2; this.arms[1].el.add(torch);
     cyl(m.torch, 0.018, 0.16, 0, 0, -0.03, torch, 'z');
-    const tl = cyl(m.torchLens, 0.022, 0.012, 0, 0, -0.115, torch, 'z'); tl.castShadow = false;
+    cyl(m.torch, 0.026, 0.04, 0, 0, -0.09, torch, 'z', 16); // head of the torch
+    const tl = cyl(m.torchLens, 0.022, 0.01, 0, 0, -0.114, torch, 'z'); tl.castShadow = false;
     this.torch = torch;
     const neck = new THREE.Group(); neck.position.y = 0.54; torso.add(neck);
-    cyl(m.joint, 0.045, 0.09, 0, 0.03, 0, neck);
+    cyl(m.joint, 0.045, 0.1, 0, 0.04, 0, neck);
+    for (const x of [-0.06, 0.06]) cyl(m.joint, 0.01, 0.1, x, 0.05, 0.02, neck); // neck pistons
     const head = this.head = new THREE.Group(); head.position.y = 0.07; neck.add(head);
     box(m.body, 0.27, 0.19, 0.22, 0, 0.09, 0, head);
-    box(m.stripe, 0.275, 0.025, 0.225, 0, 0.17, 0, head);
-    box(m.face, 0.25, 0.16, 0.015, 0, 0.09, -0.115, head);
+    box(m.stripe, 0.286, 0.026, 0.236, 0, 0.17, 0, head); // orange band round the top
+    box(m.body, 0.27, 0.03, 0.05, 0, 0.19, -0.115, head); // brow over the cameras
+    box(m.face, 0.25, 0.15, 0.015, 0, 0.085, -0.117, head);
+    seam(0.2, 0.01, 0.01, 0, 0.0, -0.112, head); // chin seam
     // the face: a cluster of cameras of different sizes, each a barrel, a dark lens and a faint ring
     const cams = [[0, 0.1, 0.045], [-0.075, 0.13, 0.026], [0.075, 0.13, 0.026], [-0.07, 0.055, 0.02], [0.07, 0.055, 0.02], [0, 0.035, 0.014]];
     for (const [x, y, r] of cams) {
-      cyl(m.body, r + 0.008, 0.035, x, y, -0.13, head, 'z');
-      const ring = cyl(m.ring, r + 0.003, 0.004, x, y, -0.149, head, 'z', 18); ring.castShadow = false;
-      const lens = cyl(m.glass, r, 0.006, x, y, -0.151, head, 'z', 18); lens.castShadow = false;
+      cyl(m.body, r + 0.008, 0.035, x, y, -0.135, head, 'z');
+      const ring = cyl(m.ring, r + 0.003, 0.004, x, y, -0.155, head, 'z', 18); ring.castShadow = false;
+      const lens = cyl(m.glass, r, 0.006, x, y, -0.159, head, 'z', 18); lens.castShadow = false;
     }
-    this.recLed = box(m.rec, 0.012, 0.012, 0.006, 0.105, 0.165, -0.12, head);
+    // side pods with a small orange ring, like ear covers
+    for (const s of [-1, 1]) { cyl(m.plate, 0.05, 0.03, s * 0.148, 0.09, 0, head, 'x', 18); cyl(m.stripe, 0.02, 0.008, s * 0.167, 0.09, 0, head, 'x', 12); }
+    this.recLed = box(m.rec, 0.012, 0.012, 0.008, 0.105, 0.155, -0.13, head);
     cyl(m.joint, 0.005, 0.16, 0.09, 0.26, 0.06, head);
     cyl(m.stripe, 0.009, 0.012, 0.09, 0.345, 0.06, head);
     // one mesh per material per moving part, so the whole robot is a couple of dozen draws, not sixty
