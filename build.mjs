@@ -1,15 +1,21 @@
 import * as esbuild from 'esbuild';
 import fs from 'fs';
+import crypto from 'crypto';
 const dev = process.argv.includes('--dev');
 const r = await esbuild.build({
   entryPoints: ['src/main.js'], bundle: true, format: 'iife', minify: !dev,
   sourcemap: false, write: false, target: ['es2020'], legalComments: 'none',
-  define: { 'process.env.NODE_ENV': '"production"' },
+  define: { 'process.env.NODE_ENV': '"production"', __HCBUILD__: '"__HCBUILD__"' },
   loader: { '.png': 'dataurl' },
 });
 const js = r.outputFiles[0].text;
 const html = fs.readFileSync('src/index.html', 'utf8');
 const css = fs.readFileSync('src/style.css', 'utf8');
-const out = html.replace('/*CSS*/', () => css).replace('/*JS*/', () => js.replace(/<\/script/g, '<\\/script'));
+let out = html.replace('/*CSS*/', () => css).replace('/*JS*/', () => js.replace(/<\/script/g, '<\\/script'));
+// the build's version: a hash of the game. It goes into the page and into sw.js, so every build that changes
+// anything makes a new offline copy that installed games pick up (see src/sw.js)
+const version = crypto.createHash('sha256').update(out).digest('hex').slice(0, 12) + (dev ? '-dev' : '');
+out = out.split('__HCBUILD__').join(version);
 fs.writeFileSync('index.html', out);
-console.log('built', (out.length / 1024).toFixed(0) + 'KB', dev ? '(dev)' : '');
+fs.writeFileSync('sw.js', fs.readFileSync('src/sw.js', 'utf8').split('__HCBUILD__').join(version));
+console.log('built', (out.length / 1024).toFixed(0) + 'KB', dev ? '(dev)' : '', version);

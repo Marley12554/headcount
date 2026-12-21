@@ -102,6 +102,9 @@ body.touch #stam { height: calc(8px * var(--ui)); bottom: calc(6% + env(safe-are
 #title { background: radial-gradient(ellipse at center, rgba(10,10,10,.35), rgba(0,0,0,.92)); z-index: 10; }
 #title .premise { margin-top: calc(26px * var(--ui)); max-width: min(calc(470px * var(--ui)), 84vw); text-align: center; font-family: 'Helvetica Neue', Arial, sans-serif; font-weight: 300; font-size: calc(15px * var(--ui)); line-height: 1.65; letter-spacing: .03em; color: #cfc8b6; opacity: .72; }
 #title .sub { margin-top: calc(18px * var(--ui)); font-family: Georgia, serif; font-style: italic; opacity: .55; font-size: calc(15px * var(--ui)); }
+/* an installed copy that just updated itself says so, once */
+#updNote { display: none; margin-top: calc(10px * var(--ui)); font-size: calc(13px * var(--ui)); letter-spacing: .04em; color: #e9d9a6; opacity: .8; }
+#updNote.show { display: block; }
 .btn { margin-top: calc(30px * var(--ui)); padding: calc(10px * var(--ui)) calc(34px * var(--ui)); border: calc(1px * var(--ui)) solid rgba(220,212,195,.3); letter-spacing: .3em; text-transform: uppercase; font-size: calc(13px * var(--ui)); cursor: pointer; color: #d8d2c4; transition: background .2s, border-color .2s; pointer-events: auto; }
 .btn:hover { background: rgba(220,212,195,.08); border-color: rgba(220,212,195,.6); }
 .btn.small { font-size: calc(10px * var(--ui)); padding: calc(7px * var(--ui)) calc(18px * var(--ui)); margin-top: calc(16px * var(--ui)); opacity: .7; }
@@ -167,6 +170,9 @@ body.touch .ctl.tch { display: block; }
 #tbPause { right: calc(calc(22px * var(--ui)) + env(safe-area-inset-right)); top: calc(calc(14px * var(--ui)) + env(safe-area-inset-top)); }
 #tbTalk { right: calc(calc(106px * var(--ui)) + env(safe-area-inset-right)); top: calc(calc(14px * var(--ui)) + env(safe-area-inset-top)); display: none; }
 body.partnerOn #tbTalk { display: flex; }
+/* marks for Clyde (Z on a keyboard): next to talk, only with Clyde along */
+#tbMark { right: calc(calc(148px * var(--ui)) + env(safe-area-inset-right)); top: calc(calc(14px * var(--ui)) + env(safe-area-inset-top)); display: none; }
+body.partnerOn #tbMark { display: flex; }
 .ctl .pq { display: none; } body.partnerOn .ctl .pq { display: inline; }
 /* the AI partner's lines: upright and small, a cooler tone than your own thoughts, a little camera before them */
 #ptalk { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(17% + env(safe-area-inset-bottom)); max-width: 70%; display: flex; align-items: center; gap: calc(8px * var(--ui)); opacity: 0; transition: opacity .5s; font-family: 'Helvetica Neue', Arial, sans-serif; font-size: calc(15px * var(--ui)); letter-spacing: .04em; color: rgba(196,214,232,.9); text-shadow: 0 0 calc(5px * var(--ui)) #000, 0 0 calc(2px * var(--ui)) #000; }

@@ -23,6 +23,7 @@ import { Director } from './monster/director.js';
 import { Partner } from './game/partner.js';
 import { Viewmodel } from './game/viewmodel.js';
 import { Highlight } from './game/highlight.js';
+import { setupPWA } from './game/pwa.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -109,6 +110,9 @@ async function boot() {
   // the game will use it, uploads every texture and builds the shadow casters. Then put it all back.
   warmUp(renderer, scene, cam);
   $('loading').classList.add('hidden');
+  // installed on a phone: it updates itself from the site; say so once when it just did
+  const pwa = setupPWA();
+  if (pwa.updated && $('updNote')) $('updNote').classList.add('show');
   game.showTitle();
   let last = performance.now();
   const loop = (now) => {

@@ -98,7 +98,11 @@ export class Game {
   }
   // ---------------- settings & menus ----------------
   loadSettings() {
-    try { Object.assign(this.settings, JSON.parse(localStorage.getItem('headcount.settings') || '{}')); } catch (e) { /* ignore */ }
+    let saved = null;
+    try { saved = localStorage.getItem('headcount.settings'); Object.assign(this.settings, JSON.parse(saved || '{}')); } catch (e) { /* ignore */ }
+    // a phone's first run: the 3D drawn at a bit under the screen's size, which holds a steady frame rate
+    // (the Render scale slider still sets it; desktop is unchanged)
+    if (!saved && input.touchMode) this.settings.scale = 0.8;
     const s = this.settings;
     // older saves kept the raw multiplier
     if (s.sens !== undefined && s.sensN === undefined) s.sensN = Math.min(10, Math.max(1, s.sens / 0.4));
@@ -166,7 +170,7 @@ export class Game {
     // Default: every setting back as it ships (fullscreen is the browser's, so it's left as it is); the small
     // one by the squares puts back only the brightness
     const refresh = () => { $('sSens').value = s.sensN; $('sVol').value = s.vol; $('sBright').value = s.bright2; $('sScale').value = s.scale; $('sShadow').checked = s.shadow; $('sInvert').checked = s.invert; $('sCrouch').checked = !!s.crouchToggle; this.applySettings(); };
-    $('defaultsBtn').addEventListener('click', () => { Object.assign(s, DEFAULT_SETTINGS); refresh(); });
+    $('defaultsBtn').addEventListener('click', () => { Object.assign(s, DEFAULT_SETTINGS); if (input.touchMode) s.scale = 0.8; refresh(); });
     $('brightDefault').addEventListener('click', () => { s.bright2 = DEFAULT_SETTINGS.bright2; refresh(); });
     $('startBtn').addEventListener('click', () => this.begin());
     $('partnerBtn').addEventListener('click', () => { if (this.started) return; s.partner = !s.partner; this.applySettings(); });
@@ -284,6 +288,8 @@ export class Game {
     G.audio.setDuck(0.25, 0.2);
   }
   resume() {
+    // a phone stops the sound while the game is in the background: the tap on Resume starts it again
+    const A = G.audio; if (A && A.ctx && A.ctx.state !== 'running') { try { A.ctx.resume(); } catch (e) { /* ignore */ } }
     if (this.settingsFromTitle) {
       this.settingsFromTitle = false;
       $('pause').classList.add('hidden'); $('title').classList.remove('hidden');

@@ -86,7 +86,10 @@ export class Renderer {
     const r = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false });
     // the final picture is drawn at the screen's own pixels (up to 2x), so the browser never stretches it,
     // and the grain stays one speck per real pixel. The scene itself still renders at render scale
-    r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    // on a phone, up to 1.5x (its screen is 3x: the grain and the final pass at full 3x cost a lot for
+    // nothing you can see at arm's length)
+    const phone = !!(window.matchMedia && matchMedia('(hover: none) and (pointer: coarse)').matches);
+    r.setPixelRatio(Math.min(phone ? 1.5 : 2, window.devicePixelRatio || 1));
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
     r.toneMapping = THREE.NoToneMapping;
