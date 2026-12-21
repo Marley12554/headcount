@@ -635,11 +635,17 @@ function buildTurnstiles(floor, g, cabXs, { line = null } = {}) {
       if (L.off >= Math.PI * 2 / 3 - 1e-4) {
         // home on the next stop: the cam drops into its notch
         L.home += L.dir * Math.PI * 2 / 3; L.off = 0; L.dir = 0; L.w = 0;
-        if (G.audio) { const [ax, az] = toW(L.hx, L.z); G.audio.play('turnstile', { kind: 'index', pos: { x: ax, y: 1, z: az }, vol: 0.8 }); }
-      } else if (L.off <= 0 && !pushed) { L.off = 0; L.dir = 0; L.w = 0; }
-      // the ratchet clacks as the arm goes round: a tooth every 10 degrees, a dense run like a chain lift
-      const TOOTH = Math.PI / 18;
-      if (L.off > o0 && Math.floor(L.off / TOOTH) > Math.floor(o0 / TOOTH) && L.off < Math.PI * 2 / 3 - 1e-3 && G.audio) { const [ax, az] = toW(L.hx, L.z); G.audio.play('turnstile', { kind: 'tick', pos: { x: ax, y: 1, z: az }, vol: 0.62 }); }
+        if (G.audio) { const [ax, az] = toW(L.hx, L.z); G.audio.play('turnstile', { kind: 'stop', pos: { x: ax, y: 1, z: az }, vol: 0.9, rev: 0.1 }); }
+        L.turnSnd = null;
+      } else if (L.off <= 0 && !pushed) {
+        L.off = 0; L.dir = 0; L.w = 0;
+        // it sprang back to the stop it left: the ratchet run stops with it
+        const n = L.turnSnd && L.turnSnd.node;
+        if (n && G.audio && G.audio.ctx) { const tt = G.audio.ctx.currentTime; n.g.gain.setTargetAtTime(0, tt, 0.02); n.s.stop(tt + 0.15); }
+        L.turnSnd = null;
+      }
+      // the ratchet runs from the moment the arm starts to turn
+      if (o0 <= 0 && L.off > 0 && G.audio) { const [ax, az] = toW(L.hx, L.z); L.turnSnd = { kind: 'turn', pos: { x: ax, y: 1, z: az }, vol: 0.8, rev: 0.1 }; G.audio.play('turnstile', L.turnSnd); }
       L.angle = L.home + L.dir * L.off;
       L.spin.quaternion.setFromAxisAngle(axis, L.angle);
       L.want = -1;

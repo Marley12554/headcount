@@ -1,7 +1,7 @@
 // Procedural audio: everything is synthesized. No assets.
 import { clamp, rr } from '../util.js';
 import { renderStep } from './steps.js';
-import { renderTurnstile } from './turnstileSound.js';
+import { TURNSTILE_CLIPS } from './turnstileClips.js';
 import { renderBreath } from './breath.js';
 import { cricketPatch } from './crickets.js';
 
@@ -93,6 +93,13 @@ export class Audio {
     // the smallest output delay the browser will give (key press to sound)
     const ctx = this.ctx = new AC({ latencyHint: 'interactive' });
     this.ok = true;
+    // the turnstile's recorded pieces, decoded once
+    this.tsBufs = {};
+    for (const [k, url] of Object.entries(TURNSTILE_CLIPS)) {
+      const bin = atob(url.split(',')[1]), arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      ctx.decodeAudioData(arr.buffer).then((b) => { this.tsBufs[k] = b; }, () => {});
+    }
     this.white = makeNoise(ctx, 2, 'white');
     this.pink = makeNoise(ctx, 3, 'pink');
     this.brown = makeNoise(ctx, 3, 'brown');
@@ -587,22 +594,15 @@ const SOUNDS = {
   unplug(d, t) { this.clicks(d, t, 2, { spread: 0.03, f: 1800, vol: 0.4 }); this.thump(d, t, { f: 160, vol: 0.2, dur: 0.05 }); },
   alarmBeep(d, t) { for (let i = 0; i < 3; i++) this.tone(d, t + i * 0.25, { f: 2900, dur: 0.12, vol: 0.12, type: 'square', curve: 'lin' }); },
   rattle(d, t) { for (let i = 0; i < 6; i++) this.clicks(d, t + i * 0.05, 1, { f: 1400, vol: 0.4 }); this.thump(d, t, { f: 80, vol: 0.4, dur: 0.1 }); },
-  // the tripod turnstile: o.kind 'tick' (the pawl over a ratchet tooth as the arm turns) or 'index' (the
-  // ka-chunk as the arm lands on its next stop). A small pool of each, rendered on first use, never the same
-  // one twice running
+  // the tripod turnstile, from a real recording (turnstileClips.js): o.kind 'turn' (the ratchet as the arm goes
+  // round, started when it starts turning) or 'stop' (the last click as it lands on its stop). o.node gets the
+  // playing source, so a turn that springs back can be faded out
   turnstile(d, t, o) {
-    const kind = o.kind === 'tick' ? 'tick' : 'index';
-    const pools = this.tsPools || (this.tsPools = {});
-    const p = pools[kind] || (pools[kind] = { bufs: [], last: -1 });
-    let i;
-    if (p.bufs.length < 5) {
-      const sr = this.ctx.sampleRate, x = renderTurnstile(sr, kind);
-      const b = this.ctx.createBuffer(1, x.length, sr); b.copyToChannel(x, 0);
-      i = p.bufs.push(b) - 1;
-    } else { i = Math.floor(Math.random() * (p.bufs.length - 1)); if (i >= p.last) i++; }
-    p.last = i;
-    const s = this.src(p.bufs[i], false, rr(0.97, 1.03)), g = this.gain(rr(0.9, 1.05));
+    const buf = this.tsBufs && this.tsBufs[o.kind === 'turn' ? 'turn' : 'stop'];
+    if (!buf) return;
+    const s = this.src(buf, false, rr(0.98, 1.02)), g = this.gain(rr(0.92, 1.0));
     s.connect(g); g.connect(d); s.start(t);
+    o.node = { s, g };
   },
   tear(d, t) { for (let i = 0; i < 14; i++) this.noiseBurst(d, t + i * 0.025, { dur: 0.03, f: 2500 + Math.random() * 2500, q: 1, vol: 0.18 }); },
   climb(d, t) { this.thump(d, t, { f: 90, vol: 0.4, dur: 0.12 }); this.noiseBurst(d, t + 0.1, { dur: 0.3, f: 1800, q: 0.6, vol: 0.2 }); this.thump(d, t + 0.4, { f: 70, vol: 0.5, dur: 0.15 }); },
