@@ -515,6 +515,15 @@ const SOUNDS = {
   drywall(d, t) { for (let i = 0; i < 6; i++) { this.thump(d, t + Math.random() * 0.3, { f: 70 + Math.random() * 40, vol: 0.6, dur: 0.15 }); this.noiseBurst(d, t + Math.random() * 0.4, { dur: 0.3, f: 1200, q: 0.5, vol: 0.4 }); } for (let i = 0; i < 12; i++) this.noiseBurst(d, t + 0.3 + Math.random() * 1.2, { dur: 0.03, f: 3000, q: 1, vol: 0.12 }); },
   valve(d, t, o) { this.creak(d, t, { dur: o.dur || 1, f: 300, vol: 0.2, jitter: 0.3, bp: 2200 }); },
   gurgle(d, t, o) { for (let i = 0; i < 30; i++) this.tone(d, t + Math.random() * (o.dur || 3), { f: 150 + Math.random() * 300, f2: 300 + Math.random() * 400, dur: 0.06, vol: 0.12 }); this.noiseBurst(d, t, { dur: o.dur || 3, f: 500, q: 1, vol: 0.12, a: 0.5, curve: 'lin', buf: this.pink }); },
+  // the priming lever: a heavy steel handle hitting its stop (o.light: the softer knock back at REST)
+  leverClunk(d, t, o) {
+    const k = o.light ? 0.45 : 1;
+    this.noiseBurst(d, t, { dur: 0.018, f: 900, type: 'lowpass', q: 0.7, vol: 1.0 * k });
+    this.thump(d, t, { f: o.light ? 110 : 72, vol: 1.0 * k, dur: o.light ? 0.08 : 0.17 });
+    this.tone(d, t, { f: 340 * rr(0.96, 1.04), dur: 0.1, vol: 0.16 * k, type: 'triangle' });
+    this.tone(d, t + 0.002, { f: 1130 * rr(0.96, 1.04), dur: 0.05, vol: 0.07 * k });
+  },
+  leverTick(d, t) { this.noiseBurst(d, t, { dur: 0.005, f: 3200, type: 'highpass', q: 0.7, vol: 0.35 }); this.tone(d, t, { f: 2300 * rr(0.95, 1.05), dur: 0.02, vol: 0.05 }); },
   pump(d, t) { this.clicks(d, t, 1, { f: 1500, vol: 0.4 }); this.noiseBurst(d, t + 0.05, { dur: 0.25, f: 700, q: 1.5, vol: 0.3 }); this.tone(d, t + 0.1, { f: 200, f2: 120, dur: 0.15, vol: 0.12 }); },
   crank(d, t, o) { // generator crank: rhythmic low chugs
     const n = o.n || 8;

@@ -8,7 +8,7 @@ import { canvasTex, label } from '../render/textures.js';
 import { G } from '../game/state.js';
 import { note, pickup, sign, pipeLabel, tween, wait } from '../game/things.js';
 import { coreDressing, serviceRooms, emergency, powerTroffers, exitFixture, screen, climb, pipeRun, pipeCap, pipeCollar, pipeFlange, pipeValve, pipeHangers, pipeTrapeze, pipeHelpCyl, sprinklerHead } from './common.js';
-import { mulberry32, clamp, damp } from '../util.js';
+import { mulberry32, clamp, damp, easeOut } from '../util.js';
 
 defineMat('pipe_red', () => new THREE.MeshStandardMaterial({ color: 0x8a1f17, roughness: 0.55, metalness: 0.3 }));
 defineMat('pipe_green', () => new THREE.MeshStandardMaterial({ color: 0x2f4a33, roughness: 0.6, metalness: 0.3 }));
@@ -256,23 +256,73 @@ export const b2 = {
     pipeRun(B, 'pipe_yellow', [[44.5, 1.6, 9.5], [44.5, 2.7, 9.5], [41.0, 2.7, 9.5], [41.0, 2.7, 6.0], [41.0, 1.5, 6.0]], 0.04);
     pipeRun(B, 'pipe_yellow', [[44.5, 2.7, 9.5], [44.5, 2.95, 9.5], [44.5, 2.95, 11.6], [32.2, 2.95, 11.6], [32.2, 2.95, 12.7]], 0.045);
     pipeLabel(B, 'FUEL SUPPLY ▶ DAY TANK', 38, 2.95, 11.6, Math.PI, { w: 0.9, r: 0.045 });
-    // control panel on a pedestal, facing the door
-    B.box('steel_dark', 32.4, 0, 5, 0.3, 0.9, 0.3);
-    B.box('painted_metal', 32.45, 0.9, 5, 0.6, 0.8, 0.95);
+    // the generator's control cabinet, standing on the floor facing the door: lamps along the top, four
+    // gauges, the hand-priming lever on its quadrant plate, START and STOP. Its face is at x 32.15
+    const FX = 32.15;
+    B.box('steel_dark', 32.45, 0, 5, 0.64, 0.08, 0.99); // plinth
+    B.box('painted_metal', 32.45, 0.08, 5, 0.6, 1.62, 0.95);
     g.rasterBox(32.1, 4.5, 32.75, 5.5, 1.7);
-    const lamps = { fuel: new THREE.Mesh(new THREE.SphereGeometry(0.025, 10, 8), M('lamp_off_red').clone()), primed: new THREE.Mesh(new THREE.SphereGeometry(0.025, 10, 8), M('lamp_off_green').clone()), run: new THREE.Mesh(new THREE.SphereGeometry(0.025, 10, 8), M('lamp_off_amber').clone()) };
-    [['fuel', 5.25], ['primed', 5.0], ['run', 4.75]].forEach(([k, z]) => { lamps[k].position.set(32.14, 1.58, z); floor.group.add(lamps[k]); });
-    sign(B, 'LOW FUEL     PRIMED      RUN', 32.143, 1.5, 5.0, -Math.PI / 2, 0.66, 0.05, { bg: '#25282a', font: 'bold 18px Arial' });
-    sign(B, 'PRIME', 32.143, 1.02, 4.72, -Math.PI / 2, 0.16, 0.045, { bg: '#25282a', font: 'bold 22px Arial' });
-    sign(B, 'START', 32.143, 1.2, 5.25, -Math.PI / 2, 0.16, 0.045, { bg: '#25282a', font: 'bold 22px Arial' });
-    note(floor, 'b2_panel', 32.143, 1.4, 5.47, { flat: false, ry: -Math.PI / 2, kind: 'card', w: 0.13, h: 0.18 });
-    // prime lever
-    const lever = new THREE.Group(); lever.position.set(32.15, 1.12, 4.72);
-    const lm = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.03, 0.03), M('steel')); lm.position.x = -0.1; lever.add(lm);
-    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), M('door_fire')); knob.position.x = -0.2; lever.add(knob);
-    floor.group.add(lever);
-    // start button
-    const sb = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.03, 16), M('lamp_off_green').clone()); sb.rotation.z = Math.PI / 2; sb.position.set(32.14, 1.3, 5.25); floor.group.add(sb);
+    // lower door: seam, hinge side, a quarter-turn latch, louvres
+    for (const [y0, y1] of [[0.12, 0.13], [0.84, 0.85]]) B.box('steel_dark', FX - 0.001, y0, 5, 0.004, y1 - y0, 0.88);
+    for (const z of [4.565, 5.435]) B.box('steel_dark', FX - 0.001, 0.12, z, 0.004, 0.73, 0.01);
+    B.cyl('steel', FX - 0.008, 0.5, 5.36, 0.016, 0.016, 0.016, 10, 0, 0, Math.PI / 2);
+    for (let k = 0; k < 6; k++) B.box('steel_dark', FX - 0.006, 0.2 + k * 0.045, 4.85, 0.012, 0.012, 0.36);
+    // raised bezel round the controls
+    for (const [y, h] of [[0.9, 0.015], [1.685, 0.015]]) B.box('steel_dark', FX - 0.006, y, 5, 0.012, h, 0.9);
+    for (const z of [4.557, 5.443]) B.box('steel_dark', FX - 0.006, 0.9, z, 0.012, 0.8, 0.015);
+    // lamps in bezels, their legend under them
+    const lamps = { fuel: new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), M('lamp_off_red').clone()), primed: new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), M('lamp_off_green').clone()), run: new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), M('lamp_off_amber').clone()) };
+    [['fuel', 4.75], ['primed', 5.0], ['run', 5.25]].forEach(([k, z]) => { lamps[k].position.set(FX - 0.012, 1.625, z); floor.group.add(lamps[k]); B.cyl('steel_dark', FX - 0.006, 1.625, z, 0.032, 0.032, 0.012, 14, 0, 0, Math.PI / 2); });
+    sign(B, 'LOW FUEL     PRIMED      RUN', FX - 0.002, 1.565, 5.0, -Math.PI / 2, 0.66, 0.045, { bg: '#25282a', font: 'bold 18px Arial' });
+    // gauges: volts, frequency, oil pressure, coolant temperature; needles at rest until it runs
+    const GAUGES = [['VOLTS AC', 0, 600, 4.66], ['FREQ Hz', 0, 80, 4.88], ['OIL PSI', 0, 100, 5.10], ['TEMP °F', 100, 250, 5.32]];
+    const needles = [];
+    for (const [name, lo, hi, z] of GAUGES) {
+      const dial = canvasTex(128, 128, (c, w, h) => {
+        c.fillStyle = '#2b2e30'; c.fillRect(0, 0, w, h); c.translate(w / 2, h / 2); c.fillStyle = '#e6e4dc'; c.beginPath(); c.arc(0, 0, 62, 0, 7); c.fill();
+        c.strokeStyle = '#1a1a1a'; c.fillStyle = '#1a1a1a'; c.lineWidth = 2;
+        for (let k = 0; k <= 10; k++) { const an = -2.2 + 4.4 * k / 10, r0 = k % 5 ? 48 : 42; c.beginPath(); c.moveTo(Math.sin(an) * r0, -Math.cos(an) * r0); c.lineTo(Math.sin(an) * 56, -Math.cos(an) * 56); c.stroke(); }
+        c.fillStyle = '#a3261a'; c.beginPath(); c.arc(0, 0, 56, -Math.PI / 2 + 1.5, -Math.PI / 2 + 2.2); c.arc(0, 0, 50, -Math.PI / 2 + 2.2, -Math.PI / 2 + 1.5, true); c.fill();
+        c.fillStyle = '#1a1a1a'; c.font = 'bold 13px Arial'; c.textAlign = 'center'; c.fillText(name, 0, 30);
+        c.font = '11px Arial'; c.fillText(String(lo), -34, 42); c.fillText(String(hi), 34, 42);
+      });
+      B.cyl('steel', FX - 0.01, 1.42, z, 0.056, 0.056, 0.02, 20, 0, 0, Math.PI / 2); // bezel
+      B.plane(new THREE.MeshStandardMaterial({ map: dial, roughness: 0.8 }), FX - 0.0205, 1.42, z, 0.078, 0.078, -Math.PI / 2);
+      B.cyl('glass_int', FX - 0.021, 1.42, z, 0.046, 0.046, 0.001, 20, 0, 0, Math.PI / 2);
+      const nd = new THREE.Mesh(new THREE.BoxGeometry(0.0015, 0.038, 0.003), M('door_fire')); nd.geometry.translate(0, 0.016, 0);
+      nd.position.set(FX - 0.023, 1.42, z); nd.rotation.x = -2.2; floor.group.add(nd); needles.push(nd);
+    }
+    // START (green, guarded) and STOP (red mushroom) with their plates
+    const sb = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.025, 16), M('lamp_off_green').clone()); sb.rotation.z = Math.PI / 2; sb.position.set(FX - 0.02, 1.17, 5.17); floor.group.add(sb);
+    B.cyl('steel_dark', FX - 0.008, 1.17, 5.17, 0.042, 0.042, 0.016, 16, 0, 0, Math.PI / 2); // guard ring
+    B.cyl('steel_dark', FX - 0.01, 1.17, 5.35, 0.022, 0.022, 0.02, 12, 0, 0, Math.PI / 2);
+    B.cyl('door_fire', FX - 0.03, 1.17, 5.35, 0.04, 0.035, 0.022, 16, 0, 0, Math.PI / 2); // mushroom head
+    sign(B, 'START', FX - 0.002, 1.095, 5.17, -Math.PI / 2, 0.11, 0.03, { bg: '#25282a', font: 'bold 22px Arial' });
+    sign(B, 'STOP', FX - 0.002, 1.095, 5.35, -Math.PI / 2, 0.11, 0.03, { bg: '#25282a', font: 'bold 22px Arial' });
+    // the hand-priming lever: a heavy steel handle on a pivot boss, swinging across a quadrant plate from REST
+    // (up) down to its stop, and sprung back. Each full pull pumps fuel up the line
+    const LP = { x: FX - 0.035, y: 1.2, z: 4.66 }, REST = -0.5, DOWN = 0.75;
+    const quad = canvasTex(192, 192, (c, w, h) => {
+      c.fillStyle = '#2b2e30'; c.fillRect(0, 0, w, h); const cx = 30, cy = 96; // the pivot, left middle
+      c.strokeStyle = '#c9a227'; c.lineWidth = 3;
+      c.beginPath(); c.arc(cx, cy, 120, REST, DOWN); c.stroke();
+      for (const an of [REST, DOWN]) { c.beginPath(); c.moveTo(cx + Math.cos(an) * 108, cy + Math.sin(an) * 108); c.lineTo(cx + Math.cos(an) * 134, cy + Math.sin(an) * 134); c.stroke(); }
+      c.fillStyle = '#e4e0d0'; c.font = 'bold 17px Arial'; c.fillText('REST', cx + Math.cos(REST) * 80, cy + Math.sin(REST) * 80 - 8); c.fillText('PRIME', cx + Math.cos(DOWN) * 70, cy + Math.sin(DOWN) * 70 + 22);
+      c.font = 'bold 12px Arial'; c.fillText('PULL FULLY DOWN', 50, 20);
+    });
+    B.plane(new THREE.MeshStandardMaterial({ map: quad, roughness: 0.6 }), FX - 0.001, LP.y, LP.z + 0.15 - 0.033, 0.3, 0.3, -Math.PI / 2);
+    B.cyl('steel_dark', FX - 0.015, LP.y, LP.z, 0.032, 0.032, 0.03, 14, 0, 0, Math.PI / 2); // pivot boss
+    B.cyl('steel_dark', FX - 0.012, LP.y - Math.sin(-DOWN) * -0.0 - Math.sin(DOWN) * 0.215, LP.z + Math.cos(DOWN) * 0.215, 0.009, 0.009, 0.024, 8, 0, 0, Math.PI / 2); // the stop pin
+    const lever = new THREE.Group(); lever.position.set(LP.x, LP.y, LP.z); lever.rotation.x = REST;
+    const lm = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.03, 0.2), M('steel')); lm.position.z = 0.1; lever.add(lm);
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.075, 12), M('plastic_dark')); grip.rotation.x = Math.PI / 2; grip.position.z = 0.235; lever.add(grip);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.04, 12), M('steel')); hub.rotation.z = Math.PI / 2; lever.add(hub);
+    floor.group.add(lever); gen.lever = lever;
+    // the instruction card and the warning, on the side you see as you come in
+    note(floor, 'b2_panel', 32.3, 1.35, 5.4755, { flat: false, ry: 0, kind: 'card', w: 0.13, h: 0.18 });
+    sign(B, 'WARNING · MAY START AUTOMATICALLY', 32.55, 1.38, 5.477, 0, 0.36, 0.09, { bg: '#c9a227', fg: '#111', font: 'bold 22px Arial' });
+    // conduit from the cabinet's top over to the generator
+    pipeRun(B, 'steel_dark', [[32.6, 1.7, 4.8], [32.6, 2.6, 4.8], [35.5, 2.6, 4.8], [35.5, 2.15, 4.8]], 0.022);
     const fuelK = () => gen.fuel;
     floor.updaters.push((dt) => {
       const pw = G.flag('power');
@@ -283,22 +333,41 @@ export const b2 = {
       lamps.primed.material.emissiveIntensity = gen.primes >= 5 ? 2.0 : 0;
       lamps.run.material.emissiveIntensity = pw ? 2.2 : gen.cranking ? (Math.random() < 0.5 ? 1 : 0.2) : 0;
       sb.material.emissiveIntensity = pw ? 0.3 : 0;
+      // the gauges come up once it runs: volts and frequency to the middle of the scale, oil pressure, then temperature slowly
+      const run = gen.running ? 1 : 0;
+      gen.gk = damp(gen.gk || 0, run, 1.2, dt); gen.tk = damp(gen.tk || 0, run, 0.08, dt);
+      needles[0].rotation.x = -2.2 + 4.4 * 0.8 * gen.gk; needles[1].rotation.x = -2.2 + 4.4 * 0.75 * gen.gk;
+      needles[2].rotation.x = -2.2 + 4.4 * 0.55 * gen.gk + (run ? Math.sin(G.t * 9) * 0.01 : 0); needles[3].rotation.x = -2.2 + 4.4 * 0.5 * gen.tk;
     });
     // the panel's own little light so the labels are readable once the battery bus is live: battery only
     floor.interact({
-      pos: new THREE.Vector3(31.95, floor.y + 1.12, 4.72), radius: 0.1, reach: 1.7,
-      enabled: () => !G.flag('power'),
+      pos: new THREE.Vector3(LP.x - 0.01, floor.y + LP.y - Math.sin(REST) * 0.235, LP.z + Math.cos(REST) * 0.235), radius: 0.09, reach: 1.7,
+      enabled: () => !G.flag('power') && !gen.pulling,
       use() {
-        tween(0.32, (k) => { lever.rotation.z = Math.sin(k * Math.PI) * 0.9; });
-        const p = { x: 32.1, y: floor.y + 1.1, z: 4.7 };
-        G.audio.play('pump', { pos: p, vol: gen.fuel > 0.5 ? 0.9 : 0.55 });
+        // pulled down with weight (slow off the top, speeding up), a hard stop with a heavy clunk, a moment
+        // held there, then the spring brings it back up with a lighter knock at REST
+        gen.pulling = true;
+        const T_DOWN = 0.34, T_HOLD = 0.08, T_UP = 0.3, T = T_DOWN + T_HOLD + T_UP;
+        const p = { x: 32.1, y: floor.y + 1.15, z: 4.75 };
+        for (const tt of [0.11, 0.2, 0.27]) G.audio.play('leverTick', { pos: p, vol: 0.5, delay: tt });
+        G.audio.play('leverClunk', { pos: p, vol: 1.0, delay: T_DOWN });
+        G.audio.play('leverClunk', { pos: p, vol: 0.35, delay: T, light: true });
+        tween(T, (k) => {
+          const t = k * T;
+          let a;
+          if (t < T_DOWN) { const u = t / T_DOWN; a = REST + (DOWN - REST) * u * u; }
+          else if (t < T_DOWN + T_HOLD) a = DOWN;
+          else { const u = (t - T_DOWN - T_HOLD) / T_UP; a = DOWN - (DOWN - REST) * easeOut(u); }
+          lever.rotation.x = a;
+        }, () => { lever.rotation.x = REST; gen.pulling = false; });
+        G.audio.play('pump', { pos: p, vol: gen.fuel > 0.5 ? 0.9 : 0.55, delay: T_DOWN });
         if (gen.fuel > 0.5) { gen.primes++; if (gen.primes === 5) G.audio.play('clack', { pos: p, vol: 0.35, delay: 0.25 }); }
         else { gen.primes = 0; }
       },
     });
     let crankT = 0;
     floor.interact({
-      pos: new THREE.Vector3(32.12, floor.y + 1.3, 5.25), radius: 0.08, reach: 1.7,
+      pos: new THREE.Vector3(FX - 0.03, floor.y + 1.17, 5.17), radius: 0.06, reach: 1.7,
       enabled: () => !G.flag('power'),
       hold: 3.2,
       onHoldStart() { gen.cranking = true; crankT = 0; },
