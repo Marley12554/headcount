@@ -73,8 +73,11 @@ export class NewBody {
       // root space, as the old body took it (+z ahead, +y up)
       const w = R.localToWorld(tv2.copy(this.headGoal)); hx = w.x; hy = w.y; hz = w.z;
     } else {
-      const lift = STAND - this.crouch * 0.85 - this.stoop * 0.45;
-      hx = R.position.x + fx * (0.1 + this.stoop * 0.25); hz = R.position.z + fz * (0.1 + this.stoop * 0.25); hy = R.position.y + lift;
+      // running, it drops low and pushes its head out ahead, like something running you down
+      const rn = run ? clamp((sp - 2) / 3, 0, 1) : 0;
+      const lift = STAND - this.crouch * 0.85 - this.stoop * 0.45 - rn * 0.55 + Math.sin(this.phase) * 0.05 * rn;
+      const ahead = 0.1 + this.stoop * 0.25 + rn * 0.4;
+      hx = R.position.x + fx * ahead; hz = R.position.z + fz * ahead; hy = R.position.y + lift;
     }
     if (this.fresh) this.head.set(hx, hy, hz);
     else { const k = 1 - Math.exp(-12 * dt); this.head.x += (hx - this.head.x) * k; this.head.y += (hy - this.head.y) * k; this.head.z += (hz - this.head.z) * k; }
@@ -99,7 +102,10 @@ export class NewBody {
       const fl = l ? l.t : 1.4, fr = r ? r.t : 1.4;
       // the hips go out to the roomier side, no further than the room there allows
       this.s.side = fl > fr ? 1 : -1;
-      this.wantSpread = clamp((Math.max(fl, fr) - 0.3) / 0.8, 0, 1) * (1 - this.crouch * 0.4);
+      // how much it spreads: the room allows it, but moving it draws in (running, tight under itself), and even
+      // standing it shifts from one pose to another
+      const moveK = run && sp > 2.5 ? 0.3 : sp > 0.3 ? 0.7 : 0.85 + Math.sin(this.t * 0.23) * 0.15;
+      this.wantSpread = clamp((Math.max(fl, fr) - 0.3) / 0.8, 0, 1) * (1 - this.crouch * 0.4) * moveK;
     }
     this.s.spread = damp(this.s.spread, this.wantSpread ?? 1, 3, dt);
     // its hands: where it's been told to put them (a door frame, you), else wherever they find a hold
@@ -120,6 +126,8 @@ export class NewBody {
       }
     }
     this.fresh = false;
+    this.s.speed = sp;
+    if (G.cam && G.cam.fov) { const el = G.renderer && G.renderer.domElement, h = (el && el.height) || innerHeight; this.s.pxK = Math.tan((G.cam.fov * Math.PI) / 360) / Math.max(200, h / 2); }
     this.s.update(dt, G.cam ? G.cam.position : null);
     // the face a little bigger as it lunges or opens on you
     const sc = 1 + clamp(this.jaw - 0.85, 0, 0.5) * 0.5;

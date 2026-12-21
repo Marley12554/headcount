@@ -26,30 +26,32 @@ const tmp = V(), tmp2 = V(), UPV = V(0, 1, 0);
 // in the body's frame (x to its right, y up, z forward). The overhead arm has four parts (a short one off the
 // shoulder, a long one up to the ceiling, a short one down, and a long one out to the hand).
 const LIMBS = [
-  { name: 'overhead', at: 'shoulder', len: [0.55, 1.15, 0.5, 1.35], r: [0.05, 0.032], end: 'hand', pref: [0.75, 0.8, 0.35], pole: [0.7, 1, 0] },
-  { name: 'wallArm', at: 'shoulderL', len: [0.45, 1.1, 1.2], r: [0.048, 0.032], end: 'hand', pref: [-0.9, -0.55, 0.15], pole: [-0.6, 0.2, 0.3] },
-  { name: 'legIn', at: 'pelvis', len: [0.9, 1.15], r: [0.046, 0.028], end: 'foot', pref: [-0.25, -1, 0.15], pole: [0, 0.6, 0.5] },
-  { name: 'legOut', at: 'pelvis', len: [0.8, 0.7, 1.6], r: [0.044, 0.027], end: 'foot', pref: [0.8, -0.75, -0.1], pole: [0.3, 1, 0] },
+  { name: 'overhead', at: 'shoulder', len: [0.55, 1.15, 0.5, 1.35], r: [0.066, 0.04], end: 'hand', pref: [0.75, 0.8, 0.35], pole: [0.7, 1, 0] },
+  { name: 'wallArm', at: 'shoulderL', len: [0.45, 1.1, 1.2], r: [0.064, 0.04], end: 'hand', pref: [-0.9, -0.55, 0.15], pole: [-0.6, 0.2, 0.3] },
+  { name: 'legIn', at: 'pelvis', len: [0.9, 1.15], r: [0.07, 0.04], end: 'foot', pref: [-0.25, -1, 0.15], pole: [0, 0.6, 0.5] },
+  { name: 'legOut', at: 'pelvis', len: [0.8, 0.7, 1.6], r: [0.066, 0.038], end: 'foot', pref: [0.8, -0.75, -0.1], pole: [0.3, 1, 0] },
 ];
 
 export class Sprawler {
   constructor(scene) {
     this.scene = scene;
     this.root = new THREE.Group(); this.root.name = 'sprawler'; scene.add(this.root);
-    // the face: a flat cut-out from the picture, unlit (it shows as it does in the picture), always turned to you
+    // the face: a flat cut-out from the picture, always turned to you
     const tex = new THREE.TextureLoader().load(faceURL); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-    this.face = new THREE.Mesh(new THREE.PlaneGeometry(0.29, 0.375), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false, fog: false }));
-    this.face.renderOrder = 5; this.root.add(this.face);
+    // lit like the rest of the room (dark until a light finds it) and cut out with a hard edge, so it writes depth and
+    // anything in front of it hides it
+    this.face = new THREE.Mesh(new THREE.PlaneGeometry(0.29, 0.375), new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.45, side: THREE.FrontSide }));
+    this.root.add(this.face);
     // a black skull behind the face, so it has a back from the side
     this.skull = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), BLACK); this.skull.scale.set(1, 1.3, 1.1); this.root.add(this.skull);
     this.segGeo = new THREE.CylinderGeometry(0.78, 1, 1, 8, 1); this.segGeo.translate(0, 0.5, 0); // narrower at the far end
     this.knob = new THREE.SphereGeometry(1, 10, 8);
     this.pos = V(); this.fwd = V(0, 0, -1); this.t = 0;
-    this.torso = this.chainMeshes(2, [0.075, 0.055]); this.torsoJ = [V(), V(), V()];
+    this.torso = this.chainMeshes(2, [0.115, 0.08]); this.torsoJ = [V(), V(), V()];
     this.limbs = LIMBS.map((d) => ({
       ...d, len: d.len.map((x) => x * 1.12), reach: d.len.reduce((a, b) => a + b, 0) * 1.12, J: d.len.map(() => V()).concat([V()]),
       meshes: this.chainMeshes(d.len.length, d.r), digits: this.digits(d.end),
-      plant: null, step: null, lastStep: -1,
+      plant: null, step: null, lastStep: -1, seed: Math.random() * 10,
     }));
   }
   // one tapered black tube per bone, a knob at every joint
@@ -79,7 +81,8 @@ export class Sprawler {
   bone(mesh, a, b, r0, r1 = r0) {
     const d = tmp.subVectors(b, a), l = d.length() || 1e-4;
     mesh.position.copy(a); mesh.quaternion.setFromUnitVectors(UPV, d.multiplyScalar(1 / l));
-    mesh.scale.set((r0 + r1) / 2, l, (r0 + r1) / 2);
+    const r = Math.max((r0 + r1) / 2, this.minR || 0);
+    mesh.scale.set(r, l, r);
   }
   // the body's frame: right, up, forward
   frame() {
@@ -96,13 +99,20 @@ export class Sprawler {
     // the hips out to one side, as far as the room allows (spread 1: the picture's sprawl; 0: drawn in under it)
     const sp = this.spread ?? 1, sd = this.side ?? 1;
     const pelvis = V().copy(H).addScaledVector(f, -0.5 + (1 - sp) * 0.2).addScaledVector(u, -0.5 - (1 - sp) * 0.45 + sw * 0.1).addScaledVector(r, -0.8 * sp * sd);
+    // the hips trail where they were a moment ago (they swing out on a turn, drag behind when it starts)
+    if (this.lag) pelvis.add(this.lag);
+    // and it breathes: slow, uneven
+    const br = Math.sin(this.t * 1.7) * 0.025 + Math.sin(this.t * 0.63) * 0.02;
+    shoulder.addScaledVector(u, br); shoulderL.addScaledVector(u, br * 0.8);
     const mid = V().lerpVectors(shoulder, pelvis, 0.45).addScaledVector(u, -0.12).addScaledVector(r, 0.08);
     return { shoulder, shoulderL, pelvis, mid };
   }
   // a hold for a limb: a ray from where it's attached, out its preferred way (turned a little at random),
   // to the first wall, floor or ceiling within reach
   findHold(L, A, grid, fy, ahead = 0.6) {
-    const pref = this.toWorld(L.pref).normalize();
+    // the way it reaches drifts slowly, so it never settles into one fixed pose
+    const t = this.t, q = L.seed || 0;
+    const pref = this.toWorld([L.pref[0] + Math.sin(t * 0.37 + q) * 0.3, L.pref[1] + Math.sin(t * 0.29 + q * 2) * 0.25, L.pref[2] + Math.sin(t * 0.41 + q * 3) * 0.3]).normalize();
     let best = null;
     for (let k = 0; k < 14; k++) {
       const d = V().copy(pref).add(V((Math.random() - 0.5) * 0.7, (Math.random() - 0.5) * 0.7, (Math.random() - 0.5) * 0.7)).addScaledVector(this.fwd, ahead).normalize();
@@ -223,6 +233,7 @@ export class Sprawler {
   // place it: head at pos, heading fwd. With fresh=true every limb finds a new hold
   set(pos, fwd, grid, fy, fresh = false) {
     this.pos.copy(pos); this.fwd.copy(fwd).setY(0).normalize();
+    if (fresh) this.lagP = null;
     const B = this.bodyPoints();
     for (const L of this.limbs) {
       const A = B[L.at];
@@ -235,7 +246,15 @@ export class Sprawler {
   // move: the body goes where it's told; limbs left behind step ahead, never more than two at once
   update(dt, camPos) {
     this.t += dt;
+    // never thinner on screen than about a pixel and a half: a far limb stays one dark line, not dashes
+    this.minR = camPos && this.pxK ? camPos.distanceTo(this.pos) * this.pxK * 0.8 : 0;
+    // the hips hang back on a spring
+    if (!this.lagP) { this.lagP = V().copy(this.pos); this.lag = V(); }
+    this.lagP.lerp(this.pos, 1 - Math.exp(-4.5 * dt));
+    this.lag.subVectors(this.lagP, this.pos).setY(this.lag.y * 0.5).clampLength(0, 0.4);
     const B = this.bodyPoints();
+    // fast, it takes quicker, longer strides, more limbs moving at once, each hold further ahead
+    const sp = this.speed || 0, fast = sp > 2.5, maxStep = fast ? 3 : 2;
     let stepping = this.limbs.filter((L) => L.step).length;
     for (const L of this.limbs) {
       const A = B[L.at];
@@ -248,11 +267,12 @@ export class Sprawler {
         // corner): it lets go at once and takes a new one on this side, or hangs in close till it finds one
         const to = this.findHold(L, A, this.grid, this.fy, 0.5);
         if (to) { L.step = { from: { p: this.inside(A, L.plant.p), n: L.plant.n }, to, t: 0, dur: 0.3 }; stepping++; } else L.plant = null;
-      } else if (this.grid && stepping < 2 && L.plant) {
+      } else if (this.grid && stepping < maxStep && L.plant) {
         const d = A.distanceTo(L.plant.p), behind = V().subVectors(L.plant.p, A).dot(this.fwd);
-        if (d > L.reach * 0.96 || behind < -L.reach * 0.45) {
-          const to = this.findHold(L, A, this.grid, this.fy, 0.9);
-          if (to) { L.step = { from: L.plant, to, t: 0, dur: 0.42 + Math.random() * 0.15 }; stepping++; }
+        if (d > L.reach * (fast ? 0.86 : 0.96) || behind < -L.reach * (fast ? 0.22 : 0.45)) {
+          const to = this.findHold(L, A, this.grid, this.fy, fast ? 1.5 : 0.9);
+          const dur = Math.max(0.16, 0.48 - sp * 0.06) + Math.random() * 0.1;
+          if (to) { L.step = { from: L.plant, to, t: 0, dur }; stepping++; }
         }
       }
       let T;
