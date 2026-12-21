@@ -83,20 +83,22 @@ const ts = await ev(() => {
   const G = __G, P = __P, f = G.world.floors.get(0), L = f.turnstiles && f.turnstiles[2];
   if (!L) return ['no turnstiles found'];
   const res = [];
-  for (const [z0, z1] of [[7.4, 9.6], [9.6, 7.4]]) {
-    P.place(L.x, 0, z0, z1 > z0 ? Math.PI : 0);
+  const [vx, vz] = L.walk;
+  for (const dir of [1, -1]) {
+    const sx = L.wx - vx * dir * 1.1, sz = L.wz - vz * dir * 1.1, ex = L.wx + vx * dir * 1.1, ez = L.wz + vz * dir * 1.1;
+    P.place(sx, 0, sz, Math.atan2(-vx * dir, -vz * dir));
     const a0 = L.angle; let minV = 9, t = 0, maxV = 0;
     const p = G.player, inp = G.input;
     while (t < 5) {
-      const dz = z1 - p.pos.z; if (Math.abs(dz) < 0.2) break;
-      p.yaw = Math.atan2(-(L.x - p.pos.x), -dz);
+      const dx = ex - p.pos.x, dz = ez - p.pos.z; if (Math.hypot(dx, dz) < 0.2) break;
+      p.yaw = Math.atan2(-dx, -dz);
       const px = p.pos.x, pz = p.pos.z;
       inp.keys = { KeyW: true }; G.game.sim(1 / 30); t += 1 / 30;
       const v = Math.hypot(p.pos.x - px, p.pos.z - pz) * 30; // how fast you actually moved
-      if (Math.abs(p.pos.z - 8.5) < 0.25) minV = Math.min(minV, v); else maxV = Math.max(maxV, v);
+      if (Math.abs((p.pos.x - L.wx) * vx + (p.pos.z - L.wz) * vz) < 0.25) minV = Math.min(minV, v); else maxV = Math.max(maxV, v);
     }
     inp.keys = {}; P.idle(1.5);
-    res.push(`turnstile, walking ${z1 > z0 ? 'north' : 'south'}: through in ${t.toFixed(1)} s, arm turned ${((L.angle - a0) * 180 / Math.PI).toFixed(0)} deg, speed ${maxV.toFixed(2)} m/s in the open, ${minV.toFixed(2)} m/s pushing the arm`);
+    res.push(`turnstile, walking ${dir > 0 ? 'in' : 'out'}: through in ${t.toFixed(1)} s, arm turned ${((L.angle - a0) * 180 / Math.PI).toFixed(0)} deg, speed ${maxV.toFixed(2)} m/s in the open, ${minV.toFixed(2)} m/s pushing the arm`);
   }
   return res;
 });
@@ -141,7 +143,7 @@ outside.forEach(log);
 await ev(() => { const G = __G; G.game.powerOn(); G.flashlight.on = true; G.game.paused = true; });
 const shots = [
   ['lobby_security_door', 0, 9.6, 16.2, 10.4, 1.5, 16.2],
-  ['lobby_turnstiles', 0, 24, 6.2, 24, 1.0, 8.5],
+  ['lobby_turnstiles', 0, 33.5, 10.4, 29.4, 1.0, 10.4],
   ['lobby_stair_door', 0, 16.2, 20.6, 18.5, 1.2, 20.6],
   ['stairwell_ground_flight', 0, 21.6, 19.8, 21.6, 1.6, 15.5],
   ['stairwell_door_closer_B1', -1, 19.8, 20.6, 18.5, 2.15, 20.6],

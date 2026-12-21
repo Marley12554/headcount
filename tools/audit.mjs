@@ -590,43 +590,52 @@ if (run('turnstile')) {
     const ts = lobby.turnstiles || [];
     if (!ts.length) return { fail: ['no turnstiles found'], summary: '' };
     let n = 0, slowest = 9;
+    // each lane in its own frame: wx, wz its middle, walk the way a pass goes, across along the gate line
+    const yawOf = (vx, vz) => Math.atan2(-vx, -vz);
     for (const lane of ts) for (const dir of [1, -1]) {
       n++;
-      const a0 = lane.angle;
-      A.place(lane.x, 0, lane.z - dir * 1.0, dir > 0 ? Math.PI : 0);
+      const a0 = lane.angle, [vx, vz] = lane.walk, wx = vx * dir, wz = vz * dir, yaw = yawOf(wx, wz);
+      A.place(lane.wx - wx * 1.0, 0, lane.wz - wz * 1.0, yaw);
       let crossed = false, minSp = 9, slowFree = 0;
-      // speed measured as actual movement, frame to frame; the arm's contact flag says whether it's the arm
       let px = G.player.pos.x, pz = G.player.pos.z, t = 0;
       A.sim(5, { KeyW: true }, (dt) => {
-        G.player.yaw = dir > 0 ? Math.PI : 0;
+        G.player.yaw = yaw;
         const sp = Math.hypot(G.player.pos.x - px, G.player.pos.z - pz) / dt; px = G.player.pos.x; pz = G.player.pos.z; t += dt;
-        const dz = (G.player.pos.z - lane.z) * dir;
+        const dz = (G.player.pos.x - lane.wx) * wx + (G.player.pos.z - lane.wz) * wz;
         if (Math.abs(dz) < 0.35) minSp = Math.min(minSp, sp);
-        // past the first half second of walking, any slow frame must be one where an arm is against you
         if (t > 0.6 && sp < 1.5 && !lane.contact && Math.abs(dz) > 0.75) slowFree++;
         if (dz > 0.9) { crossed = true; return false; }
       });
-      if (slowFree > 2) fail.push(`lane x=${lane.x.toFixed(1)} heading ${dir > 0 ? 'in' : 'out'}: slowed for ${slowFree} frames with no arm touching`);
+      const name = `lane at ${lane.wx.toFixed(1)},${lane.wz.toFixed(1)} heading ${dir > 0 ? 'in' : 'out'}`;
+      if (slowFree > 2) fail.push(`${name}: slowed for ${slowFree} frames with no arm touching`);
       A.sim(1.0);
       const turned = Math.abs(lane.angle - a0);
-      if (!crossed) fail.push(`lane x=${lane.x.toFixed(1)} heading ${dir > 0 ? 'in' : 'out'}: can't get through (stopped at z ${G.player.pos.z.toFixed(2)})`);
-      if (turned < 2.0) fail.push(`lane x=${lane.x.toFixed(1)} heading ${dir > 0 ? 'in' : 'out'}: rotor turned ${(turned * 57.3).toFixed(0)} deg (want 120)`);
+      if (!crossed) fail.push(`${name}: can't get through (stopped at ${G.player.pos.x.toFixed(2)},${G.player.pos.z.toFixed(2)})`);
+      if (turned < 2.0) fail.push(`${name}: rotor turned ${(turned * 57.3).toFixed(0)} deg (want 120)`);
       if (crossed) slowest = Math.min(slowest, minSp);
-      if (crossed && minSp > 1.3) fail.push(`lane x=${lane.x.toFixed(1)} heading ${dir > 0 ? 'in' : 'out'}: no slowdown pushing through (slowest ${minSp.toFixed(2)} m/s)`);
+      if (crossed && minSp > 1.3) fail.push(`${name}: no slowdown pushing through (slowest ${minSp.toFixed(2)} m/s)`);
       A.sim(1.5);
     }
-    // walking along the row, past every turnstile, close but not into an arm: full speed the whole way
+    // walking along the row, past every turnstile, close but not into an arm: full speed the whole way, on
+    // whichever side of the gate line is open floor
     let parallelMin = 9;
-    for (const zz of [lobby.turnstiles[0].z - 0.75, lobby.turnstiles[0].z + 0.75]) {
-      const xs = ts.map((l) => l.x), xa = Math.min(...xs) - 1.5, xb = Math.max(...xs) + 1.5;
-      A.place(xa, 0, zz, -Math.PI / 2);
-      let px = G.player.pos.x, t = 0;
+    const L0 = ts[0], [ax, az] = L0.across, [kx, kz] = L0.walk;
+    const along = ts.map((l) => (l.wx - L0.wx) * ax + (l.wz - L0.wz) * az), sa = Math.min(...along) - 1.5, sb = Math.max(...along) + 1.5;
+    for (const off of [-0.75, 0.75]) {
+      const ox = L0.wx + kx * off, oz = L0.wz + kz * off;
+      // the row may end at a wall: start and stop where the floor is
+      const g = lobby.grid, ok = (s) => !g.blockedAt(Math.floor((ox + ax * s) * 5), Math.floor((oz + az * s) * 5));
+      // the open run of floor that holds the first lane's mouth, at most 1.5 m past the end lanes
+      let s0 = 0, s1 = 0; while (s0 - 0.1 > sa && ok(s0 - 0.1)) s0 -= 0.1; while (s1 + 0.1 < sb && ok(s1 + 0.1)) s1 += 0.1;
+      const yaw = yawOf(ax, az);
+      A.place(ox + ax * (s0 + 0.35), 0, oz + az * (s0 + 0.35), yaw);
+      let pr = (G.player.pos.x - ox) * ax + (G.player.pos.z - oz) * az, t = 0;
       A.sim(10, { KeyW: true }, (dt) => {
-        G.player.yaw = -Math.PI / 2; const sp = (G.player.pos.x - px) / dt; px = G.player.pos.x; t += dt;
-        if (t > 0.8 && G.player.pos.x < xb - 0.3) parallelMin = Math.min(parallelMin, sp);
-        if (G.player.pos.x > xb) return false;
+        G.player.yaw = yaw; const cur = (G.player.pos.x - ox) * ax + (G.player.pos.z - oz) * az, sp = (cur - pr) / dt; pr = cur; t += dt;
+        if (t > 0.8 && cur < s1 - 0.8) parallelMin = Math.min(parallelMin, sp);
+        if (cur > s1 - 0.5) return false;
       });
-      if (G.player.pos.x < xb) fail.push(`walking along the turnstiles at z ${zz.toFixed(2)}: stopped at x ${G.player.pos.x.toFixed(2)}`);
+      if (pr < s1 - 0.5) fail.push(`walking along the turnstiles ${off < 0 ? 'outside' : 'inside'}: stopped ${(s1 - pr).toFixed(2)} m short`);
     }
     if (parallelMin < 1.7) fail.push(`walking along the turnstiles without touching an arm slowed to ${parallelMin.toFixed(2)} m/s`);
     return { fail, summary: `${ts.length} lanes, ${n} passes, slowest push ${slowest.toFixed(2)} m/s; beside them ${parallelMin.toFixed(2)} m/s` };

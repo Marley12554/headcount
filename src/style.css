@@ -70,6 +70,7 @@ body.touch #stam { height: calc(8px * var(--ui)); }
 #loadbar i { display: block; height: 100%; width: 0; background: rgba(230,222,205,.7); transition: width .2s; }
 #loadmsg { margin-top: calc(12px * var(--ui)); font-size: calc(11px * var(--ui)); letter-spacing: .2em; opacity: .4; text-transform: uppercase; }
 #title { background: radial-gradient(ellipse at center, rgba(10,10,10,.35), rgba(0,0,0,.92)); z-index: 10; }
+#title .premise { margin-top: calc(26px * var(--ui)); max-width: min(calc(470px * var(--ui)), 84vw); text-align: center; font-family: 'Helvetica Neue', Arial, sans-serif; font-weight: 300; font-size: calc(15px * var(--ui)); line-height: 1.65; letter-spacing: .03em; color: #cfc8b6; opacity: .72; }
 #title .sub { margin-top: calc(18px * var(--ui)); font-family: Georgia, serif; font-style: italic; opacity: .55; font-size: calc(15px * var(--ui)); }
 .btn { margin-top: calc(30px * var(--ui)); padding: calc(10px * var(--ui)) calc(34px * var(--ui)); border: calc(1px * var(--ui)) solid rgba(220,212,195,.3); letter-spacing: .3em; text-transform: uppercase; font-size: calc(13px * var(--ui)); cursor: pointer; color: #d8d2c4; transition: background .2s, border-color .2s; pointer-events: auto; }
 .btn:hover { background: rgba(220,212,195,.08); border-color: rgba(220,212,195,.6); }
@@ -183,6 +184,8 @@ body.touch #paper.item { width: min(calc(360px * var(--ui)), 52vw); }
 /* short screens (a phone on its side): the pause menu packs tighter and scrolls rather than running off
    the top and bottom */
 @media (max-height: 520px) {
+  #title .premise { margin-top: 8px; font-size: 12.5px; line-height: 1.45; }
+  #title .sub { margin-top: 6px; }
   /* the scrolling box itself stops at the safe area, so no row ever scrolls under the notch or the home bar */
   #pause { justify-content: flex-start; overflow-y: auto; top: env(safe-area-inset-top); bottom: env(safe-area-inset-bottom); padding-top: calc(10px * var(--ui)); padding-bottom: calc(10px * var(--ui)); box-shadow: 0 0 0 calc(200px * var(--ui)) rgba(0,0,0,.8); }
   #pause .pt { margin-bottom: 0; }

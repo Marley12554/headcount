@@ -105,14 +105,15 @@ if (want(1)) {
     // a turnstile: you go through, it follows you through, pushing the arm the same way
     const f = G.world.floors.get(0), L = f.turnstiles && f.turnstiles[2];
     if (L) {
-      P.place(L.x, 0, 7.3, Math.PI); G.partner.place(L.x, 0, 6.6, Math.PI); G.partner.setMode('follow'); P.reset();
+      const [vx, vz] = L.walk, yw = Math.atan2(-vx, -vz);
+      P.place(L.wx - vx * 1.2, 0, L.wz - vz * 1.2, yw); G.partner.place(L.wx - vx * 1.9, 0, L.wz - vz * 1.9, yw); G.partner.setMode('follow'); P.reset();
       const a0 = L.angle;
-      P.walkTo(L.x, 10.8, 0.2, 10); P.walkTo(L.x, 12.5, 0.3, 8);
+      P.walkTo(L.wx + vx * 2.3, L.wz + vz * 2.3, 0.2, 10); P.walkTo(L.wx + vx * 4.0, L.wz + vz * 4.0, 0.3, 8);
       const a1 = L.angle; P.idle(6);
-      const pz = G.partner.pos.z, turned = ((L.angle - a0) * 180 / Math.PI).toFixed(0);
-      rows.push(`turnstile: you through, arm turned ${((a1 - a0) * 180 / Math.PI).toFixed(0)} deg; partner at z ${pz.toFixed(2)} after, arm turned ${turned} deg in all, biggest partner step ${P.watch.maxJump.toFixed(2)} m`);
-      if (pz < 9.4) fails.push(`the partner didn't get through the turnstile (z ${pz.toFixed(2)}, ${P.pa()})`);
-      if (L.angle - a0 < 4.1) fails.push(`the arm turned ${turned} deg for the two of you; it should be two thirds of a turn each`);
+      const past = (G.partner.pos.x - L.wx) * vx + (G.partner.pos.z - L.wz) * vz, turned = ((L.angle - a0) * 180 / Math.PI).toFixed(0);
+      rows.push(`turnstile: you through, arm turned ${((a1 - a0) * 180 / Math.PI).toFixed(0)} deg; partner ${past.toFixed(2)} m past the line after, arm turned ${turned} deg in all, biggest partner step ${P.watch.maxJump.toFixed(2)} m`);
+      if (past < 0.9) fails.push(`the partner didn't get through the turnstile (${past.toFixed(2)} m past, ${P.pa()})`);
+      if (Math.abs(L.angle - a0) < 4.1) fails.push(`the arm turned ${turned} deg for the two of you; it should be two thirds of a turn each`);
       if (P.watch.teleports) fails.push('the partner jumped going through the turnstile');
     } else fails.push('no turnstiles');
     return { rows, fails };
@@ -180,7 +181,7 @@ if (want(4)) {
     const g = f.grid, w0 = g.nearestWalkable(30, 20, 6), X = (w0[0] + 0.5) * 0.2, Z = (w0[1] + 0.5) * 0.2;
     P.place(X, f.y, Z, 0); pa.enable(true); pa.place(X + 1.2, f.y, Z + 0.6, 0); P.reset(); P.idle(1);
     // wait: you walk away, it stays
-    P.cmd('wait'); const at = pa.pos.clone(); P.idle(0.5);
+    P.cmd('wait'); P.idle(0.5); const at = pa.pos.clone(); // (a step to stop, then it holds)
     const far = g.nearestWalkable(X - 9, Z, 4) || g.nearestWalkable(X + 9, Z, 4);
     P.walkTo((far[0] + 0.5) * 0.2, (far[1] + 0.5) * 0.2, 0.4, 12); P.idle(2);
     const moved = Math.hypot(pa.pos.x - at.x, pa.pos.z - at.z);

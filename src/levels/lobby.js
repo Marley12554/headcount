@@ -84,43 +84,37 @@ export const lobby = {
     const r = mulberry32(7);
     coreDressing(floor, B, g, { seed: 1 });
     // ---------------- atrium ----------------
-    // reception desk: one front run butted into the two end panels, so there's no gap at either end
-    B.box('wall_stone', 24, 0, 4.7, 8.3, 1.08, 0.12);
-    B.box('desk_dark', 24, 1.08, 4.65, 8.36, 0.05, 0.42);
-    B.box('desk_dark', 24, 0.72, 5.15, 8.06, 0.04, 0.8);
-    B.box('wall_stone', 19.9, 0, 5.3, 0.12, 1.08, 1.3); B.box('wall_stone', 28.1, 0, 5.3, 0.12, 1.08, 1.3);
-    g.rasterBox(19.8, 4.55, 28.2, 4.85, 1.1); g.rasterBox(19.8, 4.55, 20.0, 6.0, 1.1); g.rasterBox(28.0, 4.55, 28.2, 6.0, 1.1);
-    for (const x of [21.5, 24, 26.5]) {
-      B.box('plastic_dark', x, 0.76, 5.3, 0.5, 0.32, 0.03); B.box('screen_off', x, 0.79, 5.285, 0.47, 0.27, 0.004); B.box('plastic_dark', x, 0.76, 5.4, 0.18, 0.02, 0.14);
-    }
-    P.chair(B, g, 22.6, 5.9, 0.4); P.chair(B, g, 25.6, 6.2, -2.4);
-    B.box('plastic_dark', 27.2, 0.76, 5.05, 0.22, 0.07, 0.2);
-    P.papers(B, 24.3, 5.2, { n: 4, seed: 3, spread: 0.6, y: 0.762 });
-    note(floor, 'g_visitor', 23.4, 1.13, 4.6, { ry: 0.1 });
-    note(floor, 'g_sticky_desk', 21.55, 0.92, 5.27, { flat: false, ry: Math.PI });
     // company wall above the elevator lobby
     const logo = canvasTex(1024, 128, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#b8ae98'; c.font = '300 92px Helvetica Neue, Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('HAVERLY  MUTUAL', w / 2, h / 2); });
     B.plane(new THREE.MeshStandardMaterial({ map: logo, transparent: true, roughness: 0.3, metalness: 0.8 }), 23.5, 3.25, 13.37, 7, 0.88, Math.PI);
-    // turnstile line z=8.5 with glass panels
-    const cabs = [19.4, 20.6, 21.8, 23.0, 24.2, 25.4, 26.6];
-    for (const x of cabs) {
+    // the gates: on the east side of the elevator lobby, lanes running east-west, so from the side door you
+    // walk straight through toward the lifts. Four cabinets make three lanes, wall to wall, across the 3.8 m
+    // between the front glass (z 8.5) and the core wall (z 12.3). Built in the turnstiles' own frame (x across
+    // the lane, z along the walk) and turned a quarter turn into place
+    const GATE_X = 29.4, TZ = 8.5, ROT = -Math.PI / 2;
+    const toW = (lx, lz) => [GATE_X + TZ - lz, lx];
+    const wbox = (mat, lx, y, lz, w, h, d, rz = 0) => { const [x, z] = toW(lx, lz); B.box(mat, x, y, z, w, h, d, ROT, 0, rz); };
+    const cabs = [8.62, 9.82, 11.02, 12.22];
+    for (const cx of cabs) {
       // free-standing stainless cabinets, 1 m high, 0.28 wide, 1.2 long, one each side of every lane
-      B.box('steel', x, 0, 8.5, 0.28, 1.0, 1.2); B.box('plastic_dark', x, 1.0, 8.5, 0.3, 0.02, 1.22);
-      B.box('led_red', x, 1.02, 8.05, 0.04, 0.005, 0.02);
+      wbox('steel', cx, 0, TZ, 0.28, 1.0, 1.2); wbox('plastic_dark', cx, 1.0, TZ, 0.3, 0.02, 1.22);
+      wbox('led_red', cx, 1.02, TZ - 0.45, 0.04, 0.005, 0.02);
       // the rotor's mounting face, cut at 45 degrees across the lane-side top corner
-      if (x !== cabs[cabs.length - 1]) B.box('steel_dark', x + 0.128, 0.84, 8.5, 0.02, 0.2, 0.26, 0, 0, -Math.PI / 4);
-      g.rasterBox(x - 0.15, 7.9, x + 0.15, 9.1, 1.0, { occ: false });
+      if (cx !== cabs[cabs.length - 1]) wbox('steel_dark', cx + 0.128, 0.84, TZ, 0.02, 0.2, 0.26, -Math.PI / 4);
+      g.rasterBox(GATE_X - 0.6, cx - 0.15, GATE_X + 0.6, cx + 0.15, 1.0, { occ: false });
     }
-    // a tripod rotor on each cabinet, turning into the lane to its east
-    floor.turnstiles = buildTurnstiles(floor, g, cabs.slice(0, -1));
+    // a tripod rotor on each cabinet, turning into the lane to its north
+    floor.turnstiles = buildTurnstiles(floor, g, cabs.slice(0, -1), { line: GATE_X });
     const glassRun = (x0, z0, x1, z1) => {
       const w = Math.abs(x1 - x0), d = Math.abs(z1 - z0);
       B.box('glass_int', (x0 + x1) / 2, 0.02, (z0 + z1) / 2, Math.max(w, 0.02), 1.0, Math.max(d, 0.02));
       B.box('steel', (x0 + x1) / 2, 1.0, (z0 + z1) / 2, Math.max(w, 0.04), 0.03, Math.max(d, 0.04));
       g.rasterBox(Math.min(x0, x1) - 0.06, Math.min(z0, z1) - 0.06, Math.max(x0, x1) + 0.06, Math.max(z0, z1) + 0.06, 1.0, { occ: false });
     };
-    glassRun(10.6, 8.5, 19.25, 8.5); glassRun(26.75, 8.5, 29.4, 8.5);
-    glassRun(10.6, 8.5, 10.6, 12.3); glassRun(29.4, 8.5, 29.4, 12.3);
+    // where the gates used to be: one run of glass along the whole front of the elevator lobby, into the
+    // first cabinet, and down the west side as before
+    glassRun(10.6, 8.5, 28.8, 8.5);
+    glassRun(10.6, 8.5, 10.6, 12.3);
     // kiosk
     B.box('steel_dark', 18.3, 0, 7.2, 0.4, 1.1, 0.3);
     B.box('plastic_dark', 18.3, 1.1, 7.1, 0.5, 0.42, 0.06, 0, 0.25);
@@ -227,22 +221,35 @@ export const lobby = {
     note(floor, 'g_mail', 5.2, 0.745, 23.1, { ry: -0.3 });
     // mail carts
     for (const [x, z] of [[8.3, 21.8], [8.3, 25.0]]) { B.box('cardboard', x, 0.3, z, 0.8, 0.6, 1.1); B.box('steel_dark', x, 0, z, 0.82, 0.3, 1.12); g.rasterBox(x - 0.42, z - 0.57, x + 0.42, z + 0.57, 0.9); }
-    // ---------------- café ----------------
-    B.box('desk_dark', 38, 0, 20.9, 12, 1.05, 0.7); B.box('laminate', 38, 1.05, 20.9, 12.1, 0.04, 0.8);
-    g.rasterBox(31.9, 20.5, 44.1, 21.3, 1.1);
-    B.box('steel', 35, 1.09, 20.8, 0.6, 0.45, 0.45); B.box('plastic_dark', 37.2, 1.09, 20.8, 0.3, 0.35, 0.3);
-    B.box('glass_int', 41, 1.09, 20.7, 1.6, 0.4, 0.5);
-    note(floor, 'g_cafe', 39.4, 1.09, 20.7, { ry: 0.2 });
-    const menu = canvasTex(512, 160, (c, w, h) => { c.fillStyle = '#151515'; c.fillRect(0, 0, w, h); c.fillStyle = '#ddd'; c.font = '22px Georgia'; ['DRIP 2.25', 'LATTE 4.10', 'SMILE SPECIAL 0.00 *'].forEach((t, i) => c.fillText(t, 30, 40 + i * 36)); c.font = '12px Arial'; c.fillText('* with Index over 90', 30, 148); });
-    B.plane(new THREE.MeshStandardMaterial({ map: menu, roughness: 0.5 }), 38, 2.4, 23.398, 3, 0.94, Math.PI);
-    // café tables in two even rows, each with its chairs round it (a few pushed back where people got up)
-    let ti = 0;
-    for (const z of [15.2, 18.6]) for (const x of [33.2, 37.4, 41.6]) {
-      B.cyl('steel_dark', x, 0.37, z, 0.04, 0.04, 0.74, 8); B.cyl('laminate', x, 0.74, z, 0.4, 0.4, 0.03, 18); B.cyl('steel_dark', x, 0.01, z, 0.25, 0.25, 0.02, 12);
-      g.rasterBox(x - 0.4, z - 0.4, x + 0.4, z + 0.4, 0.76, { occ: false });
-      P.tableChairs(B, g, x, z, { n: ti % 3 === 1 ? 2 : 3, dist: 0.78, seed: 40 + ti, start: ti % 2 ? Math.PI / 6 : 0, mess: 0.6 });
-      ti++;
+    // ---------------- reception ----------------
+    // where the café was: a long desk facing the way in from the side door, so you pass it before the gates,
+    // with a back counter and the staff door behind it, and a few chairs to wait in by the windows
+    const DZ = 13.9; // the desk's front face
+    B.box('wall_stone', 37.5, 0, DZ, 7.4, 1.08, 0.12);
+    B.box('desk_dark', 37.5, 1.08, DZ - 0.05, 7.56, 0.05, 0.42);
+    B.box('desk_dark', 37.5, 0.72, DZ + 0.45, 7.16, 0.04, 0.8);
+    for (const x of [33.74, 41.26]) B.box('wall_stone', x, 0, DZ + 0.6, 0.12, 1.08, 1.3);
+    g.rasterBox(33.7, DZ - 0.15, 41.3, DZ + 0.15, 1.1); g.rasterBox(33.68, DZ - 0.15, 33.8, DZ + 1.3, 1.1); g.rasterBox(41.2, DZ - 0.15, 41.32, DZ + 1.3, 1.1);
+    for (const x of [35.2, 37.5, 39.8]) {
+      B.box('plastic_dark', x, 0.76, DZ + 0.6, 0.5, 0.32, 0.03); B.box('screen_off', x, 0.79, DZ + 0.585, 0.47, 0.27, 0.004); B.box('plastic_dark', x, 0.76, DZ + 0.7, 0.18, 0.02, 0.14);
     }
+    P.chair(B, g, 36.2, DZ + 1.3, 0.4); P.chair(B, g, 39.0, DZ + 1.5, -2.6);
+    B.box('plastic_dark', 40.7, 0.76, DZ + 0.35, 0.22, 0.07, 0.2);
+    P.papers(B, 37.8, DZ + 0.5, { n: 4, seed: 3, spread: 0.6, y: 0.762 });
+    note(floor, 'g_visitor', 36.9, 1.13, DZ - 0.1, { ry: 0.1 });
+    note(floor, 'g_sticky_desk', 35.25, 0.92, DZ + 0.57, { flat: false, ry: Math.PI });
+    note(floor, 'g_cafe', 39.6, 1.13, DZ - 0.08, { ry: 0.2 }); // the Smile Week flyer, left on the desk
+    // the back counter and its cupboards along the old café wall
+    // (east of the staff door, clear of its swing)
+    B.box('desk_dark', 40.2, 0, 22.35, 3.6, 0.9, 0.6); B.box('laminate', 40.2, 0.9, 22.35, 3.7, 0.04, 0.66);
+    g.rasterBox(38.35, 22.0, 42.05, 22.7, 1.0);
+    P.papers(B, 40.6, 22.35, { n: 3, seed: 9, spread: 0.4, y: 0.942 });
+    // visitor chairs in a row under the east windows, a low table in front
+    for (const z of [15.6, 16.4, 17.2, 18.0]) P.chair(B, g, 45.9, z, Math.PI / 2);
+    B.box('laminate', 44.9, 0.38, 16.8, 0.6, 0.04, 1.4); B.box('steel_dark', 44.9, 0, 16.8, 0.5, 0.38, 1.2);
+    g.rasterBox(44.55, 16.05, 45.25, 17.55, 0.42);
+    P.plant(B, g, 46, 19.6, { seed: 21 });
+    P.plant(B, g, 31.0, 14.0, { seed: 23 });
     P.plant(B, g, 46, 13.6, { seed: 8 });
     // ---------------- wellness room ----------------
     B.box('leather', 44, 0, 25.5, 0.9, 0.5, 1.6); B.box('leather', 44.35, 0.5, 25.5, 0.2, 0.6, 1.6, 0, 0, -0.3);
@@ -435,7 +442,15 @@ function buildShutters(floor, B, g) {
 // moment rather than at once, so for that moment the arm holds you back, and it coasts a little when you
 // let go. Past a third of a turn it indexes on to the next stop and the next arm comes round behind you.
 // Arms turn, without blocking, for the monster.
-function buildTurnstiles(floor, g, cabXs) {
+function buildTurnstiles(floor, g, cabXs, { line = null } = {}) {
+  // The rotors work in their own frame: x across the lane, z along the walk, the gate line at z 8.5. With a
+  // line given, that frame is turned a quarter turn: x across becomes world z, walking +z becomes walking west
+  // (world -x), the gate line at world x = line.
+  const TZ0 = 8.5;
+  const toL = line === null ? (x, z) => [x, z] : (x, z) => [z, TZ0 + line - x];
+  const toW = line === null ? (x, z) => [x, z] : (x, z) => [line + TZ0 - z, x];
+  const dW = line === null ? (dx, dz) => [dx, dz] : (dx, dz) => [-dz, dx];
+  const frame = new THREE.Group(); if (line !== null) { frame.rotation.y = -Math.PI / 2; frame.position.set(line + TZ0, 0, 0); } floor.group.add(frame);
   // a real tripod turnstile: the rotor's axis leans 45 degrees out of the cabinet's top corner, down
   // toward the lane, and the three arms sit on a cone round it at 45 degrees. So the arm at the top of
   // the cone is level, across the lane at waist height, and the other two hang down along the cabinet.
@@ -471,8 +486,10 @@ function buildTurnstiles(floor, g, cabXs) {
       const a = new THREE.Mesh(armGeo, M('steel')); a.quaternion.setFromUnitVectors(up, new THREE.Vector3(dx, dy, dz)); a.castShadow = true; spin.add(a);
       const c = new THREE.Mesh(capGeo, M('steel')); c.quaternion.copy(a.quaternion); spin.add(c);
     }
-    floor.group.add(rotor);
-    lanes.push({ x: cx + 0.6, z: Z, hx, x0: cx + 0.14, x1: cx + 1.2 - 0.14, angle: 0, rest: 0, w: 0, contact: false, spin, clicked: 0 });
+    frame.add(rotor);
+    // wx, wz: the lane's middle in the world; walk: the world direction a pass with dir +1 goes; across: along the gate line
+    const [wx, wz] = toW(cx + 0.6, Z), walk = dW(0, 1), across = dW(1, 0);
+    lanes.push({ x: cx + 0.6, z: Z, hx, x0: cx + 0.14, x1: cx + 1.2 - 0.14, angle: 0, rest: 0, w: 0, contact: false, spin, clicked: 0, wx, wz, walk, across });
   }
   // arm k's direction projected on the ground (x, z) at rotor angle a; not unit length
   const dirXZ = (a, k) => { const d = armDir(a + k * STEP); return [d[0], d[2]]; };
@@ -514,8 +531,9 @@ function buildTurnstiles(floor, g, cabXs) {
   // turning arm, or an arm swinging into you, is what made you jump.)
   g.dyn.push({
     name: 'turnstiles',
-    collide(x, z, r) {
+    collide(wx, wz, r) {
       if (g.agent === 'monster') return null;
+      const [x, z] = toL(wx, wz);
       const dt = Math.min(0.05, G.dt || 1 / 60);
       for (const L of lanes) {
         if (!near(L, x, z, r)) continue;
@@ -537,8 +555,8 @@ function buildTurnstiles(floor, g, cabXs) {
         if (!L.dir) L.dir = dir;
         L.want = Math.max(L.want, lim);
         const tx = prev.x + (x - prev.x) * lo, tz = prev.z + (z - prev.z) * lo;
-        const d = Math.hypot(tx - x, tz - z);
-        return [tx - x, tz - z, Math.max(d, 1e-5)];
+        const d = Math.hypot(tx - x, tz - z), [ex, ez] = dW(tx - x, tz - z);
+        return [ex, ez, Math.max(d, 1e-5)];
       }
       return null;
     },
@@ -551,16 +569,19 @@ function buildTurnstiles(floor, g, cabXs) {
     const pa = G.partner, bodies = [];
     if (onFloor) bodies.push(p);
     if (pa && pa.enabled && !pa.dead && pa.zone && pa.zone.floor === floor) bodies.push(pa);
+    // everyone's position in the rotors' frame
+    const lp = new Map(); for (const b of bodies) { const [x, z] = toL(b.pos.x, b.pos.z); lp.set(b, { x, z }); }
+    const mp = moHere ? (([x, z]) => ({ x, z }))(toL(mo.pos.x, mo.pos.z)) : null;
     for (const L of lanes) {
-      const ins = bodies.filter((b) => near(L, b.pos.x, b.pos.z, b.r));
+      const ins = bodies.filter((b) => near(L, lp.get(b).x, lp.get(b).z, b.r));
       // the monster walks through too: it turns the rotor, it isn't held by it
-      if (moHere && near(L, mo.pos.x, mo.pos.z, 0.26)) {
-        const dir = L.dir || (mo.pos.z < L.z ? 1 : -1);
-        const a = needTurn(L, dir, mo.pos.x, mo.pos.z, 0.26, L.off, Math.PI * 2 / 3);
+      if (moHere && near(L, mp.x, mp.z, 0.26)) {
+        const dir = L.dir || (mp.z < L.z ? 1 : -1);
+        const a = needTurn(L, dir, mp.x, mp.z, 0.26, L.off, Math.PI * 2 / 3);
         if (a !== null && a > L.off) { if (!L.dir) L.dir = dir; L.want = Math.max(L.want, a); }
       }
       const pushed = L.want > L.off + 1e-4;
-      L.contact = pushed || ins.some((b) => !clear(L, L.home + L.dir * L.off, b.pos.x, b.pos.z, b.r + 0.04));
+      L.contact = pushed || ins.some((b) => !clear(L, L.home + L.dir * L.off, lp.get(b).x, lp.get(b).z, b.r + 0.04));
       const o0 = L.off;
       if (pushed) {
         // turned by the push, as far as the damper and the rotor's weight let it go this frame
@@ -580,21 +601,21 @@ function buildTurnstiles(floor, g, cabXs) {
         }
         // a turning arm stops against you rather than swinging into you: the one you pushed, or the next one
         // rising into place behind you
-        for (const b of ins) { const rs = riser(L); if (!clear(L, L.home + L.dir * L.off, b.pos.x, b.pos.z, b.r) || (rs && segD(b.pos.x, b.pos.z, rs) < b.r + R_ARM)) { L.off = o0; L.w = 0; } }
+        for (const b of ins) { const q = lp.get(b), rs = riser(L); if (!clear(L, L.home + L.dir * L.off, q.x, q.z, b.r) || (rs && segD(q.x, q.z, rs) < b.r + R_ARM)) { L.off = o0; L.w = 0; } }
       }
       if (L.off >= Math.PI * 2 / 3 - 1e-4) {
         // home on the next stop: the cam drops into its notch
         L.home += L.dir * Math.PI * 2 / 3; L.off = 0; L.dir = 0; L.w = 0;
-        if (G.audio) G.audio.play('turnstile', { pos: { x: L.hx, y: 1, z: L.z }, vol: 0.6 });
+        if (G.audio) { const [ax, az] = toW(L.hx, L.z); G.audio.play('turnstile', { pos: { x: ax, y: 1, z: az }, vol: 0.6 }); }
       } else if (L.off <= 0 && !pushed) { L.off = 0; L.dir = 0; L.w = 0; }
       // the anti-reverse pawl ticks over the ratchet at halfway
-      if (o0 < HALF && L.off >= HALF && G.audio) G.audio.play('turnstile', { pos: { x: L.hx, y: 1, z: L.z }, vol: 0.25 });
+      if (o0 < HALF && L.off >= HALF && G.audio) { const [ax, az] = toW(L.hx, L.z); G.audio.play('turnstile', { pos: { x: ax, y: 1, z: az }, vol: 0.25 }); }
       L.angle = L.home + L.dir * L.off;
       L.spin.quaternion.setFromAxisAngle(axis, L.angle);
       L.want = -1;
       if (!L.prevs) L.prevs = new Map();
       L.prevs.clear();
-      for (const b of bodies) L.prevs.set(b, { x: b.pos.x, z: b.pos.z });
+      for (const b of bodies) L.prevs.set(b, lp.get(b));
     }
   });
   return lanes;

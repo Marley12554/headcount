@@ -558,7 +558,7 @@ export class Partner {
   // somewhere a sprint would be clumsy: a turnstile or a door right ahead
   tight() {
     const f = this.onFloor ? this.zone.floor : null;
-    if (f && f.turnstiles) for (const L of f.turnstiles) if (Math.hypot(L.x - this.pos.x, 8.5 - this.pos.z) < 2.6) return true;
+    if (f && f.turnstiles) for (const L of f.turnstiles) if (Math.hypot(L.wx - this.pos.x, L.wz - this.pos.z) < 2.6) return true;
     for (const d of this.doors()) if (Math.hypot(d.mid.x - this.pos.x, d.mid.z - this.pos.z) < 1.6) return true;
     return false;
   }
