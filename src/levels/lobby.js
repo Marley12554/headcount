@@ -635,11 +635,11 @@ function buildTurnstiles(floor, g, cabXs, { line = null } = {}) {
       if (L.off >= Math.PI * 2 / 3 - 1e-4) {
         // home on the next stop: the cam drops into its notch
         L.home += L.dir * Math.PI * 2 / 3; L.off = 0; L.dir = 0; L.w = 0;
-        if (G.audio) { const [ax, az] = toW(L.hx, L.z); G.audio.play('turnstile', { kind: 'index', pos: { x: ax, y: 1, z: az }, vol: 1.0 }); }
+        if (G.audio) { const [ax, az] = toW(L.hx, L.z); G.audio.play('turnstile', { kind: 'index', pos: { x: ax, y: 1, z: az }, vol: 0.8 }); }
       } else if (L.off <= 0 && !pushed) { L.off = 0; L.dir = 0; L.w = 0; }
-      // the anti-reverse pawl ticks over the ratchet as the arm goes round: a tooth every 20 degrees
-      const TOOTH = Math.PI / 9;
-      if (L.off > o0 && Math.floor(L.off / TOOTH) > Math.floor(o0 / TOOTH) && L.off < Math.PI * 2 / 3 - 1e-3 && G.audio) { const [ax, az] = toW(L.hx, L.z); G.audio.play('turnstile', { kind: 'tick', pos: { x: ax, y: 1, z: az }, vol: 0.55 }); }
+      // the ratchet clacks as the arm goes round: a tooth every 10 degrees, a dense run like a chain lift
+      const TOOTH = Math.PI / 18;
+      if (L.off > o0 && Math.floor(L.off / TOOTH) > Math.floor(o0 / TOOTH) && L.off < Math.PI * 2 / 3 - 1e-3 && G.audio) { const [ax, az] = toW(L.hx, L.z); G.audio.play('turnstile', { kind: 'tick', pos: { x: ax, y: 1, z: az }, vol: 0.62 }); }
       L.angle = L.home + L.dir * L.off;
       L.spin.quaternion.setFromAxisAngle(axis, L.angle);
       L.want = -1;
