@@ -2,7 +2,8 @@
 // moves only while it isn't being watched, and keeps its distance until it decides not to.
 import * as THREE from 'three';
 import { G } from '../game/state.js';
-import { Body, HIP, FACE_OFF } from './body.js';
+import { HIP } from './body.js';
+import { NewBody, FACE_OFF } from './newbody.js';
 import { STAIR as S } from '../world/mapdraw.js';
 import { clamp, damp, lerp, angDiff, dampAngle } from '../util.js';
 import { Brain, stairSolid, placeOf } from './brain.js';
@@ -16,7 +17,7 @@ const rand = (a, b) => a + Math.random() * (b - a);
 
 export class Monster {
   constructor(scene) {
-    this.body = new Body(scene);
+    this.body = new NewBody(scene);
     this.active = false; this.level = null; this.state = 'absent'; this.t = 0;
     this.pos = new THREE.Vector3(); this.yaw = 0;
     this.path = null; this.pi = 0; this.repathT = 0;
@@ -70,12 +71,8 @@ export class Monster {
     return 0;
   }
   bodyPoints(out = []) {
-    // hips, mid-back, neck base, shoulders: what gives the body away (from the posed rig)
-    out.length = 0;
-    const b = this.body;
-    const h = b.hips.getWorldPosition(new THREE.Vector3()), c = b.chest.getWorldPosition(new THREE.Vector3());
-    out.push([h.x, h.y, h.z], [(h.x + c.x) / 2, (h.y + c.y) / 2, (h.z + c.z) / 2], [c.x, c.y - 0.08, c.z]);
-    for (const a of b.arms) { const s = a.s.getWorldPosition(tv3); out.push([s.x, s.y, s.z]); }
+    // shoulders, the middle, the hips: what gives the body away (from the posed rig)
+    this.body.points(out);
     out.push([this.pos.x, this.pos.y + 0.4, this.pos.z]);
     return out;
   }
@@ -107,7 +104,7 @@ export class Monster {
   // ================= lifecycle =================
   appear(level, x, z, yaw, y = null) {
     const f = G.world.floors.get(level);
-    this.level = level; this.active = true;
+    this.level = level; this.active = true; this.spawned = true;
     this.pos.set(x, y ?? (f ? f.y : level * 4), z);
     this.yaw = yaw;
     const b = this.body;

@@ -78,8 +78,10 @@ const r = await ev(([mins, seed, dbg]) => { window.__dbgLog = dbg;
   out.push('time in each plan (s): ' + Object.entries(M.plans).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v.toFixed(0)}`).join(', '));
   out.push('glimpses on purpose: ' + B.log.filter((l) => /glimpse:/.test(l)).length + ' (in the last part of its log)');
   for (const w of M.worst.slice(0, 12)) out.push('  ' + w);
-  if (window.__dbgLog) out.push(...B.log.filter((l) => +l.split(" ")[0] > 80 && +l.split(" ")[0] < 105));
-  for (const q of sl.slice(0, 10)) out.push(`  stuck on ${q.level} at ${q.x.toFixed(1)},${q.z.toFixed(1)} t ${q.t.toFixed(0)}: ${q.why}`);
+  for (const q of sl.slice(0, 10)) {
+    out.push(`  stuck on ${q.level} at ${q.x.toFixed(1)},${q.z.toFixed(1)} t ${q.t.toFixed(0)}: ${q.why}`);
+    if (window.__dbgLog) out.push(`      plan ${q.plan} to ${q.to} next ${q.next} state ${q.st} you ${q.dP} m pi ${q.pi}/${q.plen} step-vs-collide ${JSON.stringify(q.blk)}`, ...(q.recent || []).map((l) => '      ' + l));
+  }
   return out;
 }, [mins, seed, process.argv.includes("log")]);
 r.forEach((x) => console.log(x));

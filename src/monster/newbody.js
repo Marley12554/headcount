@@ -1,0 +1,130 @@
+// The new body (the user's picture: the cut-out face and the black stick skeleton, see sprawler.js) driven the way
+// the old one was: the monster sets where its feet are and which way it faces, how low it is, where its head
+// should be (to lean round a corner) and where its hands should go (to hook a frame, take hold of you), and the
+// limbs find their own holds on the walls, floor and ceiling around that. Same fields and calls as body.js.
+import * as THREE from 'three';
+import { G } from '../game/state.js';
+import { Sprawler } from './sprawler.js';
+import { stairSolid } from './brain.js';
+import { clamp, damp } from '../util.js';
+
+export const FACE_OFF = new THREE.Vector3(0, 0, 0); // the face is the head here: no offset
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const tv = V(), tv2 = V();
+const STAND = 2.0;                  // face height standing
+const ARM_LIMB = ['overhead', 'wallArm'];
+
+// sight lines and holds in the stairwell, where there's no floor grid: marched through its concrete
+const STAIR_GRID = {
+  raycast(ox, oy, oz, dx, dy, dz, maxT = 3) {
+    const st = 0.06;
+    for (let t = st; t < maxT; t += st) {
+      const x = ox + dx * t, y = oy + dy * t, z = oz + dz * t;
+      if (stairSolid(x, y, z)) return { t, nx: -dx, ny: -dy, nz: -dz };
+    }
+    return null;
+  },
+};
+
+export class NewBody {
+  constructor(scene) {
+    this.s = new Sprawler(scene);
+    // where the monster says it is (its feet) and which way it faces; nothing hangs off this but the limbs read it
+    this.root = new THREE.Group(); this.root.name = 'monsterRoot'; scene.add(this.root);
+    this.face = new THREE.Object3D(); this.root.add(this.face);
+    this.speed = 0; this.gait = 'walk'; this.phase = 0; this.t = 0;
+    this.crouch = 0; this.stoop = 0; this.tilt = 0; this.jaw = 0;
+    this.headGoal = null; this.look = V(); this.lookW = 0; this.pitchMax = 1.1; this.yawMax = 1.05;
+    this._yaw = 0; this._pitch = 0; this.headTurnRate = 0;
+    this.arms = [{ sx: 1, mode: 'hang', w: 0, grip: 0, target: V(), pole: V() }, { sx: -1, mode: 'hang', w: 0, grip: 0, target: V(), pole: V() }];
+    this.head = V(); this.fresh = true; this.spreadT = 0;
+    this.s.spread = 1; this.s.side = 1;
+  }
+  place(x, y, z, yaw) { this.root.position.set(x, y, z); this.root.rotation.y = yaw; this.fresh = true; }
+  show(on) { this.root.visible = on; this.s.root.visible = on; }
+  setVariant() {}
+  setJaw() {}
+  headWorld(v = V()) { return v.copy(this.head); }
+  handWorld(i, v = V()) { const L = this.s.limbs.find((q) => q.name === ARM_LIMB[i]); return v.copy(L.J[L.len.length]); }
+  // what a ray through its body meets: the floor grid where it is, the stairwell's concrete in the stairs
+  surfaces() {
+    const mo = G.monster, B = mo && mo.brain;
+    if (B && B.where === 'stair') return { grid: STAIR_GRID, fy: 0 };
+    const f = mo && mo.floor;
+    return f ? { grid: f.grid, fy: f.y } : null;
+  }
+  // the points that give the body away (for the sight tests): head, shoulders, the middle, the hips
+  points(out = []) {
+    out.length = 0;
+    const P = this.s.bodyPoints();
+    for (const k of ['shoulder', 'shoulderL', 'mid', 'pelvis']) out.push([P[k].x, P[k].y, P[k].z]);
+    return out;
+  }
+  update(dt, still = false) {
+    this.t += dt;
+    const sp = this.speed, run = this.gait === 'run';
+    if (sp > 0.05) this.phase += (sp / (run ? 1.25 : 0.82)) * Math.PI * dt;
+    const R = this.root, yaw = R.rotation.y;
+    const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = -fz, rz = fx;
+    // the head: where it was told, or standing (lower when low, bent forward under a door frame)
+    let hx, hy, hz;
+    R.updateMatrixWorld(true);
+    if (this.headGoal) {
+      // root space, as the old body took it (+z ahead, +y up)
+      const w = R.localToWorld(tv2.copy(this.headGoal)); hx = w.x; hy = w.y; hz = w.z;
+    } else {
+      const lift = STAND - this.crouch * 0.85 - this.stoop * 0.45;
+      hx = R.position.x + fx * (0.1 + this.stoop * 0.25); hz = R.position.z + fz * (0.1 + this.stoop * 0.25); hy = R.position.y + lift;
+    }
+    if (this.fresh) this.head.set(hx, hy, hz);
+    else { const k = 1 - Math.exp(-12 * dt); this.head.x += (hx - this.head.x) * k; this.head.y += (hy - this.head.y) * k; this.head.z += (hz - this.head.z) * k; }
+    // the look, held in the body's frame, only so far round (it's a neck)
+    let lyaw = 0, lpitch = 0;
+    if (this.lookW > 0) {
+      const lp = R.worldToLocal(tv2.copy(this.look)), hl = R.worldToLocal(V().copy(this.head));
+      lp.sub(hl);
+      lyaw = Math.atan2(lp.x, lp.z); lpitch = Math.atan2(lp.y, Math.hypot(lp.x, lp.z));
+      lyaw = clamp(lyaw, -this.yawMax, this.yawMax) * this.lookW; lpitch = clamp(lpitch, -this.pitchMax, this.pitchMax) * this.lookW;
+    }
+    const k = still ? 14 : 7, dyw = lyaw - this._yaw;
+    this._yaw += dyw * (1 - Math.exp(-k * dt)); this._pitch += (lpitch - this._pitch) * (1 - Math.exp(-k * dt));
+    this.headTurnRate = Math.abs(dyw) * k;
+    // how far its body spreads to the side: as far as the room around it lets it
+    const S = this.surfaces();
+    this.spreadT -= dt;
+    if (S && this.spreadT <= 0) {
+      this.spreadT = 0.25;
+      const y = R.position.y + 1.1 - S.fy;
+      const l = S.grid.raycast(R.position.x, y, R.position.z, -rx, 0, -rz, 1.4), r = S.grid.raycast(R.position.x, y, R.position.z, rx, 0, rz, 1.4);
+      const fl = l ? l.t : 1.4, fr = r ? r.t : 1.4;
+      // the hips go out to the roomier side, no further than the room there allows
+      this.s.side = fl > fr ? 1 : -1;
+      this.wantSpread = clamp((Math.max(fl, fr) - 0.3) / 0.8, 0, 1) * (1 - this.crouch * 0.4);
+    }
+    this.s.spread = damp(this.s.spread, this.wantSpread ?? 1, 3, dt);
+    // its hands: where it's been told to put them (a door frame, you), else wherever they find a hold
+    const fwd = tv.set(fx, 0, fz);
+    if (S) {
+      // open doors' leaves near it, for its limbs to keep out of (and hold on to)
+      this.leafT = (this.leafT || 0) - dt;
+      if (this.leafT <= 0) {
+        this.leafT = 0.2; const lv = [], mo = G.monster;
+        if (mo && mo.brain && mo.brain.where === 'floor') for (const d of mo.doors()) if (d.tip && Math.abs(d.theta) > 0.05 && Math.hypot(d.mid.x - R.position.x, d.mid.z - R.position.z) < 5) lv.push([d.hx, d.hz, d.tip.x, d.tip.y, d.y]);
+        this.s.leaves = lv;
+      }
+      this.s.set(this.head, fwd, S.grid, S.fy, this.fresh);
+      for (let i = 0; i < 2; i++) {
+        const a = this.arms[i], L = this.s.limbs.find((q) => q.name === ARM_LIMB[i]);
+        if (a.mode === 'ik') { L.plant = { p: V().copy(a.target), n: V().subVectors(this.head, a.target).normalize() }; L.step = null; L.via = null; L.held = true; }
+        else if (L.held) { L.held = false; L.plant = null; }
+      }
+    }
+    this.fresh = false;
+    this.s.update(dt, G.cam ? G.cam.position : null);
+    // the face a little bigger as it lunges or opens on you
+    const sc = 1 + clamp(this.jaw - 0.85, 0, 0.5) * 0.5;
+    this.s.face.scale.setScalar(sc);
+    this.s.root.visible = this.root.visible;
+    this.face.position.set(0, 0, 0);
+  }
+}
