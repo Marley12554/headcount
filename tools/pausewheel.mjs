@@ -9,7 +9,9 @@ const r = await ev(() => {
   const step = (keys, extra = {}) => { I.keys = keys; Object.assign(I, extra); G.game.sim(1 / 30); pa.updateWheel(); I.endFrame(); };
   const cmds = []; const c0 = pa.command.bind(pa); pa.command = (id) => { cmds.push(id); return c0(id); };
   const tries = {
-    'back to the middle': () => { pa.openWheel(); step({ KeyT: true }, { mdx: 80, mdy: 0 }); step({ KeyT: true }, { mdx: -80, mdy: 0 }); step({}); },
+    'let go without moving': () => { pa.openWheel(); step({ KeyT: true }); step({}); },
+    'the Cancel slot at the bottom': () => { pa.openWheel(); step({ KeyT: true }, { mdx: 0, mdy: 90 }); step({}); },
+    'right then left through the middle (should pick the left one)': () => { pa.openWheel(); step({ KeyT: true }, { mdx: 90, mdy: 0 }); step({ KeyT: true }, { mdx: -100, mdy: 0 }); step({ KeyT: true }, { mdx: -80, mdy: 0 }); rows.push('  passing the middle, sel ' + pa.wheelSel); step({}); },
     'right-click': () => { pa.openWheel(); step({ KeyT: true }, { mdx: 80 }); step({ KeyT: true }, { rclicked: true }); },
     'Esc': () => { pa.openWheel(); step({ KeyT: true }, { mdx: 80 }); I.pressed.Escape = true; step({ KeyT: true }); },
     'picking one (should pick)': () => { pa.openWheel(); step({ KeyT: true }, { mdx: 80 }); step({}); },
@@ -18,7 +20,9 @@ const r = await ev(() => {
     cmds.length = 0; fn();
     rows.push(`wheel, ${name}: open ${pa.wheelOpen}, said ${cmds.join(',') || 'nothing'}`);
     if (pa.wheelOpen) fails.push(`the wheel stayed open (${name})`);
-    if (name.startsWith('picking') ? !cmds.length : cmds.length) fails.push(`wrong result for ${name}`);
+    const picks = name.includes('should pick');
+    if (picks ? !cmds.length : cmds.length) fails.push(`wrong result for ${name}`);
+    if (name.includes('left one') && cmds[0] !== 'talk') fails.push(`the swipe to the left picked ${cmds[0]}, not Talk`);
   }
   // pause: the clock and the lights stand still
   const lights = []; G.scene.traverse((o) => { if (o.isLight && o.visible) lights.push(o); });

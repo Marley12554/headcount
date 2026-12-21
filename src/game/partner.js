@@ -72,6 +72,12 @@ const WHEEL = [
   { id: 'check', label: 'Check that room' },
   { id: 'talk', label: 'Talk' },
 ];
+// the ring has one more slot than there are options: Cancel, at the bottom; the options fill the rest,
+// going clockwise from just left of the top
+const SLOTS = WHEEL.length + 1, SLOT_A = Math.PI * 2 / SLOTS;
+const slotOf = (i) => (i + 2) % WHEEL.length + 1; // option i -> slot 1..6 (slot 0 is Cancel); Do your thing upper left
+const CANCEL = -2;
+const CANCEL_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.2 8.2l7.6 7.6M15.8 8.2l-7.6 7.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 // how long Stay close lasts before it goes back to doing its own thing
 const CLOSE_SECS = 120;
 
@@ -384,15 +390,20 @@ export class Partner {
     talk.innerHTML = '<svg viewBox="0 0 20 20"><rect x="2" y="5" width="16" height="11" rx="2"/><circle cx="8" cy="10.5" r="2.6"/><circle cx="14" cy="9" r="1.3"/></svg><b class="who">Clyde</b><span></span>';
     hud.appendChild(talk);
     const wheel = document.createElement('div'); wheel.id = 'pwheel';
-    wheel.innerHTML = '<div class="hub"><div class="name">Clyde</div><div class="cx">Cancel</div></div>' + WHEEL.map((w, i) => `<div class="opt" data-i="${i}">${w.label}</div>`).join('');
+    wheel.innerHTML = '<div class="hub"><div class="name">Clyde</div></div>' + WHEEL.map((w, i) => `<div class="opt" data-i="${i}">${w.label}</div>`).join('') + `<div class="opt cancel">${CANCEL_SVG}<span>Cancel</span></div>`;
     document.body.appendChild(wheel);
-    this.ui = { talk, text: talk.querySelector('span'), wheel, opts: [...wheel.querySelectorAll('.opt')], cancel: wheel.querySelector('.cx') };
-    // the options sit round a circle, Do your thing at the top
+    this.ui = { talk, text: talk.querySelector('span'), wheel, opts: [...wheel.querySelectorAll('.opt')], cancel: wheel.querySelector('.cancel') };
+    // slot k sits at 180 degrees + k slots, clockwise from the top: slot 0 (Cancel) is straight down
+    const place = (o, k) => {
+      const a = Math.PI / 2 + k * SLOT_A; // screen angle: +y is down
+      o.style.left = `calc(50% + ${(Math.cos(a) * 140).toFixed(1)}px * var(--ui))`; o.style.top = `calc(50% + ${(Math.sin(a) * 140).toFixed(1)}px * var(--ui))`;
+    };
     this.ui.opts.forEach((o, i) => {
-      const a = -Math.PI / 2 + i * Math.PI * 2 / WHEEL.length;
-      o.style.left = `calc(50% + ${Math.cos(a) * 118}px * var(--ui))`; o.style.top = `calc(50% + ${Math.sin(a) * 118}px * var(--ui))`;
+      place(o, slotOf(i));
       o.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.wheelSel = i; this.closeWheel(true); });
     });
+    place(this.ui.cancel, 0);
+    this.ui.cancel.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.wheelSel = CANCEL; this.closeWheel(false); });
     wheel.addEventListener('pointerdown', (e) => { if (e.target === wheel) { e.preventDefault(); this.closeWheel(false); } });
     input.onTalkButton = () => { if (this.wheelOpen) this.closeWheel(false); else this.openWheel(); };
   }
@@ -410,7 +421,7 @@ export class Partner {
     if (G.player) G.player.wheelLook = false;
     if (choose && this.wheelSel >= 0) this.command(WHEEL[this.wheelSel].id);
   }
-  markWheel() { this.ui.opts.forEach((o, i) => o.classList.toggle('sel', i === this.wheelSel)); if (this.ui.cancel) this.ui.cancel.classList.toggle('sel', this.wheelSel < 0); }
+  markWheel() { this.ui.opts.forEach((o, i) => o.classList.toggle('sel', i === this.wheelSel)); this.ui.cancel.classList.toggle('sel', this.wheelSel === CANCEL); }
   updateWheel() {
     if (!this.enabled || !this.alive) { if (this.wheelOpen) this.closeWheel(false); return; }
     if (!this.wheelOpen) {
@@ -420,11 +431,13 @@ export class Partner {
     if (G.state !== 'play') { this.closeWheel(false); return; }
     // the mouse picks a direction while the wheel is up; letting go of Q (or a click) says it
     this.wx = clamp(this.wx + input.mdx, -140, 140); this.wy = clamp(this.wy + input.mdy, -140, 140);
-    // back in the middle: nothing picked, and letting go then says nothing (a right-click or Esc also cancels)
+    // the middle changes nothing, so a swipe across to the far side passes straight through;
+    // the bottom slot is Cancel (and a right-click or Esc cancels too)
     if (Math.hypot(this.wx, this.wy) > 28) {
-      let a = Math.atan2(this.wy, this.wx) + Math.PI / 2; if (a < 0) a += Math.PI * 2;
-      this.wheelSel = Math.round(a / (Math.PI * 2 / WHEEL.length)) % WHEEL.length;
-    } else this.wheelSel = -1;
+      let a = Math.atan2(this.wy, this.wx) - Math.PI / 2; a = ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      const k = Math.round(a / SLOT_A) % SLOTS;
+      this.wheelSel = k === 0 ? CANCEL : WHEEL.findIndex((w, i) => slotOf(i) === k);
+    }
     if (input.rclicked || input.hit('Escape') || (G.game && G.game.paused)) { this.closeWheel(false); return; }
     let dk = -1;
     for (let k = 1; k <= WHEEL.length; k++) if (input.hit('Digit' + k)) dk = k - 1;

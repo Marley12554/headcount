@@ -143,9 +143,9 @@ body.partnerOn #tbTalk { display: flex; }
 #ptalk.show { opacity: 1; transition: opacity .15s; }
 #ptalk .who { font-weight: 600; color: rgba(255,170,110,.85); letter-spacing: .08em; }
 #pwheel .hub .name { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-family: 'Helvetica Neue', Arial, sans-serif; font-size: calc(12px * var(--ui)); letter-spacing: .2em; text-transform: uppercase; color: rgba(255,170,110,.7); }
-#pwheel .hub .name { margin-top: calc(-9px * var(--ui)); }
-#pwheel .hub .cx { position: absolute; left: 50%; top: calc(50% + 14px * var(--ui)); transform: translateX(-50%); font-family: 'Helvetica Neue', Arial, sans-serif; font-size: calc(11px * var(--ui)); letter-spacing: .12em; color: rgba(196,214,232,.4); }
-#pwheel .hub .cx.sel { color: rgba(230,238,246,.85); }
+#pwheel .opt.cancel { display: flex; flex-direction: column; align-items: center; gap: calc(3px * var(--ui)); padding: calc(4px * var(--ui)) calc(8px * var(--ui)); border-color: transparent; background: none; font-size: calc(11px * var(--ui)); color: rgba(196,214,232,.55); }
+#pwheel .opt.cancel svg { width: calc(26px * var(--ui)); height: calc(26px * var(--ui)); }
+#pwheel .opt.cancel.sel { color: #ffb4a0; border-color: transparent; background: none; transform: translate(-50%, -50%) scale(1.15); }
 #ptalk.whisper { font-size: calc(13px * var(--ui)); color: rgba(196,214,232,.6); font-style: italic; }
 #ptalk svg { width: calc(16px * var(--ui)); height: calc(16px * var(--ui)); flex: none; fill: none; stroke: rgba(150,190,230,.75); stroke-width: 1.5; }
 /* the talk wheel: five choices round a ring */
