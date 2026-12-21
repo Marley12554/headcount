@@ -5,6 +5,9 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { stepBody } from './player.js';
 import { clamp, damp, lerp, angDiff, dampAngle } from '../util.js';
+import { Memory } from './clydemind.js';
+import { planRoute } from './route.js';
+import { inFoot } from '../world/world.js';
 
 // The AI partner: an optional second body for a single player. It is you, but an AI: it walks, sprints,
 // crouches and tires with exactly your numbers (the same stepBody), bumps into the same walls, opens the same
@@ -57,6 +60,18 @@ const LINES = {
   thing: ['Something\'s in there. Back. Back.', 'Don\'t go in there.'],
   heard: ['Did you hear that?', 'What was that?', 'Something\'s moving.', 'Footsteps. Not ours.', 'That wasn\'t the building settling.'],
   behind: ['Behind you.'],
+  // his reasons, out loud (filled in from what he remembers)
+  peekStairs: ['It came up these stairs before. Let me look first.', 'It uses these stairs. Hang on.', 'I\'ve seen it at this door twice. Give me a second.'],
+  peekBad: ['Last time it was right here. Let me look.', 'Hold on. This is where it nearly had us.', 'Wait. This is where it found us.'],
+  peekDied: ['This is where it got me. Slowly.', 'Careful. This is where I went down.'],
+  avoidRoute: ['Not that way. It was over there {ago}.', 'Let\'s go round. I saw it that way {ago}.', 'Other way. It was heading over there.'],
+  hideSame: ['Same spot as before. It walked right past us there.', 'Back here. This worked last time.'],
+  hideNotThere: ['Not under there again. It found us.', 'Somewhere else. It knows that spot.'],
+  seekYou: ['Coming to find you.', 'On my way back to you.', 'I\'m coming. Stay where you are.'],
+  seekCareful: ['Going slow. I know what\'s up there.', 'Taking the long way.'],
+  backAlive: ['I\'m back. That was horrible.', 'Okay. I\'m up. Where are you?', 'Rebooted. Coming to find you.'],
+  stayHid: ['I\'m staying put. It\'s too close.', 'Not moving yet. It\'s right by me.'],
+  scoutGo: ['I\'ll check that side.', 'Going to look over there.', 'Let me see what\'s round there.'],
   watch: ['I\'ll keep an eye on it.', 'Watching it.', 'Got it. I\'ll tell you if anything moves.', 'Eyes on it.'],
   watchSaw: ['Something there. Where you marked.', 'It\'s there. The spot you marked.', 'Movement. Right where you said.'],
   watchHeard: ['I heard something by the spot.', 'Something over there. By your mark.'],
@@ -126,6 +141,7 @@ export class Partner {
     this.tense = 0; this.lookAt = new THREE.Vector3(); this.headYaw = 0; this.headPitch = 0;
     this.talkQ = []; this.lastLine = {}; this.lineT = 0;
     this.reactT = 20; this.stillSaidT = 0; this.behindT = 0;
+    this.memory = new Memory();
     this.buildRig();
     // its torch: always in the scene, at nothing while off, so turning it on never changes the light count
     // (that would recompile every shader in view)
@@ -485,9 +501,11 @@ export class Partner {
     if (id === 'wait') { this.setMode('wait'); this.say('wait', { now: true }); return; }
     if (id === 'hide') {
       this.coverFailed = []; this.hideTries = 0;
+      this.hideAvoided = false;
       const spot = this.onFloor ? this.findCover() : null;
       if (!spot) { this.say('hideNo', { now: true }); this.setMode('wait'); this.hideHere = true; return; }
-      this.setMode('hide'); this.goal = spot; this.path = null; this.say('hide', { now: true });
+      this.setMode('hide'); this.goal = spot; this.path = null;
+      this.say(spot.ok ? 'hideSame' : this.hideAvoided ? 'hideNotThere' : 'hide', { now: true });
       return;
     }
     if (id === 'lead') return this.startLead();
@@ -524,6 +542,7 @@ export class Partner {
   }
   setMode(m) {
     if (this.jobMark && m !== this.jobMark.mode) this.dropMark(this.jobMark);
+    this.peek = null; if (m !== 'wait') this.waitingForYou = false;
     this.mode = m; this.path = null; this.pi = 0; this.stuckT = 0; this.hideHere = false; this.moving = false;
     if (m !== 'check' && m !== 'return') this.careful = false;
     if (m === 'follow') this.rejoin();
@@ -538,6 +557,7 @@ export class Partner {
     // beside you, at your right shoulder
     this.place(p.pos.x + Math.cos(p.yaw) * side + Math.sin(p.yaw) * 0.5, p.pos.y, p.pos.z - Math.sin(p.yaw) * side + Math.cos(p.yaw) * 0.5, p.yaw);
     this.setMode('follow'); this.closeUntil = 0; this.mem = null; this.seeing = false;
+    this.memory.clear(); this.lastSawP = null; this.goalName = null; this.stand = null; this.deadT = 0;
     this.reactT = 25 + Math.random() * 20;
   }
   place(x, y, z, yaw) {
@@ -547,10 +567,130 @@ export class Partner {
     this.crumbs = [{ x: this.pos.x, y: this.pos.y, z: this.pos.z, kind: this.zone ? this.zone.kind : 'outside', cum: this.cum }];
     this.ci = 0; this.path = null; this.stuckT = 0;
   }
+  // You were caught and you're back at the side door. It isn't: it's where it was, and it decides for itself.
+  // If the thing is right by it, it stays hidden until it's gone; otherwise it makes its way to you, wary of where
+  // you were caught if it saw it happen
   onRespawn(c) {
     if (!this.enabled || !this.alive) return;
-    this.place(c.x - Math.sin(c.yaw) * -0.9, c.y, c.z - Math.cos(c.yaw) * -0.9, c.yaw);
-    this.setMode('follow');
+    const p = G.player;
+    if (this.zone && this.zone.kind === 'outside' && Math.hypot(this.pos.x - c.x, this.pos.z - c.z) < 30) { this.setMode('follow'); return; }
+    const est = this.onFloor ? this.memory.estimate(this.level) : null;
+    const nearIt = est && est.age < 20 && Math.hypot(est.x - this.pos.x, est.z - this.pos.z) < est.r + 6;
+    this.youAt = { level: c.y !== undefined ? Math.round(c.y / 4) : 0, x: c.x, z: c.z };
+    void p;
+    if (nearIt && this.onFloor) {
+      const spot = this.findCover();
+      if (spot) { this.setMode('hide'); this.goal = spot; } else { this.setMode('wait'); this.hideHere = true; }
+      this.pendingSeek = { t: G.t + 12 };
+      this.say('stayHid', { now: true });
+      return;
+    }
+    this.startSeek(this.youAt, 'seekYou');
+  }
+  // up again where it starts, by the side door
+  revive() {
+    this.alive = true; this.dead = false; this.fallT = undefined; this.deadT = 0;
+    const m = this.mats, gl = this.glow || [1, 1, 1, 1];
+    m.ring.emissiveIntensity = gl[0]; m.led.emissiveIntensity = gl[1]; m.rec.emissiveIntensity = gl[2]; m.torchLens.emissiveIntensity = gl[3];
+    this.recLed.visible = true;
+    this.root.rotation.set(0, Math.PI / 2, 0); this.hips.position.y = 0.97;
+    const f0 = G.world.floors.get(0), w = f0 && f0.grid.nearestWalkable(45.4, 8.5, 1.2);
+    this.place(w ? (w[0] + 0.5) * SS : 45.4, 0, w ? (w[1] + 0.5) * SS : 8.5, Math.PI / 2);
+    this.mem = null; this.tense = 0; this.seeing = false;
+    // where to go: where it last saw you if that's newer than where it went down; else back where it went down
+    const to = this.lastSawP && this.diedAt && this.lastSawP.t > this.diedAt.t - 1 ? this.lastSawP : this.diedAt || this.lastSawP;
+    this.say('backAlive');
+    if (to) this.startSeek(to, null); else this.setMode('follow');
+  }
+  startSeek(to, line) {
+    if (!to) { this.setMode('follow'); return; }
+    this.setMode('seek'); this.seekTo = { level: to.level ?? 0, x: to.x, z: to.z }; this.route = null; this.ri = 0; this.seekLookT = 0; this.replans = 0; this.seekSaidCareful = false;
+    if (line) this.say(line);
+  }
+  // making its own way to somewhere in the building (you, or where it lost you): floor paths, the stair door,
+  // the flights. It drops it the moment it sees you
+  doSeek(dt) {
+    const p = G.player, here = this.zone;
+    if (this.lastSawP && G.t - this.lastSawP.t < 0.5 && Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) < 18) { this.setMode('follow'); this.say('reunion'); return this.idle(dt, false); }
+    if (!here) return this.idle(dt, false);
+    const lvl = here.kind === 'floor' ? here.level : here.kind === 'stair' ? Math.round(this.pos.y / 4) : null;
+    if (lvl === null) { this.setMode('follow'); return this.idle(dt, false); }
+    if (!this.route) {
+      this.route = planRoute({ level: lvl, x: this.pos.x, z: this.pos.z, inStair: here.kind === 'stair' }, this.seekTo); this.ri = 0;
+      this.replans = (this.replans || 0) + 1;
+      // no way there (a door it can't open, nowhere to stand), or it has tried and failed a few times: it says so
+      // and waits where it is for you to turn up
+      if (!this.route || this.replans > 4) { this.route = null; this.replans = 0; this.say('noWay'); this.setMode('wait'); this.waitingForYou = true; return this.idle(dt, false); }
+      // going back to where something bad happened: slowly, and it says so once
+      if (this.memory.badNear(this.seekTo.level, this.seekTo.x, this.seekTo.z, 8) && !this.seekSaidCareful) { this.seekSaidCareful = true; this.say('seekCareful'); }
+    }
+    const w = this.route[this.ri];
+    if (!w) {
+      // there, and you're not: a look round, then on to wherever it last saw you, if that's somewhere else
+      this.seekLookT += dt; this.lookSweep = Math.sin(this.seekLookT * 1.4) * 1.1;
+      if (this.seekLookT > 4) {
+        this.lookSweep = 0;
+        const nx = this.lastSawP && Math.hypot(this.lastSawP.x - this.pos.x, this.lastSawP.z - this.pos.z) > 4 ? this.lastSawP : null;
+        if (nx) this.startSeek(nx, null);
+        else { this.setMode('wait'); this.waitingForYou = true; if (!this.apartSaid) { this.apartSaid = true; this.say('separated'); } }
+      }
+      return this.idle(dt, false);
+    }
+    const wary = !!this.memory.badNear(w.level, w.x, w.z, 8) || this.tense > 0.3;
+    if (w.kind === 'floor' && here.kind === 'floor' && here.level === w.level && !w.straight && !w.enter) {
+      return this.pathTo(w.x, w.z, dt, { stop: 0.5, run: !wary && this.tense < 0.3, crouch: wary && this.tense > 0.2, onArrive: (ok) => { if (ok === false) { this.route = null; return; } this.ri++; } });
+    }
+    // on the flights, or crossing a doorway between the stairs and a floor: straight to the next turning point
+    const d = Math.hypot(w.x - this.pos.x, w.z - this.pos.z);
+    if (d < 0.45 && (w.y === undefined || Math.abs(this.pos.y - w.y) < 0.9)) {
+      this.ri++;
+      // through the stair door and a couple of steps on: it lets the door swing to behind it, as you do with a
+      // fire door (left open, its leaf stands out into the corridor)
+      if (w.straight) { const sd = G.world.stair && G.world.stair.door(w.level), p = G.player; if (sd && sd.isOpen && Math.hypot(p.pos.x - sd.mid.x, p.pos.z - sd.mid.z) > 2) { G.noiseSrc = 'partner'; sd.close(0.8, this.tense > 0.3); G.noiseSrc = null; } }
+      return this.idle(dt, false);
+    }
+    const pk = this.peekAhead(dt, w.x, w.z); if (pk) return pk;
+    const out = this.steer(w.x, w.z, dt, { run: !wary && this.tense < 0.3 });
+    if (Math.abs(out.mz) > 0.1 && this.speed < 0.3) { this.stuckT += dt; if (this.stuckT > 0.25) this.openDoorAhead(); if (this.stuckT > 4) { this.stuckT = 0; this.route = null; } } else this.stuckT = 0;
+    return out;
+  }
+  // Before a door it has a reason to be wary of, it stops short, eases it open, looks through and listens, the way
+  // you would: the place it died, somewhere it nearly got caught or was found hiding, the stair door it has seen
+  // the thing use, or where it thinks the thing is now. With you right there going through anyway, it doesn't hang
+  // back. (What it sees while looking is handled like any sighting.)
+  peekAhead(dt, nx, nz) {
+    if (this.peek) {
+      const pk = this.peek, d = pk.d; pk.t += dt;
+      if (pk.t > 0.35 && !d.isOpen && !d.lock && !pk.opened) { pk.opened = true; G.noiseSrc = 'partner'; d.open(this.pos.x, this.pos.z, 0.5, true); G.noiseSrc = null; }
+      if (this.seeing || this.mode === 'flee') { this.peek = null; return null; }
+      if (pk.t < 1.9) return { mx: 0, mz: 0, crouch: true, run: false };
+      (this.peeked = this.peeked || new Map()).set(d, G.t); this.peek = null; return null;
+    }
+    if (!(this.mode === 'seek' || this.mode === 'check' || this.mode === 'lead' || (this.mode === 'follow' && this.goalName === 'regroup' && (!this.lastSawP || G.t - this.lastSawP.t > 2)))) return null;
+    if (this.tense > 0.7) return null;
+    const fx = nx - this.pos.x, fz = nz - this.pos.z, fl = Math.hypot(fx, fz) || 1;
+    for (const d of this.doors()) {
+      const ox = d.mid.x - this.pos.x, oz = d.mid.z - this.pos.z, dist = Math.hypot(ox, oz);
+      if (dist > 1.8 || dist < 0.5 || (ox * fx + oz * fz) / (dist * fl) < 0.35) continue;
+      if (this.peeked && G.t - (this.peeked.get(d) || -1e9) < 40) continue;
+      const why = this.doorWorry(d); if (!why) continue;
+      this.peek = { d, t: 0, why };
+      this.saidPeek = this.saidPeek || new Set();
+      const key = why + '@' + d.mid.x.toFixed(0) + ',' + d.mid.z.toFixed(0);
+      if (!this.saidPeek.has(key) && why !== 'quiet' && G.t - (this.peekSaidT || -1e9) > 25) { this.saidPeek.add(key); this.peekSaidT = G.t; this.say(why, { now: true }); }
+      return { mx: 0, mz: 0, crouch: true, run: false };
+    }
+    return null;
+  }
+  doorWorry(d) {
+    const L = Math.round(d.mid.y / 4), M = this.memory;
+    for (const e of M.ev) if (e.kind === 'died' && e.level === L && Math.hypot(e.x - d.mid.x, e.z - d.mid.z) < 8) return 'peekDied';
+    const b = M.badNear(L, d.mid.x, d.mid.z, 6);
+    if (b && b.e.kind === 'route') return 'peekStairs';
+    if (b && b.w > 0.4) return 'peekBad';
+    const est = M.estimate(L);
+    if (est && est.conf > 0.3 && Math.hypot(est.x - d.mid.x, est.z - d.mid.z) < est.r + 4) return 'quiet';
+    return null;
   }
   huntable(level) {
     return this.enabled && this.alive && !this.seizedBy && this.onFloor && this.level === level && G.state === 'play';
@@ -558,15 +698,26 @@ export class Partner {
   seized(mo) { this.seizedBy = mo; this.cur = null; this.talkQ = []; this.ui.talk.classList.remove('show'); this.closeWheel(false); }
   // it's gone: the lights in it go out and it falls where it was taken
   taken() {
-    this.alive = false; this.dead = true; this.seizedBy = null; this.mode = 'gone';
+    // it remembers where, and how: caught in a hiding place is worse than caught in the open
+    if (this.onFloor) {
+      this.memory.add({ kind: 'died', level: this.level, x: this.pos.x, z: this.pos.z });
+      if (this.hideHere) this.memory.add({ kind: 'hidFound', level: this.level, x: this.pos.x, z: this.pos.z });
+      this.diedAt = { level: this.level, x: this.pos.x, z: this.pos.z, t: G.t };
+    }
+    this.alive = false; this.dead = true; this.seizedBy = null; this.mode = 'gone'; this.deadT = 0; this.hideHere = false;
     this.spot.intensity = 0; this.lightOn = false; this.lightK = 0;
-    const m = this.mats; m.ring.emissiveIntensity = 0; m.led.emissiveIntensity = 0; m.rec.emissiveIntensity = 0; m.torchLens.emissiveIntensity = 0;
+    const m = this.mats;
+    if (!this.glow) this.glow = [m.ring.emissiveIntensity, m.led.emissiveIntensity, m.rec.emissiveIntensity, m.torchLens.emissiveIntensity];
+    m.ring.emissiveIntensity = 0; m.led.emissiveIntensity = 0; m.rec.emissiveIntensity = 0; m.torchLens.emissiveIntensity = 0;
     this.recLed.visible = false;
     if (G.audio) { const h = this.headPos(tv); G.audio.play('pdown', { pos: { x: h.x, y: h.y, z: h.z }, vol: 1 }); G.audio.play('pfall', { pos: { x: this.pos.x, y: this.pos.y + 0.2, z: this.pos.z }, vol: 0.8, delay: 0.55 }); }
     // lying where it fell, on its back, limbs loose
     this.fallT = 0;
   }
   updateDead(dt) {
+    // a while later it's back up, by the side door, and comes to find you
+    this.deadT = (this.deadT || 0) + dt;
+    if (this.deadT > 18 && G.state === 'play') { this.revive(); return; }
     if (this.fallT === undefined || this.fallT > 1) return;
     this.fallT = Math.min(1, this.fallT + dt * 1.6);
     const k = this.fallT * this.fallT;
@@ -622,9 +773,11 @@ export class Partner {
       // Stay close runs out after a while, and it says so
       if (this.closeUntil && G.t > this.closeUntil && this.mode === 'follow') { this.closeUntil = 0; this.searchCool = 4; if (this.tense < 0.3) this.say('closeEnd'); }
       if (this.pauseT > 0) this.pauseT -= dt;
+      if (this.pendingSeek && G.t > this.pendingSeek.t && this.tense < 0.15 && (this.mode === 'wait' || this.mode === 'hide')) { this.pendingSeek = null; this.hideHere = false; this.startSeek(this.youAt, 'seekYou'); }
       if (this.mode === 'flee') intent = this.doFlee(dt);
       else if (this.pauseT > 0 && (this.mode === 'follow' || this.mode === 'check')) intent = this.hold(dt, this.tense > 0.6);
-      else if (this.mode === 'follow') { if (!this.closeUntil) this.maybeSearch(dt); if (this.mode === 'follow') intent = this.doFollow(dt); }
+      else if (this.mode === 'follow') intent = this.doFollow(dt);
+      else if (this.mode === 'seek') intent = this.doSeek(dt);
       if (this.mode === 'wait') intent = this.doWait(dt);
       else if (this.mode === 'hide') intent = this.doHide(dt);
       else if (this.mode === 'watch') intent = this.doWatch(dt);
@@ -725,7 +878,7 @@ export class Partner {
     void fy;
     // on your floor it doesn't walk your footsteps: it picks a spot near you, beside or a little ahead, and
     // makes its own way there
-    if (sameFloor) { this.offTrail = false; this.ci = cr.length - 1; return this.tagAlong(dt, crouch, pz.floor.grid); }
+    if (sameFloor) { this.offTrail = false; this.ci = cr.length - 1; return this.think(dt, crouch, pz.floor.grid); }
     // along your footsteps, up to a few steps behind where you are now (and if it's been left well behind,
     // somewhere you can't see it, it catches up)
     this.catchUp(dt, false);
@@ -798,6 +951,11 @@ export class Partner {
       const ahead = ((x - p.pos.x) * -Math.sin(p.yaw) + (z - p.pos.z) * -Math.cos(p.yaw)) / r;
       const m = this.mem, scary = m && m.level === this.level && G.t - m.t < 30 && Math.hypot(m.x - x, m.z - z) < 8;
       if (scary) continue;
+      // nowhere it has reason to be wary of: where it thinks the thing is, or somewhere bad happened
+      const est = this.memory.estimate(this.level);
+      if (est && est.conf > 0.3 && Math.hypot(est.x - x, est.z - z) < est.r + 3) continue;
+      if (this.memory.badNear(this.level, x, z, 3.5)) continue;
+      if (this.inDanger(x, z, 3)) continue;
       const sc = hidden * 2 + ahead * 0.8 + Math.random() * 0.6 - Math.abs(r - 5) * 0.1;
       cands.push({ x, z, key, sc });
     }
@@ -836,7 +994,7 @@ export class Partner {
     }
     return null;
   }
-  endCheck() { this.at = false; this.saw = null; this.auto = false; this.triedDoor = null; this.lookSweep = 0; this.path = null; this.searchCool = 5 + Math.random() * 7; this.setMode('follow'); }
+  endCheck() { this.at = false; this.saw = null; this.auto = false; this.triedDoor = null; this.lookSweep = 0; this.path = null; this.searchCool = 5 + Math.random() * 7; this.scoutRest = G.t + 6 + Math.random() * 6; this.setMode('follow'); }
   // a door near a point (the place it was sent to look)
   doorAt(x, z, within = 1.7) {
     let best = null, bd = within;
@@ -861,6 +1019,172 @@ export class Partner {
       if (!g.navOk || g.navOk(Math.floor(x / SS), Math.floor(z / SS))) { this.pos.set(x, f.y, z); this.vel.set(0, 0); this.yaw = Math.PI / 2; this.zone = this.zoneAt(); this.crumbs.length = 0; this.ci = 0; this.offTrail = true; return true; }
     }
     return false;
+  }
+  // ================= deciding what to do =================
+  // With no order to carry out, it has one goal at a time, picked for a reason and kept until a clearly better one
+  // comes up (so it doesn't dither): stay with you (and where to stand), go and look at somewhere near you that
+  // nobody has, or get back to you when it's lost sight of you or fallen well behind. Its reason is kept, and
+  // sometimes said.
+  think(dt, crouch, g) {
+    const p = G.player, close = this.closeUntil > G.t;
+    const dP = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
+    const h = this.headPos(tv), fy = this.zone.floor.y;
+    const los = !g.losBlocked(h.x, h.y - fy, h.z, p.pos.x, p.pos.y + 1.4 - fy, p.pos.z);
+    this.pSlowT = p.speed < 1.0 ? (this.pSlowT || 0) + dt : 0;
+    this.thinkT = (this.thinkT || 0) - dt;
+    if (this.thinkT <= 0) {
+      this.thinkT = 0.5;
+      const U = {};
+      U.regroup = (!los && dP > 3) || dP > 9 ? 0.6 + Math.min(1, Math.max(0, dP - 6) / 8) + (los ? 0 : 0.4) : 0;
+      U.accompany = 0.7 + (close ? 0.5 : 0) + this.tense * 0.6;
+      U.scout = this.scoutWorth(close, dP);
+      if (this.goalName && U[this.goalName] !== undefined) U[this.goalName] += 0.25;
+      let best = 'accompany'; for (const k in U) if (U[k] > U[best]) best = k;
+      if (best !== this.goalName) { this.goalName = best; this.goalSince = G.t; }
+    }
+    if (this.goalName === 'scout') {
+      const spot = this.scoutSpot; this.scoutSpot = null; this.goalName = 'accompany';
+      if (spot) {
+        this.setMode('check'); this.auto = true; this.goal = spot; this.path = null; this.at = false; this.saw = null;
+        if (Math.random() < 0.3) this.say('scoutGo');
+        return this.idle(dt, crouch);
+      }
+    }
+    if (this.goalName === 'regroup') {
+      this.stand = null;
+      // back to where it can see you, and near
+      if (los && dP < 4) { this.goalName = 'accompany'; return this.idle(dt, crouch); }
+      const run = this.tense < 0.4 && dP > 5;
+      if (this.lineClear(g, this.pos.x, this.pos.z, p.pos.x, p.pos.z) && !this.gateBetween(p.pos)) { this.path = null; return this.steer(p.pos.x, p.pos.z, dt, { run, crouch }); }
+      return this.pathTo(p.pos.x, p.pos.z, dt, { run, crouch, stop: 2.4 });
+    }
+    return this.accompany(dt, crouch, g, close);
+  }
+  // is it worth going to look somewhere on its own right now, and where: only when it's calm, you're taking your time
+  // here (searching, not running through), it's near you, and there's somewhere unlooked-at it can get to that
+  // isn't anywhere it has reason to be wary of. Not on a timer: it rests a little after each look so it isn't
+  // forever off somewhere
+  scoutWorth(close, dP) {
+    const p = G.player;
+    if (close || this.tense > 0.3 || (this.cur && this.talkQ.length) || this.searchCool > 1000) return 0; // (searchCool that high: looking round switched off, for tests)
+    if (p.speed > 2.6 || this.pSlowT < 1.5 || dP > 7 || this.tight()) return 0;
+    if (G.t < (this.scoutRest || 0)) return 0;
+    const spot = this.searchSpot();
+    if (!spot) { this.scoutRest = G.t + 4; return 0; }
+    this.scoutSpot = spot;
+    return 1.2;
+  }
+  // Where to stand near you, chosen by weighing the places it could be: about a few steps from you, where it can
+  // see you; not in your way when you're walking (not ahead of you, not in a doorway or a turnstile); with its back
+  // to something and on the far side from the thing when it's scared; away from places it remembers badly and spots
+  // you marked; and not worth a long walk to swap one fine place for another. Nothing in it depends on which way
+  // you're looking, so turning to look at it never moves it.
+  accompany(dt, crouch, g, close) {
+    const p = G.player, pv = Math.hypot(p.vel.x, p.vel.y), moving = pv > 0.6;
+    const dP0 = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
+    // you're walking over to it: it waits for you rather than stepping round you
+    if (moving && dP0 < 7 && ((this.pos.x - p.pos.x) * p.vel.x + (this.pos.z - p.pos.z) * p.vel.y) / (dP0 * pv || 1) > 0.6 && !this.tight() && g.walkLine(this.pos.x, this.pos.z, p.pos.x, p.pos.z) && !this.gateBetween(p.pos)) {
+      this.stand = { x: this.pos.x, z: this.pos.z, s: 0, why: 'you are coming to me' }; this.path = null; return this.idle(dt, crouch);
+    }
+    this.standT = (this.standT || 0) - dt;
+    const cur = this.stand;
+    if (this.standT <= 0 || !cur) {
+      this.standT = moving ? 0.8 : 1.2;
+      const ax = p.pos.x + (moving ? p.vel.x * 0.9 : 0), az = p.pos.z + (moving ? p.vel.y * 0.9 : 0);
+      const C = [{ x: this.pos.x, z: this.pos.z }];
+      if (cur) C.push({ x: cur.x, z: cur.z, cur: true });
+      for (const r of [1.4, 2.1, 2.8, 3.6]) for (let k = 0; k < 12; k++) {
+        const a = k * Math.PI / 6 + r; const w = g.nearestWalkable(ax + Math.cos(a) * r, az + Math.sin(a) * r, 0.3);
+        if (w) C.push({ x: (w[0] + 0.5) * SS, z: (w[1] + 0.5) * SS });
+      }
+      for (const c of C) c.s = this.standScore(c, g, ax, az, moving, close, p, pv);
+      // the current one, judged the same way, keeps its place unless something is clearly better
+      const curS = cur ? (C.find((c) => c.cur) || { s: -1e9 }).s : -1e9;
+      C.sort((a, b) => b.s - a.s);
+      let pick = null, tries = 0;
+      for (const c of C) {
+        if (c.s < -50) break;
+        if (cur && c.s < curS + 0.45 && curS > -50) { pick = null; break; } // keep the one it has
+        if (this.lineClear(g, this.pos.x, this.pos.z, c.x, c.z) || (++tries <= 3 && g.findPath(this.pos.x, this.pos.z, c.x, c.z, 12000, this.avoidCost(c.x, c.z)))) { pick = c; break; }
+      }
+      if (pick) { this.stand = pick; this.path = null; }
+      else if (cur && curS > -50) cur.s = curS;
+      else if (!cur) this.stand = { x: this.pos.x, z: this.pos.z, s: -1e9, stay: true };
+    }
+    const st = this.stand, d = Math.hypot(st.x - this.pos.x, st.z - this.pos.z);
+    if (d < 0.45) { this.moving = false; this.lostT = 0; return this.idle(dt, crouch); }
+    this.moving = true;
+    const dP = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
+    const run = this.tense < 0.4 && (dP > 6 || (p.speed > 2.6 && d > 2.5));
+    if (this.lineClear(g, this.pos.x, this.pos.z, st.x, st.z)) {
+      this.path = null;
+      const out = this.steer(st.x, st.z, dt, { run, crouch, slow: d < 1.4 && !run });
+      if (Math.abs(out.mz) > 0.1 && this.speed < 0.3) { this.stuckT += dt; if (this.stuckT > 0.25) this.openDoorAhead(); if (this.stuckT > 1.6) { this.stand = null; this.stuckT = 0; } } else this.stuckT = 0;
+      return out;
+    }
+    return this.pathTo(st.x, st.z, dt, { run, crouch, stop: 0.45, onArrive: (ok) => { if (ok === false) this.stand = null; } });
+  }
+  standScore(c, g, ax, az, moving, close, p, pv) {
+    const d = Math.hypot(c.x - ax, c.z - az), dYou = Math.hypot(c.x - p.pos.x, c.z - p.pos.z);
+    if (dYou < 0.9) return -1e9;
+    if (!inFoot(c.x, c.z)) return -1e9; // (the floor's map runs on a little past the doors outside; it stays in)
+    if (g.losBlocked(p.pos.x, 1.2, p.pos.z, c.x, 1.2, c.z)) return -1e9;
+    if (this.gateBetweenPts(c, p.pos)) return -1e9;
+    const pref = close ? 1.7 : 2.6;
+    let s = -0.55 * (d - pref) * (d - pref);
+    if (moving) {
+      const fx = p.vel.x / pv, fz = p.vel.y / pv, rx = c.x - p.pos.x, rz = c.z - p.pos.z;
+      const along = rx * fx + rz * fz, lat = Math.abs(rx * fz - rz * fx);
+      if (along > 0.3 && lat < 1.3) s -= 1.6; // in your way
+      s -= 0.35 * Math.max(0, along - 0.5);   // well out in front
+      if (along < -3) s -= 0.4;               // trailing a long way behind
+    }
+    for (const dd of this.doors()) if (Math.hypot(dd.mid.x - c.x, dd.mid.z - c.z) < 1.3) { s -= 3; break; }
+    if (this.nearLeaf(c.x, c.z, 0.55)) return -1e9;
+    const f = this.zone.floor;
+    if (f.turnstiles) for (const L of f.turnstiles) if (Math.hypot(L.wx - c.x, L.wz - c.z) < 2.2) { s -= 2.5; break; }
+    const ci = g.si(Math.floor(c.x / SS), Math.floor(c.z / SS)), cl = g.clear[ci];
+    if (cl !== undefined && cl < 2) s -= 0.3;
+    if (this.tense > 0.2) {
+      let shut = 0; for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; if (g.losBlocked(c.x, 0.6, c.z, c.x + Math.cos(a) * 1.2, 0.6, c.z + Math.sin(a) * 1.2)) shut++; }
+      s += 0.25 * shut * this.tense;
+      const est = this.memory.estimate(this.level);
+      if (est && est.conf > 0.3) s += 0.15 * this.tense * clamp(Math.hypot(c.x - est.x, c.z - est.z) - Math.hypot(p.pos.x - est.x, p.pos.z - est.z), -4, 4);
+    }
+    const b = this.memory.badNear(this.level, c.x, c.z, 3); if (b) s -= 1.5 * b.w;
+    if (this.inDanger(c.x, c.z, 2.5)) s -= 3;
+    // getting there: the walk, and the turn (a spot behind it costs a turn round; it would rather not spin to swap
+    // one side of you for the other)
+    const dm = Math.hypot(c.x - this.pos.x, c.z - this.pos.z);
+    s -= 0.18 * dm;
+    if (dm > 0.6) s -= 0.3 * Math.abs(angDiff(this.yaw, Math.atan2(-(c.x - this.pos.x), -(c.z - this.pos.z)))) * Math.min(1, dm / 2);
+    if (c.cur) s += 0.35;
+    return s;
+  }
+  // open door leaves stand out where the map has nothing
+  openLeaves() {
+    const out = [];
+    for (const d of this.doors()) if (d.isOpen && Math.abs(d.theta) > 0.25 && Math.hypot(d.mid.x - this.pos.x, d.mid.z - this.pos.z) < 15) out.push(d);
+    return out;
+  }
+  nearLeaf(x, z, r) {
+    for (const d of this.openLeaves()) { const ax = d.hx, az = d.hz, vx = d.tip.x - ax, vz = d.tip.y - az, t = clamp(((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz || 1), 0, 1); if (Math.hypot(x - ax - vx * t, z - az - vz * t) < r) return true; }
+    return false;
+  }
+  // a straight walk with nothing in the way: walkable, and not through an open door's leaf
+  lineClear(g, ax, az, bx, bz) {
+    if (!g.walkLine(ax, az, bx, bz)) return false;
+    const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.25);
+    for (let k = 1; k <= n; k++) { const t = k / n; if (this.nearLeaf(ax + (bx - ax) * t, az + (bz - az) * t, 0.38)) return false; }
+    return true;
+  }
+  // the gate line between two points (a turnstile between them)
+  gateBetweenPts(a, b) {
+    const f = this.onFloor ? this.zone.floor : null, T = f && f.turnstiles;
+    if (!T || !T.length) return false;
+    let z0 = 1e9, z1 = -1e9, x = 0; for (const L of T) { z0 = Math.min(z0, L.wz); z1 = Math.max(z1, L.wz); x += L.wx / T.length; }
+    const inBand = (z) => z > z0 - 4 && z < z1 + 4;
+    return inBand(a.z) && inBand(b.z) && Math.sign(a.x - x) !== Math.sign(b.x - x);
   }
   // Tagging along, the way a friend does: a loose spot near you (to one side, a little behind while you walk,
   // beside you when you stop), not the exact line you walked and not your exact position. It only sets off
@@ -918,7 +1242,6 @@ export class Partner {
     if (!this.tagGoal || Math.hypot(this.tagGoal.x - tx, this.tagGoal.z - tz) > 1.5) { this.tagGoal = { x: tx, z: tz }; this.path = null; }
     const out = this.pathTo(this.tagGoal.x, this.tagGoal.z, dt, { run, crouch, stop, onArrive: () => { this.moving = false; } });
     // too far behind and out of your sight: it catches up, as it does between floors
-    if (dP > 30) this.catchUp(dt, false);
     return out;
   }
   // standing where it is (a pause to listen, a flinch): it doesn't step
@@ -970,28 +1293,28 @@ export class Partner {
     return false;
   }
   // well behind you, somewhere you can't see it: it comes up the stairs behind you, as it were
+  // Left well behind, or it can't follow the way you went (a crawl only you fit through, a lift that moved): it
+  // doesn't appear behind you, it makes its own way to where you are, on foot, by the stairs if it has to. It
+  // knows where you went because it was following you
   catchUp(dt, forced) {
-    const p = G.player, cr = this.crumbs;
+    const p = G.player, pz = p.zone;
     const far = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) > 30 || Math.abs(p.pos.y - this.pos.y) > 2.5;
     if (!forced && !far) { this.lostT = 0; return; }
     this.lostT += dt;
-    if (this.lostT < 1.5 || this.seenByPlayer()) return;
-    const pz = p.zone; if (!pz || (pz.kind !== 'floor' && pz.kind !== 'stair' && pz.kind !== 'outside')) return;
-    // a crumb about three metres back along your line, on solid ground of an ordinary kind, out of your view
-    for (let i = cr.length - 1; i >= 0; i--) {
-      const c = cr[i];
-      if (c.jump) break;
-      if (this.cum - c.cum < 2.6) continue;
-      if (c.kind !== pz.kind) break;
-      const save = this.pos.clone(), sz = this.zone;
-      this.pos.set(c.x, c.y, c.z); this.zone = this.zoneAt(); this.root.position.copy(this.pos);
-      this.root.visible = this.visibleNow();
-      if (!this.seenByPlayer()) { this.ci = i; this.vel.set(0, 0); this.lostT = 0; this.offTrail = false; this.skips = 0; return; }
-      this.pos.copy(save); this.zone = sz;
-      if (this.cum - c.cum > 9) break;
-    }
+    if (this.lostT < 1.5) return;
+    this.lostT = 0;
+    if (!pz || pz.kind !== 'floor') return; // (in the stairs or outside: your footsteps are still the way)
+    if (!this.zone || (this.zone.kind !== 'floor' && this.zone.kind !== 'stair')) return;
+    // on your floor and only far off: the floor's own paths do it (that's regrouping)
+    if (!forced && this.onFloor && this.level === pz.level) return;
+    this.startSeek({ level: pz.level, x: p.pos.x, z: p.pos.z }, null);
   }
   doWait(dt) {
+    // waiting because it lost you (not because you told it to): you turn up, it comes
+    if (this.waitingForYou) {
+      const p = G.player, near = p.zone && this.zone && p.zone.kind === this.zone.kind && Math.abs(p.pos.y - this.pos.y) < 2 && Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) < 7;
+      if ((this.lastSawP && G.t - this.lastSawP.t < 0.5) || near) { this.waitingForYou = false; this.hideHere = false; this.setMode('follow'); this.say('reunion'); }
+    }
     const crouch = this.hideHere || this.tense > 0.75 || G.player.crouching && Math.hypot(G.player.pos.x - this.pos.x, G.player.pos.z - this.pos.z) < 6;
     // it keeps an eye on you while it waits, and on the doorway when it can't see you
     return this.idle(dt, crouch);
@@ -1001,13 +1324,17 @@ export class Partner {
     this.repathT -= dt;
     if (!this.path || this.repathT <= 0) {
       this.repathT = 0.8;
-      const np = g.findPath(this.pos.x, this.pos.z, x, z, 25000, this.avoidCost(x, z));
+      const ac = this.avoidCost(x, z), np = g.findPath(this.pos.x, this.pos.z, x, z, ac ? 60000 : 25000, ac);
       if (np) { this.path = np; this.pi = 1; } else if (!this.path) { if (onArrive) onArrive(false); return { mx: 0, mz: 0, crouch, run: false }; }
     }
-    if (Math.hypot(x - this.pos.x, z - this.pos.z) < stop) { this.path = null; if (onArrive) onArrive(true); return { mx: 0, mz: 0, crouch, run: false }; }
+    const dGoal = Math.hypot(x - this.pos.x, z - this.pos.z);
+    // there, or as good as: within reach and off to the side or behind, it doesn't turn round on the spot to
+    // shuffle the last few inches (that's how it ended up circling a point)
+    if (dGoal < stop || (dGoal < Math.max(stop, 0.4) + 0.6 && Math.abs(angDiff(this.yaw, Math.atan2(-(x - this.pos.x), -(z - this.pos.z)))) > 1.3)) { this.path = null; if (onArrive) onArrive(true); return { mx: 0, mz: 0, crouch, run: false }; }
     const P = this.path;
     while (this.pi < P.length - 1 && Math.hypot(P[this.pi][0] - this.pos.x, P[this.pi][1] - this.pos.z) < 0.4) this.pi++;
     const w = P[Math.min(this.pi, P.length - 1)];
+    const pk = this.peekAhead(dt, w[0], w[1]); if (pk) return pk;
     const out = this.steer(w[0], w[1], dt, { run, crouch });
     if (Math.abs(out.mz) > 0.1 && this.speed < 0.3) {
       this.stuckT += dt; if (this.stuckT > 0.25) this.openDoorAhead();
@@ -1020,6 +1347,8 @@ export class Partner {
         this.moving = false; this.tagRestUntil = G.t + 2; this.backT = 0.55; if (onArrive) onArrive(false);
         return { mx: 0, mz: 0, crouch, run: false };
       }
+      // pressed against something the map doesn't know about (an open door's leaf): a step back and a new plan
+      if (this.stuckT > 1.2 && this.doors().some((d) => d.isOpen && Math.hypot(d.mid.x - this.pos.x, d.mid.z - this.pos.z) < 2)) { this.backT = 0.5; this.path = null; this.stuckT = 0; }
       if (this.stuckT > 3) { this.path = null; this.stuckT = 0; }
     } else this.stuckT = 0;
     return out;
@@ -1045,7 +1374,10 @@ export class Partner {
       const s = shut * 1.0 - d * 0.18 - (nearDoor ? 4 : 0);
       // (a nook with things round it on three sides or more; failing that, against a wall or a big piece of
       // furniture, out of the open)
-      if (shut >= 2) cands.push({ x, z, s: s + (shut >= 3 ? 10 : 0) });
+      // what happened the last times it hid near here: it found us there (never again), it walked past (good)
+      const hv = this.memory.hideVerdict(this.level, x, z);
+      if (hv.bad) { this.hideAvoided = true; continue; }
+      if (shut >= 2) cands.push({ x, z, s: s + (shut >= 3 ? 10 : 0) + hv.ok * 4, ok: hv.ok });
     }
     void fy; void best; void bs;
     // the best few it can actually get to: a path there, not much longer than the straight line, and not
@@ -1068,7 +1400,7 @@ export class Partner {
         for (const d of locked) if (through(d, ax, az, bx, bz)) bad = true;
       }
       if (bad || len > Math.hypot(c.x - this.pos.x, c.z - this.pos.z) * 3 + 3 || len > 18) continue;
-      return { x: c.x, z: c.z };
+      return { x: c.x, z: c.z, ok: c.ok };
     }
     return null;
   }
@@ -1125,12 +1457,40 @@ export class Partner {
   dangers() { return (this.marks || []).filter((m) => m.kind === 'danger' && m.level === this.level); }
   inDanger(x, z, r = 2.5) { return this.dangers().some((m) => Math.hypot(m.x - x, m.z - z) < r); }
   // a marked danger costs extra to walk near, so it goes the long way round unless there's no other
+  // what it would rather not walk past, and how much: a spot you marked as dangerous; where it thinks the thing
+  // is now (where it last saw or heard it, moved on a little, with a circle of doubt that grows); places where
+  // something bad happened, by how bad and how long ago. Not walled off: the long way round when there is one.
+  // A place its goal is inside doesn't count (it's going there on purpose)
   avoidCost(gx, gz) {
-    const D = this.dangers().filter((m) => Math.hypot(m.x - gx, m.z - gz) > 3);
-    if (!D.length) return null;
-    const pts = D.map((m) => [m.x / SS, m.z / SS]), R = 3.2 / SS, R2 = R * R;
-    const N2 = (2.4 / SS) ** 2;
-    return (sx, sz) => { let c = 0; for (const q of pts) { const dx = sx - q[0], dz = sz - q[1], d2 = dx * dx + dz * dz; if (d2 < N2) c += 6; else if (d2 < R2) c += 1.5 * (1 - d2 / R2); } return c; };
+    const pts = [];
+    for (const m of this.dangers()) if (Math.hypot(m.x - gx, m.z - gz) > 3) pts.push([m.x / SS, m.z / SS, 2.4 / SS, 3.2 / SS, 6, 1.5]);
+    if (this.onFloor) {
+      const est = this.memory.estimate(this.level);
+      if (est && est.conf > 0.25 && Math.hypot(est.x - gx, est.z - gz) > est.r) {
+        const r = Math.min(est.r, 9);
+        pts.push([est.x / SS, est.z / SS, Math.max(2.8, r * 0.6) / SS, Math.max(4.5, r) / SS, 5 * est.conf, 1.5 * est.conf]);
+      }
+      for (const b of this.memory.badPlaces(this.level)) if (Math.hypot(b.x - gx, b.z - gz) > 3) pts.push([b.x / SS, b.z / SS, 1.6 / SS, 3 / SS, 2.5 * b.w, 0.8 * b.w]);
+    }
+    // a door it knows is locked (it tried it, or watched you try it) and can't open from where it is: no way through
+    const shut = [];
+    if (this.lockedDoors) for (const d of this.lockedDoors) if (d.lock && !d.isOpen && Math.abs(d.mid.y - (this.zone && this.zone.floor ? this.zone.floor.y : d.mid.y)) < 1) shut.push(d);
+    // an open door's leaf stands out into the room where the map has nothing: no way through it either
+    const leaves = [];
+    for (const d of this.doors()) if (d.isOpen && Math.abs(d.theta) > 0.25 && Math.hypot(d.mid.x - this.pos.x, d.mid.z - this.pos.z) < 20) leaves.push([d.hx / SS, d.hz / SS, d.tip.x / SS, d.tip.y / SS]);
+    // you: it goes round you, not through where you're standing
+    const p = G.player;
+    if (p.zone && this.zone && p.zone === this.zone && Math.hypot(p.pos.x - gx, p.pos.z - gz) > 1.2) pts.push([p.pos.x / SS, p.pos.z / SS, 0.75 / SS, 1.3 / SS, 40, 4]);
+    if (!pts.length && !shut.length && !leaves.length) return null;
+    for (const q of pts) { q[2] *= q[2]; q[3] *= q[3]; }
+    const boxes = shut.map((d) => d.axis === 'x' ? [d.a0 / SS, (d.c - 0.25) / SS, d.a1 / SS, (d.c + 0.25) / SS] : [(d.c - 0.25) / SS, d.a0 / SS, (d.c + 0.25) / SS, d.a1 / SS]);
+    const LR = 0.32 / SS;
+    return (sx, sz) => {
+      for (const b of boxes) if (sx >= b[0] && sx <= b[2] && sz >= b[1] && sz <= b[3]) return 1e6;
+      const cx = sx + 0.5, cz = sz + 0.5;
+      for (const l of leaves) { const vx = l[2] - l[0], vz = l[3] - l[1], t = Math.max(0, Math.min(1, ((cx - l[0]) * vx + (cz - l[1]) * vz) / (vx * vx + vz * vz || 1))); if (Math.hypot(cx - l[0] - vx * t, cz - l[1] - vz * t) < LR) return 1e6; }
+      let c = 0; for (const q of pts) { const dx = sx - q[0], dz = sz - q[1], d2 = dx * dx + dz * dz; if (d2 < q[2]) c += q[4]; else if (d2 < q[3]) c += q[5] * (1 - d2 / q[3]); } return c;
+    };
   }
   markDanger() {
     if (!this.qAim) return;
@@ -1317,7 +1677,7 @@ export class Partner {
       } else {
         // there: a slow look round, then it calls out what it found from where it stands
         this.lookT += dt;
-        this.lookSweep = Math.sin(this.lookT * 1.6) * 1.1;
+        this.lookSweep = Math.sin(this.lookT * 1.3) * 0.85; // (a look round with its head, the body only a little)
         if (this.lookT > 3.2) {
           this.lookSweep = 0;
           if (this.saw === 'item') this.say('item', { now: true });
@@ -1339,7 +1699,7 @@ export class Partner {
         if (this.noWay) { if (!this.auto) this.say('noWay'); }
         else if (!urgent && (this.saw === 'item' || !this.auto || Math.random() < 0.3)) this.say(this.saw === 'item' ? 'item' : this.auto ? 'clearAuto' : 'clear');
         this.noWay = false;
-        this.saw = null; this.auto = false; this.searchCool = 5 + Math.random() * 7; this.setMode('follow');
+        this.saw = null; this.auto = false; this.searchCool = 5 + Math.random() * 7; this.scoutRest = G.t + 6 + Math.random() * 6; this.setMode('follow');
       },
     });
   }
@@ -1348,6 +1708,39 @@ export class Partner {
   // What it knows about the thing in the building is only what it has seen and heard itself: where its own head
   // is pointed, with nothing in between, and what it can hear from where it stands. Not your screen, not whether
   // you've seen it, not where it really is.
+  // turning what it perceives into things it remembers: where you were when it last saw you, a close call it got
+  // out of, being chased, walking calmly back through somewhere bad (so it counts for less), you getting caught
+  noteEvents() {
+    const p = G.player, mo = G.monster, M = this.memory, f = this.onFloor ? this.zone.floor : null;
+    if (f && p.zone && p.zone.kind === 'floor' && p.zone.level === this.level) {
+      const h = this.headPos(tv), d = Math.hypot(p.pos.x - h.x, p.pos.z - h.z);
+      if (d < 30 && !f.grid.losBlocked(h.x, h.y - f.y, h.z, p.pos.x, p.pos.y + 1.5 - f.y, p.pos.z)) this.lastSawP = { level: this.level, x: p.pos.x, z: p.pos.z, t: G.t };
+    }
+    const enc = mo && mo.enc;
+    if (this.seeing && mo) {
+      const dMe = Math.hypot(mo.pos.x - this.pos.x, mo.pos.z - this.pos.z), dYou = Math.hypot(mo.pos.x - p.pos.x, mo.pos.z - p.pos.z);
+      if ((dMe < 2.8 || dYou < 2.8) && !this.closeCall) this.closeCall = { level: this.level, x: mo.pos.x, z: mo.pos.z, t: G.t };
+      if ((mo.state === 'hunt' || mo.state === 'kill') && this.chaseEnc !== enc) { this.chaseEnc = enc; M.add({ kind: 'chase', level: this.level, x: mo.pos.x, z: mo.pos.z }); }
+    }
+    // a close call becomes one it got out of once a few seconds pass with you both still up
+    if (this.closeCall && G.t - this.closeCall.t > 5) { if (this.alive && G.state === 'play') M.add({ kind: 'nearMiss', level: this.closeCall.level, x: this.closeCall.x, z: this.closeCall.z }); this.closeCall = null; }
+    // calm, back through somewhere bad: it was fine this time
+    if (f && this.tense < 0.15) {
+      const b = M.badNear(this.level, this.pos.x, this.pos.z, 2.5);
+      if (b && (!this.safeAt || G.t - this.safeAt > 45)) { this.safeAt = G.t; M.add({ kind: 'safePass', level: this.level, x: this.pos.x, z: this.pos.z }); }
+    }
+    // hidden and it came close: if it goes on by, that spot worked
+    if (this.hideHere && this.onFloor) {
+      if (this.seeing && mo && Math.hypot(mo.pos.x - this.pos.x, mo.pos.z - this.pos.z) < 9) this.hidPassed = { t: G.t, x: this.pos.x, z: this.pos.z, level: this.level };
+      if (this.hidPassed && G.t - this.hidPassed.t > 8 && this.alive) { M.add({ kind: 'hidOk', level: this.hidPassed.level, x: this.hidPassed.x, z: this.hidPassed.z }); this.hidPassed = null; }
+    } else this.hidPassed = null;
+    // you, caught: where, if it was there to know
+    if (G.state === 'dead' && this.prevState !== 'dead') {
+      if (this.lastSawP && G.t - this.lastSawP.t < 4) M.add({ kind: 'playerCaught', level: this.lastSawP.level, x: p.pos.x, z: p.pos.z });
+      this.youDiedAt = { level: p.zone && p.zone.level, x: p.pos.x, z: p.pos.z, t: G.t, saw: !!(this.lastSawP && G.t - this.lastSawP.t < 4) };
+    }
+    this.prevState = G.state;
+  }
   perceive() {
     const mo = G.monster, f = this.onFloor ? this.zone.floor : null;
     const same = mo && mo.active && mo.level !== null && mo.level === this.level && f;
@@ -1363,6 +1756,7 @@ export class Partner {
       // how much of a threat it is, from what it can see: coming for someone, close, or only there
       const threat = mo.state === 'hunt' || mo.state === 'kill' ? 1 : d < 4 ? 0.75 : d < 9 ? 0.5 : 0.35;
       this.mem = { x: mo.pos.x, z: mo.pos.z, t: G.t, kind: 'seen', level: this.level, threat };
+      this.memory.sighting(this.level, mo.pos.x, mo.pos.z, mo.state);
       if (!was) this.onSighting();
       else if (!this.warnedRun && (mo.state === 'hunt' || mo.state === 'kill')) this.onSighting(true);
       return;
@@ -1371,7 +1765,7 @@ export class Partner {
     const sp = mo.body ? mo.body.speed : 0;
     if (sp > 0.3 && d < (sp > 2 ? 16 : 10)) {
       const keepSeen = this.mem && this.mem.kind === 'seen' && G.t - this.mem.t < 3;
-      if (!keepSeen) this.mem = { x: mo.pos.x + (Math.random() - 0.5) * 3, z: mo.pos.z + (Math.random() - 0.5) * 3, t: G.t, kind: 'heard', level: this.level, threat: sp > 2 ? 0.6 : 0.3 };
+      if (!keepSeen) { this.mem = { x: mo.pos.x + (Math.random() - 0.5) * 3, z: mo.pos.z + (Math.random() - 0.5) * 3, t: G.t, kind: 'heard', level: this.level, threat: sp > 2 ? 0.6 : 0.3 }; this.memory.heard(this.level, this.mem.x, this.mem.z); }
       this.onHeard();
     }
   }
@@ -1394,6 +1788,7 @@ export class Partner {
     // watching a spot you marked and it's there: that's what it was watching for
     if (this.mode === 'watch' && this.watchAt && mo && Math.hypot(mo.pos.x - this.watchAt.x, mo.pos.z - this.watchAt.z) < 7 && !coming) { quiet('watchSaw'); return; }
     if (this.mode === 'wait' && !coming) { quiet('spottedNear'); return; }
+    if (this.mode === 'seek') this.resumeSeek = this.seekTo;
     if (coming) {
       this.endCheckQuiet();
       this.fleeUrgent = true;
@@ -1453,9 +1848,10 @@ export class Partner {
     const seenAgo = m ? G.t - m.t : 99;
     // safe again: near you, or well away from it and not seeing it for a while
     if (this.fleeT > 2 && seenAgo > 2.5 && (dP < 3 || (m && Math.hypot(this.pos.x - m.x, this.pos.z - m.z) > 13))) {
+      if (this.resumeSeek) { const r = this.resumeSeek; this.resumeSeek = null; this.startSeek(r, null); return this.idle(dt, false); }
       this.setMode('follow'); this.closeUntil = G.t + 25; return this.idle(dt, false);
     }
-    if (this.fleeT > 14) { this.setMode('follow'); return this.idle(dt, false); }
+    if (this.fleeT > 14) { if (this.resumeSeek) { const r = this.resumeSeek; this.resumeSeek = null; this.startSeek(r, null); return this.idle(dt, false); } this.setMode('follow'); return this.idle(dt, false); }
     if (this.fleeGoal.you) {
       if (dP < 2.2) return this.hold(dt, false);
       return this.pathTo(p.pos.x, p.pos.z, dt, { run: !!this.fleeUrgent, stop: 2.0 });
@@ -1475,6 +1871,7 @@ export class Partner {
     if (this.senseT > 0) return;
     this.senseT = 0.15;
     this.perceive();
+    this.noteEvents();
     const f = this.onFloor ? this.zone.floor : null;
     const h = this.headPos(tv);
     // in a room it's checking: something you'd want?
@@ -1588,7 +1985,9 @@ export class Partner {
     else if (this.gagT > 0 && this.gag === 'behind') { want = this.yaw + Math.PI * 0.6 * (this.side || 1); pitch = 0; }
     else if (this.cur && dl < 10) { at(e.x, e.y, e.z); strong = true; if (this.cur) pitch += Math.sin(G.t * 9) * 0.015; }
     else if (this.stareT > this.stareDelay) { at(e.x, e.y, e.z); strong = true; }
+    else if (this.peek) { const dm = this.peek.d.mid; at(dm.x + (dm.x - h.x) * 1.5, h.y, dm.z + (dm.z - h.z) * 1.5); strong = true; }
     else if (this.mode === 'check' && this.at) { want = this.yaw + (this.lookSweep || 0); }
+    else if (this.mode === 'seek' && this.lookSweep) { want = this.yaw + this.lookSweep; }
     else if (this.mode === 'watch' && this.at && this.watchAt) { at(this.watchAt.x, this.watchAt.y, this.watchAt.z); strong = true; }
     else if (this.mode === 'lead' && this.leadHead && this.speed < 0.3 && this.leadLook > 0.4) { want = Math.atan2(-this.leadHead.x, -this.leadHead.z) + Math.sin(this.leadLook * 1.3) * 0.9; }
     else if (this.shareT > 0 && this.shareDelay <= 0 && this.shareP) { at(this.shareP.x, this.shareP.y, this.shareP.z); strong = Math.abs(angDiff(this.yaw, want)) < 1.6; }

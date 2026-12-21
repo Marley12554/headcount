@@ -12,7 +12,7 @@ const r = await ev(() => {
   const E = -Math.PI / 2; // facing +x along the floor 3 corridor
   const said = []; const s0 = pa.say.bind(pa); pa.say = (k, o) => { said.push(k); return s0(k, o); };
   const cmds = []; const c0 = pa.command.bind(pa); pa.command = (id) => { cmds.push(id); return c0(id); };
-  const fresh = () => { place(16, 25.25, E); pa.enable(true); pa.place(15.2, 12, 25.6, E); pa.setMode('follow'); (pa.marks || []).slice().forEach((m) => pa.dropMark(m)); said.length = 0; cmds.length = 0; idle(0.5); };
+  const fresh = () => { place(16, 25.25, E); pa.enable(true); pa.place(15.2, 12, 25.6, E); pa.setMode('follow'); pa.searchCool = 1e9; (pa.marks || []).slice().forEach((m) => pa.dropMark(m)); said.length = 0; cmds.length = 0; idle(0.5); };
 
   // the Q key itself: hold Q, move the mouse up-left (Search), let go
   fresh();
@@ -67,22 +67,23 @@ const r = await ev(() => {
   if (nD2) fails.push('danger marks did not lapse');
 
   // a danger mark in an open room bends its path round it (when there's room to)
-  const f0 = G.world.floors.get(3), g = f0.grid;
+  const f0 = G.world.floors.get(0), g = f0.grid; // (the lobby: open floor)
   let best = null;
-  for (let tries = 0; tries < 400 && !best; tries++) {
-    const ax = 14 + Math.random() * 30, az = 4 + Math.random() * 40, bx = ax + (Math.random() - 0.5) * 16, bz = az + (Math.random() - 0.5) * 16;
+  for (let tries = 0; tries < 3000 && !best; tries++) {
+    const ax = 12 + Math.random() * 34, az = 1 + Math.random() * 12, bx = ax + (Math.random() - 0.5) * 16, bz = az + (Math.random() - 0.5) * 16;
     const p0 = g.findPath(ax, az, bx, bz, 25000); if (!p0 || p0.length < 3) continue;
     const mid = p0[Math.floor(p0.length / 2)];
     if (Math.hypot(mid[0] - ax, mid[1] - az) < 4 || Math.hypot(mid[0] - bx, mid[1] - bz) < 4) continue;
     const ws = g.nearestWalkable(mid[0], mid[1], 0.1); if (!ws) continue;
     // open floor round the middle
-    let open = 0; for (let a = 0; a < 8; a++) { const q = g.nearestWalkable(mid[0] + Math.cos(a) * 2.5, mid[1] + Math.sin(a) * 2.5, 0.1); if (q) open++; }
-    if (open < 7) continue;
+    // a properly open bit of floor round the middle (a room, not a corridor), so there is a way round
+    let open = 0; for (let a = 0; a < 16; a++) for (const rr of [1.5, 2.5, 3.5]) { const q = g.nearestWalkable(mid[0] + Math.cos(a * Math.PI / 8) * rr, mid[1] + Math.sin(a * Math.PI / 8) * rr, 0.1); if (q) open++; }
+    if (open < 46) continue;
     best = { ax, az, bx, bz, mx: mid[0], mz: mid[1], p0 };
   }
   if (best) {
-    pa.place(best.ax, 12, best.az, 0); (pa.marks || []).slice().forEach((m) => pa.dropMark(m));
-    const dmk = pa.newMark('danger', best.mx, best.mz);
+    pa.place(best.ax, 0, best.az, 0); (pa.marks || []).slice().forEach((m) => pa.dropMark(m));
+    const dmk = pa.newMark('danger', best.mx, best.mz); dmk.level = 0;
     const p1 = g.findPath(best.ax, best.az, best.bx, best.bz, 25000, pa.avoidCost(best.bx, best.bz));
     const minD = (P) => Math.min(...P.map((q) => Math.hypot(q[0] - best.mx, q[1] - best.mz)));
     rows.push(`  open floor: closest pass ${minD(best.p0).toFixed(1)} m without the mark, ${p1 ? minD(p1).toFixed(1) : '-'} m with it`);

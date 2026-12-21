@@ -456,7 +456,9 @@ export class FloorGrid {
         if (ddx && ddz && (!this.navOk(cx + ddx, cz) || !this.navOk(cx, cz + ddz))) continue;
         const ni = nz * W + nx;
         if (st[ni] === gen + 1) continue;
-        const ng = gs[c] + cost + (this.clear[ni] < 4 ? 0.4 : 0) + (extra ? extra(nx, nz) : 0);
+        const ex = extra ? extra(nx, nz) : 0;
+        if (ex >= 1e6) continue; // (shut to this walker: a locked door it knows of)
+        const ng = gs[c] + cost + (this.clear[ni] < 4 ? 0.4 : 0) + ex;
         if (st[ni] !== gen || ng < gs[ni]) { gs[ni] = ng; par[ni] = c; st[ni] = gen; push(ni, ng + h(ni)); }
       }
     }

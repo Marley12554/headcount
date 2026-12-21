@@ -251,7 +251,8 @@ if (want(5)) {
     // you on another floor; it alone on 3; the thing comes up near it
     P.place(21.65, 16, 19.6, Math.PI); pa.enable(true); pa.place(X, f.y, Z, 0); pa.setMode('wait');
     G.director.canHunt = () => true; G.director.cool = 0;
-    const sp = g.nearestWalkable(X + 6, Z, 4) || g.nearestWalkable(X - 6, Z, 4);
+    // (close: it's quick enough now to get away from one that starts across the room, which isn't what's tested)
+    const sp = g.nearestWalkable(X + 2.2, Z, 1.5) || g.nearestWalkable(X - 2.2, Z, 1.5);
     mo.startHunt(3, { x: (sp[0] + 0.5) * 0.2, y: f.y, z: (sp[1] + 0.5) * 0.2 });
     mo.enc.windup = 0;
     // it makes a sound: a few steps
@@ -265,10 +266,14 @@ if (want(5)) {
     P.idle(3);
     rows.push(`3 s later: monster ${mo.state}; partner lights ${pa.mats.ring.emissiveIntensity}, mode ${pa.mode}`);
     if (mo.state === 'take') fails.push('the monster stayed holding it');
-    // gone for good: a new command does nothing, a respawn doesn't bring it back
+    // down until it gets back up on its own, by the side door: your respawn doesn't bring it back with you
     pa.command('follow'); G.game.respawn(); P.idle(1);
-    rows.push(`after a respawn: dead=${pa.dead}, alive=${pa.alive}`);
-    if (pa.alive) fails.push('it came back after a respawn');
+    rows.push(`after your respawn: dead=${pa.dead}, alive=${pa.alive}`);
+    if (pa.alive) fails.push('it came back with you when you respawned');
+    P.quiet(); P.idle(20);
+    rows.push(`20 s later: alive=${pa.alive} at ${pa.pos.x.toFixed(1)},${pa.pos.y.toFixed(1)},${pa.pos.z.toFixed(1)}, mode ${pa.mode}`);
+    if (!pa.alive) fails.push('it never got back up');
+    else if (pa.pos.y > 1 && pa.mode !== 'seek' && pa.mode !== 'follow') fails.push('it got back up somewhere odd');
     P.quiet();
     return { rows, fails };
   });
@@ -381,12 +386,12 @@ if (want(9)) {
     pa.searchCool = 3;
     // (b) you walk backwards looking at it, then stop: it doesn't turn away
     P.place(lane.x + lane.dx * 2, Y, lane.z + lane.dz * 2, yawAlong); pa.place(lane.x + lane.dx * 5, Y, lane.z + lane.dz * 5, yawAlong); pa.setMode('follow'); pa.searchCool = 1e9; P.idle(0.5);
-    let away = 0, last = 0;
+    let away = 0, last = 0, best = -1;
     const lookAtIt = () => { const h = pa.headPos(new G.THREE.Vector3()); G.game.aim(h.x, h.y, h.z); };
-    for (let t = 0; t < 7; t += 1 / 30) { lookAtIt(); P.frame(t < 3.5 ? { KeyS: true } : {}); if (t > 4.5) { const c = Math.cos(ad(facing(), toYou())); if (c < -0.3) away++; last = c; } }
-    rows.push(`walking backwards looking at it: at the end it faces you ${last.toFixed(2)} (1 = straight at you), turned away in ${away} frames`);
+    for (let t = 0; t < 7; t += 1 / 30) { lookAtIt(); P.frame(t < 3.5 ? { KeyS: true } : {}); if (t > 4.5) { const c = Math.cos(ad(facing(), toYou())); if (c < -0.3) away++; last = c; if (!pa.gag || pa.gag === 'tilt') best = Math.max(best, c); } }
+    rows.push(`walking backwards looking at it: once you stopped it faced you ${best.toFixed(2)} at best (1 = straight at you), ${last.toFixed(2)} at the end${pa.gag === 'behind' ? ' (mid glance over its shoulder, one of the stare gestures)' : ''}, turned away in ${away} frames`);
     if (away > 3) fails.push('it turned away from you while you looked at it');
-    if (last < 0.6) fails.push('after you stopped looking at it, it never looked back at you');
+    if (best < 0.8) fails.push('after you stopped, it never looked back at you');
     // (c) it looks back a beat after you turn to stare at it, not at once
     P.place(lane.x, Y, lane.z, yawAlong); pa.place(lane.x + lane.dz * 1.6, Y, lane.z - lane.dx * 1.6, 0); pa.setMode('follow'); pa.searchCool = 1e9; P.idle(1.5);
     // turned square away from you, then you look at it
