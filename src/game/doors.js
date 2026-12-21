@@ -58,7 +58,7 @@ export class Door {
     const mat = k === 'fire' ? 'door_fire' : k === 'steel' ? 'door_steel' : k === 'glass' ? 'frame' : k === 'exec' ? 'desk_dark' : 'door_wood';
     const hw = k === 'exec' ? 'brass' : 'steel';
     // hinge knuckles on the hinge edge, three of them
-    for (const y of [0.25, 1.05, 1.85]) B.cyl(hw, -0.004, y, 0, 0.011, 0.011, 0.1, 8);
+    for (const y of k === 'gate' ? [0.2, 0.85] : [0.25, 1.05, 1.85]) B.cyl(hw, -0.004, y, 0, 0.011, 0.011, 0.1, 8);
     // lever set: rose flush on the face, a neck, the lever pointing back toward the hinge. both faces alike
     const lever = (s, x = w - 0.075, y = 0.98) => {
       B.cyl(hw, x, y, s * (ht + 0.006), 0.028, 0.028, 0.012, 14, Math.PI / 2);
@@ -70,7 +70,12 @@ export class Door {
       for (const y of [y0, y1]) B.cyl('steel', x, y, s * (face + 0.032), 0.009, 0.009, 0.064, 8, Math.PI / 2);
       B.cyl('steel', x, (y0 + y1) / 2, s * (face + 0.064), 0.014, 0.014, y1 - y0 + 0.08, 10);
     };
-    if (k === 'glass') {
+    if (k === 'gate') {
+      // a waist-high panel in the counter: dark laminate, a capping rail along the top, a recessed pull
+      B.box('desk_dark', w / 2, 0.04, 0, w, h - 0.08, t, 0, 0, 0, 1);
+      B.box('desk_dark', w / 2, h - 0.05, 0, w + 0.02, 0.05, t + 0.04);
+      for (const s of [-1, 1]) B.box('steel', w - 0.09, h - 0.3, s * (ht + 0.011), 0.04, 0.12, 0.018);
+    } else if (k === 'glass') {
       // aluminium storefront leaf: wide stile on the latch side carries the pulls
       B.box('frame', w / 2, 0, 0, w, 0.12, t); B.box('frame', w / 2, h - 0.08, 0, w, 0.08, t);
       B.box('frame', 0.03, 0, 0, 0.06, h, t); B.box('frame', w - 0.05, 0, 0, 0.1, h, t);
@@ -110,7 +115,7 @@ export class Door {
       }
     }
     // a surface closer on the pull face of a one-way door: body on the top rail, arm to the frame head
-    if (this.swingSide && k !== 'glass') {
+    if (this.swingSide && k !== 'glass' && k !== 'gate') {
       const pl = this.pullLocal ?? this.localSide(this.swingSide);
       this.pullLocal = pl;
       B.box('steel_dark', 0.27, h - 0.125, pl * (ht + 0.0275), 0.3, 0.075, 0.055);
@@ -122,7 +127,11 @@ export class Door {
     const F = new Builder();
     const fm = this.kind === 'exec' ? 'desk_dark' : 'frame';
     const yb = this.y;
-    if (this.axis === 'x') {
+    if (this.kind === 'gate') {
+      // no frame: it hangs off a post at the counter's end, the other side latches to the wall
+      if (this.axis === 'x') F.box('desk_dark', this.a0 + 0.02, yb, this.c, 0.06, this.h, 0.14);
+      else F.box('desk_dark', this.c, yb, this.a0 + 0.02, 0.14, this.h, 0.06);
+    } else if (this.axis === 'x') {
       const z = this.c;
       F.box(fm, this.a0 + JAMB / 2, yb, z, JAMB, HEAD, 0.24);
       F.box(fm, this.a1 - JAMB / 2, yb, z, JAMB, HEAD, 0.24);

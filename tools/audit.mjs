@@ -111,7 +111,7 @@ if (run('doors')) {
       if (!A.inScene(d.root)) fail.push(`${t}: not in the scene (invisible)`);
       const clear = d.a1 - d.a0 - 2 * 0.045;
       if (clear < 0.9 - 1e-6) fail.push(`${t}: clear opening ${clear.toFixed(2)} m`);
-      if (Math.abs(d.h - 2.13) > 0.01) fail.push(`${t}: leaf height ${d.h}`);
+      if (Math.abs(d.h - (d.kind === 'gate' ? 1.08 : 2.13)) > 0.01) fail.push(`${t}: leaf height ${d.h}`); // (a counter gate is waist high)
       // hardware touches the leaf: every piece built on the pivot overlaps or touches the leaf slab
       const pieces = [];
       d.pivot.traverse((m) => { if (m.userData && m.userData.pieces) for (const p of m.userData.pieces) pieces.push(p); });
@@ -229,7 +229,8 @@ if (run('aim')) {
           if (Math.hypot(c[0] - ox, c[1] - oz) < 0.01) { placed = true; break; }
         }
         if (!placed) continue;
-        for (const [u, v] of [[0.25, 1.0], [0.5, 1.5], [0.8, 0.9], [0.5, 0.5]]) {
+        for (const [u, v0] of [[0.25, 1.0], [0.5, 1.5], [0.8, 0.9], [0.5, 0.5]]) {
+          const v = d.kind === 'gate' ? Math.min(v0, 0.8) : v0; // (a waist-high gate is aimed at below its top)
           const p = A.leafPoint(d, d.w * u, v, 0);
           // only points the eye can actually see (not behind the leaf's own edge or a wall)
           const e = G.player.eyePos(new G.THREE.Vector3());

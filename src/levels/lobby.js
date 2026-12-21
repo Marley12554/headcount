@@ -9,6 +9,7 @@ import { note, pickup, sign, tween, wait } from '../game/things.js';
 import { coreDressing, emergency, powerTroffers, exitFixture, screen } from './common.js';
 import { pushBox } from '../world/stair.js';
 import { mulberry32 } from '../util.js';
+import { Door } from '../game/doors.js';
 
 function slatTex(grille) {
   return canvasTex(128, 256, (c, w, h) => {
@@ -61,7 +62,7 @@ export const lobby = {
     m.set(14, 28, 'd'); m.set(24, 28, 'i');
     // café south wall + staff door
     m.hline(29, 47, 23);
-    m.set(36, 23, 'l');
+    m.set(31, 23, 'l'); // off to the side, behind the reception desk's west end
     // wellness room
     m.rect(40, 23, 47, 28);
     m.set(40, 25, 'j');
@@ -225,11 +226,24 @@ export const lobby = {
     // where the café was: a long desk facing the way in from the side door, so you pass it before the gates,
     // with a back counter and the staff door behind it, and a few chairs to wait in by the windows
     const DZ = 13.9; // the desk's front face
-    B.box('wall_stone', 37.5, 0, DZ, 7.4, 1.08, 0.12);
-    B.box('desk_dark', 37.5, 1.08, DZ - 0.05, 7.56, 0.05, 0.42);
+    // wall to wall now: the counter runs from the west wall to a swing gate at the east wall, with a glass
+    // screen on top and a slot to pass things through. Behind it is staff only
+    const RX0 = 29.98, RX1 = 45.8; // the counter's ends; the gate fills the rest to the east wall
+    const RM = (RX0 + RX1) / 2, RW = RX1 - RX0;
+    B.box('wall_stone', RM, 0, DZ, RW, 1.08, 0.12);
+    B.box('desk_dark', RM, 1.08, DZ - 0.05, RW + 0.04, 0.05, 0.42);
     B.box('desk_dark', 37.5, 0.72, DZ + 0.45, 7.16, 0.04, 0.8);
-    for (const x of [33.74, 41.26]) B.box('wall_stone', x, 0, DZ + 0.6, 0.12, 1.08, 1.3);
-    g.rasterBox(33.7, DZ - 0.15, 41.3, DZ + 0.15, 1.1); g.rasterBox(33.68, DZ - 0.15, 33.8, DZ + 1.3, 1.1); g.rasterBox(41.2, DZ - 0.15, 41.32, DZ + 1.3, 1.1);
+    for (const x of [33.74, 41.26]) B.box('wall_stone', x, 0, DZ + 0.6, 0.12, 0.72, 1.3);
+    g.rasterBox(RX0, DZ - 0.15, RX1, DZ + 0.15, 1.1);
+    // the screen: glass in a thin steel frame from the counter top to just over head height, a gap at the
+    // bottom in the middle for passing paper through
+    const GZ = DZ + 0.12, GY0 = 1.13, GY1 = 2.05, SLOT0 = 37.3, SLOT1 = 37.7;
+    for (const [a, b] of [[RX0, SLOT0], [SLOT1, RX1]]) B.box('glass_int', (a + b) / 2, GY0, GZ, b - a, GY1 - GY0, 0.012);
+    B.box('glass_int', (SLOT0 + SLOT1) / 2, GY0 + 0.1, GZ, SLOT1 - SLOT0, GY1 - GY0 - 0.1, 0.012);
+    B.box('steel', RM, GY1, GZ, RW, 0.03, 0.04);
+    for (let x = RX0; x <= RX1 + 1e-3; x += RW / 6) B.box('steel', Math.min(RX1 - 0.015, Math.max(RX0 + 0.015, x)), GY0, GZ, 0.03, GY1 - GY0, 0.035);
+    B.box('steel', (SLOT0 + SLOT1) / 2, GY0 + 0.1, GZ, SLOT1 - SLOT0 + 0.03, 0.012, 0.035);
+    g.rasterBox(RX0, GZ - 0.04, RX1, GZ + 0.04, GY1, { occ: false, y0: GY0 });
     for (const x of [35.2, 37.5, 39.8]) {
       B.box('plastic_dark', x, 0.76, DZ + 0.6, 0.5, 0.32, 0.03); B.box('screen_off', x, 0.79, DZ + 0.585, 0.47, 0.27, 0.004); B.box('plastic_dark', x, 0.76, DZ + 0.7, 0.18, 0.02, 0.14);
     }
@@ -245,12 +259,18 @@ export const lobby = {
     g.rasterBox(38.35, 22.0, 42.05, 22.7, 1.0);
     P.papers(B, 40.6, 22.35, { n: 3, seed: 9, spread: 0.4, y: 0.942 });
     // visitor chairs in a row under the east windows, a low table in front
-    for (const z of [15.6, 16.4, 17.2, 18.0]) P.chair(B, g, 45.9, z, Math.PI / 2);
-    B.box('laminate', 44.9, 0.38, 16.8, 0.6, 0.04, 1.4); B.box('steel_dark', 44.9, 0, 16.8, 0.5, 0.38, 1.2);
-    g.rasterBox(44.55, 16.05, 45.25, 17.55, 0.42);
+    // (three, so the way up to the gate at the end of the counter stays clear)
+    for (const z of [10.4, 11.2, 12.0]) P.chair(B, g, 45.9, z, Math.PI / 2);
+    B.box('laminate', 44.9, 0.38, 11.2, 0.6, 0.04, 1.2); B.box('steel_dark', 44.9, 0, 11.2, 0.5, 0.38, 1.0);
+    g.rasterBox(44.55, 10.55, 45.25, 11.85, 0.42);
     P.plant(B, g, 46, 19.6, { seed: 21 });
-    P.plant(B, g, 31.0, 14.0, { seed: 23 });
-    P.plant(B, g, 46, 13.6, { seed: 8 });
+    P.plant(B, g, 30.7, 12.9, { seed: 23 });
+    // the gate in the counter: waist high, hung off the counter's end, opens away from you like any door
+    {
+      const d = new Door({ cx: 45, cz: DZ - 0.5, axis: 'x', a0: RX1, a1: 46.95, y: floor.y, level: floor.level, kind: 'gate', h: 1.08, hinge: 0, swingSide: 0, name: 'reception gate' });
+      d.limitSwing(g);
+      floor.addDoor(d, {});
+    }
     // ---------------- wellness room ----------------
     B.box('leather', 44, 0, 25.5, 0.9, 0.5, 1.6); B.box('leather', 44.35, 0.5, 25.5, 0.2, 0.6, 1.6, 0, 0, -0.3);
     g.rasterBox(43.5, 24.7, 44.6, 26.3, 1.0);
