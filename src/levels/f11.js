@@ -134,7 +134,7 @@ export const f11 = {
     flippedDesk(B, g, 2.3, 15.0, 0.3);
     for (const [x, z] of [[9.6, 10.6], [9.6, 11.4]]) chairStack(B, g, x, z, r);
     for (let i = 0; i < 4; i++) B.box('part', 10.8 + i * 0.12, 0, 13.4, 0.06, 1.35, 1.5, 0, 0, -0.2 - i * 0.02);
-    g.rasterBox(10.4, 12.6, 11.6, 14.2, 1.4);
+    g.rasterBox(10.7, 12.6, 11.5, 14.2, 1.4); // the leaning panels, base to tipped top
     for (let i = 0; i < 3; i++) P.boxes(B, g, 1.6 + i * 0.7, 19.6, { n: 2, seed: 1110 + i, spread: 0.3 });
     carpetRolls(B, g, 6.0, 20.5);
     P.filing(B, g, 0.95, 23.0, FE, { h: 1.35 }); P.filing(B, g, 0.95, 23.45, FE, { h: 1.35, drawers: 3 });
@@ -303,7 +303,7 @@ function buildWC(floor, B, g, wc, r) {
     for (const s of [-1, 1]) { B.box('strap', X + s * 0.26, 0.6, cz - 0.05, 0.06, 0.035, 0.07); if (wc.n === 2) B.box('strap', X + s * 0.26, 0.565, cz - 0.05, 0.07, 0.01, 0.075); }
   } else {
     B.push(X + 0.5, 0, cz + 0.4, 1.9, 0, Math.PI / 2); B.box('chair', 0, 0.25, 0, 0.5, 0.08, 0.5); B.box('chair', 0, 0.3, 0.22, 0.48, 0.55, 0.06); B.pop();
-    g.rasterBox(X + 0.1, cz - 0.1, X + 0.9, cz + 0.9, 0.55, { occ: false });
+    g.rasterBox(X + 0.2, cz + 0.1, X + 0.8, cz + 0.7, 0.55, { occ: false }); // the chair on its side
     for (let i = 0; i < 2; i++) B.box('strap', X + 0.1 + i * 0.6, 0.005, cz - 0.4 + i * 0.3, 0.06, 0.006, 0.28, r() * 3); // cut through
   }
   // notes

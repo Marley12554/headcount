@@ -974,6 +974,71 @@ if (run('wallprops')) {
   report('wallprops', res);
 }
 
+// ---------- invisible ----------
+// no invisible walls: every 20 cm grid cell that stops the player has something you can see standing in it,
+// between ankle and head height (a wall, a prop, glass, a door); runs of blocked cells with nothing drawn are reported
+if (run('invisible')) {
+  const res = await ev(() => {
+    const G = __G, T = G.THREE, fail = [], SUB = 5;
+    G.scene.updateMatrixWorld(true);
+    const floors = [...G.world.floors.values()];
+    const cover = new Map(); for (const f of floors) cover.set(f, new Uint8Array(f.grid.SW * f.grid.SH));
+    const a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3(); let M4 = null, MW = null;
+    const mark = () => {
+      const y0 = Math.min(a.y, b.y, c.y), y1 = Math.max(a.y, b.y, c.y);
+      const x0 = Math.min(a.x, b.x, c.x) - 0.01, x1 = Math.max(a.x, b.x, c.x) + 0.01, z0 = Math.min(a.z, b.z, c.z) - 0.01, z1 = Math.max(a.z, b.z, c.z) + 0.01;
+      for (const f of floors) {
+        if (y1 < f.y + 0.1 || y0 > f.y + f.grid.ceil - 0.05) continue; // anything between ankle height and the ceiling
+        const g = f.grid, cv = cover.get(f);
+        const sx0 = Math.max(0, Math.floor(x0 * SUB)), sx1 = Math.min(g.SW - 1, Math.floor(x1 * SUB)), sz0 = Math.max(0, Math.floor(z0 * SUB)), sz1 = Math.min(g.SH - 1, Math.floor(z1 * SUB));
+        if (sx1 - sx0 > 400 || sz1 - sz0 > 400) continue;
+        for (let sz = sz0; sz <= sz1; sz++) for (let sx = sx0; sx <= sx1; sx++) cv[sz * g.SW + sx] = 1;
+      }
+    };
+    let meshes = 0;
+    G.scene.traverse((m) => {
+      if (!m.isMesh || m.isSkinnedMesh || !m.geometry || !m.geometry.attributes.position) return;
+      let p = m, skip = false; while (p) { if (p.userData && (p.userData.fx || p.userData.hlProxy)) skip = true; if (p === m && p.visible === false) skip = true; p = p.parent; }
+      if (skip) return;
+      const mat = Array.isArray(m.material) ? m.material[0] : m.material;
+      if (!mat || mat.visible === false || (mat.transparent && mat.opacity < 0.05)) return;
+      const pos = m.geometry.attributes.position, idx = m.geometry.index, cnt = idx ? idx.count : pos.count;
+      meshes++;
+      if (!MW) { MW = m.matrixWorld.clone(); M4 = m.matrixWorld.clone(); }
+      const nI = m.isInstancedMesh ? m.count : 1;
+      for (let k = 0; k < nI; k++) {
+        if (m.isInstancedMesh) { m.getMatrixAt(k, M4); MW.multiplyMatrices(m.matrixWorld, M4); } else MW.copy(m.matrixWorld);
+        for (let i = 0; i + 2 < cnt; i += 3) {
+          a.fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(MW); b.fromBufferAttribute(pos, idx ? idx.getX(i + 1) : i + 1).applyMatrix4(MW); c.fromBufferAttribute(pos, idx ? idx.getX(i + 2) : i + 2).applyMatrix4(MW);
+          mark();
+        }
+      }
+    });
+    const KN = ['empty', 'wall', 'window', 'glass', 'door', 'partition', 'fill', 'prop', 'rail', 'stair', 'shaft', 'plastic', 'stud', 'out'];
+    let blocked = 0, runs = 0, small = 0;
+    for (const f of floors) {
+      const g = f.grid, cv = cover.get(f), seen = new Uint8Array(g.SW * g.SH);
+      // a blocked cell you can walk up to (a free cell beside it) with nothing drawn in it
+      const free = (sx, sz) => sx >= 0 && sz >= 0 && sx < g.SW && sz < g.SH && !g.mv[sz * g.SW + sx];
+      const bad = (i) => { if (!g.mv[i] || !(g.lo0[i] < 1.2 && g.hi0[i] > 0.3) || g.k[i] === 13 || g.k[i] === 10 || cv[i]) return false;
+        const sx = i % g.SW, sz = (i - sx) / g.SW; return free(sx + 1, sz) || free(sx - 1, sz) || free(sx, sz + 1) || free(sx, sz - 1); };
+      for (let i = 0; i < g.SW * g.SH; i++) if (g.mv[i] && g.lo0[i] < 1.2) blocked++;
+      for (let i = 0; i < g.SW * g.SH; i++) {
+        if (seen[i] || !bad(i)) continue;
+        const q = [i]; seen[i] = 1; let n = 0, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; const kinds = new Set();
+        while (q.length) { const j = q.pop(); n++; const sx = j % g.SW, sz = (j - sx) / g.SW; kinds.add(KN[g.k[j]]); x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); z0 = Math.min(z0, sz); z1 = Math.max(z1, sz);
+          for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = sx + dx, nz = sz + dz; if (nx < 0 || nz < 0 || nx >= g.SW || nz >= g.SH) continue; const k = nz * g.SW + nx; if (!seen[k] && bad(k)) { seen[k] = 1; q.push(k); } } }
+        if (n < 8) { small++; continue; } // a cell or two round a prop's edge: rounding to the 20 cm grid
+        runs++;
+        fail.push(`${f.name || 'L' + f.level}: ${n} blocked cells with nothing drawn (${[...kinds].join('/')}), x ${(x0 / SUB).toFixed(1)}-${((x1 + 1) / SUB).toFixed(1)}, z ${(z0 / SUB).toFixed(1)}-${((z1 + 1) / SUB).toFixed(1)}`);
+      }
+    }
+    fail.sort((p, q) => parseInt(q.split(': ')[1]) - parseInt(p.split(': ')[1]));
+    return { fail, summary: `${meshes} meshes, ${blocked} blocked cells on ${floors.length} floors, ${runs} runs with nothing drawn (and ${small} slivers under 8 cells at prop edges)` };
+  });
+  report('invisible', res);
+}
+
 // ---------- zfight ----------
 // two surfaces in the same plane (within 0.35 mm indoors, 1 mm outside, where you see things from further off and
 // the depth buffer is coarser), facing the same way, overlapping by more than 2 cm2: the

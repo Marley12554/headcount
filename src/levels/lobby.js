@@ -285,9 +285,9 @@ export const lobby = {
     // ---------------- mail room ----------------
     // two pigeonhole units flanking the back door, so the way from the door into the room stays clear
     for (const x of [2.5, 8.3]) {
-      B.box('desk', x, 0, 26.9, 2.2, 1.9, 0.4);
-      for (let i = 0; i < 6; i++) for (let j = 0; j < 9; j++) { B.box('desk_dark', x - 1.05 + j * 0.25, 0.4 + i * 0.25, 26.69, 0.01, 0.24, 0.02); if (r() < 0.4) B.box('paper', x - 0.95 + j * 0.25, 0.42 + i * 0.25, 26.8, 0.2, 0.02, 0.25); }
-      g.rasterBox(x - 1.1, 26.7, x + 1.1, 27.4, 1.9);
+      B.box('desk', x, 0, 27.2, 2.2, 1.9, 0.4);
+      for (let i = 0; i < 6; i++) for (let j = 0; j < 9; j++) { B.box('desk_dark', x - 1.05 + j * 0.25, 0.4 + i * 0.25, 26.99, 0.01, 0.24, 0.02); if (r() < 0.4) B.box('paper', x - 0.95 + j * 0.25, 0.42 + i * 0.25, 27.1, 0.2, 0.02, 0.25); }
+      g.rasterBox(x - 1.1, 27.0, x + 1.1, 27.4, 1.9); // back on the wall at 27.4
     }
     P.table(B, g, 5, 23.5, R0, { w: 3.6, d: 1.2, mat: 'laminate' });
     P.boxes(B, g, 2.0, 21.4, { n: 6, seed: 11, spread: 1.0 }); // parcels waiting, squared up in the corner

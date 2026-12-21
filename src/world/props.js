@@ -25,7 +25,19 @@ export function foot(g, x, z, w, d, rot, h, opts) {
 export function footAny(g, x, z, w, d, rot, h, opts) {
   const c = Math.abs(Math.cos(rot)), s = Math.abs(Math.sin(rot));
   const ww = w * c + d * s, dd = w * s + d * c;
-  if (g) g.rasterBox(x - ww / 2, z - dd / 2, x + ww / 2, z + dd / 2, h, opts);
+  if (!g) return;
+  // square to the grid: the box itself. Turned: only the 20 cm cells whose middle is inside the turned
+  // footprint, so its corners don't leave an invisible square around it
+  if (Math.min(c, s) < 0.02) { g.rasterBox(x - ww / 2, z - dd / 2, x + ww / 2, z + dd / 2, h, opts); return; }
+  const cr = Math.cos(rot), sr = Math.sin(rot), S = 5;
+  let n = 0;
+  for (let sz = Math.floor((z - dd / 2) * S); sz <= Math.floor((z + dd / 2) * S); sz++) for (let sx = Math.floor((x - ww / 2) * S); sx <= Math.floor((x + ww / 2) * S); sx++) {
+    const cx = (sx + 0.5) / S, cz = (sz + 0.5) / S, dx = cx - x, dz = cz - z;
+    const lx = dx * cr - dz * sr, lz = dx * sr + dz * cr; // into the prop's own axes
+    if (Math.abs(lx) > w / 2 || Math.abs(lz) > d / 2) continue;
+    g.rasterBox(cx - 0.09, cz - 0.09, cx + 0.09, cz + 0.09, h, opts); n++;
+  }
+  if (!n) g.rasterBox(x - ww / 2, z - dd / 2, x + ww / 2, z + dd / 2, h, opts); // thinner than a cell: block its box
 }
 
 // emissive materials
@@ -358,12 +370,8 @@ export function boxes(B, g, x, z, { n = 4, seed = 6, spread = 0.6, coll = true, 
     B.box('cardboard', b.x + (r() - 0.5) * 0.04, b.top, b.z + (r() - 0.5) * 0.04, w, h, d, b.a + (r() - 0.5) * 0.12);
     maxH = Math.max(maxH, b.top + h);
   }
-  if (coll && g && base.length) {
-    const rad = 0.36;
-    const x0 = Math.min(...base.map((p) => p.x)) - rad, x1 = Math.max(...base.map((p) => p.x)) + rad;
-    const z0 = Math.min(...base.map((p) => p.z)) - rad, z1 = Math.max(...base.map((p) => p.z)) + rad;
-    g.rasterBox(x0, z0, x1, z1, maxH);
-  }
+  // each box blocks its own footprint, not the square round the whole pile
+  if (coll && g) for (const b of base) footAny(g, b.x, b.z, b.w, b.d, b.a, maxH);
 }
 
 // chairs round a table: n of them evenly spaced and facing it, tucked in; with mess, one or two pushed

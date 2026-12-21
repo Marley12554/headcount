@@ -715,7 +715,7 @@ function mediaRoom(floor, B, g, r) {
   }
   bd.computeVertexNormals();
   B.geo('backdrop', bd, 18.0, 0.0, 34.5, 0);
-  g.rasterBox(15.2, 33.0, 20.8, 35.0, 2.7);
+  g.rasterBox(15.2, 33.6, 20.8, 34.7, 2.7); // the paper starts on the floor at 33.6
   // stool on its mark, camera on sticks, teleprompter glass in front of the lens
   B.cyl('steel', 18.0, 0.36, 32.4, 0.02, 0.02, 0.72, 6); B.cyl('leather_blk', 18.0, 0.74, 32.4, 0.18, 0.17, 0.05, 14);
   for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.3; B.box('steel', 18.0 + Math.cos(a) * 0.14, -0.005, 32.4 + Math.sin(a) * 0.14, 0.015, 0.72, 0.015, -a, 0.25); }
