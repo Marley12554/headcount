@@ -509,9 +509,11 @@ export class Game {
     const lobby = G.world.floors.get(0);
     // lockdown: once the player is properly inside and has turned away from the door
     if (!G.flag('sealed') && z && z.kind === 'floor' && z.level === 0) {
-      // with the partner along, not until it's through the door too (or you're well inside)
-      const pa = G.partner, paOut = pa && pa.enabled && pa.alive && pa.mode === 'follow' && pa.zone && pa.zone.kind === 'outside';
-      if (((p.pos.x < 44 && p.fwd.x < -0.2) && !paOut) || p.pos.x < 39) lobby.lockdown();
+      // with Clyde along, not until he's well inside too: the door never shuts with him outside (he isn't
+      // brought in after it; if he's left out there, it stays open until he comes in)
+      const pa = G.partner, along = pa && pa.enabled && pa.alive && !pa.dead;
+      const paIn = !along || (pa.zone && pa.zone.kind === 'floor' && pa.zone.level === 0 && pa.pos.x < 45.6);
+      if (paIn && ((p.pos.x < 44 && p.fwd.x < -0.2) || p.pos.x < 39)) lobby.lockdown();
     }
     for (const f of G.world.floors.values()) if (f.trigger && z && z.floor === f) f.trigger(p, dt);
   }

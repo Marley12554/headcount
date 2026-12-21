@@ -33,7 +33,7 @@ const LINES = {
   careful: ['Okay. Carefully.', 'Fine. Slowly.', 'If I don\'t come back, that\'s on you.'],
   peek: ['I can see a bit from here.', 'Just looking from the door.'],
   separated: ['Where\'d you go?', 'Hello?', 'Don\'t leave me back here.'],
-  reunion: ['There you are.', 'Oh, good. You.', 'Don\'t do that.'],
+  reunion: ['There you are.', 'Oh, good. You.', 'Lost you for a second.', 'Okay. With you again.'],
   lost: ['I lost it.', 'I think it went off.', 'It\'s gone quiet.'],
   calm: ['Okay.', 'Breathe.', 'We\'re fine. I think.'],
   wait: ['I\'ll stay here.', 'Waiting.', 'I\'ll keep watch.', 'Okay. Don\'t be long.'],
@@ -57,6 +57,7 @@ const LINES = {
   stillLocked: ['Still locked.', 'That one\'s locked. We tried it.', 'Locked, remember?', 'Same door. Still locked.'],
   clearAuto: ['Nothing over there.', 'Checked that side. Nothing.', 'Just desks.', 'Nothing useful back there.'],
   item: ['There\'s something in there you might want.', 'Found something. Go have a look.'],
+  itemGone: ['Oh. You already got it.', 'Never mind, you found it.'],
   thing: ['Something\'s in there. Back. Back.', 'Don\'t go in there.'],
   heard: ['Did you hear that?', 'What was that?', 'Something\'s moving.', 'Footsteps. Not ours.', 'That wasn\'t the building settling.'],
   behind: ['Behind you.'],
@@ -320,6 +321,22 @@ export class Partner {
   headPos(v = new THREE.Vector3()) { return v.set(this.pos.x, this.pos.y + lerp(1.72, 1.05, this.crouchT), this.pos.z); }
   get level() { return Math.round(this.pos.y / 4); }
   get onFloor() { return !!(this.zone && this.zone.kind === 'floor'); }
+  // in the stairwell, on the landing of the floor you're on (in its doorway, say): as good as on that floor for an
+  // order; it steps out onto the floor and does it
+  onLandingOf(pz) { return !!(pz && pz.kind === 'floor' && this.zone && this.zone.kind === 'stair' && Math.abs(this.pos.y - pz.level * 4) < 0.45 && this.pos.z > 18.2); }
+  // the thing it saw: still there to be had? (you, or anyone, may have picked it up since)
+  itemThere() { const it = this.sawItem; return !!(it && G.interact.items.includes(it) && (!it.enabled || it.enabled())); }
+  sayReunion() { if (G.t - (this.reunionT || -1e9) < 25) return; this.reunionT = G.t; this.say('reunion'); }
+  later(id) {
+    this.pending = { id, aim: this.qAim ? { e: this.qAim.e.clone(), f: this.qAim.f.clone(), level: this.qAim.level } : null, t: G.t };
+    this.setMode('follow'); this.closeUntil = G.t + 4; this.say('check', { now: true });
+  }
+  runPending() {
+    const q = this.pending; if (!q) return;
+    if (G.t - q.t > 6) { this.pending = null; return; }
+    const pz = G.player.zone;
+    if (this.onFloor && pz && pz.kind === 'floor' && pz.level === this.level) { this.pending = null; this.closeUntil = 0; this.qAim = q.aim; this.command(q.id); }
+  }
   animate(dt) {
     const sp = this.speed, runT = clamp((sp - 1.95) / (6 - 1.95), 0, 1), c = this.crouchT;
     const swing = Math.min(1, sp / 1.9) * (0.42 + runT * 0.4) * (1 - c * 0.5);
@@ -517,7 +534,10 @@ export class Partner {
     if (id === 'clear') return this.clearMark();
     if (id === 'search' || id === 'check') { this.noWay = false;
       const pz = p.zone;
-      if (!this.onFloor || !pz || pz.kind !== 'floor' || pz.level !== this.level) { this.say('checkFar', { now: true }); return; }
+      if (!this.onFloor || !pz || pz.kind !== 'floor' || pz.level !== this.level) {
+        if (this.onLandingOf(pz)) { this.later(id); return; }
+        this.say('checkFar', { now: true }); return;
+      }
       const aim = id === 'search' && this.qAim ? this.qAim : null;
       const tgt = this.checkTarget(aim);
       if (!tgt) { this.say('checkNo', { now: true }); return; }
@@ -614,7 +634,7 @@ export class Partner {
   // the flights. It drops it the moment it sees you
   doSeek(dt) {
     const p = G.player, here = this.zone;
-    if (this.lastSawP && G.t - this.lastSawP.t < 0.5 && Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) < 18) { this.setMode('follow'); this.say('reunion'); return this.idle(dt, false); }
+    if (this.lastSawP && G.t - this.lastSawP.t < 0.5 && Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) < 18) { this.setMode('follow'); this.sayReunion(); return this.idle(dt, false); }
     if (!here) return this.idle(dt, false);
     const lvl = here.kind === 'floor' ? here.level : here.kind === 'stair' ? Math.round(this.pos.y / 4) : null;
     if (lvl === null) { this.setMode('follow'); return this.idle(dt, false); }
@@ -768,9 +788,9 @@ export class Partner {
     if (this.dead) { this.updateDead(dt); this.root.visible = this.visibleNow(); return; }
     if (this.seizedBy) { this.speed = 0; this.headPitch = damp(this.headPitch, 0.2, 4, dt); this.animate(dt); this.lightK = damp(this.lightK, 0, 6, dt); this.updateLight(dt); this.root.visible = this.visibleNow(); return; }
     const p = G.player;
-    if (G.flag && G.flag('sealed') && this.mode !== 'wait' && this.mode !== 'hide') this.comeInside();
     this.recordTrail(p);
     this.sense(dt);
+    this.runPending();
     let intent = { mx: 0, mz: 0, crouch: false, run: false };
     if (G.state === 'play') {
       // Stay close runs out after a while, and it says so
@@ -842,6 +862,10 @@ export class Partner {
     const inBand = (z) => z > z0 - 4 && z < z1 + 4;
     return inBand(this.pos.z) && inBand(q.z) && Math.sign(this.pos.x - x) !== Math.sign(q.x - x);
   }
+  nearGates(q, r) {
+    const f = this.onFloor ? this.zone.floor : null, T = f && f.turnstiles;
+    return !!(T && T.some((L) => Math.hypot(L.wx - q.x, L.wz - q.z) < r));
+  }
   // somewhere a sprint would be clumsy: a turnstile or a door right ahead
   tight() {
     const f = this.onFloor ? this.zone.floor : null;
@@ -894,10 +918,22 @@ export class Partner {
     // a crumb it can't reach (the lift moved, a crawl only you fit through): wait to be out of sight, then
     // catch up from somewhere behind you
     if (c.kind !== 'floor' && c.kind !== 'stair' && c.kind !== 'outside' && !(c.kind === 'elev' && dy < 0.7)) { this.catchUp(dt, true); return this.idle(dt, crouch); }
+    const g = this.onFloor ? this.zone.floor.grid : null;
+    // off your line on a floor (it went to look at something, say) and your next steps aren't straight ahead of it
+    // past a wall: it finds its way round on the floor to the last of your steps on this floor, and goes on from there
+    // (straight at them it would walk into the wall between)
+    if (g && !g.walkLine(this.pos.x, this.pos.z, c.x, c.z)) {
+      let j = this.ci;
+      if (c.kind !== 'floor') { j = -1; for (let k = this.ci; k >= 0; k--) { const q = cr[k]; if (q.kind === 'floor' && Math.abs(q.y - this.pos.y) < 0.6) { j = k; break; } } }
+      const q = j >= 0 ? cr[j] : null;
+      if (q) {
+        if (Math.hypot(q.x - this.pos.x, q.z - this.pos.z) < 0.6) { this.ci = j + 1; this.path = null; return this.idle(dt, crouch); }
+        return this.pathTo(q.x, q.z, dt, { run: this.tense < 0.4, crouch, stop: 0.4, onArrive: (ok) => { if (ok) this.ci = j + 1; } });
+      }
+    }
     // look ahead along your line: head for the furthest of the next few crumbs it can walk straight to, so it
     // cuts corners the way a person does instead of zigzagging dot to dot
     let t = c, tk = this.ci;
-    const g = this.onFloor ? this.zone.floor.grid : null;
     for (let k = this.ci + 1; k < Math.min(cr.length - 1, this.ci + 14); k++) {
       const n = cr[k]; if (n.jump || Math.abs(n.y - this.pos.y) > 0.4 || n.kind !== c.kind) break;
       if (this.cum - n.cum < gap) break;
@@ -1072,6 +1108,8 @@ export class Partner {
     if (close || this.tense > 0.3 || (this.cur && this.talkQ.length) || this.searchCool > 1000) return 0; // (searchCool that high: looking round switched off, for tests)
     if (p.speed > 2.6 || this.pSlowT < 1.5 || dP > 7 || this.tight()) return 0;
     if (G.t < (this.scoutRest || 0)) return 0;
+    // not with you about to go through the gates (it would be left on the wrong side of them)
+    if (this.gateBetween(p.pos) || this.nearGates(p.pos, 5)) return 0;
     const spot = this.searchSpot();
     if (!spot) { this.scoutRest = G.t + 4; return 0; }
     this.scoutSpot = spot;
@@ -1118,7 +1156,8 @@ export class Partner {
     if (d < 0.45) { this.moving = false; this.lostT = 0; return this.idle(dt, crouch); }
     this.moving = true;
     const dP = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
-    const run = this.tense < 0.4 && (dP > 6 || (p.speed > 2.6 && d > 2.5));
+    const pMoving = Math.hypot(p.vel.x, p.vel.y) > 0.6;
+    const run = this.tense < 0.4 && (dP > 4.5 || (p.speed > 2.6 && d > 2.5) || (pMoving && d > 2.2 && dP > 3));
     if (this.lineClear(g, this.pos.x, this.pos.z, st.x, st.z)) {
       this.path = null;
       const out = this.steer(st.x, st.z, dt, { run, crouch, slow: d < 1.4 && !run });
@@ -1316,7 +1355,7 @@ export class Partner {
     // waiting because it lost you (not because you told it to): you turn up, it comes
     if (this.waitingForYou) {
       const p = G.player, near = p.zone && this.zone && p.zone.kind === this.zone.kind && Math.abs(p.pos.y - this.pos.y) < 2 && Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) < 7;
-      if ((this.lastSawP && G.t - this.lastSawP.t < 0.5) || near) { this.waitingForYou = false; this.hideHere = false; this.setMode('follow'); this.say('reunion'); }
+      if ((this.lastSawP && G.t - this.lastSawP.t < 0.5) || near) { this.waitingForYou = false; this.hideHere = false; this.setMode('follow'); this.sayReunion(); }
     }
     const crouch = this.hideHere || this.tense > 0.75 || G.player.crouching && Math.hypot(G.player.pos.x - this.pos.x, G.player.pos.z - this.pos.z) < 6;
     // it keeps an eye on you while it waits, and on the doorway when it can't see you
@@ -1535,7 +1574,10 @@ export class Partner {
   startWatch() {
     const p = G.player, pz = p.zone;
     if (!this.qAim) return;
-    if (!this.onFloor || !pz || pz.kind !== 'floor' || pz.level !== this.level) { this.say('checkFar', { now: true }); return; }
+    if (!this.onFloor || !pz || pz.kind !== 'floor' || pz.level !== this.level) {
+      if (this.onLandingOf(pz)) { this.later('watch'); return; }
+      this.say('checkFar', { now: true }); return;
+    }
     const a = this.aimPoint(this.qAim), g = this.zone.floor.grid, e = this.qAim.e, f = this.qAim.f, fy = this.zone.floor.y;
     const m = this.mem;
     if (m && m.kind === 'seen' && m.level === this.level && G.t - m.t < 40 && Math.hypot(m.x - a.x, m.z - a.z) < 6) { this.say('refuse', { now: true }); return; }
@@ -1672,7 +1714,9 @@ export class Partner {
     const p = G.player;
     if (!this.onFloor) { this.setMode('follow'); return this.idle(dt, false); }
     // a look it chose itself: dropped the moment you walk off without it
-    if (this.auto && this.saw !== 'item' && Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) > 11) { this.auto = false; this.saw = null; this.setMode('follow'); return this.idle(dt, false); }
+    // looking round on its own: you heading off (well away, or out of the floor into the stairs) ends it, and it comes
+    const pzz = p.zone, leaving = !pzz || pzz.kind !== 'floor' || pzz.level !== this.level || this.gateBetween(p.pos);
+    if (this.auto && this.saw !== 'item' && (leaving || Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) > 11)) { this.auto = false; this.saw = null; this.setMode('follow'); return this.idle(dt, false); }
     if (this.mode === 'check') {
       if (this.saw === 'thing') { this.mode = 'return'; this.path = null; }
       else if (!this.at) {
@@ -1705,7 +1749,7 @@ export class Partner {
         this.lookSweep = Math.sin(this.lookT * 1.3) * 0.85; // (a look round with its head, the body only a little)
         if (this.lookT > 3.2) {
           this.lookSweep = 0;
-          if (this.saw === 'item') this.say('item', { now: true });
+          if (this.saw === 'item') this.say(this.itemThere() ? 'item' : 'itemGone', { now: true });
           else if (!this.auto || Math.random() < 0.3) this.say(this.auto ? 'clearAuto' : 'clear', { now: true });
           this.endCheck();
         }
@@ -1722,7 +1766,7 @@ export class Partner {
         // its own looks report only when there's something to say, or now and then
         // it only says a place was clear if it got there and looked
         if (this.noWay) { if (!this.auto) this.say('noWay'); }
-        else if (!urgent && (this.saw === 'item' || !this.auto || Math.random() < 0.3)) this.say(this.saw === 'item' ? 'item' : this.auto ? 'clearAuto' : 'clear');
+        else if (!urgent && (this.saw === 'item' || !this.auto || Math.random() < 0.3)) this.say(this.saw === 'item' ? (this.itemThere() ? 'item' : 'itemGone') : this.auto ? 'clearAuto' : 'clear');
         this.noWay = false;
         this.saw = null; this.auto = false; this.searchCool = 5 + Math.random() * 7; this.scoutRest = G.t + 6 + Math.random() * 6; this.setMode('follow');
       },
@@ -1905,7 +1949,7 @@ export class Partner {
         for (const it of G.interact.items) {
           if (!it.isPickup || (it.enabled && !it.enabled()) || it.level !== this.level || this.pointed.has(it)) continue;
           const q = it.pos;
-          if (Math.hypot(q.x - h.x, q.z - h.z) < 6 && !f.grid.losBlocked(h.x, h.y - f.y, h.z, q.x, q.y + 0.05 - f.y, q.z)) { this.saw = 'item'; this.pointed.add(it); break; }
+          if (Math.hypot(q.x - h.x, q.z - h.z) < 6 && !f.grid.losBlocked(h.x, h.y - f.y, h.z, q.x, q.y + 0.05 - f.y, q.z)) { this.saw = 'item'; this.sawItem = it; this.pointed.add(it); break; }
         }
       }
     }
@@ -1934,7 +1978,7 @@ export class Partner {
     const pz = p.zone, apart = !pz || !this.zone || pz.kind !== this.zone.kind || (pz.kind === 'floor' && pz.level !== this.level) || Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) > 22;
     this.apartT = apart && this.mode !== 'wait' && this.mode !== 'hide' ? (this.apartT || 0) + 0.15 : 0;
     if (this.apartT > 12 && !this.apartSaid && this.tense < 0.4) { this.apartSaid = true; this.say('separated'); }
-    if (this.apartSaid && !apart && Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) < 5 && this.tense < 0.4) { this.apartSaid = false; this.say('reunion'); }
+    if (this.apartSaid && !apart && Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) < 5 && this.tense < 0.4) { this.apartSaid = false; this.sayReunion(); }
     // a long time on one floor
     if (p.zone && p.zone.kind === 'floor') {
       if (this.floorL !== p.zone.level) { this.floorL = p.zone.level; this.floorT = 0; this.suggested = false; }
@@ -1949,7 +1993,9 @@ export class Partner {
       // somewhere new
       const key = p.zone.kind === 'floor' ? 'f' + p.zone.level : p.zone.kind;
       this.been = this.been || new Set();
-      if (!this.been.has(key) && this.proT < 15) { this.been.add(key); if (p.zone.kind === 'floor' && this.been.size > 2) { this.say('newFloor'); this.proT = 25; } else if (p.zone.kind === 'stair') { this.say('stairs'); this.proT = 25; } }
+      // (only about where it is too: it says nothing about a floor it hasn't reached yet)
+      const withYou = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z, p.pos.y - this.pos.y) < 6 && this.zone && this.zone.kind === p.zone.kind && Math.abs(this.pos.y - p.pos.y) < 1.5;
+      if (withYou && !this.been.has(key) && this.proT < 15) { this.been.add(key); if (p.zone.kind === 'floor' && this.been.size > 2) { this.say('newFloor'); this.proT = 25; } else if (p.zone.kind === 'stair') { this.say('stairs'); this.proT = 25; } }
       // you're out of breath
       if (p.stamina !== undefined && p.stamina < 0.15 && this.proT < 10) { this.say('breath'); this.proT = 40; }
       // a shut door near you that nobody's tried

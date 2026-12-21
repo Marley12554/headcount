@@ -171,7 +171,7 @@ export const lobby = {
     for (let i = 0; i < 4; i++) {
       const x = 2.8 + i * 1.1;
       B.box('plastic_dark', x, 0.94, 13.75, 0.6, 0.42, 0.08);
-      monitors.push(screen(B, 0.55, 0.36, x, 1.15, 13.79, 0, null));
+      monitors.push(screen(B, 0.55, 0.36, x, 1.15, 13.797, 0, null));
     }
     floor.cctv = monitors;
     P.chair(B, g, 4.2, 14.6, Math.PI + 0.3);
@@ -180,7 +180,7 @@ export const lobby = {
     B.cyl('plastic_beige', 3.2, 0.99, 13.5, 0.04, 0.035, 0.1, 10);
     // lockdown panel + headcount display on the east wall
     B.box('plastic_gray', 10.36, 1.1, 15.4, 0.08, 0.7, 1.0);
-    const panel = screen(B, 0.9, 0.55, 10.318, 1.48, 15.4, -Math.PI / 2, null);
+    const panel = screen(B, 0.9, 0.55, 10.31, 1.48, 15.4, -Math.PI / 2, null);
     floor.lockPanel = panel;
     floor.interact({
       pos: new THREE.Vector3(10.3, 1.45, 15.4), radius: 0.4, reach: 1.8,
@@ -190,7 +190,7 @@ export const lobby = {
       },
     });
     B.box('plastic_dark', 10.375, 2.04, 15.4, 0.05, 0.22, 0.54);
-    const head = screen(B, 0.5, 0.2, 10.348, 2.15, 15.4, -Math.PI / 2, null);
+    const head = screen(B, 0.5, 0.2, 10.342, 2.15, 15.4, -Math.PI / 2, null);
     floor.headcount = head;
     // key cabinet with its door hanging open
     B.box('door_steel', 10.35, 1.2, 17.6, 0.1, 0.7, 0.55);
