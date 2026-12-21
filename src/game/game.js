@@ -442,7 +442,10 @@ export class Game {
   }
   frame(dt) {
     const { world, player, cam, renderer, flashlight, lights, ui, interact, audio } = G;
-    G.t += dt; G.dt = dt;
+    // paused in play: the world stands still, lights and their flicker, the grain and the clock included
+    const frozen = (G.state === 'play' || G.state === 'cut') && this.paused;
+    if (!frozen) G.t += dt;
+    G.dt = frozen ? 0 : dt;
     if (G.state === 'title') this.titleCam(dt);
     const running = (G.state === 'play' || G.state === 'cut') && !this.paused;
     if (running) {
@@ -458,7 +461,8 @@ export class Game {
       const live = playing && !!interact.target;
       if (live !== this.useLive) { this.useLive = live; $('tbUse').classList.toggle('live', live); }
     }
-    flashlight.update(dt, cam, player);
+    flashlight.update(frozen ? 0 : dt, cam, player);
+    if (frozen) { renderer.render(G.scene, cam, G.t); input.endFrame(); return; }
     // power ramp for shared emissive surfaces
     const pw = G.flag('power');
     if (pw) this.powerT = (this.powerT || 0) + dt;

@@ -19,7 +19,7 @@ const LINES = {
   follow: ['Right behind you.', 'Okay. Lead the way.', 'With you.', 'Go on, I\'m here.', 'Sticking with you.'],
   free: ['I\'ll poke around.', 'Okay. I\'ll look around nearby.', 'Doing my thing. Shout if you need me.', 'I\'ll keep close-ish.'],
   closeEnd: ['I\'m going to have a look around.', 'I\'ll start looking around again.', 'Going to poke around a bit.'],
-  what: ['What?', 'What is it?', '...What?', 'Is there something on my face?', 'You\'re staring.'],
+  what: ['What?', 'What is it?', '...What?', 'Is there something on my face?', 'You\'re staring.', 'Can I help you?', 'I can see you looking.', 'Yes?', 'Okay, this is weird.'],
   spotted: ['Run!', 'Go, go, go!', 'It\'s here. Move!', 'Back! Get back!', 'Run. Now.'],
   spottedNear: ['Don\'t move.', 'It\'s right there.', 'Slowly. Back away.'],
   seenAway: ['Saw it. Coming back to you.', 'It\'s up there. I\'m coming back.', 'Something\'s down there. Coming to you.'],
@@ -384,9 +384,9 @@ export class Partner {
     talk.innerHTML = '<svg viewBox="0 0 20 20"><rect x="2" y="5" width="16" height="11" rx="2"/><circle cx="8" cy="10.5" r="2.6"/><circle cx="14" cy="9" r="1.3"/></svg><b class="who">Clyde</b><span></span>';
     hud.appendChild(talk);
     const wheel = document.createElement('div'); wheel.id = 'pwheel';
-    wheel.innerHTML = '<div class="hub"><div class="name">Clyde</div></div>' + WHEEL.map((w, i) => `<div class="opt" data-i="${i}">${w.label}</div>`).join('');
+    wheel.innerHTML = '<div class="hub"><div class="name">Clyde</div><div class="cx">Cancel</div></div>' + WHEEL.map((w, i) => `<div class="opt" data-i="${i}">${w.label}</div>`).join('');
     document.body.appendChild(wheel);
-    this.ui = { talk, text: talk.querySelector('span'), wheel, opts: [...wheel.querySelectorAll('.opt')] };
+    this.ui = { talk, text: talk.querySelector('span'), wheel, opts: [...wheel.querySelectorAll('.opt')], cancel: wheel.querySelector('.cx') };
     // the options sit round a circle, Do your thing at the top
     this.ui.opts.forEach((o, i) => {
       const a = -Math.PI / 2 + i * Math.PI * 2 / WHEEL.length;
@@ -410,7 +410,7 @@ export class Partner {
     if (G.player) G.player.wheelLook = false;
     if (choose && this.wheelSel >= 0) this.command(WHEEL[this.wheelSel].id);
   }
-  markWheel() { this.ui.opts.forEach((o, i) => o.classList.toggle('sel', i === this.wheelSel)); }
+  markWheel() { this.ui.opts.forEach((o, i) => o.classList.toggle('sel', i === this.wheelSel)); if (this.ui.cancel) this.ui.cancel.classList.toggle('sel', this.wheelSel < 0); }
   updateWheel() {
     if (!this.enabled || !this.alive) { if (this.wheelOpen) this.closeWheel(false); return; }
     if (!this.wheelOpen) {
@@ -420,10 +420,12 @@ export class Partner {
     if (G.state !== 'play') { this.closeWheel(false); return; }
     // the mouse picks a direction while the wheel is up; letting go of Q (or a click) says it
     this.wx = clamp(this.wx + input.mdx, -140, 140); this.wy = clamp(this.wy + input.mdy, -140, 140);
+    // back in the middle: nothing picked, and letting go then says nothing (a right-click or Esc also cancels)
     if (Math.hypot(this.wx, this.wy) > 28) {
       let a = Math.atan2(this.wy, this.wx) + Math.PI / 2; if (a < 0) a += Math.PI * 2;
       this.wheelSel = Math.round(a / (Math.PI * 2 / WHEEL.length)) % WHEEL.length;
-    }
+    } else this.wheelSel = -1;
+    if (input.rclicked || input.hit('Escape') || (G.game && G.game.paused)) { this.closeWheel(false); return; }
     let dk = -1;
     for (let k = 1; k <= WHEEL.length; k++) if (input.hit('Digit' + k)) dk = k - 1;
     // the number keys belong to the wheel while it's up, not the hotbar
@@ -621,6 +623,14 @@ export class Partner {
     }
     this.ci = bi >= 0 ? bi : cr.length; this.offTrail = bi < 0;
   }
+  // the line of gates between it and a point (it has to go through a turnstile to get there)
+  gateBetween(q) {
+    const f = this.onFloor ? this.zone.floor : null, T = f && f.turnstiles;
+    if (!T || !T.length) return false;
+    let z0 = 1e9, z1 = -1e9, x = 0; for (const L of T) { z0 = Math.min(z0, L.wz); z1 = Math.max(z1, L.wz); x += L.wx / T.length; }
+    const inBand = (z) => z > z0 - 4 && z < z1 + 4;
+    return inBand(this.pos.z) && inBand(q.z) && Math.sign(this.pos.x - x) !== Math.sign(q.x - x);
+  }
   // somewhere a sprint would be clumsy: a turnstile or a door right ahead
   tight() {
     const f = this.onFloor ? this.zone.floor : null;
@@ -642,7 +652,9 @@ export class Partner {
     this.yaw = dampAngle(this.yaw, want, 6, dt);
     // turning on the spot first when it has to face the other way, as a person would
     const off = Math.abs(angDiff(this.yaw, want));
-    const go = off > 2.2 ? 0 : off > 1.1 ? 0.5 : 1;
+    // close to the point and not facing it: it turns first and only then steps, or it would walk round and round
+    // it (its turning circle is wider than the point)
+    const go = off > 2.2 || (d < 1.6 && off > 0.6) ? 0 : off > 1.1 ? 0.5 : 1;
     return { mx: 0, mz: -go * (slow ? 0.6 : 1), crouch, run: run && off < 0.4 };
   }
   doFollow(dt) {
@@ -673,14 +685,17 @@ export class Partner {
     if (c.kind !== 'floor' && c.kind !== 'stair' && c.kind !== 'outside' && !(c.kind === 'elev' && dy < 0.7)) { this.catchUp(dt, true); return this.idle(dt, crouch); }
     // look ahead along your line: head for the furthest of the next few crumbs it can walk straight to, so it
     // cuts corners the way a person does instead of zigzagging dot to dot
-    let t = c;
+    let t = c, tk = this.ci;
     const g = this.onFloor ? this.zone.floor.grid : null;
     for (let k = this.ci + 1; k < Math.min(cr.length - 1, this.ci + 14); k++) {
       const n = cr[k]; if (n.jump || Math.abs(n.y - this.pos.y) > 0.4 || n.kind !== c.kind) break;
       if (this.cum - n.cum < gap) break;
       if (g ? !g.walkLine(this.pos.x, this.pos.z, n.x, n.z) : k - this.ci > 2) break;
-      t = n;
+      t = n; tk = k;
     }
+    // already at the crumb it was cutting ahead to: that's where it is on your line now (otherwise it stands on
+    // it, still owing the one before, and goes round and round)
+    if (tk > this.ci && Math.hypot(t.x - this.pos.x, t.z - this.pos.z) < 0.5) { this.ci = tk + 1; return this.idle(dt, crouch); }
     const out = this.steer(t.x, t.z, dt, { run: this.tense < 0.4 && (behind > gap + 2.5 || p.speed > 2.6), crouch });
     this.watchStuck(dt, out, c);
     return out;
@@ -704,7 +719,7 @@ export class Partner {
   }
   searchSpot() {
     const p = G.player, f = this.zone.floor, g = f.grid, e = p.eyePos(tv2);
-    let best = null, bestS = -1;
+    let best = null, bestS = -1; const cands = [];
     // a thing worth picking up that's near you and not yet pointed out comes first
     for (const it of G.interact.items) {
       if (!it.isPickup || (it.enabled && !it.enabled()) || it.level !== this.level || this.pointed.has(it)) continue;
@@ -729,10 +744,27 @@ export class Partner {
       const m = this.mem, scary = m && m.level === this.level && G.t - m.t < 30 && Math.hypot(m.x - x, m.z - z) < 8;
       if (scary) continue;
       const sc = hidden * 2 + ahead * 0.8 + Math.random() * 0.6 - Math.abs(r - 5) * 0.1;
-      if (sc > bestS) { bestS = sc; best = { x, z, key }; }
+      cands.push({ x, z, key, sc });
     }
-    if (best && best.key) this.seen.set(best.key, G.t);
-    return best;
+    // the best few: the first it can actually walk to without going through a door it knows is locked
+    cands.sort((a, b) => b.sc - a.sc);
+    const locked = this.lockedDoors ? [...this.lockedDoors].filter((d) => d.lock && !d.isOpen) : [];
+    for (const c of cands.slice(0, 5)) {
+      const path = g.findPath(this.pos.x, this.pos.z, c.x, c.z, 15000);
+      if (!path) continue;
+      let bad = false; for (let i = 1; i < path.length && !bad; i++) for (const d of locked) if (this.crossesDoor(d, path[i - 1][0], path[i - 1][1], path[i][0], path[i][1])) bad = true;
+      if (bad) continue;
+      this.seen.set(c.key, G.t);
+      return { x: c.x, z: c.z, key: c.key };
+    }
+    return null;
+  }
+  // does a stretch of path go through a door's opening (the line of the doorway, between its jambs)
+  crossesDoor(d, ax, az, bx, bz) {
+    const c = d.c, [pu, pv, qu, qv] = d.axis === 'x' ? [ax, az, bx, bz] : [az, ax, bz, bx];
+    if ((pv - c) * (qv - c) > 0) return false;
+    const t = Math.abs(qv - pv) < 1e-9 ? 0 : (c - pv) / (qv - pv), u = pu + (qu - pu) * t;
+    return u > d.a0 - 0.1 && u < d.a1 + 0.1;
   }
   foundLocked(d) {
     d.jiggle = 0.25; if (G.audio) G.audio.play('locked', { pos: { x: d.mid.x, y: this.pos.y + 1, z: d.mid.z } });
@@ -795,8 +827,10 @@ export class Partner {
       const toward = moving && dP0 < 7 && ((this.pos.x - p.pos.x) * hx + (this.pos.z - p.pos.z) * hz) / (dP0 || 1) > 0.6;
       // (never stopping in a turnstile or a doorway, where it would stand in the way)
       const tight = this.tight();
-      if (toward && dP0 > 0.7 && !tight) { this.moving = false; this.path = null; this.lostT = 0; return this.idle(dt, crouch); }
-      if (!tight && !moving && !this.moving && dP0 > 0.8 && dP0 < (close ? 2.8 : 4.2) && (!g || !g.losBlocked(p.pos.x, 1.0, p.pos.z, this.pos.x, 1.0, this.pos.z))) { this.lostT = 0; return this.idle(dt, crouch); }
+      // only when it could walk straight to you: not through the glass by the gates, not across the gate line
+      const reach = !g || (g.walkLine(this.pos.x, this.pos.z, p.pos.x, p.pos.z) && !this.gateBetween(p.pos));
+      if (toward && reach && dP0 > 0.7 && !tight) { this.moving = false; this.path = null; this.lostT = 0; return this.idle(dt, crouch); }
+      if (!tight && !moving && !this.moving && dP0 > 0.8 && dP0 < (close ? 2.8 : 4.2) && reach) { this.lostT = 0; return this.idle(dt, crouch); }
     }
     if (this.side === undefined || (this.sideT = (this.sideT || 0) - dt) <= 0) { this.side = this.side === undefined ? 1 : (Math.random() < 0.25 ? -this.side : this.side); this.sideT = 20 + Math.random() * 25; }
     // on Stay close it keeps right beside you; doing its own thing it keeps a looser distance
@@ -964,12 +998,7 @@ export class Partner {
     cands.sort((a, b) => b.s - a.s);
     const locked = [...this.doors()].filter((d) => d.lock && !d.isOpen);
     // does a stretch of path go through a door's opening (the line of the doorway, between its jambs)
-    const through = (d, ax, az, bx, bz) => {
-      const c = d.c, [pu, pv, qu, qv] = d.axis === 'x' ? [ax, az, bx, bz] : [az, ax, bz, bx];
-      if ((pv - c) * (qv - c) > 0) return false;
-      const t = Math.abs(qv - pv) < 1e-9 ? 0 : (c - pv) / (qv - pv), u = pu + (qu - pu) * t;
-      return u > d.a0 - 0.1 && u < d.a1 + 0.1;
-    };
+    const through = (d, ax, az, bx, bz) => this.crossesDoor(d, ax, az, bx, bz);
     let tries = 0;
     for (const c of cands) {
       if (this.coverFailed && this.coverFailed.some((f) => Math.hypot(f.x - c.x, f.z - c.z) < 1)) continue;
@@ -1318,12 +1347,17 @@ export class Partner {
     }
     if (this.shareT > 0) { if (this.shareDelay > 0) this.shareDelay -= dt; else this.shareT -= dt; }
     // a bit of business while you stare at it: a head tilt, a look behind itself, or a word
-    if (this.stareT > 5 && dl < 4.5 && !this.gagDone && (!this.gagCool || G.t > this.gagCool)) {
-      this.gagDone = true; this.gagCool = G.t + 40;
-      const r = Math.random(), canAsk = !this.askedWhat || G.t - this.askedWhat > 180;
-      this.gag = r < 0.5 ? 'tilt' : r < 0.85 || !canAsk ? 'behind' : 'what'; this.gagT = this.gag === 'behind' ? 1.4 : 1.8;
-      if (this.gag === 'what') this.askedWhat = G.t;
-      if (this.gag === 'what') this.say('what', { now: true });
+    // Up close and held: it looks back (above), then a gesture at about two and a half seconds (a head tilt or a
+    // glance over its shoulder), then, if you're still staring at four to six seconds, it says something. Every
+    // close, held stare gets this; from further off it only looks back
+    if (staring && dl < 4.5) {
+      if (!this.gagDone && this.stareT > 2.5) {
+        this.gagDone = true; this.gag = Math.random() < 0.55 ? 'tilt' : 'behind'; this.gagT = this.gag === 'behind' ? 1.4 : 1.8;
+        this.whatAt = 4 + Math.random() * 2; this.whatDone = false;
+      }
+      if (this.gagDone && !this.whatDone && this.stareT > (this.whatAt || 5) && !this.cur && (!this.askedWhat || G.t - this.askedWhat > 15)) {
+        this.whatDone = true; this.askedWhat = G.t; this.say('what', { now: true });
+      }
     }
     if (this.gagT > 0) this.gagT -= dt;
     const m = this.mem, threat = m && m.level === this.level && (this.seeing || G.t - m.t < 3);

@@ -11,7 +11,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; oversc
 #reticle.on .ring { stroke: rgba(235,228,212,.42); }
 #reticle.on .dot { fill: rgba(240,232,215,.75); }
 #reticle.hide { opacity: 0; }
-#stam { position: absolute; left: 50%; bottom: calc(6% + env(safe-area-inset-bottom)); width: min(44vw, calc(580px * var(--ui))); height: calc(7px * var(--ui)); transform: translateX(-50%); box-sizing: border-box; border: calc(1px * var(--ui)) solid rgba(243,229,171,.45); border-radius: calc(4px * var(--ui)); opacity: 0; transition: opacity .6s; }
+#stam { position: absolute; left: 50%; bottom: calc(calc(66px * var(--ui)) + env(safe-area-inset-bottom)); width: min(44vw, calc(580px * var(--ui))); height: calc(7px * var(--ui)); transform: translateX(-50%); box-sizing: border-box; border: calc(1px * var(--ui)) solid rgba(243,229,171,.45); border-radius: calc(4px * var(--ui)); opacity: 0; transition: opacity .6s; }
 #stam i { position: absolute; top: calc(1px * var(--ui)); bottom: calc(1px * var(--ui)); left: 50%; min-width: calc(3px * var(--ui)); transform: translateX(-50%); border-radius: calc(2px * var(--ui)); background: #f3e5ab; }
 #stam.show { opacity: .85; transition: opacity .25s; }
 /* the hotbar: what you're carrying, one small slot each, the one in hand lit */
@@ -34,7 +34,7 @@ body.touch #hotbar .hs { width: calc(42px * var(--ui)); height: calc(42px * var(
 body.touch #crouchInd { bottom: auto; top: calc(calc(14px * var(--ui)) + env(safe-area-inset-top)); left: calc(calc(16px * var(--ui)) + env(safe-area-inset-left)); }
 #stam.tired i { animation: stamPulse .85s ease-in-out infinite; }
 @keyframes stamPulse { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
-body.touch #stam { height: calc(8px * var(--ui)); }
+body.touch #stam { height: calc(8px * var(--ui)); bottom: calc(6% + env(safe-area-inset-bottom)); }
 #caption { position: absolute; left: env(safe-area-inset-left); right: env(safe-area-inset-right); bottom: calc(11% + env(safe-area-inset-bottom)); text-align: center; font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-size: calc(19px * var(--ui)); color: rgba(225,218,200,.88); text-shadow: 0 0 calc(6px * var(--ui)) #000, 0 0 calc(2px * var(--ui)) #000; opacity: 0; transition: opacity .6s; padding: 0 20%; letter-spacing: .02em; }
 #caption.show { opacity: 1; transition: opacity .25s; }
 #vcursor { position: absolute; width: calc(10px * var(--ui)); height: calc(10px * var(--ui)); margin: -5px 0 0 -5px; border-radius: 50%; border: calc(1.5px * var(--ui)) solid rgba(240,232,215,.8); display: none; box-shadow: 0 0 calc(4px * var(--ui)) #000; }
@@ -143,6 +143,9 @@ body.partnerOn #tbTalk { display: flex; }
 #ptalk.show { opacity: 1; transition: opacity .15s; }
 #ptalk .who { font-weight: 600; color: rgba(255,170,110,.85); letter-spacing: .08em; }
 #pwheel .hub .name { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-family: 'Helvetica Neue', Arial, sans-serif; font-size: calc(12px * var(--ui)); letter-spacing: .2em; text-transform: uppercase; color: rgba(255,170,110,.7); }
+#pwheel .hub .name { margin-top: calc(-9px * var(--ui)); }
+#pwheel .hub .cx { position: absolute; left: 50%; top: calc(50% + 14px * var(--ui)); transform: translateX(-50%); font-family: 'Helvetica Neue', Arial, sans-serif; font-size: calc(11px * var(--ui)); letter-spacing: .12em; color: rgba(196,214,232,.4); }
+#pwheel .hub .cx.sel { color: rgba(230,238,246,.85); }
 #ptalk.whisper { font-size: calc(13px * var(--ui)); color: rgba(196,214,232,.6); font-style: italic; }
 #ptalk svg { width: calc(16px * var(--ui)); height: calc(16px * var(--ui)); flex: none; fill: none; stroke: rgba(150,190,230,.75); stroke-width: 1.5; }
 /* the talk wheel: five choices round a ring */
