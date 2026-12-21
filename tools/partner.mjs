@@ -710,7 +710,7 @@ if (want(11)) {
 if (want(13)) {
   const r = await ev(() => {
     const G = __G, P = __P, fails = [], rows = [], pa = G.partner;
-    const said = []; const s0 = pa.say.bind(pa); pa.say = (k, o) => { said.push(k + '@' + (pa.zone ? pa.zone.kind : '-') + Math.round(pa.pos.y / 4)); return s0(k, o); };
+    const said = []; const s0 = pa.say.bind(pa); pa.say = (k, o) => { const pz = G.player.zone; said.push(k + '@' + (pa.zone ? pa.zone.kind : '-') + Math.round(pa.pos.y / 4) + (/newFloor|stairs/.test(k) && pz && (pz.kind !== pa.zone.kind || (k === 'newFloor' && Math.round(G.player.pos.y / 4) !== Math.round(pa.pos.y / 4))) ? '!away' : '')); return s0(k, o); };
     const stairDoor = (L) => G.world.stair.door(L);
     const down = [[19.6, 20.6], [19.35, 19.3], [19.35, 14.5], [21.65, 14.5], [21.65, 18.0], [19.6, 20.6]];
     const through = (L, out) => {
@@ -742,7 +742,7 @@ if (want(13)) {
       rows.push(`${far ? 'Clyde well behind, ' : ''}${shut ? 'B1 door shut behind you' : fromStairs ? 'doors open into the corridors' : 'doors left open'}: Clyde with you on B2 after ${there < 0 ? 'never' : there.toFixed(1) + ' s'}; ${pressing} frames pushing at a door; now ${P.pa()}; said ${said.join(', ') || 'nothing'}`);
       if (there < 0) fails.push(`${shut ? 'shut' : 'open'}: Clyde never joined you on B2`);
       if (pressing > 20) fails.push(`${shut ? 'shut' : 'open'}: Clyde pushed at a door for ${pressing} frames`);
-      if (said.some((q) => /newFloor|stairs/.test(q) && !/floor-2|stair/.test(q.split('@')[1]))) fails.push('he talked about where you are from somewhere else');
+      if (said.some((q) => q.endsWith('!away'))) fails.push('he talked about where you are from somewhere else');
       // and an order there: he's on your floor (or its landing), so he doesn't ask to be on the same floor
       said.length = 0; pa.place(19.6, -8, 20.6, Math.PI / 2); P.idle(0.2);
       G.player.yaw = Math.PI / 2; P.frame({}); pa.qAim = null; pa.command('check'); P.idle(0.1);

@@ -1366,7 +1366,10 @@ export class Partner {
     this.repathT -= dt;
     if (!this.path || this.repathT <= 0) {
       this.repathT = 0.8;
-      const ac = this.avoidCost(x, z), np = g.findPath(this.pos.x, this.pos.z, x, z, ac ? 60000 : 25000, ac);
+      const ac = this.avoidCost(x, z);
+      // (no way with what it avoids, an open door's leaf round it included: tucked behind a leaf against the wall,
+      // say. The plain way out first, round the leaf's free end)
+      const np = g.findPath(this.pos.x, this.pos.z, x, z, ac ? 60000 : 25000, ac) || (ac ? g.findPath(this.pos.x, this.pos.z, x, z, 25000) : null);
       if (np) { this.path = np; this.pi = 1; } else if (!this.path) { if (onArrive) onArrive(false); return { mx: 0, mz: 0, crouch, run: false }; }
     }
     const dGoal = Math.hypot(x - this.pos.x, z - this.pos.z);
