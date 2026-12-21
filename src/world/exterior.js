@@ -240,7 +240,7 @@ export class Exterior {
       // the rolling floor mesh: sunk under the clearing and the road, flush under the strips by the fence
       floorY: (x, z) => {
         const d = ext.site.dist(x, z);
-        if (d < 0.5) return -6; // below the garage ramp's apron too
+        if (d < 0.5) return -9; // below the garage ramp's apron, and below B2 (at -6 it cut through the B2 stairwell's mid landing)
         if (z < -46 && ext.roadDist(x, z) < 5.6) return -0.35;
         if (d < 3.2) return -0.08;
         return ext.terrain(x, z);
@@ -349,7 +349,7 @@ export class Exterior {
   }
   // ---------- build ----------
   build() {
-    const B = new Builder();
+    const B = new Builder(); B.zstep = 0.0012; B.zsteps = 4;
     // ground: asphalt under the whole clearing (it stops at the tower's footprint and at the garage ramp cut,
     // so it never runs through the stair shaft, the lobby or over the ramp), paving and gravel verges on top
     for (const [x0, z0, x1, z1] of [
@@ -363,31 +363,33 @@ export class Exterior {
     for (let z = -46; z < -30; z += 6) B.box('paint_yellow', 24, -0.149, z + 1.5, 0.1, 0.002, 3);
     for (let x = -18; x < -4; x += 2.8) B.box('paint_line', x, -0.149, 4, 0.1, 0.002, 5);
     for (let x = -18; x < -4; x += 2.8) B.box('paint_line', x, -0.149, 20, 0.1, 0.002, 5);
-    // plaza (pavers) in front of the tower and around the east side
-    B.flat('pavers', -4, -14, 54, 0.4, 0);
-    B.flat('sidewalk', -4, -17, 54, -14, 0);
-    B.flat('sidewalk', 47.6, 0.4, 54, 12, 0); // east strip
-    B.flat('sidewalk', 47.6, 12, 49, 28, 0);
-    B.flat('sidewalk', 53.3, 12, 54, 34.3, 0);
-    B.flat('sidewalk', 47.6, 34.3, 54, 35.6, 0);
-    B.flat('sidewalk', -4, 35.6, 54, 44, 0); // service lane at the back
-    B.flat('sidewalk', -4, 0.4, 0.4, 35.6, 0);
+    // plaza (pavers) in front of the tower and around the east side. The paving lies 3 mm proud of the tower's
+    // floor slab, which runs out under the wall to the facade line: at 0 they flickered against each other at
+    // every column base and doorway. The curbs stand 3 mm proud of the paving for the same reason
+    B.flat('pavers', -4, -14, 54, 0.4, 0.003);
+    B.flat('sidewalk', -4, -17, 54, -14, 0.003);
+    B.flat('sidewalk', 47.6, 0.4, 54, 12, 0.003); // east strip
+    B.flat('sidewalk', 47.6, 12, 49, 28, 0.003);
+    B.flat('sidewalk', 53.3, 12, 54, 34.3, 0.003);
+    B.flat('sidewalk', 47.6, 34.3, 54, 35.6, 0.003);
+    B.flat('sidewalk', -4, 35.6, 54, 44, 0.003); // service lane at the back
+    B.flat('sidewalk', -4, 0.4, 0.4, 35.6, 0.003);
     // gravel verges inside the fence, a curb up from the asphalt
-    for (const v of VERGES) B.flat('gravel', ...v, 0);
+    for (const v of VERGES) B.flat('gravel', ...v, 0.003);
     // each curb sits on the raised side of the step, its face exactly where the asphalt drops
-    B.box('curb', -3.96, -0.17, 13, 0.08, 0.17, 60); B.box('curb', 53.96, -0.17, 13, 0.08, 0.17, 60);
-    B.box('curb', 25, -0.17, -16.96, 58, 0.17, 0.08);
-    B.box('curb', -3.5, -0.17, -29.04, 45, 0.17, 0.08); B.box('curb', 47, -0.17, -29.04, 36, 0.17, 0.08);
-    B.box('curb', -26.04, -0.17, 7, 0.08, 0.17, 72); B.box('curb', 65.04, -0.17, 7, 0.08, 0.17, 72);
-    B.box('curb', -15, -0.17, 43.04, 22, 0.17, 0.08); B.box('curb', 59.5, -0.17, 43.04, 11, 0.17, 0.08);
-    B.box('curb', 18.96, -0.17, -38, 0.08, 0.17, 18); B.box('curb', 29.04, -0.17, -38, 0.08, 0.17, 18);
+    B.box('curb', -3.96, -0.17, 13, 0.08, 0.176, 60); B.box('curb', 53.96, -0.17, 13, 0.08, 0.176, 60);
+    B.box('curb', 25, -0.17, -16.96, 58, 0.176, 0.08);
+    B.box('curb', -3.5, -0.17, -29.04, 45, 0.176, 0.08); B.box('curb', 47, -0.17, -29.04, 36, 0.176, 0.08);
+    B.box('curb', -26.04, -0.17, 7, 0.08, 0.176, 72); B.box('curb', 65.04, -0.17, 7, 0.08, 0.176, 72);
+    B.box('curb', -15, -0.17, 43.04, 22, 0.176, 0.08); B.box('curb', 59.5, -0.17, 43.04, 11, 0.176, 0.08);
+    B.box('curb', 18.96, -0.17, -38, 0.08, 0.176, 18); B.box('curb', 29.04, -0.17, -38, 0.08, 0.176, 18);
     // -------- the plaza --------
     // fountain (dry) west of the entry
     B.cyl('granite', 11, 0.25, -7, 3.2, 3.3, 0.5, 32);
     B.cyl('ce_conc', 11, 0.51, -7, 2.9, 2.9, 0.02, 32);
     B.cyl('granite', 11, 0.9, -7, 0.35, 0.45, 1.0, 12);
     B.cyl('granite', 11, 1.45, -7, 0.9, 0.5, 0.12, 16);
-    P.papers(B, 11, -7.5, { n: 9, seed: 3, spread: 3.5, y: 0.521 });
+    P.papers(B, 11, -7.5, { n: 9, seed: 3, spread: 3.5, y: 0.526 });
     this.circles.push({ x: 11, z: -7, r: 3.3 });
     // planters with dead shrubs
     for (const [x, z, w, d] of [[3, -3, 4, 1.6], [37, -3, 4, 1.6], [44, -9, 1.6, 5], [3, -11, 4, 1.6], [37, -11, 4, 1.6]]) {
@@ -401,7 +403,7 @@ export class Exterior {
     // monument sign
     B.box('granite', 42, 0, -13, 7, 1.1, 0.7);
     const sign = canvasTex(512, 96, (c, w, h) => { c.fillStyle = '#2c2b2a'; c.fillRect(0, 0, w, h); c.fillStyle = '#9b9384'; c.font = '300 50px Helvetica Neue, Arial'; c.textAlign = 'center'; c.fillText('HAVERLY MUTUAL', w / 2, 58); c.font = '16px Arial'; c.fillText('4400  CAPSTAN  AVENUE', w / 2, 84); });
-    B.plane(new THREE.MeshStandardMaterial({ map: sign, roughness: 0.35, metalness: 0.2 }), 42, 0.6, -13.36, 6.6, 1.0, Math.PI);
+    B.plane(new THREE.MeshStandardMaterial({ map: sign, roughness: 0.35, metalness: 0.2 }), 42, 0.6, -13.355, 6.6, 1.0, Math.PI);
     this.box(38.5, -13.35, 45.5, -12.65, 1.1);
     // benches
     for (const [x, z] of [[18, -12], [30, -9]]) { B.box('desk_dark', x, 0.42, z, 2.0, 0.06, 0.5); B.box('lamp_pole', x - 0.8, 0, z, 0.06, 0.42, 0.4); B.box('lamp_pole', x + 0.8, 0, z, 0.06, 0.42, 0.4); this.box(x - 1, z - 0.25, x + 1, z + 0.25, 0.5); }
@@ -584,15 +586,15 @@ export class Exterior {
         B.plane(streak, alongX ? cxs : mx + outN * off, Y + lo - 0.36, alongX ? mz + outN * off : cxs, sw, 0.62, alongX ? (outN > 0 ? 0 : Math.PI) : (outN > 0 ? Math.PI / 2 : -Math.PI / 2));
       };
       // west: solid; east (the road): three panes; south: two panes; north: the door, then one pane
-      B.box(kick, x0 + t / 2, Y, cz, t + 0.01, 0.25, D - 0.2); B.box(panel, x0 + t / 2, Y + 0.25, cz, t, H - 0.25, D - 0.2, 0, 0, 0, 0.5);
-      wallRun(x1 - t / 2, z0 + 0.1, x1 - t / 2, z1 - 0.1, [0.2, D - 0.4, 3], 1);
-      wallRun(x0 + 0.1, z0 + t / 2, x1 - 0.1, z0 + t / 2, [0.3, W - 0.5, 2], -1);
+      B.box(kick, x0 + t / 2, Y, cz, t + 0.01, 0.25, D - 0.2); B.box(panel, x0 + t / 2 + 0.006, Y + 0.25, cz, t, H - 0.25, D - 0.2, 0, 0, 0, 0.5); // panels sit 6 mm inside the post faces
+      wallRun(x1 - t / 2 - 0.006, z0 + 0.1, x1 - t / 2 - 0.006, z1 - 0.1, [0.2, D - 0.4, 3], 1);
+      wallRun(x0 + 0.1, z0 + t / 2 + 0.006, x1 - 0.1, z0 + t / 2 + 0.006, [0.3, W - 0.5, 2], -1);
       const dx0 = 15.2, dx1 = 16.1;
       // north wall: panel left of the door, the door in its frame, then a window to the corner
       B.box(kick, (x0 + 0.1 + dx0) / 2, Y, z1 - t / 2, dx0 - x0 - 0.1, 0.25, t + 0.01);
-      B.box(panel, (x0 + 0.1 + dx0) / 2, Y + 0.25, z1 - t / 2, dx0 - x0 - 0.1, H - 0.25, t, 0, 0, 0, 0.5);
-      wallRun(dx1, z1 - t / 2, x1 - 0.1, z1 - t / 2, [0.12, x1 - 0.1 - dx1 - 0.12, 1], 1);
-      B.box(panel, (dx0 + dx1) / 2, Y + 2.1, z1 - t / 2, dx1 - dx0, H - 2.1, t, 0, 0, 0, 0.5);
+      B.box(panel, (x0 + 0.1 + dx0) / 2, Y + 0.25, z1 - t / 2 - 0.006, dx0 - x0 - 0.1, H - 0.25, t, 0, 0, 0, 0.5);
+      wallRun(dx1, z1 - t / 2 - 0.006, x1 - 0.1, z1 - t / 2 - 0.006, [0.12, x1 - 0.1 - dx1 - 0.12, 1], 1);
+      B.box(panel, (dx0 + dx1) / 2, Y + 2.1, z1 - t / 2 - 0.006, dx1 - dx0, H - 2.1, t, 0, 0, 0, 0.5);
       // door frame, leaf, kick plate, lever and rose both sides, a closer arm, a vision panel
       for (const x of [dx0 + 0.025, dx1 - 0.025]) B.box(frame, x, Y, z1 - t / 2, 0.05, 2.1, t + 0.03);
       B.box(frame, (dx0 + dx1) / 2, Y + 2.06, z1 - t / 2, dx1 - dx0, 0.05, t + 0.03);
@@ -655,7 +657,7 @@ export class Exterior {
         c.strokeStyle = '#9a968a'; for (let i = 0; i <= 7; i++) { c.beginPath(); c.moveTo(6 + i * 16.6, 64); c.lineTo(6 + i * 16.6, 184); c.stroke(); } for (let j = 0; j <= 5; j++) { c.beginPath(); c.moveTo(6, 64 + j * 24); c.lineTo(122, 64 + j * 24); c.stroke(); }
         c.strokeStyle = '#a01010'; c.lineWidth = 2; for (let i = 0; i < 11; i++) { const x = 6 + (i % 7) * 16.6, y = 64 + Math.floor(i / 7) * 24; c.beginPath(); c.moveTo(x + 3, y + 3); c.lineTo(x + 14, y + 21); c.stroke(); }
       });
-      B.plane(new THREE.MeshStandardMaterial({ map: calTex, roughness: 0.8 }), x0 + t + 0.004, Y + 1.45, cz - 0.7, 0.3, 0.45, Math.PI / 2);
+      B.plane(new THREE.MeshStandardMaterial({ map: calTex, roughness: 0.8 }), x0 + t + 0.0105, Y + 1.45, cz - 0.7, 0.3, 0.45, Math.PI / 2);
       B.box('plastic_beige', cx, Y + H - 0.05, cz, 1.0, 0.05, 0.25); // ceiling fixture
       B.box('glass_int', cx, Y + H - 0.065, cz, 0.94, 0.015, 0.2);
       B.box('plastic_beige', x0 + 0.45, Y, z0 + 0.45, 0.35, 0.45, 0.18, 0.4); // space heater
@@ -672,17 +674,17 @@ export class Exterior {
     }
     // -------- east: service drive, garage ramp --------
     // ramp walls (retaining, with a pipe rail on top)
-    B.box('wall_conc', 48.9, -4, 20, 0.25, 5.0, 16.2); B.pipe('steel', [48.9, 1.0, 12], [48.9, 1.0, 28.1], 0.03);
+    B.box('wall_conc', 48.9, -4, 19.9375, 0.25, 5.0, 16.075); // (stops at the cross wall instead of running into it: their tops flickered) B.pipe('steel', [48.9, 1.0, 12], [48.9, 1.0, 28.1], 0.03);
     B.box('wall_conc', 48.3, -4, 28.1, 1.5, 5.0, 0.25); B.pipe('steel', [47.6, 1.0, 28.1], [49.0, 1.0, 28.1], 0.03);
     B.box('wall_conc', 53.15, -4, 23.15, 0.3, 5.0, 22.3); B.pipe('steel', [53.15, 1.0, 12], [53.15, 1.0, 34.3], 0.03);
-    B.box('wall_conc', 50.45, -4, 34.15, 5.7, 5.0, 0.3);
+    B.box('wall_conc', 50.3, -4, 34.15, 5.4, 5.0, 0.3); // (stops at the side wall)
     this.box(48.78, 12, 49.02, 28.2); this.box(47.6, 27.98, 49.02, 28.22); this.box(53.0, 12, 53.3, 34.3); this.box(47.6, 34.0, 53.3, 34.3);
     // ramp surface and apron
     const rampLen = Math.hypot(16, 4), rampAng = Math.atan2(4, 16);
     B.box('fl_conc_wet', 51, -2 - 0.12, 20, 4, 0.12, rampLen, 0, rampAng);
-    B.box('fl_conc_wet', 50.3, -4.2, 31, 5.4, 0.2, 6);
+    B.box('fl_conc_wet', 50.3, -4.2, 31, 5.4, 0.203, 6); // 3 mm over the slab edge it meets
     // garage roll-up door in the building wall below grade
-    B.box('wall_conc', 47.5, -4, 31, 0.2, 4.0, 6.0);
+    B.box('wall_conc', 47.5, -4, 31, 0.19, 3.99, 6.0); // a hair inside the tower's own wall faces and under its floor, so the two never share a face
     const rollTex = canvasTex(256, 256, (c, w, h) => { c.fillStyle = '#57595b'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 10) { c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(0, y, w, 2); c.fillStyle = 'rgba(255,255,255,.06)'; c.fillRect(0, y + 3, w, 2); } c.fillStyle = '#b8a040'; c.font = 'bold 22px Arial'; c.textAlign = 'center'; c.fillText('GARAGE CLOSED', w / 2, 128); });
     // on the ramp side of the wall (x 47.6), where you see it from the ramp: the curtain in its guide rails,
     // a steel frame round the opening, a bottom bar with its seal, and the coil housing over the head. (It
@@ -700,7 +702,7 @@ export class Exterior {
     B.box('steel_dark', 47.71, -3.92, 30.3, 0.05, 0.1, 0.08); // floor lock
     // the coil housing over the opening, on brackets to the wall
     B.box('steel', 47.95, -0.6, 31, 0.6, 0.62, 4.7);
-    for (const z of [28.85, 33.15]) B.box('steel_dark', 47.79, -0.66, z, 0.38, 0.06, 0.06);
+    for (const z of [28.85, 33.15]) B.box('steel_dark', 47.79, -0.668, z, 0.38, 0.06, 0.06);
     this.box(47.5, 28.7, 47.8, 33.3);
     B.box('yellow_metal', 49.5, -4, 29.4, 0.25, 1.0, 0.25); B.box('yellow_metal', 49.5, -4, 32.6, 0.25, 1.0, 0.25);
     this.circles.push({ x: 49.5, z: 29.4, r: 0.18 }, { x: 49.5, z: 32.6, r: 0.18 });
@@ -715,8 +717,8 @@ export class Exterior {
     // two pallets, one on the other
     P.pallet(B, null, 26, 38.4, 0.3); P.pallet(B, null, 26.3, 38.5, 0.1, { y: 0.13 });
     this.box(25.2, 37.6, 27.1, 39.4, 0.26);
-    B.box('car_paint3', 9, 0.4, 40.2, 7, 2.8, 2.4); B.box('car_paint3', 13.6, 0.4, 40.2, 2.2, 2.0, 2.3); B.box('car_glass', 14.65, 1.4, 40.2, 0.1, 0.8, 2.0);
-    for (const x of [7, 11, 13.6]) for (const s of [-1, 1]) B.cyl('rubber', x, 0.4 * Math.cos(Math.PI / 14), 40.2 + s * 1.0, 0.4, 0.4, 0.3, 14, Math.PI / 2);
+    B.box('car_paint3', 9, 0.4, 40.2, 7, 2.8, 2.4); B.box('car_paint3', 13.6, 0.4, 40.2, 2.2, 2.0, 2.3); B.box('car_glass', 14.66, 1.4, 40.2, 0.1, 0.8, 2.0);
+    for (const x of [7, 11, 13.6]) for (const s of [-1, 1]) B.cyl('rubber', x, 0.4 * Math.cos(Math.PI / 14), 40.2 + s * 1.004, 0.4, 0.4, 0.3, 14, Math.PI / 2);
     this.box(5.5, 39, 14.8, 41.4, 3.2);
     // -------- puddles (only after rain) --------
     if (G.rain) for (const [x, z, rx, rz] of [[24, -22, 2.5, 1.2], [36, -20, 1.6, 0.8], [15, -26.5, 3, 1.1], [-8, 10, 2.2, 1.4], [51, 31, 1.8, 1.2], [26, 41, 2, 1.0], [4, -9, 1.2, 0.8], [46, -24, 2.2, 0.9]]) {
@@ -846,10 +848,10 @@ export class Exterior {
     this.plugs = new Map();
     for (const g of plugs.values()) { mk(g.P, g.U, g.N, g.I, g.lit ? litMat : mat); this.plugs.set(this.shell.children[this.shell.children.length - 1], g.L); }
     // structural columns (pilasters) and corners, full height above the lobby
-    const B = new Builder();
-    for (let x = 6; x < 47; x += 6) { B.box('facade', x + 0.5, 3.9, 0.3, 1.0, 76.1, 0.24); B.box('facade', x + 0.5, 3.9, 35.7, 1.0, 76.1, 0.24); }
-    for (let z = 6; z < 35; z += 6) { B.box('facade', 0.3, 3.9, z + 0.5, 0.24, 76.1, 1.0); B.box('facade', 47.7, 3.9, z + 0.5, 0.24, 76.1, 1.0); }
-    for (const [x, z] of [[0.5, 0.5], [47.5, 0.5], [0.5, 35.5], [47.5, 35.5]]) B.box('facade', x, 3.9, z, 1.24, 76.1, 1.24);
+    const B = new Builder(); B.zstep = 0.0012; B.zsteps = 4;
+    for (let x = 6; x < 47; x += 6) { B.box('facade', x + 0.5, 3.898, 0.3, 1.0, 76.104, 0.24); B.box('facade', x + 0.5, 3.898, 35.7, 1.0, 76.104, 0.24); }
+    for (let z = 6; z < 35; z += 6) { B.box('facade', 0.3, 3.898, z + 0.5, 0.24, 76.104, 1.0); B.box('facade', 47.7, 3.898, z + 0.5, 0.24, 76.104, 1.0); }
+    for (const [x, z] of [[0.5, 0.5], [47.5, 0.5], [0.5, 35.5], [47.5, 35.5]]) B.box('facade', x, 3.898, z, 1.24, 76.104, 1.24); // (2 mm past the lobby ceiling and the roof slab, which they used to meet exactly)
     // slab edges every floor
     for (let L = 1; L <= 19; L++) {
       const y = L * 4 - 0.12;

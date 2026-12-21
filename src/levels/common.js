@@ -230,6 +230,10 @@ export function pipeCap(B, mat, p, q, r) {
 }
 // an escutcheon plate where a pipe at p, running from q, goes into a wall, floor, ceiling or beam
 export function pipeCollar(B, mat, p, q, r) {
+  // a run's own end collar and a hand-placed one can land on the same spot: one collar only
+  const seen = B._collars || (B._collars = []);
+  if (seen.some((c) => Math.hypot(c[0] - p[0], c[1] - p[1], c[2] - p[2]) < 0.03 && Math.abs(c[3] - r) < 0.02)) return;
+  seen.push([p[0], p[1], p[2], r]);
   const d = unitDir(p, q);
   pipeHelpCyl(B, mat, along(p, d, -0.012), along(p, d, 0.004), r * 1.9, 16);
   pipeHelpCyl(B, mat, along(p, d, -0.05), along(p, d, 0.0), r * 1.15, 12);
@@ -273,8 +277,8 @@ export function pipeHangers(B, a, b, r, ceilY, { step = 3, from = 1.0, mat = 'st
     const w = r + 0.012;
     B.box(mat, p[0] + side[0] * w, p[1] - r - 0.012, p[2] + side[2] * w, 0.03 * (side[0] ? 0.4 : 1) + 0.006, 2 * r + 0.045, 0.03 * (side[2] ? 0.4 : 1) + 0.006);
     B.box(mat, p[0] - side[0] * w, p[1] - r - 0.012, p[2] - side[2] * w, 0.03 * (side[0] ? 0.4 : 1) + 0.006, 2 * r + 0.045, 0.03 * (side[2] ? 0.4 : 1) + 0.006);
-    B.box(mat, p[0], p[1] - r - 0.014, p[2], side[0] ? 2 * w + 0.012 : 0.03, 0.012, side[2] ? 2 * w + 0.012 : 0.03);
-    B.box(mat, p[0], p[1] + r + 0.02, p[2], side[0] ? 2 * w + 0.012 : 0.03, 0.012, side[2] ? 2 * w + 0.012 : 0.03);
+    B.box(mat, p[0], p[1] - r - 0.017, p[2], side[0] ? 2 * w + 0.012 : 0.03, 0.012, side[2] ? 2 * w + 0.012 : 0.03);
+    B.box(mat, p[0], p[1] + r + 0.017, p[2], side[0] ? 2 * w + 0.012 : 0.03, 0.012, side[2] ? 2 * w + 0.012 : 0.03);
   }
 }
 // trapeze hangers for two pipes stacked one over the other along a horizontal run a -> b: two rods down

@@ -125,7 +125,7 @@ function buildParapet(floor, B, g) {
   // puddles where the membrane has sagged; a few drains
   for (const [x, z, rx, rz] of PUDDLES) {
     const geo = new THREE.CircleGeometry(1, 20); geo.scale(rx, rz, 1);
-    B.geo('puddle', geo, x, 0.006, z, 0, -Math.PI / 2);
+    B.geo('puddle', geo, x, 0.0095, z, 0, -Math.PI / 2); // above the membrane strips
   }
   for (const [x, z] of [[12, 16], [33, 33], [44, 12]]) { B.cyl('steel_dark', x, 0.012, z, 0.16, 0.16, 0.02, 12); B.cyl('black', x, 0.015, z, 0.1, 0.1, 0.02, 10); }
   // membrane seams
@@ -176,7 +176,7 @@ function buildPlant(floor, B, g) {
   { const blades = new THREE.Group(); blades.position.set(5, 3.85, 30); const fb = new Builder(); for (let k = 0; k < 3; k++) fb.box('painted_metal', 0, 0, 0, 0.22, 0.02, 2.6, k * Math.PI / 3, 0, 0.2); fb.finish(blades); floor.group.add(blades); fans.push({ g: blades, w: 0.12, ph: 0 }); }
   for (let k = 0; k < 6; k++) B.box('steel', 2.1 + k * 1.15, 0, 26.95, 0.06, 3.4, 0.06);
   // ladder on its east face (cage), going nowhere you can climb in the rain
-  for (let y = 0.3; y < 3.3; y += 0.3) B.box('steel', 8.08, y, 30, 0.04, 0.03, 0.45);
+  for (let y = 0.3; y < 3.3; y += 0.3) B.box('steel', 8.08, y, 30, 0.034, 0.03, 0.45);
   for (const z of [29.78, 30.22]) B.box('steel', 8.08, 0, z, 0.04, 3.4, 0.04);
   g.rasterBox(1.8, 26.8, 8.3, 33.2, 3.4);
   const drip = { x: 5, y: floor.y + 1.0, z: 30 };
@@ -281,7 +281,7 @@ function buildBulkhead(floor, B, g) {
   B.cyl('steel_dark', 26.1, 0.03, 1.55, 0.025, 0.025, 0.26, 10, 0, 0.9, Math.PI / 2);
   B.cyl('steel', 26.0, 0.034, 1.67, 0.034, 0.034, 0.06, 10, 0, 0.9, Math.PI / 2);
   // ladder up the bulkhead to the cap, top section locked off
-  for (let y = 0.3; y < 3.3; y += 0.3) B.box('steel', 29.69, y, 21.5, 0.04, 0.03, 0.45);
+  for (let y = 0.3; y < 3.3; y += 0.3) B.box('steel', 29.69, y, 21.5, 0.034, 0.03, 0.45);
   for (const z of [21.28, 21.72]) B.box('steel', 29.69, 0, z, 0.04, H + 0.6, 0.04);
   B.box('steel_dark', 29.72, 0.6, 21.5, 0.02, 1.6, 0.5);
   g.rasterBox(29.6, 21.2, 29.85, 21.8, 2.0, { occ: false });
@@ -361,7 +361,7 @@ function buildBMU(floor, B, g) {
   jb.box('bmu_white', 0, 0.0, 1.0, 0.36, 0.38, 4.8);
   jb.box('steel_dark', 0, 0.38, 1.0, 0.38, 0.02, 4.82);
   for (let z = -1.2; z < 3.4; z += 0.5) jb.box('steel_dark', 0, 0.02, z, 0.37, 0.02, 0.02);
-  jb.box('steel_dark', 0, -0.45, -1.1, 0.7, 0.55, 0.6);
+  jb.box('steel_dark', 0, -0.45, -1.115, 0.7, 0.55, 0.6);
   jb.box('bmu_white', 0, -0.16, JIB, 2.2, 0.16, 0.24);
   jb.box('steel_dark', 0, -0.28, JIB, 0.4, 0.14, 0.2);
   jb.finish(piv);

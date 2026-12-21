@@ -152,8 +152,8 @@ export const f15 = {
     g.rasterBox(1.35, 24.95, 6.55, 25.85, 1.9);
     for (let i = 0; i < 4; i++) floor.fixture({ x: 2.0 + i * 1.3, y: 1.4, z: 26.0, color: 0x40ff60, intensity: 0.15, dist: 1.2, on: () => G.flag('power'), flicker: 'steady' });
     for (const z of [28.6, 31.4]) {
-      for (const s of [-1, 1]) B.box('steel_dark', 7.5, 0, z + s * 0.38, 12.0, 0.04, 0.04);
-      for (let k = 0; k < 4; k++) B.box('steel_dark', 7.5, 0.05 + k * 0.42, z, 12.0, 0.03, 0.8);
+      for (const s of [-1, 1]) B.box('steel_dark', 7.5, 0, z + s * 0.38, 12.0, 0.034, 0.034);
+      for (let k = 0; k < 4; k++) B.box('steel_dark', 7.5, 0.05 + k * 0.42, z, 12.0, 0.03, 0.79);
       for (let x = 1.6; x < 13.5; x += 0.24) for (let k = 0; k < 4; k++) { B.box('battery', x, 0.08 + k * 0.42, z, 0.2, 0.3, 0.32); B.box('steel', x - 0.05, 0.38 + k * 0.42, z - 0.1, 0.03, 0.012, 0.03); B.box('cord_red', x + 0.05, 0.38 + k * 0.42, z - 0.1, 0.03, 0.012, 0.03); }
       for (const xx of [1.5, 7.5, 13.5]) B.box('steel_dark', xx, 0, z, 0.04, 1.75, 0.8);
       g.rasterBox(1.4, z - 0.42, 13.6, z + 0.42, 1.75);
@@ -205,7 +205,7 @@ function buildHall(floor, B, g, r) {
       }
       // end panels with the row name
       for (const [zz, ry, lab] of [[z0 - 0.01, FS, `${row.id}${String(seg.first).padStart(2, '0')}`], [z1 + 0.01, FN, `${row.id}${String(seg.first + seg.n - 1).padStart(2, '0')}`]]) {
-        B.box('rack_side', row.x, 0, zz, RD, RH + 0.02, 0.02);
+        B.box('rack_side', row.x, 0, zz, RD + 0.03, RH + 0.02, 0.02);
         sign(B, 'ROW ' + row.id, row.x, 1.62, zz + (ry ? -0.012 : 0.012), ry, 0.5, 0.22, { bg: '#26292c', fg: '#e6e0cc', lines: ['ROW ' + row.id, lab], font: 'bold 30px Arial' });
       }
       // ladder tray over the row

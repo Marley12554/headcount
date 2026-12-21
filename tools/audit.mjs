@@ -863,6 +863,134 @@ if (run('facade')) {
   report('facade', res);
 }
 
+// ---------- zfight ----------
+// two surfaces in the same plane (within 0.35 mm indoors, 1 mm outside, where you see things from further off and
+// the depth buffer is coarser), facing the same way, overlapping by more than 2 cm2: the
+// depth buffer can't tell them apart and they flicker. Every triangle of every static mesh, in world space,
+// bucketed by plane, then pairs from different pieces overlapping in a 2D grid of their plane
+if (run('zfight')) {
+  const res = await ev(({ ZF_MIN, ZF_ALL }) => {
+    const G = __G, T = G.THREE, fail = [];
+    G.scene.updateMatrixWorld(true);
+    const EPS = 0.0015, EPS_IN = 0.00035, EPS_OUT = 0.001, MINA = 2e-4;
+    const zoneOf = (o) => { let p = o; while (p) { if (p.name && p.name.startsWith('floor')) return 'L' + p.name.slice(5); if (p.name === 'stair' || (p.name && p.name.startsWith('stairdoor'))) return 'stair'; if (p.name && p.name.startsWith('landing')) return 'elev'; p = p.parent; } return 'ext'; };
+    const tris = []; // [ax,ay,az,bx,by,bz,cx,cy,cz, nx,ny,nz,d, pieceId, twoSided]
+    const pieces = []; // {src, line, mat, zone}
+    const a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3(), e1 = new T.Vector3(), e2 = new T.Vector3(), n = new T.Vector3();
+    let meshes = 0;
+    G.scene.traverse((m) => {
+      if (!m.isMesh || m.isInstancedMesh || m.isSkinnedMesh || !m.geometry || !m.geometry.attributes.position) return;
+      let p = m, skip = false; while (p) { if (p.userData && (p.userData.moving || p.userData.fx)) skip = true; if (p.name === 'monster' || p.name === 'sprawler' || p.name === 'player' || p.name === 'partner' || p.name === 'elevcar') skip = true; p = p.parent; }
+      if (skip) return;
+      const mat = Array.isArray(m.material) ? m.material[0] : m.material;
+      if (!mat || mat.isShaderMaterial || mat.polygonOffset || mat.depthWrite === false || mat.visible === false || (mat.transparent && mat.opacity < 0.05)) return;
+      const pos = m.geometry.attributes.position, idx = m.geometry.index, cnt = idx ? idx.count : pos.count;
+      if (cnt > 600000) return;
+      meshes++;
+      const zone = zoneOf(m), two = mat.side === T.DoubleSide, mname = mat.name || mat.type, tex = !!(mat.map || mat.emissiveMap);
+      // which piece each triangle belongs to (builder meshes in ?trace keep their pieces in order with vertex counts)
+      const pcs = m.userData.pieces, bounds = [];
+      if (pcs && pcs.length && pcs.every((q) => q[10])) { let s = 0; for (const q of pcs) { pieces.push({ src: q[7], line: q[8], mat: q[0], zone, tex, mobj: mat }); bounds.push([s, s + q[10], pieces.length - 1]); s += q[10]; } }
+      else { pieces.push({ src: 'mesh:' + (m.name || (m.parent && m.parent.name) || '?'), line: 0, mat: mname, zone, tex, mobj: mat }); bounds.push([0, cnt, pieces.length - 1]); }
+      let bi = 0;
+      for (let i = 0; i + 2 < cnt; i += 3) {
+        while (bi < bounds.length - 1 && i >= bounds[bi][1]) bi++;
+        const ia = idx ? idx.getX(i) : i, ib = idx ? idx.getX(i + 1) : i + 1, ic = idx ? idx.getX(i + 2) : i + 2;
+        a.fromBufferAttribute(pos, ia).applyMatrix4(m.matrixWorld); b.fromBufferAttribute(pos, ib).applyMatrix4(m.matrixWorld); c.fromBufferAttribute(pos, ic).applyMatrix4(m.matrixWorld);
+        e1.subVectors(b, a); e2.subVectors(c, a); n.crossVectors(e1, e2); const ar = n.length() / 2; if (ar < 1e-6) continue;
+        n.normalize();
+        tris.push([a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, n.x, n.y, n.z, n.dot(a), bounds[bi][2], two]);
+      }
+    });
+    // bucket by quantized normal (sign kept: opposite faces don't fight unless two-sided) and plane offset
+    const NQ = 50, buckets = new Map();
+    const key = (t, dk) => `${Math.round(t[9] * NQ)},${Math.round(t[10] * NQ)},${Math.round(t[11] * NQ)},${dk}`;
+    for (let i = 0; i < tris.length; i++) { const t = tris[i], dk = Math.round(t[12] / EPS); const k = key(t, dk); let L = buckets.get(k); if (!L) buckets.set(k, L = []); L.push(i); }
+    // overlap area of two coplanar triangles, in 2D on their plane
+    const clip = (poly, ax, ay, bx, by) => { const out = []; for (let i = 0; i < poly.length; i++) { const p = poly[i], q = poly[(i + 1) % poly.length]; const sp = (bx - ax) * (p[1] - ay) - (by - ay) * (p[0] - ax), sq = (bx - ax) * (q[1] - ay) - (by - ay) * (q[0] - ax); if (sp >= 0) out.push(p); if ((sp >= 0) !== (sq >= 0)) { const t = sp / (sp - sq); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); } } return out; };
+    const area = (P) => { let s = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; s += p[0] * q[1] - q[0] * p[1]; } return s / 2; };
+    const hits = new Map(); let pairs = 0;
+    const floorYs = [0, -0.15], ceilYs = []; for (const f of G.world.floors.values()) { floorYs.push(f.y); if (f.grid && f.grid.ceil) ceilYs.push(f.y + f.grid.ceil); }
+    const seen = new Set();
+    for (const [k, L0] of buckets) {
+      const [qx, qy, qz, dk] = k.split(',').map(Number);
+      // same plane: this bucket and the next offset up (so a pair straddling a bucket edge is still met once)
+      const L1 = buckets.get(`${qx},${qy},${qz},${dk + 1}`) || [];
+      const all = L0.concat(L1); if (all.length < 2) continue;
+      const t0 = tris[L0[0]]; const nx = t0[9], ny = t0[10], nz = t0[11];
+      // a basis on the plane
+      const ux = Math.abs(ny) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+      let vx = [ny * ux[2] - nz * ux[1], nz * ux[0] - nx * ux[2], nx * ux[1] - ny * ux[0]]; const vl = Math.hypot(...vx); vx = vx.map((q) => q / vl);
+      const wx = [ny * vx[2] - nz * vx[1], nz * vx[0] - nx * vx[2], nx * vx[1] - ny * vx[0]];
+      const P2 = (t) => [[t[0] * vx[0] + t[1] * vx[1] + t[2] * vx[2], t[0] * wx[0] + t[1] * wx[1] + t[2] * wx[2]], [t[3] * vx[0] + t[4] * vx[1] + t[5] * vx[2], t[3] * wx[0] + t[4] * wx[1] + t[5] * wx[2]], [t[6] * vx[0] + t[7] * vx[1] + t[8] * vx[2], t[6] * wx[0] + t[7] * wx[1] + t[8] * wx[2]]];
+      const grid = new Map(), C = 1.0, pp = new Map();
+      for (const i of all) {
+        const p = P2(tris[i]); if (area(p) < 0) p.reverse(); pp.set(i, p);
+        const x0 = Math.floor(Math.min(p[0][0], p[1][0], p[2][0]) / C), x1 = Math.floor(Math.max(p[0][0], p[1][0], p[2][0]) / C), y0 = Math.floor(Math.min(p[0][1], p[1][1], p[2][1]) / C), y1 = Math.floor(Math.max(p[0][1], p[1][1], p[2][1]) / C);
+        if ((x1 - x0 + 1) * (y1 - y0 + 1) > 4000) continue;
+        for (let gx = x0; gx <= x1; gx++) for (let gy = y0; gy <= y1; gy++) { const gk = gx * 100003 + gy; let G2 = grid.get(gk); if (!G2) grid.set(gk, G2 = []); G2.push(i); }
+      }
+      for (const [, cell] of grid) {
+        for (let x = 0; x < cell.length; x++) for (let y = x + 1; y < cell.length; y++) {
+          const i = cell[x], j = cell[y], ti = tris[i], tj = tris[j];
+          if (ti[13] === tj[13]) continue;
+          if (Math.abs(ti[12] - tj[12]) > (pieces[ti[13]].zone === 'ext' || pieces[tj[13]].zone === 'ext' ? EPS_OUT : EPS_IN)) continue;
+          if (ti[9] * tj[9] + ti[10] * tj[10] + ti[11] * tj[11] < 0.999) continue;
+          // really in one plane: every corner of each within the tolerance of the other's plane (two faces
+          // a degree apart can have equal plane offsets by chance, far from the origin)
+          const tol = pieces[ti[13]].zone === 'ext' || pieces[tj[13]].zone === 'ext' ? EPS_OUT : EPS_IN;
+          let off = 0;
+          for (let v = 0; v < 9; v += 3) { off = Math.max(off, Math.abs(ti[9] * tj[v] + ti[10] * tj[v + 1] + ti[11] * tj[v + 2] - ti[12]), Math.abs(tj[9] * ti[v] + tj[10] * ti[v + 1] + tj[11] * ti[v + 2] - tj[12])); }
+          if (off > tol) continue;
+          const sk = i < j ? i * 4194304 + j : j * 4194304 + i; if (seen.has(sk)) continue; seen.add(sk);
+          let poly = pp.get(i); const q = pp.get(j);
+          for (let e = 0; e < 3 && poly.length; e++) poly = clip(poly, q[e][0], q[e][1], q[(e + 1) % 3][0], q[(e + 1) % 3][1]);
+          if (poly.length < 3) continue;
+          const A = Math.abs(area(poly)); if (A < MINA) continue;
+          pairs++;
+          // undersides resting on a floor can't be seen
+          if (ti[10] < -0.9 && floorYs.some((fy) => Math.abs(ti[1] - fy) < 0.004)) continue;
+          // nor tops tucked up against a ceiling (a fitting, a beam, a pillar head)
+          if (ti[10] > 0.9 && ceilYs.some((cy) => Math.abs(ti[1] - cy) < 0.004)) continue;
+          const pa = pieces[ti[13]], pb = pieces[tj[13]];
+          // one plain (untextured) material on both: the two faces shade identically, so nothing flickers
+          if (pa.mobj === pb.mobj && !pa.tex) continue;
+          const hk = [pa.zone, pa.src + '@' + pa.line, pa.mat, pb.src + '@' + pb.line, pb.mat].join(' | ');
+          let h = hits.get(hk); if (!h) hits.set(hk, h = { n: 0, A: 0, at: [ti[0].toFixed(2), ti[1].toFixed(2), ti[2].toFixed(2)], la: pa.line, lb: pb.line, za: pa.zone, pts: [] });
+          h.n++; h.A += A;
+          // a few points on the overlap (back in 3D), to see whether anything sits right on it
+          if (h.pts.length < 6) { let cx = 0, cy = 0; for (const q of poly) { cx += q[0]; cy += q[1]; } cx /= poly.length; cy /= poly.length; const d = ti[12]; h.pts.push([vx[0] * cx + wx[0] * cy + nx * d, vx[1] * cx + wx[1] * cy + ny * d, vx[2] * cx + wx[2] * cy + nz * d, nx, ny, nz]); }
+        }
+      }
+    }
+    const code = (l) => (l && window.__SRCLINES ? (window.__SRCLINES[l - 1] || '').trim().slice(0, 110) : '');
+    // an overlap you can't see doesn't flicker: the underside of something standing on the floor, a face
+    // buried against another part. Looked at from 4 mm off the surface along its normal: if something else is
+    // within 3 cm in front of every sample point, it's covered
+    const solid = []; G.scene.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && o.geometry && !(o.material && (o.material.isShaderMaterial || (o.material.transparent && o.material.opacity < 0.5)))) solid.push(o); });
+    const rc = new T.Raycaster(); rc.far = 0.03; let hidden = 0;
+    const O = new T.Vector3(), D = new T.Vector3();
+    // count a cover from either side (a ceiling seen from above is still a cover)
+    const sides = new Map(); for (const o of solid) for (const m of [].concat(o.material)) if (m && !sides.has(m)) { sides.set(m, m.side); m.side = T.DoubleSide; }
+    for (const [k, h] of [...hits]) {
+      let seenAny = false;
+      for (const q of h.pts) { O.set(q[0] + q[3] * 0.004, q[1] + q[4] * 0.004, q[2] + q[5] * 0.004); D.set(q[3], q[4], q[5]); rc.set(O, D); rc.far = 0.03; if (!rc.intersectObjects(solid, false).length) { seenAny = true; break; } }
+      if (!seenAny) { hits.delete(k); hidden++; }
+    }
+    for (const [m, sd] of sides) m.side = sd;
+    // a spot smaller than about a hand (a rung end against a ladder stile, two rails meeting at a corner) is
+    // counted but doesn't fail the check; anything bigger does. ZF_ALL=1 lists them all as failures
+    const byZone = {}; let small = 0;
+    for (const [k, h] of [...hits].sort((x, y) => y[1].A - x[1].A)) {
+      byZone[h.za] = (byZone[h.za] || 0) + 1;
+      if (h.A < ZF_MIN && !ZF_ALL) { small++; continue; }
+      fail.push(`${k} : ${h.n} tri pairs, ${(h.A * 1e4).toFixed(0)} cm2, e.g. ${h.at.join(',')}\n      A: ${code(h.la)}\n      B: ${code(h.lb)}`);
+    }
+    return { fail, summary: `${meshes} meshes, ${tris.length} triangles, ${hits.size} overlapping surface pairs you can see (${small} of them small joints under ${(ZF_MIN * 1e4).toFixed(0)} cm2), ${hidden} more covered (${Object.entries(byZone).map(([z, c]) => z + ' ' + c).join(', ') || 'none'})` };
+  }, { ZF_MIN: 0.015, ZF_ALL: !!process.env.ZF_ALL });
+  report('zfight', res);
+}
+
 await close();
 console.log(failed ? `\n${failed} section(s) failed` : '\nall sections passed');
 process.exit(failed ? 1 : 0);

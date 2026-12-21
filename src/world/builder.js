@@ -12,9 +12,22 @@ const _p = new THREE.Vector3();
 const boxCache = new Map();
 function unitBox() { if (!boxCache.has('b')) boxCache.set('b', new THREE.BoxGeometry(1, 1, 1)); return boxCache.get('b'); }
 
+// Every box, cylinder and pipe is made a hair bigger than asked, by one of six steps (0.4 to 2.4 mm a side) taken in
+// turn, so two parts that were built to share a face (a cushion flush with its couch, a trim flush with its
+// frame, the same box placed twice) never sit in exactly the same plane: there the depth buffer can't pick one
+// and the surface flickers (z-fighting). Neighbouring parts get different steps, so one always wins. Too small
+// to see; collision comes from the grid, not from these
+// Flat planes (signs, notes, labels, screens) stand just clear of the biggest step off where they're put, toward
+// the side they face, so they always win over the surface they're laid on (upright ones a builder seats on the
+// wall behind are seated 2 mm proud of it instead).
+// Outdoors, where you look from much further away and the depth buffer is coarser, the exterior's builders use
+// four steps of 1.2 mm (zstep, zsteps)
+let inflN = 0;
+
 export class Builder {
   static trace = (typeof location !== 'undefined' && /[?&]trace\b/.test(location.search)) ? [] : null;
-  constructor() { this.parts = new Map(); this.stack = [new THREE.Matrix4()]; this.noShadow = new Set(); }
+  constructor() { this.parts = new Map(); this.stack = [new THREE.Matrix4()]; this.noShadow = new Set(); this.zstep = 0.0004; this.zsteps = 6; }
+  inflate() { return this.zstep * (1 + (inflN++ % this.zsteps)); }
   get top() { return this.stack[this.stack.length - 1]; }
   push(x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0) {
     _e.set(rx, ry, rz); _q.setFromEuler(_e); _p.set(x, y, z); _s.set(1, 1, 1);
@@ -43,7 +56,7 @@ export class Builder {
       // the line of the bundle that made this piece (first frame outside the builder), as "line:col"
       const at = (frames.find((l) => !/Builder\./.test(l)) || '').match(/:(\d+):(\d+)\)?$/);
       globalThis.__BUILD_TRACE = Builder.trace;
-      const rec = [typeof mat === 'string' ? mat : (mat.name || mat.type), bb.min.x, bb.min.y, bb.min.z, bb.max.x, bb.max.y, bb.max.z, st, at ? +at[1] : 0, this._inPipe ? 1 : 0];
+      const rec = [typeof mat === 'string' ? mat : (mat.name || mat.type), bb.min.x, bb.min.y, bb.min.z, bb.max.x, bb.max.y, bb.max.z, st, at ? +at[1] : 0, this._inPipe ? 1 : 0, g2.index ? g2.index.count : g2.attributes.position.count];
       Builder.trace.push(rec);
       // per-builder list, handed to the meshes at finish() so audits can place each piece in the world
       if (!this.pieceMap) this.pieceMap = new Map();
@@ -54,7 +67,8 @@ export class Builder {
   }
   // box centered at x, bottom at y (y = bottom), size w(x), h(y), d(z)
   box(mat, x, y, z, w, h, d, ry = 0, rx = 0, rz = 0, uvScale = 0) {
-    _e.set(rx, ry, rz); _q.setFromEuler(_e); _p.set(x, y + h / 2, z); _s.set(w, h, d);
+    const k = this.inflate();
+    _e.set(rx, ry, rz); _q.setFromEuler(_e); _p.set(x, y + h / 2, z); _s.set(w + 2 * k, h + 2 * k, d + 2 * k);
     _m.compose(_p, _q, _s);
     let geo = unitBox();
     if (uvScale) {
@@ -69,7 +83,8 @@ export class Builder {
     return this.add(mat, geo, _m.clone());
   }
   cyl(mat, x, y, z, rt, rb, h, seg = 12, rx = 0, ry = 0, rz = 0) {
-    const geo = new THREE.CylinderGeometry(rt, rb, h, seg, 1);
+    const k = this.inflate();
+    const geo = new THREE.CylinderGeometry(rt + k, rb + k, h + 2 * k, seg, 1);
     _e.set(rx, ry, rz); _q.setFromEuler(_e); _p.set(x, y, z); _s.set(1, 1, 1);
     _m.compose(_p, _q, _s);
     return this.add(mat, geo, _m.clone());
@@ -87,8 +102,8 @@ export class Builder {
       let pl = this.pipeMap.get(mat); if (!pl) this.pipeMap.set(mat, pl = []);
       pl.push([pa.x, pa.y, pa.z, pb.x, pb.y, pb.z, r, st, at ? +at[1] : 0]);
     }
-    const len = va.distanceTo(vb);
-    const geo = new THREE.CylinderGeometry(r, r, len, seg, 1, true);
+    const len = va.distanceTo(vb), k = this.inflate();
+    const geo = new THREE.CylinderGeometry(r + k, r + k, len, seg, 1, true);
     const mid = va.clone().add(vb).multiplyScalar(0.5);
     const dir = vb.clone().sub(va).normalize();
     _q.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
@@ -106,6 +121,9 @@ export class Builder {
     _e.set(rx, ry, rz, 'YXZ'); _q.setFromEuler(_e); _p.set(x, y, z); _s.set(1, 1, 1);
     _m.compose(_p, _q, _s);
     const mm = _m.clone();
+    // lifted off what it's laid on, unless it's an upright one that finish() seats on the wall behind (2 mm proud)
+    const up = Math.abs(new THREE.Vector3(0, 0, 1).transformDirection(this.top.clone().multiply(mm)).y) < 0.2;
+    if (!(this.mount && up)) geo.translate(0, 0, this.zstep * (this.zsteps + 1.5)); // clear of the biggest step
     this.add(mat, geo, mm);
     // remember upright planes (signs, posters, notes, labels) so finish() can seat them on what's behind
     if (this.mount) {
@@ -143,10 +161,36 @@ export class Builder {
         }
         if (ok && t0 > -0.002 && (best === null || t0 < best)) best = Math.max(0, t0);
       }
-      if (best === null || best < 0.004) continue;
+      if (best === null) continue;
+      // seat it 2 mm proud of whatever is behind it: forward when it sits closer than that (or inside the
+      // inflated face of the box it hangs on), back when it floats further off
       const mv = best - 0.002;
+      if (Math.abs(mv) < 0.0003) continue;
       p.geo.translate(dx * mv, 0, dz * mv);
+      p.c.x += dx * mv; p.c.z += dz * mv;
       if (p.rec) { p.rec[1] += dx * mv; p.rec[4] += dx * mv; p.rec[3] += dz * mv; p.rec[6] += dz * mv; }
+    }
+    // a label seated on the same wall as the panel it's stuck to would share its plane: step the smaller one
+    // out 1.5 mm in front of the bigger (repeat for a stack: a note on a sign on a poster)
+    const ps = this.planes.filter((p) => Math.hypot(p.n.x, p.n.z) > 0.9).sort((a, b) => b.hw * b.hh - a.hw * a.hh);
+    for (let i = 1; i < ps.length; i++) {
+      const p = ps[i], l = Math.hypot(p.n.x, p.n.z), nx = p.n.x / l, nz = p.n.z / l;
+      for (let pass = 0; pass < 4; pass++) {
+        let bumped = false;
+        for (let j = 0; j < i; j++) {
+          const q = ps[j], ql = Math.hypot(q.n.x, q.n.z);
+          if (nx * q.n.x / ql + nz * q.n.z / ql < 0.999) continue;
+          const ox = p.c.x - q.c.x, oz = p.c.z - q.c.z, depth = ox * nx + oz * nz;
+          if (Math.abs(depth) > 0.0012) continue;
+          const lat = Math.abs(-ox * nz + oz * nx), dy = Math.abs(p.c.y - q.c.y);
+          if (lat > p.hw + q.hw || dy > p.hh + q.hh) continue;
+          const mv = 0.0015 - depth;
+          p.geo.translate(nx * mv, 0, nz * mv); p.c.x += nx * mv; p.c.z += nz * mv;
+          if (p.rec) { p.rec[1] += nx * mv; p.rec[4] += nx * mv; p.rec[3] += nz * mv; p.rec[6] += nz * mv; }
+          bumped = true;
+        }
+        if (!bumped) break;
+      }
     }
     this.planes = null;
   }

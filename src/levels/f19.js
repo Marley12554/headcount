@@ -252,7 +252,7 @@ function execOffice(floor, B, g, o) {
     execChair(B, g, cx + 1.1, deskZ - dir * 0.2, 1.2, { tip: 1.585 });
     // monitor face down, papers everywhere, gouges in the desktop
     B.box('plastic_dark', cx + 0.8, 0.0, deskZ + dir * 1.4, 0.6, 0.03, 0.36, 0.6);
-    P.papers(B, cx, deskZ + dir * 1.0, { n: 14, seed: 230, spread: 2.6 });
+    P.papers(B, cx, deskZ + dir * 1.0, { n: 14, seed: 230, spread: 2.6, y: 0.0075 }); // on the rug
     const sc = new THREE.MeshStandardMaterial({ color: 0x8a6a4a, roughness: 0.9 });
     for (let i = 0; i < 4; i++) B.box(sc, cx - 0.55 + i * 0.07, 0.756, deskZ + dir * 0.35, 0.008, 0.002, 0.55, deskRot + 0.15);
   } else {
@@ -671,7 +671,7 @@ function boardroom(floor, B, g, r) {
   B.cyl('plastic_dark', tx, 0.775, 19.4, 0.16, 0.18, 0.03, 3);
   // the display on the south wall, and what it shows with power
   B.box('plastic_dark', tx, 0.9, 26.37, 2.6, 1.5, 0.06);
-  const scr = screen(B, 2.5, 1.4, tx, 1.65, 26.338, FS, null, { res: 256 });
+  const scr = screen(B, 2.5, 1.4, tx, 1.65, 26.331, FS, null, { res: 256 });
   const prev = floor.powerScreens;
   floor.powerScreens = () => {
     if (prev) prev();

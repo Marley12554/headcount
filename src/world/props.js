@@ -149,7 +149,7 @@ export function chair(B, g, x, z, ry, { seed = 1, coll = true } = {}) {
   B.box('plastic_dark', 0, 0.4, 0, 0.3, 0.03, 0.3); // seat plate on the lift
   B.box('chair', 0, 0.43, 0, 0.48, 0.08, 0.46);
   // back on a spine that comes out from under the seat
-  B.box('plastic_dark', 0, 0.4, 0.215, 0.06, 0.24, 0.03);
+  B.box('plastic_dark', 0, 0.4, 0.222, 0.06, 0.24, 0.03);
   B.box('chair', 0, 0.5, 0.235, 0.44, 0.5, 0.06, 0, -0.1);
   // arms on posts from the seat
   for (const s of [-1, 1]) { B.box('plastic_dark', s * 0.23, 0.48, 0.02, 0.025, 0.08, 0.04); B.box('plastic_dark', s * 0.23, 0.56, 0.02, 0.04, 0.03, 0.26); }
@@ -168,11 +168,11 @@ export function filing(B, g, x, z, rot, { h = 1.3, drawers = 4, mat = 'painted_m
 export function bookshelf(B, g, x, z, rot, { w = 1.0, h = 2.0, d = 0.4, seed = 2, mat = 'painted_metal', fill = 0.8 } = {}) {
   const r = mulberry32(seed);
   B.push(x, 0, z, rot);
-  B.box(mat, -w / 2 + 0.015, 0, 0, 0.03, h, d); B.box(mat, w / 2 - 0.015, 0, 0, 0.03, h, d); B.box(mat, 0, 0, d / 2 - 0.01, w, h, 0.02);
+  B.box(mat, -w / 2 + 0.015, 0, 0, 0.03, h, d); B.box(mat, w / 2 - 0.015, 0, 0, 0.03, h, d); B.box(mat, 0, 0, d / 2 - 0.012, w - 0.008, h - 0.006, 0.02);
   const n = Math.round(h / 0.4);
   for (let i = 0; i <= n; i++) {
-    const y = (i * (h - 0.03)) / n;
-    B.box(mat, 0, y, 0, w - 0.03, 0.03, d);
+    const y = 0.003 + (i * (h - 0.036)) / n; // top and bottom boards a hair inside the sides
+    B.box(mat, 0, y, 0, w - 0.03, 0.03, d - 0.024);
     if (i < n) {
       let cx = -w / 2 + 0.04;
       while (cx < w / 2 - 0.12) {
@@ -195,14 +195,16 @@ export function stackShelf(B, g, x, z, rot, { len = 4, h = 2.3, d = 1.0, seed = 
   const r = mulberry32(seed);
   B.push(x, 0, z, rot);
   for (let px = -len / 2; px <= len / 2 + 0.01; px += 1) B.box('painted_metal', Math.min(len / 2 - 0.02, Math.max(-len / 2 + 0.02, px)), 0, 0, 0.04, h, d);
-  B.box('painted_metal', 0, 0, 0, len, h, 0.02);
+  B.box('painted_metal', 0, 0, 0, len - 0.008, h - 0.006, 0.02);
   for (let i = 0; i < 6; i++) {
     const y = 0.08 + i * ((h - 0.15) / 5.2);
-    B.box('painted_metal', 0, y, 0, len, 0.025, d);
+    B.box('painted_metal', 0, y, 0, len - 0.016, 0.025, d - 0.008);
     for (const side of [-1, 1]) {
       let cx = -len / 2 + 0.05;
       while (cx < len / 2 - 0.35) {
         const bw = 0.3 + r() * 0.08;
+        const post = Math.floor(cx + len / 2 + 1e-6) - len / 2 + 1; // next upright
+        if (post < len / 2 - 0.05 && cx + bw > post - 0.035) { cx = post + 0.035; continue; }
         if (r() < 0.82) B.box('cardboard', cx + bw / 2, y + 0.025, side * (d / 4 + 0.01), bw - 0.02, 0.25 + r() * 0.04, d / 2 - 0.06, (r() - 0.5) * 0.06);
         cx += bw;
       }
@@ -380,7 +382,12 @@ export function papers(B, x, z, { n = 6, seed = 7, spread = 1.5, y = 0.002 } = {
 
 defineMat('em_troffer_on', () => new THREE.MeshStandardMaterial({ color: 0xc9c9c2, emissive: 0xf2f4ff, emissiveIntensity: 0, roughness: 0.5 }));
 export function troffer(B, x, y, z, { lit = false, rot = 0 } = {}) {
+  // a ceiling grid can land a plain fitting on top of a lit one placed first: keep the first
   B.push(x, 0, z, rot);
+  const e = B.top.elements, wx = e[12], wy = e[13] + y, wz = e[14];
+  const placed = B._troffers || (B._troffers = []);
+  if (placed.some((t) => Math.abs(t.y - wy) < 0.05 && Math.hypot(t.x - wx, t.z - wz) < 0.9)) { B.pop(); return; }
+  placed.push({ x: wx, y: wy, z: wz });
   B.box('steel', 0, y - 0.03, 0, 0.62, 0.03, 1.22);
   B.box(lit ? 'em_troffer_on' : 'em_troffer', 0, y - 0.035, 0, 0.56, 0.006, 1.16);
   B.pop();
@@ -514,7 +521,7 @@ export function car(B, g, x, z, rot, { paint = 'car_paint', seed = 9, coll = tru
     for (const u of K.handles) { B.box('plastic_dark', px + sx * 0.008, K.belt - 0.14, -u, 0.018, 0.028, 0.13); }
     B.box(paint, sx * (hw + 0.07), K.belt + 0.03, -K.mirror, 0.14, 0.11, 0.07);
     B.box('plastic_dark', sx * (hw + 0.02), K.belt + 0.06, -K.mirror, 0.06, 0.03, 0.04);
-    B.box('car_glass', sx * (hw + 0.07), K.belt + 0.045, -K.mirror + 0.036, 0.11, 0.08, 0.003);
+    B.box('car_glass', sx * (hw + 0.07), K.belt + 0.045, -K.mirror + 0.041, 0.11, 0.08, 0.003);
   }
   // bumpers, grille, plates, lights
   const bh = K.rock + 0.1;
@@ -531,7 +538,7 @@ export function car(B, g, x, z, rot, { paint = 'car_paint', seed = 9, coll = tru
 }
 
 export function pillar(B, g, x, z, { s = 0.6, h = 2.8, mat = 'wall_conc' } = {}) {
-  B.box(mat, x, 0, z, s, h, s, 0, 0, 0, 1);
+  B.box(mat, x, 0, z, s, h - 0.006, s, 0, 0, 0, 1); // top a hair under the ceiling and any beam it carries
   if (g) g.rasterBox(x - s / 2, z - s / 2, x + s / 2, z + s / 2, h);
 }
 

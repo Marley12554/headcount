@@ -320,9 +320,10 @@ function buildWC(floor, B, g, wc, r) {
   // tape and mud along the seams, a touch lighter than the paint
   const tapeM = new THREE.MeshStandardMaterial({ color: 0xd6d2c6, roughness: 1 });
   for (const s of [-1, 1]) {
-    const t1 = new THREE.Mesh(new THREE.BoxGeometry(0.06, dh, 0.004), tapeM); t1.position.set(0.48 * 1, dh / 2, s * 0.101); t1.position.x = 0.47; patch.add(t1);
-    const t2 = t1.clone(); t2.position.x = -0.47; patch.add(t2);
-    const t3 = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.06, 0.004), tapeM); t3.position.set(0, dh - 0.03, s * 0.101); patch.add(t3);
+    // a few mm inside the board's edges, so the tape never shares the board's end or top faces
+    const t1 = new THREE.Mesh(new THREE.BoxGeometry(0.06, dh - 0.008, 0.004), tapeM); t1.position.set(0.465, dh / 2 - 0.004, s * 0.101); patch.add(t1);
+    const t2 = t1.clone(); t2.position.x = -0.465; patch.add(t2);
+    const t3 = new THREE.Mesh(new THREE.BoxGeometry(0.99, 0.056, 0.0044), tapeM); t3.position.set(0, dh - 0.034, s * 0.1012); patch.add(t3);
   }
   floor.group.add(patch);
   wc.patch = patch;
@@ -563,7 +564,7 @@ function scissorLift(B, g, x, z, ry) {
     B.push(0, yb + 0.15, sz, 0, 0, -0.25); B.box('steel_dark', 0, -0.03, 0, 2.0, 0.06, 0.05); B.pop();
   }
   B.box('yellow_metal', 0, 1.47, 0, 2.4, 0.08, 0.85);
-  for (const sz of [-0.4, 0.4]) { B.box('yellow_metal', 0, 2.5, sz, 2.4, 0.04, 0.04); B.box('yellow_metal', 0, 2.05, sz, 2.4, 0.04, 0.04); }
+  for (const sz of [-0.4, 0.4]) { B.box('yellow_metal', 0, 2.503, sz, 2.4, 0.034, 0.034); B.box('yellow_metal', 0, 2.053, sz, 2.4, 0.034, 0.034); }
   for (const sx of [-1.18, 0, 1.18]) for (const sz of [-0.4, 0.4]) B.box('yellow_metal', sx, 1.55, sz, 0.04, 0.99, 0.04);
   for (const sx of [-1.18, 1.18]) B.box('yellow_metal', sx, 2.5, 0, 0.04, 0.04, 0.84);
   B.box('plastic_dark', 1.0, 1.55, 0.3, 0.2, 0.3, 0.14);

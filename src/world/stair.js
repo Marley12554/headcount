@@ -58,7 +58,7 @@ export class Stairwell {
       const y = L * 4;
       // floor landing slab
       B.box('stair_conc', (S.x0 + S.x1) / 2, y - 0.22, (S.land + S.z1) / 2, S.x1 - S.x0, 0.22, S.z1 - S.land, 0, 0, 0, 0.5);
-      B.box('stair_nosing', (S.x0 + S.x1) / 2, y - 0.002, S.land + 0.03, S.x1 - S.x0, 0.004, 0.05);
+      B.box('stair_nosing', (S.x0 + S.x1) / 2, y - 0.002, S.land + 0.03, S.x1 - S.x0 - 0.012, 0.008, 0.05);
       if (L < STAIR_MAX) {
         // mid landing
         B.box('stair_conc', (S.x0 + S.x1) / 2, y + 2 - 0.22, (S.z0 + S.mid) / 2, S.x1 - S.x0, 0.22, S.mid - S.z0, 0, 0, 0, 0.5);
@@ -70,14 +70,14 @@ export class Stairwell {
           for (let i = 0; i < NST; i++) {
             const top = base + (i + 1) / 6;
             const zc = flight === 'E' ? S.land - (i + 0.5) * tread : S.mid + (i + 0.5) * tread;
-            B.box('stair_conc', xc, top - 0.32, zc, w, 0.32, tread + 0.002, 0, 0, 0, 0.6);
-            B.box('stair_nosing', xc, top - 0.004, flight === 'E' ? zc + tread / 2 - 0.03 : zc - tread / 2 + 0.03, w, 0.006, 0.05);
+            B.box('stair_conc', xc, top - 0.326, zc, w, 0.326, tread + 0.002, 0, 0, 0, 0.6);
+            B.box('stair_nosing', xc, top - 0.004, flight === 'E' ? zc + tread / 2 - 0.03 : zc - tread / 2 + 0.03, w - 0.012, 0.009, 0.05);
           }
           // sloped soffit under the flight. rotation about x by +ang tips local +z downward, which is the
           // way the east flight falls (it climbs toward -z); the west flight climbs toward +z
           const ang = Math.atan2(2, run);
           const midY = base + 1 - 0.3;
-          B.box('stair_conc', xc, midY - 0.08, (S.land + S.mid) / 2, w, 0.16, Math.hypot(run, 2), 0, flight === 'E' ? ang : -ang);
+          B.box('stair_conc', xc, midY - 0.08, (S.land + S.mid) / 2, w - 0.012, 0.16, Math.hypot(run, 2), 0, flight === 'E' ? ang : -ang);
           // inner rail (along well edge) with balusters
           const rx = flight === 'E' ? S.wx1 + 0.03 : S.wx0 - 0.03;
           const zA = flight === 'E' ? S.land : S.mid, zB = flight === 'E' ? S.mid : S.land;
@@ -107,8 +107,8 @@ export class Stairwell {
         }
         // newel posts at the well's corners, where the rails meet
         for (const xx of [S.wx0 - 0.03, S.wx1 + 0.03]) {
-          B.box('steel_dark', xx, y, S.land - 0.02, 0.045, 1.04, 0.045);
-          B.box('steel_dark', xx, y + 2, S.mid + 0.02, 0.045, 1.04, 0.045);
+          B.box('steel_dark', xx, y, S.land - 0.02, 0.05, 1.04, 0.05);
+          B.box('steel_dark', xx, y + 2, S.mid + 0.02, 0.05, 1.04, 0.05);
         }
       }
       // big number on east wall facing the door

@@ -288,7 +288,7 @@ export const b1 = {
       B.box('plastic_gray', kx - 0.08, y0 + 0.96, face + 0.013, 0.14, 0.09, 0.012); // card reader
       for (let i = 0; i < 4; i++) B.box('steel_dark', kx + 0.1, y0 + 0.88 + i * 0.022, face + 0.012, 0.09, 0.008, 0.006); // intercom grille
       B.cyl('led_red', kx + 0.1, y0 + 0.86, face + 0.016, 0.014, 0.014, 0.012, 10, Math.PI / 2);   // call button
-      sign(B, 'PAY HERE · PRESS FOR HELP', kx, y0 + 1.37, face + 0.025, 0, 0.44, 0.06, { bg: '#1f2a33', fg: '#e8e4da', font: 'bold 18px Arial' });
+      sign(B, 'PAY HERE · PRESS FOR HELP', kx, y0 + 1.37, face + 0.036, 0, 0.44, 0.06, { bg: '#1f2a33', fg: '#e8e4da', font: 'bold 18px Arial' });
       g.rasterBox(kx - 0.25, kz - 0.17, kx + 0.25, kz + 0.25, y0 + 1.35);
     }
     // the barrier: its own cabinet on the island past the pay station, the arm across the lane at bumper height
@@ -300,7 +300,7 @@ export const b1 = {
       B.cyl('steel_dark', bx, ay, bz + 0.17, 0.07, 0.07, 0.06, 14, Math.PI / 2); // the pivot hub
       const z0 = bz + 0.2, z1 = z0 + len;
       B.box('arm_white', bx, ay - 0.04, (z0 + z1) / 2, 0.08, 0.08, len);
-      for (let k = 0; k < 6; k++) B.box('door_fire', bx, ay - 0.0405, z0 + 0.45 + k * 0.82, 0.081, 0.081, 0.4);
+      for (let k = 0; k < 6; k++) B.box('door_fire', bx, ay - 0.043, z0 + 0.45 + k * 0.82, 0.086, 0.086, 0.4); // stripes stand 3 mm proud of the arm
       B.box('led_red', bx, ay - 0.03, z1 - 0.02, 0.03, 0.03, 0.02);
       // the rest post: a short yellow fork the arm's end sits in
       const rz = z1 - 0.12;

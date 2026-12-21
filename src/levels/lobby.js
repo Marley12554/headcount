@@ -252,7 +252,7 @@ export const lobby = {
     B.box('steel', (SLOT0 + SLOT1) / 2, GY0 + 0.1, GZ, SLOT1 - SLOT0 + 0.03, 0.012, 0.035);
     g.rasterBox(RX0, GZ - 0.04, RX1, GZ + 0.04, GY1, { occ: false, y0: GY0 });
     for (const x of [35.2, 37.5, 39.8]) {
-      B.box('plastic_dark', x, 0.76, DZ + 0.6, 0.5, 0.32, 0.03); B.box('screen_off', x, 0.79, DZ + 0.585, 0.47, 0.27, 0.004); B.box('plastic_dark', x, 0.76, DZ + 0.7, 0.18, 0.02, 0.14);
+      B.box('plastic_dark', x, 0.76, DZ + 0.6, 0.5, 0.32, 0.03); B.box('screen_off', x, 0.79, DZ + 0.581, 0.47, 0.27, 0.004); B.box('plastic_dark', x, 0.76, DZ + 0.7, 0.18, 0.02, 0.14);
     }
     P.chair(B, g, 36.2, DZ + 1.3, 0.4); P.chair(B, g, 39.0, DZ + 1.5, -2.6);
     B.box('plastic_dark', 40.7, 0.76, DZ + 0.35, 0.22, 0.07, 0.2);

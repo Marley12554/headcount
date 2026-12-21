@@ -463,7 +463,7 @@ export const b2 = {
     // ladder to the hatch above
     for (const z of [15.25, 15.75]) { B.box('yellow_metal', 46.85, 0, z, 0.05, H, 0.05); for (const y of [0.4, 1.8, 3.0]) B.box('yellow_metal', 47.13, y, z, 0.55, 0.04, 0.04); }
     for (let y = 0.3; y < H; y += 0.3) B.box('yellow_metal', 46.85, y, 15.5, 0.04, 0.03, 0.5);
-    for (const [x0, z0, x1, z1] of [[46, 15, 46.02, 16], [46.98, 15, 47, 16], [46, 15, 47, 15.02], [46, 15.98, 47, 16]]) B.box('wall_conc', (x0 + x1) / 2, H, (z0 + z1) / 2, x1 - x0, 0.62, z1 - z0);
+    for (const [x0, z0, x1, z1] of [[46, 15, 46.02, 16], [46.98, 15, 47, 16], [46, 15, 47, 15.02], [46, 15.98, 47, 16]]) B.box('wall_conc', (x0 + x1) / 2, H, (z0 + z1) / 2, x1 - x0 + 0.008, 0.62, z1 - z0 + 0.008);
     g.rasterBox(46.75, 15.15, 47.4, 15.85, H, { occ: false });
     floor.interact({
       pos: new THREE.Vector3(46.85, floor.y + 1.5, 15.5), radius: 0.35, reach: 1.7,

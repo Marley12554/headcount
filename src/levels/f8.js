@@ -190,7 +190,7 @@ function buildMobile(floor, B, g) {
   const st = { gap: CS.startGap, moving: false, t: 0 };
   floor.mobile = st;
   // rails in the floor
-  for (let s = 0; s <= 11; s++) for (const zz of [CS.z0 + 1.2, (CS.z0 + CS.z1) / 2, CS.z1 - 1.2]) B.box('steel', CS.x0 + 5.5, 0, zz, 11.2, 0.012, 0.05);
+  for (const zz of [CS.z0 + 1.2, (CS.z0 + CS.z1) / 2, CS.z1 - 1.2]) B.box('steel', CS.x0 + 5.5, 0, zz, 11.2, 0.012, 0.05);
   // the instruction plate, and a warning sign
   B.box('unit_end', 14.39, 1.1, 8.2, 0.02, 0.5, 0.38);
   note(floor, 'f8_plate', 14.372, 1.35, 8.2, { flat: false, ry: -Math.PI / 2, kind: 'card', w: 0.3, h: 0.22 });
@@ -214,7 +214,10 @@ function buildMobile(floor, B, g) {
         while (z < CS.z1 - 0.35) {
           const bw = 0.3 + rr() * 0.06;
           const skip = i === CS.broken && side === 1 && k === 2 && z + bw > SS114.z - 0.2 && z < SS114.z + 0.2;
-          if (!skip && rr() < 0.84) ub.box(rr() < 0.7 ? 'box_old' : 'cardboard', 0.5 + side * 0.24, sy + 0.02, z + bw / 2, 0.44, 0.27 + rr() * 0.05, bw - 0.02, (rr() - 0.5) * 0.05);
+          const room = (k < 5 ? 0.36 : CS.h - 0.03 - (sy + 0.02)) - 0.01; // under the shelf above, or the top
+          const rail = Math.floor(z - CS.z0 + 1e-6) + CS.z0 + 1; // next divider panel (one every metre)
+          if (z + bw > rail - 0.035) { z = rail + 0.035; continue; } // boxes stay inside their bay
+          if (!skip && rr() < 0.84) ub.box(rr() < 0.7 ? 'box_old' : 'cardboard', 0.5 + side * 0.24, sy + 0.02, z + bw / 2, 0.44, Math.min(room, 0.27 + rr() * 0.05), bw - 0.02, (rr() - 0.5) * 0.05);
           z += bw;
         }
       }
@@ -280,7 +283,7 @@ function buildMobile(floor, B, g) {
   const fill = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.32), M('cardboard')); fill.position.y = 0.09; body.add(fill);
   const lid = new THREE.Group(); lid.position.set(0, 0.3, 0);
   const lidTop = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.012, 0.36), M('cardboard')); lidTop.position.y = 0.006; lid.add(lidTop);
-  for (const [w, d, px, pz] of [[0.46, 0.01, 0, 0.175], [0.46, 0.01, 0, -0.175], [0.01, 0.36, 0.225, 0], [0.01, 0.36, -0.225, 0]]) {
+  for (const [w, d, px, pz] of [[0.463, 0.01, 0, 0.1765], [0.463, 0.01, 0, -0.1765], [0.01, 0.363, 0.2265, 0], [0.01, 0.363, -0.2265, 0]]) { // skirt 1.5 mm outside the lid's edge
     const sk = new THREE.Mesh(new THREE.BoxGeometry(w, 0.05, d), M('cardboard')); sk.position.set(px, -0.012, pz); lid.add(sk);
   }
   lid.traverse((o) => { if (o.isMesh) o.castShadow = true; });

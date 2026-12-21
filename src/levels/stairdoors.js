@@ -42,7 +42,7 @@ export function decorateSeals(stair) {
     const seal = cfg.seal || 'chainroof';
     if (seal === 'boards') {
       // plywood screwed to the wall face either side of the opening
-      B.box('plywood', wf + 0.01, y + 0.05, ac, 0.02, 2.0, a1 - a0 + 0.3);
+      B.box('plywood', wf + 0.014, y + 0.05, ac, 0.02, 2.0, a1 - a0 + 0.3);
       B.box('plywood', wf + 0.035, y + 0.4, ac, 0.03, 0.18, a1 - a0 + 0.5, 0, 0.9);
       B.box('plywood', wf + 0.035, y + 0.4, ac, 0.03, 0.18, a1 - a0 + 0.5, 0, -0.9);
       for (let k = 0; k < 6; k++) B.box('steel', wf + 0.022, y + 0.3 + k * 0.33, a0 - 0.08 + (k % 2) * (a1 - a0 + 0.16), 0.006, 0.012, 0.012);
@@ -65,7 +65,7 @@ export function decorateSeals(stair) {
       for (let k = 0; k < 4; k++) B.box('rust', df + 0.012, y + 2.08, a0 + 0.15 + k * 0.28, 0.024, 0.05, 0.12);
       B.box('steel_dark', df + 0.008, y + 0.9, ac, 0.016, 0.12, a1 - a0 - 0.12);
     } else if (seal === 'tape') {
-      for (const [yy, rot] of [[1.5, 0.45], [1.1, -0.4], [0.6, 0.32]]) B.plane(tape, wf + 0.004, y + yy, ac, (a1 - a0) / Math.cos(rot) + 0.1, 0.07, Math.PI / 2, 0, rot);
+      for (const [yy, rot, k] of [[1.5, 0.45, 0], [1.1, -0.4, 1], [0.6, 0.32, 2]]) B.plane(tape, wf + 0.004 + k * 0.0015, y + yy, ac, (a1 - a0) / Math.cos(rot) + 0.1, 0.07, Math.PI / 2, 0, rot);
       B.plane(abate, df + 0.002, y + 1.4, ac, 0.42, 0.42, Math.PI / 2);
     } else if (seal === 'reader') {
       B.box('plastic_dark', wf + 0.015, y + 1.15, a0 - 0.12, 0.03, 0.13, 0.09);
