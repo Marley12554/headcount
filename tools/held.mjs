@@ -44,14 +44,20 @@ console.log('in hand after taking all', JSON.stringify(s));
 if (s.shown !== s.held) fails.push('the hand does not show what is held: ' + JSON.stringify(s));
 if (!s.L) fails.push('the flashlight is not in the left hand while something else is held');
 // 2
-for (const k of [1, 2, 4]) {
+for (const k of [1, 3, 3]) {
+  const before = await ev(() => __G.ui.hotSel);
   await page.keyboard.press('Digit' + k); await frames(14);
   s = await ev(() => ({ shown: __G.viewmodel.shownR, held: __G.held, sel: __G.ui.hotSel, L: __G.viewmodel.L.visible, R: __G.viewmodel.R.visible, on: __G.flashlight.on }));
   console.log('key', k, JSON.stringify(s));
-  if (s.sel !== k - 1) fails.push(`${k} did not pick slot ${k}`);
-  if (s.shown !== s.held) fails.push(`after ${k} the hand shows ${s.shown}, not ${s.held}`);
-  if (k === 1 && (s.L || s.shown !== '_flashlight')) fails.push('slot 1 should be the flashlight in the right hand alone');
-  if (k !== 1 && !s.L) fails.push(`slot ${k}: the flashlight should be in the left hand`);
+  const away = before === k - 1;
+  if (away) {
+    if (s.held || s.sel !== -1) fails.push(`${k} on the slot in hand should put it away`);
+    if (s.L || s.shown !== '_flashlight') fails.push('with nothing in hand, the flashlight should be in the right hand alone');
+  } else {
+    if (s.sel !== k - 1) fails.push(`${k} did not pick slot ${k}`);
+    if (s.shown !== s.held) fails.push(`after ${k} the hand shows ${s.shown}, not ${s.held}`);
+    if (!s.L) fails.push(`slot ${k}: the flashlight should be in the left hand`);
+  }
   if (!s.on) fails.push('the flashlight went off while switching');
 }
 await page.keyboard.press('KeyF'); await frames(3);

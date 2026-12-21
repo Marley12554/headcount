@@ -25,6 +25,16 @@ const POSE = {
   crowbar: { item: { p: [0, 0, -0.16], r: [0, -R90, 0] }, hand: { p: [0.03, -0.03, 0.02], r: [0.42, -0.15, -0.55] } },
   extinguisher: { item: { p: [0.0, -0.585, 0.03], r: [0, R90, 0] }, hand: { p: [0.0, 0.08, -0.04], r: [0.3, 0, 0.1] } },
 };
+// how each thing is turned for its picture in the hotbar (x, y, z rotation of the model as built)
+const THUMB = {
+  _flashlight: [0.35, 2.3, 0],
+  genkey: [0, R90 - 0.45, 0.25],
+  bmukey: [-R90 + 0.35, 0.25, 0.6],
+  card2: [0, -0.45, 0.12],
+  badge3: [-R90 + 0.05, 0.35, 0.15],
+  extinguisher: [0.1, 0.6, 0],
+  crowbar: [0.2, 0.25, 0.8],
+};
 // what the fist is round, for each: a 'pinch' holds a small thing up between thumb and finger
 const PINCH = new Set(['genkey', 'bmukey', 'card2', 'badge3']);
 
@@ -111,7 +121,7 @@ export class Viewmodel {
     this.handL = buildHand(false); this.handL.scale.x = -1; this.L.add(this.handL);
     this.flashL = buildFlashlight(); this.L.add(this.flashL);
     this.itemR = new THREE.Group(); this.R.add(this.itemR);
-    this.cache = {};
+    this.cache = {}; this.thumbs = {};
     this.shownR = undefined; this.raiseR = 0; this.raiseL = 0; this.hideK = 0;
     this.sway = new THREE.Vector2(); this.lastYaw = null; this.lastPitch = 0; this.push = 0; this.draw = 0;
     this.flashOff = [0.1, -0.12, -0.3];
@@ -124,6 +134,8 @@ export class Viewmodel {
     for (const id of ids) { const o = this.model(id); if (o) { const g = new THREE.Group(); g.add(o.clone()); g.position.set(0, 0, -0.5); this.scene.add(g); tmp.push(g); } }
     try { G.renderer.r.compile(this.scene, this.cam); } catch (e) { /* ignore */ }
     for (const g of tmp) this.scene.remove(g);
+    // and every hotbar picture, now rather than mid-game
+    for (const id of ids) this.thumb(id);
   }
   model(id) {
     if (this.cache[id] !== undefined) return this.cache[id];
@@ -225,6 +237,52 @@ export class Viewmodel {
       const bk = clamp(1.2 / ((fl.hitDist || 10) ** 2 + 0.8), 0.04, 0.9);
       this.fill.intensity = (fl.level || 0) * (fl.power ?? 1) * (0.35 + bk * 1.6);
     }
+  }
+  // a small picture of a thing, for its hotbar slot and its card in the bag: the same model as in the hand,
+  // lit plainly on nothing (transparent), turned to show it well. Made once per thing, as a data URL
+  thumb(id) {
+    if (this.thumbs[id] !== undefined) return this.thumbs[id];
+    let url = null;
+    try {
+      const src = this.model(id);
+      if (src) {
+        const S = 160, r = G.renderer.r;
+        if (!this.tScene) {
+          const sc = this.tScene = new THREE.Scene();
+          sc.add(new THREE.AmbientLight(0xffffff, 0.9));
+          const k = new THREE.DirectionalLight(0xfff4e6, 3.2); k.position.set(-1, 2, 3); sc.add(k);
+          const f = new THREE.DirectionalLight(0xdfe8ff, 1.0); f.position.set(2, -0.5, 1); sc.add(f);
+          this.tCam = new THREE.PerspectiveCamera(30, 1, 0.01, 20);
+          this.tRT = new THREE.WebGLRenderTarget(S, S, { depthBuffer: true });
+          this.tRT.texture.colorSpace = THREE.SRGBColorSpace;
+          this.tBuf = new Uint8Array(S * S * 4);
+        }
+        const o = src.clone(true);
+        const tr = THUMB[id] || [0.35, 0.7, 0];
+        const g = new THREE.Group(); g.add(o); o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.setScalar(1);
+        g.rotation.set(tr[0], tr[1], tr[2]);
+        g.updateMatrixWorld(true);
+        const b = new THREE.Box3().setFromObject(g), c = b.getCenter(new THREE.Vector3()), sz = b.getSize(new THREE.Vector3());
+        g.position.sub(c);
+        const rad = Math.max(0.005, sz.length() / 2);
+        const cam = this.tCam; cam.position.set(0, 0, rad / Math.sin(THREE.MathUtils.degToRad(15)) * 1.02); cam.lookAt(0, 0, 0);
+        this.tScene.add(g);
+        const keepRT = r.getRenderTarget(), keepC = r.getClearColor(new THREE.Color()), keepA = r.getClearAlpha();
+        r.setRenderTarget(this.tRT); r.setClearColor(0x000000, 0); r.clear(true, true, false);
+        r.render(this.tScene, cam);
+        r.readRenderTargetPixels(this.tRT, 0, 0, S, S, this.tBuf);
+        r.setRenderTarget(keepRT); r.setClearColor(keepC, keepA);
+        this.tScene.remove(g);
+        const cv = document.createElement('canvas'); cv.width = S; cv.height = S;
+        const cx = cv.getContext('2d'), im = cx.createImageData(S, S);
+        // the target's rows come bottom first
+        for (let y = 0; y < S; y++) im.data.set(this.tBuf.subarray((S - 1 - y) * S * 4, (S - y) * S * 4), y * S * 4);
+        cx.putImageData(im, 0, 0);
+        url = cv.toDataURL('image/png');
+      }
+    } catch (e) { url = null; }
+    this.thumbs[id] = url;
+    return url;
   }
   // copy the lights that matter on you into the hands' scene, in the camera's frame
   syncLights() {

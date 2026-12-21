@@ -15,22 +15,25 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; oversc
 #stam i { position: absolute; top: calc(1px * var(--ui)); bottom: calc(1px * var(--ui)); left: 50%; min-width: calc(3px * var(--ui)); transform: translateX(-50%); border-radius: calc(2px * var(--ui)); background: #f3e5ab; }
 #stam.show { opacity: .85; transition: opacity .25s; }
 /* the hotbar: what you're carrying, one slot each, numbered, the one in hand lit and its name over the bar */
-#hotbar { position: absolute; left: 50%; bottom: calc(calc(14px * var(--ui)) + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: calc(8px * var(--ui)); opacity: .82; transition: opacity .4s; }
+#hotbar { position: absolute; left: 50%; bottom: calc(calc(14px * var(--ui)) + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: calc(8px * var(--ui)); opacity: .85; transition: opacity .4s; }
 #hotbar.lively { opacity: 1; transition: opacity .1s; }
-#hotbar .hs { position: relative; width: calc(58px * var(--ui)); height: calc(58px * var(--ui)); box-sizing: border-box; border: calc(1.5px * var(--ui)) solid rgba(243,229,171,.38); border-radius: calc(7px * var(--ui)); display: flex; align-items: center; justify-content: center; background: rgba(10,9,8,.72); transition: transform .12s, border-color .12s, background .12s; }
-#hotbar .hs b { position: absolute; left: calc(5px * var(--ui)); top: calc(3px * var(--ui)); font: 600 calc(12px * var(--ui))/1 'Helvetica Neue', Arial, sans-serif; color: rgba(243,229,171,.6); }
-#hotbar .hs svg { width: calc(40px * var(--ui)); height: calc(40px * var(--ui)); fill: none; stroke: rgba(243,229,171,.72); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-#hotbar .hs.sel { border: calc(2.5px * var(--ui)) solid #f3e5ab; background: rgba(46,40,30,.82); transform: translateY(calc(-4px * var(--ui))); box-shadow: 0 0 calc(10px * var(--ui)) rgba(243,229,171,.35); }
-#hotbar .hs.sel svg { stroke: #fbf1c8; }
+#hotbar.empty { display: none; }
+/* see-through slots: a light outline round a picture of the thing itself */
+#hotbar .hs { position: relative; width: calc(60px * var(--ui)); height: calc(60px * var(--ui)); box-sizing: border-box; border: calc(1.5px * var(--ui)) solid rgba(243,229,171,.42); border-radius: calc(8px * var(--ui)); display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.08); transition: transform .12s, border-color .12s, box-shadow .12s; }
+#hotbar .hs img { width: 88%; height: 88%; object-fit: contain; filter: drop-shadow(0 0 calc(3px * var(--ui)) rgba(0,0,0,.85)); pointer-events: none; }
+#hotbar .hs b { position: absolute; left: calc(5px * var(--ui)); top: calc(3px * var(--ui)); font: 600 calc(12px * var(--ui))/1 'Helvetica Neue', Arial, sans-serif; color: rgba(243,229,171,.75); text-shadow: 0 0 calc(3px * var(--ui)) #000; }
+#hotbar .hs svg { width: calc(40px * var(--ui)); height: calc(40px * var(--ui)); fill: none; stroke: rgba(243,229,171,.8); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#hotbar .hs.sel { border: calc(2.5px * var(--ui)) solid #f3e5ab; transform: translateY(calc(-5px * var(--ui))); box-shadow: 0 0 calc(10px * var(--ui)) rgba(243,229,171,.4), inset 0 0 calc(10px * var(--ui)) rgba(243,229,171,.18); }
 #hotbar .hs.sel b { color: #fbf1c8; }
-#hotName { position: absolute; left: 50%; bottom: calc(calc(82px * var(--ui)) + env(safe-area-inset-bottom)); transform: translateX(-50%); font-size: calc(15px * var(--ui)); letter-spacing: .04em; color: #efe6cc; text-shadow: 0 0 calc(4px * var(--ui)) #000, 0 0 calc(2px * var(--ui)) #000; white-space: nowrap; opacity: 0; transition: opacity .5s; }
+#hotName { position: absolute; left: 50%; bottom: calc(calc(86px * var(--ui)) + env(safe-area-inset-bottom)); transform: translateX(-50%); font-size: calc(15px * var(--ui)); letter-spacing: .04em; color: #efe6cc; text-shadow: 0 0 calc(4px * var(--ui)) #000, 0 0 calc(2px * var(--ui)) #000; white-space: nowrap; opacity: 0; transition: opacity .5s; }
 #hotName.show { opacity: .95; transition: opacity .1s; }
 body.invOpen #hotbar, body.invOpen #hotName { opacity: 0; }
-/* on a phone the bottom edge belongs to the thumbs: the hotbar sits at the top, and takes taps */
-body.touch #hotbar { bottom: auto; top: calc(calc(10px * var(--ui)) + env(safe-area-inset-top)); pointer-events: auto; }
-body.touch #hotbar .hs { width: calc(50px * var(--ui)); height: calc(50px * var(--ui)); }
-body.touch #hotbar .hs svg { width: calc(34px * var(--ui)); height: calc(34px * var(--ui)); }
-body.touch #hotName { bottom: auto; top: calc(calc(70px * var(--ui)) + env(safe-area-inset-top)); }
+/* on a phone too it sits at the bottom, between the stick and the buttons, clear of the home bar, and takes
+   taps: the HUD goes over the touch controls (it lets every other touch through) */
+body.touch #hud { z-index: 6; }
+body.touch #hotbar { pointer-events: auto; bottom: calc(calc(8px * var(--ui)) + env(safe-area-inset-bottom)); }
+body.touch #hotbar .hs { width: calc(52px * var(--ui)); height: calc(52px * var(--ui)); }
+body.touch #hotName { bottom: calc(calc(72px * var(--ui)) + env(safe-area-inset-bottom)); }
 /* what E does on the thing you're looking at: the key on the edge of its outline, and the words */
 #usePrompt { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: calc(8px * var(--ui)); opacity: 0; will-change: transform, opacity; }
 #usePrompt .key { min-width: calc(30px * var(--ui)); height: calc(30px * var(--ui)); box-sizing: border-box; padding: 0 calc(6px * var(--ui)); border: calc(2px * var(--ui)) solid #f3e5ab; border-radius: calc(6px * var(--ui)); background: rgba(12,10,8,.8); color: #fbf1c8; font: 700 calc(17px * var(--ui))/1 'Helvetica Neue', Arial, sans-serif; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 calc(9px * var(--ui)) rgba(243,229,171,.45), inset 0 calc(-2px * var(--ui)) 0 rgba(243,229,171,.25); }
@@ -64,7 +67,7 @@ body.touch .tb#tbRun.low svg { stroke: #e9a640; } body.touch .tb#tbRun.out svg {
 body.touch #crouchInd { bottom: auto; top: calc(calc(14px * var(--ui)) + env(safe-area-inset-top)); left: calc(calc(16px * var(--ui)) + env(safe-area-inset-left)); }
 #stam.tired i { animation: stamPulse .85s ease-in-out infinite; }
 @keyframes stamPulse { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
-body.touch #stam { height: calc(8px * var(--ui)); bottom: calc(6% + env(safe-area-inset-bottom)); }
+body.touch #stam { height: calc(8px * var(--ui)); bottom: calc(calc(96px * var(--ui)) + env(safe-area-inset-bottom)); }
 #caption { position: absolute; left: env(safe-area-inset-left); right: env(safe-area-inset-right); bottom: calc(calc(132px * var(--ui)) + env(safe-area-inset-bottom)); text-align: center; font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-size: calc(19px * var(--ui)); color: rgba(225,218,200,.88); text-shadow: 0 0 calc(6px * var(--ui)) #000, 0 0 calc(2px * var(--ui)) #000; opacity: 0; transition: opacity .6s; padding: 0 20%; letter-spacing: .02em; }
 #caption.show { opacity: 1; transition: opacity .25s; }
 #vcursor { position: absolute; width: calc(10px * var(--ui)); height: calc(10px * var(--ui)); margin: -5px 0 0 -5px; border-radius: 50%; border: calc(1.5px * var(--ui)) solid rgba(240,232,215,.8); display: none; box-shadow: 0 0 calc(4px * var(--ui)) #000; }
@@ -206,6 +209,7 @@ body.touch #paper { width: min(calc(560px * var(--ui)), 86vw); padding: calc(26p
 .invGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(118px * var(--ui)), 1fr)); gap: calc(10px * var(--ui)); }
 .invItem { aspect-ratio: 1 / 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: calc(6px * var(--ui)); padding: calc(10px * var(--ui)) calc(8px * var(--ui)); box-sizing: border-box; border: calc(1px * var(--ui)) solid rgba(225,218,200,.18); border-radius: calc(4px * var(--ui)); background: rgba(225,218,200,.04); cursor: pointer; text-align: center;
   font-family: Georgia, serif; font-size: calc(13px * var(--ui)); line-height: 1.25; color: rgba(225,218,200,.88); }
+.invItem img { width: 70%; flex: 1; min-height: 0; object-fit: contain; filter: drop-shadow(0 0 calc(3px * var(--ui)) rgba(0,0,0,.85)); }
 .invItem svg { width: 44%; flex: 1; fill: none; stroke: rgba(225,218,200,.55); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .invItem.hover, .invItem:active { background: rgba(225,218,200,.12); border-color: rgba(225,218,200,.4); }
 body.touch .invPanel { padding: calc(14px * var(--ui)); }

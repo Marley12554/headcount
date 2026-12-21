@@ -77,38 +77,54 @@ export class UI {
   }
   // the hotbar: one slot per thing carried (the flashlight first), the one in hand lit. 1-9 or the scroll
   // wheel pick one; on a phone, a tap
+  // the hotbar: one slot per thing carried (the flashlight isn't one: it's always to hand, on F), each slot a
+  // picture of the thing itself, numbered, the one in hand lit. 1-9 or the scroll wheel pick one; picking
+  // the one in hand again puts it away (just the flashlight then). On a phone, a tap does the same
+  hotItems() { return G.invOrder.map((id) => ({ id, name: G.inv[id].name, desc: G.inv[id].desc || '' })); }
+  slotPic(it) {
+    const u = G.viewmodel && G.viewmodel.thumb(it.id);
+    return u ? `<img src="${u}" alt="">` : itemIcon(it);
+  }
   updateHotbar(dt) {
     const hb = this.hotbar || (this.hotbar = $('hotbar'));
     if (!hb) return;
-    const items = this.invItems(), key = items.map((i) => i.id).join(',');
+    const items = this.hotItems(), key = items.map((i) => i.id).join(',');
     if (key !== this.hotKey) {
+      const prev = this.hotKey ? this.hotKey.split(',').filter(Boolean) : [];
       this.hotKey = key;
-      hb.innerHTML = items.map((it, i) => `<div class="hs" data-i="${i}"><b>${i + 1}</b>${itemIcon(it)}</div>`).join('');
-      if (!this.hotWired) { this.hotWired = true; hb.addEventListener('click', (e) => { const s = e.target.closest('.hs'); if (s) this.selectHot(+s.dataset.i); }); }
-      this.hotSel = Math.min(this.hotSel ?? 0, items.length - 1);
-      // what was in hand got used up: back to the flashlight
-      if (G.held && !items.some((i) => i.id === G.held)) this.hotSel = 0;
-      if (this.lastCount !== undefined && items.length > this.lastCount) this.hotSel = items.length - 1; // what you just took
+      hb.innerHTML = items.map((it, i) => `<div class="hs" data-i="${i}"><b>${i + 1}</b>${this.slotPic(it)}</div>`).join('');
+      hb.classList.toggle('empty', !items.length);
+      if (!this.hotWired) { this.hotWired = true; hb.addEventListener('click', (e) => { const s = e.target.closest('.hs'); if (s) this.pickHot(+s.dataset.i); }); }
+      // keep what's in hand where it now sits; if it got used up, hands go back to just the flashlight
+      let sel = G.held ? items.findIndex((i) => i.id === G.held) : -1;
+      if (items.length > prev.length && this.hotPrimed) sel = items.length - 1; // what you just took
       // what you just took is in your hand, straight away
-      if (G.selectNext) { const j = items.findIndex((i) => i.id === G.selectNext); if (j >= 0) this.hotSel = j; G.selectNext = null; }
-      this.lastCount = items.length;
-      this.selectHot(this.hotSel);
+      if (G.selectNext) { const j = items.findIndex((i) => i.id === G.selectNext); if (j >= 0) sel = j; G.selectNext = null; }
+      this.hotPrimed = true;
+      this.selectHot(sel, sel >= 0 && G.held !== items[sel].id);
     }
     if (G.state === 'play' && !this.invOpen && !this.reading) {
-      for (let k = 1; k <= 9; k++) if (input.hit('Digit' + k) && k <= items.length) this.selectHot(k - 1);
-      if (input.wheel) { this.wheelAcc = (this.wheelAcc || 0) + input.wheel; if (Math.abs(this.wheelAcc) >= 50) { this.selectHot((this.hotSel + Math.sign(this.wheelAcc) + items.length) % items.length); this.wheelAcc = 0; } }
+      for (let k = 1; k <= 9; k++) if (input.hit('Digit' + k) && k <= items.length) this.pickHot(k - 1);
+      if (input.wheel && items.length) {
+        this.wheelAcc = (this.wheelAcc || 0) + input.wheel;
+        // round the slots and one step past the end, where nothing is in hand
+        if (Math.abs(this.wheelAcc) >= 50) { const n = items.length + 1; this.selectHot(((this.hotSel + 1 + Math.sign(this.wheelAcc)) % n + n) % n - 1, true); this.wheelAcc = 0; }
+      }
     }
     if (this.hotLively > 0) { this.hotLively -= dt; if (this.hotLively <= 0) { hb.classList.remove('lively'); const hn = $('hotName'); if (hn) hn.classList.remove('show'); } }
   }
-  selectHot(i) {
+  // a number key or a tap: that slot into your hand, or, if it's already there, put it away
+  pickHot(i) { this.selectHot(i === this.hotSel ? -1 : i, true); }
+  selectHot(i, show = true) {
     const hb = this.hotbar; if (!hb) return;
     this.hotSel = i;
     [...hb.children].forEach((c, k) => c.classList.toggle('sel', k === i));
+    const it = i >= 0 ? this.hotItems()[i] : null; G.held = it ? it.id : null;
+    if (!show) return;
     hb.classList.add('lively'); this.hotLively = 1.6;
-    const it = this.invItems()[i]; G.held = it ? it.id : null;
     // its name, just over the bar, while the bar is lit
     const hn = $('hotName');
-    if (hn && it) { hn.textContent = it.name; hn.classList.add('show'); }
+    if (hn) { hn.textContent = it ? it.name : 'Flashlight only'; hn.classList.add('show'); }
   }
   update(dt) {
     this.updateStamina(dt);
@@ -146,7 +162,7 @@ export class UI {
   }
   renderInv() {
     if (!this.invGrid) return;
-    this.invGrid.innerHTML = this.invItems().map((it) => `<div class="invItem" data-id="${it.id}">${itemIcon(it)}<span>${esc(it.name)}</span></div>`).join('');
+    this.invGrid.innerHTML = this.invItems().map((it) => `<div class="invItem" data-id="${it.id}">${this.slotPic(it)}<span>${esc(it.name)}</span></div>`).join('');
   }
   toggleInv(on = !this.invOpen) {
     if (!this.invEl || on === this.invOpen) return;
