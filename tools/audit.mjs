@@ -863,6 +863,55 @@ if (run('facade')) {
   report('facade', res);
 }
 
+// ---------- parking ----------
+// every parked car squarely in one painted space: square to the lines (within 3 degrees), crossing no stall line,
+// and no column standing in its footprint or in the 0.4 m in front of and behind it
+if (run('parking')) {
+  const res = await ev(() => {
+    const G = __G, fail = [];
+    const cars = globalThis.__PLACED_CARS || [];
+    const sets = [];
+    const b1 = G.world.floors.get(-1);
+    if (b1) sets.push({ name: 'garage', y: b1.y, lines: b1.stallLines || [], cols: (b1.pillars || []).map(([x, z]) => [x - 0.32, z - 0.32, x + 0.32, z + 0.32]) });
+    if (G.world.ext) sets.push({ name: 'outside', y: 0, lines: G.world.ext.stallLines || [], cols: [] });
+    let n = 0;
+    for (const c of cars) {
+      const S = sets.find((s) => Math.abs(c.y - s.y) < 1);
+      if (!S) continue;
+      n++;
+      const q = Math.round(c.yaw / (Math.PI / 2)) * (Math.PI / 2), off = Math.abs(c.yaw - q) * 57.3;
+      const name = `${S.name} car at ${c.x.toFixed(1)},${c.z.toFixed(1)}`;
+      if (off > 3) fail.push(`${name}: turned ${off.toFixed(1)} deg off square`);
+      // its footprint, axis-aligned to the nearest right angle
+      const alongZ = Math.abs(Math.cos(q)) > 0.5, hl = c.L / 2, hw = c.W / 2;
+      const fx = alongZ ? hw : hl, fz = alongZ ? hl : hw;
+      const hit = (r, x0, z0, x1, z1) => r[0] < x1 && r[2] > x0 && r[1] < z1 && r[3] > z0;
+      for (const l of S.lines) if (hit(l, c.x - fx, c.z - fz, c.x + fx, c.z + fz)) { fail.push(`${name}: sits across a stall line at ${((l[0] + l[2]) / 2).toFixed(2)},${((l[1] + l[3]) / 2).toFixed(2)}`); break; }
+      const ex = alongZ ? 0 : 0.4, ez = alongZ ? 0.4 : 0;
+      for (const p of S.cols) if (hit(p, c.x - fx - ex, c.z - fz - ez, c.x + fx + ex, c.z + fz + ez)) { fail.push(`${name}: a column at ${((p[0] + p[2]) / 2).toFixed(1)},${((p[1] + p[3]) / 2).toFixed(1)} is in its space`); break; }
+    }
+    // and no column in any painted space: between two neighbouring parallel lines of a row (a column standing
+    // on a line may reach a few cm into the spaces either side of it, as real ones do)
+    for (const S of sets) {
+      const rows = new Map();
+      for (const l of S.lines) { const vert = (l[3] - l[1]) > (l[2] - l[0]); const k = (vert ? 'v' : 'h') + (vert ? l[1].toFixed(1) + ':' + l[3].toFixed(1) : l[0].toFixed(1) + ':' + l[2].toFixed(1)); (rows.get(k) || rows.set(k, []).get(k)).push(l); }
+      for (const [k, ls] of rows) {
+        const vert = k[0] === 'v';
+        ls.sort((a, b) => vert ? a[0] - b[0] : a[1] - b[1]);
+        for (let i = 0; i + 1 < ls.length; i++) {
+          const a = ls[i], b = ls[i + 1];
+          // the space, and 0.8 m past each end of it (a column at its open end stands in front of the car's nose)
+          const r = vert ? [a[2], a[1] - 0.8, b[0], a[3] + 0.8] : [a[0] - 0.8, a[3], a[2] + 0.8, b[1]];
+          if ((vert ? b[0] - a[2] : b[1] - a[3]) > 3.6) continue; // not one space
+          for (const p of S.cols) { const ix = Math.min(r[2], p[2]) - Math.max(r[0], p[0]), iz = Math.min(r[3], p[3]) - Math.max(r[1], p[1]); if (ix > 0.35 && iz > 0.05) fail.push(`${S.name}: a column at ${((p[0] + p[2]) / 2).toFixed(1)},${((p[1] + p[3]) / 2).toFixed(1)} stands inside a painted space`); }
+        }
+      }
+    }
+    return { fail, summary: `${n} parked cars, ${sets.map((s) => s.lines.length + ' stall lines ' + s.name).join(', ')}` };
+  });
+  report('parking', res);
+}
+
 // ---------- zfight ----------
 // two surfaces in the same plane (within 0.35 mm indoors, 1 mm outside, where you see things from further off and
 // the depth buffer is coarser), facing the same way, overlapping by more than 2 cm2: the

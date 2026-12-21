@@ -64,6 +64,7 @@ export const b1 = {
       pillars.push([x, z]);
     }
     for (const [x, z] of [[18, 6], [24, 6], [30, 6], [18, 30], [24, 30], [30, 30], [30, 18], [30, 24]]) pillars.push([x, z]);
+    floor.pillars = pillars; // (the parking check reads these)
     for (const [x, z] of pillars) {
       P.pillar(B, g, x, z, { s: 0.6, h: H, mat: 'wall_conc' });
       B.box('yellow_metal', x, 0, z, 0.64, 0.9, 0.64); // bumper paint
@@ -98,24 +99,29 @@ export const b1 = {
       for (const bx of [6, 12, 36]) for (const sx of [-1, 1]) pipeCollar(B, 'pipe_red', [bx + sx * 0.25, SY, z], [bx + sx * 2, SY, z], 0.06);
     }
     // ---------------- stall lines and drive arrows ----------------
-    const stallRow = (x0, x1, z0, z1) => { for (let x = x0; x <= x1 + 0.01; x += 2.7) B.flat('paint_stall', x - 0.05, z0, x + 0.05, z1, 0.004); };
-    stallRow(1.2, 16.0, 0.6, 5.4); stallRow(25.5, 39.0, 0.6, 5.4);
+    // Spaces are 3 m wide, two to each 6 m column bay, so every column stands on a stall line, never in a space
+    // (at 2.7 m the lines drifted off the column grid and columns ended up in the middle of spaces)
+    const lines = floor.stallLines = []; // [x0, z0, x1, z1] (the parking check reads these)
+    const line = (x0, z0, x1, z1) => { lines.push([x0, z0, x1, z1]); B.flat('paint_stall', x0, z0, x1, z1, 0.004); };
+    const stallRow = (x0, x1, z0, z1) => { for (let x = x0; x <= x1 + 0.01; x += 3) line(x - 0.05, z0, x + 0.05, z1); };
+    stallRow(3, 15, 0.6, 5.4); stallRow(27, 39, 0.6, 5.4);
     // the north row stops where the exit lane starts (it used to run on under the lane, spaces cut by it)
-    stallRow(1.2, 16.0, 30.6, 35.4); stallRow(25.5, 28.2, 30.6, 35.4);
+    stallRow(3, 15, 30.6, 35.4); stallRow(24, 30, 30.6, 35.4);
     // two spaces off the lane's south side, between the columns, facing it
-    for (const x of [30.55, 33.25, 35.95]) B.flat('paint_stall', x - 0.05, 23.5, x + 0.05, 28.4, 0.004);
-    for (let z = 11; z < 27; z += 2.7) B.flat('paint_stall', 0.6, z - 0.05, 5.0, z + 0.05, 0.004);
+    for (const x of [30, 33, 36]) line(x - 0.05, 23.5, x + 0.05, 28.4);
+    for (let z = 12; z <= 27.01; z += 3) line(0.6, z - 0.05, 5.0, z + 0.05);
     B.flat('paint_yellow', 30.6, 28.9, 47.3, 29.0, 0.004); B.flat('paint_yellow', 30.6, 33.7, 47.3, 33.8, 0.004);
     // ---------------- cars ----------------
     const cars = [
-      [3.3, 3.0, R0, 'car_paint'], [8.7, 3.2, R180, 'car_paint3'], [14.1, 3.0, R0, 'car_paint2'],
-      [28.2, 3.1, R0, 'car_paint3'], [36.3, 3.0, R180, 'car_paint'],
-      [6.0 - 3.3, 33.0, R180, 'car_paint2'], [11.4, 33.1, R0, 'car_paint'], [31.9, 25.95, R180, 'car_paint3'], // (this one was parked in the exit lane)
-      [2.8, 15.0, R90, 'car_paint'], [2.8, 20.4, R270, 'car_paint3'],
+      // each in the middle of its space, square to its lines
+      [4.5, 3.0, R0, 'car_paint'], [7.5, 3.0, R180, 'car_paint3'], [13.5, 3.0, R0, 'car_paint2'],
+      [28.5, 3.0, R0, 'car_paint3'], [37.5, 3.0, R180, 'car_paint'],
+      [4.5, 33.0, R180, 'car_paint2'], [10.5, 33.0, R0, 'car_paint'], [31.5, 25.95, R180, 'car_paint3'], // (this one was parked in the exit lane)
+      [2.8, 16.5, R90, 'car_paint'], [2.8, 19.5, R270, 'car_paint3'],
     ];
     cars.forEach(([x, z, rot, paint], i) => P.car(B, g, x, z, rot, { paint, seed: i }));
     // one with a ticket under the wiper
-    note(floor, 'b1_ticket', 14.1 + 0.3, 1.02, 3.0 - 1.08, { ry: 0.1, kind: 'card', w: 0.1, h: 0.16, tilt: -0.6, noOcclusion: true, reach: 1.6 });
+    note(floor, 'b1_ticket', cars[2][0] + 0.3, 1.02, cars[2][1] - 1.08, { ry: 0.1, kind: 'card', w: 0.1, h: 0.16, tilt: -0.6, noOcclusion: true, reach: 1.6 });
     // a car with its alarm still armed: blinking LED on the dash. It goes off if you lean on it.
     const alarmCars = [cars[1], cars[7]];
     alarmCars.forEach(([x, z, rot], i) => {

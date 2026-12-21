@@ -504,6 +504,8 @@ function carGeo(kind) {
 export function car(B, g, x, z, rot, { paint = 'car_paint', seed = 9, coll = true, kind = null, headMat = 'laminate' } = {}) {
   const C = carGeo(kind || (seed % 3 === 1 ? 'suv' : 'sedan')), K = C.K;
   B.push(x, 0, z, rot);
+  // where every parked car went, in the world (the parking check reads these)
+  { const e = B.top.elements; (globalThis.__PLACED_CARS || (globalThis.__PLACED_CARS = [])).push({ x: e[12], y: e[13], z: e[14], yaw: Math.atan2(e[8], e[10]), L: K.L, W: K.W }); }
   B.geo(paint, C.lower); B.geo(paint, C.cabin);
   for (const gl of C.glass) B.geo('car_glass', gl);
   const hw = K.W / 2, f = -K.L / 2, r = K.L / 2; // front and rear faces in local z

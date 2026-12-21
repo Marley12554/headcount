@@ -363,6 +363,9 @@ export class Exterior {
     for (let z = -46; z < -30; z += 6) B.box('paint_yellow', 24, -0.149, z + 1.5, 0.1, 0.002, 3);
     for (let x = -18; x < -4; x += 2.8) B.box('paint_line', x, -0.149, 4, 0.1, 0.002, 5);
     for (let x = -18; x < -4; x += 2.8) B.box('paint_line', x, -0.149, 20, 0.1, 0.002, 5);
+    for (let x = -18; x < -4; x += 2.8) B.box('paint_line', x, -0.149, 30.5, 0.1, 0.002, 5); // a third row, where the old car stands
+    // (the parking check reads these: [x0, z0, x1, z1])
+    this.stallLines = []; for (const z of [4, 20, 30.5]) for (let x = -18; x < -4; x += 2.8) this.stallLines.push([x - 0.05, z - 2.5, x + 0.05, z + 2.5]);
     // plaza (pavers) in front of the tower and around the east side. The paving lies 3 mm proud of the tower's
     // floor slab, which runs out under the wall to the facade line: at 0 they flickered against each other at
     // every column base and doorway. The curbs stand 3 mm proud of the paving for the same reason
@@ -517,9 +520,10 @@ export class Exterior {
     B.cyl('plastic_dark', 23, 0.45, -15.4, 0.3, 0.28, 0.9, 12); this.circles.push({ x: 23, z: -15.4, r: 0.32 });
     // -------- west: the tower's parking lot --------
     B.push(0, -0.15, 0);
-    P.car(B, null, -9.5, 4.5, 0, { paint: 'car_paint3' }); this.box(-10.4, 2.3, -8.6, 6.7, 1.4);
-    P.car(B, null, -15.1, 20.5, Math.PI, { paint: 'car_paint2' }); this.box(-16, 18.3, -14.2, 22.7, 1.4);
-    P.car(B, null, -12.3, 30.5, 0.08); this.box(-13.3, 28.2, -11.3, 32.8, 1.4);
+    // each in the middle of a space (they used to sit on the lines)
+    P.car(B, null, -8.2, 4.2, 0, { paint: 'car_paint3' }); this.box(-9.1, 1.9, -7.3, 6.5, 1.4);
+    P.car(B, null, -13.8, 20.3, Math.PI, { paint: 'car_paint2' }); this.box(-14.7, 18.0, -12.9, 22.6, 1.4);
+    P.car(B, null, -11.0, 30.5, 0.025); this.box(-12.0, 28.2, -10.0, 32.8, 1.4);
     B.pop();
     // -------- chain-link fence round the clearing, the forest right behind it --------
     // a mesh panel the length of the run (texture in diamonds, the same everywhere), line posts at most 3 m

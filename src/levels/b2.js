@@ -122,7 +122,7 @@ export const b2 = {
       B.box(i === 2 ? 'lamp_off_amber' : 'plastic_dark', x + 0.7, 1.9, 1.755, 0.05, 0.05, 0.01);
     }
     g.rasterBox(1.4, 0.8, 9.4, 1.8, 2.2);
-    sign(B, 'MAIN SWITCHGEAR · 480V', 5.4, 2.05, 1.752, 0, 1.2, 0.14, { bg: '#c9a227', fg: '#111' });
+    sign(B, 'MAIN SWITCHGEAR · 480V', 5.4, 2.05, 1.758, 0, 1.2, 0.14, { bg: '#c9a227', fg: '#111' }); // (it spans the gap between two cabinets, so it can't be seated on one: 8 mm out from their faces)
     for (const z of [4.5, 7.0]) { B.box('painted_metal', 0.9, 0.8, z, 0.6, 1.5, 1.6); g.rasterBox(0.6, z - 0.8, 1.2, z + 0.8, 2.3); }
     // someone was sleeping down here
     B.box('couch', 8.2, 0, 8.4, 0.8, 0.08, 2.0, 0.15); // (a mattress on the floor: you walk over it; it used to stop you dead, with a box wider than the mattress)
