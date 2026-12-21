@@ -230,6 +230,8 @@ export const b2 = {
     P.whiteboard(B, 17.5, 1.1, 8.38, 0, 2.2, 1.0);
 
     // ---------------- generator room ----------------
+    // its door had no sign, so it read as one more plant-room door; a plate over it on the corridor side
+    sign(B, 'GENERATOR ROOM', 29.378, 2.36, 10.6, -Math.PI / 2, 0.72, 0.12, { bg: '#c9a227', fg: '#111' });
     const gen = floor.gen = { primes: 0, running: false, fuel: 0, cranking: false };
     B.box('steel_dark', 38, 0, 5, 7.0, 0.25, 3.6); // skid
     B.box('gen_body', 38, 0.25, 5, 6.4, 1.9, 3.0);
