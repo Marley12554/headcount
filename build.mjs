@@ -19,6 +19,9 @@ const h = crypto.createHash('sha256').update(out);
 for (const f of ['manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png']) if (fs.existsSync(f)) h.update(fs.readFileSync(f));
 const version = h.digest('hex').slice(0, 12) + (dev ? '-dev' : '');
 out = out.split('__HCBUILD__').join(version);
+// when it was built, New York time (stamped after the hash, so a rebuild of the same game keeps its version)
+const when = new Date().toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' ET';
+out = out.split('__HCDATE__').join(when);
 fs.writeFileSync('index.html', out);
 fs.writeFileSync('sw.js', fs.readFileSync('src/sw.js', 'utf8').split('__HCBUILD__').join(version));
 console.log('built', (out.length / 1024).toFixed(0) + 'KB', dev ? '(dev)' : '', version);

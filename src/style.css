@@ -98,6 +98,8 @@ body.touch .tb#tbRun.low svg { stroke: #e9a640; } body.touch .tb#tbRun.out svg {
 #loadbar i { display: block; height: 100%; width: 0; background: rgba(230,222,205,.7); transition: width .2s; }
 #loadmsg { margin-top: calc(12px * var(--ui)); font-size: calc(11px * var(--ui)); letter-spacing: .2em; opacity: .4; text-transform: uppercase; }
 #title { background: radial-gradient(ellipse at center, rgba(10,10,10,.35), rgba(0,0,0,.92)); z-index: 10; }
+/* which build this is, small in the corner, so an installed copy can be checked against the newest push */
+#ver { position: absolute; right: calc(calc(12px * var(--ui)) + env(safe-area-inset-right)); bottom: calc(calc(10px * var(--ui)) + env(safe-area-inset-bottom)); font-family: 'Helvetica Neue', Arial, sans-serif; font-size: calc(10px * var(--ui)); letter-spacing: .06em; color: rgba(207,200,182,.38); user-select: text; -webkit-user-select: text; }
 #title .premise { margin-top: calc(26px * var(--ui)); max-width: min(calc(470px * var(--ui)), 84vw); text-align: center; font-family: 'Helvetica Neue', Arial, sans-serif; font-weight: 300; font-size: calc(15px * var(--ui)); line-height: 1.65; letter-spacing: .03em; color: #cfc8b6; opacity: .72; }
 #title .sub { margin-top: calc(18px * var(--ui)); font-family: Georgia, serif; font-style: italic; opacity: .55; font-size: calc(15px * var(--ui)); }
 /* an installed copy that just updated itself says so, once */
