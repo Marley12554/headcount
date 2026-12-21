@@ -8,7 +8,8 @@ import { input } from './input.js';
 const FLASH_OFF = [0.1, -0.12, -0.12];
 export class Flashlight {
   constructor(scene) {
-    const s = this.spot = new THREE.SpotLight(0xfff1dc, 0, 45, 0.66, 0.6, 1.3);
+    // a strong torch: it has to beat the dim light everywhere by a lot, and reach down a long corridor
+    const s = this.spot = new THREE.SpotLight(0xfff1dc, 0, 70, 0.74, 0.55, 1.12);
     s.map = flashlightCookie();
     s.castShadow = true;
     s.shadow.mapSize.set(1024, 1024);
@@ -29,8 +30,8 @@ export class Flashlight {
     this.q = new THREE.Quaternion();
     this.pos = new THREE.Vector3();
     this.dir = new THREE.Vector3(0, 0, -1);
-    this.baseInt = 75;
-    this.spillK = 0.022;
+    this.baseInt = 115;
+    this.spillK = 0.015;
     this.flick = 0;
     this.hitDist = 10;
   }
