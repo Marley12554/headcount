@@ -1,5 +1,5 @@
 // The Q wheel's marks and You go first: Search goes and looks where you aimed, Watch stands off and faces it,
-// Danger is walked round and refused, looking at a mark and pressing Q takes it off, You go first keeps a few steps ahead of you.
+// Danger is walked round and refused, looking at a mark and pressing Z takes it off, You go first keeps a few steps ahead of you.
 // usage: npm run dev && CHROME_PATH=... node tools/marks.mjs
 import { open } from './harness.mjs';
 const { ev, close } = await open({ w: 960, h: 540 });
@@ -14,14 +14,17 @@ const r = await ev(() => {
   const cmds = []; const c0 = pa.command.bind(pa); pa.command = (id) => { cmds.push(id); return c0(id); };
   const fresh = () => { place(16, 25.25, E); pa.enable(true); pa.place(15.2, 12, 25.6, E); pa.setMode('follow'); pa.searchCool = 1e9; (pa.marks || []).slice().forEach((m) => pa.dropMark(m)); said.length = 0; cmds.length = 0; idle(0.5); };
 
-  // the Q key itself: hold Q, move the mouse left (Search), let go
+  // Q does nothing to do with marks any more
+  fresh(); I.pressed.KeyQ = true; frame({ KeyQ: true }); frame({});
+  if (pa.wheelOpen) fails.push('Q still opens a wheel');
+  // the Z key itself: hold Z, move the mouse left (Search), let go
   fresh();
-  I.pressed.KeyQ = true; frame({ KeyQ: true });
-  rows.push(`Q pressed: wheel ${pa.wheelOpen ? 'open' : 'shut'} (${pa.wk})`);
-  if (!pa.wheelOpen || pa.wk !== 'Q') fails.push('Q did not open the mark wheel');
-  frame({ KeyQ: true }, { mdx: -110, mdy: -10 }); rows.push(`  aiming left picks ${pa.wheel.items[pa.wheelSel] ? pa.wheel.items[pa.wheelSel].id : pa.wheelSel}`);
+  I.pressed.KeyZ = true; frame({ KeyZ: true });
+  rows.push(`Z pressed: wheel ${pa.wheelOpen ? 'open' : 'shut'} (${pa.wk})`);
+  if (!pa.wheelOpen || pa.wk !== 'Q') fails.push('Z did not open the mark wheel');
+  frame({ KeyZ: true }, { mdx: -110, mdy: -10 }); rows.push(`  aiming left picks ${pa.wheel.items[pa.wheelSel] ? pa.wheel.items[pa.wheelSel].id : pa.wheelSel}`);
   frame({});
-  if (cmds[0] !== 'search') fails.push(`letting go of Q said ${cmds[0] || 'nothing'}, not search`);
+  if (cmds[0] !== 'search') fails.push(`letting go of Z said ${cmds[0] || 'nothing'}, not search`);
   // Search: it goes and looks, the mark shows while it does, and goes when it's done
   const hadMark = !!(pa.jobMark && pa.jobMark.kind === 'search');
   let reach = 99; const t1 = idle(30, () => { reach = Math.min(reach, Math.hypot(pa.pos.x - (pa.goal ? pa.goal.x : 99), pa.pos.z - (pa.goal ? pa.goal.z : 99))); return pa.mode === 'follow'; });
@@ -67,16 +70,16 @@ const r = await ev(() => {
     if (!offSnap) fails.push('the snap stayed after looking away');
     if (most > (pa.marks || []).length) fails.push('more mark icons than marks while aiming round');
     G.game.aim(dm.x, dm.y, dm.z); idle(0.2);
-    I.pressed.KeyQ = true; frame({ KeyQ: true }); frame({});
+    I.pressed.KeyZ = true; frame({ KeyZ: true }); frame({});
     const gone = !(pa.marks || []).some((m) => m.kind === 'danger');
-    rows.push(`  Q while snapped: mark gone ${gone}, wheel ${pa.wheelOpen ? 'open' : 'shut'}, icons left ${nEl()}, said ${said.slice(-1)}`);
-    if (!gone) fails.push('Q on the snapped mark did not remove it');
-    if (pa.wheelOpen) fails.push('Q on the snapped mark opened the wheel');
+    rows.push(`  Z while snapped: mark gone ${gone}, wheel ${pa.wheelOpen ? 'open' : 'shut'}, icons left ${nEl()}, said ${said.slice(-1)}`);
+    if (!gone) fails.push('Z on the snapped mark did not remove it');
+    if (pa.wheelOpen) fails.push('Z on the snapped mark opened the wheel');
     if (nEl()) fails.push('the removed mark left its icon on screen');
     // and Q anywhere else still opens the wheel
-    G.game.tp(16, 12, 25.25, E, 0); idle(0.1); I.pressed.KeyQ = true; frame({ KeyQ: true });
-    rows.push(`  Q looking elsewhere: wheel ${pa.wheelOpen ? 'open' : 'shut'}`);
-    if (!pa.wheelOpen) fails.push('Q away from any mark did not open the wheel');
+    G.game.tp(16, 12, 25.25, E, 0); idle(0.1); I.pressed.KeyZ = true; frame({ KeyZ: true });
+    rows.push(`  Z looking elsewhere: wheel ${pa.wheelOpen ? 'open' : 'shut'}`);
+    if (!pa.wheelOpen) fails.push('Z away from any mark did not open the wheel');
     I.pressed.Escape = true; frame({}); frame({});
     if (pa.wheel && pa.wheel.items.some((w) => w.id === 'clear')) fails.push('Clear mark is still on the wheel');
   }

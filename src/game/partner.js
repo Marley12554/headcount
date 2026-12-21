@@ -99,7 +99,7 @@ const WHEEL = [
   { id: 'hide', label: 'Hide' },
   { id: 'talk', label: 'Talk' },
 ];
-// Q: marks on the spot you're aiming at
+// Z: marks on the spot you're aiming at
 const ICONS = {
   search: '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 15l5.5 5.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
   watch: '<svg viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>',
@@ -471,13 +471,13 @@ export class Partner {
     if (!this.wheelOpen) {
       if (G.state === 'play' && !G.ui.reading) {
         if (input.hit('KeyT')) this.openWheel('T');
-        // aiming right at a mark (the crosshair has snapped onto it): Q takes it away, no wheel
-        else if (input.hit('KeyQ')) { if (this.snapMark && this.marks && this.marks.includes(this.snapMark)) { this.removeMark(this.snapMark); } else this.openWheel('Q'); }
+        // aiming right at a mark (the crosshair has snapped onto it): Z takes it away, no wheel
+        else if (input.hit('KeyZ')) { if (this.snapMark && this.marks && this.marks.includes(this.snapMark)) { this.removeMark(this.snapMark); } else this.openWheel('Q'); }
       }
       return;
     }
     if (G.state !== 'play') { this.closeWheel(false); return; }
-    const key = this.wk === 'Q' ? 'KeyQ' : 'KeyT', n = this.wheel.items.length;
+    const key = this.wk === 'Q' ? 'KeyZ' : 'KeyT', n = this.wheel.items.length;
     // the mouse picks a direction while the wheel is up; letting go of the key (or a click) says it
     this.wx = clamp(this.wx + input.mdx, -140, 140); this.wy = clamp(this.wy + input.mdy, -140, 140);
     // the middle changes nothing, so a swipe across to the far side passes straight through;
