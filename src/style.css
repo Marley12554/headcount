@@ -31,9 +31,7 @@ body.invOpen #hotbar, body.invOpen #hotName { opacity: 0; }
 /* on a phone too it sits at the bottom, between the stick and the buttons, clear of the home bar, and takes
    taps: the HUD goes over the touch controls (it lets every other touch through) */
 body.touch #hud { z-index: 6; }
-body.touch #hotbar { pointer-events: auto; bottom: calc(calc(8px * var(--ui)) + env(safe-area-inset-bottom)); }
-body.touch #hotbar .hs { width: calc(52px * var(--ui)); height: calc(52px * var(--ui)); }
-body.touch #hotName { bottom: calc(calc(72px * var(--ui)) + env(safe-area-inset-bottom)); }
+body.touch #hotbar { pointer-events: auto; }
 /* what E does on the thing you're looking at: the key on the edge of its outline, and the words */
 #usePrompt { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: calc(8px * var(--ui)); opacity: 0; will-change: transform, opacity; }
 #usePrompt .key { min-width: calc(30px * var(--ui)); height: calc(30px * var(--ui)); box-sizing: border-box; padding: 0 calc(6px * var(--ui)); border: calc(2px * var(--ui)) solid #f3e5ab; border-radius: calc(6px * var(--ui)); background: rgba(12,10,8,.8); color: #fbf1c8; font: 700 calc(17px * var(--ui))/1 'Helvetica Neue', Arial, sans-serif; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 calc(9px * var(--ui)) rgba(243,229,171,.45), inset 0 calc(-2px * var(--ui)) 0 rgba(243,229,171,.25); }
@@ -56,7 +54,6 @@ body.touch #hotName { bottom: calc(calc(72px * var(--ui)) + env(safe-area-inset-
 #stamIcon.out { animation: stamPulse .85s ease-in-out infinite; }
 #stam.low { border-color: rgba(233,166,64,.6); } #stam.low i { background: #e9a640; }
 #stam.tired { border-color: rgba(224,83,60,.7); } #stam.tired i { background: #e0533c; }
-body.touch #stamIcon { display: none; }
 body.touch .tb#tbRun.low svg { stroke: #e9a640; } body.touch .tb#tbRun.out svg { stroke: #e0533c; } body.touch .tb#tbRun.out { opacity: .45; }
 /* crouching: a small figure in the bottom-left corner while you're down (so it's clear why you can't run) */
 #crouchInd { position: absolute; left: calc(calc(22px * var(--ui)) + env(safe-area-inset-left)); bottom: calc(calc(22px * var(--ui)) + env(safe-area-inset-bottom)); width: calc(40px * var(--ui)); height: calc(40px * var(--ui)); opacity: 0; transition: opacity .2s; }
@@ -64,10 +61,8 @@ body.touch .tb#tbRun.low svg { stroke: #e9a640; } body.touch .tb#tbRun.out svg {
 #crouchInd circle { fill: #f3e5ab; stroke: none; }
 #crouchInd.show { opacity: .85; }
 /* on a phone the joystick lives bottom-left, so the figure sits top-left, inside the safe area */
-body.touch #crouchInd { bottom: auto; top: calc(calc(14px * var(--ui)) + env(safe-area-inset-top)); left: calc(calc(16px * var(--ui)) + env(safe-area-inset-left)); }
 #stam.tired i { animation: stamPulse .85s ease-in-out infinite; }
 @keyframes stamPulse { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
-body.touch #stam { height: calc(8px * var(--ui)); bottom: calc(calc(96px * var(--ui)) + env(safe-area-inset-bottom)); }
 #caption { position: absolute; left: env(safe-area-inset-left); right: env(safe-area-inset-right); bottom: calc(calc(132px * var(--ui)) + env(safe-area-inset-bottom)); text-align: center; font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-size: calc(19px * var(--ui)); color: rgba(225,218,200,.88); text-shadow: 0 0 calc(6px * var(--ui)) #000, 0 0 calc(2px * var(--ui)) #000; opacity: 0; transition: opacity .6s; padding: 0 20%; letter-spacing: .02em; }
 #caption.show { opacity: 1; transition: opacity .25s; }
 #vcursor { position: absolute; width: calc(10px * var(--ui)); height: calc(10px * var(--ui)); margin: -5px 0 0 -5px; border-radius: 50%; border: calc(1.5px * var(--ui)) solid rgba(240,232,215,.8); display: none; box-shadow: 0 0 calc(4px * var(--ui)) #000; }

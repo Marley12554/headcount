@@ -57,6 +57,8 @@ export const input = {
     if (this.touchMode) return;
     this.touchMode = true;
     document.body.classList.add('touch');
+    // the HUD's scale depends on it (see ui.js): work it out again
+    try { window.dispatchEvent(new Event('resize')); } catch (e) { /* ignore */ }
   },
   initTouch() {
     const coarse = window.matchMedia && matchMedia('(hover: none) and (pointer: coarse)').matches;

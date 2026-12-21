@@ -26,7 +26,15 @@ export class UI {
   constructor() {
     // everything on screen is drawn in --ui steps: 1 on a laptop or phone, bigger on a big screen (about 1.6 on a 1440p one),
     // so the HUD and the menus are the same size to the eye whatever the screen
-    const uiScale = () => { const k = Math.min(innerWidth / 1500, innerHeight / 820); document.documentElement.style.setProperty('--ui', Math.max(1, Math.min(2, k)).toFixed(3)); };
+    // On a phone the in-game HUD (hotbar, sprint bar, prompts, captions) is the computer's layout scaled
+    // down to the screen, in proportion; the touch buttons and the menus keep the size a thumb needs
+    const uiScale = () => {
+      const k = Math.min(innerWidth / 1500, innerHeight / 820);
+      document.documentElement.style.setProperty('--ui', Math.max(1, Math.min(2, k)).toFixed(3));
+      const hud = document.getElementById('hud');
+      if (hud) { if (document.body.classList.contains('touch')) hud.style.setProperty('--ui', Math.max(0.45, Math.min(2, k)).toFixed(3)); else hud.style.removeProperty('--ui'); }
+    };
+    this.uiScale = uiScale;
     uiScale(); addEventListener('resize', uiScale);
     this.ret = $('reticle'); this.cap = $('caption');
     this.invEl = $('invScreen'); this.invGrid = this.invEl ? this.invEl.querySelector('.invGrid') : null; this.invOpen = false;
