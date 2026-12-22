@@ -103,7 +103,8 @@ export function doStairLead(pa, dt) {
   if (pa.mem && G.t - pa.mem.t < 3 && Math.abs(pa.mem.level - Math.round(pa.pos.y / 4)) <= 1) { pa.say(pa.mem.kind === 'seen' ? 'leadNoSeen' : 'leadNoHeard'); pa.setMode('follow'); return idle(true); }
   // you've gone off onto a floor (not just through the doorway behind it), or turned back the other way well behind it
   const back = pa.slStep !== 0 && (p.pos.y - pa.pos.y) * pa.slStep < -6;
-  if ((pa.slDoor == null && pz && pz.kind === 'floor' && !stairLeadWanted(pa) && Math.hypot(p.pos.x - DOOR_FLOOR[0], p.pos.z - DOOR_FLOOR[1]) > 4) || back) { pa.setMode('follow'); return idle(); }
+  // (off the stairs onto a floor, and not stood in the doorway looking out at them: going first on the stairs is over)
+  if ((pa.slDoor == null && pz && pz.kind === 'floor' && !stairLeadWanted(pa)) || back) { pa.setMode('follow'); return idle(); }
   const w = pa.route && pa.route[pa.ri];
   if (!w && pa.slDoor != null) {
     // through the door and in: it waits for you to come in, then goes on ahead on the floor

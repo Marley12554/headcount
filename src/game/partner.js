@@ -22,6 +22,7 @@ const tv = new THREE.Vector3(), tv2 = new THREE.Vector3(), tq = new THREE.Quater
 // what it says. Plain lines, picked at random, never the same one twice running
 const LINES = {
   follow: ['Right behind you.', 'Okay. Lead the way.', 'With you.', 'Go on, I\'m here.', 'Sticking with you.'],
+  followFar: ['On my way.', 'Coming to you.', 'Coming. Stay put a second.', 'Heading your way.'],
   free: ['I\'ll poke around.', 'Okay. I\'ll look around nearby.', 'Doing my thing. Shout if you need me.', 'I\'ll keep close-ish.'],
   closeEnd: ['I\'m going to have a look around.', 'I\'ll start looking around again.', 'Going to poke around a bit.'],
   what: ['What?', 'What is it?', '...What?', 'Is there something on my face?', 'You\'re staring.', 'Can I help you?', 'I can see you looking.', 'Yes?', 'Okay, this is weird.'],
@@ -552,7 +553,13 @@ export class Partner {
   command(id) {
     const p = G.player;
     if (id === 'talk') { this.smallTalk(); return; }
-    if (id === 'follow') { this.setMode('follow'); this.closeUntil = G.t + CLOSE_SECS; this.searchCool = 20; this.say('follow', { now: true }); return; }
+    if (id === 'follow') {
+      this.setMode('follow'); this.closeUntil = G.t + CLOSE_SECS; this.searchCool = 20;
+      // "With you" only when it is: beside you on the same storey with nothing between; otherwise it's coming
+      const pz = p.zone, d = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z), sameStorey = Math.abs(p.pos.y - this.pos.y) < 1.5;
+      const near = sameStorey && d < 4.5 && (!(pz && pz.kind === 'floor' && this.onFloor) || pz.floor.grid.walkLine(this.pos.x, this.pos.z, p.pos.x, p.pos.z));
+      this.say(near ? 'follow' : 'followFar', { now: true }); return;
+    }
     if (id === 'free') { this.setMode('follow'); this.closeUntil = 0; this.searchCool = 2; this.hideHere = false; this.say('free', { now: true }); return; }
     if (id === 'wait') { this.setMode('wait'); this.say('wait', { now: true }); return; }
     if (id === 'hide') {
@@ -676,7 +683,7 @@ export class Partner {
   // the flights. It drops it the moment it sees you
   doSeek(dt) {
     const p = G.player, here = this.zone;
-    if (this.lastSawP && G.t - this.lastSawP.t < 0.5 && Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) < 18) { this.setMode('follow'); this.sayReunion(); return this.idle(dt, false); }
+    if (this.lastSawP && G.t - this.lastSawP.t < 0.5 && Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) < 18) { this.seekAfter = 0; this.setMode('follow'); this.sayReunion(); return this.idle(dt, false); }
     if (!here) return this.idle(dt, false);
     const lvl = here.kind === 'floor' ? here.level : here.kind === 'stair' ? Math.round(this.pos.y / 4) : null;
     if (lvl === null) { this.setMode('follow'); return this.idle(dt, false); }
@@ -696,6 +703,12 @@ export class Partner {
       if (this.seekLookT > 4) {
         this.lookSweep = 0;
         const nx = this.lastSawP && Math.hypot(this.lastSawP.x - this.pos.x, this.lastSawP.z - this.pos.z) > 4 ? this.lastSawP : null;
+        // you're not where it was going, but you're close (this storey or the next, where it can hear you moving):
+        // it goes on after where you are now, a few times, before it decides it has lost you
+        const pz = G.player.zone, pp = G.player.pos;
+        const near = pz && pz.kind === 'floor' && Math.abs(pz.level - lvl) <= 1 && Math.hypot(pp.x - this.pos.x, pp.z - this.pos.z) < 30;
+        if (near && (this.seekAfter = (this.seekAfter || 0) + 1) <= 4) { this.startSeek({ level: pz.level, x: pp.x, z: pp.z }, null); return this.idle(dt, false); }
+        this.seekAfter = 0;
         if (nx) this.startSeek(nx, null);
         else { this.setMode('wait'); this.waitingForYou = true; if (!this.apartSaid) { this.apartSaid = true; this.say('separated'); } }
       }
@@ -2084,7 +2097,11 @@ export class Partner {
     if (this.tense > 0.7) this.wasScared = true;
     else if (this.wasScared && this.tense < 0.2) { this.wasScared = false; this.say('relief'); }
     // apart and back together
-    const pz = p.zone, apart = !pz || !this.zone || pz.kind !== this.zone.kind || (pz.kind === 'floor' && pz.level !== this.level) || Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) > 22;
+    // apart: a storey or more between you, or well away from each other. (Just the stair door between, you on the
+    // floor and it on the landing a few steps off, isn't apart: it counted as apart, and after 12 s of that it
+    // said "Where'd you go?" with you just outside the door)
+    const pz = p.zone, dXZ = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
+    const apart = !pz || !this.zone || Math.abs(p.pos.y - this.pos.y) > 2.2 || dXZ > 22 || (pz.kind !== this.zone.kind && dXZ > 9);
     this.apartT = apart && this.mode !== 'wait' && this.mode !== 'hide' ? (this.apartT || 0) + 0.15 : 0;
     if (this.apartT > 12 && !this.apartSaid && this.tense < 0.4) { this.apartSaid = true; this.say('separated'); }
     if (this.apartSaid && !apart && Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) < 5 && this.tense < 0.4) { this.apartSaid = false; this.sayReunion(); }
