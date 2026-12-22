@@ -9,6 +9,7 @@ export function cnv(w, h) {
 
 let ANISO = 4;
 export function setAniso(a) { ANISO = a; }
+export function getAniso() { return ANISO; }
 
 export function tex(c, { srgb = true, rep = [1, 1], wrap = true, mip = true, nearest = false } = {}) {
   const t = new THREE.CanvasTexture(c);
@@ -108,185 +109,6 @@ const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a
 // ---------- material texture generators. Each returns {map, normal, rough?} ----------
 const cache = {};
 function cached(key, fn) { return cache[key] || (cache[key] = fn()); }
-
-// painted wall: one tile = 2m wide x 2.8m tall (v covers full wall height)
-export function wallPaint(key, color, { grime = 1, seed = 1, scuff = 1 } = {}) {
-  return cached('wall' + key, () => {
-    const w = 256, h = 360;
-    const base = hex(color);
-    const n = fbm(w, h, 4, 5, seed);
-    const n2 = fbm(w, h, 16, 3, seed + 7);
-    const wn = whiteNoise(w, h, seed + 3);
-    const c = cnv(w, h);
-    const hgt = new Float32Array(w * h);
-    paint(c, (x, y, i) => {
-      const v = 1 - y / h; // 0 bottom .. 1 top
-      let k = 0.86 + n[i] * 0.22 + (wn[i] - 0.5) * 0.04;
-      const bottomGrime = Math.max(0, 1 - v / 0.25) * grime * (0.25 + n2[i] * 0.4);
-      const topStain = Math.max(0, (v - 0.82) / 0.18) * grime * Math.max(0, n2[i] - 0.45) * 1.4;
-      k *= 1 - bottomGrime * 0.5 - topStain * 0.35;
-      hgt[i] = n2[i] * 0.6 + wn[i] * 0.4;
-      const col = mix3(base, [base[0] * 0.75, base[1] * 0.7, base[2] * 0.55], topStain + bottomGrime * 0.5);
-      return [col[0] * k, col[1] * k, col[2] * k];
-    });
-    const ctx = c.getContext('2d');
-    const r = mulberry32(seed + 99);
-    // scuffs
-    for (let s = 0; s < 18 * scuff; s++) {
-      const x = r() * w, y = h * (0.62 + r() * 0.34);
-      ctx.strokeStyle = `rgba(30,26,22,${0.05 + r() * 0.12})`;
-      ctx.lineWidth = 1 + r() * 2;
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (r() - 0.5) * 30, y + (r() - 0.5) * 4); ctx.stroke();
-    }
-    // drips from top
-    for (let s = 0; s < 6 * grime; s++) {
-      const x = r() * w, len = 20 + r() * 120;
-      const g = ctx.createLinearGradient(0, 0, 0, len);
-      g.addColorStop(0, `rgba(80,60,30,${0.1 + r() * 0.15})`); g.addColorStop(1, 'rgba(80,60,30,0)');
-      ctx.fillStyle = g; ctx.fillRect(x, 0, 1 + r() * 2.5, len);
-    }
-    return {
-      map: tex(c),
-      normal: tex(normalFromHeight(hgt, w, h, 1.2), { srgb: false }),
-      scale: [2, 2.8],
-    };
-  });
-}
-
-export function concrete(key, color = '#7d7a73', { seed = 5, formwork = true, stains = 1 } = {}) {
-  return cached('conc' + key, () => {
-    const w = 512, h = 512;
-    const base = hex(color);
-    const n = fbm(w, h, 6, 6, seed);
-    const n2 = fbm(w, h, 2, 3, seed + 11);
-    const wn = whiteNoise(w, h, seed + 2);
-    const hgt = new Float32Array(w * h);
-    const c = cnv(w, h);
-    paint(c, (x, y, i) => {
-      let k = 0.7 + n[i] * 0.4 + (wn[i] - 0.5) * 0.1;
-      const pit = wn[i] > 0.995 ? 0.5 : 1;
-      k *= pit;
-      const st = Math.max(0, n2[i] - 0.55) * 2 * stains * 0.6;
-      k *= 1 - st * 0.4;
-      if (formwork && (y % 256 < 2)) k *= 0.8;
-      hgt[i] = n[i] * 0.7 + wn[i] * 0.3 - (pit < 1 ? 0.5 : 0);
-      return [base[0] * k, base[1] * k * (1 - st * 0.03), base[2] * k * (1 - st * 0.08)];
-    });
-    return { map: tex(c), normal: tex(normalFromHeight(hgt, w, h, 2.5), { srgb: false }), scale: [3, 3] };
-  });
-}
-
-export function carpet(key, color = '#3c434a', { seed = 9, stains = 1, tile = true } = {}) {
-  return cached('carpet' + key, () => {
-    const w = 256, h = 256;
-    const base = hex(color);
-    const wn = whiteNoise(w, h, seed);
-    const n = fbm(w, h, 4, 4, seed + 1);
-    const ns = fbm(w, h, 3, 3, seed + 5);
-    const hgt = new Float32Array(w * h);
-    const c = cnv(w, h);
-    paint(c, (x, y, i) => {
-      // 2x2 carpet tiles per texture, alternating direction shade
-      const tx = Math.floor(x / 128), ty = Math.floor(y / 128);
-      const dir = tile ? ((tx + ty) % 2 ? 1.06 : 0.94) : 1;
-      const fib = tile ? ((tx + ty) % 2 ? Math.sin(x * 1.7) : Math.sin(y * 1.7)) * 0.04 : 0;
-      let k = (0.8 + wn[i] * 0.3 + n[i] * 0.15 + fib) * dir;
-      const seam = tile && (x % 128 < 1 || y % 128 < 1) ? 0.75 : 1;
-      k *= seam;
-      const st = Math.max(0, ns[i] - 0.62) * 2.5 * stains * 0.6;
-      hgt[i] = wn[i];
-      return [base[0] * k * (1 - st * 0.3), base[1] * k * (1 - st * 0.35), base[2] * k * (1 - st * 0.45)];
-    });
-    return { map: tex(c), normal: tex(normalFromHeight(hgt, w, h, 0.8), { srgb: false }), scale: [1, 1] };
-  });
-}
-
-export function stoneTiles(key, color = '#2a2a2c', { seed = 3, size = 1 } = {}) {
-  return cached('stone' + key, () => {
-    const w = 512, h = 512;
-    const base = hex(color);
-    const n = fbm(w, h, 3, 6, seed);
-    const v = fbm(w, h, 2, 4, seed + 1);
-    const wn = whiteNoise(w, h, seed + 4);
-    const hgt = new Float32Array(w * h);
-    const rough = cnv(w, h);
-    const c = cnv(w, h);
-    const tileVar = mulberry32(seed + 77);
-    const tv = [0, 0, 0, 0].map(() => 0.85 + tileVar() * 0.3);
-    paint(c, (x, y, i) => {
-      const tix = Math.floor(x / 256) + Math.floor(y / 256) * 2;
-      const grout = (x % 256 < 2 || y % 256 < 2);
-      const vein = Math.pow(1 - Math.abs(Math.sin((v[i] * 8 + x * 0.004) * Math.PI)), 18);
-      const fleck = wn[i] > 0.985 ? 1.8 : 1;
-      let k = (0.7 + n[i] * 0.5) * tv[tix] * fleck;
-      k += vein * 0.6;
-      if (grout) k = 0.35;
-      hgt[i] = grout ? 0 : 1;
-      return [base[0] * k, base[1] * k, base[2] * k * 1.03];
-    });
-    paint(rough, (x, y, i) => {
-      const grout = (x % 256 < 2 || y % 256 < 2);
-      const g = grout ? 230 : 40 + n[i] * 90;
-      return [g, g, g];
-    });
-    return { map: tex(c), normal: tex(normalFromHeight(hgt, w, h, 1), { srgb: false }), rough: tex(rough, { srgb: false }), scale: [2 * size, 2 * size] };
-  });
-}
-
-export function ceilingTile(key, { seed = 21, stains = 1, color = '#bdb8ad', fissures = true } = {}) {
-  return cached('ceil' + key, () => {
-    const w = 256, h = 256;
-    const base = hex(color);
-    const wn = whiteNoise(w, h, seed);
-    const n = fbm(w, h, 8, 3, seed + 3);
-    const st = fbm(w, h, 2, 4, seed + 8);
-    const hgt = new Float32Array(w * h);
-    const c = cnv(w, h);
-    paint(c, (x, y, i) => {
-      const gx = x % 128, gy = y % 128;
-      const grid = gx < 3 || gy < 3;
-      const fissure = fissures && n[i] < 0.38 ? 0.8 : 1;
-      let k = (0.88 + wn[i] * 0.12) * fissure;
-      const s = Math.max(0, st[i] - 0.6) * 3 * stains;
-      if (grid) { k = 0.95; hgt[i] = 1; } else hgt[i] = 0.6 + wn[i] * 0.2 - (fissure < 1 ? 0.3 : 0);
-      const col = mix3(base, [120, 90, 50], s * 0.6);
-      return [col[0] * k, col[1] * k, col[2] * k];
-    });
-    // stain rings
-    const ctx = c.getContext('2d');
-    const r = mulberry32(seed + 30);
-    for (let s = 0; s < 2 * stains; s++) {
-      const x = r() * w, y = r() * h, rad = 10 + r() * 30;
-      ctx.strokeStyle = `rgba(110,80,40,${0.15 + r() * 0.2})`; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.ellipse(x, y, rad, rad * (0.6 + r() * 0.4), r() * 3, 0, 7); ctx.stroke();
-      ctx.fillStyle = `rgba(110,80,40,0.08)`; ctx.fill();
-    }
-    return { map: tex(c), normal: tex(normalFromHeight(hgt, w, h, 1), { srgb: false }), scale: [1.2, 1.2] };
-  });
-}
-
-export function woodVeneer(key, color = '#5a3a24', { seed = 31, planks = 4, vertical = false } = {}) {
-  return cached('wood' + key, () => {
-    const w = 256, h = 512;
-    const base = hex(color);
-    const n = fbm(w, h, 2, 4, seed, 0.5, 8);
-    const wn = whiteNoise(w, h, seed + 1);
-    const c = cnv(w, h);
-    const hgt = new Float32Array(w * h);
-    const pv = mulberry32(seed + 3);
-    const pk = Array.from({ length: planks }, () => 0.85 + pv() * 0.3);
-    paint(c, (x, y, i) => {
-      const p = Math.floor((x / w) * planks);
-      const grain = Math.sin((x * 0.6 + n[i] * 40) * 0.9) * 0.5 + 0.5;
-      let k = (0.75 + grain * 0.2 + n[i] * 0.15 + wn[i] * 0.04) * pk[p];
-      const seam = (x % (w / planks)) < 1.2 ? 0.6 : 1;
-      k *= seam;
-      hgt[i] = grain * 0.3 + (seam < 1 ? -1 : 0);
-      return [base[0] * k, base[1] * k, base[2] * k];
-    });
-    return { map: tex(c), normal: tex(normalFromHeight(hgt, w, h, 0.6), { srgb: false }), scale: [1.5, 3] };
-  });
-}
 
 export function tiles(key, color = '#d8d6cf', { seed = 41, n = 8, grout = '#6b665c', dirt = 1, res = 256, gw = 2 } = {}) {
   return cached('tiles' + key, () => {
@@ -427,34 +249,6 @@ export function fabric(key, color = '#4d5560', { seed = 61 } = {}) {
   });
 }
 
-export function drywall(key, { seed = 71, finished = false } = {}) {
-  return cached('dry' + key, () => {
-    const w = 256, h = 360;
-    const n = fbm(w, h, 4, 4, seed);
-    const wn = whiteNoise(w, h, seed + 1);
-    const c = cnv(w, h);
-    paint(c, (x, y, i) => {
-      let k = 0.78 + n[i] * 0.1 + wn[i] * 0.05;
-      // tape seam at x ~ 0 and x ~ w/2 (1.2m sheets in 2m tile ≈ close enough)
-      const sx = Math.min(x % 154, 154 - (x % 154));
-      if (!finished && sx < 9) k = 0.9 - (n[i] - 0.5) * 0.1;
-      return [212 * k, 208 * k, 198 * k];
-    });
-    const ctx = c.getContext('2d');
-    if (!finished) {
-      const r = mulberry32(seed + 5);
-      ctx.fillStyle = 'rgba(70,70,70,0.6)';
-      for (let x = 0; x < w; x += 154) for (let y = 10; y < h; y += 24) {
-        ctx.fillRect(x + 20 + r() * 2, y, 2, 2); ctx.fillRect(x + 134 + r() * 2, y, 2, 2);
-      }
-      ctx.fillStyle = 'rgba(90,60,40,0.7)';
-      ctx.font = 'bold 14px sans-serif';
-      ctx.fillText('↓ 11-E', 60, 200);
-    }
-    return { map: tex(c), normal: null, scale: [2, 2.8] };
-  });
-}
-
 export function plywood(key = 'a', { seed = 81 } = {}) {
   return cached('ply' + key, () => {
     const w = 256, h = 256;
@@ -467,55 +261,6 @@ export function plywood(key = 'a', { seed = 81 } = {}) {
       return [196 * k, 160 * k, 110 * k];
     });
     return { map: tex(c), normal: null, scale: [1.2, 1.2] };
-  });
-}
-
-export function asphalt(key = 'a', { seed = 91 } = {}) {
-  return cached('asph' + key, () => {
-    const w = 512, h = 512;
-    const wn = whiteNoise(w, h, seed);
-    const n = fbm(w, h, 3, 5, seed + 1);
-    const pud = fbm(w, h, 2, 4, seed + 7);
-    const c = cnv(w, h), rough = cnv(w, h);
-    const hgt = new Float32Array(w * h);
-    paint(c, (x, y, i) => {
-      const puddle = pud[i] > 0.58;
-      let k = 0.55 + wn[i] * 0.35 + n[i] * 0.2;
-      if (puddle) k *= 0.55;
-      hgt[i] = puddle ? 0.3 : wn[i];
-      return [52 * k, 52 * k, 54 * k];
-    });
-    paint(rough, (x, y, i) => {
-      const p = pud[i];
-      // standing water stays glossy but never mirror-sharp: a mirror-flat texel turns every light into a
-      // blown-out white spot, and per-texel roughness noise into glitter
-      const g = p > 0.58 ? 70 : p > 0.52 ? 110 : 170 + n[i] * 50;
-      return [g, g, g];
-    });
-    return { map: tex(c), normal: tex(normalFromHeight(hgt, w, h, 0.6), { srgb: false }), rough: tex(rough, { srgb: false }), scale: [6, 6] };
-  });
-}
-
-export function pavers(key = 'a', color = '#5d5a55', { seed = 101 } = {}) {
-  return cached('pav' + key, () => {
-    const w = 256, h = 256;
-    const base = hex(color);
-    const wn = whiteNoise(w, h, seed);
-    const n = fbm(w, h, 4, 4, seed + 1);
-    const pud = fbm(w, h, 2, 4, seed + 4);
-    const c = cnv(w, h), rough = cnv(w, h);
-    const hgt = new Float32Array(w * h);
-    paint(c, (x, y, i) => {
-      const row = Math.floor(y / 32);
-      const xo = (x + (row % 2) * 32) % 64;
-      const gr = xo < 2 || y % 32 < 2;
-      hgt[i] = gr ? 0 : 1;
-      let k = gr ? 0.4 : 0.75 + wn[i] * 0.15 + n[i] * 0.2;
-      if (pud[i] > 0.6) k *= 0.6;
-      return [base[0] * k, base[1] * k, base[2] * k];
-    });
-    paint(rough, (x, y, i) => { const g = pud[i] > 0.6 ? 15 : 120 + wn[i] * 60; return [g, g, g]; });
-    return { map: tex(c), normal: tex(normalFromHeight(hgt, w, h, 1.5), { srgb: false }), rough: tex(rough, { srgb: false }), scale: [2, 2] };
   });
 }
 

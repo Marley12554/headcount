@@ -68,7 +68,6 @@ function flightGeometry(run, w, uv = 0.6) {
 }
 
 defineMat('stair_nosing', () => new THREE.MeshStandardMaterial({ color: 0x9c8a2a, roughness: 0.7 }));
-defineMat('stair_conc', () => { const m = M('fl_conc').clone(); return m; });
 
 function numberTex(L) {
   return canvasTex(256, 256, (c, w, h) => {

@@ -29,7 +29,7 @@ export class Elevator {
     const B = new Builder();
     const x0 = E.x0, x1 = E.x1, z0 = E.z0, z1 = E.z1, H = 2.4;
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-    B.box('fl_lino', cx, -0.12, cz, x1 - x0, 0.12, z1 - z0);
+    B.box('fl_lift', cx, -0.12, cz, x1 - x0, 0.12, z1 - z0);
     B.box('steel', cx, H, cz, x1 - x0, 0.08, z1 - z0);
     B.box('em_troffer', cx, H - 0.006, cz, 1.2, 0.006, 1.2);
     // walls (brushed steel panels)

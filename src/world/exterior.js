@@ -33,7 +33,6 @@ defineMat('hydrant_cap', () => new THREE.MeshStandardMaterial({ color: 0x6e6a62,
 defineMat('hivis', () => new THREE.MeshStandardMaterial({ color: 0xb8c21c, roughness: 0.8 }));
 defineMat('brick', () => { const t = brickTex(); t.repeat.set(1, 1); return new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 }); });
 defineMat('granite', () => new THREE.MeshStandardMaterial({ color: 0x2c2b2a, roughness: 0.3, metalness: 0.1 }));
-defineMat('curb', () => { const m = M('sidewalk').clone(); return m; });
 defineMat('lamp_pole', () => new THREE.MeshStandardMaterial({ color: 0x222426, roughness: 0.6, metalness: 0.6 }));
 defineMat('em_amber', () => new THREE.MeshStandardMaterial({ color: 0x221100, emissive: 0xffa020, emissiveIntensity: 0, roughness: 0.4 }));
 defineMat('em_head', () => new THREE.MeshStandardMaterial({ color: 0x333333, emissive: 0xfff6e0, emissiveIntensity: 1.6, roughness: 0.3 }));

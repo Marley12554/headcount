@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import * as T from './textures.js';
 import { G } from '../game/state.js';
+import * as S from './sheets.js';
 import { antiTile } from './antitile.js';
 
 const cache = {};
@@ -35,56 +36,80 @@ function floorMat(set, opts = {}) {
   return m;
 }
 
+// a surface drawn from one of the shared grey sheets (sheets.js), tinted to its own colour, laid and dirtied by place
+// (antitile.js): color, rough, bump (how strongly the sheet's relief shows), and the rest is antiTile's
+const lin = (v) => new THREE.Color().setRGB(v, v, v, THREE.SRGBColorSpace).r;
+function surf(sheet, color, { rough = 0.85, metal = 0, bump = 1, ...lay } = {}) {
+  const m = std({ color, roughness: rough, metalness: metal });
+  m.color.multiplyScalar(1 / lin(sheet.base));
+  m.map = sheet.map; m.normalMap = sheet.normal || null;
+  if (m.normalMap) m.normalScale = new THREE.Vector2(bump, bump);
+  return antiTile(m, { size: sheet.size, ...lay });
+}
+const paint = (color, o) => surf(S.paintSheet(), color, { rough: 0.92, bump: 0.5, world: true, dirt: 0.3, wall: 1, ...o });
+const conc = (color, o) => surf(S.concreteSheet(), color, { rough: 0.94, bump: 0.55, world: true, dirt: 0.7, ...o });
+const ceil = (color, o, smooth) => surf(S.ceilingSheet(!smooth), color, { rough: 1, bump: 0.6, grid: [2, 2], shade: 0.035, dirt: 0.22, leak: 0.5, ...o });
+const wood = (color, o) => surf(S.woodSheet(), color, { rough: 0.5, bump: 0.5, shade: 0.12, dirt: 0.15, joint: 0.004, ...o });
+// the lobby's polished stone: slabs cut from one long sheet, thin joints, a little dulled by dust
+const stone = (color, o) => surf(S.stoneSheet(), color, { rough: 0.25, slab: [1, 1], metres: 1, joint: 0.004, vein: 0.6, dirt: 0.25, ...o });
+// furniture, whose own uv runs once over each face
+function plainWood(color, rough) { const s = S.woodSheet(), m = std({ color, roughness: rough }); m.color.multiplyScalar(1 / lin(s.base)); m.map = s.map; m.normalMap = s.normal; m.normalScale = new THREE.Vector2(0.4, 0.4); return m; }
+const wet = () => (G.rain ? { damp: 1, gloss: 0.85 } : { damp: 0.75, gloss: 0.3 });
+
 const defs = {
   // walls
-  wall_office: () => fromSet(T.wallPaint('office', '#b9b2a4', { seed: 2 }), { rough: 0.92 }),
-  wall_office2: () => fromSet(T.wallPaint('office2', '#9fa59f', { seed: 4 }), { rough: 0.92 }),
-  wall_core: () => fromSet(T.wallPaint('core', '#a8a194', { seed: 6, grime: 1.4 }), { rough: 0.9 }),
-  wall_lobby: () => fromSet(T.woodVeneer('lobbywall', '#6e5442', { seed: 7, planks: 2 }), { rough: 0.55 }),
-  wall_stone: () => wallTileMat(T.stoneTiles('lobbystone', '#6a6762', { seed: 13 }), 2, { rough: 0.4 }), // 1 m square slabs
-  wall_base: () => fromSet(T.wallPaint('basement', '#7c8579', { seed: 8, grime: 2, scuff: 2 }), { rough: 0.95 }),
-  wall_conc: () => fromSet(T.concrete('wallc', '#77746d', { seed: 9 }), { rough: 0.95 }),
-  wall_stair: () => fromSet(T.wallPaint('stair', '#8e8a7f', { seed: 10, grime: 1.6, scuff: 2 }), { rough: 0.95 }),
+  wall_office: () => paint('#b9b2a4'),
+  wall_office2: () => paint('#9fa59f'),
+  wall_core: () => paint('#a8a194', { rough: 0.9, wall: 1.2, dirt: 0.36 }),
+  wall_lobby: () => wood('#6e5442', { rough: 0.55, plank: [1, 4], tall: true }),
+  wall_stone: () => stone('#6a6762', { shade: 0.08, slab: [2, 2.8] }), // 1 m square slabs
+  wall_base: () => paint('#7c8579', { rough: 0.95, wall: 1.45, dirt: 0.5 }),
+  wall_conc: () => conc('#77746d', { form: true, wall: 0.55, foot: 0.8 }),
+  wall_stair: () => paint('#8e8a7f', { rough: 0.95, wall: 1, foot: 0.5, dirt: 0.5 }),
   // restroom wall tile: 15 cm square glazed tiles (8 to a 1.2 m sheet), thin joints
   wall_rest: () => wallTileMat(T.tiles('rest', '#cfccc2', { seed: 11, n: 8, res: 512, gw: 3 }), 1.2, { rough: 0.35 }),
   // the ocean accents: blue glass mosaic (5 cm chips) and a running-wave border course (15 cm tiles)
   tile_ocean: () => wallTileMat(T.oceanMosaic('a', { seed: 81 }), 0.6, { rough: 0.2 }),
   tile_wave: () => { const m = wallTileMat(T.waveBorder('a', '#cfccc2', { seed: 83 }), 0.6, { rough: 0.3 }); m.map.repeat.y = m.normalMap.repeat.y = 2.8 / 0.15; return m; },
-  wall_exec: () => fromSet(T.woodVeneer('exec', '#3d2618', { seed: 12, planks: 3 }), { rough: 0.45 }),
-  wall_records: () => fromSet(T.wallPaint('records', '#9aa38f', { seed: 14, grime: 1.2 }), { rough: 0.92 }),
-  wall_server: () => fromSet(T.wallPaint('server', '#c4c7c6', { seed: 15, grime: 0.6 }), { rough: 0.9 }),
-  wall_reno: () => fromSet(T.drywall('reno', { seed: 16 }), { rough: 0.95 }),
-  wall_reno_fin: () => fromSet(T.wallPaint('renofin', '#c9c4b8', { seed: 17, grime: 0.2, scuff: 0.2 }), { rough: 0.95 }),
-  wall_white: () => fromSet(T.wallPaint('white', '#d1ccc0', { seed: 18, grime: 0.8 }), { rough: 0.9 }),
-  facade: () => fromSet(T.concrete('facade', '#4a4a4c', { seed: 19, formwork: false }), { rough: 0.8 }),
+  wall_exec: () => wood('#3d2618', { rough: 0.45, plank: [0.667, 4], tall: true }),
+  wall_records: () => paint('#9aa38f', { wall: 1.1 }),
+  wall_server: () => paint('#c4c7c6', { rough: 0.9, wall: 0.6, dirt: 0.2 }),
+  wall_reno: () => surf(S.drywallSheet(), '#d4d0c6', { rough: 0.95, plank: [1.22, 2.44], board: true, shade: 0.03, mark: 0.09, dirt: 0.25, joint: 0 }),
+  wall_reno_fin: () => paint('#c9c4b8', { rough: 0.95, wall: 0.25, dirt: 0.15 }),
+  wall_white: () => paint('#d1ccc0', { rough: 0.9, wall: 0.85 }),
+  facade: () => conc('#4a4a4c', { rough: 0.8, dirt: 0.6 }),
   __base: () => std({ color: 0x1c1b1a, roughness: 0.6 }),
-  part: () => fromSet(T.fabric('part', '#4f5863', { seed: 20 }), { rough: 1 }),
+  part: () => { const t = T.fabric('part', '#4f5863', { seed: 20 }), m = std({ roughness: 1 }); m.map = t.map; m.normalMap = t.normal; m.normalScale = new THREE.Vector2(0.4, 0.4); return antiTile(m, { size: 0.4, world: true, dirt: 0.3 }); },
   part_cap: () => std({ color: 0x55585c, roughness: 0.6, metalness: 0.3 }),
   frame: () => std({ color: 0x2b2d30, roughness: 0.5, metalness: 0.6 }),
   frame_light: () => std({ color: 0x8b8f93, roughness: 0.4, metalness: 0.7 }),
 
   // floors
-  fl_carpet: () => floorMat(T.carpet('gray', '#3d4249', { seed: 30 }), { rough: 1 }),
-  fl_carpet2: () => floorMat(T.carpet('blue', '#2f3a46', { seed: 31 }), { rough: 1 }),
-  fl_carpet_exec: () => floorMat(T.carpet('exec', '#4a1f22', { seed: 32, tile: false, stains: 0.5 }), { rough: 1 }),
-  fl_stone: () => floorMat(T.stoneTiles('floorstone', '#55534f', { seed: 33 }), { rough: 0.25 }),
-  fl_conc: () => floorMat(T.concrete('floorc', '#6d6b66', { seed: 34, formwork: false, stains: 1.5 }), { rough: 0.85 }),
-  fl_conc_wet: () => floorMat(T.concrete('floorcw', '#5c5a55', { seed: 35, formwork: false, stains: 2 }), { rough: 0.35 }),
-  fl_vinyl: () => floorMat(T.tiles('vinyl', '#a9a395', { seed: 36, n: 4, grout: '#8d877b', dirt: 1.5 }), { rough: 0.55 }),
-  fl_tile: () => floorMat(T.tiles('resttile', '#8d8c86', { seed: 37, n: 12, grout: '#4d4a44', dirt: 2 }), { rough: 0.4 }),
-  fl_tile_wc: () => floorMat(T.tiles('resttile2', '#8d8c86', { seed: 37, n: 12, grout: '#4d4a44', dirt: 0.6 }), { rough: 0.4 }), // the same tile, mopped
-  fl_raised: () => floorMat(T.tiles('raised', '#9da1a3', { seed: 38, n: 2, grout: '#3a3d40', dirt: 0.4 }), { rough: 0.5, metal: 0.2 }),
-  fl_lino: () => floorMat(T.tiles('lino', '#7b7a6c', { seed: 39, n: 3, grout: '#6a695c', dirt: 1 }), { rough: 0.5 }),
-  fl_wood: () => floorMat(T.woodVeneer('floorwood', '#3b2a1e', { seed: 40, planks: 6 }), { rough: 0.4 }),
+  fl_carpet: () => surf(S.carpetSheet(), '#3d4249', { rough: 1, bump: 0.5, grid: [1, 1], shade: 0.05, dirt: 0.45 }),
+  fl_carpet2: () => surf(S.carpetSheet(), '#2f3a46', { rough: 1, bump: 0.5, grid: [1, 1], shade: 0.05, dirt: 0.45 }),
+  fl_carpet_exec: () => surf(S.carpetSheet(false), '#4a1f22', { rough: 1, bump: 0.5, world: true, dirt: 0.4 }),
+  fl_stone: () => stone('#55534f', { shade: 0.1, dirt: 0.4 }),
+  fl_conc: () => conc('#6d6b66', { rough: 0.85, dirt: 0.8, damp: 0.45, gloss: 0.15 }),
+  fl_conc_wet: () => conc('#5c5a55', { rough: 0.8, dirt: 0.8, damp: 0.8, gloss: G.rain ? 0.8 : 0.3 }),
+  fl_vinyl: () => floorMat(T.tiles('vinyl', '#a9a395', { seed: 36, n: 4, grout: '#8d877b', dirt: 0.3, res: 512 }), { rough: 0.55 }),
+  fl_tile: () => floorMat(T.tiles('resttile', '#8d8c86', { seed: 37, n: 12, grout: '#4d4a44', dirt: 0.5, res: 512, gw: 3 }), { rough: 0.4 }),
+  fl_tile_wc: () => floorMat(T.tiles('resttile2', '#8d8c86', { seed: 37, n: 12, grout: '#4d4a44', dirt: 0.3, res: 512, gw: 3 }), { rough: 0.4 }), // the same tile, mopped
+  fl_raised: () => floorMat(T.tiles('raised', '#9da1a3', { seed: 38, n: 2, grout: '#3a3d40', dirt: 0.2, res: 512 }), { rough: 0.5, metal: 0.2 }),
+  fl_lino: () => floorMat(T.tiles('lino', '#7b7a6c', { seed: 39, n: 3, grout: '#6a695c', dirt: 0.3, res: 512 }), { rough: 0.5 }),
+  fl_wood: () => wood('#3b2a1e', { rough: 0.42, plank: [0.18, 2.1], shade: 0.2, dirt: 0.3, joint: 0.003 }),
+
+  stair_conc: () => conc('#6d6b66', { rough: 0.85, dirt: 0.7 }), // the stairs' treads and landings
+  fl_lift: () => { const m = floorMat(T.tiles('lino', '#7b7a6c', { seed: 39, n: 3, grout: '#6a695c', dirt: 0.3, res: 512 }), { rough: 0.5 }); return antiTile(m, { grid: [3, 3], shade: 0.05, dirt: 0.5, still: true }); }, // the lift's floor: it moves
+  curb: () => conc('#5a5853', { rough: 0.8, dirt: 0.6 }),
 
   // ceilings
-  ce_tile: () => floorMat(T.ceilingTile('a', { seed: 50 }), { rough: 1 }),
-  ce_tile_wc: () => floorMat(T.ceilingTile('wc', { seed: 55, stains: 0.15, fissures: false }), { rough: 1 }), // the restrooms' smooth, kept-clean ceiling tiles
-  ce_tile_dirty: () => floorMat(T.ceilingTile('b', { seed: 51, stains: 3, color: '#a9a497' }), { rough: 1 }),
-  ce_conc: () => floorMat(T.concrete('ceilc', '#5e5c58', { seed: 52, formwork: false }), { rough: 1 }),
+  ce_tile: () => ceil('#bdb8ad'),
+  ce_tile_wc: () => ceil('#bdb8ad', { leak: 0, dirt: 0.2 }, true), // the restrooms' smooth, kept-clean ceiling tiles
+  ce_tile_dirty: () => ceil('#a9a497', { leak: 1.5, dirt: 0.55, shade: 0.06 }),
+  ce_conc: () => conc('#5e5c58', { rough: 1, dirt: 0.6 }),
   ce_dark: () => std({ color: 0x1a1a1a, roughness: 1 }),
-  ce_wood: () => floorMat(T.woodVeneer('ceilwood', '#2e2018', { seed: 53, planks: 8 }), { rough: 0.7 }),
-  ce_lobby: () => floorMat(T.ceilingTile('lobby', { seed: 54, stains: 0.3, color: '#8f8a80' }), { rough: 1 }),
+  ce_wood: () => wood('#2e2018', { rough: 0.7, plank: [0.14, 2.4], shade: 0.2, joint: 0.004 }),
+  ce_lobby: () => ceil('#8f8a80', { leak: 0.35 }),
 
   // misc
   glass: () => {
@@ -100,7 +125,7 @@ const defs = {
     const m = new THREE.MeshStandardMaterial({ map: s.map, color: 0xe0e6ea, roughness: 0.4, transparent: true, opacity: 1, depthWrite: false, side: THREE.DoubleSide });
     return m;
   },
-  door_wood: () => fromSet(T.woodVeneer('door', '#6b4a30', { seed: 60, planks: 1, }), { rough: 0.55 }),
+  door_wood: () => wood('#6b4a30', { rough: 0.55, thing: true, shade: 0.06, dirt: 0 }),
   door_steel: () => fromSet(T.metal('doorsteel', '#5f6467', { seed: 61, brushed: false, rust: 0.2 }), { rough: 0.6, metal: 0.4 }),
   door_fire: () => fromSet(T.metal('doorfire', '#7a2b22', { seed: 62, brushed: false, rust: 0.3 }), { rough: 0.65, metal: 0.3 }),
   steel: () => fromSet(T.metal('steel', '#8a8e91', { seed: 63 }), { rough: 0.35, metal: 0.85 }),
@@ -108,8 +133,8 @@ const defs = {
   rust: () => fromSet(T.metal('rust', '#6d6a64', { seed: 65, rust: 1.4 }), { rough: 0.8, metal: 0.4 }),
   painted_metal: () => fromSet(T.metal('pm', '#7f857f', { seed: 66, brushed: false, rust: 0.3 }), { rough: 0.6, metal: 0.3 }),
   yellow_metal: () => fromSet(T.metal('ym', '#b08f2a', { seed: 67, brushed: false, rust: 0.5 }), { rough: 0.6, metal: 0.3 }),
-  desk: () => fromSet(T.woodVeneer('desk', '#8a7458', { seed: 70, planks: 1 }), { rough: 0.6 }),
-  desk_dark: () => fromSet(T.woodVeneer('deskd', '#3a281c', { seed: 71, planks: 1 }), { rough: 0.35 }),
+  desk: () => plainWood('#8a7458', 0.6),
+  desk_dark: () => plainWood('#3a281c', 0.35),
   laminate: () => std({ color: 0xb9b3a6, roughness: 0.55 }),
   plastic_dark: () => std({ color: 0x1d1e20, roughness: 0.45 }),
   plastic_gray: () => std({ color: 0x6b6e71, roughness: 0.6 }),
@@ -133,37 +158,26 @@ const defs = {
   car_paint2: () => std({ color: 0x5c1f1c, roughness: 0.35, metalness: 0.5 }),
   car_paint3: () => std({ color: 0x8d8f8c, roughness: 0.3, metalness: 0.6 }),
   car_glass: () => new THREE.MeshStandardMaterial({ color: 0x0b0e11, roughness: 0.05, metalness: 0.4, transparent: true, opacity: 0.75 }),
-  asphalt: () => floorMat(T.asphalt('a'), { rough: 0.34 }),
-  pavers: () => floorMat(T.pavers('a'), { rough: 0.4 }),
-  sidewalk: () => floorMat(T.concrete('side', '#5a5853', { seed: 80, formwork: false, stains: 2 }), { rough: 0.42 }),
+  asphalt: () => surf(S.asphaltSheet(), '#2c2b2a', { rough: G.rain ? 0.6 : 0.9, bump: 0.7, world: true, dirt: 0.5, ...wet() }),
+  pavers: () => surf(S.paverSheet(), '#5d5a55', { rough: 0.72, bump: 0.6, grid: [4, 8], bond: true, shade: 0.13, dirt: 0.5, ...wet() }),
+  sidewalk: () => conc('#5a5853', { rough: 0.8, dirt: 0.7, ...wet() }),
   emissive_white: () => new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xfff4e0, emissiveIntensity: 1 }),
   black: () => new THREE.MeshBasicMaterial({ color: 0x000000 }),
   rack: () => std({ color: 0x17191b, roughness: 0.5, metalness: 0.5 }),
   water: () => {
     const m = new THREE.MeshStandardMaterial({ color: 0x0c0d0c, roughness: 0.04, metalness: 0.3, transparent: true, opacity: 0.82, depthWrite: false });
-    m.normalMap = T.concrete('waternrm', '#777777', { seed: 999, formwork: false }).normal;
+    m.normalMap = S.rippleSheet().normal;
     m.normalScale = new THREE.Vector2(0.15, 0.15);
     return m;
   },
 };
 
-// how each surface hides its repeats (see antitile.js): whole tiles shuffled on grid textures, cross-faded
-// reads on the rest; and how much large grime is laid over it in world space
+// the tiled floors and walls that keep their own sheet (textures.tiles): every tile takes the face of a random one
 const ANTI = {
-  wall_office: { blend: true, uOnly: true, macro: 0.16 }, wall_office2: { blend: true, uOnly: true, macro: 0.16 },
-  wall_core: { blend: true, uOnly: true, macro: 0.2 }, wall_base: { blend: true, uOnly: true, macro: 0.26 },
-  wall_conc: { blend: true, macro: 0.24 }, wall_stair: { blend: true, uOnly: true, macro: 0.24 },
-  wall_rest: { grid: [10, 10], macro: 0.16 }, wall_records: { blend: true, uOnly: true, macro: 0.18 },
-  wall_server: { blend: true, uOnly: true, macro: 0.12 }, wall_reno: { blend: true, macro: 0.14 },
-  wall_reno_fin: { blend: true, uOnly: true, macro: 0.1 }, wall_white: { blend: true, uOnly: true, macro: 0.16 },
-  wall_stone: { grid: [2, 2], macro: 0.1 }, facade: { blend: true, macro: 0.2 },
-  fl_carpet: { macro: 0.22 }, fl_carpet2: { macro: 0.22 }, fl_carpet_exec: { blend: true, macro: 0.2 },
-  fl_stone: { grid: [2, 2], macro: 0.12 }, fl_conc: { blend: true, macro: 0.3 }, fl_conc_wet: { blend: true, macro: 0.3 },
-  fl_vinyl: { grid: [4, 4], macro: 0.22 }, fl_tile: { grid: [12, 12], macro: 0.3 }, fl_raised: { grid: [2, 2], macro: 0.1 },
-  fl_lino: { grid: [3, 3], macro: 0.2 }, fl_wood: { macro: 0.14 },
-  ce_tile: { grid: [2, 2], macro: 0.14 }, ce_tile_dirty: { grid: [2, 2], macro: 0.24 }, ce_conc: { blend: true, macro: 0.2 },
-  ce_lobby: { grid: [2, 2], macro: 0.1 }, ce_wood: { macro: 0.1 },
-  asphalt: { blend: true, macro: 0.22 }, pavers: { grid: [4, 4], macro: 0.22 }, sidewalk: { blend: true, macro: 0.26 },
+  wall_rest: { grid: [8, 8], shade: 0.05, dirt: 0.2 }, fl_vinyl: { grid: [4, 4], shade: 0.05, dirt: 0.5 },
+  fl_tile: { grid: [12, 12], shade: 0.1, dirt: 0.6 }, fl_tile_wc: { grid: [12, 12], shade: 0.08, dirt: 0.25 },
+  fl_raised: { grid: [2, 2], shade: 0.04, dirt: 0.25 }, fl_lino: { grid: [3, 3], shade: 0.05, dirt: 0.5 },
+  tile_ocean: { grid: [12, 12], shade: 0.06, dirt: 0.2 },
 };
 export function M(key) {
   if (cache[key]) return cache[key];

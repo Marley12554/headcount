@@ -8,7 +8,6 @@ import { Interact } from './game/interact.js';
 import { Flashlight, LightPool } from './game/lights.js';
 import { Renderer } from './render/renderer.js';
 import { M, allMats } from './render/materials.js';
-import { setAntiTile } from './render/antitile.js';
 import { World } from './world/world.js';
 import { Exterior } from './world/exterior.js';
 import { Stairwell } from './world/stair.js';
@@ -130,7 +129,6 @@ async function boot() {
   requestAnimationFrame(loop);
   window.__G = G;
   window.__route = planRoute; // (for the test tools: a way on foot between floors)
-  window.__antiTile = setAntiTile; // (for the test tools: surfaces with and without their repeats broken up)
 }
 
 export function warmUp(renderer, scene, cam) {
