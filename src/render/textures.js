@@ -233,7 +233,7 @@ export function stoneTiles(key, color = '#2a2a2c', { seed = 3, size = 1 } = {}) 
   });
 }
 
-export function ceilingTile(key, { seed = 21, stains = 1, color = '#bdb8ad' } = {}) {
+export function ceilingTile(key, { seed = 21, stains = 1, color = '#bdb8ad', fissures = true } = {}) {
   return cached('ceil' + key, () => {
     const w = 256, h = 256;
     const base = hex(color);
@@ -245,7 +245,7 @@ export function ceilingTile(key, { seed = 21, stains = 1, color = '#bdb8ad' } = 
     paint(c, (x, y, i) => {
       const gx = x % 128, gy = y % 128;
       const grid = gx < 3 || gy < 3;
-      const fissure = n[i] < 0.38 ? 0.8 : 1;
+      const fissure = fissures && n[i] < 0.38 ? 0.8 : 1;
       let k = (0.88 + wn[i] * 0.12) * fissure;
       const s = Math.max(0, st[i] - 0.6) * 3 * stains;
       if (grid) { k = 0.95; hgt[i] = 1; } else hgt[i] = 0.6 + wn[i] * 0.2 - (fissure < 1 ? 0.3 : 0);
@@ -288,9 +288,9 @@ export function woodVeneer(key, color = '#5a3a24', { seed = 31, planks = 4, vert
   });
 }
 
-export function tiles(key, color = '#d8d6cf', { seed = 41, n = 8, grout = '#6b665c', dirt = 1 } = {}) {
+export function tiles(key, color = '#d8d6cf', { seed = 41, n = 8, grout = '#6b665c', dirt = 1, res = 256, gw = 2 } = {}) {
   return cached('tiles' + key, () => {
-    const w = 256, h = 256;
+    const w = res, h = res;
     const base = hex(color), g = hex(grout);
     const nn = fbm(w, h, 4, 4, seed);
     const wn = whiteNoise(w, h, seed + 2);
@@ -298,13 +298,91 @@ export function tiles(key, color = '#d8d6cf', { seed = 41, n = 8, grout = '#6b66
     const hgt = new Float32Array(w * h);
     const s = w / n;
     paint(c, (x, y, i) => {
-      const gr = (x % s < 2 || y % s < 2);
+      const gr = (x % s < gw || y % s < gw);
       hgt[i] = gr ? 0 : 1;
       if (gr) { const k = 0.8 + nn[i] * 0.4 * dirt; return [g[0] * k, g[1] * k, g[2] * k]; }
       const k = 0.88 + wn[i] * 0.06 + nn[i] * 0.1 - Math.max(0, nn[i] - 0.6) * dirt * 0.45;
       return [base[0] * k, base[1] * k, base[2] * k];
     });
     return { map: tex(c), normal: tex(normalFromHeight(hgt, w, h, 1.5), { srgb: false }), scale: [1.2, 1.2] };
+  });
+}
+
+// Pool-style glass mosaic in ocean blues: n x n square chips with light grout. The colour drifts in slow
+// swells across the sheet (whole periods, so it tiles), each chip a little different, like real mosaic.
+export function oceanMosaic(key, { seed = 81, n = 12, res = 288 } = {}) {
+  return cached('ocean' + key, () => {
+    const w = res, h = res, s = w / n;
+    const deep = hex('#1d4a66'), mid = hex('#2f7090'), light = hex('#6aaec2'), foam = hex('#a9d3da');
+    const g = hex('#c4c2b8');
+    const r = mulberry32(seed);
+    const chip = [];
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const u = (i + 0.5) / n, v = (j + 0.5) / n;
+      const swell = 0.5 + 0.5 * Math.sin(2 * Math.PI * (u + 0.18 * Math.sin(2 * Math.PI * v) + v));
+      let t = swell * 0.75 + (r() - 0.5) * 0.5;
+      t = clamp(t, 0, 1);
+      let col = t < 0.5 ? mix3(deep, mid, t / 0.5) : mix3(mid, light, (t - 0.5) / 0.5);
+      if (r() < 0.05) col = foam;
+      chip.push(col);
+    }
+    const wn = whiteNoise(w, h, seed + 3);
+    const nn = fbm(w, h, 4, 4, seed + 5);
+    const c = cnv(w, h);
+    const hgt = new Float32Array(w * h);
+    paint(c, (x, y, i) => {
+      const gr = (x % s < 1.5 || y % s < 1.5);
+      hgt[i] = gr ? 0 : 1;
+      if (gr) { const k = 0.85 + nn[i] * 0.2; return [g[0] * k, g[1] * k, g[2] * k]; }
+      const col = chip[Math.floor(y / s) * n + Math.floor(x / s)];
+      // glass chips: a faint sheen toward one corner of each chip
+      const fx = (x % s) / s, fy = (y % s) / s;
+      const k = 0.93 + wn[i] * 0.05 + (1 - fx - fy) * 0.05;
+      return [col[0] * k, col[1] * k, col[2] * k];
+    });
+    return { map: tex(c), normal: tex(normalFromHeight(hgt, w, h, 1.2), { srgb: false }), scale: [1, 1] };
+  });
+}
+
+// A border course of square glazed tiles with a running-wave scroll across them in deep blue, one tile
+// high and n tiles long, to sit between the mosaic and the plain tiles above. Tiles on the long axis.
+export function waveBorder(key, color = '#cfccc2', { seed = 83, n = 4, res = 128 } = {}) {
+  return cached('wave' + key, () => {
+    const s = res, w = s * n, h = s;
+    const c = cnv(w, h);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = color; ctx.fillRect(0, 0, w, h);
+    // one scroll per tile: a curl that rolls over and runs on into the next, then a thin line under it
+    const blue = '#1f5878', aqua = '#4f97b0';
+    ctx.fillStyle = blue;
+    ctx.beginPath();
+    const base = h * 0.78, crest = h * 0.22;
+    ctx.moveTo(0, h); ctx.lineTo(0, base);
+    for (let k = 0; k < n; k++) {
+      const x0 = k * s;
+      ctx.bezierCurveTo(x0 + s * 0.35, base, x0 + s * 0.45, crest, x0 + s * 0.72, crest);
+      ctx.bezierCurveTo(x0 + s * 0.95, crest, x0 + s * 0.98, h * 0.5, x0 + s * 0.8, h * 0.56);
+      ctx.bezierCurveTo(x0 + s * 0.66, h * 0.6, x0 + s * 0.64, h * 0.42, x0 + s * 0.76, h * 0.42);
+      ctx.bezierCurveTo(x0 + s * 0.62, h * 0.36, x0 + s * 0.56, h * 0.62, x0 + s * 0.74, h * 0.7);
+      ctx.bezierCurveTo(x0 + s * 0.86, h * 0.76, x0 + s * 0.96, base, x0 + s, base);
+    }
+    ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = aqua; ctx.fillRect(0, h * 0.86, w, h * 0.05);
+    ctx.fillStyle = blue; ctx.fillRect(0, h * 0.06, w, h * 0.04);
+    // glaze variation, then the grout joints
+    const wn = whiteNoise(w, h, seed), nn = fbm(w, h, 4 * n, 3, seed + 2, 0.5, 4);
+    const img = ctx.getImageData(0, 0, w, h), d = img.data;
+    const hgt = new Float32Array(w * h);
+    const g = hex('#6b665c');
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+      const gr = x % s < 2 || y % s < 2;
+      hgt[i] = gr ? 0 : 1;
+      if (gr) { d[i * 4] = g[0]; d[i * 4 + 1] = g[1]; d[i * 4 + 2] = g[2]; continue; }
+      const k = 0.9 + wn[i] * 0.05 + nn[i] * 0.08;
+      d[i * 4] *= k; d[i * 4 + 1] *= k; d[i * 4 + 2] *= k;
+    }
+    ctx.putImageData(img, 0, 0);
+    return { map: tex(c), normal: tex(normalFromHeight(hgt, w, h, 1.5), { srgb: false }), scale: [1, 1] };
   });
 }
 

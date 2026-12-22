@@ -6,6 +6,8 @@ import { sign } from '../game/things.js';
 import { G, floorName } from '../game/state.js';
 import { mulberry32, easeInOut, lerp, clamp, angDiff } from '../util.js';
 import { canvasTex } from '../render/textures.js';
+import { K, SUB } from '../world/grid.js';
+import { HEAD } from '../game/doors.js';
 
 defineMat('mirror', () => new THREE.MeshStandardMaterial({ color: 0x9aa0a4, roughness: 0.04, metalness: 1.0 }));
 defineMat('porcelain', () => new THREE.MeshStandardMaterial({ color: 0xd8d6cf, roughness: 0.25 }));
@@ -17,7 +19,6 @@ export function exitFixture(floor, x, y, z) {
 
 // restrooms, signage, exit sign at the stair door. Called for every floor that has the standard core.
 export function coreDressing(floor, B, g, { restrooms = true, seed = 1, wall = 'wall_rest', sign2 = null } = {}) {
-  const r = mulberry32(seed * 91);
   const L = floor.level;
   // stair door, floor side
   P.exitSign(B, 18.37, 2.3, 20.5, Math.PI / 2);
@@ -31,59 +32,229 @@ export function coreDressing(floor, B, g, { restrooms = true, seed = 1, wall = '
   B.box('door_fire', 18.36, 0.9, 22.3, 0.06, 0.7, 0.36);
   B.box('glass_int', 18.33, 1.0, 22.3, 0.01, 0.5, 0.28);
   if (!restrooms) return;
-  // public restrooms: no doors, and a tiled privacy wall just inside each doorway that you walk round,
-  // so nobody in the hall can see in. Men's doorway x 23..24, women's x 27..28, both in the south wall (z 23.4)
-  const H = g.ceil;
-  for (const [x0, x1] of [[22.6, 24.4], [26.6, 29.4]]) {
-    B.box(wall, (x0 + x1) / 2, 0, 22.3, x1 - x0, H - 0.004, 0.1);
-    B.box('steel', x0 === 22.6 ? x1 - 0.003 : x0 + 0.003, 0.002, 22.3, 0.014, H - 0.01, 0.108); // a steel edge on the end you turn round
-    g.rasterBox(x0, 22.2, x1, 22.4, H);
+  unisexRestroom(floor, B, g, { seed, tile: wall });
+  janitorCloset(floor, B, g, { seed });
+}
+
+// ---- the office floors' core: one all-gender restroom in the east room (x 25.6..29.4, z 17.6..23.4) and the
+// janitor's closet in the west room (x 22.6..25.4), both off the corridor south of the core.
+// The restroom is laid out on its centre line x 27.5 and mirrors left to right: a 1 m opening with no door,
+// a tiled screen wall 1 m inside it that you walk round on either side, the basins and mirror on the screen's
+// back, and two full stalls along the north wall. Square 15 cm wall tiles throughout, a blue ocean glass
+// mosaic up to 1.05 m, and a course of wave tiles on top of the mosaic.
+const WC = { x0: 25.6, x1: 29.4, z0: 17.6, z1: 23.4, cx: 27.5 };
+const TT = 0.016; // the tile overlays' thickness on the walls
+const MOS = 1.05, WAVE = 0.15; // the mosaic's height, then the wave course on top of it
+const palIndex = (arr, key) => { let i = arr.indexOf(key); if (i < 0) { arr.push(key); i = arr.length - 1; } return i; };
+
+defineMat('stall_wc', () => new THREE.MeshStandardMaterial({ color: 0x2f4b5a, roughness: 0.42 }));
+defineMat('counter_wc', () => new THREE.MeshStandardMaterial({ color: 0xcdcac2, roughness: 0.3 }));
+defineMat('porcelain_ds', () => new THREE.MeshStandardMaterial({ color: 0xd8d6cf, roughness: 0.25, side: THREE.DoubleSide }));
+defineMat('seat_wc', () => new THREE.MeshStandardMaterial({ color: 0xe2dfd8, roughness: 0.45 }));
+// the restroom mirror: polished metal over a painted stand-in of the room it faces (tiles, stalls, the light),
+// faint unless the lights are on, so it reads as a mirror and not as a black panel
+defineMat('mirror_wc', () => {
+  const m = new THREE.MeshStandardMaterial({ color: 0xb8bec2, roughness: 0.06, metalness: 1.0 });
+  m.envMap = mirrorRoom(); m.envMapIntensity = 0.05;
+  return m;
+});
+function mirrorRoom() {
+  const S = 128;
+  const face = (draw) => { const c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'); draw(x); return c; };
+  const tiles = (x, y0, y1, col, grout, n) => { x.fillStyle = col; x.fillRect(0, y0, S, y1 - y0); x.strokeStyle = grout; x.lineWidth = 1; for (let i = 0; i <= n; i++) { const p = i * S / n; x.beginPath(); x.moveTo(p, y0); x.lineTo(p, y1); x.stroke(); } for (let y = y1; y > y0; y -= S / n) { x.beginPath(); x.moveTo(0, y); x.lineTo(S, y); x.stroke(); } };
+  const wall = (x) => { tiles(x, 0, S * 0.6, '#c8c5bb', '#8a867c', 10); tiles(x, S * 0.6, S, '#2c6a88', '#9fb4b8', 22); x.fillStyle = '#1f5878'; x.fillRect(0, S * 0.56, S, S * 0.05); };
+  const stalls = (x) => { wall(x); x.fillStyle = '#2f4b5a'; x.fillRect(S * 0.08, S * 0.28, S * 0.84, S * 0.6); x.fillStyle = '#26404d'; x.fillRect(S * 0.2, S * 0.34, S * 0.2, S * 0.5); x.fillRect(S * 0.6, S * 0.34, S * 0.2, S * 0.5); };
+  const ceil = (x) => { x.fillStyle = '#9d9a92'; x.fillRect(0, 0, S, S); x.fillStyle = '#f4f2ea'; x.fillRect(S * 0.4, S * 0.25, S * 0.2, S * 0.5); };
+  const floor = (x) => tiles(x, 0, S, '#6f6e69', '#4d4a44', 16);
+  const t = new THREE.CubeTexture([face(wall), face(wall), face(ceil), face(floor), face(wall), face(stalls)]);
+  t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true;
+  return t;
+}
+
+// tile a strip of wall: blue mosaic from the floor, the wave course, plain tile above is the wall itself.
+// (axis 'x': a wall face at z = p running a0..a1 in x, facing s = +1/-1 in z; axis 'z': a face at x = p)
+function oceanBand(B, axis, p, a0, a1, s) {
+  const c = (a0 + a1) / 2, L = a1 - a0, q = p + s * TT / 2;
+  if (axis === 'x') { B.wbox('tile_ocean', c, 0, q, L, MOS, TT); B.wbox('tile_wave', c, MOS, q, L, WAVE, TT); }
+  else { B.wbox('tile_ocean', q, 0, c, TT, MOS, L); B.wbox('tile_wave', q, MOS, c, TT, WAVE, L); }
+}
+
+export function unisexRestroom(floor, B, g, { seed = 1, tile = 'wall_rest' } = {}) {
+  const H = g.ceil, HC = Math.min(H, 2.8); // a normal restroom ceiling, dropped below a tall floor's (the lobby's)
+  const { x0, x1, z0, z1, cx } = WC;
+  const X0 = x0 + TT, X1 = x1 - TT, Z0 = z0 + TT; // the faces of the tiled walls
+  const pal = floor.pal;
+  // walls, floor: tile inside the room
+  const wi = palIndex(pal.wall, tile), fi = palIndex(pal.floor, 'fl_tile_wc'), ci = palIndex(pal.ceil, 'ce_tile_wc');
+  for (let z = 18; z <= 22; z++) for (let x = 26; x <= 28; x++) { const i = z * g.W + x; g.cellMat[i] = wi; g.floorMat[i] = fi; g.ceilMat[i] = ci; }
+  // the doorway: 1 m wide (x 27..28) on the centre line, a header over it at door height
+  for (const [scx, i0, i1] of [[26, 3, 4], [28, 0, 1]]) for (let i = i0; i <= i1; i++) g.setSub(scx * SUB + i, 23 * SUB + 2, K.WALL, [[0, H]]);
+  for (let i = 0; i < SUB; i++) g.setSub(27 * SUB + i, 23 * SUB + 2, K.DOOR, [[HEAD, H]], { mv: 0, occ: true });
+  // the room's own floor and ceiling over the grid's, whose edge strips (the 40 cm along each wall) lie in the
+  // neighbouring grid cells and carry their floor and ceiling. On a tall floor (the lobby) the ceiling drops to HC
+  B.flat('fl_tile_wc', X0, Z0, X1, z1, 0.003);
+  B.flat('ce_tile_wc', X0, Z0, X1, z1 - 0.001, HC < H - 0.01 ? HC : HC - 0.003, false);
+  sign(B, '', 28.75, 1.6, 23.62, 0, 0.3, 0.2, { bg: '#2a2c2e', fg: '#d9d4c6', lines: ['ALL GENDER', 'RESTROOM'], font: 'bold 26px Arial' });
+
+  // plain tile over every wall above the ocean band, for the same reason (the grid gives the walls' end strips
+  // the neighbouring rooms' finish), and the doorway's sill
+  B.flat('fl_tile_wc', 27.0, z1, 28.0, z1 + 0.2, 0.003);
+  const SY = MOS + WAVE, TH = HC - SY - 0.004;
+  B.wbox(tile, (X0 + 27.0) / 2, SY, z1 - TT / 2, 27.0 - X0, TH, TT);
+  B.wbox(tile, (28.0 + X1) / 2, SY, z1 - TT / 2, X1 - 28.0, TH, TT);
+  B.wbox(tile, cx, HEAD, z1 - TT / 2, 1.0, HC - HEAD - 0.004, TT);
+  B.wbox(tile, cx, SY, z0 + TT / 2, X1 - X0, TH, TT);
+  B.wbox(tile, x0 + TT / 2, SY, (z0 + z1) / 2, TT, TH, z1 - z0);
+  B.wbox(tile, x1 - TT / 2, SY, (z0 + z1) / 2, TT, TH, z1 - z0);
+
+  // ---- the ocean band round the room
+  oceanBand(B, 'z', x0, z0, z1, 1);
+  oceanBand(B, 'z', x1, z0, z1, -1);
+  oceanBand(B, 'x', z0, X0, X1, 1);
+  oceanBand(B, 'x', z1, X0, 27.0, -1);
+  oceanBand(B, 'x', z1, 28.0, X1, -1);
+
+  // ---- the screen wall inside the opening: 11 tiles wide, full height, steel edge trims on both ends
+  const SW = 1.65, SZ0 = 22.25, SZ1 = 22.4, sx0 = cx - SW / 2, sx1 = cx + SW / 2, szc = (SZ0 + SZ1) / 2;
+  B.wbox(tile, cx, 0, szc, SW, HC - 0.004, SZ1 - SZ0);
+  oceanBand(B, 'x', SZ1, sx0, sx1, 1);
+  oceanBand(B, 'x', SZ0, sx0, sx1, -1);
+  for (const x of [sx0 - 0.006, sx1 + 0.006]) B.box('steel', x, 0.002, szc, 0.012, HC - 0.01, SZ1 - SZ0 + 2 * TT + 0.004);
+  g.rasterBox(sx0 - 0.02, SZ0 - 0.06, sx1 + 0.02, SZ1 + 0.06, HC);
+
+  // ---- vanity on the screen's back: a wall-hung counter, two basins, the mirror
+  const VZ = SZ0 - TT; // the tiled face it hangs on
+  const CD = 0.55, CZ = VZ - CD / 2;
+  B.box('counter_wc', cx, 0.84, CZ, SW, 0.04, CD);
+  B.box('counter_wc', cx, 0.72, VZ - CD + 0.01, SW, 0.12, 0.02); // front apron
+  for (const x of [sx0 + 0.18, sx1 - 0.18]) {
+    B.box('steel', x, 0.46, VZ - 0.02, 0.04, 0.38, 0.04); // bracket: up the wall, then out under the counter
+    B.box('steel', x, 0.80, VZ - 0.24, 0.04, 0.04, 0.44);
   }
-  // ---- men's: x 22.6..25.4, z 17.6..23.4, door at x 23..24 on the south wall
-  sign(B, 'MEN', 24.6, 1.6, 23.62, 0, 0.2, 0.2, { bg: '#2a2c2e', font: 'bold 40px Arial' });
-  sign(B, 'WOMEN', 28.6, 1.6, 23.62, 0, 0.26, 0.2, { bg: '#2a2c2e', font: 'bold 34px Arial' });
-  const stalls = (x0, x1, n) => {
-    const w = (x1 - x0) / n;
-    for (let i = 0; i <= n; i++) {
-      const x = x0 + i * w;
-      if (i > 0 && i < n) { B.box('stall', x, 0.15, 18.35, 0.03, 1.75, 1.5); g.rasterBox(x - 0.05, 17.6, x + 0.05, 19.1, 1.9); }
-    }
-    for (let i = 0; i < n; i++) {
-      const xa = x0 + i * w;
-      // front panel pieces and an inward-swung door
-      B.box('stall', xa + 0.08, 0.15, 19.1, 0.16, 1.75, 0.03);
-      B.box('stall', xa + w - 0.08, 0.15, 19.1, 0.16, 1.75, 0.03);
-      g.rasterBox(xa, 19.05, xa + 0.16, 19.15, 1.9); g.rasterBox(xa + w - 0.16, 19.05, xa + w, 19.15, 1.9);
-      const open = 0.5 + r() * 0.9;
-      B.push(xa + 0.17, 0.15, 19.1, -open);
-      B.box('stall', (w - 0.34) / 2, 0, 0, w - 0.34, 1.7, 0.03);
-      B.pop();
-      // toilet
-      const tx = xa + w / 2;
-      B.box('porcelain', tx, 0, 17.95, 0.38, 0.42, 0.55); B.box('porcelain', tx, 0.42, 17.78, 0.4, 0.38, 0.18);
-      g.rasterBox(tx - 0.2, 17.6, tx + 0.2, 18.25, 0.45, { occ: false });
-    }
-  };
-  stalls(22.6, 25.4, 2);
-  stalls(25.6, 29.4, 3);
-  // sinks + mirrors
-  for (const [x0, x1, wx, face] of [[22.6, 25.4, 22.62, 1], [25.6, 29.4, 29.38, -1]]) {
-    const cx = face > 0 ? x0 + 0.28 : x1 - 0.28;
-    B.box('laminate', cx, 0.82, 21.2, 0.56, 0.06, 2.0);
-    B.box('wall_rest', cx, 0, 21.2, 0.5, 0.82, 1.9);
-    const wallX = face > 0 ? x0 : x1;
-    for (const z of [20.6, 21.8]) {
-      B.cyl('porcelain', cx, 0.86, z, 0.17, 0.12, 0.06, 14);
-      // faucet: a stem up from the counter by the wall, a spout out over the bowl
-      B.box('steel', wallX + face * 0.05, 0.88, z, 0.03, 0.13, 0.03);
-      B.box('steel', wallX + face * 0.11, 0.985, z, 0.13, 0.025, 0.025);
-    }
-    B.plane('mirror', wx + face * 0.012, 1.55, 21.2, 1.9, 0.9, face > 0 ? Math.PI / 2 : -Math.PI / 2);
-    g.rasterBox(face > 0 ? x0 : x1 - 0.58, 20.15, face > 0 ? x0 + 0.58 : x1, 22.25, 0.88, { occ: false });
-    B.box('plastic_gray', face > 0 ? x0 + 0.15 : x1 - 0.15, 0, 22.9, 0.3, 0.7, 0.3);
-    B.box('steel', face > 0 ? x0 + 0.05 : x1 - 0.05, 1.2, 22.5, 0.1, 0.35, 0.28);
+  g.rasterBox(sx0, VZ - CD, sx1, VZ, 0.9, { occ: false });
+  const CT = 0.88;
+  for (const bx of [cx - 0.4, cx + 0.4]) {
+    const bz = CZ - 0.02;
+    // vessel basin, open, with a rim, a floor and a drain
+    B.geo('porcelain_ds', new THREE.CylinderGeometry(0.19, 0.12, 0.13, 22, 1, true), bx, CT + 0.065, bz);
+    B.geo('porcelain', new THREE.TorusGeometry(0.19, 0.01, 6, 26), bx, CT + 0.13, bz, 0, Math.PI / 2);
+    B.geo('porcelain', new THREE.CircleGeometry(0.12, 20), bx, CT + 0.004, bz, 0, -Math.PI / 2);
+    B.cyl('steel', bx, CT + 0.007, bz, 0.025, 0.025, 0.004, 12);
+    // gooseneck faucet behind it
+    const fz = VZ - 0.07;
+    B.cyl('steel', bx, CT + 0.13, fz, 0.016, 0.022, 0.26, 12);
+    B.cyl('steel', bx, CT + 0.25, fz - 0.08, 0.012, 0.012, 0.16, 10, Math.PI / 2);
+    B.cyl('steel', bx, CT + 0.23, fz - 0.155, 0.013, 0.012, 0.04, 10);
+    // the drain and trap under the counter, back into the wall
+    B.cyl('steel', bx, 0.69, bz, 0.02, 0.02, 0.3, 10);
+    B.cyl('steel', bx, 0.55, (bz + VZ) / 2, 0.02, 0.02, VZ - bz, 10, Math.PI / 2);
+    B.cyl('steel', bx, 0.55, VZ - 0.012, 0.04, 0.04, 0.024, 12, Math.PI / 2); // escutcheon on the tile
   }
-  P.papers(B, 24, 20.2, { n: 3, seed: seed + 4, spread: 1.0 });
+  // soap between the two taps
+  B.cyl('steel', cx, CT + 0.06, VZ - 0.08, 0.02, 0.024, 0.12, 12);
+  B.cyl('steel', cx, CT + 0.13, VZ - 0.11, 0.008, 0.008, 0.07, 8, Math.PI / 2);
+  // mirror in a thin steel frame, above the wave course
+  const MW = 1.4, MH = 0.8, MY = 1.68;
+  B.plane('mirror_wc', cx, MY, VZ - 0.004, MW, MH, Math.PI);
+  for (const s of [-1, 1]) {
+    B.box('steel', cx + s * (MW / 2 + 0.01), MY - MH / 2 - 0.02, VZ - 0.01, 0.02, MH + 0.04, 0.02);
+    B.box('steel', cx, MY + s * (MH / 2 + 0.01) - 0.01, VZ - 0.01, MW + 0.04, 0.02, 0.02);
+  }
+  floor.updaters.push(() => { M('mirror_wc').envMapIntensity = G.flag('power') ? 0.5 : 0.05; });
+  // a hand dryer on each side wall, beyond the ends of the screen
+  for (const s of [-1, 1]) {
+    const wx = s < 0 ? X0 : X1, ry = s < 0 ? Math.PI / 2 : -Math.PI / 2;
+    B.push(wx, 0, 20.9, ry);
+    B.box('steel', 0, 1.02, 0.08, 0.26, 0.3, 0.16);
+    B.box('steel_dark', 0, 1.0, 0.11, 0.08, 0.025, 0.06); // nozzle
+    B.pop();
+    g.rasterBox(s < 0 ? x0 : x1 - 0.2, 20.75, s < 0 ? x0 + 0.2 : x1, 21.05, 1.32, { occ: false });
+  }
+  // floor drain in the middle
+  B.box('steel', cx, 0.003, 20.5, 0.14, 0.003, 0.14);
+
+  // ---- two stalls along the north wall, the partition on the centre line. Floor-anchored pilasters with
+  // steel shoes, a headrail across the top, panels and doors 30 cm off the floor, doors resting open inward
+  const SF = 19.2, PB = 0.3, PT = 2.1; // stall fronts; panel bottom and top
+  B.box('stall_wc', cx, PB, (Z0 + SF) / 2, 0.025, PT - PB, SF - Z0);
+  B.box('steel', cx, PB - 0.03, SF - 0.06, 0.06, 0.03, 0.04); // floor bracket under the partition end
+  g.rasterBox(cx - 0.05, z0, cx + 0.05, SF, PT);
+  const DW = 0.8; // door openings
+  const stallC = [(X0 + cx) / 2, (cx + X1) / 2];
+  const opens = stallC.map((c) => [c - DW / 2, c + DW / 2]);
+  const pilasters = [[X0, opens[0][0]], [opens[0][1], opens[1][0]], [opens[1][1], X1]];
+  for (const [a, b] of pilasters) {
+    B.box('stall_wc', (a + b) / 2, 0.1, SF, b - a, PT - 0.1, 0.025);
+    B.box('steel', (a + b) / 2, 0, SF, b - a, 0.1, 0.04);
+    g.rasterBox(a, SF - 0.05, b, SF + 0.15, PT);
+  }
+  B.box('steel', cx, PT, SF, X1 - X0, 0.04, 0.04); // headrail
+  stallC.forEach((c, k) => {
+    const s = k === 0 ? -1 : 1; // hinge on the outer side of each opening, so the pair mirrors
+    const hx = s < 0 ? opens[k][0] : opens[k][1];
+    const a = (88 * Math.PI) / 180;
+    // the leaf lies from the hinge back into the stall, just off the pilaster's edge
+    B.push(hx, PB, SF, s < 0 ? a : Math.PI - a);
+    B.box('stall_wc', (DW - 0.02) / 2, 0, 0, DW - 0.02, 1.7, 0.025);
+    B.box('steel', DW - 0.06, 0.82, 0.02, 0.06, 0.03, 0.012); // latch
+    B.box('steel', 0.02, 0.12, 0.0, 0.03, 0.06, 0.035); B.box('steel', 0.02, 1.52, 0.0, 0.03, 0.06, 0.035); // hinges
+    B.pop();
+    g.rasterBox(s < 0 ? hx - 0.12 : hx - 0.03, SF - DW, s < 0 ? hx + 0.03 : hx + 0.12, SF - 0.03, 2.0);
+    // toilet: a floor-mounted bowl with an open-front seat and a flush valve, no tank
+    B.push(c, 0, Z0, 0);
+    B.cyl('porcelain', 0, 0.17, 0.27, 0.11, 0.15, 0.34, 18);
+    const bowl = new THREE.CylinderGeometry(0.19, 0.14, 0.12, 22); bowl.scale(1, 1, 1.32);
+    B.geo('porcelain', bowl, 0, 0.36, 0.34);
+    const seat = new THREE.TorusGeometry(0.155, 0.026, 8, 26, Math.PI * 1.7); seat.rotateZ(Math.PI * 0.65); seat.scale(1, 1.3, 1);
+    B.geo('seat_wc', seat, 0, 0.445, 0.36, 0, -Math.PI / 2);
+    B.box('porcelain', 0, 0.3, 0.06, 0.2, 0.14, 0.12); // the back of the bowl to the wall (the spud)
+    B.cyl('steel', 0, 0.62, 0.07, 0.02, 0.02, 0.38, 10); // flush valve: down from the wall, into the bowl
+    B.cyl('steel', 0, 0.8, 0.035, 0.035, 0.035, 0.07, 12, Math.PI / 2);
+    B.cyl('steel', 0, 0.83, 0.07, 0.05, 0.05, 0.1, 14);
+    B.box('steel', 0.07, 0.8, 0.07, 0.1, 0.018, 0.018); // handle
+    B.pop();
+    g.rasterBox(c - 0.2, z0, c + 0.2, Z0 + 0.62, 0.46, { occ: false });
+    // toilet paper on the outer side wall
+    const wx = s < 0 ? X0 : X1;
+    B.cyl('steel', wx - s * 0.055, 0.78, 18.45, 0.13, 0.13, 0.11, 22, 0, 0, Math.PI / 2);
+    g.rasterBox(s < 0 ? x0 : x1 - 0.2, 18.3, s < 0 ? x0 + 0.2 : x1, 18.6, 0.92, { occ: false });
+  });
+
+  // ---- lights: one over the stalls, one over the basins and the way in
+  for (const z of [18.4, 20.6]) {
+    P.troffer(B, cx, HC, z, { lit: true });
+    floor.fixture({ x: cx, y: HC - 0.25, z, color: 0xe8eeff, intensity: 5.5, dist: 6.5, on: () => G.flag('power'), flicker: 'steady' });
+  }
+  void seed;
+}
+
+// The west room: the janitor's closet, behind an ordinary door. A mop sink in the corner, a mop bucket, steel
+// shelving of supplies along the partition, cartons of paper towels, a small water heater for the restroom.
+export function janitorCloset(floor, B, g, { seed = 1 } = {}) {
+  const H = g.ceil, pal = floor.pal;
+  const wi = palIndex(pal.wall, 'wall_core'), fi = palIndex(pal.floor, 'fl_conc');
+  for (let z = 18; z <= 22; z++) for (let x = 23; x <= 24; x++) { g.cellMat[z * g.W + x] = wi; g.floorMat[z * g.W + x] = fi; }
+  sign(B, 'JANITOR', 24.75, 1.6, 23.62, 0, 0.36, 0.11, { bg: '#2a2c2e', font: 'bold 30px Arial' });
+  // mop sink: a low terrazzo basin in the north-west corner, a tap and a hose above it
+  const mx = 22.6 + 0.33, mz = 17.6 + 0.33;
+  B.box('wall_conc', mx, 0, mz, 0.66, 0.06, 0.66);
+  for (const [dx, dz, w, d] of [[0, -0.3, 0.66, 0.06], [0, 0.3, 0.66, 0.06], [-0.3, 0, 0.06, 0.54], [0.3, 0, 0.06, 0.54]]) B.box('wall_conc', mx + dx, 0.06, mz + dz, w, 0.24, d);
+  B.box('steel_dark', mx, 0.062, mz, 0.06, 0.004, 0.06);
+  B.cyl('steel', mx, 0.95, 17.6 + 0.06, 0.018, 0.018, 0.2, 10, Math.PI / 2);
+  B.cyl('steel', mx, 0.9, 17.6 + 0.15, 0.016, 0.016, 0.1, 10);
+  B.cyl('steel_dark', mx, 1.2, 17.6 + 0.03, 0.01, 0.01, 0.5, 6); // pipe up the wall
+  g.rasterBox(22.6, 17.6, 23.26, 18.26, 0.3, { occ: false });
+  P.bucket(B, g, 23.75, 18.0);
+  B.cyl('steel_dark', 23.9, 0.75, 18.0, 0.012, 0.012, 1.3, 6, 0, 0, 0.12); // mop handle, resting in the bucket
+  bookshelfAt(B, g, 25.1, 19.6, Math.PI / 2, 2.4, seed * 3 + 1);
+  P.boxes(B, g, 22.95, 20.4, { n: 3, seed: seed + 9, spread: 0.3 });
+  // water heater on a stand by the partition, out of the door's way
+  B.box('steel_dark', 25.05, 0, 22.95, 0.5, 0.3, 0.5);
+  B.cyl('painted_metal', 25.05, 0.3 + 0.55, 22.95, 0.22, 0.22, 1.1, 18);
+  B.cyl('steel_dark', 25.05, (1.4 + H) / 2, 22.85, 0.02, 0.02, H - 1.4, 8);
+  B.cyl('steel_dark', 25.12, (1.4 + H) / 2, 23.02, 0.02, 0.02, H - 1.4, 8);
+  g.rasterBox(24.8, 22.7, 25.3, 23.2, 1.4);
+  P.troffer(B, 24.0, H, 20.4);
 }
 
 // Below ground the two core rooms that are restrooms on the office floors are service rooms instead:

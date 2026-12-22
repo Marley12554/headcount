@@ -449,7 +449,7 @@ export const f4 = {
     B.box('ce_tile', 37.6, 0.002, 18.7, 0.4, 0.015, 0.3, 0.6); B.box('ce_tile', 37.2, 0.002, 18.1, 0.25, 0.015, 0.2, 2.1);
     B.box('ce_tile', 16.4, 0.002, 10.9, 0.58, 0.015, 0.58, 0.3);
     // ---------------- the restroom note ----------------
-    note(floor, 'f4_lena', 28.78, 0.0, 18.6, { ry: 0.7 });
+    note(floor, 'f4_lena', 28.4, 0.0, 18.75, { ry: 0.7 }); // on the floor of the east stall
     // ---------------- ceiling: light fixtures on the 2ft grid ----------------
     const lit = [[24.0, 11.0], [9.5, 7.4, 'dying'], [31.2, 7.4], [38.3, 13.4], [38.3, 25.4, 'dying'], [16.5, 18.0], [21.3, 24.6]].map(([x, z, f]) => [snapX(x), snapZ(z), f]);
     powerTroffers(floor, B, lit, { dist: 8, intensity: 1.2 });

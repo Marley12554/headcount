@@ -16,6 +16,16 @@ function fromSet(set, { color = 0xffffff, rough = 0.85, metal = 0, scale, envInt
   return m;
 }
 
+// Square tiles on walls. Grid walls (and Builder.wbox pieces) carry uv u = metres / 2, v = metres / 2.8, so a
+// tile sheet that covers T x T metres repeats 2/T across and 2.8/T up: every tile comes out square, on a wall of
+// any length or height, and the courses line up from one wall to the next.
+function wallTileMat(set, T, opts = {}) {
+  const m = fromSet(set, opts);
+  const rep = (t) => { if (!t) return t; const c = t.clone(); c.wrapS = c.wrapT = THREE.RepeatWrapping; c.repeat.set(2 / T, 2.8 / T); c.needsUpdate = true; return c; };
+  m.map = rep(set.map); m.normalMap = rep(set.normal); if (set.rough) m.roughnessMap = rep(set.rough);
+  return m;
+}
+
 // floor textures are mapped with uv=meters; wall textures uv: u=m/2, v=m/2.8. So floor sets need repeat=1/scale.
 function floorMat(set, opts = {}) {
   const m = fromSet(set, opts);
@@ -31,11 +41,15 @@ const defs = {
   wall_office2: () => fromSet(T.wallPaint('office2', '#9fa59f', { seed: 4 }), { rough: 0.92 }),
   wall_core: () => fromSet(T.wallPaint('core', '#a8a194', { seed: 6, grime: 1.4 }), { rough: 0.9 }),
   wall_lobby: () => fromSet(T.woodVeneer('lobbywall', '#6e5442', { seed: 7, planks: 2 }), { rough: 0.55 }),
-  wall_stone: () => fromSet(T.stoneTiles('lobbystone', '#6a6762', { seed: 13 }), { rough: 0.4 }),
+  wall_stone: () => wallTileMat(T.stoneTiles('lobbystone', '#6a6762', { seed: 13 }), 2, { rough: 0.4 }), // 1 m square slabs
   wall_base: () => fromSet(T.wallPaint('basement', '#7c8579', { seed: 8, grime: 2, scuff: 2 }), { rough: 0.95 }),
   wall_conc: () => fromSet(T.concrete('wallc', '#77746d', { seed: 9 }), { rough: 0.95 }),
   wall_stair: () => fromSet(T.wallPaint('stair', '#8e8a7f', { seed: 10, grime: 1.6, scuff: 2 }), { rough: 0.95 }),
-  wall_rest: () => fromSet(T.tiles('rest', '#cfccc2', { seed: 11, n: 10 }), { rough: 0.35 }),
+  // restroom wall tile: 15 cm square glazed tiles (8 to a 1.2 m sheet), thin joints
+  wall_rest: () => wallTileMat(T.tiles('rest', '#cfccc2', { seed: 11, n: 8, res: 512, gw: 3 }), 1.2, { rough: 0.35 }),
+  // the ocean accents: blue glass mosaic (5 cm chips) and a running-wave border course (15 cm tiles)
+  tile_ocean: () => wallTileMat(T.oceanMosaic('a', { seed: 81 }), 0.6, { rough: 0.2 }),
+  tile_wave: () => { const m = wallTileMat(T.waveBorder('a', '#cfccc2', { seed: 83 }), 0.6, { rough: 0.3 }); m.map.repeat.y = m.normalMap.repeat.y = 2.8 / 0.15; return m; },
   wall_exec: () => fromSet(T.woodVeneer('exec', '#3d2618', { seed: 12, planks: 3 }), { rough: 0.45 }),
   wall_records: () => fromSet(T.wallPaint('records', '#9aa38f', { seed: 14, grime: 1.2 }), { rough: 0.92 }),
   wall_server: () => fromSet(T.wallPaint('server', '#c4c7c6', { seed: 15, grime: 0.6 }), { rough: 0.9 }),
@@ -58,12 +72,14 @@ const defs = {
   fl_conc_wet: () => floorMat(T.concrete('floorcw', '#5c5a55', { seed: 35, formwork: false, stains: 2 }), { rough: 0.35 }),
   fl_vinyl: () => floorMat(T.tiles('vinyl', '#a9a395', { seed: 36, n: 4, grout: '#8d877b', dirt: 1.5 }), { rough: 0.55 }),
   fl_tile: () => floorMat(T.tiles('resttile', '#8d8c86', { seed: 37, n: 12, grout: '#4d4a44', dirt: 2 }), { rough: 0.4 }),
+  fl_tile_wc: () => floorMat(T.tiles('resttile2', '#8d8c86', { seed: 37, n: 12, grout: '#4d4a44', dirt: 0.6 }), { rough: 0.4 }), // the same tile, mopped
   fl_raised: () => floorMat(T.tiles('raised', '#9da1a3', { seed: 38, n: 2, grout: '#3a3d40', dirt: 0.4 }), { rough: 0.5, metal: 0.2 }),
   fl_lino: () => floorMat(T.tiles('lino', '#7b7a6c', { seed: 39, n: 3, grout: '#6a695c', dirt: 1 }), { rough: 0.5 }),
   fl_wood: () => floorMat(T.woodVeneer('floorwood', '#3b2a1e', { seed: 40, planks: 6 }), { rough: 0.4 }),
 
   // ceilings
   ce_tile: () => floorMat(T.ceilingTile('a', { seed: 50 }), { rough: 1 }),
+  ce_tile_wc: () => floorMat(T.ceilingTile('wc', { seed: 55, stains: 0.15, fissures: false }), { rough: 1 }), // the restrooms' smooth, kept-clean ceiling tiles
   ce_tile_dirty: () => floorMat(T.ceilingTile('b', { seed: 51, stains: 3, color: '#a9a497' }), { rough: 1 }),
   ce_conc: () => floorMat(T.concrete('ceilc', '#5e5c58', { seed: 52, formwork: false }), { rough: 1 }),
   ce_dark: () => std({ color: 0x1a1a1a, roughness: 1 }),

@@ -46,8 +46,9 @@ export class MapDraw {
         let ch = row[i];
         if (ch === 'E' && level > 11) ch = '#';
         if (ch === 'E' && level < -2) ch = '#';
-        // on the office floors the two rooms on the south side are public restrooms: open doorways, no doors
-        if (ch === 'D' && j === CORE.length - 1 && level >= 0 && level <= 18) ch = '.';
+        // on the office floors the east room on the south side is the public restroom: an open doorway, no door
+        // (its bent entry is built in coreDressing). The west room is the janitor's closet and keeps its door
+        if (ch === 'D' && j === CORE.length - 1 && i === 9 && level >= 0 && level <= 18) ch = '.';
         this.set(CORE_X + i, CORE_Z + j, ch);
       }
     });

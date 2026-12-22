@@ -92,7 +92,7 @@ export const f8 = {
     P.desk(B, g, 4.0, 15.0, FS, { seed: 801, w: 1.6 }); P.chair(B, g, 4.1, 15.9, FS + 0.3);
     P.desk(B, g, 4.0, 19.6, FN, { seed: 802, w: 1.6 }); P.chair(B, g, 3.7, 18.8, 0.6);
     for (let i = 0; i < 6; i++) P.filing(B, g, 9.6, 13.2 + i * 0.45, FW, { h: 1.35, drawers: 4 });
-    B.box('painted_metal', 1.5, 0, 21.55, 2.0, 0.9, 1.2); g.rasterBox(0.5, 20.95, 2.5, 22.15, 0.92); // plan chest
+    B.box('painted_metal', 1.5, 0, 21.55, 2.0, 0.88, 1.2); g.rasterBox(0.5, 20.95, 2.5, 22.15, 0.92); // plan chest, its top just under the window sill
     for (let i = 0; i < 5; i++) B.box('steel', 1.5, 0.1 + i * 0.16, 20.94, 0.4, 0.02, 0.02);
     // the transfer log on its clipboard by the door
     B.box('desk_dark', 10.39, 1.3, 16.0, 0.02, 0.34, 0.25);

@@ -82,6 +82,21 @@ export class Builder {
     }
     return this.add(mat, geo, _m.clone());
   }
+  // a box with the walls' uv (u = metres / 2, v = metres / 2.8 on every face), so tiled wall materials keep
+  // their tiles square and the same size on it as on the grid walls
+  wbox(mat, x, y, z, w, h, d, ry = 0) {
+    const k = this.inflate();
+    _e.set(0, ry, 0); _q.setFromEuler(_e); _p.set(x, y + h / 2, z); _s.set(w + 2 * k, h + 2 * k, d + 2 * k);
+    _m.compose(_p, _q, _s);
+    const geo = new THREE.BoxGeometry(1, 1, 1);
+    const uv = geo.attributes.uv, n = geo.attributes.normal;
+    for (let i = 0; i < uv.count; i++) {
+      const nx = Math.abs(n.getX(i)), ny = Math.abs(n.getY(i));
+      const su = nx > 0.5 ? d : w, sv = ny > 0.5 ? d : h;
+      uv.setXY(i, uv.getX(i) * su / 2, uv.getY(i) * sv / 2.8);
+    }
+    return this.add(mat, geo, _m.clone());
+  }
   cyl(mat, x, y, z, rt, rb, h, seg = 12, rx = 0, ry = 0, rz = 0) {
     const k = this.inflate();
     const geo = new THREE.CylinderGeometry(rt + k, rb + k, h + 2 * k, seg, 1);

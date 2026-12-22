@@ -233,7 +233,7 @@ export const lobby = {
           c.fillStyle = '#4a4c49'; c.fillRect(u - 4, v - 2, 8, 3); c.fillStyle = '#e4e2da';
         }));
       });
-      B.plane(new THREE.MeshStandardMaterial({ map: board, roughness: 0.85 }), XB - 0.0005, 1.55, 17.6, 0.5, 0.64, -Math.PI / 2);
+      B.plane(new THREE.MeshStandardMaterial({ map: board, roughness: 0.85 }), XB - 0.0035, 1.55, 17.6, 0.5, 0.64, -Math.PI / 2); // clear of the back's largest inflation
       const TAGS = ['keytag_yellow', 'keytag_blue', 'keytag_green', 'keytag_white', 'keytag_blue', 'keytag_yellow'];
       ROWS.forEach((hy, ri) => COLS.forEach((z, ci) => {
         B.box('steel', 10.36, hy, z, 0.045, 0.006, 0.006); // the hook, out from the board
@@ -263,7 +263,7 @@ export const lobby = {
         for (let k = 0; k < 15; k++) { const y = 40 + k * 14; c.beginPath(); c.moveTo(10, y + 3); c.lineTo(w - 10, y + 3); c.stroke(); c.fillText(String(k + 1), 12, y); }
         c.fillText('28   GEN RM · B2', 12, 40 + 15 * 14);
       });
-      B.plane(new THREE.MeshStandardMaterial({ map: reg, roughness: 0.9 }), 0.27, 0.4, -0.0105, 0.3, 0.4, Math.PI);
+      B.plane(new THREE.MeshStandardMaterial({ map: reg, roughness: 0.9 }), 0.27, 0.4, -0.0136, 0.3, 0.4, Math.PI); // clear of the door's largest inflation
       B.pop();
     }
     B.box('steel_dark', 10.335, 1.9, 17.6, 0.13, 0.14, 0.55);
@@ -312,13 +312,13 @@ export const lobby = {
     // core wall's face and a short fixed end piece runs from the gate to the east wall's face)
     const RX0 = 29.6, RX1 = 45.8, GATE1 = 46.95, EWALL = 47.4; // the counter's ends; the gate, then the end piece, to the east wall
     const RM = (RX0 + RX1) / 2, RW = RX1 - RX0;
-    B.box('wall_stone', RM, 0, DZ, RW, 1.08, 0.12);
+    B.wbox('wall_stone', RM, 0, DZ, RW, 1.08, 0.12);
     B.box('desk_dark', RM, 1.08, DZ - 0.05, RW + 0.04, 0.05, 0.42);
     B.box('desk_dark', 37.5, 0.72, DZ + 0.45, 7.16, 0.04, 0.8);
-    for (const x of [33.74, 41.26]) B.box('wall_stone', x, 0, DZ + 0.6, 0.12, 0.72, 1.3);
+    for (const x of [33.74, 41.26]) B.wbox('wall_stone', x, 0, DZ + 0.6, 0.12, 0.72, 1.3);
     g.rasterBox(RX0, DZ - 0.15, RX1, DZ + 0.15, 1.1);
     // the fixed end piece between the gate and the east wall, the same front and top as the counter
-    B.box('wall_stone', (GATE1 + EWALL) / 2, 0, DZ, EWALL - GATE1, 1.08, 0.12);
+    B.wbox('wall_stone', (GATE1 + EWALL) / 2, 0, DZ, EWALL - GATE1, 1.08, 0.12);
     B.box('desk_dark', (GATE1 + EWALL) / 2, 1.08, DZ - 0.05, EWALL - GATE1, 0.05, 0.42);
     g.rasterBox(GATE1, DZ - 0.15, EWALL, DZ + 0.15, 1.1);
     // the screen: glass in a thin steel frame from the counter top to just over head height, a gap at the
