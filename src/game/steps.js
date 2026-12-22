@@ -52,7 +52,10 @@ const SURF = {
 export const STEP_SURFACES = Object.keys(SURF);
 
 // v: overall effort (0.35 sneaking .. 1.3 flat out), run: 0..1 how much of a sprint it is, foot: 0/1
-export function renderStep(sr, surface, { v = 1, run = 0, foot = 0 } = {}) {
+// soft: 0..1 how carefully the foot is put down (crouched, creeping). The heel doesn't strike; the foot rolls
+// down slowly from heel to ball, so there's no tick, the knock is low and slow to come in, nothing rings,
+// and the sole only whispers. A soft step isn't the same step turned down: it has hardly any edge at all
+export function renderStep(sr, surface, { v = 1, run = 0, foot = 0, soft = 0 } = {}) {
   const S = SURF[surface] || SURF.conc;
   const len = Math.ceil(sr * (S.len || 0.32));
   const out = new Float32Array(len);
@@ -61,8 +64,9 @@ export function renderStep(sr, surface, { v = 1, run = 0, foot = 0 } = {}) {
   // the heel, then the ball of the foot. The heel carries the weight and makes the step; the ball comes down
   // softly a beat later, more pad than click (two equal clicks is what sounded like little hard bird feet).
   // At a run the foot lands flatter and harder, the two nearly one
-  const gap = lerp(rnd(0.07, 0.11), rnd(0.022, 0.04), run);
-  const strikes = [[0.004, lerp(1, 1.15, run), 1], [0.004 + gap, (S.toe ?? 0.45) * lerp(0.6, 0.95, run) * rnd(0.8, 1.1), 0]];
+  const sf = soft;
+  const gap = lerp(lerp(rnd(0.07, 0.11), rnd(0.022, 0.04), run), rnd(0.12, 0.17), sf);
+  const strikes = [[0.004, lerp(1, 1.15, run) * lerp(1, 0.45, sf), 1], [0.004 + gap, (S.toe ?? 0.45) * lerp(0.6, 0.95, run) * rnd(0.8, 1.1) * lerp(1, 0.8, sf), 0]];
   for (const [t0, e, heel] of strikes) {
     const i0 = Math.floor(t0 * sr);
     // the weight: the body coming down through the heel into the floor. Low-passed noise, not a tone, with a
@@ -73,7 +77,7 @@ export function renderStep(sr, surface, { v = 1, run = 0, foot = 0 } = {}) {
       const [tf, tms, tl] = S.thud;
       const fb = tf * rnd(1.3, 1.6), b1 = new Biquad('lp', fb, 1.0, sr), b2 = new Biquad('lp', fb * 1.25, 0.7, sr);
       const sb1 = new Biquad('lp', 85 * rnd(0.9, 1.1), 1.0, sr), sb2 = new Biquad('lp', 120, 0.7, sr);
-      const att = (heel ? 0.0016 : 0.006) * sr, tau = tms * 2.1 / 1000 * sr * lerp(1, 1.25, run) * (heel ? 1 : 0.75);
+      const att = (heel ? 0.0016 : 0.006) * sr * lerp(1, 4, sf), tau = tms * 2.1 / 1000 * sr * lerp(1, 1.25, run) * (heel ? 1 : 0.75) * lerp(1, 1.2, sf);
       const n = Math.ceil(tau * 6 + att), g = tl * e * lerp(1, 1.7, run) * (heel ? 1 : 0.35) * 6;
       for (let k = 0; k < n; k++) {
         const env = (1 - Math.exp(-k / att)) * Math.exp(-k / tau), w = (Math.random() * 2 - 1) * env;
@@ -84,16 +88,16 @@ export function renderStep(sr, surface, { v = 1, run = 0, foot = 0 } = {}) {
     // fixed pitch, as before, rang like a hollow box)
     if (S.knock) {
       const [kf, , kms, kl] = S.knock;
-      const b1 = new Biquad('bp', kf * fv * rnd(0.75, 1.25) * (heel ? 1 : 0.8), 0.55, sr), b2 = new Biquad('bp', kf * fv * rnd(1.7, 2.4), 0.6, sr);
-      const att = (heel ? 0.0006 : 0.004) * sr, tau = kms / 1000 * sr * (heel ? 1.25 : 1.6) * lerp(1, 1.2, run);
-      const n = Math.ceil(tau * 7 + att), g = kl * e * (heel ? 1 : 0.35) * 1.9;
+      const b1 = new Biquad('bp', kf * fv * rnd(0.75, 1.25) * (heel ? 1 : 0.8) * lerp(1, 0.7, sf), 0.55, sr), b2 = new Biquad('bp', kf * fv * rnd(1.7, 2.4) * lerp(1, 0.7, sf), 0.6, sr);
+      const att = (heel ? 0.0006 : 0.004) * sr * lerp(1, 6, sf), tau = kms / 1000 * sr * (heel ? 1.25 : 1.6) * lerp(1, 1.2, run);
+      const n = Math.ceil(tau * 7 + att), g = kl * e * (heel ? 1 : 0.35) * 1.9 * lerp(1, 0.35, sf);
       for (let k = 0; k < n; k++) { const env = (1 - Math.exp(-k / att)) * Math.exp(-k / tau), w = (Math.random() * 2 - 1) * env; add(i0 + k, (b1.run(w) + b2.run(w) * 0.5) * g); }
     }
     // the hard edge of the heel on a hard floor: a very short tick, higher up (the ball has none)
-    if (S.click && S.click[3] > 0 && heel) {
+    if (S.click && S.click[3] > 0 && heel && sf < 0.9) {
       const [cf, cq, cms, cl] = S.click;
       const bp = new Biquad('bp', cf * fv * rnd(0.9, 1.1), cq * 0.7, sr), hp = new Biquad('hp', 350, 0.7, sr);
-      const tau = cms / 1000 * sr, n = Math.ceil(tau * 7), g = cl * e * lerp(1, 1.05, run) * 1.4;
+      const tau = cms / 1000 * sr, n = Math.ceil(tau * 7), g = cl * e * lerp(1, 1.05, run) * 1.4 * (1 - sf);
       for (let k = 0; k < n; k++) { const env = Math.exp(-k / tau) * Math.min(1, k / (0.0003 * sr)); add(i0 + k, hp.run(bp.run((Math.random() * 2 - 1) * env)) * g); }
     }
     // what rings: damped modes, each nudged so no two steps ring the same
@@ -101,11 +105,11 @@ export function renderStep(sr, surface, { v = 1, run = 0, foot = 0 } = {}) {
       const f = mf * rnd(0.96, 1.04), d = Math.exp(-1 / (mms / 1000 * sr)), w = TAU * f / sr;
       const cr = d * Math.cos(w), ci = d * Math.sin(w);
       let re = 0, im = 0; const ph = Math.random() * TAU; re = Math.cos(ph); im = Math.sin(ph);
-      const g = ml * e * rnd(0.7, 1.2) * (heel ? 1 : 0.6), n = Math.min(len - i0, Math.ceil(mms / 1000 * sr * 6));
+      const g = ml * e * rnd(0.7, 1.2) * (heel ? 1 : 0.6) * lerp(1, 0.35, sf), n = Math.min(len - i0, Math.ceil(mms / 1000 * sr * 6));
       for (let k = 0; k < n; k++) { const nr = re * cr - im * ci; im = re * ci + im * cr; re = nr; add(i0 + k, im * g * Math.min(1, k / (0.0004 * sr))); }
     }
     // a loose floor panel settling a beat later
-    if (S.rattle && heel) {
+    if (S.rattle && heel && sf < 0.9) {
       const j = i0 + Math.floor(rnd(0.014, 0.026) * sr), bp = new Biquad('bp', rnd(1500, 2300), 1.2, sr), tau = 0.0025 * sr;
       for (let k = 0; k < tau * 6; k++) add(j + k, bp.run((Math.random() * 2 - 1) * Math.exp(-k / tau)) * S.rattle * e * 1.6);
     }
@@ -113,9 +117,9 @@ export function renderStep(sr, surface, { v = 1, run = 0, foot = 0 } = {}) {
   // the sole sliding as the weight rolls over: band-passed noise, plus grit (sparse grains) on rough floors
   if (S.scuff) {
     const [sf, sms, sl, grit] = S.scuff;
-    const i0 = Math.floor(rnd(0.008, 0.02) * sr), n = Math.floor(sms / 1000 * sr * lerp(1, 0.8, run));
-    const bp = new Biquad('bp', sf * fv * rnd(0.85, 1.15), 0.8, sr), gb = new Biquad('bp', sf * 1.3 * rnd(0.9, 1.1), 1.4, sr);
-    const g = sl * lerp(1, 1.6, run);
+    const i0 = Math.floor(rnd(0.008, 0.02) * sr), n = Math.floor(sms / 1000 * sr * lerp(1, 0.8, run) * lerp(1, 1.4, soft));
+    const bp = new Biquad('bp', sf * fv * rnd(0.85, 1.15) * lerp(1, 0.7, soft), 0.8, sr), gb = new Biquad('bp', sf * 1.3 * rnd(0.9, 1.1), 1.4, sr);
+    const g = sl * lerp(1, 1.6, run) * lerp(1, 0.45, soft);
     for (let k = 0; k < n; k++) {
       const u = k / n, env = Math.sin(Math.PI * Math.min(1, u * 1.6)) ** 1.5 * (1 - u) ** 0.5;
       let x = bp.run(Math.random() * 2 - 1) * 0.5;
@@ -134,12 +138,12 @@ export function renderStep(sr, surface, { v = 1, run = 0, foot = 0 } = {}) {
   // a damp film: a soft tack as the sole lifts away, never a splash
   if (S.wet) {
     const j = Math.floor((gap + rnd(0.03, 0.06)) * sr), hp = new Biquad('hp', 2600, 0.7, sr), bp = new Biquad('bp', rnd(3500, 5000), 0.9, sr);
-    const n = Math.floor(rnd(0.014, 0.024) * sr), g = S.wet * lerp(1, 1.4, run) * 0.55;
+    const n = Math.floor(rnd(0.014, 0.024) * sr), g = S.wet * lerp(1, 1.4, run) * 0.55 * lerp(1, 0.45, soft);
     for (let k = 0; k < n; k++) { const u = k / n; add(j + k, bp.run(hp.run(Math.random() * 2 - 1)) * Math.sin(Math.PI * u) * g); }
   }
   // standing water: the slosh around the shoe (a band that sweeps up as it splashes out) and droplets
   if (S.water) {
-    const depth = S.water * lerp(1, 1.35, run);
+    const depth = S.water * lerp(1, 1.35, run) * lerp(1, 0.55, soft);
     const n = Math.floor(lerp(0.07, 0.2, Math.min(1, depth)) * sr), bp = new Biquad('bp', 500, 0.9, sr);
     const f0 = rnd(380, 520), f1 = rnd(1100, 1500);
     for (let k = 0; k < n; k++) {
@@ -156,7 +160,8 @@ export function renderStep(sr, surface, { v = 1, run = 0, foot = 0 } = {}) {
     }
   }
   // the top end rolls off; level, a little different every time; a short fade so nothing ends on a click
-  const a1 = new Biquad('lp', S.air || 7000, 0.6, sr), a2 = new Biquad('lp', (S.air || 7000) * 1.3, 0.6, sr), dcb = new Biquad('hp', 45, 0.7, sr);
+  const air = (S.air || 7000) * lerp(1, 0.45, soft);
+  const a1 = new Biquad('lp', air, 0.6, sr), a2 = new Biquad('lp', air * 1.3, 0.6, sr), dcb = new Biquad('hp', 45, 0.7, sr);
   const g = (S.vol ?? 1) * v * rnd(0.86, 1.08) * 0.15;
   const fade = Math.floor(0.01 * sr);
   for (let i = 0; i < len; i++) out[i] = dcb.run(a2.run(a1.run(out[i]))) * g * (i > len - fade ? (len - i) / fade : 1);

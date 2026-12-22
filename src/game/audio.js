@@ -434,12 +434,13 @@ const SOUNDS = {
   step(d, t, o) {
     // each floor gets a small pool of steps at three paces, rendered as they're first needed (a couple of ms
     // each), then drawn from at random, never the same one twice running, each nudged in pitch
-    const lvl = (o.run || 0) < 0.25 ? 0 : (o.run || 0) < 0.75 ? 1 : 2, key = o.surface + lvl;
+    // a crouched step (soft) has its own pool: it's a different step, not the same one turned down
+    const lvl = o.soft ? 3 : (o.run || 0) < 0.25 ? 0 : (o.run || 0) < 0.75 ? 1 : 2, key = o.surface + lvl;
     const pools = this.stepPools || (this.stepPools = new Map());
     let p = pools.get(key); if (!p) pools.set(key, p = { bufs: [], last: -1 });
     let i;
     if (p.bufs.length < 6) {
-      const sr = this.ctx.sampleRate, x = renderStep(sr, o.surface, { v: 1, run: [0, 0.5, 1][lvl], foot: p.bufs.length & 1 });
+      const sr = this.ctx.sampleRate, x = renderStep(sr, o.surface, { v: 1, run: [0, 0.5, 1, 0][lvl], soft: lvl === 3 ? 1 : 0, foot: p.bufs.length & 1 });
       const b = this.ctx.createBuffer(1, x.length, sr); b.copyToChannel(x, 0);
       i = p.bufs.push(b) - 1;
     } else { i = Math.floor(Math.random() * (p.bufs.length - 1)); if (i >= p.last) i++; }

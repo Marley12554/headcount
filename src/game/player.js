@@ -111,14 +111,19 @@ export class Player {
     const surf = z && z.surface ? z.surface(this.pos.x, this.pos.z, this.pos.y) : 'conc';
     const run = this.speed > 3;
     const runT = this.crouching ? 0 : runAmt(this.speed);
-    const v = this.crouching ? 0.35 : lerp(0.8, 1.3, runT);
+    // crouched, the foot is put down rather than dropped: a soft step (see renderStep's soft), and quiet. The
+    // ears are half as far from the feet crouched, which on its own makes a step about 2.5 dB louder, so the
+    // level here is set by what reaches the ears: a crouched step is about 18 dB under a walking one
+    const v = this.crouching ? 0.25 : lerp(0.8, 1.3, runT), soft = this.crouching ? 1 : 0;
     // left foot, right foot: a hand's width either side, so the steps sit under you rather than in your head
     const foot = this.footN = (this.footN || 0) ^ 1, side = foot ? 0.11 : -0.11;
     const fx = this.pos.x + Math.cos(this.yaw) * side, fz = this.pos.z - Math.sin(this.yaw) * side;
-    if (G.audio) G.audio.play('step', { surface: surf, v, run: runT, foot, vol: 3.2, pos: { x: fx, y: this.pos.y + 0.05, z: fz }, rev: 0.6, delay: Math.random() * 0.008 });
+    if (G.audio) G.audio.play('step', { surface: surf, v, run: runT, soft, foot, vol: 3.2, pos: { x: fx, y: this.pos.y + 0.05, z: fz }, rev: 0.6, delay: Math.random() * 0.008 });
     // the weight coming down through the body on a hard stride
     if (runT > 0.15) this.kick = Math.max(this.kick, runT);
-    let r = this.crouching ? 1.5 : run ? 15 : 5;
+    // how far the monster hears it, dropping with the sound: a crouched step is about 16 dB under a walking one
+    // by the inverse-distance law (5 m against 0.8 m), close to what the ears get
+    let r = this.crouching ? 0.8 : run ? 15 : 5;
     if (surf === 'water' || surf === 'puddle') r *= 2.2;
     if (surf === 'metal' || surf === 'raised') r *= 1.3;
     if (surf === 'glass') r *= 2.4;
