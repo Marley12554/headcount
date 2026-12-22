@@ -31,6 +31,15 @@ export function coreDressing(floor, B, g, { restrooms = true, seed = 1, wall = '
   B.box('door_fire', 18.36, 0.9, 22.3, 0.06, 0.7, 0.36);
   B.box('glass_int', 18.33, 1.0, 22.3, 0.01, 0.5, 0.28);
   if (!restrooms) return;
+  // public restrooms: no doors, and a tiled privacy wall just inside each doorway that you walk round,
+  // so nobody in the hall can see in. Men's doorway x 23..24, women's x 27..28, both in the south wall (z 23.4)
+  floor.openDoorways = [[23, 23], [27, 23]];
+  const H = g.ceil;
+  for (const [x0, x1] of [[22.6, 24.4], [26.6, 29.4]]) {
+    B.box(wall, (x0 + x1) / 2, 0, 22.3, x1 - x0, H - 0.004, 0.1);
+    B.box('steel', x0 === 22.6 ? x1 - 0.003 : x0 + 0.003, 0.002, 22.3, 0.014, H - 0.01, 0.108); // a steel edge on the end you turn round
+    g.rasterBox(x0, 22.2, x1, 22.4, H);
+  }
   // ---- men's: x 22.6..25.4, z 17.6..23.4, door at x 23..24 on the south wall
   sign(B, 'MEN', 24.6, 1.6, 23.62, 0, 0.2, 0.2, { bg: '#2a2c2e', font: 'bold 40px Arial' });
   sign(B, 'WOMEN', 28.6, 1.6, 23.62, 0, 0.26, 0.2, { bg: '#2a2c2e', font: 'bold 34px Arial' });

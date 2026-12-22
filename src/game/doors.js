@@ -408,7 +408,12 @@ export function checkLock(door, lock, side) {
       }
       rattle(); if (lock.hint) ui.caption(lock.hint); return false;
     case 'card':
-      if (lock.side && side !== lock.side) { if (lock.free) return true; rattle(); return false; }
+      // from the free side it opens without a card, and stays unlocked after: you let yourself through it,
+      // so it isn't locked again behind you when it shuts
+      if (lock.side && side !== lock.side) {
+        if (lock.free) { door.lock = null; door.setLed(true); A && A.play('unlock', { pos, vol: 0.6 }); return true; }
+        rattle(); return false;
+      }
       if ((lock.flag && G.flag(lock.flag)) || (lock.card && G.has(lock.card))) {
         A && A.play('accept', { pos: door.readerPos || pos }); A && A.play('unlock', { pos, delay: 0.2 }); door.setLed(true);
         if (!lock.keep) door.lock = null; return true;

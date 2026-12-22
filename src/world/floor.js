@@ -156,6 +156,7 @@ export class Floor {
       if (ch === 'e') { this.deadElevator(dc); continue; }
       const o = (def.doors && def.doors[ch]) || {};
       if (o.skip) continue;
+      if (this.openDoorways && this.openDoorways.some(([x, z]) => x === dc.cx && z === dc.cz)) continue; // a doorway with no door in it
       const d = new Door({ cx: dc.cx, cz: dc.cz, axis: dc.axis, a0: dc.a0, a1: dc.a1, y: this.y, level: this.level, kind: o.kind || def.doorKind || 'wood', hinge: dc.hinge, lock: o.lock || null, swingSide: o.swingSide || 0, monsterOk: o.monsterOk !== false, name: o.name || '', reader: o.reader || null });
       this.addDoor(d, o);
     }

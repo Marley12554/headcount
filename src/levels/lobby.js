@@ -126,9 +126,15 @@ export const lobby = {
     // first cabinet, and down the west side as before
     glassRun(10.6, 8.5, 28.8, 8.5);
     glassRun(10.6, 8.5, 10.6, 12.3);
-    // kiosk
-    B.box('steel_dark', 18.3, 0, 7.2, 0.4, 1.1, 0.3);
+    // visitor check-in kiosk: a floor plate, a slim column with a badge printer, a tilted screen in a bezel
+    // and a lit header saying what it is, so it reads as a kiosk with the power out
+    B.box('steel_dark', 18.3, 0, 7.22, 0.52, 0.025, 0.42);
+    B.box('steel_dark', 18.3, 0.025, 7.24, 0.26, 1.075, 0.2);
+    B.box('plastic_dark', 18.3, 0.78, 7.135, 0.2, 0.08, 0.012); B.box('black', 18.3, 0.81, 7.128, 0.13, 0.008, 0.002); // badge slot
+    sign(B, 'TAKE YOUR BADGE', 18.3, 0.735, 7.127, Math.PI, 0.16, 0.025, { bg: '#16181a', fg: '#9aa3a8', font: 'bold 20px Arial' });
     B.box('plastic_dark', 18.3, 1.1, 7.1, 0.5, 0.42, 0.06, 0, 0.25);
+    B.box('plastic_dark', 18.3, 1.56, 7.13, 0.5, 0.11, 0.06);
+    sign(B, 'VISITOR CHECK-IN', 18.3, 1.615, 7.098, Math.PI, 0.46, 0.08, { bg: '#1a2633', fg: '#d8e4ec', font: 'bold 26px Arial' });
     const kiosk = screen(B, 0.44, 0.3, 18.3, 1.31, 7.05, Math.PI, null);
     B.box('plastic_dark', 18.3, 1.5, 7.1, 0.06, 0.04, 0.04); B.box('led_cam', 18.32, 1.515, 7.078, 0.006, 0.006, 0.004);
     g.rasterBox(18.05, 7.0, 18.55, 7.4, 1.5);
