@@ -8,6 +8,7 @@ import { STAIR as S } from '../world/mapdraw.js';
 import { clamp, damp, lerp, angDiff, dampAngle } from '../util.js';
 import { Brain, stairSolid, placeOf } from './brain.js';
 import { hookMonsterSteps } from '../game/mstep.js';
+import { installBite } from './bite.js';
 
 const SUBN = 5, SS = 0.2;
 // how long it holds you, face to face, before it goes in and everything goes black
@@ -34,6 +35,7 @@ export class Monster {
     this.brain = new Brain(this);
     this.spawned = false;
     G.monster = this;
+    installBite(this); // the kill: bite at the neck, the head comes off (bite.js)
   }
   get floor() { return this.level === null ? null : G.world.floors.get(this.level); }
 

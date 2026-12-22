@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import faceURL from './sprawler_face.png';
 import eyeURL from './sprawler_eye.png';
+import { buildJaw, updateJaw } from './jaw.js';
 
 // matte black, and untouched by the haze, so it stays a hard black shape at any distance: something laid over the
 // corridor rather than part of it
@@ -59,6 +60,8 @@ export class Sprawler {
       return { w, pu, home, x: 0, y: 0, px: 0, py: 0 };
     });
     this.blinkT = 3 + Math.random() * 4; this.blink = 0; this.sac = { x: 0, y: 0, t: 0 };
+    // the face on a shallow mask, its mouth a jaw that bites (jaw.js)
+    this.faceURL = faceURL; this.bite = 0; buildJaw(this);
     // a black skull behind the face, so it has a back from the side
     this.skull = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), BLACK); this.skull.scale.set(1, 1.3, 1.1); this.root.add(this.skull);
     this.segGeo = new THREE.CylinderGeometry(0.78, 1, 1, 8, 1); this.segGeo.translate(0, 0.5, 0); // narrower at the far end
@@ -340,6 +343,7 @@ export class Sprawler {
     this.eyes[0].w.material.emissiveIntensity = (this.glow || 0) * 0.8;
     this.updateEyes(dt);
     this.updateJaw(dt);
+    updateJaw(this, dt);
   }
   updateJaw(dt) {
     const want = this.jawDrop || 0;

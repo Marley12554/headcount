@@ -186,8 +186,10 @@ await sec(4, 'walk up to it', `
   rows.push('you walk at it from ' + d0.toFixed(1) + ' m: ' + (caught ? 'it took you; black ' + ((blackAt - t0)).toFixed(2) + ' s after the catch' : 'no catch, closest ' + minD.toFixed(1) + ' m') + '; its last reason: ' + B.why);
   // (walked at with your eyes on it, it may slip away instead, as long as it does: you never get right up to it untaken)
   if (!caught && minD < 1.6) fails.push('it let you walk right up to it (' + minD.toFixed(1) + ' m)');
-  // (it holds you face to face a little over a second before the dark, so you see it)
-  if (caught && blackAt - t0 > 1.6) fails.push('the catch drags (' + (blackAt - t0).toFixed(2) + ' s)');
+  // (it holds you face to face a little over a second before the dark, so you see it; then the bite, as long as the
+  // kill animation asks for (bite.js), and no longer)
+  const biteT = (mo.enc && mo.enc.bite) || 0;
+  if (caught && blackAt - t0 > 1.6 + biteT) fails.push('the catch drags (' + (blackAt - t0).toFixed(2) + ' s, bite ' + biteT.toFixed(2) + ' s)');
   P.run(4);
   return { rows, fails };
 `);
