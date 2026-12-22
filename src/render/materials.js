@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import * as T from './textures.js';
 import { G } from '../game/state.js';
+import { antiTile } from './antitile.js';
 
 const cache = {};
 function std(o) { return new THREE.MeshStandardMaterial(o); }
@@ -130,11 +131,30 @@ const defs = {
   },
 };
 
+// how each surface hides its repeats (see antitile.js): whole tiles shuffled on grid textures, cross-faded
+// reads on the rest; and how much large grime is laid over it in world space
+const ANTI = {
+  wall_office: { blend: true, uOnly: true, macro: 0.16 }, wall_office2: { blend: true, uOnly: true, macro: 0.16 },
+  wall_core: { blend: true, uOnly: true, macro: 0.2 }, wall_base: { blend: true, uOnly: true, macro: 0.26 },
+  wall_conc: { blend: true, macro: 0.24 }, wall_stair: { blend: true, uOnly: true, macro: 0.24 },
+  wall_rest: { grid: [10, 10], macro: 0.16 }, wall_records: { blend: true, uOnly: true, macro: 0.18 },
+  wall_server: { blend: true, uOnly: true, macro: 0.12 }, wall_reno: { blend: true, macro: 0.14 },
+  wall_reno_fin: { blend: true, uOnly: true, macro: 0.1 }, wall_white: { blend: true, uOnly: true, macro: 0.16 },
+  wall_stone: { grid: [2, 2], macro: 0.1 }, facade: { blend: true, macro: 0.2 },
+  fl_carpet: { macro: 0.22 }, fl_carpet2: { macro: 0.22 }, fl_carpet_exec: { blend: true, macro: 0.2 },
+  fl_stone: { grid: [2, 2], macro: 0.12 }, fl_conc: { blend: true, macro: 0.3 }, fl_conc_wet: { blend: true, macro: 0.3 },
+  fl_vinyl: { grid: [4, 4], macro: 0.22 }, fl_tile: { grid: [12, 12], macro: 0.3 }, fl_raised: { grid: [2, 2], macro: 0.1 },
+  fl_lino: { grid: [3, 3], macro: 0.2 }, fl_wood: { macro: 0.14 },
+  ce_tile: { grid: [2, 2], macro: 0.14 }, ce_tile_dirty: { grid: [2, 2], macro: 0.24 }, ce_conc: { blend: true, macro: 0.2 },
+  ce_lobby: { grid: [2, 2], macro: 0.1 }, ce_wood: { macro: 0.1 },
+  asphalt: { blend: true, macro: 0.22 }, pavers: { grid: [4, 4], macro: 0.22 }, sidewalk: { blend: true, macro: 0.26 },
+};
 export function M(key) {
   if (cache[key]) return cache[key];
   const f = defs[key];
   if (!f) throw new Error('no material ' + key);
   const m = f();
+  if (ANTI[key]) antiTile(m, ANTI[key]);
   m.name = key;
   cache[key] = m;
   return m;

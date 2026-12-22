@@ -166,7 +166,7 @@ export function concrete(key, color = '#7d7a73', { seed = 5, formwork = true, st
       let k = 0.7 + n[i] * 0.4 + (wn[i] - 0.5) * 0.1;
       const pit = wn[i] > 0.995 ? 0.5 : 1;
       k *= pit;
-      const st = Math.max(0, n2[i] - 0.55) * 2 * stains;
+      const st = Math.max(0, n2[i] - 0.55) * 2 * stains * 0.6;
       k *= 1 - st * 0.4;
       if (formwork && (y % 256 < 2)) k *= 0.8;
       hgt[i] = n[i] * 0.7 + wn[i] * 0.3 - (pit < 1 ? 0.5 : 0);
@@ -193,7 +193,7 @@ export function carpet(key, color = '#3c434a', { seed = 9, stains = 1, tile = tr
       let k = (0.8 + wn[i] * 0.3 + n[i] * 0.15 + fib) * dir;
       const seam = tile && (x % 128 < 1 || y % 128 < 1) ? 0.75 : 1;
       k *= seam;
-      const st = Math.max(0, ns[i] - 0.62) * 2.5 * stains;
+      const st = Math.max(0, ns[i] - 0.62) * 2.5 * stains * 0.6;
       hgt[i] = wn[i];
       return [base[0] * k * (1 - st * 0.3), base[1] * k * (1 - st * 0.35), base[2] * k * (1 - st * 0.45)];
     });
@@ -301,7 +301,7 @@ export function tiles(key, color = '#d8d6cf', { seed = 41, n = 8, grout = '#6b66
       const gr = (x % s < 2 || y % s < 2);
       hgt[i] = gr ? 0 : 1;
       if (gr) { const k = 0.8 + nn[i] * 0.4 * dirt; return [g[0] * k, g[1] * k, g[2] * k]; }
-      const k = 0.88 + wn[i] * 0.06 + nn[i] * 0.1 - Math.max(0, nn[i] - 0.6) * dirt;
+      const k = 0.88 + wn[i] * 0.06 + nn[i] * 0.1 - Math.max(0, nn[i] - 0.6) * dirt * 0.45;
       return [base[0] * k, base[1] * k, base[2] * k];
     });
     return { map: tex(c), normal: tex(normalFromHeight(hgt, w, h, 1.5), { srgb: false }), scale: [1.2, 1.2] };
