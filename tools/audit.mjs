@@ -994,7 +994,7 @@ if (run('parking')) {
           const a = ls[i], b = ls[i + 1];
           // the space, and 0.8 m past each end of it (a column at its open end stands in front of the car's nose)
           const r = vert ? [a[2], a[1] - 0.8, b[0], a[3] + 0.8] : [a[0] - 0.8, a[3], a[2] + 0.8, b[1]];
-          if ((vert ? b[0] - a[2] : b[1] - a[3]) > 3.6) continue; // not one space
+          { const gap = vert ? b[0] - a[2] : b[1] - a[3]; if (gap > 3.6 || gap < 2.0) continue; } // not one space (wider: an aisle; narrower: a column's strip between two groups)
           for (const p of S.cols) { const ix = Math.min(r[2], p[2]) - Math.max(r[0], p[0]), iz = Math.min(r[3], p[3]) - Math.max(r[1], p[1]); if (ix > 0.35 && iz > 0.05) fail.push(`${S.name}: a column at ${((p[0] + p[2]) / 2).toFixed(1)},${((p[1] + p[3]) / 2).toFixed(1)} stands inside a painted space`); }
         }
       }

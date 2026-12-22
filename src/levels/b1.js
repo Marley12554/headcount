@@ -55,22 +55,29 @@ export const b1 = {
     serviceRooms(floor, B, g, { seed: 5 });
     sign(B, 'P1 · PARKING', 18.398, 2.2, 17.0, -Math.PI / 2, 0.7, 0.12, { bg: '#2a2c2e' });
     // ---------------- structure ----------------
+    // A working garage, laid out to the usual numbers: 90-degree stalls 2.7 m wide and 5.5 m deep, drive aisles of
+    // 6.2 to 8.8 m, one ring road round the core. The slab spans from the outer walls to the core on deep beams, so
+    // there is no column in any aisle: the columns are pilasters against the outer walls, each in its own 0.7 m strip
+    // between groups of three stalls, so none stands in a stall or in front of one. (Before, a 6 m grid of free
+    // columns stood at the ends of stalls and in the aisles, which were too narrow to drive, and a car parked
+    // between others couldn't have pulled out.)
     const pillars = [];
-    for (const x of [6, 12, 36, 42]) for (const z of [6, 12, 18, 24, 30]) {
-      if (x === 42 && z <= 18 && z >= 12) continue;
-      if (x === 42 && z === 24) continue;
-      // the way out to the street door is a clear lane: no columns in it (the slab spans it on the beams)
-      if ((x === 36 || x === 42) && z === 30) continue;
-      pillars.push([x, z]);
-    }
-    for (const [x, z] of [[18, 6], [24, 6], [30, 6], [18, 30], [24, 30], [30, 30], [30, 18], [30, 24]]) pillars.push([x, z]);
-    floor.pillars = pillars; // (the parking check reads these)
-    for (const [x, z] of pillars) {
+    const WCOL = [9.45, 18.25, 27.05], SCOL = [14.65, 23.45, 29.55], NCOL = [40.25];
+    for (const z of WCOL) pillars.push([0.6, z, 'W', Math.PI / 2, 0.905, z]);
+    for (const x of SCOL) pillars.push([x, 35.4, 'S', Math.PI, x, 35.095]);
+    for (const x of NCOL) pillars.push([x, 0.6, 'N', 0, x, 0.905]);
+    floor.pillars = pillars.map(([x, z]) => [x, z]); // (the parking check reads these)
+    pillars.forEach(([x, z, side, ry, sx, sz], i) => {
       P.pillar(B, g, x, z, { s: 0.6, h: H, mat: 'wall_conc' });
       B.box('yellow_metal', x, 0, z, 0.64, 0.9, 0.64); // bumper paint
-      sign(B, String.fromCharCode(65 + Math.floor(x / 6)) + (z / 6), x, 1.9, z - 0.305, Math.PI, 0.3, 0.3, { bg: '#c9a227', fg: '#111', font: 'bold 44px Arial' });
-    }
-    for (const x of [6, 12, 36]) B.box('wall_conc', x, H - 0.42, 18, 0.5, 0.42, 35.2);
+      const n = pillars.slice(0, i).filter((q) => q[2] === side).length + 1;
+      sign(B, side + n, sx, 1.9, sz, ry, 0.3, 0.3, { bg: '#c9a227', fg: '#111', font: 'bold 44px Arial' });
+    });
+    // the beams the slab spans on: from the west wall to the core over the west aisle, and from the core to the
+    // south and north walls, each on its line of pilasters
+    for (const z of WCOL) B.box('wall_conc', 9.43, H - 0.42, z, 17.04, 0.42, 0.5); // (from the pilaster's face to the core, so the two never share a face)
+    for (const x of SCOL) B.box('wall_conc', x, H - 0.42, 29.57, 0.5, 0.42, 11.04);
+    for (const x of NCOL) B.box('wall_conc', x, H - 0.42, 6.43, 0.5, 0.42, 11.04);
     // ---------------- sprinklers ----------------
     // the riser comes up through the slab beside the stairwell, with its valve and gauge; a cross main
     // takes it to the two branch lines, which run the length of the garage on hangers, through sleeves
@@ -96,28 +103,52 @@ export const b1 = {
       for (let x = 2.4; x < x1; x += 3) sprinklerHead(B, [x, SY, z], 0.06);
       B.sphere('pipe_red', CX, SY, z, 0.085); // the tee where the cross main meets it
       // sleeves where it goes through the beams
-      for (const bx of [6, 12, 36]) for (const sx of [-1, 1]) pipeCollar(B, 'pipe_red', [bx + sx * 0.25, SY, z], [bx + sx * 2, SY, z], 0.06);
+      for (const bx of z === 8.5 ? NCOL : SCOL) for (const sx of [-1, 1]) pipeCollar(B, 'pipe_red', [bx + sx * 0.25, SY, z], [bx + sx * 2, SY, z], 0.06);
     }
-    // ---------------- stall lines and drive arrows ----------------
-    // Spaces are 3 m wide, two to each 6 m column bay, so every column stands on a stall line, never in a space
-    // (at 2.7 m the lines drifted off the column grid and columns ended up in the middle of spaces)
+    // ---------------- stall lines, walkways and drive arrows ----------------
+    // Four rows of stalls, each backing onto a wall, each opening onto an aisle with nothing parked across it:
+    //  west wall (facing east, onto the west aisle, x 5.8 to 12.4), south wall (facing north, onto the south aisle,
+    //  z 24 to 30.2), north wall east of the core (facing south), and two against the core's west face. The corners
+    //  where two rows would have boxed a car in are hatched instead. One way round: in from the street door, west
+    //  along the south aisle, north up the west aisle, east along the north aisle, south down the east aisle and out.
     const lines = floor.stallLines = []; // [x0, z0, x1, z1] (the parking check reads these)
     const line = (x0, z0, x1, z1) => { lines.push([x0, z0, x1, z1]); B.flat('paint_stall', x0, z0, x1, z1, 0.004); };
-    const stallRow = (x0, x1, z0, z1) => { for (let x = x0; x <= x1 + 0.01; x += 3) line(x - 0.05, z0, x + 0.05, z1); };
-    stallRow(3, 15, 0.6, 5.4); stallRow(27, 39, 0.6, 5.4);
-    // the north row stops where the exit lane starts (it used to run on under the lane, spaces cut by it)
-    stallRow(3, 15, 30.6, 35.4); stallRow(24, 30, 30.6, 35.4);
-    // two spaces off the lane's south side, between the columns, facing it
-    for (const x of [30, 33, 36]) line(x - 0.05, 23.5, x + 0.05, 28.4);
-    for (let z = 12; z <= 27.01; z += 3) line(0.6, z - 0.05, 5.0, z + 0.05);
+    const ROW_W = [[1.0, 3.7, 6.4, 9.1], [9.8, 12.5, 15.2, 17.9], [18.6, 21.3, 24.0, 26.7], [27.4, 30.1]];
+    for (const grp of ROW_W) for (const z of grp) line(0.5, z - 0.05, 5.8, z + 0.05);
+    const ROW_S = [[6.2, 8.9, 11.6, 14.3], [15.0, 17.7, 20.4, 23.1], [23.8, 26.5, 29.2]];
+    for (const grp of ROW_S) for (const x of grp) line(x - 0.05, 30.2, x + 0.05, 35.5);
+    const ROW_N = [[31.8, 34.5, 37.2, 39.9], [40.6, 43.3, 46.0]];
+    for (const grp of ROW_N) for (const x of grp) line(x - 0.05, 0.5, x + 0.05, 5.8);
+    for (const z of [13.2, 15.9, 18.6]) line(12.4, z - 0.05, 17.8, z + 0.05);
+    // hatched: nowhere to park (the south-west corner; the strip by the booth; in front of the stair door)
+    const hatch = (x0, z0, x1, z1, mat = 'paint_yellow') => {
+      for (const [a, b, c, d] of [[x0, z0, x1, z0 + 0.1], [x0, z1 - 0.1, x1, z1], [x0, z0, x0 + 0.1, z1], [x1 - 0.1, z0, x1, z1]]) B.flat(mat, a, b, c, d, 0.004);
+      for (let x = x0 + 0.45; x < x1 - 0.3; x += 0.6) B.flat(mat, x, z0 + 0.1, x + 0.12, z1 - 0.1, 0.004);
+    };
+    hatch(0.5, 30.4, 6.0, 35.5); hatch(40.3, 19.3, 47.2, 22.8); hatch(12.5, 18.9, 17.8, 22.3, 'paint_stall');
+    // a zebra crossing over the west aisle from the stair door to the west stalls
+    for (let x = 6.1; x < 12.2; x += 0.9) B.flat('paint_stall', x, 19.4, x + 0.45, 21.4, 0.004);
+    // drive arrows: a shaft and a stepped head, pointing the way round
+    const arrow = (x, z, dx, dz) => {
+      const L = 1.6, w = 0.16, al = Math.abs(dx) > 0;
+      const r = (cx, cz, hx, hz) => B.flat('paint_stall', cx - hx, cz - hz, cx + hx, cz + hz, 0.004);
+      if (al) r(x - dx * 0.3, z, L / 2, w / 2); else r(x, z - dz * 0.3, w / 2, L / 2);
+      for (let k = 0; k < 4; k++) { const o = 0.5 + k * 0.12, hw = 0.42 - k * 0.11; if (al) r(x + dx * o, z, 0.06, hw); else r(x, z + dz * o, hw, 0.06); }
+    };
+    arrow(25, 27.1, -1, 0); arrow(12.5, 27.1, -1, 0);
+    arrow(9.1, 27, 0, -1); arrow(9.1, 12, 0, -1);
+    arrow(13, 5, 1, 0); arrow(26, 5, 1, 0);
+    arrow(35.6, 13, 0, 1); arrow(35.6, 21, 0, 1);
+    arrow(36, 30.15, 1, 0); arrow(36, 32.55, -1, 0);
+    for (let x = 31.2; x < 41.5; x += 1.6) B.flat('paint_yellow', x, 31.3, x + 0.8, 31.4, 0.004); // the lane's centre line, in and out
     B.flat('paint_yellow', 30.6, 28.9, 47.3, 29.0, 0.004); B.flat('paint_yellow', 30.6, 33.7, 47.3, 33.8, 0.004);
     // ---------------- cars ----------------
+    // each in the middle of its stall, square to its lines, with an aisle in front of it to back out into
     const cars = [
-      // each in the middle of its space, square to its lines
-      [4.5, 3.0, R0, 'car_paint'], [7.5, 3.0, R180, 'car_paint3'], [13.5, 3.0, R0, 'car_paint2'],
-      [28.5, 3.0, R0, 'car_paint3'], [37.5, 3.0, R180, 'car_paint'],
-      [4.5, 33.0, R180, 'car_paint2'], [10.5, 33.0, R0, 'car_paint'], [31.5, 25.95, R180, 'car_paint3'], // (this one was parked in the exit lane)
-      [2.8, 16.5, R90, 'car_paint'], [2.8, 19.5, R270, 'car_paint3'],
+      [3.05, 5.05, R90, 'car_paint'], [10.25, 32.95, R0, 'car_paint3'], [35.85, 3.05, R0, 'car_paint2'],
+      [3.05, 13.85, R270, 'car_paint3'], [3.05, 22.65, R90, 'car_paint'],
+      [19.05, 32.95, R180, 'car_paint2'], [41.95, 3.05, R180, 'car_paint'], [27.85, 32.95, R0, 'car_paint3'],
+      [15.15, 14.55, R90, 'car_paint'], [3.05, 28.75, R270, 'car_paint3'],
     ];
     cars.forEach(([x, z, rot, paint], i) => P.car(B, g, x, z, rot, { paint, seed: i }));
     // one with a ticket under the wiper
@@ -349,8 +380,8 @@ export const b1 = {
     // (the stair door's exit sign and glow come from coreDressing; the lone green glows that stood here with
     // no sign and no door are gone)
     powerTroffers(floor, B, [[9, 9], [21, 7.5], [33, 9], [9, 21], [9, 27], [21, 27], [33, 27, 'dying'], [39, 21], [24, 11.5], [44, 15.5]], { dist: 9, intensity: 1.3 });
-    emergency(floor, B, 0.7, 2.4, 18, -Math.PI / 2, { dist: 8, flicker: 'dying' });
-    emergency(floor, B, 30.0, 2.4, 29.66, 0, { dist: 8, snap: false }); // on the column's north face (29.70)
+    emergency(floor, B, 0.7, 2.4, 22.65, -Math.PI / 2, { dist: 8, flicker: 'dying' });
+    emergency(floor, B, 26.0, 2.4, 24.04, Math.PI, { dist: 8 }); // on the core's south wall, over the south aisle
     for (let z = 3; z < 35; z += 6) for (let x = 3; x < 46; x += 6) { if (x > 16 && x < 31 && z > 8 && z < 24) continue; if (x > 39 && z > 11 && z < 28) continue; P.troffer(B, x, H, z, { rot: Math.PI / 2 }); }
   },
   onPower(floor) {
