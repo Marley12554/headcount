@@ -1,6 +1,8 @@
 // Whole-building audit. Loads the dev build headless and checks, on every floor, the stairwell and outside:
 //   doors      every door is in the scene, its opening is full size, its hardware sits on the leaf, its
 //              closer arm stays connected through the swing, and it can swing far enough to walk through
+//   doorways   (runs with doors) no prop, pipe or piece of dressing stands or runs across a door's way through,
+//              from 25 cm up to 2.1 m, within 1.2 m of the door on either side
 //   walk       a simulated player opens every door with E (aiming at the leaf like a player) and walks
 //              through it, from both sides, at three offsets across the opening
 //   aim        every door can be used by looking at any part of the leaf, from either side, open or shut
@@ -159,6 +161,70 @@ if (run('doors')) {
     return { fail, summary: `${n} doors` };
   });
   report('doors', res);
+}
+
+// ---------- doorways: nothing stands or runs across a door's way through ----------
+// the walk check can't see this: pipes and most dressing have no collision, so a player walks straight through
+// a pipe at chest height across a door. Every piece of level geometry and every loose mesh is tested against the
+// way through each door: the clear opening (less 8 cm at each jamb), from 25 cm off the floor up to 2.1 m, and
+// 1.2 m out from the door plane on both sides (you have to get to the door, not just through it). Door leaves,
+// frames and hardware, the monster, the player and Clyde are left out, and so are doors that never open.
+if (run('doors') || run('doorways')) {
+  const res = await ev(() => {
+    const G = __G, W = G.world, T = G.THREE, A = __A, fail = [];
+    G.scene.updateMatrixWorld(true);
+    const doors = A.allDoors();
+    const roots = new Set(doors.map((x) => x.d.root));
+    const skipOf = (m) => { let p = m; while (p) { if (roots.has(p) || (p.userData && (p.userData.moving || p.userData.fx)) || p.name === 'monster' || p.name === 'player' || p.name === 'partner' || p === G.cam) return true; p = p.parent; } return false; };
+    const P = [], bb = new T.Box3(), v = new T.Vector3();
+    G.scene.traverse((m) => {
+      if (!m.isMesh || !m.visible || skipOf(m)) return;
+      if (!m.userData.pieces) {
+        if (m.isInstancedMesh || m.isSkinnedMesh || !m.geometry) return;
+        bb.setFromObject(m); if (bb.isEmpty()) return;
+        // (a big merged mesh, a wall or a slab, has a box far bigger than what it is: walls are the grid's)
+        const sz = bb.getSize(v); if (sz.x > 1.5 || sz.y > 1.5 || sz.z > 1.5) return;
+        P.push({ what: 'mesh ' + (m.name || (m.parent && m.parent.name) || (m.material && m.material.name) || '?'), line: 0, x0: bb.min.x, y0: bb.min.y, z0: bb.min.z, x1: bb.max.x, y1: bb.max.y, z1: bb.max.z });
+        return;
+      }
+      for (const q of m.userData.pieces) {
+        bb.min.set(q[1], q[2], q[3]); bb.max.set(q[4], q[5], q[6]); bb.applyMatrix4(m.matrixWorld);
+        if (q[7] && q[7].includes('decorateSeals')) continue; // what seals a sealed stair door is meant to be in the way
+        P.push({ what: (q[9] ? 'pipe ' : '') + q[0] + (q[7] ? ' (' + q[7] + ')' : ''), line: q[8], x0: bb.min.x, y0: bb.min.y, z0: bb.min.z, x1: bb.max.x, y1: bb.max.y, z1: bb.max.z });
+      }
+    });
+    const IN = 0.045 + 0.08, D = 1.2, LO = 0.25, HI = 2.1;
+    let n = 0;
+    for (const x of doors) {
+      const d = x.d;
+      // a door that never opens (a sealed floor, a barricade) has no way through to keep clear
+      if (d.lock && (d.lock.type === 'never' || d.lock.type === 'blocked')) continue;
+      n++;
+      const a0 = d.a0 + IN, a1 = d.a1 - IN, y0 = d.y + LO, y1 = d.y + HI;
+      const box = d.axis === 'x' ? [a0, d.c - D, a1, d.c + D] : [d.c - D, a0, d.c + D, a1];
+      const hits = new Map();
+      for (const q of P) {
+        if (q.y1 <= y0 || q.y0 >= y1) continue;
+        if (q.x1 <= box[0] || q.x0 >= box[2] || q.z1 <= box[1] || q.z0 >= box[3]) continue;
+        // something lying flat in the wall itself (a sign, a plate, a switch on the wall face) sits beside the
+        // opening, never in it, so it can only overlap the box from the wall: allow pieces whose overlap with the
+        // way through is under 2 cm deep in every direction
+        // and nothing smaller than a hand (a wedge, a stem, a tag) blocks anyone
+        if (Math.max(q.x1 - q.x0, q.y1 - q.y0, q.z1 - q.z0) < 0.12) continue;
+        const ox = Math.min(q.x1, box[2]) - Math.max(q.x0, box[0]), oz = Math.min(q.z1, box[3]) - Math.max(q.z0, box[1]);
+        if (Math.min(ox, oz) < 0.02) continue;
+        const code = q.line && window.__SRCLINES ? (window.__SRCLINES[q.line - 1] || '').trim().slice(0, 120) : '';
+        const k = q.what + (code ? ' | ' + code : '');
+        if (!hits.has(k)) hits.set(k, q);
+      }
+      for (const [k, q] of hits) {
+        const dist = d.axis === 'x' ? Math.max(0, Math.max(q.z0, d.c) - Math.min(q.z1, d.c)) : Math.max(0, Math.max(q.x0, d.c) - Math.min(q.x1, d.c));
+        fail.push(`${A.tag(x)}: ${k} in the way through, ${(q.y0 - d.y).toFixed(2)}-${(q.y1 - d.y).toFixed(2)} m up, ${dist.toFixed(2)} m from the door plane`);
+      }
+    }
+    return { fail, summary: `${n} doorways, ${P.length} pieces` };
+  });
+  report('doorways', res);
 }
 
 // ---------- walk ----------

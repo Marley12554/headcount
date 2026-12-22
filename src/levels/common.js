@@ -121,7 +121,7 @@ export function serviceRooms(floor, B, g, { seed = 1 } = {}) {
   B.cyl('steel_dark', 27.65, 0.75, 18.1, 0.012, 0.012, 1.3, 6, 0, 0, 0.12); // mop handle, resting in the bucket
   for (const [x, z] of [[28.7, 22.6], [28.95, 22.9]]) { B.cyl('door_fire', x, 0.25, z, 0.03, 0.12, 0.46, 10); B.box('door_fire', x, 0, z, 0.3, 0.02, 0.3); }
   g.rasterBox(28.5, 22.4, 29.2, 23.1, 0.5, { occ: false });
-  P.boxes(B, g, 26.4, 22.5, { n: 3, seed: seed + 9, spread: 0.4 });
+  P.boxes(B, g, 26.25, 22.4, { n: 3, seed: seed + 9, spread: 0.4 }); // clear of the door's way in (x 26.9..27.9)
   void r;
 }
 function bookshelfAt(B, g, x, z, rot, len, seed) {
