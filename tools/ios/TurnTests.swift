@@ -32,6 +32,12 @@ final class TurnTests: XCTestCase {
 
   override func setUp() { continueAfterFailure = true; XCUIDevice.shared.orientation = .portrait }
 
+  // left alone, never turned: does it load at all here
+  func testLoad() {
+    XCUIDevice.shared.system.open(url)
+    for i in 1...6 { wait(30); shot("load-\(i * 30)s") }
+  }
+
   func testSafari() {
     for s in [1.0, 5, 12] {
       safari.terminate(); XCUIDevice.shared.orientation = .portrait

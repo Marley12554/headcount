@@ -10,6 +10,8 @@ const look = () => { const g = (i) => document.getElementById(i), r = g('rotate'
     loading: l ? (l.classList.contains('hidden') ? 'done' : g('loadmsg').textContent || 'last step') : 'parsing', canvas: c ? c.clientWidth + 'x' + c.clientHeight : '' }, k = JSON.stringify(s);
   if (n - t > 400) say({ at: Math.round(n), stuckFor: Math.round(n - t) }); t = n;
   if (k !== last) { last = k; say({ at: Math.round(n), ...s }); } };
+const ce = console.error; console.error = (...a) => { say({ error: a.map((e) => (e && e.stack ? e.name + ': ' + e.message + ' AT ' + e.stack.split('\\n').slice(0, 6).join(' < ') : String(e))).join(' ').slice(0, 900) }); ce.apply(console, a); };
+addEventListener('webglcontextlost', () => say({ graphics: 'lost' }), true); addEventListener('webglcontextrestored', () => say({ graphics: 'back' }), true);
 setInterval(look, 50); addEventListener('error', (e) => say({ error: e.message })); say({ start: navigator.userAgent }); })();</script>'''
 class H(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass

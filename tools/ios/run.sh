@@ -26,7 +26,8 @@ TEST_RUNNER_OUT="$out" xcodebuild test-without-building -project "$here/Turn.xco
 kill -INT $vid; wait $vid; kill $srv
 grep -E "Test Case|error:|Executed" "$out/test.log" | tail -30
 # what happened, in the run's own log: what the page said about itself, and what was lit on each picture
-echo "== the page and the turns"; cut -c1-330 "$out/page.log"
+echo "== the page and the turns"; cut -c1-1000 "$out/page.log"
+echo "== programs that crashed"; ls -t ~/Library/Logs/DiagnosticReports 2>/dev/null | head -20
 echo "== the pictures"; python3 "$here/pictures.py" "$out"
 [ -f "$out/screen.txt" ] && { echo "== what was on the screen when it gave up"; grep -E "label|identifier" "$out/screen.txt" | cut -c1-200 | head -150; }
 exit $code
