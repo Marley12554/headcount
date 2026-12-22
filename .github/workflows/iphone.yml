@@ -11,11 +11,15 @@ on:
       only:
         description: Which test (empty = all), e.g. testSafari or testHomeScreen
         default: ''
+      mac:
+        description: Which of GitHub's standard (free) Macs; another one if the queue for the first is long
+        type: choice
+        options: [macos-26, macos-latest, macos-15]
 permissions:
   contents: read
 jobs:
   turn:
-    runs-on: macos-26
+    runs-on: ${{ inputs.mac }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
