@@ -100,13 +100,18 @@ export const input = {
       else if (act === 'inv') { if (this.onInvButton) this.onInvButton(); }
       else if (act === 'pause' && this.onPauseButton) this.onPauseButton();
       else if (act === 'talk' && this.onTalkButton) this.onTalkButton();
+      else if (act === 'close') this.clicked = true; // the X beside an open note: the same as a tap on it
     };
     root.addEventListener('touchstart', (e) => {
       e.preventDefault();
       for (const t of e.changedTouches) {
         const b = t.target && t.target.closest ? t.target.closest('.tb') : null;
         if (b) { btns.set(t.identifier, b); press(b, true); continue; }
-        if (joy.id === null && t.clientX < window.innerWidth * 0.42) {
+        // with a note up, a thumb on the paper scrolls or taps it whichever side it's on; off the paper the left side still walks
+        const pr = this.scrollEl ? this.scrollEl.getBoundingClientRect() : null;
+        const onPaper = !!pr && t.clientX > pr.left && t.clientX < pr.right && t.clientY > pr.top && t.clientY < pr.bottom;
+        if (joy.id === null && !onPaper && t.clientX < window.innerWidth * 0.42) {
+          joy.t0 = performance.now(); joy.far = 0;
           joy.id = t.identifier; joy.ox = t.clientX; joy.oy = t.clientY;
           placeBase(joy.ox, joy.oy); base.classList.remove('placed'); base.classList.add('active');
         } else {
@@ -119,7 +124,7 @@ export const input = {
       for (const t of e.changedTouches) {
         if (t.identifier === joy.id) {
           let dx = t.clientX - joy.ox, dy = t.clientY - joy.oy;
-          const d = Math.hypot(dx, dy);
+          const d = Math.hypot(dx, dy); joy.far = Math.max(joy.far, d);
           if (d > R) { dx *= R / d; dy *= R / d; }
           setKnob(dx, dy);
           // dead zone, then a straight ramp to full speed at the rim
@@ -141,7 +146,7 @@ export const input = {
     const end = (e) => {
       e.preventDefault();
       for (const t of e.changedTouches) {
-        if (t.identifier === joy.id) { resetJoy(); continue; }
+        if (t.identifier === joy.id) { if (this.scrollEl && joy.far < 14 && performance.now() - joy.t0 < 300) this.clicked = true; resetJoy(); continue; }
         const b = btns.get(t.identifier);
         if (b) { btns.delete(t.identifier); press(b, false); continue; }
         const L = looks.get(t.identifier);

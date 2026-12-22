@@ -200,6 +200,7 @@ export class UI {
   }
   openNote(n) {
     this.reading = n; this.readT = 0;
+    document.body.classList.add('reading'); // on a phone the buttons and hotbar clear off the page (style.css)
     this.readPos = G.player ? { x: G.player.pos.x, z: G.player.pos.z } : null;
     this.paper.className = '';
     if (n.style) this.paper.classList.add(n.style);
@@ -218,6 +219,7 @@ export class UI {
     if (!this.reading) return;
     this.paper.classList.remove('open');
     this.reading = null;
+    document.body.classList.remove('reading');
     input.scrollEl = null;
     this.hideReticle(false);
     if (G.audio) G.audio.play('paper', { vol: 0.5, rev: 0.1 });

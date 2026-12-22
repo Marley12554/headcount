@@ -252,7 +252,7 @@ body.invOpen #touch { z-index: 8; pointer-events: none; }
 body.invOpen #touch .tb { pointer-events: auto; }
 body.invOpen #joy { opacity: 0; }
 /* on a phone the panel and the close-up stay left of the right-thumb buttons */
-body.touch #invScreen { padding-right: calc(calc(190px * var(--ui)) + env(safe-area-inset-right)); padding-left: calc(calc(24px * var(--ui)) + env(safe-area-inset-left)); }
+body.touch #invScreen { padding-right: calc(calc(212px * var(--ui)) + env(safe-area-inset-right)); padding-left: calc(calc(4px * var(--ui)) + env(safe-area-inset-left)); }
 body.touch #paper.item { width: min(calc(360px * var(--ui)), 52vw); }
 /* short screens (a phone on its side): the pause menu packs tighter and scrolls rather than running off
    the top and bottom */
@@ -368,3 +368,15 @@ body.touch #controls .btn { margin-top: 10px; }
 body.touch #controls { overflow-y: auto; justify-content: safe center; touch-action: pan-y; box-sizing: border-box; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 body.touch #endText .small { font-size: 13px; opacity: .65; }
 body.touch #clickcatch { font-size: 15px; letter-spacing: .15em; }
+
+/* ---- a note or an item up close, on a phone ----
+   The buttons, the joystick, the hotbar and the marks clear off the page the moment it opens and are back the moment it
+   closes (visibility, so nothing fades in late). An X sits beside the paper; a tap anywhere closes it too. The joystick
+   still shows under a thumb that's walking away */
+#tbClose { display: none; }
+body.touch.reading #tbClose { display: flex; right: calc(8px + env(safe-area-inset-right)); top: calc(12px + env(safe-area-inset-top)); width: 38px; height: 38px; background: rgba(10,10,10,.6); border-color: rgba(240,232,215,.55); }
+body.touch.reading #tbClose svg { stroke: rgba(240,232,215,.95); stroke-width: 2.4; }
+body.touch.reading .tb:not(#tbClose), body.touch.reading #joy:not(.active), body.touch.reading #hotbar, body.touch.reading #hotName, body.touch.reading #crouchInd, body.touch.reading #pmarks { visibility: hidden; }
+/* what's said still shows while you read, on a dark strip at the foot so it's legible over paper */
+body.touch.reading #hud { --drop: 66px; }
+body.touch.reading #lines > .show { background: rgba(8,7,6,.82); padding: 1px 9px 2px; border-radius: 4px; }
