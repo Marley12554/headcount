@@ -7,7 +7,9 @@ import { Player } from './game/player.js';
 import { Interact } from './game/interact.js';
 import { Flashlight, LightPool } from './game/lights.js';
 import { Renderer } from './render/renderer.js';
-import { M, allMats } from './render/materials.js';
+import { M, allMats, warmMats } from './render/materials.js';
+import { warmSheets } from './render/sheets.js';
+import { breathe } from './game/inpieces.js';
 import { World } from './world/world.js';
 import { Exterior } from './world/exterior.js';
 import { Stairwell } from './world/stair.js';
@@ -38,7 +40,7 @@ if (G.debug) G.THREE = { Raycaster: THREE.Raycaster, Vector3: THREE.Vector3, Box
 async function step(msg, frac) {
   $('loadmsg').textContent = msg;
   $('loadbar').firstElementChild.style.width = Math.round(frac * 100) + '%';
-  await new Promise((r) => setTimeout(r, 0));
+  await breathe(true);
 }
 
 async function boot() {
@@ -67,15 +69,20 @@ async function boot() {
   const world = new World(scene);
   G.world = world;
 
+  // the surfaces first, in short pieces: drawn as each floor asked for them, they froze the page for seconds
+  await step('surfaces', 0.02);
+  await warmSheets(breathe);
+  await warmMats(breathe);
   await step('exterior', 0.05);
   const ext = new Exterior(scene);
+  await ext.make(breathe);
   world.ext = ext;
   for (const fx of ext.fixtures) G.lights.add(fx);
 
   let i = 0;
   for (const def of LEVEL_DEFS) {
     await step(def.name.toLowerCase(), 0.1 + 0.6 * (i++ / LEVEL_DEFS.length));
-    const f = makeFloor(def);
+    const f = await makeFloor(def, breathe);
     world.addFloor(f);
     for (const fx of f.fixtures) G.lights.add(fx);
     for (const it of f.items) G.interact.add(it);
@@ -97,22 +104,22 @@ async function boot() {
   const game = new Game();
   G.game = game;
   await step('people', 0.9);
-  new Monster(scene);
+  new Monster(scene); await breathe();
   new Director();
-  G.partner = new Partner(scene);
+  G.partner = new Partner(scene); await breathe();
   G.heart = new Heart();
-  game.init();
+  game.init(); await breathe();
   // the hands and what's in them, and the outline and E on what you look at
   G.viewmodel = new Viewmodel();
   G.highlight = new Highlight();
   setupWheelTouch();
-  G.viewmodel.warm();
+  await G.viewmodel.warm(breathe);
   await step('', 1);
   // warm everything up front, so nothing hitches the first time it comes into view (that was the freeze
   // when a stair door opened onto a floor you hadn't seen yet): draw one frame with every floor, the
   // stairwell, the elevator and the outside shown and nothing culled. That compiles every shader the way
   // the game will use it, uploads every texture and builds the shadow casters. Then put it all back.
-  warmUp(renderer, scene, cam);
+  await warmUp(renderer, scene, cam);
   $('loading').classList.add('hidden');
   // installed on a phone: it updates itself from the site; say so once when it just did
   const pwa = setupPWA();
@@ -131,14 +138,54 @@ async function boot() {
   window.__route = planRoute; // (for the test tools: a way on foot between floors)
 }
 
-export function warmUp(renderer, scene, cam) {
-  const undo = [];
+export async function warmUp(renderer, scene, cam) {
+  const undo = [], draw = [], r = renderer.r;
   scene.traverse((o) => {
     if (o.isLight) return; // the light count stays exactly as in play
     if (!o.visible) { undo.push(() => { o.visible = false; }); o.visible = true; }
-    if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.frustumCulled) { undo.push(() => { o.frustumCulled = true; }); o.frustumCulled = false; }
+    if (o.isMesh || o.isPoints || o.isLine || o.isSprite) {
+      draw.push(o);
+      if (o.frustumCulled) { undo.push(() => { o.frustumCulled = true; }); o.frustumCulled = false; }
+    }
   });
-  try { renderer.render(scene, cam, 0); } finally { for (const f of undo) f(); }
+  try {
+    // the shaders: all handed to the graphics driver first, which works through them on its own while the page breathes
+    // (drawing with one that isn't ready stops everything until it is). One thing per material and kind of mesh is enough
+    const seen = new Set(), kinds = [];
+    for (const o of draw) { const k = [].concat(o.material).map((m) => m.uuid).join() + o.type + !!o.isInstancedMesh + !!o.instanceColor + !!o.receiveShadow + Object.keys(o.geometry.attributes); if (!seen.has(k)) { seen.add(k); kinds.push(o); } }
+    r.setRenderTarget(renderer.rt); // (what's drawn to is part of what a shader is made for)
+    for (const o of kinds) { r.compile(o, cam, scene); await breathe(); }
+    const until = async (f) => { const t = performance.now(); while (!f() && performance.now() - t < 20000) await breathe(true); };
+    await until(() => r.info.programs.every((p) => p.isReady()));
+    // the graphics chip works behind the page: let it catch up between pieces, or its backlog stops
+    // the page in one go. (It may be two pieces behind, so neither waits on the other)
+    const gl = r.getContext();
+    const behind = [];
+    const caughtUp = async () => {
+      behind.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)); gl.flush(); await breathe();
+      const f = behind.length > 2 && behind.shift();
+      if (f) { await until(() => gl.getSyncParameter(f, gl.SYNC_STATUS) === gl.SIGNALED || gl.isContextLost()); gl.deleteSync(f); }
+    };
+    await caughtUp();
+    // everything drawn, a few things at a time (a layer the camera doesn't see hides the rest), for the textures and
+    // shapes to be sent over; as many at once as fit in a short piece
+    const hide = (list) => { for (const o of list) o.layers.mask = 2; };
+    const masks = draw.map((o) => o.layers.mask);
+    undo.push(() => draw.forEach((o, i) => { o.layers.mask = masks[i]; }));
+    const own = new Map(draw.map((o, i) => [o, masks[i]]));
+    hide(draw);
+    const rest = draw.filter((o) => !kinds.includes(o));
+    for (const list of [kinds, rest]) for (let i = 0, n = 1; i < list.length;) {
+      const t = performance.now(), part = list.slice(i, i + n); i += n;
+      for (const o of part) o.layers.mask = own.get(o);
+      r.setRenderTarget(renderer.rt); r.render(scene, cam);
+      hide(part);
+      const dt = performance.now() - t; n = Math.max(1, Math.min(80, Math.round(n * Math.min(1.5, 30 / Math.max(1, dt)) + 0.4)));
+      await caughtUp();
+    }
+  } finally { for (const f of undo.reverse()) f(); }
+  // and once as the game draws it, for everything that's laid over the picture
+  renderer.render(scene, cam, 0);
 }
 
 boot().catch((e) => {

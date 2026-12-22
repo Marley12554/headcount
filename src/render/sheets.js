@@ -103,13 +103,35 @@ function dab(A, w, h, x, y, r, amt) {
   }
 }
 const cache = {};
-const once = (k, f) => cache[k] || (cache[k] = f());
+// a sheet that takes long to draw is written as a generator: each bare "yield" is a place where the loading screen may
+// stop for a moment to answer the phone (see warmSheets). Asked for directly, it's drawn straight through
+let listing = null;
+const once = (k, f) => {
+  if (listing) { listing.push([k, f]); return null; }
+  if (cache[k]) return cache[k];
+  let v = f();
+  if (v && v.next) { let s; do s = v.next(); while (!s.done); v = s.value; }
+  return (cache[k] = v);
+};
+// while loading: every sheet the building uses, a piece at a time, with a breath (see game/inpieces.js) between pieces
+export async function warmSheets(breathe) {
+  const list = listing = [];
+  try { for (const f of [noiseSheet, paintSheet, concreteSheet, asphaltSheet, paverSheet, stoneSheet, ceilingSheet, woodSheet, drywallSheet, carpetSheet]) f(); } finally { listing = null; }
+  for (const [k, f] of list) {
+    if (cache[k]) continue;
+    let v = f();
+    if (v && v.next) { let s; while (!(s = v.next()).done) await breathe(); v = s.value; }
+    if (!cache[k]) cache[k] = v; // (unless something asked for it meanwhile and drew its own)
+    await breathe();
+  }
+}
 
 // four noises for the shader, one to a channel, mean 0.5: two broad ones with everything from blots to specks in them,
 // one that starts finer, one finer still
 export function noiseSheet() {
-  return once('noise', () => {
-    const w = 512, h = 512, C = [noise(w, h, 4, 4, 6, 9173), noise(w, h, 4, 4, 6, 4421), noise(w, h, 16, 16, 4, 777), noise(w, h, 48, 48, 3, 313)];
+  return once('noise', function* () {
+    const w = 512, h = 512, C = [];
+    for (const [c, oct, seed] of [[4, 6, 9173], [4, 6, 4421], [16, 4, 777], [48, 3, 313]]) { C.push(noise(w, h, c, c, oct, seed)); yield; }
     const d = new Uint8Array(w * h * 4);
     for (let i = 0; i < w * h; i++) for (let c = 0; c < 4; c++) d[i * 4 + c] = clamp(127.5 + C[c][i] * 0.17 * 255, 0, 255);
     return dataTex(d, w, h, false);
@@ -126,8 +148,9 @@ export const paintSheet = () => once('paint', () => {
 });
 
 // cast concrete: sand, a little cloudiness, and air holes of all sizes scattered unevenly
-export const concreteSheet = () => once('conc', () => {
-  const w = 1024, h = 1024, a = noise(w, h, 26, 26, 5, 21, 0.55), f = grain(w, h, 2, 22), g = white(w * h, 23);
+export const concreteSheet = () => once('conc', function* () {
+  const w = 1024, h = 1024, a = noise(w, h, 26, 26, 5, 21, 0.55); yield;
+  const f = grain(w, h, 2, 22), g = white(w * h, 23); yield;
   const pits = new Float32Array(w * h), r = mulberry32(24);
   for (let i = 0; i < 3400; i++) {
     const x = r() * w, y = r() * h; if (a[Math.floor(y) * w + Math.floor(x)] + r() * 2.4 < 0.6) continue;
@@ -135,29 +158,34 @@ export const concreteSheet = () => once('conc', () => {
   }
   const k = new Float32Array(w * h), H = new Float32Array(w * h);
   for (let i = 0; i < k.length; i++) { const p = Math.min(1, pits[i]); k[i] = (0.76 + a[i] * 0.022 + f[i] * 0.02 + g[i] * 0.045) * (1 - p * 0.3); H[i] = a[i] * 0.22 + f[i] * 0.2 + g[i] * 0.06 - p * 1.1; }
+  yield;
   return { map: colorTex(k, w, h), normal: normalTex(H, w, h), size: 3, base: 0.76 };
 });
 
 // asphalt: stones of many sizes and greys packed in dark binder
-export const asphaltSheet = () => once('asph', () => {
+export const asphaltSheet = () => once('asph', function* () {
   const w = 1024, h = 1024, a = noise(w, h, 24, 24, 4, 31), g = white(w * h, 32), r = mulberry32(33);
   const k = new Float32Array(w * h).fill(0.42), H = new Float32Array(w * h);
   // each stone covers what's under it (later ones lie on top), a shade of its own, rounded at the rim
   for (let n = 0; n < 62000; n++) {
     const x = Math.floor(r() * w), y = Math.floor(r() * h), s = 0.8 + Math.pow(r(), 3) * 3.4, sh = 0.44 + r() * 0.24 + (r() < 0.03 ? 0.14 : 0), sq = 0.65 + r() * 0.7, R = Math.ceil(s * 1.3);
+    if (n % 12000 === 0) yield;
     for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) {
       const d = Math.hypot(i * sq, j / sq); if (d > s) continue;
       const q = ((y + j) & 1023) * w + ((x + i) & 1023), e = 1 - (d / s) ** 2; k[q] += (sh - k[q]) * Math.min(1, e * 2.2); H[q] += (s * 0.22 * e - H[q]) * Math.min(1, e * 2.2);
     }
   }
   for (let i = 0; i < k.length; i++) k[i] = clamp(k[i] * (1 + a[i] * 0.04) + g[i] * 0.03, 0, 1);
+  yield;
   return { map: colorTex(k, w, h), normal: normalTex(H, w, h), size: 2.4, base: 0.53 };
 });
 
 // pavers in running bond, 4 by 8 to a 2 m sheet (50 by 25 cm): each block with rounded, slightly ragged edges, its own
 // sandy face, sand in the joints. The shader gives every block on the ground the face of a random one of these
-export const paverSheet = () => once('pav', () => {
-  const w = 1024, h = 1024, bw = 256, bh = 128, a = noise(w, h, 40, 40, 4, 41), e = noise(w, h, 24, 24, 5, 42, 0.6), g = white(w * h, 43), sp = grain(w, h, 1, 45), r = mulberry32(44);
+export const paverSheet = () => once('pav', function* () {
+  const w = 1024, h = 1024, bw = 256, bh = 128, a = noise(w, h, 40, 40, 4, 41); yield;
+  const e = noise(w, h, 24, 24, 5, 42, 0.6); yield;
+  const g = white(w * h, 43), sp = grain(w, h, 1, 45), r = mulberry32(44); yield;
   const pits = new Float32Array(w * h);
   for (let i = 0; i < 3800; i++) dab(pits, w, h, r() * w, r() * h, 0.6 + Math.pow(r(), 4) * 3, 0.3 + r() * 0.5);
   const k = new Float32Array(w * h), H = new Float32Array(w * h);
@@ -168,15 +196,18 @@ export const paverSheet = () => once('pav', () => {
     k[i] = (0.74 + a[i] * 0.022 + sp[i] * 0.035 + g[i] * 0.05) * (1 - p * 0.3) * (1 - rim * 0.12) * (1 - joint) + (0.3 + g[i] * 0.06) * joint;
     H[i] = -rim * rim * 2.2 - joint * 2.5 + a[i] * 0.22 + g[i] * 0.1 - p * 0.9;
   }
+  yield;
   return { map: colorTex(k, w, h), normal: normalTex(H, w, h), size: 2, base: 0.76 };
 });
 
 // polished limestone, one big slab with no joints: soft clouds at every scale, a fine crystal grain, and (in alpha) thin
 // veins that wander, branch, swell, thin out and stop. Each slab of the floor is cut from a random part of it
-export const stoneSheet = () => once('stone', () => {
+export const stoneSheet = () => once('stone', function* () {
   const w = 1024, h = 1024, r = mulberry32(52);
-  const c = noise(w, h, 5, 5, 7, 51, 0.62), c2 = noise(w, h, 3, 7, 6, 57, 0.6), fine = grain(w, h, 1, 53), g = white(w * h, 54);
-  const V = new Float32Array(w * h), wob = noise(w, h, 9, 9, 4, 55), brk = noise(w, h, 7, 7, 4, 56);
+  const c = noise(w, h, 5, 5, 7, 51, 0.62); yield;
+  const c2 = noise(w, h, 3, 7, 6, 57, 0.6); yield;
+  const fine = grain(w, h, 1, 53), g = white(w * h, 54); yield;
+  const V = new Float32Array(w * h), wob = noise(w, h, 9, 9, 4, 55), brk = noise(w, h, 7, 7, 4, 56); yield;
   // a vein: a crack that filled with calcite. It runs mostly straight, kinks a little every few centimetres and jitters
   // at the scale of the crystals; its width comes and goes, it stops and starts, and it has bled faintly into the stone
   const put = (x, y, q, a) => { const R = Math.ceil(q + 1), fx = Math.floor(x), fy = Math.floor(y); for (let jj = -R; jj <= R; jj++) for (let ii = -R; ii <= R; ii++) { const d = Math.hypot(fx + ii + 0.5 - x, fy + jj + 0.5 - y), o = ((fy + jj) & 1023) * w + ((fx + ii) & 1023); V[o] = Math.max(V[o], a * (1 - smooth(q * 0.2, q + 0.9, d))); } };
@@ -195,6 +226,7 @@ export const stoneSheet = () => once('stone', () => {
   };
   for (let n = 0; n < 6; n++) vein(r() * w, r() * h, 0.65 + (r() - 0.5) * 0.6, 800 + r() * 1100, 1.2 + r() * 1.5, 0.7 + r() * 0.3, 2);
   for (let n = 0; n < 9; n++) vein(r() * w, r() * h, 0.65 + (r() - 0.5) * 1.4, 400 + r() * 700, 0.4 + r() * 0.4, 0.16 + r() * 0.22, 1);
+  yield;
   const k = new Float32Array(w * h), warm = new Float32Array(w * h);
   for (let i = 0; i < k.length; i++) { k[i] = 0.62 + c[i] * 0.03 + c2[i] * 0.016 + fine[i] * 0.024 + g[i] * 0.045; warm[i] = clamp(c2[i] * 0.012, -0.03, 0.05); }
   return { map: colorTex(k, w, h, { a: V, warm }), size: 2.6, base: 0.62 };
@@ -202,30 +234,33 @@ export const stoneSheet = () => once('stone', () => {
 
 // mineral-fibre ceiling tiles, 2 by 2 to a 1.2 m sheet (60 cm): pinholes and short wormy fissures pressed into a chalky
 // face, each tile in a steel T-bar a shade lighter with a thin shadow line along it
-export const ceilingSheet = (fissures = true) => once('ceil' + fissures, () => {
-  const w = 1024, h = 1024, t = 512, a = noise(w, h, 40, 40, 4, 61), g = white(w * h, 62), r = mulberry32(63), P = new Float32Array(w * h);
+export const ceilingSheet = (fissures = true) => once('ceil' + fissures, function* () {
+  const w = 1024, h = 1024, t = 512, a = noise(w, h, 40, 40, 4, 61), g = white(w * h, 62), r = mulberry32(63), P = new Float32Array(w * h); yield;
   for (let i = 0; i < (fissures ? 15000 : 9000); i++) dab(P, w, h, r() * w, r() * h, 0.45 + r() * r() * 0.9, 0.35 + r() * 0.4);
   if (fissures) for (let i = 0; i < 2300; i++) {
     let x = r() * w, y = r() * h, hd = r() * 7; const len = 3 + Math.pow(r(), 2) * 16, wd = 0.5 + r() * 0.8, st = 0.16 + r() * 0.22;
     for (let s = 0; s < len; s += 0.8) { hd += (r() - 0.5) * 1.1; x += Math.cos(hd) * 0.8; y += Math.sin(hd) * 0.8; dab(P, w, h, x, y, wd * (0.6 + 0.4 * Math.sin(Math.PI * s / len)), st); }
   }
+  yield;
   const k = new Float32Array(w * h), H = new Float32Array(w * h);
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
     const d = Math.min(x % t, t - 1 - x % t, y % t, t - 1 - y % t) + 0.5, bar = 1 - smooth(9.2, 10.4, d), line = smooth(9.4, 10.6, d) * (1 - smooth(11, 16, d)), p = Math.min(1, P[i]) * (1 - bar);
     k[i] = (0.8 + a[i] * 0.01 + g[i] * 0.022 * (1 - bar)) * (1 - p * 0.42) * (1 - line * 0.4) * (1 + bar * 0.05);
     H[i] = bar * 3 - p * 1.3 + (1 - bar) * (a[i] * 0.12 + g[i] * 0.12);
   }
+  yield;
   return { map: colorTex(k, w, h), normal: normalTex(H, w, h), size: 1.2, base: 0.8 };
 });
 
 // flat-cut wood, grain running up the sheet (1.2 m across, 3.2 m along): growth rings of uneven width and darkness
 // that run straight at the sides and arch over in the middle of each cut, fibres, and short dark pores
-export const woodSheet = () => once('wood', () => {
+export const woodSheet = () => once('wood', function* () {
   const w = 1024, h = 1024, r = mulberry32(72), P = 48, L = new Float32Array(P * 8);
   // how dark each ring is: uneven steps, not a wave
   for (let n = 0; n < P; n++) { const at = (n + r() * 0.7) * 8, wd = 1.5 + r() * 5, dk = 0.35 + r() * 0.65; for (let j = -12; j <= 4; j++) { const u = j / wd; const v = dk * (j <= 0 ? Math.exp(u * 1.1) : Math.exp(-u * u * 6)); const q = ((Math.floor(at) + j) % L.length + L.length) % L.length; L[q] = Math.max(L[q], v); } }
   const lut = (v) => { v = ((v % P) + P) % P * 8; const i = Math.floor(v), f = v - i; return L[i] + (L[(i + 1) % L.length] - L[i]) * f; };
-  const lo = noise(w, h, 3, 2, 3, 71, 0.45), wav = noise(w, h, 8, 5, 3, 73), fib = noise(w, h, 200, 5, 3, 74, 0.7), tone = noise(w, h, 7, 1, 3, 75), g = white(w * h, 76);
+  const lo = noise(w, h, 3, 2, 3, 71, 0.45), wav = noise(w, h, 8, 5, 3, 73); yield;
+  const fib = noise(w, h, 200, 5, 3, 74, 0.7), tone = noise(w, h, 7, 1, 3, 75), g = white(w * h, 76); yield;
   const pore = new Float32Array(w * h);
   for (let i = 0; i < 9000; i++) { const x = r() * w | 0, y = r() * h | 0, len = 3 + r() * 12, s = 0.15 + r() * 0.35; for (let j = 0; j < len; j++) pore[((y + j) % h) * w + x] += s * Math.sin(Math.PI * (j + 0.5) / len); }
   const k = new Float32Array(w * h), H = new Float32Array(w * h);
@@ -235,6 +270,7 @@ export const woodSheet = () => once('wood', () => {
     const v = lut(24 * Math.sqrt(q * q + 0.012) + lo[i] * 2.6 + wav[i] * 0.22 + 8 * Math.sin(2 * Math.PI * (y / h + 0.3 * Math.sin(2 * Math.PI * u))));
     k[i] = (0.8 - v * 0.17 + tone[i] * 0.02 + fib[i] * 0.022 + g[i] * 0.012) * (1 - Math.min(1, pore[i]) * 0.3); H[i] = -Math.min(1, pore[i]) * 0.35 + fib[i] * 0.05 - v * 0.08;
   }
+  yield;
   return { map: colorTex(k, w, h), normal: normalTex(H, w, h), size: [1.2, 3.2], base: 0.74 };
 });
 

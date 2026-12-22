@@ -142,12 +142,14 @@ export class Floor {
     sign(B, 'STAIR B', fx + nx * 0.042, 1.98, fz + nz * 0.042, Math.atan2(nx, nz), 0.36, 0.1, { bg: '#1d2a22', fg: '#cfe8d8' });
     this.fixture({ x: fx + nx * 0.3, y: 2.3, z: fz + nz * 0.3, color: 0x40ff70, intensity: 1.1, dist: 3.5, on: true, flicker: 'steady' });
   }
-  build() {
+  // (a generator: each yield is a place where the loading screen may stop for a breath, see game/inpieces.js)
+  *build() {
     const def = this.def, g = this.grid, B = this.B;
     if (def.excl) g.excl = def.excl;
     else if (def.core !== false) g.excl = [[STAIR.x0, STAIR.z0, STAIR.x1, STAIR.z1], [22.6, 13.6, 26.4, 17.4]];
     this.prepareDoorways();
     if (def.build) def.build(this, B, g);
+    yield;
     if (STAIR_B[this.level]) this.stairB(STAIR_B[this.level]);
     // doors
     for (const dc of g.doorCells) {
@@ -166,6 +168,7 @@ export class Floor {
     }
     // each leaf swings only as far as the room lets it
     for (const d of this.doors) d.limitSwing(g);
+    yield;
     // walls
     const pal = this.pal;
     const matFor = (kind, cm, outside, horiz) => {
@@ -183,6 +186,7 @@ export class Floor {
       mesh.matrixAutoUpdate = false;
       this.group.add(mesh);
     }
+    yield;
     // floors & ceilings
     const skipF = (x, z) => { const c = g.ch(x, z); return c === 's' || c === 'v' || c === ' ' || c === 'X'; };
     const skipFl = def.skipFloor ? (x, z) => skipF(x, z) || def.skipFloor(x, z) : skipF;
@@ -200,10 +204,14 @@ export class Floor {
         const mesh = new THREE.Mesh(geo, M(key)); mesh.receiveShadow = true; mesh.castShadow = false; mesh.matrixAutoUpdate = false; this.group.add(mesh);
       }
     }
+    yield;
     this.windows();
     this.sheets();
+    yield;
     B.finish(this.group);
+    yield;
     g.buildNav(0.3);
+    yield;
     if (def.afterBuild) def.afterBuild(this);
     // monster can't pass locked doors that are flagged as such
     g.navBlock = (sx, sz) => {

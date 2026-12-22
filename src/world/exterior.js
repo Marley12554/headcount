@@ -246,11 +246,6 @@ export class Exterior {
         return ext.terrain(x, z);
       },
     };
-    this.forest = new Forest(this.group, this.site);
-    this.build();
-    this.buildShell();
-    this.buildRain();
-    this.buildSky();
     this.zone = {
       kind: 'outside', level: 0,
       collide: (x, z, r) => ext.collide(x, z, r),
@@ -259,6 +254,14 @@ export class Exterior {
       raycast: (o, d, maxT) => ext.raycast(o, d, maxT),
       reverb: 'outside', wet: 0.22,
     };
+  }
+  // everything out there, in pieces with a breath between them (see game/inpieces.js)
+  async make(breathe) {
+    this.forest = new Forest(this.group, this.site); await breathe();
+    this.build(); await breathe();
+    this.buildShell(); await breathe();
+    this.buildRain(); await breathe();
+    this.buildSky(); await breathe();
   }
   box(x0, z0, x1, z1, h = 3) { const b = { x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1), h }; this.boxes.push(b); return b; }
   fx(o) { const f = { ext: true, ...o, pos: new THREE.Vector3(o.x, o.y, o.z) }; this.fixtures.push(f); return f; }

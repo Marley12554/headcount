@@ -13,10 +13,11 @@ import { roof } from './roof.js';
 
 export const LEVEL_DEFS = [b2, b1, lobby, f4, f8, f11, f15, f19, roof];
 
-export function makeFloor(def) {
+// in pieces, with a breath between them (see game/inpieces.js)
+export async function makeFloor(def, breathe) {
   const m = new MapDraw();
   def.draw(m);
   const f = new Floor(def, m);
-  f.build();
+  for (const it = f.build(); !it.next().done;) await breathe();
   return f;
 }

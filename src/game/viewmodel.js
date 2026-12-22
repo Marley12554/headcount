@@ -128,14 +128,16 @@ export class Viewmodel {
     G.renderer.overlay = (r) => this.render(r);
   }
   // compile every held model's shaders now, so taking something never hitches
-  warm() {
+  async warm(breathe) {
     const ids = ['_flashlight', ...Object.keys(MODELS)];
     const tmp = [];
     for (const id of ids) { const o = this.model(id); if (o) { const g = new THREE.Group(); g.add(o.clone()); g.position.set(0, 0, -0.5); this.scene.add(g); tmp.push(g); } }
+    await breathe();
     try { G.renderer.r.compile(this.scene, this.cam); } catch (e) { /* ignore */ }
     for (const g of tmp) this.scene.remove(g);
+    await breathe();
     // and every hotbar picture, now rather than mid-game
-    for (const id of ids) this.thumb(id);
+    for (const id of ids) { this.thumb(id); await breathe(); }
   }
   model(id) {
     if (this.cache[id] !== undefined) return this.cache[id];

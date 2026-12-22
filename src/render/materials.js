@@ -191,4 +191,6 @@ export function M(key) {
 }
 export function hasMat(key) { return !!defs[key]; }
 export function defineMat(key, fn) { defs[key] = fn; }
+// while loading: all of them, one after another, with a breath between (see game/inpieces.js)
+export async function warmMats(breathe) { for (const key of Object.keys(defs)) { M(key); await breathe(); } }
 export function allMats() { return Object.values(cache); }
