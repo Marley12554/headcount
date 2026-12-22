@@ -11,7 +11,7 @@
 import { Biquad } from './steps.js';
 
 // off until the user has heard the preview and said yes (the tunnel vision pulses in time either way)
-export const HEARTBEAT_ON = false;
+export const HEARTBEAT_ON = true;
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
