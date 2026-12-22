@@ -18,11 +18,15 @@ print(best[1]); print("using", best[2], best[3], file=sys.stderr)' 2>>"$out/mach
 [ -n "$udid" ] || { echo "no iPhone Pro simulator here"; exit 1; }
 tail -1 "$out/machine.txt"
 python3 "$here/serve.py" "$game" 8123 "$out/page.log" & srv=$!
-xcrun simctl boot "$udid"; xcrun simctl bootstatus "$udid" -b
+xcrun simctl boot "$udid"; xcrun simctl bootstatus "$udid" -b > /dev/null
 xcodebuild build-for-testing -project "$here/Turn.xcodeproj" -scheme Turn -destination "id=$udid" -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO 2>&1 | tail -30 > "$out/build.log"; tail -3 "$out/build.log"
 xcrun simctl io "$udid" recordVideo --codec h264 --force "$out/video.mp4" & vid=$!
 args=(); [ -n "${ONLY:-}" ] && args=("-only-testing:Turn/TurnTests/$ONLY")
 TEST_RUNNER_OUT="$out" xcodebuild test-without-building -project "$here/Turn.xcodeproj" -scheme Turn -destination "id=$udid" -derivedDataPath /tmp/dd ${args[@]+"${args[@]}"} > "$out/test.log" 2>&1; code=$?
 kill -INT $vid; wait $vid; kill $srv
 grep -E "Test Case|error:|Executed" "$out/test.log" | tail -30
+# what happened, in the run's own log: what the page said about itself, and what was lit on each picture
+echo "== the page and the turns"; cut -c1-330 "$out/page.log"
+echo "== the pictures"; python3 "$here/pictures.py" "$out"
+[ -f "$out/screen.txt" ] && { echo "== what was on the screen when it gave up"; grep -E "label|identifier" "$out/screen.txt" | cut -c1-200 | head -150; }
 exit $code
