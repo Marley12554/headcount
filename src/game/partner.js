@@ -1198,6 +1198,7 @@ export class Partner {
         const a = k * Math.PI / 6 + r; const w = g.nearestWalkable(ax + Math.cos(a) * r, az + Math.sin(a) * r, 0.3);
         if (w) C.push({ x: (w[0] + 0.5) * SS, z: (w[1] + 0.5) * SS });
       }
+      this.spBudget = 6; // (round-the-corner checks per look, so a crowded spot doesn't cost a frame)
       for (const c of C) c.s = this.standScore(c, g, ax, az, moving, close, p, pv);
       // the current one, judged the same way, keeps its place unless something is clearly better
       const curS = cur ? (C.find((c) => c.cur) || { s: -1e9 }).s : -1e9;
@@ -1232,6 +1233,15 @@ export class Partner {
     if (!inFoot(c.x, c.z)) return -1e9; // (the floor's map runs on a little past the doors outside; it stays in)
     if (g.losBlocked(p.pos.x, 1.2, p.pos.z, c.x, 1.2, c.z)) return -1e9;
     if (this.gateBetweenPts(c, p.pos)) return -1e9;
+    // on your side of things: somewhere you could walk to in a few steps, not just see. (Through the glass along
+    // the lift lobby it can see you, so past the gates it kept a spot level with you on its own side of the glass
+    // and walked along beside you there instead of coming through after you)
+    if (!g.walkLine(p.pos.x, p.pos.z, c.x, c.z)) {
+      if (!((this.spBudget = (this.spBudget ?? 6) - 1) >= 0)) return -1e9;
+      const pp = g.findPath(p.pos.x, p.pos.z, c.x, c.z, 2500);
+      let L = 0; if (pp) for (let i = 1; i < pp.length; i++) L += Math.hypot(pp[i][0] - pp[i - 1][0], pp[i][1] - pp[i - 1][1]);
+      if (!pp || L > dYou * 1.6 + 1.5) return -1e9;
+    }
     const pref = close ? 1.7 : 2.6;
     let s = -0.55 * (d - pref) * (d - pref);
     if (moving) {
@@ -1318,11 +1328,20 @@ export class Partner {
     const lat = close ? 1.25 : 2.2, back = moving ? (close ? 0.6 : 1.4) : (close ? 0.1 : 0.6);
     let tx = p.pos.x + hz * this.side * lat - hx * back, tz = p.pos.z - hx * this.side * lat - hz * back;
     if (g) {
-      if (!g.navOk(Math.floor(tx / SS), Math.floor(tz / SS)) || g.losBlocked(p.pos.x, 1.0, p.pos.z, tx, 1.0, tz)) {
-        // the other side, else the nearest open floor to you
+      // a spot it could stand on, that you could see, and that you could walk straight to from where you are: on
+      // your side of anything between (the glass along the lift lobby, the gates). Seeing through the glass
+      // isn't enough: with only that, past the gates it picked the spot beside you on its own side of the glass
+      // and walked along it, parallel to you, instead of coming through after you
+      const ok = (x, z) => g.navOk(Math.floor(x / SS), Math.floor(z / SS)) && !g.losBlocked(p.pos.x, 1.0, p.pos.z, x, 1.0, z) && g.walkLine(p.pos.x, p.pos.z, x, z) && !this.gateBetweenPts(p.pos, { x, z });
+      if (!ok(tx, tz)) {
+        // the other side, else the nearest open floor to you on your side, else you
         const ox = p.pos.x - hz * this.side * lat - hx * back, oz = p.pos.z + hx * this.side * lat - hz * back;
-        if (g.navOk(Math.floor(ox / SS), Math.floor(oz / SS)) && !g.losBlocked(p.pos.x, 1.0, p.pos.z, ox, 1.0, oz)) { tx = ox; tz = oz; this.side = -this.side; }
-        else { const w = g.nearestWalkable(p.pos.x - hx * back, p.pos.z - hz * back, 2); if (w) { tx = (w[0] + 0.5) * SS; tz = (w[1] + 0.5) * SS; } }
+        if (ok(ox, oz)) { tx = ox; tz = oz; this.side = -this.side; }
+        else {
+          let got = false;
+          for (const k of [back, back * 0.5, 0]) { const w = g.nearestWalkable(p.pos.x - hx * k, p.pos.z - hz * k, 1.2); if (w && ok((w[0] + 0.5) * SS, (w[1] + 0.5) * SS)) { tx = (w[0] + 0.5) * SS; tz = (w[1] + 0.5) * SS; got = true; break; } }
+          if (!got) { tx = p.pos.x - hx * 0.9; tz = p.pos.z - hz * 0.9; }
+        }
       }
     }
     const dT = Math.hypot(tx - this.pos.x, tz - this.pos.z), dP = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
