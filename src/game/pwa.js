@@ -4,7 +4,21 @@
 // service worker, and doesn't need one.
 /* global __HCBUILD__ */
 export const BUILD = typeof __HCBUILD__ === 'string' ? __HCBUILD__ : 'dev';
+// iPhone: the installed game showed a Now Playing card (Dynamic Island, lock screen, Control Center) for the
+// site while it played. All the game's sound is Web Audio, never an <audio> or <video> element, so there is no
+// track to show: say so to the Media Session as well (no metadata, nothing playing, no play/pause/seek
+// controls), and let go of the audio while the game is out of sight (see Audio.hidden)
+const MEDIA_ACTIONS = ['play', 'pause', 'stop', 'seekbackward', 'seekforward', 'seekto', 'previoustrack', 'nexttrack', 'skipad', 'togglemicrophone', 'togglecamera', 'hangup', 'previousslide', 'nextslide', 'enterpictureinpicture'];
+export function clearNowPlaying() {
+  const ms = typeof navigator !== 'undefined' && navigator.mediaSession;
+  if (!ms) return;
+  try { ms.metadata = null; } catch (e) { /* ignore */ }
+  try { ms.playbackState = 'none'; } catch (e) { /* ignore */ }
+  for (const a of MEDIA_ACTIONS) { try { ms.setActionHandler(a, null); } catch (e) { /* not supported here */ } }
+  try { if (ms.setPositionState) ms.setPositionState(); } catch (e) { /* ignore */ }
+}
 export function setupPWA() {
+  clearNowPlaying();
   // iPhone: Web Audio is silenced by the ring/silent switch unless the page says it's playing media
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* ignore */ }
   if (/^https?:$/.test(location.protocol) && 'serviceWorker' in navigator) {
