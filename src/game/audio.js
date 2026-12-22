@@ -4,7 +4,7 @@ import { renderStep } from './steps.js';
 import { TURNSTILE_CLIPS } from './turnstileClips.js';
 import { renderBreath } from './breath.js';
 import { cricketPatch } from './crickets.js';
-import { clearNowPlaying } from './pwa.js';
+import { audioSessionType } from './pwa.js';
 import { HEARTBEAT_ON } from './heartbeat.js';
 
 // a buffer of noise that loops without a seam. Pink and brown noise are filtered, so the value at the end of the
@@ -101,16 +101,19 @@ function makeIR(ctx, sec, decay, lp = 1) {
 export class Audio {
   constructor() { this.ok = false; this.vol = 0.8; this.loops = {}; }
   init() {
-    if (this.ok) { if (this.ctx.state !== 'running' && !document.hidden) this.ctx.resume().then(clearNowPlaying, () => {}); return; }
+    if (this.ok) { this.wake(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     // the smallest output delay the browser will give (key press to sound)
     const ctx = this.ctx = new AC({ latencyHint: 'interactive' });
     this.ok = true;
-    clearNowPlaying();
-    // out of sight (switched away, phone locked), the game is paused and the audio lets go entirely, so the
-    // phone has nothing to show as playing; it comes back as it was when the game is in view again
+    // out of sight (switched away, phone locked), the game is paused and the audio lets go entirely; it comes
+    // back when the game is in view again. A phone also takes the sound away by itself (a call, Siri, an alarm):
+    // it's asked for again as soon as that ends, and by your next touch in case the phone wants one
     document.addEventListener('visibilitychange', () => this.hidden(document.hidden));
+    window.addEventListener('pageshow', () => this.wake());
+    ctx.addEventListener('statechange', () => this.wake());
+    for (const e of ['touchend', 'click', 'keydown']) window.addEventListener(e, () => this.wake(), { capture: true, passive: true });
     // the turnstile's recorded pieces, decoded once
     this.tsBufs = {};
     for (const [k, url] of Object.entries(TURNSTILE_CLIPS)) {
@@ -156,11 +159,14 @@ export class Audio {
     this.listener = ctx.listener;
     this.startAmbience();
   }
-  hidden(h) {
-    if (!this.ok) return;
-    if (h) { this.wasRunning = this.ctx.state === 'running'; if (this.wasRunning) this.ctx.suspend().catch(() => {}); }
-    else if (this.wasRunning) { this.wasRunning = false; this.ctx.resume().then(clearNowPlaying, () => {}); }
-    clearNowPlaying();
+  // the sound running again, if it isn't and the game is in view
+  wake() { if (this.ok && !document.hidden && this.ctx.state !== 'running' && this.ctx.state !== 'closed') this.ctx.resume().catch(() => {}); }
+  hidden(h) { if (!this.ok) return; if (h) this.ctx.suspend().catch(() => {}); else this.wake(); }
+  // iPhone: heard in silent mode or not (pwa.js). A change while it's playing stops and starts the sound, so the phone
+  // looks at the page again
+  setInSilent(on) {
+    if (!audioSessionType(on) || !this.ok || document.hidden) return;
+    this.ctx.suspend().then(() => this.wake(), () => this.wake());
   }
   setVolume(v) { this.vol = v; if (this.ok) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
   setReverb(name, wet = 0.3) {

@@ -109,7 +109,8 @@ body.touch #hotbar { pointer-events: auto; }
 #pause { background: rgba(0,0,0,.8); z-index: 15; }
 #pause .pt { font-size: calc(14px * var(--ui)); letter-spacing: .5em; text-transform: uppercase; opacity: .7; margin-bottom: calc(8px * var(--ui)); }
 .setting { margin-top: calc(18px * var(--ui)); width: calc(300px * var(--ui)); display: flex; flex-direction: column; font-size: calc(11px * var(--ui)); letter-spacing: .15em; text-transform: uppercase; opacity: .85; }
-.setting.check { flex-direction: row; }
+.setting.check { flex-direction: row; flex-wrap: wrap; }
+.snote { width: 100%; margin-top: calc(4px * var(--ui)); letter-spacing: .02em; text-transform: none; opacity: .75; }
 .setting input[type=range] { margin-top: calc(8px * var(--ui)); accent-color: #b9b1a0; }
 .calib { margin-top: calc(22px * var(--ui)); display: flex; align-items: center; gap: calc(10px * var(--ui)); width: calc(300px * var(--ui)); }
 .calibbox { width: calc(46px * var(--ui)); height: calc(46px * var(--ui)); background: #000; display: flex; align-items: center; justify-content: center; flex: none; }
