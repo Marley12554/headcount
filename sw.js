@@ -1,10 +1,10 @@
 // The offline copy of the game, for the home-screen install. build.mjs writes this file to sw.js with the
-// build's version stamped in (0bd73f0d9035), so every release build makes a new service worker and a new
+// build's version stamped in (e3205f5470c3), so every release build makes a new service worker and a new
 // cache; nobody has to bump anything by hand.
 // The game itself (index.html) is fetched fresh from the network on every launch when there's a signal,
 // so a push is picked up the next time the game opens; with no signal, or a very slow one, the cached copy
 // starts instead (and the fresh one, if it arrives later, is kept for next time).
-const VERSION = '0bd73f0d9035';
+const VERSION = 'e3205f5470c3';
 const CACHE = 'headcount-' + VERSION;
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
