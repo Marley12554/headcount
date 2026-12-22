@@ -80,8 +80,8 @@ export function styleCaption(el, h) {
 let youEl = null, youT = 0;
 export function youSay(text, dur = 2.6) {
   if (!youEl) {
-    const hud = document.getElementById('hud'); if (!hud) return;
-    youEl = document.createElement('div'); youEl.id = 'youtalk'; youEl.innerHTML = '<b class="who">You</b><span></span>'; hud.appendChild(youEl);
+    const lines = document.getElementById('lines'); if (!lines) return;
+    youEl = document.createElement('div'); youEl.id = 'youtalk'; youEl.innerHTML = '<b class="who">You</b><span></span>'; lines.insertBefore(youEl, document.getElementById('ptalk') || document.getElementById('hotName'));
   }
   youEl.querySelector('span').textContent = text;
   youEl.classList.add('show'); youT = G.t;

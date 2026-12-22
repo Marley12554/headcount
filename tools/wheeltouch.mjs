@@ -20,14 +20,14 @@ await frames(4);
 const cdp = await ctx.newCDPSession(page);
 const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
 const center = (sel) => page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, sel);
-const optCenter = (label) => page.evaluate((l) => { const W = __G.partner.wheel; const o = [...W.opts, W.cancel].find((e) => e.textContent.trim() === l); const r = o.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, label);
+const optCenter = (label) => page.evaluate((l) => { const W = __G.partner.wheel; const o = [...W.opts, W.cancel].find((e) => e.textContent.replace(/\s/g, '') === l.replace(/\s/g, '')); const r = o.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, label);
 const st = () => page.evaluate(() => ({ open: __G.partner.wheelOpen, mode: __G.partner.mode, wk: __G.partner.wk }));
 const fails = [];
 const tapAt = async ([x, y]) => { await touch('touchStart', x, y); await frames(1); await touch('touchEnd', x, y); await frames(3); };
 // 1: tap a choice
 await tapAt(await center('#tbTalk')); let s = await st(); console.log('talk button', JSON.stringify(s));
 if (!s.open) fails.push('the talk button did not open the wheel');
-await tapAt(await optCenter('Wait here')); s = await st(); console.log('tap Wait here', JSON.stringify(s));
+await tapAt(await optCenter('Wait')); s = await st(); console.log('tap Wait here', JSON.stringify(s));
 if (s.open || s.mode !== 'wait') fails.push('tapping Wait here did nothing: ' + JSON.stringify(s));
 // 2: slide onto a choice and let go
 await tapAt(await center('#tbTalk'));

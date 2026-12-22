@@ -501,7 +501,7 @@ export class Partner {
     const hud = $('hud'); if (!hud) { this.ui = { talk: document.createElement('div'), text: document.createElement('span') }; return; }
     const talk = document.createElement('div'); talk.id = 'ptalk';
     talk.innerHTML = '<svg viewBox="0 0 20 20"><rect x="2" y="5" width="16" height="11" rx="2"/><circle cx="8" cy="10.5" r="2.6"/><circle cx="14" cy="9" r="1.3"/></svg><b class="who">Clyde</b><span></span>';
-    hud.appendChild(talk);
+    ($('lines') || hud).insertBefore(talk, $('hotName'));
     // a radial menu: solid wedges round a hub, one per choice, Cancel the wedge at the bottom; the choice under the
     // mouse (or finger) lights up. Drawn as one SVG so it keeps its shape at any size
     const make = (key, items, title, hubIcon) => {

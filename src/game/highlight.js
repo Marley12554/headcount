@@ -33,6 +33,7 @@ export function hlVerb(it) {
 export class Highlight {
   constructor() {
     this.k = 0; this.cur = null; this.obj = null; this.meshes = [];
+    this.tb = {};
     this.el = $('usePrompt'); this.lbl = this.el && this.el.querySelector('.lbl'); this.key = this.el && this.el.querySelector('.key');
     this.frame = $('useFrame');
     G.renderer.maskPass = (r, rt) => this.drawMask(r, rt);
@@ -83,6 +84,15 @@ export class Highlight {
     if (!any) return null;
     return { x0: Math.max(0, x0), y0: Math.max(0, y0), x1: Math.min(W, x1), y1: Math.min(H, y1) };
   }
+  // where the ring of thumb buttons starts (measured again only when the screen changes size)
+  thumbs(W, H) {
+    if (this.tbW !== W || this.tbH !== H || !this.tb.w) {
+      const r = ['tbCrouch', 'tbUse', 'tbLight'].map((id) => document.getElementById(id).getBoundingClientRect());
+      this.tbW = W; this.tbH = H; this.tb = { x: Math.min(...r.map((q) => q.left)), y: Math.min(...r.map((q) => q.top)), w: r[0].width };
+      if (!this.tb.w) return { x: W, y: H };
+    }
+    return this.tb;
+  }
   place(show, ui) {
     const el = this.el; if (!el) return;
     const on = this.k > 0.02 && this.cur;
@@ -105,6 +115,8 @@ export class Highlight {
     // never over the crosshair itself
     if (x < W / 2 + 26 * ui && x + ew > W / 2 - 26 * ui && Math.abs(midY - H / 2) < 30 * ui) x = W / 2 + 26 * ui;
     const y = Math.min(H - eh - pad, Math.max(pad, midY - eh / 2));
+    // on a phone it stops short of the thumb buttons, so neither covers the other
+    if (input.touchMode) { const b = this.thumbs(W, H); if (y + eh > b.y) x = Math.min(x, b.x - ew - pad); }
     el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
     if (this.frame && !(this.obj && this.meshes.length)) {
       const g = 6 * ui;

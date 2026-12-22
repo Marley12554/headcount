@@ -303,3 +303,68 @@ body.markSnap #reticle { opacity: 0; }
 .setting select { font: inherit; letter-spacing: .05em; color: #e6dfcf; background: rgba(20,18,16,.9); border: calc(1px * var(--ui)) solid rgba(220,212,195,.3); border-radius: calc(4px * var(--ui)); padding: calc(4px * var(--ui)) calc(8px * var(--ui)); }
 #fps { position: absolute; left: calc(calc(10px * var(--ui)) + env(safe-area-inset-left)); top: calc(calc(8px * var(--ui)) + env(safe-area-inset-top)); font: 600 calc(13px * var(--ui))/1 'Helvetica Neue', Arial, sans-serif; color: rgba(200,240,190,.9); text-shadow: 0 0 calc(3px * var(--ui)) #000; display: none; }
 #fps.show { display: block; }
+
+/* ---- phone text ----
+   On a phone the HUD's boxes are the computer's layout scaled down to the screen, but words scaled down with it come out
+   about 7 points tall. So on touch, and only there, text has its own sizes: --say is a spoken line (18 points on an
+   iPhone), everything else is set from what reads comfortably at arm's length. Nothing here touches a computer.
+   What's said, hints and the name of what's in hand share one column (#lines) that sits just over the hotbar and the
+   sprint bar and grows upward, so however a line wraps they can't land on each other. The column is as wide as the gap
+   beside the joystick, which also clears the run button; the higher buttons are above anything they say */
+body.touch { --say: clamp(16px, 4.5vh, 19px); }
+/* with nothing in your pockets there's no hotbar, so the sprint bar and the lines drop into its place */
+body.touch #hud { --drop: 0px; }
+body.touch #hud:has(#hotbar.empty) { --drop: 66px; }
+body.touch #stam { bottom: calc((84px - var(--drop)) * var(--ui) + env(safe-area-inset-bottom)); }
+body.touch #stamIcon { bottom: calc((74px - var(--drop)) * var(--ui) + env(safe-area-inset-bottom)); }
+body.touch #lines { position: absolute; left: 50%; bottom: calc((102px - var(--drop)) * var(--ui) + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 3px; pointer-events: none;
+  width: calc(100vw - 2 * max(max(110px, 14vw) + 64px + env(safe-area-inset-left), 128px + env(safe-area-inset-right))); }
+body.touch #lines > * { position: static; transform: none; box-sizing: border-box; width: auto; max-width: 100%; padding: 0; display: block; text-align: center; text-wrap: balance; line-height: 1.22; transition: opacity .15s; text-shadow: 0 0 5px #000, 0 0 2px #000, 0 1px 1px #000; }
+/* one that isn't showing takes no room, and fades from where it was: the hint and your line over Clyde's, his at the foot */
+body.touch #lines > :not(.show), body.touch #ptalk.gone { position: absolute; left: 0; right: 0; bottom: 100%; }
+body.touch #hotName:not(.show), body.touch #ptalk:not(.show), body.touch #ptalk.gone { bottom: 0; }
+body.touch #youtalk, body.touch #ptalk { font-size: var(--say); letter-spacing: .01em; }
+body.touch #youtalk .who, body.touch #ptalk .who { letter-spacing: .02em; margin-right: .45em; }
+/* his line comes a letter at a time, so it wraps plainly: evened-out lines would keep reshuffling as it's typed */
+body.touch #lines > #ptalk { text-wrap: wrap; }
+body.touch #ptalk svg { width: 1em; height: 1em; margin-right: .35em; vertical-align: -.14em; }
+body.touch #ptalk.whisper { font-size: calc(var(--say) * .9); color: rgba(196,214,232,.75); }
+body.touch #ptalk.echo span { letter-spacing: .06em; }
+body.touch #lines > #caption { max-width: 78%; font-size: var(--say); letter-spacing: 0; } /* the top of the pile, up beside the crouch button */
+body.touch #hotName { font-size: 14px; white-space: nowrap; }
+body.touch #hotbar .hs b { font-size: 9px; left: 3px; top: 2px; }
+body.touch #usePrompt .lbl { font-size: 15px; padding: 4px 9px; border-radius: 5px; }
+body.touch .pmark { font-size: 12px; letter-spacing: .03em; }
+body.touch .pmark .ic { width: 18px; height: 18px; }
+body.touch #fps { font-size: 11px; }
+/* the wheels, notes, pockets and menus */
+body.touch .pwheel .opt text { font-size: 10.4px; letter-spacing: .01em; }
+body.touch .pwheel .hubt { font-size: 8.4px; letter-spacing: .1em; }
+body.touch #paper { font-size: 16px; line-height: 1.5; }
+body.touch #paper .hdr, body.touch #paper table { font-size: 14px; }
+/* small print set on the note itself */
+body.touch #paper [style*='font-size:11px'], body.touch #paper [style*='font-size:12px'] { font-size: 13px !important; }
+body.touch #paper.phone h1, body.touch #paper.phone .ts { font-size: 13px; }
+body.touch .invItem { font-size: 14px; }
+body.touch #loadmsg { font-size: 13px; opacity: .6; }
+body.touch #updNote { font-size: 14px; }
+body.touch #title .premise { font-size: 15px; opacity: .85; }
+body.touch #title .sub { opacity: .7; }
+body.touch #title .btn:not(.small) { margin-top: 20px; }
+body.touch #title .ctl { margin-top: 26px; }
+body.touch #ver { max-width: 175px; text-align: right; line-height: 1.35; font-size: 11px; opacity: 1; color: rgba(207,200,182,.55); }
+body.touch .ctl { font-size: 13px; letter-spacing: .06em; opacity: .65; }
+body.touch .btn { font-size: 15px; letter-spacing: .22em; }
+body.touch .btn.small { font-size: 13px; letter-spacing: .16em; opacity: .85; }
+body.touch .btn.tiny { font-size: 12px; letter-spacing: .1em; opacity: .85; }
+body.touch .setting, body.touch #pause .sgroup, body.touch .calib { width: min(400px, 70vw); }
+body.touch .setting { font-size: 14px; letter-spacing: .06em; opacity: .95; }
+body.touch #pause .sgroup { font-size: 13px; letter-spacing: .2em; }
+body.touch .calibtxt { font-size: 13px; opacity: .75; }
+body.touch #pause .pt, body.touch #controls .pt { font-size: 16px; opacity: .85; }
+body.touch #controls .ckeys { font-size: 14px; gap: 3px 22px; }
+body.touch #controls .pt { margin-bottom: 8px; }
+body.touch #controls .btn { margin-top: 10px; }
+body.touch #controls { overflow-y: auto; justify-content: safe center; touch-action: pan-y; box-sizing: border-box; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+body.touch #endText .small { font-size: 13px; opacity: .65; }
+body.touch #clickcatch { font-size: 15px; letter-spacing: .15em; }
