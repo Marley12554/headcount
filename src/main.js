@@ -21,6 +21,7 @@ import { Game } from './game/game.js';
 import { Monster } from './monster/monster.js';
 import { planRoute } from './game/route.js';
 import { Director } from './monster/director.js';
+import { Heart } from './game/heart.js';
 import { Partner } from './game/partner.js';
 import { Viewmodel } from './game/viewmodel.js';
 import { Highlight } from './game/highlight.js';
@@ -100,6 +101,7 @@ async function boot() {
   new Monster(scene);
   new Director();
   G.partner = new Partner(scene);
+  G.heart = new Heart();
   game.init();
   // the hands and what's in them, and the outline and E on what you look at
   G.viewmodel = new Viewmodel();

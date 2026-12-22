@@ -375,6 +375,7 @@ export class Game {
       G.ui.closeNote();
       if (G.monster) G.monster.onPlayerRespawn(c);
       if (G.director) G.director.onRespawn();
+      if (G.heart) G.heart.reset();
       G.state = 'play';
       this.duck = 1; G.audio.setDuck(1, 1.5);
       G.renderer.uniforms.redTint.value = 0;
@@ -465,6 +466,7 @@ export class Game {
     updateTweens(dt);
     if (G.director) G.director.update(dt);
     if (G.monster) G.monster.update(dt);
+    if (G.heart) G.heart.update(dt);
     interact.update(dt);
     this.triggers(dt);
     this.updateCheckpoint();

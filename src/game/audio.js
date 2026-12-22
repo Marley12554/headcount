@@ -5,6 +5,7 @@ import { TURNSTILE_CLIPS } from './turnstileClips.js';
 import { renderBreath } from './breath.js';
 import { cricketPatch } from './crickets.js';
 import { clearNowPlaying } from './pwa.js';
+import { HEARTBEAT_ON } from './heartbeat.js';
 
 // a buffer of noise that loops without a seam. Pink and brown noise are filtered, so the value at the end of the
 // buffer is nowhere near the value at its start: looped as it was, every loop jumped there, a click or thump every
@@ -136,6 +137,8 @@ export class Audio {
     this.amb = ctx.createGain(); this.amb.gain.value = 1;
     this.amb.connect(this.ambF); this.ambF.connect(this.duck);
     this.sfx = ctx.createGain(); this.sfx.connect(this.duck);
+    // the player's own heartbeat (heart.js): dry, in both ears, no room
+    this.heartBus = ctx.createGain(); this.heartBus.gain.value = 0.9; this.heartBus.connect(this.duck);
     // reverb (two convolvers crossfaded)
     this.revA = ctx.createConvolver(); this.revB = ctx.createConvolver();
     this.revAg = ctx.createGain(); this.revBg = ctx.createGain(); this.revBg.gain.value = 0;
@@ -205,6 +208,13 @@ export class Audio {
     last.connect(bus || this.sfx);
     if (rev > 0) { const s = this.gain(rev * 0.6); last.connect(s); s.connect(this.revSend); }
     return g;
+  }
+  // one sound of the heartbeat, already rendered (heartbeat.js), at time t
+  heartBeat(x, vol, t) {
+    if (!this.ok || !this.heartBus) return;
+    const sr = this.ctx.sampleRate, b = this.ctx.createBuffer(1, x.length, sr); b.copyToChannel(x, 0);
+    const s = this.src(b, false, 1), g = this.gain(vol);
+    s.connect(g); g.connect(this.heartBus); s.start(Math.max(this.ctx.currentTime, t));
   }
   breathBuf(dest, t, inhale, effort, dur = null) {
     const sr = this.ctx.sampleRate, x = renderBreath(sr, { inhale, effort, dur });
@@ -590,7 +600,9 @@ const SOUNDS = {
   // The heartbeat. It used to be a loud 52 Hz sine with a 5 ms attack: laptop and phone speakers can't play that
   // low, and a loud enough try at it makes them rattle and crackle. Now the beat sits higher (where small speakers
   // work), with a softer start and a muffled thump on top, and much less of the deep part
+  // (once the new heartbeat in heartbeat.js is on, this one stays quiet: heart.js plays it instead)
   heart(d, t, o) {
+    if (HEARTBEAT_ON) return;
     const v = o.v ?? 1;
     for (const [dt, k] of [[0, 1], [0.17, 0.78]]) {
       this.tone(d, t + dt, { f: 78, f2: 58, dur: 0.13, vol: 0.3 * v * k, a: 0.014 });

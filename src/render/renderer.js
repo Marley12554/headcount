@@ -7,7 +7,7 @@ precision highp float;
 varying vec2 vUv;
 uniform sampler2D tScene; uniform sampler2D tBloom; uniform sampler2D tMask;
 uniform float hlOn, hlPulse; uniform vec2 hlPx; uniform vec3 hlCol;
-uniform float time, exposure, grain, vignette, fade, flash, aberr, bloomAmt, gamma, desat, warp, redTint, frame, winded;
+uniform float time, exposure, grain, vignette, fade, flash, aberr, bloomAmt, gamma, desat, warp, redTint, frame, winded, tunnel, tpulse;
 uniform vec2 res;
 // integer hash (PCG): no visible structure at any scale, and a fresh value every pixel every frame. The old
 // float hash showed faint lines and repeating patterns, worst after the browser scaled the canvas up
@@ -26,10 +26,20 @@ void main(){
   col.b = texture2D(tScene, uv - off).b;
   // winded: the outer part of the view goes soft (a light blur that breathes), never darker
   float edgeW = winded * smoothstep(0.28, 0.62, length(cc*vec2(1.0, 0.8)));
-  if (edgeW > 0.002) {
-    vec2 bs = cc * (0.006 + 0.004 * sin(time * 2.3)) * winded;
-    vec3 b = texture2D(tScene, uv + bs).rgb + texture2D(tScene, uv - bs).rgb + texture2D(tScene, uv + vec2(-bs.y, bs.x)).rgb + texture2D(tScene, uv + vec2(bs.y, -bs.x)).rgb;
-    col = mix(col, b * 0.25, edgeW);
+  // tunnel vision (the monster onto you; tunnel is how scared you are, tpulse your heartbeat): the view closes
+  // in from the edges, further the worse it is, squeezing a little tighter on every beat. The middle stays clear
+  float tr = length(cc*vec2(1.0, 0.72));
+  float tIn = mix(0.4, 0.13, tunnel) - tpulse * 0.05 * tunnel;
+  float tE = pow(tunnel, 0.4) * smoothstep(tIn, tIn + mix(0.42, 0.34, tunnel), tr);
+  // near the worst of it the edges blur and drain of colour too
+  float tPeak = smoothstep(0.3, 0.9, tunnel);
+  float edgeB = max(edgeW, tE * tPeak);
+  if (edgeB > 0.002) {
+    vec2 bs = cc * (0.006 + 0.004 * sin(time * 2.3)) * max(winded, tPeak * (1.6 + 0.6 * tpulse));
+    vec2 bt = vec2(-bs.y, bs.x);
+    vec3 b = texture2D(tScene, uv + bs).rgb + texture2D(tScene, uv - bs).rgb + texture2D(tScene, uv + bt).rgb + texture2D(tScene, uv - bt).rgb;
+    b += texture2D(tScene, uv + (bs + bt) * 0.5).rgb + texture2D(tScene, uv - (bs + bt) * 0.5).rgb + texture2D(tScene, uv + (bs - bt) * 0.5).rgb + texture2D(tScene, uv - (bs - bt) * 0.5).rgb;
+    col = mix(col, b * 0.125, edgeB);
   }
   col += texture2D(tBloom, uv).rgb * bloomAmt;
   col *= exposure;
@@ -46,7 +56,9 @@ void main(){
   col *= mix(1.0, v, vignette);
   // winded: colour drains from the edges of the view (the blur above does the rest); nothing gets darker
   float lw = dot(col, vec3(0.299,0.587,0.114));
-  col = mix(col, vec3(lw), edgeW * 0.6);
+  col = mix(col, vec3(lw), max(edgeW * 0.6, tE * tPeak * 0.85));
+  // tunnel vision: the edges go dark, throbbing darker with each beat
+  col *= 1.0 - tE * mix(0.82, 0.97, tunnel) * (0.84 + 0.16 * tpulse);
   // film grain, stronger in darks: one fine, random speck per pixel per frame, the same in all three
   // channels (film grain has no colour), its size bell-shaped like real grain rather than flat
   vec3 r = rnd3();
@@ -114,7 +126,7 @@ export class Renderer {
     this.uniforms = {
       tScene: { value: this.rt.texture }, tBloom: { value: this.bA.texture }, time: { value: 0 }, exposure: { value: 1 },
       grain: { value: 0.06 }, vignette: { value: 0.22 }, fade: { value: 0 }, flash: { value: 0 }, aberr: { value: 0.012 },
-      bloomAmt: { value: 0.55 }, gamma: { value: 1 }, desat: { value: 0.12 }, warp: { value: 0.03 }, res: { value: new THREE.Vector2() }, redTint: { value: 0 }, frame: { value: 0 }, winded: { value: 0 },
+      bloomAmt: { value: 0.55 }, gamma: { value: 1 }, desat: { value: 0.12 }, warp: { value: 0.03 }, res: { value: new THREE.Vector2() }, redTint: { value: 0 }, frame: { value: 0 }, winded: { value: 0 }, tunnel: { value: 0 }, tpulse: { value: 0 },
       tMask: { value: null }, hlOn: { value: 0 }, hlPulse: { value: 0 }, hlPx: { value: new THREE.Vector2() }, hlCol: { value: new THREE.Color(1.0, 0.93, 0.7) },
     };
     this.finalMat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FINAL_FS, uniforms: this.uniforms, depthTest: false, depthWrite: false });
