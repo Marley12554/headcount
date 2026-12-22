@@ -46,6 +46,8 @@ export class MapDraw {
         let ch = row[i];
         if (ch === 'E' && level > 11) ch = '#';
         if (ch === 'E' && level < -2) ch = '#';
+        // on the office floors the two rooms on the south side are public restrooms: open doorways, no doors
+        if (ch === 'D' && j === CORE.length - 1 && level >= 0 && level <= 18) ch = '.';
         this.set(CORE_X + i, CORE_Z + j, ch);
       }
     });

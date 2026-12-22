@@ -33,7 +33,6 @@ export function coreDressing(floor, B, g, { restrooms = true, seed = 1, wall = '
   if (!restrooms) return;
   // public restrooms: no doors, and a tiled privacy wall just inside each doorway that you walk round,
   // so nobody in the hall can see in. Men's doorway x 23..24, women's x 27..28, both in the south wall (z 23.4)
-  floor.openDoorways = [[23, 23], [27, 23]];
   const H = g.ceil;
   for (const [x0, x1] of [[22.6, 24.4], [26.6, 29.4]]) {
     B.box(wall, (x0 + x1) / 2, 0, 22.3, x1 - x0, H - 0.004, 0.1);

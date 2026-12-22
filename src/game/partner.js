@@ -860,7 +860,14 @@ export class Partner {
     if (intent.mz < -0.1) {
       const dd = this.doorInWay(0.95);
       if (dd) {
-        if (dd.lock && !dd.isOpen) { (this.lockedDoors || (this.lockedDoors = new Set())).add(dd); this.path = null; this.route = null; intent = { ...intent, mx: 0, mz: 0, run: false }; }
+        if (dd.lock && !dd.isOpen) {
+          // a locked door it didn't know about: a new plan round it. One it already knows (it still faces it while it
+          // turns onto the new way): it only stops walking into it, and doesn't throw the new plan away each frame
+          const known = this.lockedDoors && this.lockedDoors.has(dd);
+          (this.lockedDoors || (this.lockedDoors = new Set())).add(dd);
+          if (!known) { this.path = null; this.route = null; }
+          intent = { ...intent, mx: 0, mz: 0, run: false };
+        }
         else {
           if (!dd.isOpen) { G.noiseSrc = 'partner'; dd.open(this.pos.x, this.pos.z, 1, this.tense > 0.5); G.noiseSrc = null; }
           if (dd.openAmt < 0.6 && (this.doorWaitT || 0) < 3) { intent = { ...intent, mx: 0, mz: 0, run: false }; this.vel.multiplyScalar(0.5); this.doorWaitT = (this.doorWaitT || 0) + dt; }
