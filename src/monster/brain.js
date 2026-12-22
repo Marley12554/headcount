@@ -289,8 +289,15 @@ export class Brain {
       const d = Math.hypot(who.pos.x - mo.pos.x, who.pos.z - mo.pos.z);
       // found you, out looking: wherever that was is somewhere you hide
       if (who === p && (this.plan === 'search' || this.plan === 'investigate') && !this.foundThis && (p.crouching || p.speed < 0.4)) { this.foundThis = true; this.foundAt(mo.level, p.pos.x, p.pos.z); this.note('found you hiding'); }
-      // right there: it never backs off from someone this close who came at it (or once it's hunting at all)
-      if (d < 3.4 && (canHunt || who !== p || ((this.pApproach || 0) > 0.35 && this.noticed))) return this.setPlan('hunt', 'close enough to take');
+      // right there and you're not looking (or it's Clyde, or it is already after you): it takes you
+      if (d < 3.4 && (who !== p || this.plan === 'hunt' || (canHunt && !this.noticed) || ((this.pApproach || 0) > 0.35 && this.noticed && !canHunt))) return this.setPlan('hunt', 'close enough to take');
+      // right there and you've seen it: you walked into it. It slips back out of sight to come at you its own way,
+      // unless your stare has nothing left, or you've slipped it too often
+      if (d < 3.4 && who === p && canHunt && this.noticed && this.plan !== 'stare') {
+        if (this.stareSpent() || (K.dodges || 0) >= 3) return this.setPlan('hunt', (K.dodges || 0) >= 3 ? 'it has had enough of being slipped' : 'your stare has nothing left');
+        if (this.plan !== 'retreat') { this.dodged(); return this.setPlan('retreat', 'walked into: it slips back to come at them its own way'); }
+        return;
+      }
       // too early to take them, and they've wandered right by it without knowing: it slips away before they do
       if (d < 5 && who === p && !canHunt && !this.noticed && !['retreat', 'hunt', 'approach', 'watch'].includes(this.plan)) {
         // the second time they've blundered this close in a short while: it leaves this floor to them for now
@@ -304,10 +311,22 @@ export class Brain {
       if (this.plan === 'hunt' && this.planT < 8) return;
       if (canHunt) {
         const unaware = who === p ? !this.noticed && !this.lookingAtMe() : true;
-        if (who === p && this.noticed && this.plan !== 'hunt' && this.reach(who.pos) < 45) return this.setPlan('hunt', 'seen: it comes for them', { stare: d > 6 ? ((this.k.charges = (this.k.charges || 0) + 1) === 1 ? 1.1 : 0.45) : 0 });
-        if (d < 14 && unaware && this.reach(who.pos) < 22) return this.setPlan('hunt', 'it can reach them before they know');
-        if (this.noticed && d < 10) return this.setPlan('hunt', 'seen, and near enough to commit');
-        if (this.plan === 'hunt') return this.setPlan('hunt', 'still after them');
+        if (this.plan === 'hunt') return;
+        // you're looking at it: near enough, it comes on under your stare (see doStare); far off, it ducks out of
+        // sight and comes round another way. Slip it often enough and it stops bothering with any of that
+        if (who === p && this.noticed) {
+          if ((K.dodges || 0) >= 3 && this.reach(who.pos) < 30) return this.setPlan('hunt', 'slipped too often: it just comes');
+          if (this.plan === 'stare') return;
+          if (d < 10 && this.reach(who.pos) < 16) return this.setPlan('stare', 'seen, close: it comes on, slowly, while they look');
+          if (this.plan !== 'retreat') { this.dodged(); return this.setPlan('retreat', 'seen: it ducks away to come round another way'); }
+          return;
+        }
+        // you haven't seen it: close enough to pounce before you turn, it does; else it keeps on getting closer
+        if (unaware && d < 4.2 && this.reach(who.pos) < 6) return this.setPlan('hunt', 'close enough to pounce before they know');
+        if (who !== p && d < 14 && this.reach(who.pos) < 22) return this.setPlan('hunt', 'it can reach him before he knows');
+        if (this.plan === 'stare') return;
+        if (this.plan !== 'stalk') return this.setPlan('stalk', 'they have not seen it: it works its way in');
+        return;
       }
       // leaving them be: it carries on away from them, even seen
       if (!canHunt && G.t < (this.backoffUntil || 0) && this.plan === 'roam') return;
@@ -334,6 +353,7 @@ export class Brain {
       return this.setPlan('stalk', canHunt ? 'watching; waiting for its moment' : 'watching them');
     }
     if (this.plan === 'hunt' && b && age < 7) return;
+    if (this.plan === 'stare' && (this.pd.away || 0) < 3) return;
     // watching from cover and they step behind something: it waits a little for them to show again before it goes looking
     if (this.plan === 'stalk' && b && b.kind === 'seen' && age < 4) return;
     if (this.plan === 'watch' && this.planT < 4) return;
@@ -381,11 +401,17 @@ export class Brain {
     if (this.plan !== 'roam') this.setPlan('roam', 'nothing to go on: walk the building and listen');
   }
   ambushedFor(b) { return this.lastAmbush === b.t; }
+  // each time you get away from it (it ducked out of your sight, or your stare held it and you left): it counts, and
+  // after a few it stops waiting. The count wears off slowly
+  dodged() { const K = this.k; K.dodges = Math.max(0, (K.dodges || 0) - Math.floor((G.t - (K.dodgeT ?? G.t)) / 90)) + 1; K.dodgeT = G.t; }
+  // how long your stare holds it back this time: a while, the first time; less every time after
+  stareBudget() { return Math.max(1.1, 7 * Math.pow(0.62, this.k.stares || 0)); }
+  stareSpent() { return (this.k.stares || 0) >= 5; }
   prey() {
     const p = G.player, pa = G.partner, mo = this.mo;
     if (this.seeP && this.seePa) {
       const dP = Math.hypot(p.pos.x - mo.pos.x, p.pos.z - mo.pos.z), dA = Math.hypot(pa.pos.x - mo.pos.x, pa.pos.z - mo.pos.z);
-      return dA < dP * 0.8 ? pa : p;
+      return dA < dP ? pa : p;
     }
     return this.seePa && !this.seeP ? pa : p;
   }
@@ -423,6 +449,7 @@ export class Brain {
       case 'retreat': this.doRetreat(dt); break;
       case 'watch': this.doWatch(dt); break;
       case 'hunt': this.doHunt(dt); break;
+      case 'stare': this.doStare(dt); break;
       case 'fed': this.doFed(dt); break;
       case 'goto': this.walk(dt); break;
     }
@@ -959,11 +986,23 @@ export class Brain {
       const hid = mo.hiddenFrom(E, mo.pos.x, mo.floor.y, mo.pos.z, [0.6, 1.4, 2.3], mo.level);
       if (hid && d > 8 && d < 20) this.pd.reT = rand(2, 4);
     }
+    // you've got your back to it, nothing between: it comes straight in behind you, low and quiet; if you start to
+    // turn it goes still
+    if (same && this.canHunt && mo.floor && Math.hypot(p.pos.x - mo.pos.x, p.pos.z - mo.pos.z) < 16 && mo.floor.grid.walkLine(mo.pos.x, mo.pos.z, p.pos.x, p.pos.z)) {
+      const bd = mo.body;
+      if (this.facedBy(80)) { bd.speed = damp(bd.speed, 0, 10, dt); bd.crouch = damp(bd.crouch, 0.5, 3, dt); bd.lookW = 1; bd.look.copy(p.eyePos(tv)); this.pd.creep = false; return; }
+      if (!this.pd.creep || !this.legs || (this.pd.creepT = (this.pd.creepT || 0) - dt) <= 0) { this.pd.creep = true; this.pd.creepT = 0.5; this.go({ where: 'floor', level: mo.level, x: p.pos.x, z: p.pos.z }, { speed: 1.15, sneak: false, stopAt: 2.5 }); }
+      bd.crouch = damp(bd.crouch, 0.5, 2, dt); bd.lookW = 1; bd.look.copy(p.eyePos(tv));
+      if (this.legs) this.walk(dt);
+      return;
+    }
+    this.pd.creep = false;
     const facingMe = same && this.facedBy(55);
     if (this.planT < (this.pd.hold ?? 0) || (facingMe && this.legs && this.arrived())) { const bd = mo.body; bd.speed = damp(bd.speed, 0, 8, dt); bd.lookW = 1; bd.look.set(b.x, b.y + 1.5, b.z); return; }
     if (!this.legs || (this.arrived() && this.pd.reT <= 0) || this.pd.reT < -8) {
       this.pd.reT = rand(3, 6);
       const spot = same ? this.stalkSpot(b) : null;
+      if (spot && this.canHunt) this.pd.band = Math.max(3.6, (this.pd.band ?? 14) - rand(2.5, 4));
       const dest = spot || (b.where === 'stair' ? { where: 'stair', level: b.level } : { where: 'floor', level: b.level, x: b.x, z: b.z });
       if (!spot && Math.hypot(b.x - mo.pos.x, b.z - mo.pos.z) < 10 && same) { this.legs = []; this.li = 0; }
       else if (!this.go(dest, { speed: same ? 1.3 : 1.8, sneak: true, stopAt: spot ? 0.4 : 9 })) { this.legs = []; this.li = 0; }
@@ -992,14 +1031,16 @@ export class Brain {
   stalkSpot(b) {
     const mo = this.mo, f = G.world.floors.get(b.level); if (!f) return null;
     const E = G.player.eyePos(new THREE.Vector3()), fw = G.player.fwd, cands = mo.candidates(b.level).all;
+    // how close it dares come: in the hunting part of the night it works in nearer each time it moves unseen
+    const band = this.canHunt ? (this.pd.band ?? 14) : 18, lo = this.canHunt ? Math.max(3.2, band - 4) : 14, hi = this.canHunt ? band + 3 : 24;
     let best = null, bs = -1e9;
     for (let n = 0; n < 70; n++) {
       const c = cands[(Math.random() * cands.length) | 0]; if (!c) continue;
       const dx = c[0] - E.x, dz = c[1] - E.z, d = Math.hypot(dx, dz);
-      if (d < (this.canHunt ? 10 : 14) || d > (this.canHunt ? 18 : 24)) continue;
+      if (d < lo || d > hi) continue;
       if (!this.hiddenAhead(E, c[0], f.y, c[1], [0.5, 1.3, 2.2], b.level)) continue;
       const ahead = (dx * fw.x + dz * fw.z) / d, dm = Math.hypot(c[0] - mo.pos.x, c[1] - mo.pos.z);
-      const sc = -ahead * 2 - Math.abs(d - (this.canHunt ? 13 : 18)) * 0.2 - dm * 0.06 + Math.random() * 0.6;
+      const sc = -ahead * 2 - Math.abs(d - band) * 0.25 - dm * 0.06 + Math.random() * 0.6;
       if (sc > bs) { bs = sc; best = c; }
     }
     return best && { where: 'floor', level: b.level, x: best[0], z: best[1] };
@@ -1105,6 +1146,28 @@ export class Brain {
     }
     return best && { where: 'floor', level: mo.level, x: best[0], z: best[1] };
   }
+  // you're looking at it, near: it comes on anyway, low and slow like a cat, never quite stopping, smiling, its jaw
+  // dropping as your stare loses its hold on it. When the jaw is all the way open the stare does nothing and it runs
+  // at you. Look away and it comes on faster; out of your sight a while and it goes back to stalking
+  doStare(dt) {
+    const mo = this.mo, K = this.k, p = G.player, bd = mo.body;
+    if (!this.pd.budget) { this.pd.budget = this.stareBudget(); this.pd.held = 0; this.pd.away = 0; K.stares = (K.stares || 0) + 1; this.note(`stared at: ${this.pd.budget.toFixed(1)} s of hold`); }
+    const d = Math.hypot(p.pos.x - mo.pos.x, p.pos.z - mo.pos.z);
+    const looked = this.noticed && this.seeP;
+    if (looked) { this.pd.held += dt * (d < 3 ? 1.6 : 1); this.pd.away = 0; } else this.pd.away += dt;
+    const k = clamp(this.pd.held / this.pd.budget, 0, 1);
+    bd.stareJaw = k;
+    if (k >= 1) { bd.stareJaw = 1; this.setPlan('hunt', 'its jaw is all the way open: the stare no longer holds it'); return; }
+    if (!this.seeP && this.pd.away > 3) { bd.stareJaw = 0; this.dodged(); this.setPlan('stalk', 'they got out of its sight'); return; }
+    if (!looked && d < 4.2) { bd.stareJaw = 0; this.setPlan('hunt', 'they looked away, and it is close enough'); return; }
+    // toward you: under your eyes barely moving, low; with your eyes off it, quicker
+    this.pd.reT = (this.pd.reT || 0) - dt;
+    if (!this.legs || this.pd.reT <= 0) { this.pd.reT = 0.6; this.go({ where: 'floor', level: mo.level, x: p.pos.x, z: p.pos.z }, { speed: 1, stopAt: 0.6 }); }
+    this.goOpts.speed = looked ? 0.28 + k * 0.25 : 1.25;
+    bd.crouch = damp(bd.crouch, looked ? 0.55 : 0.4, 2, dt);
+    bd.lookW = 1; bd.look.copy(p.eyePos(tv));
+    if (this.legs) this.walk(dt);
+  }
   // after you (or Clyde): straight at you while it can see you, to where you were when it can't, and the last
   // few metres in one rush
   doHunt(dt) {
@@ -1117,9 +1180,15 @@ export class Brain {
     const prey = b.who === 'partner' && G.partner ? G.partner : p;
     const seen = prey === p ? this.seeP : this.seePa;
     const d = Math.hypot(prey.pos.x - mo.pos.x, prey.pos.z - mo.pos.z), dy = Math.abs(prey.pos.y - mo.pos.y);
-    // in reach: take them
-    if (d < 0.95 && dy < 1.2 && G.state === 'play') { if (prey === p) mo.kill(); else mo.takePartner(prey); return; }
-    if (seen && d < 3.2 && dy < 0.8 && this.where === 'floor' && mo.floor && mo.floor.grid.walkLine(mo.pos.x, mo.pos.z, prey.pos.x, prey.pos.z)) {
+    // Clyde in its way (nearer than whoever it's after, and right there): it takes him
+    const pa = G.partner;
+    if (prey === p && pa && pa.huntable && mo.level !== null && pa.huntable(mo.level) && G.state === 'play') {
+      const dA = Math.hypot(pa.pos.x - mo.pos.x, pa.pos.z - mo.pos.z);
+      if (dA < 1.4 && dA < d && Math.abs(pa.pos.y - mo.pos.y) < 1.2 && !mo.blockedTo(pa.pos)) { mo.takePartner(pa); return; }
+    }
+    // in reach, nothing between: take them
+    if (d < 0.95 && dy < 1.2 && G.state === 'play' && !mo.blockedTo(prey.pos)) { if (prey === p) mo.kill(); else mo.takePartner(prey); return; }
+    if (seen && d < 3.2 && dy < 0.8 && this.where === 'floor' && mo.floor && mo.floor.grid.walkLine(mo.pos.x, mo.pos.z, prey.pos.x, prey.pos.z) && !mo.blockedTo(prey.pos)) {
       this.lunge = { t: 0, prey, x0: mo.pos.x, z0: mo.pos.z };
       bd.jaw = 1.1;
       if (G.audio) G.audio.play('mjaw', { pos: mo.face, vol: 1 });
@@ -1172,7 +1241,9 @@ export class Brain {
     bd.gait = 'run';
     if (L.t < 0.14) { bd.speed = 0; mo.yaw = dampAngle(mo.yaw, Math.atan2(prey.pos.x - mo.pos.x, prey.pos.z - mo.pos.z), 14, dt); bd.lookW = 1; bd.look.copy(prey === p ? p.eyePos(tv) : prey.headPos(tv)); return; }
     const dx = prey.pos.x - mo.pos.x, dz = prey.pos.z - mo.pos.z, d = Math.hypot(dx, dz);
-    if (d < 0.9 && Math.abs(prey.pos.y - mo.pos.y) < 1.2 && G.state === 'play') { this.lunge = null; if (prey === p) mo.kill(); else mo.takePartner(prey); return; }
+    if (d < 0.9 && Math.abs(prey.pos.y - mo.pos.y) < 1.2 && G.state === 'play' && !mo.blockedTo(prey.pos)) { this.lunge = null; if (prey === p) mo.kill(); else mo.takePartner(prey); return; }
+    // a door shut (or swinging shut) in the way of the rush: the rush is spent against it
+    if (mo.blockedTo(prey.pos) && d < 1.6) { this.lunge = null; this.pd.reT = 0; this.legs = null; return; }
     if (L.t > 0.62) { this.lunge = null; this.pd.reT = 0; this.legs = null; return; }
     const sp = 8.5, st = Math.min(d, sp * dt), x0 = mo.pos.x, z0 = mo.pos.z;
     mo.move(dx / (d || 1) * st, dz / (d || 1) * st);

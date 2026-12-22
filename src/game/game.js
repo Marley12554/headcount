@@ -360,16 +360,8 @@ export class Game {
     return 0;
   }
   // ---------------- checkpoints & death ----------------
-  updateCheckpoint() {
-    const p = G.player, z = p.zone;
-    if (!z || z.kind !== 'stair') return;
-    const L = Math.round(p.pos.y / 4);
-    if (Math.abs(p.pos.y - L * 4) > 0.2 || p.pos.z < S.land + 0.2) return;
-    if (!BUILT.has(L)) return;
-    const c = G.checkpoint;
-    if (c && c.L === L) return;
-    G.checkpoint = { L, x: 20.6, y: L * 4, z: 20.1, yaw: Math.PI / 2 };
-  }
+  // (you always come back at the side door: the user's call. Stair landings used to count as checkpoints)
+  updateCheckpoint() {}
   respawn(fromMenu = false) {
     const p = G.player, c = G.checkpoint;
     G.ui.fadeBlack(1, fromMenu ? 300 : 0);

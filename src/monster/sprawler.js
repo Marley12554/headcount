@@ -41,8 +41,10 @@ export class Sprawler {
     const tex = new THREE.TextureLoader().load(faceURL); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
     // lit like the rest of the room (dark until a light finds it) and cut out with a hard edge, so it writes depth and
     // anything in front of it hides it
-    this.face = new THREE.Mesh(new THREE.PlaneGeometry(0.29, 0.375), new THREE.MeshLambertMaterial({ map: tex, color: 0x8c8884, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0, alphaTest: 0.45, side: THREE.FrontSide }));
+    this.face = new THREE.Mesh(new THREE.PlaneGeometry(0.29, 0.375, 1, 16), new THREE.MeshLambertMaterial({ map: tex, color: 0x8c8884, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0, alphaTest: 0.45, side: THREE.FrontSide }));
     this.root.add(this.face);
+    // its jaw: everything below the upper lip pulled down, the mouth stretching longer (jawDrop 0..1)
+    this.faceY0 = Float32Array.from(this.face.geometry.attributes.position.array); this.jawNow = 0;
     // the eyes, cut out of the picture and put back on their own: the white, and a black pupil on it. Each slides about
     // in its socket and the pupil in its white, so they look at things before the head comes round
     const etex = new THREE.TextureLoader().load(eyeURL); etex.colorSpace = THREE.SRGBColorSpace;
@@ -327,6 +329,15 @@ export class Sprawler {
     this.face.material.emissiveIntensity = this.glow || 0;
     this.eyes[0].w.material.emissiveIntensity = (this.glow || 0) * 0.8;
     this.updateEyes(dt);
+    this.updateJaw(dt);
+  }
+  updateJaw(dt) {
+    const want = this.jawDrop || 0;
+    if (Math.abs(want - this.jawNow) < 0.002 && !this.jawDirty) return;
+    this.jawNow += (want - this.jawNow) * (1 - Math.exp(-6 * dt)); this.jawDirty = Math.abs(want - this.jawNow) > 0.002;
+    const P = this.face.geometry.attributes.position, a = P.array, o = this.faceY0, top = -0.0125, bot = -0.1875, drop = this.jawNow * 0.21;
+    for (let i = 0; i < P.count; i++) { const y = o[i * 3 + 1]; a[i * 3 + 1] = y < top ? y - drop * Math.min(1, (top - y) / (top - bot)) : y; }
+    P.needsUpdate = true;
   }
   clearView(camPos) {
     if (this.cleared) for (const m of this.cleared) m.visible = true;

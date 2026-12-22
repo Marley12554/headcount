@@ -182,9 +182,11 @@ await sec(4, 'walk up to it', `
     if (caught && mo.enc && mo.enc.black && blackAt === null) blackAt = t;
     return blackAt !== null;
   });
+  rows.push(B.log.slice(-8).join(' | '));
   rows.push('you walk at it from ' + d0.toFixed(1) + ' m: ' + (caught ? 'it took you; black ' + ((blackAt - t0)).toFixed(2) + ' s after the catch' : 'no catch, closest ' + minD.toFixed(1) + ' m') + '; its last reason: ' + B.why);
   if (!caught) fails.push('it let you walk up to it');
-  if (caught && blackAt - t0 > 1.1) fails.push('the catch drags (' + (blackAt - t0).toFixed(2) + ' s)');
+  // (it holds you face to face a little over a second before the dark, so you see it)
+  if (caught && blackAt - t0 > 1.6) fails.push('the catch drags (' + (blackAt - t0).toFixed(2) + ' s)');
   P.run(4);
   return { rows, fails };
 `);
@@ -195,7 +197,8 @@ await sec(5, 'hunt and rush', `
   const ln = lane(3, 14); const px = ln.x, pz = ln.z; P.place(px, 12, pz, Math.atan2(ln.dx, ln.dz)); G.flashlight.on = true;
   const mx = px + ln.dx * 11, mz = pz + ln.dz * 11; P.put(3, mx, mz, 'roam'); B.pd.pause = 99; mo.yaw = Math.atan2(px - mx, pz - mz);
   let top = 0, plans = new Set(), lunged = false, caught = false, shake = 0;
-  P.run(10, {}, () => { plans.add(B.plan); top = Math.max(top, mo.body.speed); if (B.lunge) lunged = true; shake = Math.max(shake, G.player.encShake || 0); if (mo.state === 'kill') caught = true; return caught; });
+  // (it works its way in first, unseen, and goes for you when it's close enough to pounce)
+  P.run(45, {}, () => { plans.add(B.plan); top = Math.max(top, mo.body.speed); if (B.lunge) lunged = true; shake = Math.max(shake, G.player.encShake || 0); if (mo.state === 'kill') caught = true; return caught; });
   rows.push('you, 11 m off, back to it, light on: plans ' + [...plans].join(' > ') + '; top speed ' + top.toFixed(1) + ' m/s; ' + (lunged ? 'rushed you' : 'no rush') + '; ' + (caught ? 'caught' : 'not caught') + '; shake up to ' + shake.toFixed(3));
   if (!plans.has('hunt')) fails.push('never hunted');
   if (!lunged) fails.push('no rush at the end');

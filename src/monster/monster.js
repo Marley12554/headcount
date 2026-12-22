@@ -481,7 +481,7 @@ export class Monster {
     if (pz.where !== me.where || (me.where === 'floor' && pz.level !== me.level)) return;
     const p = G.player.pos, dx = p.x - this.pos.x, dz = p.z - this.pos.z, d = Math.hypot(dx, dz), r = 0.52;
     // touching it is never safe, whatever it was doing
-    if (d < r + 0.06 && Math.abs(p.y - this.pos.y) < 1.2 && G.state === 'play') { this.kill(); return; }
+    if (d < r + 0.06 && Math.abs(p.y - this.pos.y) < 1.2 && G.state === 'play' && !this.blockedTo(p)) { this.kill(); return; }
     if (d < r && d > 1e-4) {
       const z = G.player.zone, nx = this.pos.x + dx / d * r, nz = this.pos.z + dz / d * r;
       const c = z && z.collide ? z.collide(nx, nz, G.player.r, p.y) : [nx, nz];
@@ -710,14 +710,15 @@ export class Monster {
         a.pole.set(this.pos.x - rx * a.sx * 0.8, this.pos.y + 1.2, this.pos.z - rz * a.sx * 0.8);
       }
     }
-    if (this.t > 1.15 && !e.held) {
+    if (this.t > 1.15 && e.bite === undefined) e.bite = (G.catchBite && G.catchBite('partner', this, pa)) || 0;
+    if (this.t > 1.15 + (e.bite || 0) && !e.held) {
       e.held = true; pa.taken();
       if (G.audio) G.audio.play('sting', { pos: { x: this.pos.x, y: this.pos.y + 1.5, z: this.pos.z }, vol: 0.45 });
       for (const a of b.arms) a.mode = 'hang';
       b.headGoal = null;
     }
     if (e.held) b.jaw = damp(b.jaw, 0.7, 1.5, dt);
-    if (this.t > 2.6) {
+    if (this.t > 2.6 + (e.bite || 0)) {
       b.headGoal = null; for (const a of b.arms) a.mode = 'hang';
       this.brain.setPlan('search', 'it has the robot; the other one was with it', { force: true, from: this.brain.k.belief ? this.brain.k.belief.t : G.t });
     }
@@ -774,11 +775,22 @@ export class Monster {
   }
 
   // ---- movement ----
+  // a step on its floor, pushed out of walls and door leaves. A long step (a rush) goes in short pieces, each less
+  // than its own width, so it can't come out the far side of a thin door it ran into
   move(dx, dz) {
     const f = this.floor;
-    let x = this.pos.x + dx, z = this.pos.z + dz;
-    if (f) { f.grid.agent = 'monster'; const c = f.grid.collide(x, z, 0.26); f.grid.agent = null; x = c[0]; z = c[1]; }
+    if (!f) { this.pos.x += dx; this.pos.z += dz; return; }
+    const L = Math.hypot(dx, dz), n = Math.max(1, Math.ceil(L / 0.1));
+    let x = this.pos.x, z = this.pos.z;
+    f.grid.agent = 'monster';
+    for (let i = 0; i < n; i++) { const c = f.grid.collide(x + dx / n, z + dz / n, 0.26); x = c[0]; z = c[1]; }
+    f.grid.agent = null;
     this.pos.x = x; this.pos.z = z;
+  }
+  // is anything solid (a wall, a shut or half-shut door) between it and that point, at body height
+  blockedTo(q) {
+    const f = this.floor; if (!f || this.brain.where !== 'floor') return false;
+    return f.grid.losBlocked(this.pos.x, 0.9, this.pos.z, q.x, 0.9, q.z) || f.grid.losBlocked(this.pos.x, 1.5, this.pos.z, q.x, 1.5, q.z);
   }
   followPath(dt, speed, { stopAt = 0.5, quietDoors = true } = {}) {
     const b = this.body, P = this.path;
@@ -792,9 +804,12 @@ export class Monster {
     // doors on the way
     const door = this.doorAhead(dx / (d || 1), dz / (d || 1));
     if (door) {
-      G.noiseSrc = 'monster'; door.open(this.pos.x, this.pos.z, quietDoors ? 0.45 : 1.6, quietDoors); G.noiseSrc = null;
+      // eased open when it's being quiet; in a rush it slams into the door first and then rips it open, so a door
+      // you shut behind you buys you a second, and you hear it hit
+      if (!quietDoors && G.audio) G.audio.play('bang', { pos: { x: door.mid.x, y: (door.y ?? this.pos.y) + 1, z: door.mid.z }, vol: 1 });
+      G.noiseSrc = 'monster'; door.open(this.pos.x, this.pos.z, quietDoors ? 0.45 : 1.15, quietDoors); G.noiseSrc = null;
       this.brain.k.opened.add(door); this.brain.k.openedT.set(door, G.t);
-      this.waitT = quietDoors ? 0.9 : 0.25;
+      this.waitT = quietDoors ? 0.9 : 0.85;
       this.doorWait = door;
       return;
     }
@@ -913,6 +928,9 @@ export class Monster {
     this.pos.x = p.pos.x + dx / d * lerp(d, want, Math.min(1, dt * 22));
     this.pos.z = p.pos.z + dz / d * lerp(d, want, Math.min(1, dt * 22));
     this.yaw = Math.atan2(-dx, -dz);
+    // the bite: a hook for a kill animation of its own (G.catchBite(who, monster) returns how many seconds it
+    // needs before the dark; nothing set, it's the lunge in and black)
+    if (this.t >= KILL_HOLD && this.enc.bite === undefined) this.enc.bite = (G.catchBite && G.catchBite('player', this)) || 0;
     const near = this.t < KILL_HOLD ? 0.52 : lerp(0.52, 0.3, clamp((this.t - KILL_HOLD) / 0.12, 0, 1));
     const goal = e.clone().addScaledVector(new THREE.Vector3(dx / d, 0, dz / d), near); goal.y -= 0.02;
     b.headGoal = this.headGoalFor(goal, e, b.headGoal && b.headGoal !== goal ? b.headGoal : new THREE.Vector3());
@@ -925,14 +943,14 @@ export class Monster {
       a.target.set(e.x - rx * a.sx * 0.42 - dx / d * 0.05, e.y - 0.25, e.z - rz * a.sx * 0.42 - dz / d * 0.05);
       a.pole.set(this.pos.x - rx * a.sx * 1.3, this.pos.y + 1.6, this.pos.z - rz * a.sx * 1.3);
     }
-    if (this.t > KILL_HOLD + 0.13 && !this.enc.black) {
+    if (this.t > KILL_HOLD + 0.13 + (this.enc.bite || 0) && !this.enc.black) {
       this.enc.black = true;
       G.ui.fadeBlack(1, 0);
       G.audio.setDuck(0.0, 0.04);
       G.audio.play('sting', { vol: 0.9 });
       G.deaths++;
     }
-    if (this.t > 2.8 && !this.enc.respawned) {
+    if (this.t > 2.8 + (this.enc.bite || 0) && !this.enc.respawned) {
       this.enc.respawned = true;
       p.encShake = 0; p.shake = 0;
       // it takes you away with it, down to its den, and you come to there. Else you're back at your checkpoint
@@ -962,10 +980,11 @@ export class Monster {
   startCarry() {
     const D = G.director, B = this.brain;
     if ((D && D.finale) || this.finale) return false;
-    const den = this.denSpot(); if (!den) return false;
-    if (!B.go({ where: 'floor', level: -2, x: den.x, z: den.z }, { speed: 2.4, stopAt: 0.6 })) return false;
-    B.plan = 'carry'; B.why = 'it has you: down to its den';
-    this.setState('carry', { kind: 'carry', simT: 0, dragT: 0, phase: 'go' });
+    const den = this.denSpot();
+    const go = den && B.go({ where: 'floor', level: -2, x: den.x, z: den.z }, { speed: 2.4, stopAt: 0.6 });
+    B.plan = 'carry'; B.why = go ? 'it has you: down to its den' : 'it has you: off somewhere away from where you came in';
+    // no way down to its den from here: it still takes you off, away from where you'll come back
+    this.setState('carry', { kind: 'carry', simT: 0, dragT: 0, phase: go ? 'go' : 'away' });
     for (const a of this.body.arms) a.mode = 'hang';
     this.body.headGoal = null;
     G.audio.setDuck(0.35, 1);
@@ -984,12 +1003,17 @@ export class Monster {
         if (!moving && !(B.legs && B.arrived()) && (E.tries = (E.tries || 0) + 1) <= 4) moving = B.go({ where: 'floor', level: -2, x: this.den.x, z: this.den.z }, { speed: 2.4, stopAt: 0.6 });
         const there = B.where === 'floor' && this.level === -2 && Math.hypot(this.pos.x - this.den.x, this.pos.z - this.den.z) < 1.5;
         // there, or as far as it could get: it leaves you where it is (in the shaft it finishes the climb first)
-        if (there || ((!moving || E.simT > 150) && B.where !== 'shaft')) { E.phase = 'drop'; E.dropT = 0; G.audio.play('hit', { vol: 0.35 }); break; }
+        if (there || ((!moving || E.simT > 150) && B.where !== 'shaft')) { E.phase = there ? 'drop' : 'away'; E.dropT = 0; G.audio.play('hit', { vol: 0.35 }); break; }
+      } else if (E.phase === 'away') {
+        // it couldn't take you far, and that's near where you'll come back: it goes off a good way first
+        const ck = G.checkpoint, far = !(B.where === 'floor' && this.level === (ck.L ?? 0)) || Math.hypot(this.pos.x - ck.x, this.pos.z - ck.z) > 24;
+        if (!E.away && !far) { E.away = this.farFrom(ck); if (!E.away || !B.go(E.away, { speed: 2.4 })) E.away = 'none'; }
+        if (far || E.away === 'none' || !B.walk(1 / 30) || (E.awayT = (E.awayT || 0) + 1 / 30) > 60) { E.phase = 'drop'; E.dropT = 0; break; }
       } else break;
     }
     // what you hear of it, out cold: being dragged, its steps, now and then a knock on a step
     E.dragT -= dt;
-    if (E.phase === 'go' && E.dragT <= 0) {
+    if ((E.phase === 'go' || E.phase === 'away') && E.dragT <= 0) {
       E.dragT = 0.35 + Math.random() * 0.25;
       G.audio.play('mdrag', { vol: 0.5 });
       if (Math.random() < 0.5) G.audio.play('mstep', { vol: 0.35 });
@@ -1002,6 +1026,13 @@ export class Monster {
       if (E.eatT <= 0 && E.dropT < 1.6) { E.eatT = 0.28 + Math.random() * 0.2; G.audio.play(Math.random() < 0.5 ? 'tear' : 'mjaw', { vol: 0.45 }); }
       if (E.dropT > 2.0) this.afterEating();
     }
+  }
+  // somewhere on its floor a long way from p (where you come back), that it can walk to
+  farFrom(p) {
+    if (this.brain.where !== 'floor' || this.level === null) return { where: 'stair', level: (this.level ?? 0) - 1 };
+    const cands = this.candidates(this.level).all; let best = null, bd = 0;
+    for (let n = 0; n < 60; n++) { const c = cands[(Math.random() * cands.length) | 0]; if (!c) continue; const d = Math.hypot(c[0] - p.x, c[1] - p.z); if (d > bd) { bd = d; best = c; } }
+    return best && { where: 'floor', level: this.level, x: best[0], z: best[1] };
   }
   // the death done: you come back at your checkpoint (where you came in, or the last landing you reached), it stays
   // where it took you, eating, a good while before it walks the building again. (Every death goes through
