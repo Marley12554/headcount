@@ -3,7 +3,7 @@
 // caught up, then takes the next one. (It used to drop the order the moment either of you was on the stairs: said
 // "Me first", then just followed; or, already on a landing, "Get me on the same floor first.")
 import { G } from './state.js';
-import { stairDoorSpot } from './route.js';
+import { stairDoorSpot, canPass } from './route.js';
 import { STAIR_MIN, STAIR_MAX } from '../world/stair.js';
 
 const DOOR_FLOOR = [17.55, 20.6], DOOR_STAIR = [19.6, 20.6];
@@ -49,8 +49,42 @@ function routeTo(pa, L) {
   return out;
 }
 
+// On a landing facing that storey's door (one that opens onto a floor you can walk): "first" is through the door,
+// not on down the stairs. (On the B1 landing, facing the B1 door, he said "Fine, down" and took the next flight.)
+// The door wins whenever it's anywhere in front of you; a flight only when the door is off to the side or behind
+function doorAhead(pa) {
+  const p = G.player, pz = p.zone, st = G.world.stair;
+  if (!pz || pz.kind !== 'stair' || !st) return null;
+  const L = Math.round(p.pos.y / 4);
+  if (Math.abs(p.pos.y - L * 4) > 0.5 || Math.hypot(p.pos.x - DOOR_STAIR[0], p.pos.z - DOOR_STAIR[1]) > 2.6) return null;
+  const f = G.world.floors.get(L), d = st.door(L);
+  if (!f || !f.grid || !d || !canPass(d, DOOR_STAIR[0], DOOR_STAIR[1])) return null;
+  const fl = Math.hypot(p.fwd.x, p.fwd.z) || 1, dx = d.mid.x - p.pos.x, dz = d.mid.z - p.pos.z, dl = Math.hypot(dx, dz) || 1;
+  const cos = (p.fwd.x * dx + p.fwd.z * dz) / (fl * dl);
+  return cos > Math.cos(75 * Math.PI / 180) ? { L, f, d } : null;
+}
+// through that door and a few steps on into the floor, where it waits for you and then goes on ahead as on any floor
+function doorRoute(pa, L, f) {
+  const r = routeTo(pa, L) || [];
+  const d1 = stairDoorSpot(L); if (!d1) return null;
+  r.push({ kind: 'floor', level: L, x: d1.x, z: d1.z, door: true, enter: true });
+  const g = f.grid;
+  const w = g.nearestWalkable(d1.x - 1.6, d1.z - 0.3, 1.0); if (w) r.push({ kind: 'floor', level: L, x: (w[0] + 0.5) * 0.2, z: (w[1] + 0.5) * 0.2, straight: true });
+  const w2 = g.nearestWalkable(d1.x - 4.0, d1.z, 1.5); if (w2) r.push({ kind: 'floor', level: L, x: (w2[0] + 0.5) * 0.2, z: (w2[1] + 0.5) * 0.2 });
+  return r;
+}
+
 export function startStairLead(pa) {
   const p = G.player;
+  const da = doorAhead(pa);
+  if (da) {
+    const route = doorRoute(pa, da.L, da.f);
+    if (!route) { pa.say('noWay', { now: true }); return; }
+    pa.setMode('stairlead'); pa.slStep = 0; pa.slDoor = da.L; pa.slTo = da.L; pa.route = route; pa.ri = 0; pa.slWaitT = 0; pa.stuckT = 0;
+    pa.say('lead', { now: true });
+    return;
+  }
+  pa.slDoor = null;
   let step = p.fwd.y < -0.15 ? -1 : p.fwd.y > 0.15 ? 1 : 0;
   if (!step) step = G.world.floors.has(Math.round(p.pos.y / 4) - 1) ? -1 : 1;
   const L = nextLanding(p.pos.y, step);
@@ -68,9 +102,16 @@ export function doStairLead(pa, dt) {
   // something it has just seen or heard: it stops going first and comes back to you
   if (pa.mem && G.t - pa.mem.t < 3 && Math.abs(pa.mem.level - Math.round(pa.pos.y / 4)) <= 1) { pa.say(pa.mem.kind === 'seen' ? 'leadNoSeen' : 'leadNoHeard'); pa.setMode('follow'); return idle(true); }
   // you've gone off onto a floor (not just through the doorway behind it), or turned back the other way well behind it
-  const back = (p.pos.y - pa.pos.y) * pa.slStep < -6;
-  if ((pz && pz.kind === 'floor' && !stairLeadWanted(pa) && Math.hypot(p.pos.x - DOOR_FLOOR[0], p.pos.z - DOOR_FLOOR[1]) > 4) || back) { pa.setMode('follow'); return idle(); }
+  const back = pa.slStep !== 0 && (p.pos.y - pa.pos.y) * pa.slStep < -6;
+  if ((pa.slDoor == null && pz && pz.kind === 'floor' && !stairLeadWanted(pa) && Math.hypot(p.pos.x - DOOR_FLOOR[0], p.pos.z - DOOR_FLOOR[1]) > 4) || back) { pa.setMode('follow'); return idle(); }
   const w = pa.route && pa.route[pa.ri];
+  if (!w && pa.slDoor != null) {
+    // through the door and in: it waits for you to come in, then goes on ahead on the floor
+    pa.slWaitT += dt; pa.lookSweep = Math.sin(pa.slWaitT * 1.1) * 0.7;
+    if (pz && pz.kind === 'floor' && pz.level === pa.slDoor && here.kind === 'floor') { pa.lookSweep = 0; pa.slDoor = null; pa.setMode('lead'); pa.leadT = 0; pa.leadGoal = null; pa.leadHead = null; }
+    else if (pa.slWaitT > 40) { pa.lookSweep = 0; pa.slDoor = null; pa.setMode('follow'); }
+    return idle();
+  }
   if (!w) {
     // on the landing: it looks on down (or up) the next flight and waits for you to catch up
     pa.slWaitT += dt; pa.lookSweep = Math.sin(pa.slWaitT * 1.1) * 0.6;

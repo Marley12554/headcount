@@ -59,15 +59,13 @@ export class UI {
     if (show !== this.stamShow) { this.stamShow = show; el.classList.toggle('show', show); }
     const tired = show && !!p.exhausted;
     if (tired !== this.stamTired) { this.stamTired = tired; el.classList.toggle('tired', tired); }
-    // the runner beside it, and the run button on a phone: amber running low, red while sprint is spent
-    const lvl = p.exhausted ? 'out' : s < 0.3 ? 'low' : '';
-    const ic = this.stamIcon || (this.stamIcon = $('stamIcon')), rb = this.runBtn || (this.runBtn = $('tbRun'));
+    // the bar: amber only while you're sprinting it down and it's low; red while it's spent. Getting it back it's
+    // plain, so it never goes red, amber, plain on the way back up. The runner beside it and the run button keep
+    // their own colour throughout
+    const ic = this.stamIcon || (this.stamIcon = $('stamIcon'));
     if (show !== this.iconShow && ic) { this.iconShow = show; ic.classList.toggle('show', show); }
-    if (lvl !== this.stamLvl) {
-      this.stamLvl = lvl;
-      for (const e of [ic, rb]) if (e) { e.classList.toggle('low', lvl === 'low'); e.classList.toggle('out', lvl === 'out'); }
-      el.classList.toggle('low', lvl === 'low');
-    }
+    const low = !p.exhausted && s < 0.3 && !!p.sprinting;
+    if (low !== this.stamLow) { this.stamLow = low; el.classList.toggle('low', low); }
     const w = Math.round(s * 500) / 500;
     if (w !== this.stamW && this.stamFill) { this.stamW = w; this.stamFill.style.width = `calc((100% - 2px) * ${w})`; }
   }

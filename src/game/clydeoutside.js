@@ -174,11 +174,20 @@ export function outsideFollow(pa, dt, crouch, gap) {
   while (pa.ci < cr.length - 1 && cr[pa.ci].jump) pa.ci++;
   const c = cr[pa.ci], behind = c ? pa.cum - c.cum : 0;
   if (pz && pz.kind !== 'outside') {
-    // you're in: along your steps while they're still outside and well behind you, otherwise straight for the way in
-    if (c && c.kind === 'outside' && behind >= gap) return followOutside(pa, dt, crouch, gap);
-    const w = wayIn(pa); if (!w) return null;
+    // you're in. It doesn't walk the rest of your trail out here (a run round the plaza first, say) once you're
+    // inside: only the last few steps of it, else straight round to the way in. And if it isn't getting any nearer
+    // the door for a while, whatever the reason, it drops the trail and goes straight there
+    const w = wayIn(pa);
+    if (w) {
+      const dd = Math.hypot(w.x - pa.pos.x, w.z - pa.pos.z);
+      if (pa.inBest === undefined || dd < pa.inBest - 0.5) { pa.inBest = dd; pa.inBestT = G.t; }
+      else if (G.t - pa.inBestT > 6) { pa.inDirect = G.t + 20; pa.inBest = dd; pa.inBestT = G.t; pa.outR = null; }
+    }
+    if (c && c.kind === 'outside' && behind >= gap && behind < 12 && !(pa.inDirect > G.t)) return followOutside(pa, dt, crouch, gap);
+    if (!w) return null;
     return outRoute(pa, w.x, w.z, dt, { run: pa.tense < 0.4, crouch, stop: 0.2 });
   }
+  pa.inBest = undefined;
   // both out here
   if (pa.outBack || pa.offTrail || !c) { const b = backToYou(pa, dt, crouch); if (b) return b; pa.outBack = false; pa.rejoin(); return null; }
   if (behind < gap) return null;

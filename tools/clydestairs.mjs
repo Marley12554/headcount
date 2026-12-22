@@ -3,6 +3,9 @@
 //      takes the next one when you've caught up
 //   2. just through the stair door, looking down, him still in the corridor: he comes through and goes down first
 //   3. looking up from a landing: he goes up first
+//   4. on the B1 landing facing the B1 door (a playtest: he said "Fine, down" and took the flight): through the door
+//      and into B1, where he waits for you and then goes on ahead
+//   5. the same landing, looking down the flight instead: down it
 // usage: npm run dev && CHROME_PATH=... node tools/clydestairs.mjs [only=1,2,...]
 import { open } from './harness.mjs';
 const only = (process.argv.find((a) => a.startsWith('only=')) || '').slice(5).split(',').filter(Boolean);
@@ -85,6 +88,37 @@ if (want(3)) verdict('on a landing, looking up', await ev(() => {
   const t = P.idle(25, () => P.onLanding(1));
   rows.push(`said ${P.said.join(', ')}; ${t.toFixed(1)} s: ${P.pa()}`);
   if (!P.onLanding(1)) fails.push('he never got up to the landing above');
+  return { rows, fails };
+}));
+
+if (want(4)) verdict('B1 landing, facing the door', await ev(() => {
+  const G = __G, P = __P, pa = G.partner, rows = [], fails = [];
+  P.reset();
+  P.place(20.2, -4, 20.7, Math.PI / 2, -0.15); pa.place(20.9, -4, 19.9, Math.PI / 2); pa.setMode('follow'); P.idle(0.5);
+  G.player.yaw = Math.PI / 2; G.player.pitch = -0.15; G.player.fwd.set(-0.99, -0.15, 0);
+  P.said.length = 0; pa.command('lead');
+  let lowest = 1e9;
+  const t = P.idle(25, () => { lowest = Math.min(lowest, pa.pos.y); return pa.zone && pa.zone.kind === 'floor' && pa.zone.level === -1 && pa.pos.x < 15.5; });
+  rows.push(`said ${P.said.join(', ')}; ${t.toFixed(1)} s: ${P.pa()}; lowest he went ${lowest.toFixed(1)}`);
+  if (!(pa.zone && pa.zone.kind === 'floor' && pa.zone.level === -1)) fails.push('he didn\'t go through the B1 door');
+  if (lowest < -4.8) fails.push('he went down the stairs');
+  // you come in after him: he goes on ahead on the floor
+  if (!P.walkTo(17.2, 20.6) || !P.walkTo(15.2, 20.4)) fails.push('you couldn\'t follow him in');
+  P.idle(3);
+  rows.push(`you in: ${P.pa()}`);
+  if (pa.mode !== 'lead') fails.push(`once you were in he was in ${pa.mode}, not going first`);
+  return { rows, fails };
+}));
+
+if (want(5)) verdict('B1 landing, looking down the flight', await ev(() => {
+  const G = __G, P = __P, pa = G.partner, rows = [], fails = [];
+  P.reset();
+  P.place(19.9, -4, 20.6, 0, -0.6); pa.place(20.6, -4, 20.9, 0); pa.setMode('follow'); P.idle(0.5);
+  G.player.pitch = -0.6; G.player.fwd.set(0, -0.56, -0.83);
+  P.said.length = 0; pa.command('lead');
+  const t = P.idle(25, () => P.onLanding(-2));
+  rows.push(`said ${P.said.join(', ')}; ${t.toFixed(1)} s: ${P.pa()}`);
+  if (!P.onLanding(-2)) fails.push('he didn\'t go down the flight');
   return { rows, fails };
 }));
 

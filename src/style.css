@@ -49,12 +49,8 @@ body.touch #hotbar { pointer-events: auto; }
 #stamIcon svg { width: 100%; height: 100%; fill: none; stroke: #f3e5ab; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; transition: stroke .3s; }
 #stamIcon circle { fill: #f3e5ab; stroke: none; transition: fill .3s; }
 #stamIcon.show { opacity: .9; transition: opacity .25s; }
-#stamIcon.low svg { stroke: #e9a640; } #stamIcon.low circle { fill: #e9a640; }
-#stamIcon.out svg { stroke: #e0533c; } #stamIcon.out circle { fill: #e0533c; }
-#stamIcon.out { animation: stamPulse .85s ease-in-out infinite; }
 #stam.low { border-color: rgba(233,166,64,.6); } #stam.low i { background: #e9a640; }
 #stam.tired { border-color: rgba(224,83,60,.7); } #stam.tired i { background: #e0533c; }
-body.touch .tb#tbRun.low svg { stroke: #e9a640; } body.touch .tb#tbRun.out svg { stroke: #e0533c; } body.touch .tb#tbRun.out { opacity: .45; }
 /* crouching: a small figure in the bottom-left corner while you're down (so it's clear why you can't run) */
 #crouchInd { position: absolute; left: calc(calc(22px * var(--ui)) + env(safe-area-inset-left)); bottom: calc(calc(20px * var(--ui)) + env(safe-area-inset-bottom)); width: calc(52px * var(--ui)); height: calc(52px * var(--ui)); opacity: 0; transition: opacity .2s; }
 #crouchInd svg { width: 100%; height: 100%; fill: none; stroke: #f3e5ab; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }

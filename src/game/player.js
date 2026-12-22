@@ -67,9 +67,17 @@ export class Player {
     const keyCrouch = input.crouchToggle ? this.crouchKeyLatch : crouchKeys.some((c) => input.down(c));
     const wantCrouch = !this.lockMove && (keyCrouch || input.crouchLatch);
     // shift is held; the touch button is a toggle
-    const runHeld = input.down('ShiftLeft') || input.down('ShiftRight') || input.runLatch;
+    // run dry and sprint turns itself off, and stays off until you turn it back on: the touch toggle goes off,
+    // and a held Shift does nothing until you let go and press it again
+    const shift = input.down('ShiftLeft') || input.down('ShiftRight');
+    if (!shift) this.shiftSpent = false;
+    const runHeld = (shift && !this.shiftSpent) || input.runLatch;
     const wasOut = this.exhausted;
     stepBody(this, dt, { mx, mz, crouch: wantCrouch, run: runHeld });
+    if (this.exhausted && !wasOut) {
+      if (shift) this.shiftSpent = true;
+      if (input.runLatch) { input.runLatch = false; const rb = document.getElementById('tbRun'); if (rb) rb.classList.remove('on'); }
+    }
     // running yourself dry: a stumble, the head pitching down and to the side, and a moment of slowing
     if (this.exhausted && !wasOut) { this.stumble = 1; this.stumbleSide = Math.random() < 0.5 ? -1 : 1; }
     this.stumble = Math.max(0, (this.stumble || 0) - dt / 0.75);
