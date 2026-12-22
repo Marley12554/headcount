@@ -1,5 +1,5 @@
 // The monster's footfalls: one sound for every hand or foot it actually puts down, fired by its gait the moment a
-// limb lands (Sprawler.onPlant), at the spot it lands. Thin bony limb tips, not shoes: a hard point striking,
+// limb lands (Sprawler.onPlant), at the spot it lands. Heavy padded hands and feet, not shoes: a soft-edged pad landing,
 // the weight going in behind it, the digits settling a beat later. How hard it lands follows how fast it is
 // moving: creeping, a soft muffled pat you can barely pick out; charging, a heavy slam with a skid after it.
 // Dry on purpose: nothing rings (a ringing mode is what made earlier sounds read as hollow or as a drum).
@@ -60,17 +60,17 @@ export function renderMStep(sr, surface, { force = 0.5, limb = 'foot', stair = f
     const i0 = t0 + Math.floor(dt * sr);
     if (S.crack && crackL > 0.01) {
       const [cf, cq, cms, cl] = S.crack;
-      const bp = new Biquad('bp', cf * rnd(0.85, 1.15) * (lv < 1 ? 1.15 : 1), cq * 0.8, sr), hp = new Biquad('hp', 400, 0.7, sr);
-      const tau = cms / 1000 * sr * lerp(0.8, 1.3, Math.min(1, F)), n = Math.ceil(tau * 7), g = cl * lv * crackL * (stair && lv === 1 ? 1.3 : 1) * 1.6;
-      for (let k = 0; k < n; k++) { const env = Math.exp(-k / tau) * Math.min(1, k / (0.00025 * sr)); add(i0 + k, hp.run(bp.run(noise() * env)) * g); }
+      const bp = new Biquad('bp', cf * 0.6 * rnd(0.85, 1.15) * (lv < 1 ? 1.1 : 1), cq * 0.7, sr), hp = new Biquad('hp', 300, 0.7, sr);
+      const tau = cms / 1000 * sr * lerp(1.2, 1.8, Math.min(1, F)), n = Math.ceil(tau * 7), g = cl * lv * crackL * (stair && lv === 1 ? 1.3 : 1) * 0.38;
+      for (let k = 0; k < n; k++) { const env = Math.exp(-k / tau) * Math.min(1, k / (0.0016 * sr)); add(i0 + k, hp.run(bp.run(noise() * env)) * g); }
     }
     // the surface taking it: two broad bands placed fresh each time, so it never sits on one pitch
     {
       const [bf, bms, bl] = S.body;
       const b1 = new Biquad('bp', bf * rnd(0.75, 1.25), 0.55, sr), b2 = new Biquad('bp', bf * rnd(1.7, 2.3), 0.6, sr);
-      const att = 0.0006 * sr * lerp(3, 1, Math.min(1, F)), tau = bms / 1000 * sr * lerp(0.8, 1.35, Math.min(1, F));
-      const n = Math.ceil(tau * 7 + att), g = bl * lv * lerp(0.55, 1.2, Math.min(1, F)) * 1.7;
-      for (let k = 0; k < n; k++) { const env = (1 - Math.exp(-k / att)) * Math.exp(-k / tau), w = noise() * env; add(i0 + k, (b1.run(w) + b2.run(w) * 0.45) * g); }
+      const att = 0.0028 * sr * lerp(1.5, 1, Math.min(1, F)), tau = bms / 1000 * sr * lerp(1.0, 1.5, Math.min(1, F));
+      const n = Math.ceil(tau * 7 + att), g = bl * lv * lerp(0.55, 1.2, Math.min(1, F)) * 2.6;
+      for (let k = 0; k < n; k++) { const env = (1 - Math.exp(-k / att)) * Math.exp(-k / tau), w = noise() * env; add(i0 + k, (b1.run(w) + b2.run(w) * 0.15) * g); }
     }
   }
   // the weight going in behind the main strike: low-passed noise, no tone. Creeping, a short soft press; charging,
@@ -79,13 +79,13 @@ export function renderMStep(sr, surface, { force = 0.5, limb = 'foot', stair = f
     const [wf, wl] = S.weight;
     const fb = wf * lerp(1.25, 0.8, Math.min(1, F)) * rnd(0.9, 1.1);
     const b1 = new Biquad('lp', fb, 0.9, sr), b2 = new Biquad('lp', fb * 1.3, 0.7, sr);
-    const att = lerp(0.004, 0.0014, Math.min(1, F)) * sr, tau = lerp(9, 30, Math.min(1, F)) / 1000 * sr * rnd(0.9, 1.1);
-    const n = Math.ceil(tau * 6 + att), g = wl * lerp(0.35, 1.6, Math.min(1, F)) * 7;
+    const att = lerp(0.005, 0.0028, Math.min(1, F)) * sr, tau = lerp(14, 44, Math.min(1, F)) / 1000 * sr * rnd(0.9, 1.1);
+    const n = Math.ceil(tau * 6 + att), g = wl * lerp(0.4, 1.7, Math.min(1, F)) * 6;
     for (let k = 0; k < n; k++) { const env = (1 - Math.exp(-k / att)) * Math.exp(-k / tau); add(t0 + k, b2.run(b1.run(noise() * env)) * g); }
     if (F > 0.45) {
       const s1 = new Biquad('lp', 62 * rnd(0.9, 1.1), 0.8, sr), s2 = new Biquad('lp', 80, 0.7, sr);
       const tau2 = lerp(18, 42, Math.min(1, (F - 0.45) / 0.6)) / 1000 * sr, n2 = Math.ceil(tau2 * 6);
-      const g2 = wl * Math.pow((F - 0.45) / 0.6, 1.3) * 9;
+      const g2 = wl * Math.pow((F - 0.45) / 0.6, 1.3) * 8;
       for (let k = 0; k < n2; k++) { const env = (1 - Math.exp(-k / (0.002 * sr))) * Math.exp(-k / tau2); add(t0 + k, s2.run(s1.run(noise() * env)) * g2); }
     }
   }
@@ -102,8 +102,8 @@ export function renderMStep(sr, surface, { force = 0.5, limb = 'foot', stair = f
     for (let k = 0; k < n; k++) {
       const u = k / n, env = Math.sin(Math.PI * Math.min(1, u * 1.8)) ** 1.4 * (1 - u) ** 0.6;
       let x = bp.run(noise()) * 0.45;
-      if (S.grit) x += gb.run(Math.random() < S.grit * 2 ? noise() * 3 : 0) * 2.4;
-      add(j + k, x * env * sk * 0.9);
+      if (S.grit) x += gb.run(Math.random() < S.grit * 2 ? noise() * 3 : 0) * 1.1;
+      add(j + k, x * env * sk * 0.28);
     }
   }
   // something loose settling a beat after (a ceiling tile lifting in its grid, a raised floor panel)
@@ -136,9 +136,9 @@ export function renderMStep(sr, surface, { force = 0.5, limb = 'foot', stair = f
   }
   // the top end rolls off, more so the softer it lands; overall level follows the force steeply, so a creep is
   // far quieter than a charge, not just duller
-  const air = lerp(Math.min(1800, S.air), S.air, Math.pow(Math.min(1, F), 0.6));
+  const air = lerp(Math.min(1500, S.air), Math.min(4200, S.air), Math.pow(Math.min(1, F), 0.6));
   const a1 = new Biquad('lp', air, 0.6, sr), a2 = new Biquad('lp', air * 1.3, 0.6, sr), dcb = new Biquad('hp', 32, 0.7, sr);
-  const g = 0.33 * lerp(0.5, 1, Math.pow(Math.min(1, F), 1.1)) * (F > 1 ? 1 + (F - 1) * 1.5 : 1) * rnd(0.88, 1.08);
+  const g = 0.3 * lerp(0.5, 1, Math.pow(Math.min(1, F), 1.1)) * (F > 1 ? 1 + (F - 1) * 1.5 : 1) * rnd(0.88, 1.08);
   const fade = Math.floor(0.012 * sr);
   for (let i = 0; i < len; i++) out[i] = dcb.run(a2.run(a1.run(out[i]))) * g * (i > len - fade ? (len - i) / fade : 1);
   return out;
