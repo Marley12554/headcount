@@ -10,6 +10,7 @@ import { planRoute } from './route.js';
 import { inFoot } from '../world/world.js';
 import { outsideFollow, startOutsideLook, doOutsideLook } from './clydeoutside.js';
 import { stairLeadWanted, startStairLead, doStairLead } from './clydestairs.js';
+import { youReach, clydeReach, youSay, styleCaption, garble } from './earshot.js';
 
 // The AI partner: an optional second body for a single player. It is you, but an AI: it walks, sprints,
 // crouches and tires with exactly your numbers (the same stepBody), bumps into the same walls, opens the same
@@ -19,6 +20,9 @@ import { stairLeadWanted, startStairLead, doStairLead } from './clydestairs.js';
 const SS = 0.2;
 const tv = new THREE.Vector3(), tv2 = new THREE.Vector3(), tq = new THREE.Quaternion();
 
+// lines it keeps to itself while the thing is right there, and warnings it says out loud anyway
+const CHATTER = new Set(['what', 'peekStairs', 'peekBad', 'peekDied', 'avoidRoute', 'seekYou', 'seekCareful', 'backAlive', 'scoutGo', 'clear', 'clearAuto', 'clearOut', 'goodFind', 'lockedHint', 'suggest', 'newFloor', 'doorTip', 'breath', 'stairs', 'chat', 'still', 'outside', 'early', 'mid', 'late', 'item', 'itemGone', 'reunion', 'relief', 'calm', 'closeEnd', 'separated']);
+const LOUD = new Set(['spotted', 'behind', 'thing']);
 // what it says. Plain lines, picked at random, never the same one twice running
 const LINES = {
   follow: ['Right behind you.', 'Okay. Lead the way.', 'With you.', 'Go on, I\'m here.', 'Sticking with you.'],
@@ -101,13 +105,19 @@ const LINES = {
 
 // T: orders that don't need a place
 const WHEEL = [
-  { id: 'free', label: 'Do your thing' },
+  { id: 'free', label: 'Look around' },
   { id: 'follow', label: 'Stay close' },
-  { id: 'lead', label: 'You go first' },
-  { id: 'wait', label: 'Wait here' },
+  { id: 'lead', label: 'Go ahead' },
+  { id: 'wait', label: 'Wait' },
   { id: 'hide', label: 'Hide' },
-  { id: 'talk', label: 'Talk' },
+  { id: 'talk', label: 'Chat' },
 ];
+// what you say out loud for each (it shows as your own caption)
+const YOU_SAY = {
+  free: ['Look around.', 'Have a look around.'], follow: ['Stay close.', 'Stick with me.'], lead: ['Go ahead.', 'You first.'],
+  wait: ['Wait here.', 'Stay here.'], hide: ['Hide.', 'Get down.'], talk: ['Hey.', 'You okay?', 'Talk to me.'],
+  search: ['Search over there.', 'Check that out.'], watch: ['Watch that spot.', 'Keep an eye there.'], danger: ['Careful. Not there.', 'Stay away from there.'],
+};
 // Z: marks on the spot you're aiming at
 const ICONS = {
   search: '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 15l5.5 5.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
@@ -409,17 +419,38 @@ export class Partner {
   }
   say(kind, { now = false } = {}) {
     if (!this.enabled || !this.alive) return;
+    // with the thing right there (it can see it, or knows it's close on this floor), it doesn't chat or reminisce:
+    // the small talk and the "this is where it found us" lines wait, and anything it does say comes as a whisper
+    const live = this.threatNow();
+    if (live && CHATTER.has(kind)) return;
     const list = LINES[kind]; if (!list) return;
     let i = Math.floor(Math.random() * list.length);
     if (list.length > 1 && i === this.lastLine[kind]) i = (i + 1) % list.length;
     this.lastLine[kind] = i;
-    const line = { text: list[i], whisper: this.tense > 0.5, fast: this.tense > 0.85 };
+    const line = { text: list[i], whisper: this.tense > 0.5 || (live && !LOUD.has(kind)), fast: this.tense > 0.85 };
     if (now) { this.talkQ = [line]; this.cur = null; } else if (this.talkQ.length < 2) this.talkQ.push(line);
+  }
+  // the thing, now: seen in the last few seconds, or close on its floor
+  threatNow() {
+    const mo = G.monster, m = this.mem;
+    if (m && m.kind === 'seen' && G.t - m.t < 5) return true;
+    return !!(mo && mo.active && mo.level === this.level && Math.hypot(mo.pos.x - this.pos.x, mo.pos.z - this.pos.z) < 14 && Math.abs(mo.pos.y - this.pos.y) < 2.5);
+  }
+  // the thing, as it knows it: in sight now or seen in the last few seconds (it can't know about one it hasn't met)
+  threatKnown() {
+    const m = this.mem;
+    return !!(this.seeing || (m && m.kind === 'seen' && G.t - m.t < 5));
+  }
+  // where it knows the thing is: where it sees it, or where it last saw it a moment ago
+  threatAt() {
+    if (this.seeing && G.monster) return G.monster.pos;
+    const m = this.mem;
+    return m && m.kind === 'seen' && G.t - m.t < 5 ? m : null;
   }
   updateTalk(dt) {
     const el = this.ui.talk;
-    if (!this.cur && this.talkQ.length) {
-      this.cur = this.talkQ.shift(); this.cur.n = 0; this.cur.acc = 0; this.cur.hold = 0;
+    if (!this.cur && this.talkQ.length && !(G.t < (this.replyAfter || 0))) {
+      this.cur = this.talkQ.shift(); this.cur.n = 0; this.cur.acc = 0; this.cur.hold = 0; this.cur.audT = 0;
       // talking carries: a whisper hardly at all, an ordinary line well down a corridor or a stairwell
       { const at = this.headPos(tv); G.noiseSrc = 'partner'; G.noise(at.x, this.pos.y, at.z, this.cur.whisper ? 2.5 : 8, 'voice'); G.noiseSrc = null; }
       el.classList.toggle('whisper', this.cur.whisper);
@@ -428,6 +459,14 @@ export class Partner {
     }
     const c = this.cur;
     if (!c) return;
+    // how much of it reaches you, now: out of earshot there's no caption at all
+    c.audT -= dt;
+    if (c.audT <= 0) {
+      c.audT = 0.25;
+      const h = clydeReach(this, c.whisper);
+      c.lost = styleCaption(el, h);
+      el.classList.toggle('gone', h.a <= 0);
+    }
     if (c.n < c.text.length) {
       // typed out at the pace of speech: slower and softer in a whisper, quicker when scared
       const cps = c.fast ? 34 : c.whisper ? 19 : 25;
@@ -442,7 +481,7 @@ export class Partner {
           else G.audio.play('pchirp', { pos, vol: 0.9, f: (c.fast ? 640 : 470) * (0.92 + Math.random() * 0.22), dur: 0.035 + Math.random() * 0.02, rev: 0.3, ref: 3, roll: 0.8 });
         }
       }
-      this.ui.text.textContent = c.text.slice(0, c.n);
+      this.ui.text.textContent = c.lost ? garble(c.text.slice(0, c.n), c.lost) : c.text.slice(0, c.n);
     } else {
       c.hold += dt;
       if (c.hold > 2.2 + c.text.length * 0.03) { this.cur = null; if (!this.talkQ.length) el.classList.remove('show'); }
@@ -503,7 +542,7 @@ export class Partner {
     input.onTalkButton = () => { if (this.wheelOpen) this.closeWheel(false); else this.openWheel('T'); };
   }
   openWheel(key = 'T') {
-    if (!this.enabled || !this.alive || G.state !== 'play' || !this.wheels) return;
+    if (!this.enabled || G.state !== 'play' || !this.wheels) return;
     this.wk = key; this.wheel = this.wheels[key];
     // a mark goes where you were aiming when you opened it (the view stays put while the wheel is up)
     if (key === 'Q') { const p = G.player; this.qAim = { e: p.eyePos(new THREE.Vector3()), f: p.fwd.clone(), level: p.zone && p.zone.level }; }
@@ -517,11 +556,11 @@ export class Partner {
     this.wheelOpen = false;
     this.wheel.el.classList.remove('show'); document.body.classList.remove('wheelOpen');
     if (G.player) G.player.wheelLook = false;
-    if (choose && this.wheelSel >= 0) this.command(this.wheel.items[this.wheelSel].id);
+    if (choose && this.wheelSel >= 0) this.order(this.wheel.items[this.wheelSel].id);
   }
   markWheel() { const W = this.wheel; if (!W) return; W.opts.forEach((o, i) => o.classList.toggle('sel', i === this.wheelSel)); W.cancel.classList.toggle('sel', this.wheelSel === CANCEL); }
   updateWheel() {
-    if (!this.enabled || !this.alive) { if (this.wheelOpen) this.closeWheel(false); return; }
+    if (!this.enabled) { if (this.wheelOpen) this.closeWheel(false); return; }
     if (!this.wheelOpen) {
       if (G.state === 'play' && !G.ui.reading) {
         if (input.hit('KeyT')) this.openWheel('T');
@@ -549,6 +588,18 @@ export class Partner {
     if (dk >= 0) { this.wheelSel = dk; this.closeWheel(true); return; }
     this.markWheel();
     if (!input.touchMode && (!input.down(key) || input.clicked)) this.closeWheel(true);
+  }
+  // you say it out loud (your caption), and it's an order only if it reached it: down or out of earshot, it doesn't
+  // answer. A pin goes up either way, where you were aiming; both of you see pins through walls
+  order(id) {
+    const lines = YOU_SAY[id]; if (lines) youSay(lines[Math.floor(Math.random() * lines.length)]);
+    const heard = this.alive && !this.seizedBy && youReach(this).a > 0.04;
+    if (heard) { this.replyAfter = G.t + 0.6; this.command(id); return; }
+    if ((id === 'search' || id === 'watch' || id === 'danger') && this.qAim) {
+      const a = this.aimPoint(this.qAim);
+      if (id === 'danger') { const D = (this.marks || []).filter((m) => m.kind === 'danger'); if (D.length >= MAX_DANGER) this.dropMark(D[0]); }
+      this.newMark(id, a.x, a.z, { y: a.y, plain: true });
+    }
   }
   command(id) {
     const p = G.player;
@@ -836,9 +887,6 @@ export class Partner {
 
   // ================= each step =================
   update(dt) {
-    // down (the thing got it) and not back up yet: its buttons dim, so a tap that does nothing isn't a mystery
-    const down = this.enabled && !this.alive;
-    if (down !== this.downShown) { this.downShown = down; document.body.classList.toggle('partnerDown', down); }
     this.updateWheel();
     if (!this.enabled) return;
     if (this.dead) { this.updateDead(dt); this.root.visible = this.visibleNow(); return; }
@@ -1267,7 +1315,10 @@ export class Partner {
     }
     const pref = close ? 1.7 : 2.6;
     let s = -0.55 * (d - pref) * (d - pref);
-    if (moving) {
+    // backing off from a danger pin or the thing: ahead of you (the way you're backing) is where it wants to be,
+    // so the in-your-way and out-in-front costs don't apply
+    const backing = (this.marks || []).some((m) => m.kind === 'danger' && m.level === this.level && Math.hypot(p.pos.x - m.x, p.pos.z - m.z) < 20) || this.threatKnown();
+    if (moving && !backing) {
       const fx = p.vel.x / pv, fz = p.vel.y / pv, rx = c.x - p.pos.x, rz = c.z - p.pos.z;
       const along = rx * fx + rz * fz, lat = Math.abs(rx * fz - rz * fx);
       if (along > 0.3 && lat < 1.3) s -= 1.6; // in your way
@@ -1288,6 +1339,17 @@ export class Partner {
     }
     const b = this.memory.badNear(this.level, c.x, c.z, 3); if (b) s -= 1.5 * b.w;
     if (this.inDanger(c.x, c.z, 2.5)) s -= 3;
+    // a danger pin near you: it keeps well clear of it, and never nearer it than you are (it backs off with you;
+    // it once walked past you towards the thing you'd pinned)
+    for (const m of this.marks || []) {
+      if (m.kind !== 'danger' || m.level !== this.level) continue;
+      const dm = Math.hypot(c.x - m.x, c.z - m.z), dp = Math.hypot(p.pos.x - m.x, p.pos.z - m.z);
+      if (dm < 9) s -= (9 - dm) * 0.45;
+      if (Math.min(dp, dm) < 20 && dm < dp + 0.8) s -= 2.5;
+    }
+    // the same for the thing itself, when it knows where it is
+    const th = this.threatAt();
+    if (th) { const dm = Math.hypot(c.x - th.x, c.z - th.z), dp = Math.hypot(p.pos.x - th.x, p.pos.z - th.z); if (dp < 12 && dm < dp - 0.6) s -= 3; }
     // getting there: the walk, and the turn (a spot behind it costs a turn round; it would rather not spin to swap
     // one side of you for the other)
     const dm = Math.hypot(c.x - this.pos.x, c.z - this.pos.z);
@@ -1772,7 +1834,7 @@ export class Partner {
     const M = this.marks; if (!M || !M.length) { this.setSnap(null); return; }
     // a danger mark lasts a minute and a half; a job's mark goes with the job
     for (const m of [...M]) {
-      if (m.kind === 'danger' && G.t - m.t > DANGER_SECS) this.dropMark(m);
+      if ((m.kind === 'danger' || m.plain) && G.t - m.t > DANGER_SECS) this.dropMark(m);
       else if (m === this.jobMark && this.mode !== m.mode) this.dropMark(m);
     }
     const cam = G.cam, p = G.player; if (!cam || !p) { this.setSnap(null); return; }

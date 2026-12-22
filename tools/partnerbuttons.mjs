@@ -73,10 +73,9 @@ await check('after pausing');
 await page.evaluate(() => __G.game.respawn()); await frames(30);
 await page.waitForFunction(() => __G.state === 'play', null, { timeout: 60000 });
 await check('after you were caught');
-// Clyde taken: the buttons show he's gone (dimmed), and work again once he's back up
+// Clyde down: talking and pinning are you, out loud; the wheels still open (he just won't answer)
 await page.evaluate(() => __G.partner.taken()); await frames(10);
-{ const dim = await page.evaluate(() => document.body.classList.contains('partnerDown') && parseFloat(getComputedStyle(document.getElementById('tbTalk')).opacity) < 0.5);
-  console.log(`  with Clyde down: buttons dimmed ${dim}`); if (!dim) fails.push('with Clyde down the buttons looked the same as ever'); }
+await check('with Clyde down');
 await page.evaluate(() => { const pa = __G.partner; pa.deadT = 1e3; }); await frames(10);
 await check('with Clyde back up');
 console.log(errs.length ? 'errors: ' + errs.join(' | ') : 'no errors');
