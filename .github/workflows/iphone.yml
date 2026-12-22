@@ -1,0 +1,30 @@
+# Runs the game in Apple's iPhone Simulator on one of GitHub's Macs and turns the phone while it loads. Only by hand
+# (Actions > iPhone Simulator > Run workflow). It reads the repo, changes nothing in it, and leaves pictures, a video and
+# a log to download. The game itself isn't touched: tools/ios/serve.py adds a small reporting script to the copy it serves.
+name: iPhone Simulator
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit or branch of the game to load (empty = this one)
+        default: ''
+      only:
+        description: Which test (empty = all), e.g. testSafari or testHomeScreen
+        default: ''
+permissions:
+  contents: read
+jobs:
+  turn:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/checkout@v4
+        with: { ref: '${{ inputs.ref }}', path: game, persist-credentials: false }
+      - name: Turn the phone while it loads
+        env: { ONLY: '${{ inputs.only }}' }
+        run: bash tools/ios/run.sh game out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: iphone, path: out, retention-days: 7 }
