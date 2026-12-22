@@ -8,6 +8,7 @@ import { decorateSeals, BUILT } from '../levels/stairdoors.js';
 import { STAIR as S } from '../world/mapdraw.js';
 import { pryable } from './pry.js';
 import { clamp, damp, lerp, smooth } from '../util.js';
+import { youSay } from './earshot.js';
 
 const $ = (id) => document.getElementById(id);
 const _up = new THREE.Vector3();
@@ -262,10 +263,10 @@ export class Game {
     this.duck = 1;
     G.player.updateCamera(0);
     wait(0.4, () => G.ui.fadeBlack(0, 2600));
-    // your own first words, as a thought at the bottom of the screen, once the view has come up
-    wait(2.2, () => { if (G.state === 'play') G.ui.caption('Okay. In, get the proof, get out.', 4.2); });
+    // your own first words, in the same caption as anything else you say, once the view has come up
+    wait(2.2, () => { if (G.state === 'play') youSay('Okay. In, get the proof, get out.', 4.2); });
   }
-  frontLine() { if (G.flag('saidFront')) return; G.setFlag('saidFront'); G.ui.caption('Yeah, front\'s chained. Side door it is. Should be to the left.', 4.6); }
+  frontLine() { if (G.flag('saidFront')) return; G.setFlag('saidFront'); youSay('Yeah, front\'s chained. Side door it is. Should be to the left.', 4.6); }
   // debug: teleport
   tp(x, y, z, yaw = G.player.yaw, pitch = 0) {
     const p = G.player;

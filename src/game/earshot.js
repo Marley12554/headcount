@@ -78,12 +78,12 @@ export function styleCaption(el, h) {
 
 // what you say, as your own caption: a line, for a moment, above where his go
 let youEl = null, youT = 0;
-export function youSay(text) {
+export function youSay(text, dur = 2.6) {
   if (!youEl) {
     const hud = document.getElementById('hud'); if (!hud) return;
     youEl = document.createElement('div'); youEl.id = 'youtalk'; youEl.innerHTML = '<b class="who">You</b><span></span>'; hud.appendChild(youEl);
   }
   youEl.querySelector('span').textContent = text;
   youEl.classList.add('show'); youT = G.t;
-  clearTimeout(youSay.tm); youSay.tm = setTimeout(() => { youEl.classList.remove('show'); }, 2600);
+  clearTimeout(youSay.tm); youSay.tm = setTimeout(() => { youEl.classList.remove('show'); }, dur * 1000);
 }

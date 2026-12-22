@@ -184,7 +184,7 @@ body.partnerOn #tbMark { display: flex; }
 #ptalk.muffled span { filter: blur(calc(.6px * var(--ui))); font-style: italic; color: rgba(170,186,200,.8); }
 #ptalk.echo span { letter-spacing: .12em; text-shadow: calc(3px * var(--ui)) 0 calc(2px * var(--ui)) rgba(196,214,232,.28), 0 0 calc(5px * var(--ui)) #000; }
 /* what you say */
-#youtalk { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(17% + calc(30px * var(--ui)) + env(safe-area-inset-bottom)); max-width: 70%; display: flex; align-items: center; gap: calc(8px * var(--ui)); opacity: 0; transition: opacity .5s; font-family: 'Helvetica Neue', Arial, sans-serif; font-size: calc(15px * var(--ui)); letter-spacing: .04em; color: rgba(236,232,222,.92); text-shadow: 0 0 calc(5px * var(--ui)) #000, 0 0 calc(2px * var(--ui)) #000; pointer-events: none; }
+#youtalk { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(17% + calc(30px * var(--ui)) + env(safe-area-inset-bottom)); width: max-content; max-width: 70%; display: flex; align-items: center; gap: calc(8px * var(--ui)); opacity: 0; transition: opacity .5s; font-family: 'Helvetica Neue', Arial, sans-serif; font-size: calc(15px * var(--ui)); letter-spacing: .04em; color: rgba(236,232,222,.92); text-shadow: 0 0 calc(5px * var(--ui)) #000, 0 0 calc(2px * var(--ui)) #000; pointer-events: none; }
 #youtalk.show { opacity: 1; transition: opacity .12s; }
 #youtalk .who { font-weight: 600; color: rgba(236,232,222,.7); letter-spacing: .08em; }
 .ctl .pq { display: none; } body.partnerOn .ctl .pq { display: inline; }
