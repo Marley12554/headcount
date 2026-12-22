@@ -9,6 +9,7 @@ import { G } from '../game/state.js';
 import { note, pickup, sign, pipeLabel, tween, wait } from '../game/things.js';
 import { coreDressing, serviceRooms, emergency, powerTroffers, exitFixture, screen, climb, pipeRun, pipeCap, pipeCollar, pipeFlange, pipeValve, pipeHangers, pipeTrapeze, pipeHelpCyl, sprinklerHead } from './common.js';
 import { mulberry32, clamp, damp, easeOut } from '../util.js';
+import { makePuddle } from '../world/puddle.js';
 
 defineMat('pipe_red', () => new THREE.MeshStandardMaterial({ color: 0x8a1f17, roughness: 0.55, metalness: 0.3 }));
 defineMat('pipe_green', () => new THREE.MeshStandardMaterial({ color: 0x2f4a33, roughness: 0.6, metalness: 0.3 }));
@@ -27,8 +28,12 @@ defineMat('lamp_off_red', () => new THREE.MeshStandardMaterial({ color: 0x3a0806
 defineMat('lamp_off_green', () => new THREE.MeshStandardMaterial({ color: 0x06300c, emissive: 0x30ff50, emissiveIntensity: 0, roughness: 0.3 }));
 defineMat('lamp_off_amber', () => new THREE.MeshStandardMaterial({ color: 0x3a2406, emissive: 0xffa020, emissiveIntensity: 0, roughness: 0.3 }));
 
-const FLOOD = [[29.6, 28.6, 46.5, 35], [36, 24.6, 46.5, 28.6]];
+// the pump room is flooded wall to wall. Out in the corridor there's only a puddle, under a leaking joint in the
+// heating return overhead (it used to be a second sheet of water, a sharp-edged rectangle the length of the corridor)
+const FLOOD = [[29.6, 28.6, 46.5, 35]];
 const inFlood = (x, z) => FLOOD.some(([a, b, c, d]) => x > a && x < c && z > b && z < d);
+const LEAK = { x: 37.85, z: 26.6 };
+let corridorPuddle = null;
 
 export const b2 = {
   level: -2, name: 'B2', H: 3.4, reverb: 'garage', wet: 0.4, noWindows: true,
@@ -42,11 +47,13 @@ export const b2 = {
     [11, 13, 17, 27, { wall: 3 }],
     [13, 9, 28, 12, { wall: 3 }],
     [29, 28, 47, 35, { floor: 1 }],
-    [36, 24, 46, 27, { floor: 1 }],
   ],
-  surface(x, z) { if (inFlood(x, z)) return 'water'; return null; },
+  surface(x, z) { if (inFlood(x, z)) return 'water'; return (corridorPuddle && corridorPuddle.at(x, z)) || null; },
   skipCeil: (x, z) => x === 46 && z === 15,
-  amb: (p) => ({ room: 0.32, water: inFlood(p.x, p.z) ? 0.12 : 0.04, hum: G.flag('power') ? 0.03 : 0 }),
+  // the room tone only. What else you hear down here comes from where it is: the water in the pump room, the
+  // drip in the corridor, the transformer and the transfer switch once there's power, the generator. (There used
+  // to be a hiss everywhere on the floor, a band of noise standing in for the water, which read as static)
+  amb: () => ({ room: 0.3, water: 0, hum: G.flag('power') ? 0.006 : 0 }),
   draw(m) {
     m.perimeter('#');
     m.core(-2);
@@ -427,36 +434,41 @@ export const b2 = {
     for (const x of [41.6, 45.2]) B.box('steel_dark', x, 0, 16.8, 0.2, 0.3, 1.4);
     g.rasterBox(41.1, 15.9, 45.7, 17.6, 1.8);
     sign(B, 'DIESEL · 2000 GAL', 43.4, 1.0, 15.93, Math.PI, 0.9, 0.14, { bg: '#c9a227', fg: '#111' });
-    pipeRun(B, 'pipe_yellow', [[40.3, 2.95, 14.5], [41.3, 2.95, 14.5], [41.3, 1.25, 14.5], [41.3, 1.25, 16.0]], 0.045);
+    // the supply line comes through the wall over the door, runs along the wall above the door head (it used to
+    // drop beside the door and cross the doorway at chest height), comes down in the corner past the south jamb
+    // and goes into the tank's end. The valve is on the drop, its wheel facing you as you come in
+    const VX = 40.75, VZ = 16.8, VY = 1.25;
+    pipeRun(B, 'pipe_yellow', [[40.3, 2.95, 14.5], [VX, 2.95, 14.5], [VX, 2.95, VZ], [VX, 0.95, VZ], [41.25, 0.95, VZ]], 0.045);
     pipeRun(B, 'pipe_yellow', [[43.4, 1.8, 16.8], [43.4, H, 16.8]], 0.05); // up through the slab to the fill room
     pipeCollar(B, 'pipe_yellow', [43.4, H, 16.8], [43.4, 1.8, 16.8], 0.05);
     pipeLabel(B, 'FILL ▲ FROM B1', 43.4, 2.6, 16.8, Math.PI / 2, { w: 0.5, r: 0.05, axis: 'y' });
-    // valve wheel on the supply line
-    const wheel = new THREE.Group(); wheel.position.set(41.55, floor.y + 1.25, 15.2);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.017, 8, 24), M('pipe_red')); rim.rotation.y = Math.PI / 2; wheel.add(rim);
-    for (let k = 0; k < 3; k++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.3, 0.02), M('pipe_red')); sp.rotation.x = (k / 3) * Math.PI; wheel.add(sp); }
-    wheel.position.y = 1.25; floor.group.add(wheel);
-    B.box('pipe_yellow', 41.38, 1.15, 15.2, 0.12, 0.2, 0.16);
-    B.cyl('steel', 41.495, 1.25, 15.2, 0.015, 0.015, 0.12, 8, 0, 0, Math.PI / 2); // stem out to the wheel
-    sign(B, 'FUEL SUPPLY VALVE · NORMALLY OPEN', 40.502, 1.65, 13.8, Math.PI / 2, 0.55, 0.06, { bg: '#e6e0cc', fg: '#111', font: 'bold 18px Arial' });
-    B.box('steel_dark', 41.38, 1.0, 15.315, 0.02, 0.18, 0.07); // tag, wired to the valve body
+    // valve wheel on the supply line: the body on the drop, the stem out toward the room, the wheel facing north
+    const WZ = VZ - 0.18;
+    const wheel = new THREE.Group(); wheel.position.set(VX, VY, WZ); // (the floor's group sits at the floor's height)
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.017, 8, 24), M('pipe_red')); wheel.add(rim);
+    for (let k = 0; k < 3; k++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.3, 0.02), M('pipe_red')); sp.rotation.z = (k / 3) * Math.PI; wheel.add(sp); }
+    floor.group.add(wheel);
+    B.box('pipe_yellow', VX, VY - 0.1, VZ, 0.16, 0.2, 0.12);
+    B.cyl('steel', VX, VY, VZ - 0.115, 0.015, 0.015, 0.11, 8, Math.PI / 2); // stem out to the wheel
+    sign(B, 'FUEL SUPPLY VALVE · NORMALLY OPEN', 40.502, 1.65, 17.45, Math.PI / 2, 0.55, 0.06, { bg: '#e6e0cc', fg: '#111', font: 'bold 18px Arial' });
+    B.box('steel_dark', VX + 0.115, VY - 0.25, VZ - 0.05, 0.07, 0.18, 0.02); // tag, wired to the valve body
     let turnS = 0;
     floor.interact({
-      pos: new THREE.Vector3(41.55, floor.y + 1.25, 15.2), radius: 0.2, reach: 1.7,
+      pos: new THREE.Vector3(VX, floor.y + VY, WZ), radius: 0.2, reach: 1.7,
       enabled: () => !G.flag('fuelValve'),
       hold: 2.4,
       onHoldStart() { turnS = 0; },
       onHold(k, dt) {
-        wheel.rotation.x = -k * Math.PI * 3;
+        wheel.rotation.z = k * Math.PI * 3;
         turnS -= dt;
-        if (turnS <= 0) { turnS = 0.45; G.audio.play('valve', { pos: { x: 41.5, y: floor.y + 1.2, z: 15.2 }, dur: 0.4 }); }
+        if (turnS <= 0) { turnS = 0.45; G.audio.play('valve', { pos: { x: VX, y: floor.y + VY, z: VZ }, dur: 0.4 }); }
       },
-      onHoldCancel() { tween(0.3, (k) => { wheel.rotation.x *= 0.85; }); },
+      onHoldCancel() { tween(0.3, (k) => { wheel.rotation.z *= 0.85; }); },
       use() {
         G.setFlag('fuelValve');
-        wheel.rotation.x = -Math.PI * 3;
+        wheel.rotation.z = Math.PI * 3;
         // fuel moves: gurgle runs along the pipe toward the generator
-        const pts = [[41.3, 2.9, 14.5], [36, 2.9, 14.5], [32.2, 2.9, 13], [38, 2.9, 11.6], [44.5, 2.5, 9.5]];
+        const pts = [[VX, 2.9, 15.6], [36, 2.9, 14.5], [32.2, 2.9, 13], [38, 2.9, 11.6], [44.5, 2.5, 9.5]];
         pts.forEach((q, i) => G.audio.play('gurgle', { pos: { x: q[0], y: floor.y + q[1], z: q[2] }, dur: 2.2, delay: i * 1.1, vol: 0.9 - i * 0.1 }));
       },
     });
@@ -483,7 +495,6 @@ export const b2 = {
       },
     });
     P.boxes(B, g, 41.9, 13.4, { n: 3, seed: 57, spread: 0.5 });
-    B.box('steel', 40.55, 0.95, 15.5, 0.05, 0.06, 0.8); // crash bar plate
 
     // ---------------- riser room ----------------
     // the fire pump on its skid, with the city water coming up through the floor into it; its discharge
@@ -581,6 +592,91 @@ export const b2 = {
     sign(B, 'HOLIDAY', 26.4, 1.1, 33.34, Math.PI, 0.3, 0.08, { bg: '#e6e0cc', fg: '#8a1a10' });
     P.boxes(B, g, 13.0, 29.5, { n: 3, seed: 59, spread: 0.6 });
     P.stackShelf(B, g, 25.5, 29.2, R0, { len: 4, h: 1.9, d: 0.6, seed: 60 });
+
+    // ---------------- the leak in the corridor ----------------
+    // a coupling on the heating return has let go a little: a crusted, dark ring round the joint, a stain run
+    // down the pipe's underside, and a drop forming under it every couple of seconds that falls into the
+    // puddle it has made on the floor. The drip you hear is that drop, from there
+    {
+      const HWR = H - 0.75, r = 0.07, y0 = HWR - r * 1.32 - 0.006; // the drop hangs off the coupling's underside
+      pipeHelpCyl(B, 'rust', [LEAK.x - 0.06, HWR, LEAK.z], [LEAK.x + 0.06, HWR, LEAK.z], r * 1.32, 16);
+      for (const sx of [-1, 1]) pipeHelpCyl(B, 'steel_dark', [LEAK.x + sx * 0.06, HWR, LEAK.z], [LEAK.x + sx * 0.068, HWR, LEAK.z], r * 1.4, 16);
+      const crust = new THREE.MeshStandardMaterial({ color: 0x3b2614, roughness: 0.95 });
+      B.box(crust, LEAK.x, HWR - r * 1.32 - 0.004, LEAK.z, 0.16, 0.006, 0.05); // the wet crust under the joint
+      B.box(crust, LEAK.x + 0.16, HWR - r - 0.002, LEAK.z, 0.3, 0.004, 0.035); // the stain run along the underside
+      corridorPuddle = makePuddle(floor.group, { x: LEAK.x + 0.25, y: 0, z: LEAK.z + 0.1, rx: 1.35, rz: 0.85, seed: 22, satellites: 3 });
+      const dropMat = new THREE.MeshStandardMaterial({ color: 0x9aa8aa, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.8 });
+      const drop = new THREE.Mesh(new THREE.SphereGeometry(0.009, 10, 8), dropMat);
+      drop.userData.fx = true; drop.visible = false; floor.group.add(drop);
+      const ringMat = new THREE.MeshStandardMaterial({ color: 0x9aa4a6, roughness: 0.08, transparent: true, opacity: 0, depthWrite: false });
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.02, 0.026, 32), ringMat);
+      ring.rotation.x = -Math.PI / 2; ring.userData.fx = true; ring.visible = false; ring.renderOrder = 3; floor.group.add(ring);
+      const st = { t: 0, next: 1.5, fall: -1, ringT: -1 };
+      const land = { x: LEAK.x, y: 0.006, z: LEAK.z }; // in the floor's group; the sound wants it in the world
+      floor.updaters.push((dt) => {
+        const here = G.player.zone && G.player.zone.floor === floor;
+        // forming: the drop swells under the joint, a little longer as it gets heavy
+        if (st.fall < 0) {
+          st.t += dt;
+          const k = Math.min(1, st.t / st.next);
+          drop.visible = here && k > 0.25;
+          drop.position.set(LEAK.x, y0 - 0.009 * k * 1.4, LEAK.z);
+          drop.scale.set(0.5 + 0.5 * k, 0.5 + 0.9 * k, 0.5 + 0.5 * k);
+          if (k >= 1) { st.fall = 0; st.v = 0; }
+        } else {
+          // falling: 2.6 m, about seven tenths of a second
+          st.v += 9.8 * dt; drop.position.y -= st.v * dt; drop.scale.set(0.8, 1.5, 0.8);
+          if (drop.position.y <= land.y) {
+            st.fall = -1; st.t = 0; st.next = 1.4 + Math.random() * 2.2; drop.visible = false;
+            if (here) { G.audio.play('drip', { pos: { x: land.x, y: floor.y + land.y, z: land.z }, vol: 1.1, rev: 1.2 }); st.ringT = 0; ring.position.set(land.x, land.y + 0.001, land.z); }
+          }
+        }
+        // the ring it leaves on the water
+        if (st.ringT >= 0) {
+          st.ringT += dt;
+          const u = st.ringT / 0.9;
+          ring.visible = u < 1; ring.scale.setScalar(1 + u * 7); ringMat.opacity = 0.55 * (1 - u) * (1 - u);
+          if (u >= 1) st.ringT = -1;
+        }
+      });
+    }
+
+    // ---------------- what you hear down here, from where it is ----------------
+    // the water in the pump room (a slow trickle into the floor drain), the transformer in the electrical room
+    // and the transfer switch humming once there's power, and the generator, loud in its room and muffled
+    // through the walls (it used to come through them at full strength and carry up to B1)
+    {
+      const loops = {};
+      const lv = { water1: 0, water2: 0, xfmr: 0, ats: 0 };
+      floor.updaters.push((dt) => {
+        if (!G.audio || !G.audio.ok) return;
+        const p = G.player, here = p.zone && p.zone.floor === floor, L = Math.round(p.pos.y / 4);
+        const inRoom = (x0, z0, x1, z1) => p.pos.x > x0 && p.pos.x < x1 && p.pos.z > z0 && p.pos.z < z1;
+        const pw = G.flag('power');
+        if (here && !loops.water1) {
+          loops.water1 = G.audio.loop('water', { x: 42, y: floor.y + 0.1, z: 31.5 }, 0);
+          loops.water2 = G.audio.loop('water', { x: 34.5, y: floor.y + 0.2, z: 32.2 }, 0);
+          loops.xfmr = G.audio.loop('hum', { x: 24.3, y: floor.y + 0.8, z: 18.2 }, 0);
+          loops.ats = G.audio.loop('hum', { x: 31, y: floor.y + 1.4, z: 1.1 }, 0);
+        }
+        if (!loops.water1) return;
+        const inPump = inRoom(29, 28.4, 47, 35), inElec = inRoom(22.5, 17.5, 25.5, 23.5), inGen = inRoom(29, 0, 47, 12);
+        const tgt = {
+          water1: here ? (inPump ? 0.5 : 0.2) : 0, water2: here ? (inPump ? 0.35 : 0.12) : 0,
+          xfmr: here && pw ? (inElec ? 0.5 : 0.18) : 0, ats: here && pw ? (inGen ? 0.35 : 0.1) : 0,
+        };
+        for (const k in tgt) if (Math.abs(tgt[k] - lv[k]) > 1e-3) { lv[k] = tgt[k]; loops[k].set(tgt[k], 0.5); }
+        loops.water1.occl(inPump ? 0 : 0.7); loops.water2.occl(inPump ? 0 : 0.7);
+        loops.xfmr.occl(inElec ? 0 : 0.75); loops.ats.occl(inGen ? 0 : 0.75);
+        const gl = floor.genLoop;
+        if (gl) {
+          // (from the stairwell on this level it's behind its door, from B1 through the slab)
+          const v = here ? (inGen ? 1.4 : 0.9) : L === -2 ? 0.6 : L === -1 ? 0.25 : 0, o = here ? (inGen ? 0 : 0.7) : L === -2 ? 0.85 : 0.92;
+          if (gl.lastV !== v) { gl.lastV = v; gl.set(v, 0.6); }
+          if (gl.lastO !== o) { gl.lastO = o; gl.occl(o); }
+        }
+      });
+    }
 
     // ---------------- pump room (flooded) ----------------
     const water = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), M('water'));

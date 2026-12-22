@@ -4,17 +4,30 @@ import { renderStep } from './steps.js';
 import { TURNSTILE_CLIPS } from './turnstileClips.js';
 import { renderBreath } from './breath.js';
 import { cricketPatch } from './crickets.js';
+import { clearNowPlaying } from './pwa.js';
 
+// a buffer of noise that loops without a seam. Pink and brown noise are filtered, so the value at the end of the
+// buffer is nowhere near the value at its start: looped as it was, every loop jumped there, a click or thump every
+// two or three seconds in every bed built from them (the room tone, the water, the fans, the generator), which on
+// B2, where the room tone is loudest, came through as random static. Now the filters run in a while before the
+// buffer starts, and its last 80 ms are crossfaded (equal power) into what follows, so the end runs into the start
 function makeNoise(ctx, sec = 2, type = 'white') {
-  const len = Math.floor(ctx.sampleRate * sec);
+  const len = Math.floor(ctx.sampleRate * sec), F = Math.floor(ctx.sampleRate * 0.08), warm = Math.floor(ctx.sampleRate * 0.25);
   const b = ctx.createBuffer(1, len, ctx.sampleRate);
-  const d = b.getChannelData(0);
+  const d = b.getChannelData(0), x = new Float32Array(len + F);
   let last = 0, b0 = 0, b1 = 0, b2 = 0;
-  for (let i = 0; i < len; i++) {
+  for (let i = -warm; i < len + F; i++) {
     const w = Math.random() * 2 - 1;
-    if (type === 'white') d[i] = w;
-    else if (type === 'brown') { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; }
-    else { b0 = 0.99765 * b0 + w * 0.099046; b1 = 0.963 * b1 + w * 0.2965164; b2 = 0.57 * b2 + w * 1.0526913; d[i] = (b0 + b1 + b2 + w * 0.1848) * 0.15; }
+    let y;
+    if (type === 'white') y = w;
+    else if (type === 'brown') { last = (last + 0.02 * w) / 1.02; y = last * 3.5; }
+    else { b0 = 0.99765 * b0 + w * 0.099046; b1 = 0.963 * b1 + w * 0.2965164; b2 = 0.57 * b2 + w * 1.0526913; y = (b0 + b1 + b2 + w * 0.1848) * 0.15; }
+    if (i >= 0) x[i] = y;
+  }
+  // the start of the buffer fades in from the run on past its end: sample len-1 is followed, looping, by what
+  // would have come next
+  for (let i = 0; i < len; i++) {
+    if (i < F) { const u = i / F; d[i] = x[i] * Math.sin(u * Math.PI / 2) + x[len + i] * Math.cos(u * Math.PI / 2); } else d[i] = x[i];
   }
   return b;
 }
@@ -87,12 +100,16 @@ function makeIR(ctx, sec, decay, lp = 1) {
 export class Audio {
   constructor() { this.ok = false; this.vol = 0.8; this.loops = {}; }
   init() {
-    if (this.ok) { if (this.ctx.state !== 'running') this.ctx.resume(); return; }
+    if (this.ok) { if (this.ctx.state !== 'running' && !document.hidden) this.ctx.resume().then(clearNowPlaying, () => {}); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     // the smallest output delay the browser will give (key press to sound)
     const ctx = this.ctx = new AC({ latencyHint: 'interactive' });
     this.ok = true;
+    clearNowPlaying();
+    // out of sight (switched away, phone locked), the game is paused and the audio lets go entirely, so the
+    // phone has nothing to show as playing; it comes back as it was when the game is in view again
+    document.addEventListener('visibilitychange', () => this.hidden(document.hidden));
     // the turnstile's recorded pieces, decoded once
     this.tsBufs = {};
     for (const [k, url] of Object.entries(TURNSTILE_CLIPS)) {
@@ -135,6 +152,12 @@ export class Audio {
     this.curRev = 'outside'; this.revSide = 0; this.revWet = 0.25;
     this.listener = ctx.listener;
     this.startAmbience();
+  }
+  hidden(h) {
+    if (!this.ok) return;
+    if (h) { this.wasRunning = this.ctx.state === 'running'; if (this.wasRunning) this.ctx.suspend().catch(() => {}); }
+    else if (this.wasRunning) { this.wasRunning = false; this.ctx.resume().then(clearNowPlaying, () => {}); }
+    clearNowPlaying();
   }
   setVolume(v) { this.vol = v; if (this.ok) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
   setReverb(name, wet = 0.3) {
@@ -385,7 +408,9 @@ export class Audio {
 const LOOPS = {
   generator(g, nodes) {
     const o = this.osc('sawtooth', 29.5); const o2 = this.osc('square', 59); const n = this.src(this.brown, true);
-    const f = this.filt('lowpass', 240, 1); const g2 = this.gain(0.2); const nf = this.filt('bandpass', 900, 0.8); const ng = this.gain(0.5);
+    // (its mechanical noise was a wide band round 900 Hz at half level, which read as a fan or static rather than
+    // a diesel: now it's lower and quieter, under the engine's beat)
+    const f = this.filt('lowpass', 240, 1); const g2 = this.gain(0.2); const nf = this.filt('bandpass', 520, 1.1); const ng = this.gain(0.28);
     const lfo = this.osc('sine', 14.7); const lg = this.gain(0.25); lfo.connect(lg);
     const am = this.gain(0.7); lg.connect(am.gain);
     o.connect(f); o2.connect(g2); g2.connect(f); f.connect(am); n.connect(nf); nf.connect(ng); ng.connect(am); am.connect(g);
@@ -550,7 +575,13 @@ const SOUNDS = {
     if (o.close) this.noiseBurst(d, t, { dur: 0.6, f: 1800, q: 0.3, vol: v * 0.6 });
   },
   creakBuilding(d, t) { this.creak(d, t, { dur: 1.5 + Math.random(), f: 40 + Math.random() * 30, vol: 0.2, jitter: 0.6, bp: 300 + Math.random() * 300 }); },
-  drip(d, t) { this.tone(d, t, { f: 1200 + Math.random() * 800, f2: 2400 + Math.random() * 600, dur: 0.06, vol: 0.12 }); },
+  // a drop falling into standing water: the small slap of it landing, then the bubble it traps ringing up in
+  // pitch for a few tens of milliseconds ("plip"), a little different every time
+  drip(d, t) {
+    this.noiseBurst(d, t, { dur: 0.012, f: 3200 + Math.random() * 1500, q: 0.8, vol: 0.05 });
+    const f = rr(700, 1100);
+    this.tone(d, t + 0.004, { f, f2: f * rr(2.1, 2.9), dur: rr(0.035, 0.06), vol: rr(0.09, 0.14), a: 0.002 });
+  },
   knock(d, t) { const n = 2 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) { this.thump(d, t + i * 0.18, { f: 140, vol: 0.4, dur: 0.12 }); this.tone(d, t + i * 0.18, { f: 820, dur: 0.3, vol: 0.06, type: 'triangle' }); } },
   gasp(d, t) { this.noiseBurst(d, t, { dur: 0.35, f: 1500, q: 1.2, vol: 0.4, a: 0.03, buf: this.pink }); this.noiseBurst(d, t, { dur: 0.25, f: 700, q: 2, vol: 0.2, a: 0.03 }); },
   // the player out of breath: each breath rendered fresh (see breath.js), so it never repeats or chuffs

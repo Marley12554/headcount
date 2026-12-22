@@ -11,6 +11,7 @@ import { G } from '../game/state.js';
 import { clamp, mulberry32, rr, smooth } from '../util.js';
 import { pushBox } from './stair.js';
 import * as P from './props.js';
+import { makePuddle } from './puddle.js';
 
 // ---------- textures ----------
 function brickTex() {
@@ -301,7 +302,7 @@ export class Exterior {
     return -0.15; // drives, lot, the road in
   }
   surface(x, z) {
-    for (const p of this.puddles) if (Math.hypot((x - p.x) / p.rx, (z - p.z) / p.rz) < 1) return 'puddle';
+    for (const p of this.puddles) { const s = p.at(x, z); if (s) return s; }
     // the ramp carries the runoff down into the garage; everywhere else is just rained-on
     if (G.rain && (this.onApron(x, z) || this.onRamp(x, z))) return 'wet';
     if (this.onVerge(x, z)) return 'gravel';
@@ -797,10 +798,9 @@ export class Exterior {
     this.box(5.5, 39, 14.8, 41.4, 3.2);
     // -------- puddles (only after rain) --------
     if (G.rain) for (const [x, z, rx, rz] of [[24, -22, 2.5, 1.2], [36, -20, 1.6, 0.8], [15, -26.5, 3, 1.1], [-8, 10, 2.2, 1.4], [51, 31, 1.8, 1.2], [26, 41, 2, 1.0], [4, -9, 1.2, 0.8], [46, -24, 2.2, 0.9]]) {
+      // soft-edged and irregular, with a damp ring (they were hard-edged ellipses)
       const y = this.ground(x, z) + 0.004;
-      const geo = new THREE.CircleGeometry(1, 24); geo.scale(rx, rz, 1);
-      B.geo('puddle', geo, x, y, z, 0, -Math.PI / 2);
-      this.puddles.push({ x, z, rx, rz });
+      this.puddles.push(makePuddle(this.group, { x, y, z, rx: rx * 0.85, rz: rz * 0.85, seed: 70 + this.puddles.length }));
     }
     // -------- the player's car, stopped inside the gate, headlights on --------
     const cx = 25.8, cz = -42.2;

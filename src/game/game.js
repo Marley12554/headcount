@@ -437,7 +437,9 @@ export class Game {
     const lightningDuck = 1;
     for (const key in v) A.setLoop(key, v[key] * lightningDuck, 0.6);
     if (z && z.reverb && z.reverb !== this.lastReverb) { this.lastReverb = z.reverb; A.setReverb(z.reverb, z.wet ?? 0.3); }
-    // occasional building sounds: settling, distant knocks, drips. Not tied to the monster.
+    // occasional building sounds: settling, distant knocks. Not tied to the monster. (There were drips here too,
+    // from a random spot round you on the basement floors: a drip with nothing dripping. The drip on B2 now comes
+    // from its leak; see b2.js)
     this.ambT = (this.ambT ?? 12) - dt;
     if (this.ambT <= 0 && k !== 'outside') {
       this.ambT = 9 + Math.random() * 22;
@@ -445,7 +447,6 @@ export class Game {
       const pos = { x: p.pos.x + Math.cos(ang) * d, y: p.pos.y + (Math.random() - 0.4) * 4, z: p.pos.z + Math.sin(ang) * d };
       const r = Math.random();
       if (r < 0.45) A.play('creakBuilding', { pos, vol: 0.5 });
-      else if (r < 0.75 && L < 0) A.play('drip', { pos, vol: 0.5 });
       else if (r < 0.9) A.play('knock', { pos, vol: 0.18, occl: 0.8 });
       else A.play('creakBuilding', { pos, vol: 0.3 });
     }

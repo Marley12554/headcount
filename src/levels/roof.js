@@ -9,6 +9,7 @@ import { G } from '../game/state.js';
 import { note, sign, tween, wait } from '../game/things.js';
 import { emergency, camPath } from './common.js';
 import { mulberry32, clamp, damp, lerp, smooth } from '../util.js';
+import { makePuddle } from '../world/puddle.js';
 
 const FN = 0, FS = Math.PI, FE = -Math.PI / 2, FW = Math.PI / 2;
 const H = 3.4;
@@ -52,7 +53,7 @@ export const roof = {
   facade: 'wall_conc', noiseMul: 0.85,
   amb: () => ({ room: 0, hum: 0 }),
   surface(x, z) {
-    for (const p of PUDDLES) if (Math.hypot((x - p[0]) / p[2], (z - p[1]) / p[3]) < 1) return 'puddle';
+    for (const p of ROOF_PUDDLES) { const s = p.at(x, z); if (s) return s; }
     return null;
   },
   draw(m) {
@@ -73,6 +74,7 @@ export const roof = {
   },
 };
 
+const ROOF_PUDDLES = [];
 const PUDDLES = [[12, 16, 2.2, 1.3], [26, 5, 1.6, 0.9], [33, 33, 2.4, 1.1], [44, 12, 1.2, 2.0], [16, 26, 1.4, 0.8], [6, 5, 1.0, 1.6]];
 
 // ------------------------------------------------------------ parapet, edge, roof surface
@@ -123,10 +125,9 @@ function buildParapet(floor, B, g) {
     },
   });
   // puddles where the membrane has sagged; a few drains
-  for (const [x, z, rx, rz] of PUDDLES) {
-    const geo = new THREE.CircleGeometry(1, 20); geo.scale(rx, rz, 1);
-    B.geo('puddle', geo, x, 0.0095, z, 0, -Math.PI / 2); // above the membrane strips
-  }
+  // (soft-edged and irregular, each with its damp ring: they were hard-edged ellipses)
+  ROOF_PUDDLES.length = 0;
+  PUDDLES.forEach(([x, z, rx, rz], i) => ROOF_PUDDLES.push(makePuddle(floor.group, { x, y: 0.006, z, rx: rx * 0.85, rz: rz * 0.85, seed: 40 + i, rot: (i * 0.7) % 1.2 }))); // above the membrane strips
   for (const [x, z] of [[12, 16], [33, 33], [44, 12]]) { B.cyl('steel_dark', x, 0.012, z, 0.16, 0.16, 0.02, 12); B.cyl('black', x, 0.015, z, 0.1, 0.1, 0.02, 10); }
   // membrane seams
   for (let z = 4; z < 35; z += 4) B.box('membrane', 24, 0.002, z, 46.4, 0.003, 0.05);
