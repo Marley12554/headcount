@@ -148,7 +148,7 @@ export function installBite(mo) {
         // your head is in its mouth: the view goes where its mouth goes, jerked about
         if (!st.held) {
           st.held = true; st.roll = 0;
-          p.camAnim = (dt2) => {
+          p.camAnim = st.camFn = (dt2) => {
             const cam = G.cam, m = mouth(tv2);
             // just in front of its teeth on your side, looking back past it
             cam.position.set(m.x - ux * 0.32, m.y + 0.05, m.z - uz * 0.32);
@@ -167,7 +167,7 @@ export function installBite(mo) {
         const cam = G.cam, side = Math.random() < 0.5 ? -1 : 1;
         st.head = new Tumbler(cam.position, V(-ux * 0.9 - uz * side * 0.45, 1.9, -uz * 0.9 + ux * side * 0.45), V((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 4, side * 8), 0.11, false);
         st.head.q.copy(cam.quaternion);
-        p.camAnim = (dt2) => {
+        p.camAnim = st.camFn = (dt2) => {
           const H = st.head; if (!H) return false;
           if (H.rest > 0.15) {
             // come to rest on its side, turned so it can see what did it
@@ -272,7 +272,12 @@ export function installBite(mo) {
       clydeHead.mesh.parent && clydeHead.mesh.parent.remove(clydeHead.mesh);
       clydeHead.pa.head.visible = true; clydeHead = null;
     }
-    if (st.who === 'player' && mo.state !== 'kill') { st.who = null; st.head = null; st.held = false; }
+    // the catch ended some other way than the usual dark and respawn (a restart, a test): give the camera back
+    if (st.who === 'player' && mo.state !== 'kill' && mo.state !== 'carry') {
+      const p = G.player;
+      if (p && st.camFn && p.camAnim === st.camFn) { p.camAnim = null; p.shake = 0; p.encShake = 0; }
+      st.who = null; st.head = null; st.held = false; st.camFn = null;
+    }
     if (st.who === 'partner' && mo.state !== 'take') { st.who = null; }
   };
 }
