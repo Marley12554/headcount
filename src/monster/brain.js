@@ -1306,23 +1306,6 @@ export class Brain {
   doFed(dt) {
     const mo = this.mo;
     if (this.planT < 3) { mo.body.speed = damp(mo.body.speed, 0, 6, dt); mo.body.jaw = damp(mo.body.jaw, 0.4, 0.8, dt); return; }
-    // eating where it took you: it stays, low over it, until it's done
-    if (this.pd.eat && G.t < this.fedUntil) {
-      // hunched right down over it, head low and working at it, both hands on the floor holding it
-      const bd = mo.body, R = bd.root;
-      bd.speed = damp(bd.speed, 0, 6, dt); bd.crouch = damp(bd.crouch, 0.9, 1.5, dt);
-      bd.jaw = 0.5 + Math.sin(G.t * 5) * 0.3;
-      const hg = this.pd.eatHG || (this.pd.eatHG = new THREE.Vector3());
-      hg.set(Math.sin(G.t * 2.1) * 0.06, 0.45 + Math.abs(Math.sin(G.t * 4.3)) * 0.14, 0.55); bd.headGoal = hg;
-      R.updateMatrixWorld(true);
-      for (const a of bd.arms) {
-        a.mode = 'ik'; a.grip = 1;
-        a.target.copy(R.localToWorld(tv.set(a.sx * 0.32, 0.03, 0.75)));
-        a.pole.copy(R.localToWorld(tv.set(a.sx * 0.9, 1.0, 0.2)));
-      }
-      this.attn = null;
-      return;
-    }
     if (!this.legs) {
       const away = this.pd.at && this.awayFrom(this.pd.at, this.pd.alsoAway);
       if (!away || !this.go(away, { speed: 1.2 })) { this.legs = []; }

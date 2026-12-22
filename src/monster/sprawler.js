@@ -367,7 +367,13 @@ export class Sprawler {
   clearView(camPos) {
     if (this.cleared) for (const m of this.cleared) m.visible = true;
     this.cleared = [];
-    const f = this.face.position, v = tmp.subVectors(f, camPos), L = v.length(); if (L < 0.05) return;
+    // the lines to keep clear: to the middle of its face, and to its chin (a long way down with the jaw open)
+    this.face.updateMatrixWorld(true);
+    const jaw = this.face.morphTargetInfluences || [0, 0];
+    for (const y of [0.02, -0.12 + 0.08 * jaw[0] - 0.09 * jaw[1]]) this.clearLine(camPos, this.face.localToWorld(V(0, y, 0)));
+  }
+  clearLine(camPos, f) {
+    const v = V().subVectors(f, camPos), L = v.length(); if (L < 0.05) return;
     v.multiplyScalar(1 / L);
     // closest approach of the segment a-b to the line of sight (camera to just short of the face)
     const near = (a, b) => {

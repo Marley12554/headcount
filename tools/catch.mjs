@@ -30,7 +30,7 @@ for (const [name, c] of cases) {
     mo.yaw = Math.atan2(c.x - mx, c.z - mz);
     for (let i = 0; i < 3; i++) G.game.sim(1 / 30, () => G.world.updateVisibility());
     mo.kill();
-    for (let t = 0; t < 0.75; t += 1 / 30) G.game.sim(1 / 30, () => G.world.updateVisibility());
+    for (let t = 0; t < 0.95; t += 1 / 30) G.game.sim(1 / 30, () => G.world.updateVisibility());
     const f = mo.body.faceWorld(new V()), cam = G.cam;
     const FM = mo.body.s.face.matrixWorld, up = new V().setFromMatrixColumn(FM, 1).normalize();
     const sc = new V().setFromMatrixColumn(FM, 1).length();

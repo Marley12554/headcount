@@ -712,7 +712,7 @@ export class Partner {
   }
   // up again where it starts, by the side door
   revive() {
-    this.alive = true; this.dead = false; this.fallT = undefined; this.deadT = 0;
+    this.alive = true; this.dead = false; this.fallT = undefined; this.deadT = 0; this.lift = 0;
     const m = this.mats, gl = this.glow || [1, 1, 1, 1];
     m.ring.emissiveIntensity = gl[0]; m.led.emissiveIntensity = gl[1]; m.rec.emissiveIntensity = gl[2]; m.torchLens.emissiveIntensity = gl[3];
     this.recLed.visible = true;
@@ -826,6 +826,15 @@ export class Partner {
   }
   seized(mo) { this.seizedBy = mo; this.cur = null; this.talkQ = []; this.ui.talk.classList.remove('show'); this.closeWheel(false); }
   // it's gone: the lights in it go out and it falls where it was taken
+  // the lights in it go out
+  lightsOut() {
+    this.spot.intensity = 0; this.lightOn = false; this.lightK = 0;
+    const m = this.mats;
+    if (!this.glow) this.glow = [m.ring.emissiveIntensity, m.led.emissiveIntensity, m.rec.emissiveIntensity, m.torchLens.emissiveIntensity];
+    m.ring.emissiveIntensity = 0; m.led.emissiveIntensity = 0; m.rec.emissiveIntensity = 0; m.torchLens.emissiveIntensity = 0;
+    this.recLed.visible = false;
+    if (G.audio) { const h = this.headPos(tv); G.audio.play('pdown', { pos: { x: h.x, y: h.y + (this.lift || 0), z: h.z }, vol: 1 }); }
+  }
   taken() {
     // it remembers where, and how: caught in a hiding place is worse than caught in the open
     if (this.onFloor) {
@@ -834,19 +843,24 @@ export class Partner {
       this.diedAt = { level: this.level, x: this.pos.x, z: this.pos.z, t: G.t };
     }
     this.alive = false; this.dead = true; this.seizedBy = null; this.mode = 'gone'; this.deadT = 0; this.hideHere = false;
-    this.spot.intensity = 0; this.lightOn = false; this.lightK = 0;
-    const m = this.mats;
-    if (!this.glow) this.glow = [m.ring.emissiveIntensity, m.led.emissiveIntensity, m.rec.emissiveIntensity, m.torchLens.emissiveIntensity];
-    m.ring.emissiveIntensity = 0; m.led.emissiveIntensity = 0; m.rec.emissiveIntensity = 0; m.torchLens.emissiveIntensity = 0;
-    this.recLed.visible = false;
-    if (G.audio) { const h = this.headPos(tv); G.audio.play('pdown', { pos: { x: h.x, y: h.y, z: h.z }, vol: 1 }); G.audio.play('pfall', { pos: { x: this.pos.x, y: this.pos.y + 0.2, z: this.pos.z }, vol: 0.8, delay: 0.55 }); }
+    if (this.lightK || !this.glow || this.recLed.visible) this.lightsOut();
+    if (G.audio) G.audio.play('pfall', { pos: { x: this.pos.x, y: this.pos.y + 0.2, z: this.pos.z }, vol: 0.8, delay: this.lift > 0.1 ? 0.35 : 0.55 });
+    this.dropV = 0;
     // lying where it fell, on its back, limbs loose
     this.fallT = 0;
+  }
+  // held up off the floor by the shoulders: his legs hang, and kick till his lights go
+  hang(dt) {
+    this.root.position.set(this.pos.x, this.pos.y + (this.lift || 0), this.pos.z);
+    if (!(this.lift > 0)) return;
+    const k = Math.min(1, this.lift / 0.2), on = this.recLed.visible ? 1 : 0;
+    for (const L of this.legs) { L.hip.rotation.x = k * (0.12 + on * Math.sin(G.t * 11 + L.s * 1.5) * 0.3); L.knee.rotation.x = -k * (0.35 + on * Math.sin(G.t * 11 + L.s * 1.5 + 1) * 0.3); }
   }
   updateDead(dt) {
     // a while later it's back up, by the side door, and comes to find you
     this.deadT = (this.deadT || 0) + dt;
     if (this.deadT > 18 && G.state === 'play') { this.revive(); return; }
+    if (this.lift > 0) { this.dropV = (this.dropV || 0) + 9.8 * dt; this.lift = Math.max(0, this.lift - this.dropV * dt); this.root.position.y = this.pos.y + this.lift; }
     if (this.fallT === undefined || this.fallT > 1) return;
     this.fallT = Math.min(1, this.fallT + dt * 1.6);
     const k = this.fallT * this.fallT;
@@ -892,7 +906,7 @@ export class Partner {
     if (this.dead) { this.updateDead(dt); this.root.visible = this.visibleNow(); return; }
     if (this.seizedBy && this.seizedBy.state !== 'take') this.taken();
     if (this.dead) { this.updateDead(dt); this.root.visible = this.visibleNow(); return; }
-    if (this.seizedBy) { this.speed = 0; this.headPitch = damp(this.headPitch, 0.2, 4, dt); this.animate(dt); this.lightK = damp(this.lightK, 0, 6, dt); this.updateLight(dt); this.root.visible = this.visibleNow(); return; }
+    if (this.seizedBy) { this.speed = 0; this.headPitch = damp(this.headPitch, 0.2, 4, dt); this.animate(dt); this.hang(dt); this.lightK = damp(this.lightK, 0, 6, dt); this.updateLight(dt); this.root.visible = this.visibleNow(); return; }
     const p = G.player;
     this.recordTrail(p);
     this.sense(dt);

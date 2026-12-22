@@ -8,15 +8,20 @@ import { STAIR as S } from '../world/mapdraw.js';
 import { clamp, damp, lerp, angDiff, dampAngle } from '../util.js';
 import { Brain, stairSolid, placeOf } from './brain.js';
 import { hookMonsterSteps } from '../game/mstep.js';
-import { installBite } from './bite.js';
+import { HeadOff, playTear } from './headoff.js';
 
 const SUBN = 5, SS = 0.2;
-// how long it holds you, face to face, before it goes in and everything goes black
-const KILL_HOLD = 1.15;
+// the kill, in seconds from the moment it has you: its hands on your shoulders, up off the floor, the scream with its
+// face coming into yours, and black at the top of it. Short on purpose: drawn out, it loses its peak
+const K_LIFT = 0.24, K_SCREAM = 0.72, K_BLACK = 1.32, K_BACK = 1.5;
+const K_RAISE = 0.42;              // how far it lifts you (less under a low ceiling)
+// the same done to Clyde, a little slower to read from outside: then his head off, and the rest of him dropped
+const C_LIFT = 0.42, C_SCREAM = 0.95, C_REACH = 1.4, C_TEAR = 1.55, C_DROP = 1.85, C_DONE = 2.35;
 const FACE_UP = 0.165;             // face centre above the head joint
 const STAND_FACE = HIP + 0.04 + 0.64 + 0.03 + 0.22 + FACE_UP; // ~2.42
 const tv = new THREE.Vector3(), tv2 = new THREE.Vector3(), tv3 = new THREE.Vector3();
 const vv = new THREE.Vector3(), vp = new THREE.Vector3();
+const smooth = (v) => { const k = clamp(v, 0, 1); return k * k * (3 - 2 * k); };
 const rand = (a, b) => a + Math.random() * (b - a);
 
 export class Monster {
@@ -35,7 +40,7 @@ export class Monster {
     this.brain = new Brain(this);
     this.spawned = false;
     G.monster = this;
-    installBite(this); // the kill: bite at the neck, the head comes off (bite.js)
+    this.headOff = new HeadOff(scene);
   }
   get floor() { return this.level === null ? null : G.world.floors.get(this.level); }
 
@@ -443,6 +448,7 @@ export class Monster {
     this.brain.setPlan('dormant', 'waiting below', { force: true });
   }
   update(dt) {
+    this.headOff.update(dt);
     if (!this.spawned && G.world && G.world.floors.size && !this.finale) this.spawn();
     if (this.finale) { this.updateFinale(dt); this.updateAudio(dt, null); return; }
     if (!this.active) { this.updateAudio(dt, null); return; }
@@ -691,41 +697,51 @@ export class Monster {
     pa.seized(this);
     if (G.audio) G.audio.play('mjaw', { pos: this.face, vol: 1 });
   }
-  // the same as with you: it closes the last of the distance face to face, opens, takes hold. Then the
-  // lights in it go out, and it goes back to looking for you
+  // how far up someone can be lifted from (x, y, z) before their head meets the ceiling
+  headroom(x, y, z, want) {
+    const S = this.body.surfaces(); if (!S) return want;
+    const h = S.grid.raycast(x, y - S.fy, z, 0, 1, 0, want + 0.3);
+    return h ? clamp(h.t - 0.3, 0, want) : want;
+  }
+  // the same as with you, seen from outside: hands on his shoulders, up off the floor, the scream in his face, his
+  // head torn off, the rest of him dropped. Then it goes straight back to looking for you
   doTake(dt) {
-    const e = this.enc, b = this.body, pa = e.pa;
+    const e = this.enc, b = this.body, pa = e.pa, t = this.t;
     b.speed = 0; b.gait = 'walk';
-    const h = pa.headPos(new THREE.Vector3());
-    const dx = this.pos.x - pa.pos.x, dz = this.pos.z - pa.pos.z, d = Math.hypot(dx, dz) || 1;
+    const dx = this.pos.x - pa.pos.x, dz = this.pos.z - pa.pos.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
     if (!e.held) {
-      this.pos.x = pa.pos.x + dx / d * lerp(d, 0.95, Math.min(1, dt * 6));
-      this.pos.z = pa.pos.z + dz / d * lerp(d, 0.95, Math.min(1, dt * 6));
+      this.pos.x = pa.pos.x + ux * lerp(d, 0.85, Math.min(1, dt * 12));
+      this.pos.z = pa.pos.z + uz * lerp(d, 0.85, Math.min(1, dt * 12));
       this.yaw = Math.atan2(-dx, -dz);
-      const goal = h.clone().addScaledVector(new THREE.Vector3(dx / d, 0, dz / d), 0.34); goal.y -= 0.03;
-      b.headGoal = this.headGoalFor(goal, h, b.headGoal && b.headGoal !== goal ? b.headGoal : new THREE.Vector3());
-      b.jaw = Math.min(1.2, b.jaw + dt * 1.1);
-      b.tilt = damp(b.tilt, 0.3, 2, dt);
-      const rx = dz / d, rz = -dx / d;
+      if (e.up === undefined) { const h = pa.headPos(tv3); e.up = this.headroom(h.x, h.y, h.z, K_RAISE); if (G.audio) G.audio.play('hit', { pos: { x: h.x, y: h.y, z: h.z }, vol: 0.5 }); }
+      pa.lift = e.up * smooth((t - C_LIFT) / (C_SCREAM - C_LIFT));
+    }
+    const h = pa.headPos(new THREE.Vector3()); h.y += e.held ? e.up : pa.lift;
+    if (t < C_DROP) {
+      const sc = t > C_SCREAM ? 1 : 0, near = lerp(0.46, 0.34, clamp((t - C_SCREAM) / 0.3, 0, 1));
+      const goal = h.clone(); goal.x += ux * near; goal.z += uz * near; goal.y += 0.06;
+      if (sc) { goal.x += (Math.random() - 0.5) * 0.035; goal.y += (Math.random() - 0.5) * 0.035; }
+      b.headGoal = this.headGoalFor(goal, h, b.headGoal || new THREE.Vector3());
+      b.look.copy(h); b.lookW = 1;
+      b.s.bite = sc ? lerp(0.9, -1, clamp((t - C_SCREAM) / 0.08, 0, 1)) : 0.9 * smooth(t / 0.3);
+      if (sc && !e.screamed) { e.screamed = true; if (G.audio) { G.audio.play('mjaw', { pos: this.face, vol: 1 }); G.audio.play('scare', { pos: { x: h.x + ux * 0.4, y: h.y, z: h.z + uz * 0.4 }, vol: 1 }); } }
+      // its hands on his shoulders; at the end one of them goes to his head, and wrenches it off
+      const rx = uz, rz = -ux, k = smooth((t - C_REACH) / (C_TEAR - C_REACH)), y = smooth((t - C_TEAR) / 0.2);
       for (const a of b.arms) {
-        a.mode = 'ik'; a.grip = Math.min(1, (a.grip || 0) + dt * 2);
-        a.target.set(pa.pos.x - rx * a.sx * 0.24 + dx / d * 0.05, pa.pos.y + 1.3, pa.pos.z - rz * a.sx * 0.24 + dz / d * 0.05);
-        a.pole.set(this.pos.x - rx * a.sx * 0.8, this.pos.y + 1.2, this.pos.z - rz * a.sx * 0.8);
+        a.mode = 'ik'; a.grip = Math.min(1, (a.grip || 0) + dt * 6);
+        a.target.set(h.x - rx * a.sx * 0.24 + ux * 0.04, h.y - 0.27, h.z - rz * a.sx * 0.24 + uz * 0.04);
+        if (a === b.arms[0] && k > 0) a.target.lerp(tv.set(h.x - rx * a.sx * (0.13 + 0.45 * y), h.y + 0.1 + 0.2 * y, h.z - rz * a.sx * (0.13 + 0.45 * y)), k);
+        a.pole.set(this.pos.x - rx * a.sx * 0.9, this.pos.y + 1.4, this.pos.z - rz * a.sx * 0.9);
       }
     }
-    if (this.t > 1.15 && e.bite === undefined) e.bite = (G.catchBite && G.catchBite('partner', this, pa)) || 0;
-    if (this.t > 1.15 + (e.bite || 0) && !e.held) {
-      e.held = true; pa.taken();
-      if (G.audio) G.audio.play('sting', { pos: { x: this.pos.x, y: this.pos.y + 1.5, z: this.pos.z }, vol: 0.45 });
-      for (const a of b.arms) a.mode = 'hang';
-      b.headGoal = null;
-    }
-    if (e.held) b.jaw = damp(b.jaw, 0.7, 1.5, dt);
-    if (this.t > 2.6 + (e.bite || 0)) {
-      b.headGoal = null; for (const a of b.arms) a.mode = 'hang';
-      this.brain.setPlan('search', 'it has the robot; the other one was with it', { force: true, from: this.brain.k.belief ? this.brain.k.belief.t : G.t });
-    }
+    if (t > C_TEAR && !e.torn) { e.torn = true; this.headOff.tear(pa, b.handWorld(0, tv)); pa.lightsOut(); }
+    if (e.torn && !e.tossed) this.headOff.carry(b.handWorld(0, tv), dt);
+    if (t > C_TEAR + 0.2 && !e.tossed) { e.tossed = true; this.headOff.toss(tv.set(-uz * 1.4 - ux * 0.4, 1.3, ux * 1.4 - uz * 0.4)); }
+    if (t > C_DROP && !e.held) { e.held = true; pa.taken(); this.letGo(); }
+    if (e.held && this.state === 'take') b.s.bite = damp(b.s.bite, 0, 6, dt);
+    if (t > C_DONE) { b.s.bite = 0; this.brain.setPlan('search', 'it has the robot; the other one was with it', { force: true, from: this.brain.k.belief ? this.brain.k.belief.t : G.t }); }
   }
+  letGo() { const b = this.body; b.headGoal = null; for (const a of b.arms) a.mode = 'hang'; }
   // ---- the well ----
   senseWell() {
     const s = this._sw || (this._sw = {});
@@ -890,8 +906,9 @@ export class Monster {
   }
 
   // ================= death =================
-  // the catch: your head is snapped round to it, the face fills the view, the jaw drops, a shriek, the screen
-  // shakes, then black. Fast: under a second from contact to black
+  // it has you: your head snapped round to it, its hands on your shoulders, up off the floor to its face, and it
+  // screams, its face coming in until it's all there is. Black at the top of that. What it does then (your head,
+  // your body let fall) you only hear
   kill() {
     if (this.state === 'kill') return;
     const p = G.player;
@@ -905,6 +922,8 @@ export class Monster {
     const yaw0 = p.yaw, pitch0 = p.pitch;
     const tgtYaw = Math.atan2(-(this.pos.x - p.pos.x), -(this.pos.z - p.pos.z));
     let t = 0;
+    this.enc.up = this.headroom(e.x, e.y, e.z, K_RAISE); this.enc.lift = 0;
+    const enc = this.enc;
     p.camAnim = (dt) => {
       t += dt;
       const k = clamp(t / 0.09, 0, 1), kk = 1 - (1 - k) * (1 - k);
@@ -912,10 +931,10 @@ export class Monster {
       const f = b.faceWorld ? b.faceWorld(new THREE.Vector3()) : b.headWorld(new THREE.Vector3());
       const fy = Math.atan2(-(f.x - e.x), -(f.z - e.z));
       p.yaw = yaw0 + angDiff(yaw0, fy) * kk;
-      const pt = Math.atan2(f.y - e.y, Math.hypot(f.x - e.x, f.z - e.z));
+      const pt = Math.atan2(f.y - e.y - enc.lift, Math.hypot(f.x - e.x, f.z - e.z));
       p.pitch = lerp(pitch0, pt, kk);
       const cam = G.cam, sh = p.shake || 0;
-      cam.position.set(p.pos.x + (Math.random() - 0.5) * sh, p.pos.y + p.eye + (Math.random() - 0.5) * sh, p.pos.z + (Math.random() - 0.5) * sh);
+      cam.position.set(p.pos.x + (Math.random() - 0.5) * sh, p.pos.y + p.eye + enc.lift + (Math.random() - 0.5) * sh, p.pos.z + (Math.random() - 0.5) * sh);
       cam.rotation.order = 'YXZ';
       cam.rotation.set(p.pitch + (Math.random() - 0.5) * sh * 1.5, p.yaw + (Math.random() - 0.5) * sh * 1.5, (Math.random() - 0.5) * sh);
       cam.updateMatrixWorld();
@@ -923,120 +942,73 @@ export class Monster {
       return true;
     };
     p.shake = 0.035; p.encShake = 0.03;
-    G.audio.play('scare', { vol: 1 });
-    G.audio.play('mjaw', { pos: this.face, vol: 1 });
+    G.audio.play('hit', { vol: 0.6 });
     if (G.director) G.director.onKill();
   }
   doKill(dt) {
-    const b = this.body, p = G.player;
+    const b = this.body, p = G.player, E = this.enc, t = this.t;
     b.speed = 0; b.gait = 'run';
-    // a jolt as it takes hold, then only a tremble, so you can see what has you
-    p.encShake = this.t < 0.25 ? 0.03 : 0.007;
-    // the last of the distance in a blink, face to face, the jaw dropping wide: held where its whole face fills
-    // most of your view, then, just before the dark, right in
-    const e = this.eye(new THREE.Vector3());
-    const dx = this.pos.x - p.pos.x, dz = this.pos.z - p.pos.z, d = Math.hypot(dx, dz) || 1;
-    const want = 0.72;
-    this.pos.x = p.pos.x + dx / d * lerp(d, want, Math.min(1, dt * 22));
-    this.pos.z = p.pos.z + dz / d * lerp(d, want, Math.min(1, dt * 22));
+    // a jolt as it takes hold, steady while it lifts you, and then the scream shakes everything
+    p.encShake = t < 0.2 ? 0.03 : t < K_SCREAM ? 0.005 : lerp(0.02, 0.05, clamp((t - K_SCREAM) / (K_BLACK - K_SCREAM), 0, 1));
+    E.lift = E.up * smooth((t - K_LIFT) / (K_SCREAM - K_LIFT));
+    const e = this.eye(new THREE.Vector3()); e.y += E.lift;
+    const dx = this.pos.x - p.pos.x, dz = this.pos.z - p.pos.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
+    this.pos.x = p.pos.x + ux * lerp(d, 0.72, Math.min(1, dt * 22));
+    this.pos.z = p.pos.z + uz * lerp(d, 0.72, Math.min(1, dt * 22));
     this.yaw = Math.atan2(-dx, -dz);
-    // the bite: a hook for a kill animation of its own (G.catchBite(who, monster) returns how many seconds it
-    // needs before the dark; nothing set, it's the lunge in and black)
-    if (this.t >= KILL_HOLD && this.enc.bite === undefined) this.enc.bite = (G.catchBite && G.catchBite('player', this)) || 0;
-    const near = this.t < KILL_HOLD ? 0.52 : lerp(0.52, 0.3, clamp((this.t - KILL_HOLD) / 0.12, 0, 1));
-    const goal = e.clone().addScaledVector(new THREE.Vector3(dx / d, 0, dz / d), near); goal.y -= 0.02;
-    b.headGoal = this.headGoalFor(goal, e, b.headGoal && b.headGoal !== goal ? b.headGoal : new THREE.Vector3());
-    b.jaw = Math.min(1.25, b.jaw + dt * 5);
+    // its face: held off, shut, while it lifts you; then the jaw goes, and it comes in faster and faster
+    const z = clamp((t - K_SCREAM - 0.05) / (K_BLACK - K_SCREAM - 0.17), 0, 1), sc = t > K_SCREAM;
+    const goal = e.clone(); goal.x += ux * lerp(0.6, 0.2, z * z); goal.z += uz * lerp(0.6, 0.2, z * z); goal.y -= 0.02;
+    if (sc) { goal.x += (Math.random() - 0.5) * 0.02; goal.y += (Math.random() - 0.5) * 0.02; goal.z += (Math.random() - 0.5) * 0.02; }
+    b.headGoal = this.headGoalFor(goal, e, b.headGoal || new THREE.Vector3());
+    b.s.bite = sc ? lerp(0.9, -1, clamp((t - K_SCREAM) / 0.08, 0, 1)) : 0.9 * smooth(t / 0.22);
     b.tilt = damp(b.tilt, 0.3, 6, dt);
-    const rx = dz / d, rz = -dx / d; // right of the line from it to the player
-    // its hands on your shoulders, its arms coming round from either side (never across its own face)
+    if (sc && !E.screamed) { E.screamed = true; G.audio.play('mjaw', { pos: this.face, vol: 1 }); G.audio.play('scare', { vol: 1 }); }
+    const rx = uz, rz = -ux; // right of the line from it to the player
+    // its hands on your shoulders, at the edges of what you can see, its arms coming round from either side
     for (const a of b.arms) {
       a.mode = 'ik'; a.grip = Math.min(1, (a.grip || 0) + dt * 6);
-      a.target.set(e.x - rx * a.sx * 0.42 - dx / d * 0.05, e.y - 0.25, e.z - rz * a.sx * 0.42 - dz / d * 0.05);
+      a.target.set(e.x - rx * a.sx * 0.27 + ux * 0.2, e.y - 0.2, e.z - rz * a.sx * 0.27 + uz * 0.2);
       a.pole.set(this.pos.x - rx * a.sx * 1.3, this.pos.y + 1.6, this.pos.z - rz * a.sx * 1.3);
     }
-    if (this.t > KILL_HOLD + 0.13 + (this.enc.bite || 0) && !this.enc.black) {
-      this.enc.black = true;
+    if (t >= K_BLACK && !E.black) {
+      // black, and the scream cut dead with it
+      E.black = true;
       G.ui.fadeBlack(1, 0);
-      G.audio.setDuck(0.0, 0.04);
-      G.audio.play('sting', { vol: 0.9 });
+      G.audio.setDuck(0.0, 0.012);
       G.deaths++;
-    }
-    if (this.t > 2.8 + (this.enc.bite || 0) && !this.enc.respawned) {
-      this.enc.respawned = true;
       p.encShake = 0; p.shake = 0;
-      // it takes you away with it, down to its den, and you come to there. Else you're back at your checkpoint
-      if (this.startCarry()) return;
+      this.letGo(); b.s.bite = 0;
+      this.setState('carry', { kind: 'carry', black: true, away: null, blackT: 0 });
+    }
+  }
+  // ================= after a catch =================
+  // Black. A beat of nothing, your head, the rest of you hitting the floor. It's already on its way: if where you'll
+  // come back is near, it walks off from there (really walks, only quicker than real time: you're not there to see)
+  doCarry(dt) {
+    const B = this.brain, E = this.enc, b = this.body, ck = G.checkpoint;
+    G.state = 'cut'; b.speed = 0;
+    E.blackT += dt;
+    if (E.blackT > 0.22 && !E.quiet) { E.quiet = true; G.audio.setDuck(0.8, 0.01); }
+    if (E.blackT > 0.3 && !E.tear) { E.tear = true; G.audio.play('tear', { vol: 0.8 }); playTear('bcrunch', { vol: 0.8 }); }
+    if (E.blackT > 0.78 && !E.drop) { E.drop = true; G.audio.play('hit', { vol: 0.8 }); playTear('hknock', { vol: 0.6 }); }
+    if (E.drop && !E.off) {
+      const far = !(B.where === 'floor' && this.level === (ck.L ?? 0)) || Math.hypot(this.pos.x - ck.x, this.pos.z - ck.z) > 24;
+      if (far) E.off = true;
+      else {
+        if (!E.away) { E.away = this.farFrom(ck); if (!E.away || !B.go(E.away, { speed: 2.4 })) E.off = true; E.simT = 0; B.plan = 'carry'; B.why = 'done with you: off somewhere'; }
+        for (let i = 0, n = Math.max(1, Math.round(dt * 30 * 26)); i < n && !E.off; i++) if (!B.walk(1 / 30) || (E.simT += 1 / 30) > 40) E.off = true;
+      }
+    }
+    if (E.blackT > K_BACK && E.off) {
+      // you come back at your checkpoint; it goes on its way through the building, knowing nothing of where you are.
+      // (Every death goes through G.game.respawn, so a life counter hooks on there.)
+      // It keeps clear of where you come back for a little, unless it sees you
+      this.carried = true;
+      B.afterRespawn(ck);
       G.audio.setDuck(1, 1.5);
       G.game.respawn();
-    }
-  }
-  // ================= after a catch: it drags you off to its den =================
-  // The bottom basement floor, its far corner from the stairs. It really walks there (down the stairs, through the
-  // doors, all of it) while the screen is black, only quicker than real time: you've blacked out
-  denSpot() {
-    if (this.den !== undefined) return this.den;
-    this.den = null;
-    const f = G.world.floors.get(-2); if (!f) return null;
-    const g = f.grid, cands = this.candidates(-2).wall;
-    let best = null, bd = -1;
-    for (const c of cands) {
-      const d = Math.hypot(c[0] - 17.5, c[1] - 20.7);
-      if (d <= bd || d > 40) continue;
-      if (!g.findPath(16.5, 20.7, c[0], c[1], 30000)) continue;
-      bd = d; best = c;
-    }
-    if (best) this.den = { L: -2, x: best[0], y: -8, z: best[1] };
-    return this.den;
-  }
-  startCarry() {
-    const D = G.director, B = this.brain;
-    if ((D && D.finale) || this.finale) return false;
-    const den = this.denSpot();
-    const go = den && B.go({ where: 'floor', level: -2, x: den.x, z: den.z }, { speed: 2.4, stopAt: 0.6 });
-    B.plan = 'carry'; B.why = go ? 'it has you: down to its den' : 'it has you: off somewhere away from where you came in';
-    // no way down to its den from here: it still takes you off, away from where you'll come back
-    this.setState('carry', { kind: 'carry', simT: 0, dragT: 0, phase: go ? 'go' : 'away' });
-    for (const a of this.body.arms) a.mode = 'hang';
-    this.body.headGoal = null;
-    G.audio.setDuck(0.35, 1);
-    return true;
-  }
-  doCarry(dt) {
-    const B = this.brain, b = this.body, E = this.enc;
-    G.state = 'cut';
-    // the time it takes, squeezed: about sixteen of its seconds to each of yours
-    const n = Math.max(1, Math.round(dt * 30 * 16));
-    for (let i = 0; i < n; i++) {
-      E.simT += 1 / 30;
-      if (E.phase === 'go') {
-        let moving = B.walk(1 / 30);
-        // its way was cut (the lift car sitting in the shaft, say): it works out another, a few times
-        if (!moving && !(B.legs && B.arrived()) && (E.tries = (E.tries || 0) + 1) <= 4) moving = B.go({ where: 'floor', level: -2, x: this.den.x, z: this.den.z }, { speed: 2.4, stopAt: 0.6 });
-        const there = B.where === 'floor' && this.level === -2 && Math.hypot(this.pos.x - this.den.x, this.pos.z - this.den.z) < 1.5;
-        // there, or as far as it could get: it leaves you where it is (in the shaft it finishes the climb first)
-        if (there || ((!moving || E.simT > 150) && B.where !== 'shaft')) { E.phase = there ? 'drop' : 'away'; E.dropT = 0; G.audio.play('hit', { vol: 0.35 }); break; }
-      } else if (E.phase === 'away') {
-        // it couldn't take you far, and that's near where you'll come back: it goes off a good way first
-        const ck = G.checkpoint, far = !(B.where === 'floor' && this.level === (ck.L ?? 0)) || Math.hypot(this.pos.x - ck.x, this.pos.z - ck.z) > 24;
-        if (!E.away && !far) { E.away = this.farFrom(ck); if (!E.away || !B.go(E.away, { speed: 2.4 })) E.away = 'none'; }
-        if (far || E.away === 'none' || !B.walk(1 / 30) || (E.awayT = (E.awayT || 0) + 1 / 30) > 60) { E.phase = 'drop'; E.dropT = 0; break; }
-      } else break;
-    }
-    // what you hear of it, out cold: being dragged, its steps, now and then a knock on a step
-    E.dragT -= dt;
-    if ((E.phase === 'go' || E.phase === 'away') && E.dragT <= 0) {
-      E.dragT = 0.35 + Math.random() * 0.25;
-      G.audio.play('mdrag', { vol: 0.5 });
-      if (Math.random() < 0.5) G.audio.play('mstep', { vol: 0.35 });
-      if (B.where === 'stair' && Math.random() < 0.35) G.audio.play('knock', { vol: 0.25 });
-    }
-    // there, in the dark: it eats. Then you're back where you came in, and it's down there, busy with what's left
-    if (E.phase === 'drop') {
-      E.dropT += dt; b.speed = 0;
-      E.eatT = (E.eatT ?? 0) - dt;
-      if (E.eatT <= 0 && E.dropT < 1.6) { E.eatT = 0.28 + Math.random() * 0.2; G.audio.play(Math.random() < 0.5 ? 'tear' : 'mjaw', { vol: 0.45 }); }
-      if (E.dropT > 2.0) this.afterEating();
+      this.carried = false;
     }
   }
   // somewhere on its floor a long way from p (where you come back), that it can walk to
@@ -1046,27 +1018,15 @@ export class Monster {
     for (let n = 0; n < 60; n++) { const c = cands[(Math.random() * cands.length) | 0]; if (!c) continue; const d = Math.hypot(c[0] - p.x, c[1] - p.z); if (d > bd) { bd = d; best = c; } }
     return best && { where: 'floor', level: this.level, x: best[0], z: best[1] };
   }
-  // the death done: you come back at your checkpoint (where you came in, or the last landing you reached), it stays
-  // where it took you, eating, a good while before it walks the building again. (Every death goes through
-  // G.game.respawn, so a life counter hooks on there.)
-  afterEating() {
-    const B = this.brain;
-    this.setState('fed', { kind: 'fed' });
-    B.k.belief = null; B.fedUntil = G.t + 40;
-    B.setPlan('fed', 'it is eating', { force: true, at: { x: this.pos.x, z: this.pos.z }, eat: true });
-    this.carried = true;
-    G.audio.setDuck(1, 1.5);
-    G.game.respawn();
-    this.carried = false;
-  }
   // you're back (at your checkpoint): it isn't. It's where it was, done with you for now
   onPlayerRespawn(ck) {
     const b = this.body;
     if (!this.active) return;
     b.headGoal = null; b.tilt = 0; for (const a of b.arms) a.mode = 'hang';
     if (this.state === 'kill' || this.state === 'hunt' || this.state === 'take') this.state = 'fed';
-    // it dragged you down here and has already gone off: it carries on with that
-    if (this.carried) { this.state = 'fed'; if (this.breath) this.breath.set(0, 0.2); this.presence = 0; return; }
+    b.s.bite = 0;
+    // it has already gone off: it carries on with that
+    if (this.carried) { if (this.breath) this.breath.set(0, 0.2); this.presence = 0; return; }
     this.brain.afterRespawn(ck);
     if (this.breath) this.breath.set(0, 0.2);
     this.presence = 0;

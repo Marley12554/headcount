@@ -186,10 +186,8 @@ await sec(4, 'walk up to it', `
   rows.push('you walk at it from ' + d0.toFixed(1) + ' m: ' + (caught ? 'it took you; black ' + ((blackAt - t0)).toFixed(2) + ' s after the catch' : 'no catch, closest ' + minD.toFixed(1) + ' m') + '; its last reason: ' + B.why);
   // (walked at with your eyes on it, it may slip away instead, as long as it does: you never get right up to it untaken)
   if (!caught && minD < 1.6) fails.push('it let you walk right up to it (' + minD.toFixed(1) + ' m)');
-  // (it holds you face to face a little over a second before the dark, so you see it; then the bite, as long as the
-  // kill animation asks for (bite.js), and no longer)
-  const biteT = (mo.enc && mo.enc.bite) || 0;
-  if (caught && blackAt - t0 > 1.6 + biteT) fails.push('the catch drags (' + (blackAt - t0).toFixed(2) + ' s, bite ' + biteT.toFixed(2) + ' s)');
+  // (grabbed, lifted, screamed at, black: long enough to see it, and no longer)
+  if (caught && (blackAt - t0 > 1.6 || blackAt - t0 < 1)) fails.push('the catch is the wrong length (' + (blackAt - t0).toFixed(2) + ' s)');
   P.run(4);
   return { rows, fails };
 `);
@@ -257,27 +255,26 @@ await sec(7, 'search and remember', `
 
 // ---- 8. you die: it stays where it was (no reset), done for a while, and doesn't come for where you start ----
 await sec(8, 'after a catch', `
-  // it drags you off to its den on B2 (walking there while you're out, quicker than real time) and eats you; you're
-  // back at your checkpoint, and it stays down there a while
+  // black, a short beat, and you're back at your checkpoint; it goes on about the building from where it was (caught
+  // near where you come back, it has walked off from there first)
   G.director.canHunt = () => true; G.state = 'play'; G.ui.fadeBlack(0, 0);
   G.checkpoint = { L: 0, x: 20.6, y: 0, z: 20.1, yaw: Math.PI / 2 };
   const [px, pz] = W(0, 12, 20.7); P.place(px, 0, pz, 0); G.flashlight.on = true;
   const [mx, mz] = W(0, 13.5, 20.7); P.put(0, mx, mz, 'hunt'); mo.yaw = Math.atan2(px - mx, pz - mz);
-  let killedAt = null, carried = false, blackT = 0, jumps = 0, last = mo.pos.clone();
+  let killedAt = null, blackT = 0, jumps = 0, last = mo.pos.clone();
   for (let t = 0; t < 40; t += 1 / 30) {
     P.frame({});
     if (mo.state === 'kill' && !killedAt) killedAt = mo.pos.clone();
-    if (mo.state === 'carry') { carried = true; blackT += 1 / 30; } else if (mo.pos.distanceTo(last) > 0.6 && mo.state !== 'kill') jumps++;
+    if (mo.state === 'carry') { blackT += 1 / 30; } else if (mo.pos.distanceTo(last) > 0.6 && mo.state !== 'kill') jumps++;
     last.copy(mo.pos);
     if (G.state === 'play' && killedAt && mo.state !== 'kill' && mo.state !== 'carry') break;
   }
   const p = G.player, dist = mo.pos.distanceTo(p.pos);
-  rows.push('caught in the lobby at ' + (killedAt ? fmt(killedAt) : '-') + '; dragged off: ' + carried + ' (' + blackT.toFixed(1) + ' s of black); you are back at ' + fmt(p.pos) + '; it is at ' + fmt(mo.pos) + ' (' + B.where + ' ' + mo.level + ', ' + B.plan + ')');
+  rows.push('caught in the lobby at ' + (killedAt ? fmt(killedAt) : '-') + '; ' + blackT.toFixed(1) + ' s of black; you are back at ' + fmt(p.pos) + '; it is at ' + fmt(mo.pos) + ' (' + B.where + ' ' + mo.level + ', ' + B.plan + ')');
   if (!mo.active) fails.push('it was reset/removed when you came back');
-  if (!carried) fails.push('it did not take you anywhere');
   if (p.pos.distanceTo(new G.THREE.Vector3(20.6, 0, 20.1)) > 0.6) fails.push('you were not back at your checkpoint');
-  if (!(B.where === 'floor' && mo.level === -2)) fails.push('it did not end up in its den on B2');
-  if (blackT > 12) fails.push('the black lasted too long (' + blackT.toFixed(1) + ' s)');
+  if (dist < 12) fails.push('it was waiting where you came back (' + dist.toFixed(1) + ' m)');
+  if (blackT < 1 || blackT > 4) fails.push('the black lasted the wrong time (' + blackT.toFixed(1) + ' s)');
   if (jumps) fails.push(jumps + ' jumps outside the blackout');
   let minD = 99;
   P.run(25, {}, () => { minD = Math.min(minD, mo.pos.distanceTo(G.player.pos)); });
