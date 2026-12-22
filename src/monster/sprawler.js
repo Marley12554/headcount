@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import faceURL from './sprawler_face.png';
 import eyeURL from './sprawler_eye.png';
-import { buildJaw, updateJaw } from './jaw.js';
+import { buildJaw, buildSkull, updateJaw } from './jaw.js';
 
 // matte black, and untouched by the haze, so it stays a hard black shape at any distance: something laid over the
 // corridor rather than part of it
@@ -20,6 +20,19 @@ const BLACK = new THREE.ShaderMaterial({
     void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
   fragmentShader: `uniform vec3 rim; varying vec3 vN; varying vec3 vV;
     void main() { float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); gl_FragColor = vec4(rim * pow(f, 3.2), 1.0); }`,
+});
+// the same black for the head, whose shape follows the jaw (jaw.js)
+const BLACK_HEAD = new THREE.ShaderMaterial({
+  uniforms: BLACK.uniforms, fragmentShader: BLACK.fragmentShader,
+  vertexShader: `#include <common>
+    #include <morphtarget_pars_vertex>
+    varying vec3 vN; varying vec3 vV;
+    void main() {
+      #include <beginnormal_vertex>
+      #include <morphnormal_vertex>
+      #include <begin_vertex>
+      #include <morphtarget_vertex>
+      vec4 mv = modelViewMatrix * vec4(transformed, 1.0); vN = normalize(normalMatrix * objectNormal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
 });
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const tmp = V(), tmp2 = V(), UPV = V(0, 1, 0);
@@ -44,8 +57,7 @@ export class Sprawler {
     // anything in front of it hides it
     this.face = new THREE.Mesh(new THREE.PlaneGeometry(0.29, 0.375, 1, 16), new THREE.MeshLambertMaterial({ map: tex, color: 0x8c8884, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0, alphaTest: 0.45, side: THREE.FrontSide }));
     this.root.add(this.face);
-    // its jaw: everything below the upper lip pulled down, the mouth stretching longer (jawDrop 0..1)
-    this.faceY0 = Float32Array.from(this.face.geometry.attributes.position.array); this.jawNow = 0;
+    this.jawNow = 0; // how far its jaw hangs, on its way to jawDrop (0..1; jaw.js)
     // the eyes, cut out of the picture and put back on their own: the white, and a black pupil on it. Each slides about
     // in its socket and the pupil in its white, so they look at things before the head comes round
     const etex = new THREE.TextureLoader().load(eyeURL); etex.colorSpace = THREE.SRGBColorSpace;
@@ -53,21 +65,23 @@ export class Sprawler {
     const epupil = new THREE.MeshBasicMaterial({ color: 0x050505, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
     const PX = 0.29 / 480;
     this.eyes = [[173.5, 211], [322, 210.5]].map(([x, y]) => {
-      const w = new THREE.Mesh(new THREE.PlaneGeometry(64 * PX, 32 * PX), ewhite);
-      const pu = new THREE.Mesh(new THREE.CircleGeometry(9.5 * PX, 18), epupil); pu.position.z = 0.0008; w.add(pu);
+      const w = new THREE.Mesh(new THREE.PlaneGeometry(64 * PX, 40 * PX), ewhite);
+      const pu = new THREE.Mesh(new THREE.CircleGeometry(14.8 * PX, 28), epupil); pu.position.z = 0.0008; w.add(pu);
       const home = V((x / 480 - 0.5) * 0.29, (0.5 - y / 620) * 0.375, 0.0015);
       w.position.copy(home); this.face.add(w);
       return { w, pu, home, x: 0, y: 0, px: 0, py: 0 };
     });
     this.blinkT = 3 + Math.random() * 4; this.blink = 0; this.sac = { x: 0, y: 0, t: 0 };
     // the face on a shallow mask, its mouth a jaw that bites (jaw.js)
-    this.faceURL = faceURL; this.bite = 0; buildJaw(this);
-    // a black skull behind the face, so it has a back from the side
-    this.skull = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), BLACK); this.skull.scale.set(1, 1.3, 1.1); this.root.add(this.skull);
+    this.bite = 0; buildJaw(this);
+    // the black back of the head, grown from the face's own outline
+    this.skull = new THREE.Mesh(new THREE.BufferGeometry(), BLACK_HEAD); buildSkull(this); this.root.add(this.skull);
     this.segGeo = new THREE.CylinderGeometry(0.78, 1, 1, 8, 1); this.segGeo.translate(0, 0.5, 0); // narrower at the far end
     this.knob = new THREE.SphereGeometry(1, 10, 8);
     this.pos = V(); this.fwd = V(0, 0, -1); this.t = 0;
     this.torso = this.chainMeshes(2, [0.115, 0.08]); this.torsoJ = [V(), V(), V()];
+    this.neck = this.chainMeshes(1, [0.09, 0.09])[0]; // from the shoulders up into the back of the head
+    this.collar = this.chainMeshes(1, [0.08, 0.08])[0]; // across to the other shoulder, where its second arm hangs
     this.limbs = LIMBS.map((d) => ({
       ...d, len: d.len.map((x) => x * 1.12), reach: d.len.reduce((a, b) => a + b, 0) * 1.12, J: d.len.map(() => V()).concat([V()]),
       meshes: this.chainMeshes(d.len.length, d.r), digits: this.digits(d.end),
@@ -328,12 +342,10 @@ export class Sprawler {
     const TJ = [B.shoulder, B.mid, B.pelvis];
     this.torso.forEach((m, i) => { const mid = V().lerpVectors(TJ[i], TJ[i + 1], 0.5); this.bone(m.seg, TJ[i], mid, m.seg.userData.r * 1.05, m.seg.userData.r); this.bone(m.seg.userData.seg2, mid, TJ[i + 1], m.seg.userData.r, m.seg.userData.r * 0.95); m.kn.position.copy(TJ[i + 1]); });
     // the head and its face, turned the way its head is turned (only as far round as its neck goes: from behind
-    // you see the back of its skull). The skull sits behind the face, its front just short of the face's plane
+    // you see the back of its skull); updateJaw puts the skull on it
     const fd = tmp2.copy(this.faceDir || this.fwd).normalize();
     this.face.position.copy(this.pos).addScaledVector(fd, 0.06);
     this.face.lookAt(tmp.copy(this.face.position).add(fd));
-    this.skull.position.copy(this.pos).addScaledVector(fd, -0.11);
-    this.skull.lookAt(this.face.position);
     // while it has you, nothing of it comes between its face and your eye: any piece of a limb across that line isn't
     // drawn (the camera is inside its reach, where a limb can't help crossing the view)
     if (camPos && this.glow > 0.05) this.clearView(camPos);
@@ -343,15 +355,14 @@ export class Sprawler {
     this.eyes[0].w.material.emissiveIntensity = (this.glow || 0) * 0.8;
     this.updateEyes(dt);
     this.updateJaw(dt);
-    updateJaw(this, dt);
-  }
-  updateJaw(dt) {
-    const want = this.jawDrop || 0;
-    if (Math.abs(want - this.jawNow) < 0.002 && !this.jawDirty) return;
-    this.jawNow += (want - this.jawNow) * (1 - Math.exp(-6 * dt)); this.jawDirty = Math.abs(want - this.jawNow) > 0.002;
-    const P = this.face.geometry.attributes.position, a = P.array, o = this.faceY0, top = -0.0125, bot = -0.1875, drop = this.jawNow * 0.21;
-    for (let i = 0; i < P.count; i++) { const y = o[i * 3 + 1]; a[i * 3 + 1] = y < top ? y - drop * Math.min(1, (top - y) / (top - bot)) : y; }
-    P.needsUpdate = true;
+    updateJaw(this);
+    // the neck: from the shoulders into the middle of the head, so the head is on the body wherever the jaw is
+    {
+      const h = V(0, 0.015, -0.075).applyQuaternion(this.face.quaternion).add(this.face.position), m = V().lerpVectors(B.shoulder, h, 0.5), n = this.neck;
+      this.bone(n.seg, B.shoulder, m, 0.105, 0.09); this.bone(n.seg.userData.seg2, m, h, 0.09, 0.08); n.kn.scale.setScalar(0.1); n.kn.position.copy(B.shoulder);
+      const c = this.collar, cm = V().lerpVectors(B.shoulder, B.shoulderL, 0.5);
+      this.bone(c.seg, B.shoulder, cm, 0.095, 0.09); this.bone(c.seg.userData.seg2, cm, B.shoulderL, 0.09, 0.085); c.kn.scale.setScalar(0.088); c.kn.position.copy(B.shoulderL);
+    }
   }
   clearView(camPos) {
     if (this.cleared) for (const m of this.cleared) m.visible = true;
@@ -396,8 +407,8 @@ export class Sprawler {
     const bs = this.blinkT <= 0 ? Math.max(0.05, Math.abs(Math.cos(Math.PI * this.blink))) : 1;
     for (const e of this.eyes) {
       e.x += (tx - e.x) * k; e.y += (ty - e.y) * k;
-      e.w.position.set(e.home.x + e.x * 0.016, e.home.y + e.y * 0.02, e.home.z);
-      e.pu.position.set(e.x * 0.0085, e.y * 0.002, 0.0008);
+      e.w.position.set(e.home.x + e.x * 0.012, e.home.y + e.y * 0.02, e.home.z);
+      e.pu.position.set(e.x * 0.0055, e.y * 0.0015, 0.0008);
       e.w.scale.y = bs;
     }
   }

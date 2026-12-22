@@ -1,106 +1,165 @@
-// The head: the user's face design on a shallow mask (curved like the front of a skull, so light shades it and it
-// has a profile from the side), with the picture's own eyes down in sunken sockets and a black skull behind. The mask
-// is one continuous surface. The lower face (the bottom teeth, the lower lip, the chin) is the jaw: it moves up and
-// down as one solid piece, and the skin between it and the top teeth (the open mouth and the cheeks beside it)
-// stretches or shortens to follow, so nothing ever separates. At rest the picture is exactly as drawn. Shutting, the
-// jaw rises until the bottom teeth meet the top ones and the face gets shorter, as a real one does; gaping, it drops
-// and the mouth opens wider. sprawler.bite: 0 as drawn, 1 shut, -1 as wide as it opens; sprawler.jawDrop opens it too.
+// The head: the user's face design as a real, closed shape. The picture is laid over a rounded mask (it curves away
+// at the temples and jaw, the eye holes are sunken sockets, the mouth is a hollow), and a black cranium grows
+// straight out of the mask's own outline and closes behind it, so there is no edge where the face stops and the
+// head starts, from any side.
+// The jaw is not a separate piece. The whole head has three shapes: as drawn, shut, and wide open. Every point of it,
+// face and cranium alike, slides in a straight line between them, so any position on the way is as whole as the three.
+// Shutting, the lower face comes up until the bottom teeth meet the top ones, and it broadens as it comes (a face
+// drawn long is narrow; let go, it isn't), so the cheeks always run on into the jaw. At rest it is exactly the picture.
+// sprawler.bite: 0 as drawn, 1 shut, -1 open wider; sprawler.jawDrop (staring, hunting) lets it hang open further.
 import * as THREE from 'three';
 
-const W = 480, H = 620, FW = 0.29, FH = 0.375, PX = FW / W;
-const DEPTH = 0.045;                  // how far the middle of the mask stands out from its edge
-const TOP = 363;                      // the picture's row just under the top teeth: above it nothing moves
-const JAW = 503;                      // the row just above the bottom teeth: from here down is the jaw, moved whole
-const SHUT = (JAW - TOP) / H * FH;    // how far it rises to bring the bottom teeth up to the top ones
-const GAPE = 0.04;                    // how far it drops as wide as it goes (bite -1)
-const DROP = 0.05;                    // and how far the monster's own jaw-drop (staring, hunting) lets it fall
-// the picture's two big black eye holes become sockets: centre (picture px) and half-size
-const SOCKETS = [[172, 206, 66, 74], [327, 206, 66, 74]];
-const SOCKET_DEPTH = 0.024;
-const pic = (px, py) => [(px / W - 0.5) * FW, (0.5 - py / H) * FH];
-const domeAt = (x, y) => { const u = x / (FW / 2), v = y / (FH / 2); return DEPTH * Math.sqrt(Math.max(0, 1 - 0.92 * u * u - 0.72 * v * v)); };
-export const depthAt = (x, y) => {
-  let z = domeAt(x, y);
-  for (const [px, py, rx, ry] of SOCKETS) {
-    const [cx, cy] = pic(px, py), u = (x - cx) / (rx * PX), v = (y - cy) / (ry * FH / H), r2 = u * u + v * v;
-    if (r2 < 1.25) z -= SOCKET_DEPTH * Math.max(0, 1 - r2 / 1.25) ** 0.8;
-  }
-  return z;
+const W = 480, H = 620, FW = 0.29, FH = 0.375, PX = FW / W, PY = FH / H;
+const CX = 247;                         // the face's middle in the picture
+const DEPTH = 0.058;                    // how far the middle of the face stands out
+const RISE = 138, FALL = 149;           // how far the chin goes (picture px): up to shut, down to as wide as it opens
+const GAPE = 0.45;                      // how much of FALL is the bite's own gape; the rest is jawDrop's
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const ss = (a, b, v) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+const mix = (a, b, t) => a + (b - a) * t;
+// a smooth line through a list of points
+const curve = (pts) => {
+  const n = pts.length, slope = pts.map((_, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)]; return (b[1] - a[1]) / (b[0] - a[0]); });
+  return (v) => {
+    if (v <= pts[0][0]) return pts[0][1];
+    for (let i = 1; i < n; i++) if (v <= pts[i][0]) {
+      const [a, p] = pts[i - 1], [b, q] = pts[i], h = b - a, t = (v - a) / h, u = 1 - t;
+      return p * u * u * (1 + 2 * t) + q * t * t * (1 + 2 * u) + h * t * u * (slope[i - 1] * u - slope[i] * t);
+    }
+    return pts[n - 1][1];
+  };
 };
+// the face's outline in the picture: half-widths left and right of the middle, by row
+export const OUTL = curve([[24, 0], [25, 18], [27, 30], [30, 43], [35, 57], [42, 72], [50, 86], [60, 99], [72, 111], [86, 122], [100, 131], [120, 140], [140, 146], [160, 148], [180, 150], [200, 152], [220, 152], [240, 150], [260, 147], [280, 145], [300, 141], [320, 137], [340, 132], [360, 127], [380, 123], [400, 118], [420, 112], [440, 107], [460, 102], [480, 96], [500, 90], [515, 85], [527, 78], [538, 70], [548, 60], [556, 50], [562, 39], [567, 26], [570, 13], [571, 0]]);
+export const OUTR = curve([[24, 0], [25, 18], [27, 32], [30, 45], [35, 60], [42, 75], [50, 89], [60, 103], [72, 116], [86, 128], [100, 137], [120, 146], [140, 152], [160, 154], [180, 156], [200, 158], [220, 158], [240, 157], [260, 155], [280, 153], [300, 151], [320, 147], [340, 144], [360, 140], [380, 136], [400, 132], [420, 128], [440, 123], [460, 118], [480, 112], [500, 106], [515, 100], [527, 93], [538, 84], [548, 73], [556, 60], [562, 47], [567, 32], [570, 16], [571, 0]]);
+// and when it is shut: the same, by the row each part has come up to
+const SHUTL = curve([[290, 144], [315, 141], [340, 136.5], [360, 130], [375, 122], [390, 110], [402, 97], [413, 79], [422, 58], [429, 34], [432, 22], [436, 8]]);
+const out = (r, left) => (left ? OUTL : OUTR)(r);
+// the mouth: its half-width by row, the line under the top teeth and the line over the bottom ones
+const mouthW = (r) => 102 - 0.239 * (Math.max(310, Math.min(540, r)) - 310);
+const topTeeth = (dx) => 367 - 0.0033 * Math.min(90, Math.abs(dx)) ** 2;
+const botTeeth = (dx) => 504 - 0.0030 * Math.min(90, Math.abs(dx)) ** 2;
+// the two eye holes: centre and half-size (picture px); a flat black floor for the eyes to move over
+const SOCKETS = [[174, 208, 62, 76], [321, 206, 60, 76]];
+const SOCKET_DEPTH = 0.024, MOUTH_DEPTH = 0.03;
 
-// the mask: a grid over the picture, with rows exactly on the edges that matter (so the teeth never bend), every
-// point pushed forward by depthAt
-const ROWS = (() => { const r = new Set([TOP, JAW, 350, 362, 520, 540]); for (let y = 0; y <= H; y += 8) r.add(y); r.add(H); return [...r].sort((a, b) => a - b); })();
-function maskGeometry() {
-  const g = new THREE.PlaneGeometry(FW, FH, 56, ROWS.length - 1), p = g.attributes.position, uv = g.attributes.uv;
-  for (let i = 0; i < p.count; i++) {
-    const r = ROWS[Math.floor(i / 57)], y = (0.5 - r / H) * FH;
-    p.setY(i, y); uv.setY(i, 1 - r / H); p.setZ(i, depthAt(p.getX(i), y));
+// how far a point of the picture stands forward
+// (lower: how far down the lower face it is, 0 at the cheekbones to 1 at the tip of the chin)
+const dome = (r, dx, lower = (r - 270) / 304) => {
+  // 0 in the middle to 1 on the outline, all the way round it (the crown and the chin are rounded ends)
+  const left = dx < 0, end = r < 170 ? ((170 - r) / 146) ** 2.05 : r > 495 ? ((r - 495) / 76) ** 2.6 : 0;
+  const a = r < 170 ? out(170, left) : r > 495 ? out(495, left) - 0.27 * (r - 495) : out(r, left);
+  const e = Math.min(1, (dx / a) ** 2 + end), v = r < 270 ? (270 - r) / 246 : Math.min(1, lower);
+  return DEPTH * Math.sqrt(1 - 0.85 * e) * Math.sqrt(1 - (r < 270 ? 0.25 : 0.45) * v * v);
+};
+function depth(r, dx, hollow = 1) {
+  let z = dome(r, dx);
+  for (const [sx, sy, rx, ry] of SOCKETS) {
+    const q = Math.hypot((CX + dx - sx) / rx, (r - sy) / ry);
+    if (q < 1) z = mix(z, dome(sy, sx - CX) - SOCKET_DEPTH, 1 - ss(0.72, 0.96, q));
   }
-  g.computeVertexNormals();
+  const t = topTeeth(dx) + 4, b = botTeeth(dx) - 4, ax = Math.abs(dx);
+  if (hollow && r > t && r < b) z -= hollow * MOUTH_DEPTH * ss(t, t + 22, r) * (1 - ss(b - 22, b, r)) * (1 - ss(mouthW(r) - 26, mouthW(r) - 8, ax));
+  return z;
+}
+export const socketFloor = (px) => { const s = SOCKETS[px < CX ? 0 : 1]; return dome(s[1], s[0] - CX) - SOCKET_DEPTH; };
+
+// where a point of the picture is in each of the three shapes, in metres on the face
+const at = (px, py, z) => [(px / W - 0.5) * FW, (0.5 - py / H) * FH, z];
+export const SHAPES = [
+  (r, dx) => at(CX + dx, r, depth(r, dx)),
+  // shut: the skin all round the mouth (the cheeks, the lips, the chin) shares the move smoothly, and inside the
+  // mouth the bottom teeth come up to the top ones
+  (r, dx) => {
+    const ax = Math.abs(dx), T = topTeeth(dx), B = botTeeth(dx), m = mouthW(r);
+    const w = r > 543 ? 1 : ss(m - 12, m, ax);          // 0 in the mouth, 1 on the skin
+    const yo = r - RISE * ss(270, 569, r);
+    const so = r < 290 ? 1 : mix(1, (SHUTL(yo) * (dx < 0 ? 1 : 1.07)) / Math.max(8, out(r, dx < 0)), ss(290, 330, r));
+    const si = r <= T ? 1 : r <= B ? 1 + 0.36 * ss(T, B, r) : 1.36;
+    const nx = dx * mix(si, so, w);
+    const yi = r <= T ? r : r <= B ? topTeeth(nx) : mix(topTeeth(nx), 543 - RISE * ss(270, 569, 543), (r - B) / (543 - B));
+    const y = mix(yi, yo, w);
+    return at(CX + nx, y, y < 270 ? depth(r, dx, 0) : dome(Math.max(270, r), dx, (y - 270) / (304 - RISE)));
+  },
+  // as wide open as it goes: the jaw down (and a little back) whole, the mouth and cheeks drawn long
+  (r, dx) => {
+    const T = topTeeth(dx), B = botTeeth(dx), m = mouthW(r), w = r > 543 ? 1 : ss(m - 12, m, Math.abs(dx));
+    const k = mix(clamp01((r - T) / (B - T)), ss(270, 569, r), w);
+    return at(CX + dx * (1 - 0.06 * k), r + FALL * k, depth(r, dx) - 0.012 * k);
+  },
+];
+
+function morphed(g, n, point) {
+  // point(i) -> [r, dx, place]: place(shape point) -> xyz (the cranium's rings are drawn back from the outline)
+  const sets = SHAPES.map((f, k) => { const a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set(point(i, f, k), i * 3); return a; });
+  const norm = sets.map((a) => { g.setAttribute('position', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('normal'); g.computeVertexNormals(); return g.attributes.normal; });
+  const less = (a, b) => { const d = new Float32Array(a.length); for (let i = 0; i < a.length; i++) d[i] = a[i] - b[i]; return new THREE.BufferAttribute(d, 3); };
+  g.setAttribute('position', new THREE.BufferAttribute(sets[0], 3)); g.setAttribute('normal', norm[0]);
+  g.morphTargetsRelative = true;
+  g.morphAttributes.position = [less(sets[1], sets[0]), less(sets[2], sets[0])];
+  g.morphAttributes.normal = [less(norm[1].array, norm[0].array), less(norm[2].array, norm[0].array)];
+  g.computeBoundingSphere(); g.computeBoundingBox();
   return g;
 }
-// the head behind the mask: an egg, narrower than the face's outline at the front, longer at the back (the cranium),
-// never coming through the mask (its front stays behind the mask's surface everywhere)
+const indexed = (cols, rows, wrap) => {
+  const ix = [], n = wrap ? cols : cols - 1;
+  for (let j = 0; j < rows - 1; j++) for (let i = 0; i < n; i++) { const a = j * cols + i, b = j * cols + (i + 1) % cols, c = a + cols, d = b + cols; ix.push(a, c, b, b, c, d); }
+  return ix;
+};
+
+// the mask: a grid that follows the picture. Its columns run down between the outline's two sides; across the mouth
+// its rows bend with the teeth, with a row exactly on each line where the jaw parts, so no tooth is ever bent
+const NC = 61;
+const ROWS = [24, 25, 27, 30, 35, 42, 50, 60, 72, 84, 96, 108, 120, 128, 136, 144, 154, 166, 180, 194, 208, 222, 236, 248, 258, 266, 274, 282, 290, 300, 310, 320, 330, 340, 350, 360, 367, 371, 377, 385, 395, 410, 425, 440, 455, 470, 482, 490, 497, 501, 504, 512, 520, 528, 536, 543, 549, 554, 559, 563, 566, 568.5, 570, 571];
+function maskGeometry() {
+  const g = new THREE.BufferGeometry(), n = NC * ROWS.length, src = [];
+  const uv = new Float32Array(n * 2);
+  ROWS.forEach((r0, j) => {
+    for (let i = 0; i < NC; i++) {
+      const t = (i / (NC - 1)) * 2 - 1, dx = t * out(r0, t < 0) * 1.07;
+      // the row's bend: none up at the cheeks or down at the chin, the teeth's own in between
+      const bt = topTeeth(dx) - 367, bb = botTeeth(dx) - 504;
+      const r = r0 + (r0 <= 367 ? bt * ss(290, 367, r0) : r0 <= 504 ? mix(bt, bb, (r0 - 367) / 137) : bb * (1 - ss(504, 569, r0)));
+      src.push([r, dx]); uv.set([(CX + dx) / W, 1 - r / H], (j * NC + i) * 2);
+    }
+  });
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.setIndex(indexed(NC, ROWS.length, false));
+  return morphed(g, n, (i, f) => f(src[i][0], src[i][1]));
+}
+// the cranium: it starts under the mask, close behind it, comes out to the mask's outline, and is drawn back and in
+// from there to a point behind the head
+const RINGS = [-1, 0, 0.1, 0.22, 0.36, 0.5, 0.64, 0.78, 0.9, 1];
 function skullGeometry() {
-  const g = new THREE.SphereGeometry(1, 28, 20), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    // wider at the top, a little narrower toward the jaw
-    const w = 0.088 * (y > 0 ? 1 + y * 0.12 : 1 + y * 0.18);
-    p.setXYZ(i, x * w, y * 0.158, z * (z > 0 ? 0.088 : 0.135));
-  }
-  g.computeVertexNormals();
-  return g;
+  const rows = [24.3, 25, 27, 30, 35, 43, 56, 68, 82, 98, 116, 136, 160, 190, 220, 250, 280, 300, 320, 340, 360, 380, 400, 420, 440, 460, 480, 498, 512, 524, 534, 543, 551, 558, 563, 567, 569.5, 570.7];
+  const loop = [...rows.map((r) => [r, -1]), ...rows.slice().reverse().map((r) => [r, 1])], NL = loop.length;
+  const g = new THREE.BufferGeometry();
+  g.setIndex(indexed(NL, RINGS.length, true));
+  const cy = (0.5 - 215 / H) * FH, cx = (CX / W - 0.5) * FW;
+  return morphed(g, NL * RINGS.length, (i, f) => {
+    const [r, side] = loop[i % NL], ring = RINGS[Math.floor(i / NL)], inset = ring < 0 ? 0.86 : 0.984;
+    const p = f(300 + (r - 300) * inset, side * out(r, side < 0) * inset), a = Math.max(0, ring) * Math.PI / 2, c = Math.cos(a), s = Math.sin(a);
+    return [mix(cx, p[0], c), mix(cy, p[1], c), mix(p[2] - 0.003, -0.165, s)];
+  });
 }
 export function buildJaw(S) {
   const face = S.face;
-  face.geometry.dispose(); face.geometry = maskGeometry();
+  face.geometry.dispose(); face.geometry = maskGeometry(); face.updateMorphTargets();
   // the monster's own jaw-drop used to stretch the face's lower half; it moves the jaw instead now
-  S.faceY0 = Float32Array.from(face.geometry.attributes.position.array);
   S.updateJaw = function (dt) { const want = this.jawDrop || 0; this.jawNow += (want - this.jawNow) * (1 - Math.exp(-6 * dt)); };
   // the picture's own eyes, down in the sockets (they still look about on their own: sprawler.updateEyes)
-  for (const e of S.eyes) { e.w.visible = true; e.home.z = depthAt(e.home.x, e.home.y) + 0.0015; e.w.position.z = e.home.z; }
-  const J = { ready: true, base: S.faceY0, last: null };
-  S.jawFx = J;
-  if (S.skull) { S.skull.geometry.dispose(); S.skull.geometry = skullGeometry(); S.skull.scale.set(1, 1, 1); }
-  else J.needSkull = true;
-  return J;
+  for (const e of S.eyes) { e.home.z = socketFloor((e.home.x / FW + 0.5) * W) + 0.002; e.w.position.z = e.home.z; }
+  S.jawFx = { ready: true };
 }
+// the skull is made after the face (sprawler.js)
+export function buildSkull(S) { S.skull.geometry.dispose(); S.skull.geometry = skullGeometry(); S.skull.scale.set(1, 1, 1); S.skull.updateMorphTargets(); }
 
-// each frame, after the sprawler has placed the face: the skull behind it, and the jaw where it should be
-const tv = new THREE.Vector3();
-const yTop = (0.5 - TOP / H) * FH, yJaw = (0.5 - JAW / H) * FH;
-// the cheek stretch (picture rows) and where across the face it takes over from the mouth's (picture px from the middle)
-const yCheek0 = (0.5 - 300 / H) * FH, yCheek1 = (0.5 - 600 / H) * FH, xMouth = 125 * PX, xCheek = 165 * PX;
-export function updateJaw(S, dt = 1 / 60) {
-  const J = S.jawFx; if (!J) return;
-  if (J.needSkull && S.skull) { J.needSkull = false; S.skull.geometry.dispose(); S.skull.geometry = skullGeometry(); S.skull.scale.set(1, 1, 1); }
-  const face = S.face;
-  // the skull: just behind the mask, turned with it, so the head is one shape
-  if (S.skull) {
-    face.updateMatrixWorld(true);
-    S.skull.position.copy(face.position).addScaledVector(tv.set(0, 0, 1).applyQuaternion(face.quaternion), -0.078);
-    S.skull.quaternion.copy(face.quaternion);
-  }
-  // where the jaw is: up to shut, down to gape; the monster's own jaw-drop opens it further
-  const b = Math.max(-1, Math.min(1, S.bite || 0));
-  const dy = (b >= 0 ? b * SHUT : b * GAPE) - (S.jawNow || 0) * DROP;
-  if (J.last !== null && Math.abs(dy - J.last) < 1e-5) return;
-  J.last = dy;
-  // the jaw moves whole; between it and the top teeth the skin follows in proportion; above, nothing moves
-  const P = face.geometry.attributes.position, a = P.array, o = J.base;
-  for (let i = 0; i < P.count; i++) {
-    const x = o[i * 3], y0 = o[i * 3 + 1];
-    // inside the mouth's width: the top teeth stay, the jaw moves whole, the open mouth between takes it all up
-    const km = y0 >= yTop ? 0 : y0 <= yJaw ? 1 : (yTop - y0) / (yTop - yJaw);
-    // out at the cheeks and the face's outline: the skin shares the move over a longer stretch, so the outline
-    // stays a smooth curve however far the jaw goes
-    const kc = y0 >= yCheek0 ? 0 : y0 <= yCheek1 ? 1 : (yCheek0 - y0) / (yCheek0 - yCheek1);
-    const ax = Math.abs(x), w = ax <= xMouth ? 0 : ax >= xCheek ? 1 : (ax - xMouth) / (xCheek - xMouth);
-    const k = km + (kc - km) * w * w * (3 - 2 * w);
-    const y = y0 + dy * k;
-    a[i * 3 + 1] = y; a[i * 3 + 2] = k === 0 ? o[i * 3 + 2] : depthAt(x, y);
-  }
-  P.needsUpdate = true; face.geometry.computeVertexNormals();
+// each frame, after the sprawler has placed the face: the cranium on it, and both where the jaw is
+export function updateJaw(S) {
+  if (!S.jawFx) return;
+  const face = S.face, skull = S.skull, b = Math.max(-1, Math.min(1, S.bite || 0)), drop = (S.jawNow || 0) * (1 - GAPE);
+  // -1 as wide as it goes, 0 as drawn, 1 shut: a bite shuts it from however far it was hanging
+  const j = b >= 0 ? mix(-drop, 1, b) : b * GAPE - drop;
+  for (const m of [face, skull]) if (m && m.morphTargetInfluences) { m.morphTargetInfluences[0] = Math.max(0, j); m.morphTargetInfluences[1] = Math.max(0, -j); }
+  if (skull) { skull.position.copy(face.position); skull.quaternion.copy(face.quaternion); skull.scale.copy(face.scale); }
 }
