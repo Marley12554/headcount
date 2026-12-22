@@ -14,7 +14,7 @@ on:
       mac:
         description: Which of GitHub's standard (free) Macs; another one if the queue for the first is long
         type: choice
-        options: [macos-26, macos-latest, macos-15]
+        options: [macos-26-intel, xcode-27, macos-26, macos-latest, macos-15, macos-15-intel]
 permissions:
   contents: read
 jobs:
