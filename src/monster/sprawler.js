@@ -276,7 +276,7 @@ export class Sprawler {
       if (L.step) {
         L.via = null;
         L.step.t += dt / L.step.dur;
-        if (L.step.t >= 1) { L.plant = L.step.to; L.step = null; }
+        if (L.step.t >= 1) { L.plant = L.step.to; L.step = null; if (this.onPlant) this.onPlant(L, L.plant); }
       } else if (this.grid && L.plant && !L.held && this.cutOff(A, L.plant.p)) {
         // a hold it can no longer reach without going through a wall (it has gone through a doorway, round a
         // corner): it lets go at once and takes a new one on this side, or hangs in close till it finds one

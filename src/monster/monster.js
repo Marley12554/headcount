@@ -7,6 +7,7 @@ import { NewBody, FACE_OFF } from './newbody.js';
 import { STAIR as S } from '../world/mapdraw.js';
 import { clamp, damp, lerp, angDiff, dampAngle } from '../util.js';
 import { Brain, stairSolid, placeOf } from './brain.js';
+import { hookMonsterSteps } from '../game/mstep.js';
 
 const SUBN = 5, SS = 0.2;
 // how long it holds you, face to face, before it goes in and everything goes black
@@ -849,6 +850,9 @@ export class Monster {
     return false;
   }
   footsteps(dt, vol) {
+    // each hand and foot sounds as it actually lands (mstep.js); this only says how quietly it's going
+    this.stepVol = vol;
+    if (this.stepsHooked || (this.stepsHooked = hookMonsterSteps(this, G))) return;
     const ph = this.body.phase, k = Math.floor(ph / Math.PI);
     if (k !== this.stepPhase) {
       this.stepPhase = k;
