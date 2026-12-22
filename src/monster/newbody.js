@@ -122,8 +122,8 @@ export class NewBody {
       this.s.set(this.head, fwd, S.grid, S.fy, this.fresh);
       for (let i = 0; i < 2; i++) {
         const a = this.arms[i], L = this.s.limbs.find((q) => q.name === ARM_LIMB[i]);
-        if (a.mode === 'ik') { L.plant = { p: V().copy(a.target), n: V().subVectors(this.head, a.target).normalize() }; L.step = null; L.via = null; L.held = true; }
-        else if (L.held) { L.held = false; L.plant = null; }
+        if (a.mode === 'ik') { L.plant = { p: V().copy(a.target), n: V().subVectors(this.head, a.target).normalize() }; L.step = null; L.via = null; L.held = true; L.elbow = a.elbow || null; }
+        else if (L.held) { L.held = false; L.plant = null; L.elbow = null; }
       }
     }
     this.fresh = false;

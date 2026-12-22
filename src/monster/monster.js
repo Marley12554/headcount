@@ -729,9 +729,8 @@ export class Monster {
       const rx = uz, rz = -ux, k = smooth((t - C_REACH) / (C_TEAR - C_REACH)), y = smooth((t - C_TEAR) / 0.2);
       for (const a of b.arms) {
         a.mode = 'ik'; a.grip = Math.min(1, (a.grip || 0) + dt * 6);
-        a.target.set(h.x - rx * a.sx * 0.24 + ux * 0.04, h.y - 0.27, h.z - rz * a.sx * 0.24 + uz * 0.04);
-        if (a === b.arms[0] && k > 0) a.target.lerp(tv.set(h.x - rx * a.sx * (0.13 + 0.45 * y), h.y + 0.1 + 0.2 * y, h.z - rz * a.sx * (0.13 + 0.45 * y)), k);
-        a.pole.set(this.pos.x - rx * a.sx * 0.9, this.pos.y + 1.4, this.pos.z - rz * a.sx * 0.9);
+        this.reach(a, h, ux, uz, rx, rz, 0.34, 0.08, 0.24, 0.82, 0.26, 0.0);
+        if (a === b.arms[0] && k > 0) { a.target.lerp(tv.set(h.x + rx * a.sx * (0.13 + 0.45 * y), h.y + 0.1 + 0.2 * y, h.z + rz * a.sx * (0.13 + 0.45 * y)), k); a.elbow.y += 0.3 * k; }
       }
     }
     if (t > C_TEAR && !e.torn) { e.torn = true; this.headOff.tear(pa, b.handWorld(0, tv)); pa.lightsOut(); }
@@ -741,7 +740,14 @@ export class Monster {
     if (e.held && this.state === 'take') b.s.bite = damp(b.s.bite, 0, 6, dt);
     if (t > C_DONE) { b.s.bite = 0; this.brain.setPlan('search', 'it has the robot; the other one was with it', { force: true, from: this.brain.k.belief ? this.brain.k.belief.t : G.t }); }
   }
-  letGo() { const b = this.body; b.headGoal = null; for (const a of b.arms) a.mode = 'hang'; }
+  letGo() { const b = this.body; b.headGoal = null; for (const a of b.arms) { a.mode = 'hang'; a.elbow = null; } }
+  // an arm round to someone's shoulder, from its own side: out past its face, the elbow wide, and in. at: their eyes;
+  // u: from them to it; r: its right. The hand (side, ahead of them, below their eyes), then the elbow the same way
+  reach(a, at, ux, uz, rx, rz, hs, ha, hb, es, ea, eb) {
+    const s = a.sx; // (its right arm is its right-hand one: crossed over, they'd come across its face)
+    a.target.set(at.x + rx * s * hs + ux * ha, at.y - hb, at.z + rz * s * hs + uz * ha);
+    (a.elbow = a.elbow || new THREE.Vector3()).set(at.x + rx * s * es + ux * ea, at.y - eb, at.z + rz * s * es + uz * ea);
+  }
   // ---- the well ----
   senseWell() {
     const s = this._sw || (this._sw = {});
@@ -931,7 +937,7 @@ export class Monster {
       const f = b.faceWorld ? b.faceWorld(new THREE.Vector3()) : b.headWorld(new THREE.Vector3());
       const fy = Math.atan2(-(f.x - e.x), -(f.z - e.z));
       p.yaw = yaw0 + angDiff(yaw0, fy) * kk;
-      const pt = Math.atan2(f.y - e.y - enc.lift, Math.hypot(f.x - e.x, f.z - e.z));
+      const pt = Math.atan2(f.y - (p.pos.y + p.eye + enc.lift), Math.hypot(f.x - e.x, f.z - e.z));
       p.pitch = lerp(pitch0, pt, kk);
       const cam = G.cam, sh = p.shake || 0;
       cam.position.set(p.pos.x + (Math.random() - 0.5) * sh, p.pos.y + p.eye + enc.lift + (Math.random() - 0.5) * sh, p.pos.z + (Math.random() - 0.5) * sh);
@@ -968,8 +974,7 @@ export class Monster {
     // its hands on your shoulders, at the edges of what you can see, its arms coming round from either side
     for (const a of b.arms) {
       a.mode = 'ik'; a.grip = Math.min(1, (a.grip || 0) + dt * 6);
-      a.target.set(e.x - rx * a.sx * 0.27 + ux * 0.2, e.y - 0.2, e.z - rz * a.sx * 0.27 + uz * 0.2);
-      a.pole.set(this.pos.x - rx * a.sx * 1.3, this.pos.y + 1.6, this.pos.z - rz * a.sx * 1.3);
+      this.reach(a, e, ux, uz, rx, rz, 0.33, 0.2, 0.25, 0.85, 1.0, 0.02);
     }
     if (t >= K_BLACK && !E.black) {
       // black, and the scream cut dead with it

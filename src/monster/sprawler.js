@@ -190,6 +190,19 @@ export class Sprawler {
       for (let i = 1; i <= n; i++) this.keepOut(J[i], J[i - 1], i === n && L.tipM != null ? L.tipM : (L.r ? L.r[0] : 0.05) + 0.03);
     }
   }
+  // a long arm taking hold of someone right in front of it, by a given elbow: drawn up behind the elbow (there's far
+  // more arm than the distance needs) and in from there, wherever it was before, in a moment
+  fold(L, A, T, dt) {
+    const n = L.len.length, J = L.J, E = this.inside(T, L.elbow), k = L.foldK = Math.min(1, (L.foldK || 0) + dt / 0.14);
+    const c = V().lerpVectors(A, E, 0.55).addScaledVector(UPV, 0.3).addScaledVector(this.fwd, -0.25);
+    for (let i = 0; i <= n; i++) {
+      const t = i / (n - 1), u = 1 - t;
+      const p = i === n ? T : i === n - 1 ? E : V().addScaledVector(A, u * u).addScaledVector(c, 2 * u * t).addScaledVector(E, t * t);
+      if (i > 0 && i < n - 1) this.keepOut(p, A, L.r[0] + 0.03);
+      if (L.init || L.initA) J[i].lerp(p, i === 0 ? 1 : k); else J[i].copy(p);
+    }
+    L.init = true;
+  }
   // p is where a joint wants to be, from is the joint before it (inside the room): if the way from one to the other
   // meets a surface first, p comes back to just short of it
   keepOut(p, from, margin) {
@@ -326,7 +339,7 @@ export class Sprawler {
       // a planted hand or foot sits on its hold, touching it: its last joint is let come right up to the surface
       // (every other joint is still kept off it)
       L.tipM = L.plant && !L.step ? L.r[L.r.length - 1] * 0.5 : null;
-      this.solve(L, A, T);
+      if (L.elbow) this.fold(L, A, T, dt); else { L.foldK = 0; this.solve(L, A, T); }
       if (L.tipM !== null) { const n = L.len.length, d = L.J[n].distanceTo(T); if (d > 1e-3 && d < 0.06) L.J[n].copy(T); }
       // each bone a little bowed (two pieces, the middle pushed out the way the limb bends), thinner toward its end
       const pole = this.toWorld(L.pole).normalize();
@@ -375,14 +388,14 @@ export class Sprawler {
   clearLine(camPos, f) {
     const v = V().subVectors(f, camPos), L = v.length(); if (L < 0.05) return;
     v.multiplyScalar(1 / L);
-    // closest approach of the segment a-b to the line of sight (camera to just short of the face)
-    const near = (a, b) => {
-      let best = 1e9;
-      for (let k = 0; k <= 8; k++) {
-        const q = tmp2.lerpVectors(a, b, k / 8), t = Math.max(0, Math.min(L - 0.06, (q.x - camPos.x) * v.x + (q.y - camPos.y) * v.y + (q.z - camPos.z) * v.z));
-        best = Math.min(best, Math.hypot(q.x - camPos.x - v.x * t, q.y - camPos.y - v.y * t, q.z - camPos.z - v.z * t) / Math.max(0.15, t / L));
+    // does the piece a-b (r thick) come across the face as you see it: anywhere nearer than the face, within its size
+    const across = (a, b, r) => {
+      for (let k = 0; k <= 16; k++) {
+        const q = tmp2.lerpVectors(a, b, k / 16).sub(camPos), t = q.dot(v);
+        if (t > L || t < -r) continue;
+        if (q.addScaledVector(v, -t).length() - r < 0.17 * Math.max(0, t) / L + 0.03) return true;
       }
-      return best;
+      return false;
     };
     for (const Lb of this.limbs) {
       Lb.meshes.forEach((m, i) => {
@@ -390,7 +403,7 @@ export class Sprawler {
         // in front of the face (between it and you) and near enough the line to show across it
         const ta = (a.x - camPos.x) * v.x + (a.y - camPos.y) * v.y + (a.z - camPos.z) * v.z, tb = (b.x - camPos.x) * v.x + (b.y - camPos.y) * v.y + (b.z - camPos.z) * v.z;
         if (Math.min(ta, tb) > L - 0.04) return;
-        if (near(a, b) < 0.24) { for (const o of [m.seg, m.seg.userData.seg2, m.kn]) if (o && o.visible) { o.visible = false; this.cleared.push(o); } }
+        if (across(a, b, m.seg.userData.r * 1.1)) { for (const o of [m.seg, m.seg.userData.seg2, m.kn]) if (o && o.visible) { o.visible = false; this.cleared.push(o); } }
       });
     }
   }
