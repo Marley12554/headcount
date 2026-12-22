@@ -9,6 +9,7 @@ import { Memory } from './clydemind.js';
 import { planRoute } from './route.js';
 import { inFoot } from '../world/world.js';
 import { outsideFollow, startOutsideLook, doOutsideLook } from './clydeoutside.js';
+import { stairLeadWanted, startStairLead, doStairLead } from './clydestairs.js';
 
 // The AI partner: an optional second body for a single player. It is you, but an AI: it walks, sprints,
 // crouches and tires with exactly your numbers (the same stepBody), bumps into the same walls, opens the same
@@ -84,6 +85,9 @@ const LINES = {
   markCleared: ['Okay, forgetting that one.', 'Fine. Cleared.', 'Okay.'],
   markedNo: ['You marked that as bad. Not going there.', 'That\'s the spot you said to avoid.', 'You told me to stay away from there.'],
   lead: ['Me? Fine.', 'Why is it always me.', 'Okay, okay. Stay close.', 'Right. Me first. Great.', 'If I scream, run.'],
+  leadDown: ['Me first. Down we go.', 'Why is it always me. Fine, down.', 'I\'ll take this flight. Stay a flight back.'],
+  leadUp: ['Me first. Up we go.', 'Fine. Up. Stay a flight back.', 'I\'ll take this flight.'],
+  leadStairEnd: ['That\'s as far as these go.', 'End of the stairs.'],
   leadNoSeen: ['I\'m not going first. I saw it up there.', 'No. It was ahead of us. I saw it.', 'Not that way. Not first.'],
   leadNoHeard: ['I heard something ahead. You sure?', 'Something\'s up there. I\'ll stay with you.', 'I\'m not walking into that noise first.'],
   leadBalk: ['Not past that. You marked it.', 'That\'s the spot you said to avoid.'],
@@ -843,6 +847,7 @@ export class Partner {
       else if (this.mode === 'lead') intent = this.doLead(dt);
       else if ((this.mode === 'check' || this.mode === 'return') && !(this.pauseT > 0)) intent = this.doCheck(dt);
       else if (this.mode === 'outlook') intent = doOutsideLook(this, dt);
+      else if (this.mode === 'stairlead') intent = doStairLead(this, dt);
     }
     // never into it: a step that would take it within reach of the thing in the building isn't taken
     const mo = G.monster;
@@ -1676,6 +1681,8 @@ export class Partner {
   }
   // You go first: a few steps ahead the way you're heading, opening doors and looking round corners before you get there
   startLead() {
+    // on the stairs, or in the stair doorway looking out onto them: the next flight first (clydestairs.js)
+    if (stairLeadWanted(this)) return startStairLead(this);
     if (!this.onFloor) { this.say('checkFar', { now: true }); return; }
     // something it saw or heard up ahead lately: it says so, and it doesn't
     const p = G.player, h = this.tagHead || { x: p.fwd.x, z: p.fwd.z };
