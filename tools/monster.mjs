@@ -14,7 +14,7 @@ await ev(() => {
   // put it somewhere (tests only; in play it is only ever placed once, at the start)
   P.put = (L, x, z, plan = 'roam') => { const mo = G.monster; mo.appear(L, x, z, 0); mo.brain.where = 'floor'; mo.brain.k.belief = null; mo.brain.setPlan(plan, 'test', { force: true }); };
   // run frames, watching it for jumps (anything over 0.6 m in a frame that isn't the catch)
-  P.run = (sec, keys = {}, each = null) => { const mo = G.monster; let last = mo.pos.clone(), jumps = 0, maxJ = 0; for (let t = 0; t < sec; t += 1 / 30) { P.frame(typeof keys === 'function' ? keys(t) : keys); const j = mo.pos.distanceTo(last); if (j > 0.6 && mo.state !== 'kill') jumps++; else maxJ = Math.max(maxJ, j); last.copy(mo.pos); if (each && each(t) === true) break; } return { jumps, maxJ }; };
+  P.run = (sec, keys = {}, each = null) => { const mo = G.monster; let last = mo.pos.clone(), jumps = 0, maxJ = 0; for (let t = 0; t < sec; t += 1 / 30) { P.frame(typeof keys === 'function' ? keys(t) : keys); const j = mo.pos.distanceTo(last); if (j > 0.6 && mo.state !== 'kill' && mo.state !== 'carry') jumps++; else maxJ = Math.max(maxJ, j); last.copy(mo.pos); if (each && each(t) === true) break; } return { jumps, maxJ }; };
   P.far = (L) => { const p = G.player; p.setPose(45.4, 0, 8.5, 0); p.zone = G.world.zoneFor(p.pos, p.zone); };
   P.place = (x, y, z, yaw = 0, pitch = 0) => { G.game.tp(x, y, z, yaw, pitch); G.player.vel.set(0, 0); G.player.stamina = 1; G.player.exhausted = false; };
   // one frame of the game, keys as given; watches the partner for jumps and for standing in you
@@ -251,16 +251,28 @@ await sec(7, 'search and remember', `
 
 // ---- 8. you die: it stays where it was (no reset), done for a while, and doesn't come for where you start ----
 await sec(8, 'after a catch', `
+  // it drags you off to its den on B2 (walking there while you're out, quicker than real time) and you come to
+  // there, with it gone off up the stairs
   G.director.canHunt = () => true; G.state = 'play'; G.ui.fadeBlack(0, 0);
   G.checkpoint = { L: 0, x: 20.6, y: 0, z: 20.1, yaw: Math.PI / 2 };
-  const [px, pz] = W(3, 20, 18); P.place(px, 12, pz, 0); G.flashlight.on = true;
-  const [mx, mz] = W(3, px + 2, pz); P.put(3, mx, mz, 'roam'); mo.yaw = Math.atan2(px - mx, pz - mz);
-  let killedAt = null;
-  P.run(8, {}, () => { if (mo.state === 'kill' && !killedAt) killedAt = mo.pos.clone(); return G.state === 'play' && killedAt && mo.state !== 'kill'; });
-  const after = mo.pos.clone();
-  rows.push('caught on floor 4 at ' + (killedAt ? fmt(killedAt) : '-') + '; you are back at the lobby stairs; it is at ' + fmt(after) + ' (' + B.plan + '), still there: ' + mo.active);
+  const [px, pz] = W(0, 12, 20.7); P.place(px, 0, pz, 0); G.flashlight.on = true;
+  const [mx, mz] = W(0, 13.5, 20.7); P.put(0, mx, mz, 'hunt'); mo.yaw = Math.atan2(px - mx, pz - mz);
+  let killedAt = null, carried = false, blackT = 0, jumps = 0, last = mo.pos.clone();
+  for (let t = 0; t < 40; t += 1 / 30) {
+    P.frame({});
+    if (mo.state === 'kill' && !killedAt) killedAt = mo.pos.clone();
+    if (mo.state === 'carry') { carried = true; blackT += 1 / 30; } else if (mo.pos.distanceTo(last) > 0.6 && mo.state !== 'kill') jumps++;
+    last.copy(mo.pos);
+    if (G.state === 'play' && killedAt && mo.state !== 'kill' && mo.state !== 'carry') break;
+  }
+  const p = G.player, dist = mo.pos.distanceTo(p.pos);
+  rows.push('caught in the lobby at ' + (killedAt ? fmt(killedAt) : '-') + '; dragged off: ' + carried + ' (' + blackT.toFixed(1) + ' s out cold); you came to on level ' + Math.round(p.pos.y / 4) + ' at ' + fmt(p.pos) + '; it is ' + dist.toFixed(1) + ' m off (' + B.where + ' ' + mo.level + ', ' + B.plan + ')');
   if (!mo.active) fails.push('it was reset/removed when you came back');
-  if (killedAt && after.distanceTo(killedAt) > 1.5) fails.push('it jumped somewhere when you came back');
+  if (!carried) fails.push('it did not take you anywhere');
+  if (Math.round(p.pos.y / 4) !== -2) fails.push('you did not come to on B2');
+  if (dist < 12 && B.where === 'floor' && mo.level === -2) fails.push('it is still right by you (' + dist.toFixed(1) + ' m)');
+  if (blackT > 12) fails.push('out cold too long (' + blackT.toFixed(1) + ' s)');
+  if (jumps) fails.push(jumps + ' jumps outside the blackout');
   let minD = 99;
   P.run(25, {}, () => { minD = Math.min(minD, mo.pos.distanceTo(G.player.pos)); });
   rows.push('in the 25 s after, it came no closer than ' + minD.toFixed(1) + ' m to you; plan ' + B.plan);
@@ -326,22 +338,52 @@ await sec(11, 'chase through the stairwell', `
     }
     return { caught, stairAt, top, lastHunt, wi, py: G.player.pos.y };
   };
-  for (const dir of ['up', 'down']) {
-    const sd3 = G.world.stair.door(3); sd3.open(16, 20.7, 3, true); if (dir === 'down') G.world.stair.door(0).open(19, 20.7, 3, true);
-    const [px, pz] = W(3, 14, 20.7); P.place(px, 12, pz, Math.PI / 2);
-    const [mx, mz] = W(3, 3, 20.7); P.put(3, mx, mz, 'roam'); P.run(1);
-    B.believe({ who: 'player', where: 'floor', level: 3, x: px, y: 12, z: pz, kind: 'seen', vx: 0, vz: 0 });
+  // (the stair doors on B2, B1 and the lobby are ordinary doors; you've opened the ones you go through)
+  for (const [dir, L0, L1] of [['up', -2, 0], ['down', 0, -2]]) {
+    G.world.stair.door(L0).open(16, 20.7, 3, true); G.world.stair.door(L1).open(19, 20.7, 3, true);
+    const [px, pz] = W(L0, 14, 20.7); P.place(px, L0 * 4, pz, Math.PI / 2);
+    const [mx, mz] = W(L0, 3, 20.7); P.put(L0, mx, mz, 'roam'); P.run(1);
+    B.believe({ who: 'player', where: 'floor', level: L0, x: px, y: L0 * 4, z: pz, kind: 'seen', vx: 0, vz: 0 });
     B.setPlan('hunt', 'test: seen', { force: true, stare: 2.5 });
-    let way = [[17.5, 20.7], [19.6, 20.6], [21.65, 18], [21.65, 14.5], [19.35, 14.5], [19.35, 19.3]];
-    if (dir === 'down') { const r = B.stairLegs({ level: 3, x: 16, z: 20.7, inStair: false }, { level: 0, x: 17.5, z: 20.7 }, () => true); way = [[17.5, 20.7]].concat(r.filter((w) => w.kind === 'stair').map((w) => [w.x, w.z])).concat([[17.5, 20.7], [14, 20.7], [10, 20.7], [6, 20.7]]); }
+    const r = B.stairLegs({ level: L0, x: 16, z: 20.7, inStair: false }, { level: L1, x: 17.5, z: 20.7 }, () => true);
+    const way = [[17.5, 20.7]].concat(r.filter((w) => w.kind === 'stair').map((w) => [w.x, w.z])).concat([[17.5, 20.7], [14, 20.7], [10, 20.7], [6, 20.7]]);
     const o = runRoute(way, 40);
-    rows.push(dir + ': you ran ' + (dir === 'up' ? 'up a flight to the next landing' : 'down three floors and out into the lobby') + ' with a 2.5 s start; it was in the stairwell at ' + (o.stairAt === null ? 'never' : o.stairAt.toFixed(1) + ' s') + ', top speed ' + o.top.toFixed(1) + ' m/s, ' + (o.caught !== null ? 'caught you at ' + o.caught.toFixed(1) + ' s' : 'did not catch you; last hunting at ' + o.lastHunt.toFixed(1) + ' s'));
+    rows.push(dir + ': you ran ' + (dir === 'up' ? 'up from B2 to the lobby and out onto it' : 'down from the lobby to B2 and out onto it') + ' with a 2.5 s start; it was in the stairwell at ' + (o.stairAt === null ? 'never' : o.stairAt.toFixed(1) + ' s') + ', top speed ' + o.top.toFixed(1) + ' m/s, ' + (o.caught !== null ? 'caught you at ' + o.caught.toFixed(1) + ' s' : 'did not catch you; last hunting at ' + o.lastHunt.toFixed(1) + ' s'));
     if (o.stairAt === null) fails.push(dir + ': never followed into the stairwell');
     if (o.caught === null) fails.push(dir + ': gave up (last hunting ' + o.lastHunt.toFixed(1) + ' s)');
     if (o.top < 4.8) fails.push(dir + ': too slow (' + o.top.toFixed(1) + ' m/s)');
     // let the catch play out and you come back before the next run
     P.run(15, {}, () => G.state === 'play' && mo.state !== 'kill' && mo.state !== 'fed');
   }
+  return { rows, fails };
+`);
+// ---- 12. noise somewhere: it doesn't walk at it, it waits where you'll come through (here, the landing below) ----
+await sec(12, 'waits where you will come through', `
+  G.director.canHunt = () => true; G.state = 'play'; G.ui.fadeBlack(0, 0);
+  G.checkpoint = { L: 0, x: 20.6, y: 0, z: 20.1, yaw: Math.PI / 2 };
+  G.world.stair.door(-2).open(16, 20.7, 3, true); G.world.stair.door(0).open(16, 20.7, 3, true);
+  P.place(19.6, 4, 20.6, Math.PI);
+  const [mx, mz] = W(0, 10, 20.7); P.put(0, mx, mz, 'roam'); B.pd.pause = 99; P.run(0.5);
+  // a row up on the stairs: talking, feet going back and forth
+  G.noiseSrc = 'partner'; G.noise(19.6, 4.2, 20.6, 8, 'voice'); G.noiseSrc = null;
+  for (let i = 0; i < 6; i++) { G.noise(19.6, 4.2, 20.6, 15, 'step'); P.run(0.4); }
+  const plan0 = B.plan, why0 = B.why;
+  let at = null;
+  P.run(40, {}, () => { if (B.plan === 'ambush' && B.legs && B.arrived() && !at) at = mo.pos.clone(); return !!at; });
+  const r = B.stairLegs({ level: 1, x: 19.6, z: 20.6, inStair: true }, { level: -2, x: 17.5, z: 20.7 }, () => true);
+  const way = (r || []).filter((w) => w.kind === 'stair').map((w) => [w.x, w.z]);
+  let wi = 0, caught = null;
+  for (let t = 0; t < 30; t += 1 / 30) {
+    const p = G.player; let keys = {};
+    if (wi < way.length) { const [x, z] = way[wi], dx = x - p.pos.x, dz = z - p.pos.z; if (Math.hypot(dx, dz) < 0.6) wi++; p.yaw = Math.atan2(-dx, -dz); keys = { KeyW: true }; }
+    P.frame(keys);
+    if (mo.state === 'kill') { caught = t; break; }
+  }
+  rows.push('a row on the stairs above the lobby; it was on the lobby floor: ' + plan0 + ' (' + why0 + '); waited at ' + (at ? fmt(at) + ' (' + B.where + ')' : 'nowhere') + '; you came down: ' + (caught !== null ? 'grabbed at ' + caught.toFixed(1) + ' s' : 'not grabbed'));
+  if (plan0 !== 'ambush') fails.push('did not go to wait for you');
+  if (!at || at.y > 0.5 || at.y < -0.5) fails.push('did not wait on the landing below');
+  if (caught === null) fails.push('you got past it');
+  P.run(15, {}, () => G.state === 'play' && mo.state !== 'kill' && mo.state !== 'carry');
   return { rows, fails };
 `);
 if (bad) console.log(`${bad} section(s) failed`); else console.log('all ok');

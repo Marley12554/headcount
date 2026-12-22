@@ -127,6 +127,10 @@ export class NewBody {
     }
     this.fresh = false;
     this.s.speed = sp;
+    // which way its face points: the body's heading turned by its neck
+    { const Y = yaw + this._yaw, Pi = this._pitch; this.s.faceDir = (this.s.faceDir || V()).set(Math.sin(Y) * Math.cos(Pi), Math.sin(Pi), Math.cos(Y) * Math.cos(Pi)); }
+    // what its eyes are on: what it's looking at; else you, if it can see you; else nothing in particular
+    { const B = G.monster && G.monster.brain; this.s.gaze = this.lookW > 0.2 ? this.look : B && B.seeP && G.player ? G.player.eyePos(this._gz || (this._gz = V())) : null; }
     if (G.cam && G.cam.fov) { const el = G.renderer && G.renderer.domElement, h = (el && el.height) || innerHeight; this.s.pxK = Math.tan((G.cam.fov * Math.PI) / 360) / Math.max(200, h / 2); }
     this.s.update(dt, G.cam ? G.cam.position : null);
     // the face a little bigger as it lunges or opens on you

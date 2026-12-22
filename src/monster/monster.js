@@ -444,7 +444,7 @@ export class Monster {
     this.t += dt;
     const b = this.body, B = this.brain;
     b.look.copy(this.eye(tv2)); b.lookW = this.state === 'roam' || this.state === 'dormant' ? 0 : 1;
-    const s = this.state === 'kill' || this.state === 'take' ? null : (this.state === 'well' ? this.senseWell() : this.sense());
+    const s = this.state === 'kill' || this.state === 'take' || this.state === 'carry' ? null : (this.state === 'well' ? this.senseWell() : this.sense());
     B.update(dt);
     switch (this.state) {
       case 'peek': this.doPeek(dt, s); break;
@@ -453,6 +453,7 @@ export class Monster {
       case 'well': this.doWell(dt, s); break;
       case 'kill': this.doKill(dt); break;
       case 'take': this.doTake(dt); break;
+      case 'carry': this.doCarry(dt); break;
     }
     if (!this.active) { this.updateAudio(dt, null); return; }
     if (s) this.react(dt, s);
@@ -472,7 +473,7 @@ export class Monster {
     this.updateAudio(dt, s);
   }
   solid() {
-    if (this.state === 'kill' || this.state === 'well') return;
+    if (this.state === 'kill' || this.state === 'well' || this.state === 'carry') return;
     const pz = placeOf(G.player.pos, G.player.zone), me = this.brain.myPlace();
     if (pz.where !== me.where || (me.where === 'floor' && pz.level !== me.level)) return;
     const p = G.player.pos, dx = p.x - this.pos.x, dz = p.z - this.pos.z, d = Math.hypot(dx, dz), r = 0.52;
@@ -922,9 +923,106 @@ export class Monster {
     if (this.t > 2.8 && !this.enc.respawned) {
       this.enc.respawned = true;
       p.encShake = 0; p.shake = 0;
+      // it takes you away with it, down to its den, and you come to there. Else you're back at your checkpoint
+      if (this.startCarry()) return;
       G.audio.setDuck(1, 1.5);
       G.game.respawn();
     }
+  }
+  // ================= after a catch: it drags you off to its den =================
+  // The bottom basement floor, its far corner from the stairs. It really walks there (down the stairs, through the
+  // doors, all of it) while the screen is black, only quicker than real time: you've blacked out
+  denSpot() {
+    if (this.den !== undefined) return this.den;
+    this.den = null;
+    const f = G.world.floors.get(-2); if (!f) return null;
+    const g = f.grid, cands = this.candidates(-2).wall;
+    let best = null, bd = -1;
+    for (const c of cands) {
+      const d = Math.hypot(c[0] - 17.5, c[1] - 20.7);
+      if (d <= bd || d > 40) continue;
+      if (!g.findPath(16.5, 20.7, c[0], c[1], 30000)) continue;
+      bd = d; best = c;
+    }
+    if (best) this.den = { L: -2, x: best[0], y: -8, z: best[1] };
+    return this.den;
+  }
+  startCarry() {
+    const D = G.director, B = this.brain;
+    if ((D && D.finale) || this.finale) return false;
+    const den = this.denSpot(); if (!den) return false;
+    if (!B.go({ where: 'floor', level: -2, x: den.x, z: den.z }, { speed: 2.4, stopAt: 0.6 })) return false;
+    B.plan = 'carry'; B.why = 'it has you: down to its den';
+    this.setState('carry', { kind: 'carry', simT: 0, dragT: 0, phase: 'go' });
+    for (const a of this.body.arms) a.mode = 'hang';
+    this.body.headGoal = null;
+    G.audio.setDuck(0.35, 1);
+    return true;
+  }
+  doCarry(dt) {
+    const B = this.brain, b = this.body, E = this.enc;
+    G.state = 'cut';
+    // the time it takes, squeezed: about sixteen of its seconds to each of yours
+    const n = Math.max(1, Math.round(dt * 30 * 16));
+    for (let i = 0; i < n; i++) {
+      E.simT += 1 / 30;
+      if (E.phase === 'go') {
+        let moving = B.walk(1 / 30);
+        // its way was cut (the lift car sitting in the shaft, say): it works out another, a few times
+        if (!moving && !(B.legs && B.arrived()) && (E.tries = (E.tries || 0) + 1) <= 4) moving = B.go({ where: 'floor', level: -2, x: this.den.x, z: this.den.z }, { speed: 2.4, stopAt: 0.6 });
+        const there = B.where === 'floor' && this.level === -2 && Math.hypot(this.pos.x - this.den.x, this.pos.z - this.den.z) < 1.5;
+        // there, or as far as it could get: it leaves you where it is (in the shaft it finishes the climb first)
+        if (there || ((!moving || E.simT > 150) && B.where !== 'shaft')) { E.phase = 'drop'; E.dropT = 0; E.at = this.dropSpot(); G.audio.play('hit', { vol: 0.35 }); break; }
+      } else if (E.phase === 'leave') {
+        if (!E.away) { E.away = B.roamDest() || { where: 'stair', level: Math.min(20, E.at.L + 2) }; if (!B.go(E.away, { speed: 1.6 })) B.legs = null; }
+        if (B.legs) B.walk(1 / 30);
+        E.leaveT += 1 / 30;
+        if (E.leaveT > 14) { this.wake(); return; }
+      } else break;
+    }
+    // what you hear of it, out cold: being dragged, its steps, now and then a knock on a step
+    E.dragT -= dt;
+    if (E.phase === 'go' && E.dragT <= 0) {
+      E.dragT = 0.35 + Math.random() * 0.25;
+      G.audio.play('mdrag', { vol: 0.5 });
+      if (Math.random() < 0.5) G.audio.play('mstep', { vol: 0.35 });
+      if (B.where === 'stair' && Math.random() < 0.35) G.audio.play('knock', { vol: 0.25 });
+    }
+    // left there: a moment, then it goes
+    if (E.phase === 'drop') {
+      E.dropT += dt; b.speed = 0;
+      if (E.dropT > 1.2) {
+        E.phase = 'leave'; E.leaveT = 0;
+        // it leaves this floor to you a while: up the stairs to hunt
+        B.backoffUntil = G.t + 90; B.backoffLevel = E.at.L; B.k.belief = null;
+        B.plan = 'roam'; B.pd = { n: 99 }; B.legs = null; B.planT = 0;
+      }
+    }
+  }
+  // where it puts you down: where it stands (on the stairs, the nearest landing)
+  dropSpot() {
+    const B = this.brain;
+    if (B.where === 'floor' && this.level !== null) return { L: this.level, x: this.pos.x, z: this.pos.z };
+    const L = Math.max(-2, Math.min(20, Math.round(this.pos.y / 4)));
+    return { L, x: 20.6, z: 20.1, landing: true };
+  }
+  // you come to where it left you
+  wake() {
+    const at = this.enc.at, keep = G.checkpoint;
+    let c;
+    if (at.landing) c = { L: at.L, x: at.x, y: at.L * 4, z: at.z, yaw: Math.PI / 2 };
+    else {
+      const g = G.world.floors.get(at.L).grid, w = g.nearestWalkable(at.x, at.z, 2) || [at.x / SS, at.z / SS];
+      c = { L: at.L, x: (w[0] + 0.5) * SS, y: at.L * 4, z: (w[1] + 0.5) * SS, yaw: Math.atan2(-(17.5 - at.x), -(20.7 - at.z)) + Math.PI };
+    }
+    this.setState('fed', { kind: 'fed' });
+    // it never got away from where it put you down (its way off the floor was shut): you're back at your
+    // checkpoint instead, as before, and it stays where it is
+    const B = this.brain, far = B.where !== 'floor' || this.level !== c.L || Math.hypot(this.pos.x - c.x, this.pos.z - c.z) > 12;
+    if (!far) { G.audio.setDuck(1, 1.5); G.game.respawn(); return; }
+    this.carried = true;
+    G.checkpoint = c; G.game.respawn(); G.checkpoint = keep;
+    this.carried = false;
   }
   // you're back (at your checkpoint): it isn't. It's where it was, done with you for now
   onPlayerRespawn(ck) {
@@ -932,6 +1030,8 @@ export class Monster {
     if (!this.active) return;
     b.headGoal = null; b.tilt = 0; for (const a of b.arms) a.mode = 'hang';
     if (this.state === 'kill' || this.state === 'hunt' || this.state === 'take') this.state = 'fed';
+    // it dragged you down here and has already gone off: it carries on with that
+    if (this.carried) { this.state = 'roam'; if (this.breath) this.breath.set(0, 0.2); this.presence = 0; return; }
     this.brain.afterRespawn(ck);
     if (this.breath) this.breath.set(0, 0.2);
     this.presence = 0;

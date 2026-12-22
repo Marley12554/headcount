@@ -6,6 +6,7 @@
 // FABRIK, on each limb).
 import * as THREE from 'three';
 import faceURL from './sprawler_face.png';
+import eyeURL from './sprawler_eye.png';
 
 // matte black, and untouched by the haze, so it stays a hard black shape at any distance: something laid over the
 // corridor rather than part of it
@@ -36,12 +37,26 @@ export class Sprawler {
   constructor(scene) {
     this.scene = scene;
     this.root = new THREE.Group(); this.root.name = 'sprawler'; scene.add(this.root);
-    // the face: a flat cut-out from the picture, always turned to you
+    // the face: a flat cut-out from the picture, turned the way its head is turned; its eyes are separate and look about
     const tex = new THREE.TextureLoader().load(faceURL); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
     // lit like the rest of the room (dark until a light finds it) and cut out with a hard edge, so it writes depth and
     // anything in front of it hides it
-    this.face = new THREE.Mesh(new THREE.PlaneGeometry(0.29, 0.375), new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.45, side: THREE.FrontSide }));
+    this.face = new THREE.Mesh(new THREE.PlaneGeometry(0.29, 0.375), new THREE.MeshLambertMaterial({ map: tex, color: 0x8c8884, alphaTest: 0.45, side: THREE.FrontSide }));
     this.root.add(this.face);
+    // the eyes, cut out of the picture and put back on their own: the white, and a black pupil on it. Each slides about
+    // in its socket and the pupil in its white, so they look at things before the head comes round
+    const etex = new THREE.TextureLoader().load(eyeURL); etex.colorSpace = THREE.SRGBColorSpace;
+    const ewhite = new THREE.MeshLambertMaterial({ map: etex, color: 0xb8b6b0, alphaTest: 0.35, emissive: 0x0b0b0a, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+    const epupil = new THREE.MeshBasicMaterial({ color: 0x050505, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+    const PX = 0.29 / 480;
+    this.eyes = [[173.5, 211], [322, 210.5]].map(([x, y]) => {
+      const w = new THREE.Mesh(new THREE.PlaneGeometry(64 * PX, 32 * PX), ewhite);
+      const pu = new THREE.Mesh(new THREE.CircleGeometry(9.5 * PX, 18), epupil); pu.position.z = 0.0008; w.add(pu);
+      const home = V((x / 480 - 0.5) * 0.29, (0.5 - y / 620) * 0.375, 0.0015);
+      w.position.copy(home); this.face.add(w);
+      return { w, pu, home, x: 0, y: 0, px: 0, py: 0 };
+    });
+    this.blinkT = 3 + Math.random() * 4; this.blink = 0; this.sac = { x: 0, y: 0, t: 0 };
     // a black skull behind the face, so it has a back from the side
     this.skull = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), BLACK); this.skull.scale.set(1, 1.3, 1.1); this.root.add(this.skull);
     this.segGeo = new THREE.CylinderGeometry(0.78, 1, 1, 8, 1); this.segGeo.translate(0, 0.5, 0); // narrower at the far end
@@ -297,14 +312,37 @@ export class Sprawler {
     // torso: shoulder to pelvis through a bend
     const TJ = [B.shoulder, B.mid, B.pelvis];
     this.torso.forEach((m, i) => { const mid = V().lerpVectors(TJ[i], TJ[i + 1], 0.5); this.bone(m.seg, TJ[i], mid, m.seg.userData.r * 1.05, m.seg.userData.r); this.bone(m.seg.userData.seg2, mid, TJ[i + 1], m.seg.userData.r, m.seg.userData.r * 0.95); m.kn.position.copy(TJ[i + 1]); });
-    // the head and its face, turned to you
-    // the skull sits behind the face (its front just short of the face's plane), so it never covers it
-    this.face.position.copy(this.pos);
-    if (camPos) {
-      const toCam = tmp2.subVectors(camPos, this.pos).normalize();
-      this.face.lookAt(camPos); this.skull.lookAt(camPos);
-      this.face.position.addScaledVector(toCam, 0.06);
-      this.skull.position.copy(this.pos).addScaledVector(toCam, -0.11);
-    } else this.skull.position.copy(this.pos).addScaledVector(this.fwd, -0.11);
+    // the head and its face, turned the way its head is turned (only as far round as its neck goes: from behind
+    // you see the back of its skull). The skull sits behind the face, its front just short of the face's plane
+    const fd = tmp2.copy(this.faceDir || this.fwd).normalize();
+    this.face.position.copy(this.pos).addScaledVector(fd, 0.06);
+    this.face.lookAt(tmp.copy(this.face.position).add(fd));
+    this.skull.position.copy(this.pos).addScaledVector(fd, -0.11);
+    this.skull.lookAt(this.face.position);
+    this.updateEyes(dt);
+  }
+  // where the eyes look: at what it's looking at (you, a sound, a doorway), with small quick jumps of their own
+  updateEyes(dt) {
+    this.face.updateMatrixWorld(true);
+    let ax = 0, ay = 0;
+    if (this.gaze) {
+      const l = this.face.worldToLocal(tmp.copy(this.gaze));
+      ax = Math.atan2(l.x, Math.max(0.05, l.z)); ay = Math.atan2(l.y, Math.hypot(l.x, Math.max(0.05, l.z)));
+    }
+    const S = this.sac; S.t -= dt;
+    if (S.t <= 0) { S.t = 0.4 + Math.random() * 1.8; S.x = (Math.random() - 0.5) * (this.gaze ? 0.15 : 0.9); S.y = (Math.random() - 0.5) * (this.gaze ? 0.1 : 0.4); }
+    ax += S.x; ay += S.y;
+    const cl = (v, a) => Math.max(-1, Math.min(1, v / a));
+    const tx = cl(ax, 0.9), ty = cl(ay, 0.7), k = 1 - Math.exp(-22 * dt);
+    // a blink now and then: quick, both together
+    this.blinkT -= dt;
+    if (this.blinkT <= 0) { this.blink += dt / 0.16; if (this.blink >= 1) { this.blink = 0; this.blinkT = 2.5 + Math.random() * 6; } }
+    const bs = this.blinkT <= 0 ? Math.max(0.05, Math.abs(Math.cos(Math.PI * this.blink))) : 1;
+    for (const e of this.eyes) {
+      e.x += (tx - e.x) * k; e.y += (ty - e.y) * k;
+      e.w.position.set(e.home.x + e.x * 0.016, e.home.y + e.y * 0.02, e.home.z);
+      e.pu.position.set(e.x * 0.0085, e.y * 0.002, 0.0008);
+      e.w.scale.y = bs;
+    }
   }
 }

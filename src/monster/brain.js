@@ -355,6 +355,14 @@ export class Brain {
         if (this.plan !== 'stalk') return this.setPlan('stalk', 'it can hear them moving about, close');
         return;
       }
+      // voices, or a lot of noise, somewhere off from it: not straight there (they'd hear it coming), but round to
+      // where they'll have to come through next, to wait for them out of sight
+      const noisy = b.kind === 'heard' && (b.sound === 'voice' || (b.run || 0) >= 4);
+      if (canHunt && noisy && dB > 9 && age < 3 && this.plan !== 'ambush' && G.t - (this.noisyAmbushT ?? -1e9) > 50) {
+        this.noisyAmbushT = G.t;
+        return this.setPlan('ambush', b.sound === 'voice' ? 'voices over there: it waits where they will come through' : 'a lot of noise over there: it waits where they will come through', { from: b.t, level: b.level, near: { where: b.where, level: b.level, x: b.x, y: b.y, z: b.z } });
+      }
+      if (this.plan === 'ambush' && this.pd.near && this.planT < 55) return;
       if (this.plan === 'stalk' && age < 8) return;
       if (this.plan === 'search' && age > 6) return;
       // it went to look twice round here and found nothing, and here's another sound: someone is about and keeping out of
@@ -400,7 +408,7 @@ export class Brain {
     this.planT += dt;
     this.perceive(dt);
     // the actions it does with its whole body run themselves; this waits for them to hand back
-    if (mo.state === 'peek' || mo.state === 'stand' || mo.state === 'creep' || mo.state === 'well' || mo.state === 'kill' || mo.state === 'take') return false;
+    if (mo.state === 'peek' || mo.state === 'stand' || mo.state === 'creep' || mo.state === 'well' || mo.state === 'kill' || mo.state === 'take' || mo.state === 'carry') return false;
     this.decideT -= dt;
     if (this.decideT <= 0) { this.decideT = 0.3; this.decide(); }
     this.encShake = 0;
@@ -853,6 +861,13 @@ export class Brain {
   // wait out of sight by the way off the floor you have used, listening
   doAmbush(dt) {
     const mo = this.mo, K = this.k;
+    if (!this.pd.spot && this.pd.near && !this.pd.tried) {
+      // waiting for them where it expects them next: a landing they'll come down (or up) to, or a doorway on their
+      // way out of that floor
+      this.pd.tried = true;
+      const w = this.waitFor(this.pd.near);
+      if (w) { this.pd.spot = w.spot; this.pd.at = w.at; this.pd.how = w.how; this.note(`ambush ${w.how}`); this.go(w.spot, { speed: 2.2, sneak: true, stopAt: 0.35 }); }
+    }
     if (!this.pd.spot) {
       const L = this.pd.level ?? (K.belief && K.belief.level);
       if (L === undefined || L === null) { this.setPlan('roam', 'no floor to watch'); return; }
@@ -875,6 +890,42 @@ export class Brain {
     mo.yaw = dampAngle(mo.yaw, Math.atan2(this.pd.at.x - mo.pos.x, this.pd.at.z - mo.pos.z), 1.5, dt);
     this.pd.wait = (this.pd.wait || 0) + dt;
     if (this.pd.wait > 55) this.setPlan('roam', 'waited; nobody came');
+  }
+  // where to wait for someone heard at n: on the stairs, the landing between them and it (they come to it, it doesn't
+  // go to them); on a floor, beside the first doorway on their way to the stairs, on the far side of it from them
+  waitFor(n) {
+    const mo = this.mo, myY = this.where === 'stair' ? mo.pos.y : (mo.level ?? 0) * 4;
+    if (n.where === 'stair') {
+      const y = n.y ?? n.level * 4, below = myY < y;
+      let L = below ? Math.floor((y - 0.3) / 4) : Math.ceil((y + 0.3) / 4);
+      L = clamp(L, -2, 20);
+      // a corner of that landing by its door, low down
+      return { spot: { where: 'stair', level: L, x: 19.2, y: L * 4, z: 21.05 }, at: { x: below ? 21.65 : 19.35, z: below ? 18 : 19.3 }, how: 'on the landing ' + (below ? 'below' : 'above') + ' them' };
+    }
+    const L = n.level, f = G.world.floors.get(L); if (!f) return null;
+    const g = f.grid, out = stairDoorSpot(L), pth = out && g.findPath(n.x, n.z, out.x, out.z, 30000);
+    if (pth) {
+      const doors = f.doors.filter((d) => !d.lock && Math.hypot(d.mid.x - n.x, d.mid.z - n.z) > 3.5);
+      for (let i = 0; i < pth.length; i++) {
+        const [x, z] = pth[i];
+        const d = doors.find((q) => Math.hypot(q.mid.x - x, q.mid.z - z) < 0.8);
+        if (!d) continue;
+        // the far side of the doorway, beside it, out of the line through it
+        const nx = pth[Math.min(pth.length - 1, i + 6)][0] - x, nz = pth[Math.min(pth.length - 1, i + 6)][1] - z, nl = Math.hypot(nx, nz) || 1;
+        const ux = nx / nl, uz = nz / nl;
+        for (const side of [1, -1]) {
+          const sx = d.mid.x + ux * 1.1 + uz * side * 1.0, sz = d.mid.z + uz * 1.1 - ux * side * 1.0;
+          const c = g.nearestWalkable(sx, sz, 0.6); if (!c) continue;
+          const cx = (c[0] + 0.5) * SS, cz = (c[1] + 0.5) * SS;
+          // not seen through the doorway from their side
+          if (!g.losBlocked(d.mid.x - ux * 2, 1.5, d.mid.z - uz * 2, cx, 1.2, cz, { ignoreDyn: true })) continue;
+          return { spot: { where: 'floor', level: L, x: cx, z: cz }, at: { x: d.mid.x, z: d.mid.z }, how: 'by a doorway on their way out' };
+        }
+      }
+    }
+    const at = out; if (!at) return null;
+    const sp = this.ambushSpot(L, at);
+    return sp && { spot: sp, at, how: 'by the stairs' };
   }
   ambushSpot(L, at) {
     const mo = this.mo, f = G.world.floors.get(L); if (!f) return null;

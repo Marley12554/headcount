@@ -419,6 +419,8 @@ export class Partner {
     const el = this.ui.talk;
     if (!this.cur && this.talkQ.length) {
       this.cur = this.talkQ.shift(); this.cur.n = 0; this.cur.acc = 0; this.cur.hold = 0;
+      // talking carries: a whisper hardly at all, an ordinary line well down a corridor or a stairwell
+      { const at = this.headPos(tv); G.noiseSrc = 'partner'; G.noise(at.x, this.pos.y, at.z, this.cur.whisper ? 2.5 : 8, 'voice'); G.noiseSrc = null; }
       el.classList.toggle('whisper', this.cur.whisper);
       this.ui.text.textContent = '';
       el.classList.add('show');
