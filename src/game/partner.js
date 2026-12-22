@@ -823,6 +823,9 @@ export class Partner {
 
   // ================= each step =================
   update(dt) {
+    // down (the thing got it) and not back up yet: its buttons dim, so a tap that does nothing isn't a mystery
+    const down = this.enabled && !this.alive;
+    if (down !== this.downShown) { this.downShown = down; document.body.classList.toggle('partnerDown', down); }
     this.updateWheel();
     if (!this.enabled) return;
     if (this.dead) { this.updateDead(dt); this.root.visible = this.visibleNow(); return; }

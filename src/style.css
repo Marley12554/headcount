@@ -175,6 +175,7 @@ body.partnerOn #tbTalk { display: flex; }
 /* marks for Clyde (Z on a keyboard): next to talk, only with Clyde along */
 #tbMark { right: calc(calc(148px * var(--ui)) + env(safe-area-inset-right)); top: calc(calc(14px * var(--ui)) + env(safe-area-inset-top)); display: none; }
 body.partnerOn #tbMark { display: flex; }
+body.partnerDown #tbTalk, body.partnerDown #tbMark { opacity: .28; transition: opacity .4s; }
 .ctl .pq { display: none; } body.partnerOn .ctl .pq { display: inline; }
 /* the AI partner's lines: upright and small, a cooler tone than your own thoughts, a little camera before them */
 #ptalk { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(17% + env(safe-area-inset-bottom)); max-width: 70%; display: flex; align-items: center; gap: calc(8px * var(--ui)); opacity: 0; transition: opacity .5s; font-family: 'Helvetica Neue', Arial, sans-serif; font-size: calc(15px * var(--ui)); letter-spacing: .04em; color: rgba(196,214,232,.9); text-shadow: 0 0 calc(5px * var(--ui)) #000, 0 0 calc(2px * var(--ui)) #000; }
