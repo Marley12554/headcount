@@ -281,6 +281,133 @@ export function plant(B, g, x, z, { seed = 5, dead = true, h = 1.2 } = {}) {
   if (g) g.rasterBox(x - 0.2, z - 0.2, x + 0.2, z + 0.2, 0.6, { occ: false });
 }
 
+// ---- lobby planting: low beds that nobody has watered in years ----
+// dried leaf, three tones off one picture: long veins, brown blotches, a pale torn edge
+const driedLeaf = (tint) => () => {
+  const map = canvasTex(64, 256, (c, w, h) => {
+    const r = mulberry32(431);
+    c.fillStyle = '#b8ab8a'; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 90; i++) { c.strokeStyle = r() < 0.5 ? 'rgba(70,52,28,.28)' : 'rgba(236,224,190,.2)'; c.lineWidth = 0.6 + r() * 1.4; const x = r() * w; c.beginPath(); c.moveTo(x, 0); c.bezierCurveTo(x + r() * 6 - 3, h * 0.3, x + r() * 6 - 3, h * 0.7, w / 2 + (x - w / 2) * 0.7, h); c.stroke(); }
+    for (let i = 0; i < 46; i++) { const x = r() * w, y = r() * h, q = 3 + r() * 15, gr = c.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, `rgba(52,34,16,${0.2 + r() * 0.35})`); gr.addColorStop(1, 'rgba(52,34,16,0)'); c.fillStyle = gr; c.fillRect(x - q, y - q, q * 2, q * 2); }
+    for (const x of [0, w - 4]) { c.fillStyle = 'rgba(226,208,160,.5)'; c.fillRect(x, 0, 4, h); }
+    const tip = c.createLinearGradient(0, 0, 0, h * 0.3); tip.addColorStop(0, 'rgba(46,30,14,.8)'); tip.addColorStop(1, 'rgba(46,30,14,0)'); c.fillStyle = tip; c.fillRect(0, 0, w, h * 0.3); // the tip goes first
+  });
+  return new THREE.MeshStandardMaterial({ map, color: tint, roughness: 0.92 });
+};
+defineMat('leaf_tan', driedLeaf(0x857558));
+defineMat('leaf_brown', driedLeaf(0x574836));
+defineMat('leaf_olive', driedLeaf(0x5e6147));
+
+// one leaf, from the origin up, bending toward +x. len and wid in metres; lean: angle off vertical at the foot, bend: how
+// much more by the tip; kink: where along it (0..1) it has snapped and hangs. low(x): how far down it can hang at x
+function leaf(B, mat, len, wid, { lean = 0.1, bend = 0.4, kink = 0, cup = 0.22, strap = true, low = null, n = 7 } = {}) {
+  const pos = [], uv = [], idx = [];
+  let x = 0, y = 0;
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    let a = lean + bend * t * t + (kink && t > kink ? 1.9 * Math.min(1, (t - kink) * n * 0.7) : 0);
+    a = Math.min(a, 3.0);
+    if (i) { x += Math.sin(a) * len / n; y += Math.cos(a) * len / n; const lo = low ? low(x) : 0.006; if (y < lo) y = lo + 0.002 * (i % 2); }
+    // a strap leaf keeps its width and comes to a point at the end; a blade is widest a third of the way up
+    const half = wid / 2 * (strap ? Math.min(0.62 + t * 1.6, 1) * Math.pow(Math.max(0, 1 - Math.pow(t, 5)), 0.6) : Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.88)) ** 0.8) + 0.0012;
+    const nx = -Math.cos(a), ny = Math.sin(a); // across the leaf's face
+    for (const k of [-1, 0, 1]) { const c = (k ? cup * half : 0); pos.push(x + nx * c, Math.max(y + ny * c, y), k * half); uv.push(0.5 + k * 0.5, 1 - t); }
+    if (i) { const o = i * 3; for (const q of [0, 1]) idx.push(o - 3 + q, o + q, o - 2 + q, o - 2 + q, o + q, o + 1 + q); }
+  }
+  const N = pos.length / 3, g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  // both faces, each lit on its own side
+  const nm = Array.from(g.attributes.normal.array), back = [];
+  for (let i = 0; i < idx.length; i += 3) back.push(idx[i] + N, idx[i + 2] + N, idx[i + 1] + N);
+  const gg = new THREE.BufferGeometry();
+  gg.setAttribute('position', new THREE.Float32BufferAttribute(pos.concat(pos), 3));
+  gg.setAttribute('normal', new THREE.Float32BufferAttribute(nm.concat(nm.map((v) => -v)), 3));
+  gg.setAttribute('uv', new THREE.Float32BufferAttribute(uv.concat(uv), 2)); gg.setIndex(idx.concat(back));
+  B.add(mat, gg);
+}
+// a snake plant: stiff upright straps, the last thing alive in any lobby; here half of them have folded
+function snakePlant(B, x, y, z, r, { size = 0.62, count = 11, low = null } = {}) {
+  for (let i = 0; i < count; i++) {
+    const a = r() * Math.PI * 2, rr = 0.02 + r() * 0.07, gone = r(), l = size * (0.55 + r() * 0.55);
+    B.push(x + Math.cos(a) * rr, y - 0.02, z - Math.sin(a) * rr, a);
+    leaf(B, gone < 0.3 ? 'leaf_brown' : gone < 0.6 ? 'leaf_tan' : 'leaf_olive', l, 0.045 + r() * 0.025, { lean: 0.03 + r() * 0.2, bend: 0.1 + r() * 0.3, kink: gone < 0.5 ? 0.35 + r() * 0.3 : 0, cup: 0.35, low: low && ((d) => low(x + Math.cos(a) * (rr + d), z - Math.sin(a) * (rr + d))) });
+    B.pop();
+  }
+}
+// something leafier that has gone over: thin stalks, long blades arching down to the soil and out over the rim
+function wilted(B, x, y, z, r, { size = 0.5, count = 15, low = null } = {}) {
+  for (let i = 0; i < count; i++) {
+    const a = r() * Math.PI * 2, rr = r() * 0.05, l = size * (0.6 + r() * 0.6);
+    B.push(x + Math.cos(a) * rr, y - 0.02, z - Math.sin(a) * rr, a);
+    leaf(B, r() < 0.55 ? 'leaf_brown' : 'leaf_tan', l, 0.028 + r() * 0.03, { lean: 0.15 + r() * 0.5, bend: 1.5 + r() * 1.2, cup: 0.3, strap: false, n: 9, low: low && ((d) => low(x + Math.cos(a) * (rr + d), z - Math.sin(a) * (rr + d))) });
+    B.pop();
+  }
+}
+// leaves that have come off, lying flat
+export function fallenLeaves(B, x, z, { n = 8, seed = 3, w = 1, d = 1, y = 0.003 } = {}) {
+  const r = mulberry32(seed);
+  for (let i = 0; i < n; i++) {
+    B.push(x + (r() - 0.5) * w, y + i * 0.0004, z + (r() - 0.5) * d, r() * Math.PI * 2);
+    leaf(B, r() < 0.6 ? 'leaf_brown' : 'leaf_tan', 0.1 + r() * 0.16, 0.022 + r() * 0.025, { lean: Math.PI / 2, bend: 0, cup: 0.25, strap: r() < 0.4, n: 4, low: () => 0.001 });
+    B.pop();
+  }
+}
+// a long low planter in cast stone on a recessed foot, w along local x. plants: what stands in it from one end to the
+// other, 's' snake plant, 'w' wilted, '.' a gap of bare soil
+export function planterBox(B, g, x, z, rot, { w = 2.8, d = 0.6, h = 0.46, seed = 1, plants = 'sw.sw' } = {}) {
+  const r = mulberry32(seed), rim = 0.05, soil = h - 0.045;
+  B.push(x, 0, z, rot);
+  B.box('steel_dark', 0, 0, 0, w - 0.1, 0.06, d - 0.1);
+  for (const s of [-1, 1]) { B.wbox('curb', 0, 0.055, s * (d / 2 - rim / 2), w, h - 0.055, rim); B.wbox('curb', s * (w / 2 - rim / 2), 0.055, 0, rim, h - 0.055, d - rim * 2); }
+  B.box('soil', 0, 0.055, 0, w - rim * 2, soil - 0.055, d - rim * 2);
+  // where a leaf comes to rest: on the soil inside, on the rim, hanging free past it
+  const ix = w / 2 - rim, iz = d / 2 - rim;
+  const low = (px, pz) => { const ox = Math.abs(px) - ix, oz = Math.abs(pz) - iz, o = Math.max(ox, oz); return (o < -0.025 ? soil : o < rim + 0.02 ? h + 0.008 : 0.12) - (soil - 0.02); };
+  const n = plants.length;
+  for (let i = 0; i < n; i++) {
+    const px = -w / 2 + rim + (i + 0.5) / n * (w - rim * 2) + (r() - 0.5) * 0.1, pz = (r() - 0.5) * Math.max(0, d - 0.42);
+    if (plants[i] === 's') snakePlant(B, px, soil, pz, r, { size: 0.56 + r() * 0.26, count: 11 + (r() * 6 | 0), low });
+    else if (plants[i] === 'w') wilted(B, px, soil, pz, r, { size: 0.46 + r() * 0.18, count: 18 + (r() * 7 | 0), low });
+  }
+  B.pop();
+  const c = Math.cos(rot), s = Math.sin(rot);
+  for (let i = 0; i < 2; i++) { const lx = (r() - 0.5) * (w - 0.5); fallenLeaves(B, x + lx * c, z - lx * s, { n: 3, seed: seed * 7 + i, w: 0.3, d: 0.16, y: soil + 0.002 }); }
+  foot(g, x, z, w, d, rot, h, { occ: false });
+}
+// a slatted timber bench on two steel frames, w along local x
+export function slatBench(B, g, x, z, rot, { w = 1.8, d = 0.42 } = {}) {
+  B.push(x, 0, z, rot);
+  for (let i = 0; i < 5; i++) B.box('desk', 0, 0.41, -d / 2 + (i + 0.5) * d / 5, w, 0.035, d / 5 - 0.02);
+  for (const s of [-1, 1]) {
+    const lx = s * (w / 2 - 0.22);
+    B.box('steel_dark', lx, 0.375, 0, 0.05, 0.035, d - 0.03);
+    for (const e of [-1, 1]) B.box('steel_dark', lx, 0, e * (d / 2 - 0.05), 0.05, 0.375, 0.03);
+    B.box('steel_dark', lx, 0, 0, 0.05, 0.012, d - 0.13);
+  }
+  B.pop();
+  foot(g, x, z, w, d, rot, 0.45, { occ: false });
+}
+// a round cast-stone pot with a lip, speckled, with a tide mark round the foot where it used to be watered
+defineMat('pot_stone', () => {
+  const map = canvasTex(256, 128, (c, w, h) => {
+    const r = mulberry32(77); c.fillStyle = '#8d887d'; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 1500; i++) { const x = r() * w, y = r() * h, q = 0.4 + r() * 1.1; c.fillStyle = r() < 0.6 ? `rgba(40,36,30,${0.1 + r() * 0.25})` : `rgba(226,220,204,${0.08 + r() * 0.2})`; for (const o of [0, -w, w]) c.fillRect(x + o, y, q, q); }
+    const t = c.createLinearGradient(0, h * 0.62, 0, h); t.addColorStop(0, 'rgba(60,50,36,0)'); t.addColorStop(0.5, 'rgba(60,50,36,.34)'); t.addColorStop(1, 'rgba(44,36,26,.6)'); c.fillStyle = t; c.fillRect(0, h * 0.62, w, h * 0.38);
+  });
+  return new THREE.MeshStandardMaterial({ map, color: 0x8f8c86, roughness: 0.9 });
+});
+export function lobbyPot(B, g, x, z, { r0 = 0.24, h = 0.5, seed = 1, kind = 's' } = {}) {
+  const r = mulberry32(seed), soil = h - 0.035;
+  B.push(x, 0, z, r() * 6);
+  B.add('pot_stone', new THREE.LatheGeometry([[0, 0.001], [r0 * 0.74, 0.001], [r0 * 0.76, 0.012], [r0 - 0.006, h - 0.045], [r0, h - 0.04], [r0, h - 0.004], [r0 - 0.004, h], [r0 - 0.026, h], [r0 - 0.03, h - 0.004], [r0 - 0.034, h - 0.06]].map(([a, b]) => new THREE.Vector2(a, b)), 28));
+  B.pop();
+  B.cyl('soil', x, soil - 0.01, z, r0 - 0.034, r0 - 0.034, 0.02, 24);
+  const low = (px, pz) => { const o = Math.hypot(px - x, pz - z) - r0; return (o < -0.04 ? soil + 0.004 : o < 0.02 ? h + 0.008 : 0.1) - (soil - 0.02); };
+  if (kind === 's') snakePlant(B, x, soil, z, r, { size: 0.72, count: 13, low }); else wilted(B, x, soil, z, r, { size: 0.55, count: 20, low });
+  fallenLeaves(B, x, z, { n: 3, seed: seed * 3, w: r0 * 0.7, d: r0 * 0.7, y: soil + 0.004 });
+  if (g) g.rasterBox(x - r0, z - r0, x + r0, z + r0, h, { occ: false });
+}
+
 export function bin(B, g, x, z) { B.cyl('plastic_dark', x, 0.17, z, 0.16, 0.13, 0.34, 10); if (g) g.rasterBox(x - 0.2, z - 0.2, x + 0.2, z + 0.2, 0.35, { occ: false }); }
 
 export function copier(B, g, x, z, rot) {
