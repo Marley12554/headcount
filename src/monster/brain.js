@@ -1186,6 +1186,8 @@ export class Brain {
   doFed(dt) {
     const mo = this.mo;
     if (this.planT < 3) { mo.body.speed = damp(mo.body.speed, 0, 6, dt); mo.body.jaw = damp(mo.body.jaw, 0.4, 0.8, dt); return; }
+    // eating where it took you: it stays, low over it, until it's done
+    if (this.pd.eat && G.t < this.fedUntil) { mo.body.speed = damp(mo.body.speed, 0, 6, dt); mo.body.crouch = damp(mo.body.crouch, 0.6, 1.5, dt); mo.body.jaw = 0.5 + Math.sin(G.t * 5) * 0.3; return; }
     if (!this.legs) {
       const away = this.pd.at && this.awayFrom(this.pd.at, this.pd.alsoAway);
       if (!away || !this.go(away, { speed: 1.2 })) { this.legs = []; }

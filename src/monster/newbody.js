@@ -45,6 +45,7 @@ export class NewBody {
   setVariant() {}
   setJaw() {}
   headWorld(v = V()) { return v.copy(this.head); }
+  faceWorld(v = V()) { return this.s.face.getWorldPosition(v); }
   handWorld(i, v = V()) { const L = this.s.limbs.find((q) => q.name === ARM_LIMB[i]); return v.copy(L.J[L.len.length]); }
   // what a ray through its body meets: the floor grid where it is, the stairwell's concrete in the stairs
   surfaces() {
@@ -127,10 +128,14 @@ export class NewBody {
     }
     this.fresh = false;
     this.s.speed = sp;
-    // which way its face points: the body's heading turned by its neck
+    // which way its face points: the body's heading turned by its neck. When it has you, straight into your eyes,
+    // and lit from within enough to read however your light falls
+    const mo = G.monster, caught = mo && mo.state === 'kill';
     { const Y = yaw + this._yaw, Pi = this._pitch; this.s.faceDir = (this.s.faceDir || V()).set(Math.sin(Y) * Math.cos(Pi), Math.sin(Pi), Math.cos(Y) * Math.cos(Pi)); }
+    if (caught && G.cam) this.s.faceDir.subVectors(G.cam.position, this.head).normalize();
+    this.s.glow = damp(this.s.glow || 0, caught ? 0.65 : 0, caught ? 8 : 3, dt);
     // what its eyes are on: what it's looking at; else you, if it can see you; else nothing in particular
-    { const B = G.monster && G.monster.brain; this.s.gaze = this.lookW > 0.2 ? this.look : B && B.seeP && G.player ? G.player.eyePos(this._gz || (this._gz = V())) : null; }
+    { const B = G.monster && G.monster.brain; this.s.gaze = caught && G.cam ? G.cam.position : this.lookW > 0.2 ? this.look : B && B.seeP && G.player ? G.player.eyePos(this._gz || (this._gz = V())) : null; }
     if (G.cam && G.cam.fov) { const el = G.renderer && G.renderer.domElement, h = (el && el.height) || innerHeight; this.s.pxK = Math.tan((G.cam.fov * Math.PI) / 360) / Math.max(200, h / 2); }
     this.s.update(dt, G.cam ? G.cam.position : null);
     // the face a little bigger as it lunges or opens on you

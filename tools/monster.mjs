@@ -251,8 +251,8 @@ await sec(7, 'search and remember', `
 
 // ---- 8. you die: it stays where it was (no reset), done for a while, and doesn't come for where you start ----
 await sec(8, 'after a catch', `
-  // it drags you off to its den on B2 (walking there while you're out, quicker than real time) and you come to
-  // there, with it gone off up the stairs
+  // it drags you off to its den on B2 (walking there while you're out, quicker than real time) and eats you; you're
+  // back at your checkpoint, and it stays down there a while
   G.director.canHunt = () => true; G.state = 'play'; G.ui.fadeBlack(0, 0);
   G.checkpoint = { L: 0, x: 20.6, y: 0, z: 20.1, yaw: Math.PI / 2 };
   const [px, pz] = W(0, 12, 20.7); P.place(px, 0, pz, 0); G.flashlight.on = true;
@@ -266,12 +266,12 @@ await sec(8, 'after a catch', `
     if (G.state === 'play' && killedAt && mo.state !== 'kill' && mo.state !== 'carry') break;
   }
   const p = G.player, dist = mo.pos.distanceTo(p.pos);
-  rows.push('caught in the lobby at ' + (killedAt ? fmt(killedAt) : '-') + '; dragged off: ' + carried + ' (' + blackT.toFixed(1) + ' s out cold); you came to on level ' + Math.round(p.pos.y / 4) + ' at ' + fmt(p.pos) + '; it is ' + dist.toFixed(1) + ' m off (' + B.where + ' ' + mo.level + ', ' + B.plan + ')');
+  rows.push('caught in the lobby at ' + (killedAt ? fmt(killedAt) : '-') + '; dragged off: ' + carried + ' (' + blackT.toFixed(1) + ' s of black); you are back at ' + fmt(p.pos) + '; it is at ' + fmt(mo.pos) + ' (' + B.where + ' ' + mo.level + ', ' + B.plan + ')');
   if (!mo.active) fails.push('it was reset/removed when you came back');
   if (!carried) fails.push('it did not take you anywhere');
-  if (Math.round(p.pos.y / 4) !== -2) fails.push('you did not come to on B2');
-  if (dist < 12 && B.where === 'floor' && mo.level === -2) fails.push('it is still right by you (' + dist.toFixed(1) + ' m)');
-  if (blackT > 12) fails.push('out cold too long (' + blackT.toFixed(1) + ' s)');
+  if (p.pos.distanceTo(new G.THREE.Vector3(20.6, 0, 20.1)) > 0.6) fails.push('you were not back at your checkpoint');
+  if (!(B.where === 'floor' && mo.level === -2)) fails.push('it did not end up in its den on B2');
+  if (blackT > 12) fails.push('the black lasted too long (' + blackT.toFixed(1) + ' s)');
   if (jumps) fails.push(jumps + ' jumps outside the blackout');
   let minD = 99;
   P.run(25, {}, () => { minD = Math.min(minD, mo.pos.distanceTo(G.player.pos)); });

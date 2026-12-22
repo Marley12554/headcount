@@ -41,12 +41,12 @@ export class Sprawler {
     const tex = new THREE.TextureLoader().load(faceURL); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
     // lit like the rest of the room (dark until a light finds it) and cut out with a hard edge, so it writes depth and
     // anything in front of it hides it
-    this.face = new THREE.Mesh(new THREE.PlaneGeometry(0.29, 0.375), new THREE.MeshLambertMaterial({ map: tex, color: 0x8c8884, alphaTest: 0.45, side: THREE.FrontSide }));
+    this.face = new THREE.Mesh(new THREE.PlaneGeometry(0.29, 0.375), new THREE.MeshLambertMaterial({ map: tex, color: 0x8c8884, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0, alphaTest: 0.45, side: THREE.FrontSide }));
     this.root.add(this.face);
     // the eyes, cut out of the picture and put back on their own: the white, and a black pupil on it. Each slides about
     // in its socket and the pupil in its white, so they look at things before the head comes round
     const etex = new THREE.TextureLoader().load(eyeURL); etex.colorSpace = THREE.SRGBColorSpace;
-    const ewhite = new THREE.MeshLambertMaterial({ map: etex, color: 0xb8b6b0, alphaTest: 0.35, emissive: 0x0b0b0a, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+    const ewhite = new THREE.MeshLambertMaterial({ map: etex, color: 0x9c9a94, alphaTest: 0.35, emissive: 0xffffff, emissiveMap: etex, emissiveIntensity: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
     const epupil = new THREE.MeshBasicMaterial({ color: 0x050505, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
     const PX = 0.29 / 480;
     this.eyes = [[173.5, 211], [322, 210.5]].map(([x, y]) => {
@@ -319,7 +319,38 @@ export class Sprawler {
     this.face.lookAt(tmp.copy(this.face.position).add(fd));
     this.skull.position.copy(this.pos).addScaledVector(fd, -0.11);
     this.skull.lookAt(this.face.position);
+    // while it has you, nothing of it comes between its face and your eye: any piece of a limb across that line isn't
+    // drawn (the camera is inside its reach, where a limb can't help crossing the view)
+    if (camPos && this.glow > 0.05) this.clearView(camPos);
+    else if (this.cleared) { for (const m of this.cleared) m.visible = true; this.cleared = null; }
+    // lit from within only while it has you (so its face reads whatever light is near); otherwise only by the room
+    this.face.material.emissiveIntensity = this.glow || 0;
+    this.eyes[0].w.material.emissiveIntensity = (this.glow || 0) * 0.8;
     this.updateEyes(dt);
+  }
+  clearView(camPos) {
+    if (this.cleared) for (const m of this.cleared) m.visible = true;
+    this.cleared = [];
+    const f = this.face.position, v = tmp.subVectors(f, camPos), L = v.length(); if (L < 0.05) return;
+    v.multiplyScalar(1 / L);
+    // closest approach of the segment a-b to the line of sight (camera to just short of the face)
+    const near = (a, b) => {
+      let best = 1e9;
+      for (let k = 0; k <= 8; k++) {
+        const q = tmp2.lerpVectors(a, b, k / 8), t = Math.max(0, Math.min(L - 0.06, (q.x - camPos.x) * v.x + (q.y - camPos.y) * v.y + (q.z - camPos.z) * v.z));
+        best = Math.min(best, Math.hypot(q.x - camPos.x - v.x * t, q.y - camPos.y - v.y * t, q.z - camPos.z - v.z * t) / Math.max(0.15, t / L));
+      }
+      return best;
+    };
+    for (const Lb of this.limbs) {
+      Lb.meshes.forEach((m, i) => {
+        const a = Lb.J[i], b = Lb.J[i + 1];
+        // in front of the face (between it and you) and near enough the line to show across it
+        const ta = (a.x - camPos.x) * v.x + (a.y - camPos.y) * v.y + (a.z - camPos.z) * v.z, tb = (b.x - camPos.x) * v.x + (b.y - camPos.y) * v.y + (b.z - camPos.z) * v.z;
+        if (Math.min(ta, tb) > L - 0.04) return;
+        if (near(a, b) < 0.24) { for (const o of [m.seg, m.seg.userData.seg2, m.kn]) if (o && o.visible) { o.visible = false; this.cleared.push(o); } }
+      });
+    }
   }
   // where the eyes look: at what it's looking at (you, a sound, a doorway), with small quick jumps of their own
   updateEyes(dt) {
