@@ -12,6 +12,60 @@ export const STAIR_MIN = -2, STAIR_MAX = 20;
 // the stair door opening on every floor, along z in the west wall of the shaft (x = 18.5)
 export const SD = { a0: 20.0, a1: 21.2 };
 const NST = 12;
+// how far the flight's straight underside sits below the line through the steps' inner corners (vertical)
+const WAIST = 0.2;
+
+// One flight as one solid piece of concrete, the way a cast stair is: a sawtooth of risers and treads on top, a
+// straight underside running parallel to the pitch, and flat sides, with no gaps and nothing poking through
+// (it used to be a stack of separate step blocks laid over a sloped slab, and from below or beside you could see
+// the blocks sticking out of the slab and the slivers between them). Local frame: u along the climb (0 at the
+// bottom riser, run at the top), v up (0 at the foot, 2 at the top), z across the flight (0..w)
+function flightGeometry(run, w, uv = 0.6) {
+  const t = run / NST, h = 2 / NST;
+  const prof = [[0, -WAIST], [0, h]];
+  for (let k = 1; k < NST; k++) prof.push([k * t, k * h], [k * t, (k + 1) * h]);
+  prof.push([run, 2], [run, 2 - WAIST]);
+  const pos = [], nrm = [], uvs = [], idx = [];
+  const vtx = (p, n, a, b) => { pos.push(...p); nrm.push(...n); uvs.push(a * uv, b * uv); return pos.length / 3 - 1; };
+  // a flat four-sided face, wound so it faces along n
+  const quad = (a, b, c, d, n, ua) => {
+    const i0 = vtx(a, n, ...ua[0]), i1 = vtx(b, n, ...ua[1]), i2 = vtx(c, n, ...ua[2]), i3 = vtx(d, n, ...ua[3]);
+    const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const cr = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+    if (cr[0] * n[0] + cr[1] * n[1] + cr[2] * n[2] >= 0) idx.push(i0, i1, i2, i0, i2, i3); else idx.push(i0, i2, i1, i0, i3, i2);
+  };
+  // the top: each riser faces down the flight (-u), each tread faces up
+  for (let i = 0; i < prof.length - 1; i++) {
+    const [u0, v0] = prof[i], [u1, v1] = prof[i + 1];
+    if (i === prof.length - 2) { // the top end, against the landing
+      quad([u0, v0, 0], [u1, v1, 0], [u1, v1, w], [u0, v0, w], [1, 0, 0], [[v0, 0], [v1, 0], [v1, w], [v0, w]]);
+    } else if (u0 === u1) {
+      quad([u0, v0, 0], [u1, v1, 0], [u1, v1, w], [u0, v0, w], [-1, 0, 0], [[v0, 0], [v1, 0], [v1, w], [v0, w]]);
+    } else {
+      quad([u0, v0, 0], [u1, v1, 0], [u1, v1, w], [u0, v0, w], [0, 1, 0], [[u0, 0], [u1, 0], [u1, w], [u0, w]]);
+    }
+  }
+  // the underside, straight up the slope
+  const L = Math.hypot(run, 2), nu = [2 / L, -run / L, 0];
+  quad([run, 2 - WAIST, 0], [0, -WAIST, 0], [0, -WAIST, w], [run, 2 - WAIST, w], nu, [[L, 0], [0, 0], [0, w], [L, w]]);
+  // the two sides: the profile, filled
+  const tris = THREE.ShapeUtils.triangulateShape(prof.map(([u, v]) => new THREE.Vector2(u, v)), []);
+  for (const [z, nz] of [[0, -1], [w, 1]]) {
+    const base = pos.length / 3;
+    for (const [u, v] of prof) vtx([u, v, z], [0, 0, nz], u, v);
+    for (const [a, b, c] of tris) {
+      const A = prof[a], B = prof[b], C = prof[c];
+      const cz = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]); // +: counter-clockwise seen from +z
+      if ((cz >= 0) === (nz > 0)) idx.push(base + a, base + b, base + c); else idx.push(base + a, base + c, base + b);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  g.setIndex(idx);
+  return g;
+}
 
 defineMat('stair_nosing', () => new THREE.MeshStandardMaterial({ color: 0x9c8a2a, roughness: 0.7 }));
 defineMat('stair_conc', () => { const m = M('fl_conc').clone(); return m; });
@@ -67,17 +121,16 @@ export class Stairwell {
           const x0 = flight === 'E' ? S.wx1 : S.x0, x1 = flight === 'E' ? S.x1 : S.wx0;
           const xc = (x0 + x1) / 2, w = x1 - x0;
           const base = flight === 'E' ? y : y + 2;
+          // the flight, one piece: it runs 3 mm into the shaft wall so its side there is hidden behind the wall
+          // (a face flush with the wall would flicker against it). East climbs toward -z, west toward +z
+          const fw = w + 0.003;
+          if (flight === 'E') B.geo('stair_conc', flightGeometry(run, fw), S.wx1, base, S.land, Math.PI / 2);
+          else B.geo('stair_conc', flightGeometry(run, fw), S.wx0, base, S.mid, -Math.PI / 2);
           for (let i = 0; i < NST; i++) {
             const top = base + (i + 1) / 6;
             const zc = flight === 'E' ? S.land - (i + 0.5) * tread : S.mid + (i + 0.5) * tread;
-            B.box('stair_conc', xc, top - 0.326, zc, w, 0.326, tread + 0.002, 0, 0, 0, 0.6);
             B.box('stair_nosing', xc, top - 0.004, flight === 'E' ? zc + tread / 2 - 0.03 : zc - tread / 2 + 0.03, w - 0.012, 0.009, 0.05);
           }
-          // sloped soffit under the flight. rotation about x by +ang tips local +z downward, which is the
-          // way the east flight falls (it climbs toward -z); the west flight climbs toward +z
-          const ang = Math.atan2(2, run);
-          const midY = base + 1 - 0.3;
-          B.box('stair_conc', xc, midY - 0.08, (S.land + S.mid) / 2, w - 0.012, 0.16, Math.hypot(run, 2), 0, flight === 'E' ? ang : -ang);
           // inner rail (along well edge) with balusters
           const rx = flight === 'E' ? S.wx1 + 0.03 : S.wx0 - 0.03;
           const zA = flight === 'E' ? S.land : S.mid, zB = flight === 'E' ? S.mid : S.land;
@@ -98,16 +151,19 @@ export class Stairwell {
             B.cyl('steel', wx + (flight === 'E' ? -0.004 : 0.004), yy, zz, 0.035, 0.035, 0.008, 12, 0, 0, Math.PI / 2);
           }
         }
-        // short rails across the well at landing edges
-        B.pipe('steel_dark', [S.wx0 - 0.03, y + 1.0, S.land - 0.02], [S.wx1 + 0.03, y + 1.0, S.land - 0.02], 0.025, 6);
+        // short rails across the well at landing edges. Not at the bottom landing (B2): nothing drops away there,
+        // and that short fenced-off piece walled off the open space under the stairs, which you can walk into
+        const bottom = L === STAIR_MIN;
+        if (!bottom) B.pipe('steel_dark', [S.wx0 - 0.03, y + 1.0, S.land - 0.02], [S.wx1 + 0.03, y + 1.0, S.land - 0.02], 0.025, 6);
         B.pipe('steel_dark', [S.wx0 - 0.03, y + 3.0, S.mid + 0.02], [S.wx1 + 0.03, y + 3.0, S.mid + 0.02], 0.025, 6);
         for (let k = 0; k < 4; k++) {
-          B.box('steel_dark', S.wx0 + 0.1 + k * 0.2, y, S.land - 0.02, 0.018, 1.0, 0.018);
+          if (!bottom) B.box('steel_dark', S.wx0 + 0.1 + k * 0.2, y, S.land - 0.02, 0.018, 1.0, 0.018);
           B.box('steel_dark', S.wx0 + 0.1 + k * 0.2, y + 2, S.mid + 0.02, 0.018, 1.0, 0.018);
         }
-        // newel posts at the well's corners, where the rails meet
+        // newel posts at the well's corners, where the rails meet (at the bottom, only the one at the foot of the
+        // flight up, which its rail starts from)
         for (const xx of [S.wx0 - 0.03, S.wx1 + 0.03]) {
-          B.box('steel_dark', xx, y, S.land - 0.02, 0.05, 1.04, 0.05);
+          if (!bottom || xx > S.wx1) B.box('steel_dark', xx, y, S.land - 0.02, 0.05, 1.04, 0.05);
           B.box('steel_dark', xx, y + 2, S.mid + 0.02, 0.05, 1.04, 0.05);
         }
       }
@@ -183,7 +239,13 @@ export class Stairwell {
   }
   door(L) { return this.doors.get(L); }
   // ---- zone functions ----
+  // on the floor at the very bottom (B2), not up on the stairs: the open space under the flight and the half
+  // landing, and the bottom of the well, are floor you can walk on
+  underB2(x, z, y) { return y < STAIR_MIN * 4 + 0.9 && x < S.wx1 && z < S.land; }
+  // the low end of that space, under the half landing (1.8 m of headroom): you crouch to get in there
+  crouchAt(p) { return p.y < STAIR_MIN * 4 + 0.9 && p.x < S.wx1 + 0.1 && p.z < S.mid + 0.3; }
   ground(x, z, y) {
+    if (this.underB2(x, z, y)) return STAIR_MIN * 4;
     let r;
     if (z >= S.land) r = 4 * Math.round(y / 4);
     else if (z <= S.mid) r = 4 * Math.round((y - 2) / 4) + 2;
@@ -204,10 +266,9 @@ export class Stairwell {
       if (!(doorOpen && z > SD.a0 + 0.05 && z < SD.a1 - 0.05)) x = Math.max(x, S.x0 + r);
       else if (x < S.x0 + r) { z = clamp(z, SD.a0 + JAMB + r, SD.a1 - JAMB - r); }
       x = Math.min(x, S.x1 - r); z = clamp(z, S.z0 + r, S.z1 - r);
-      // well
-      [x, z] = pushBox(x, z, r, S.wx0, S.mid, S.wx1, S.land);
-      // bottom: no flight below B2
-      if (y < STAIR_MIN * 4 + 0.6) [x, z] = pushBox(x, z, r, S.x0 - 1, S.mid - 0.02, S.wx0, S.land - 0.05);
+      // well (at the very bottom it's floor; there, the side of the flight up and its rail are the edge instead)
+      if (y >= STAIR_MIN * 4 + 0.9) [x, z] = pushBox(x, z, r, S.wx0, S.mid, S.wx1, S.land);
+      else [x, z] = pushBox(x, z, r, S.wx1 - 0.03, S.z0 - 1, S.wx1 + 0.03, S.land - 0.02);
       // top: no flight above roof landing
       if (y > STAIR_MAX * 4 - 0.6) [x, z] = pushBox(x, z, r, S.wx1, S.mid - 0.02, S.x1 + 1, S.land - 0.05);
       // barricades

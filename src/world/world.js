@@ -59,6 +59,7 @@ export class World {
       get level() { return Math.round(G.player.pos.y / 4); },
       collide: (x, z, r, y) => stair.collide(x, z, r, y),
       ground: (x, z, y) => stair.ground(x, z, y),
+      crouchAt: (p) => stair.crouchAt(p),
       surface: () => 'conc', reverb: 'stair', wet: 0.55,
     };
     // stair doors also live in each built floor's collision / sight

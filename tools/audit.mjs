@@ -565,35 +565,60 @@ if (run('pipes')) {
 
 if (run('stairs')) {
   const res = await ev(() => {
-    const G = __G, W = G.world, fail = [];
-    const st = W.stair;
-    const treads = [];
-    st.group.traverse((m) => { if (!m.isMesh || !m.userData.pieces) return; for (const p of m.userData.pieces) if (p[0] === 'stair_conc' && Math.abs(p[5] - p[2] - 0.32) < 1e-3) treads.push(p); });
-    // by flight: same x range, consecutive tops
-    const flights = new Map();
-    for (const p of treads) { const k = p[1].toFixed(2) + ':' + Math.floor((p[5] - 0.01) / 2); let a = flights.get(k); if (!a) flights.set(k, a = []); a.push(p); }
-    const rises = [], runs = [];
-    for (const [k, a] of flights) {
-      a.sort((p, q) => p[5] - q[5]);
-      const base = Math.floor((a[0][5] - 0.01) / 2) * 2;
-      rises.push(a[0][5] - base);
-      for (let i = 1; i < a.length; i++) { rises.push(a[i][5] - a[i - 1][5]); }
-      if (Math.abs(base + 2 - a[a.length - 1][5]) > 0.002) fail.push(`flight ${k}: top tread at ${a[a.length - 1][5].toFixed(3)}, landing at ${base + 2}`);
-      for (const p of a) runs.push(p[6] - p[3]);
+    const G = __G, W = G.world, fail = [], THREE = G.THREE;
+    const st = W.stair, S = { x0: 18.6, x1: 22.4, z0: 13.6, z1: 21.4, land: 18.4, mid: 15.3, wx0: 20.1, wx1: 20.9 };
+    // the flights are measured on what's drawn: rays straight down onto every tread, straight up into every
+    // flight's underside, and in from the side of every step, against the stairwell's own meshes
+    const meshes = []; st.group.traverse((m) => { if (m.isMesh) meshes.push(m); });
+    const rc = new THREE.Raycaster();
+    const cast = (o, d, far = 3) => { rc.set(new THREE.Vector3(...o), new THREE.Vector3(...d)); rc.far = far; const h = rc.intersectObjects(meshes, false)[0]; return h ? h.distance : null; };
+    const run = S.land - S.mid, NST = 12, t = run / NST, hR = 2 / NST;
+    const rises = [], gaps = [], unders = [], sides = []; let flights = 0;
+    const L0 = -2, L1 = 20;
+    for (let L = L0; L < L1; L++) for (const fl of ['E', 'W']) {
+      flights++;
+      const base = fl === 'E' ? L * 4 : L * 4 + 2, xa = fl === 'E' ? S.wx1 : S.x0, xb = fl === 'E' ? S.x1 : S.wx0, xc = (xa + xb) / 2;
+      const zAt = (u) => fl === 'E' ? S.land - u : S.mid + u;
+      let prev = base;
+      for (let i = 0; i < NST; i++) {
+        const top = base + (i + 1) * hR, z = zAt((i + 0.5) * t);
+        const d = cast([xc, top + 0.4, z], [0, -1, 0], 1);
+        if (d === null) { gaps.push(`${fl}${L} step ${i + 1}: nothing under the ray`); continue; }
+        const y = top + 0.4 - d; rises.push(y - prev); prev = y;
+        if (Math.abs(y - top) > 0.012) gaps.push(`${fl}${L} step ${i + 1}: tread at ${y.toFixed(3)}, should be ${top.toFixed(3)}`);
+        // from the well side, halfway up this step's riser: it meets the flight's side at the flight's edge
+        const xs = fl === 'E' ? S.wx0 + 0.3 : S.wx1 - 0.3, dx = fl === 'E' ? 1 : -1;
+        const ds = cast([xs, top - hR / 2, zAt((i + 0.6) * t)], [dx, 0, 0], 2);
+        const want = Math.abs((fl === 'E' ? S.wx1 : S.wx0) - xs);
+        if (ds === null || Math.abs(ds - want) > 0.03) sides.push(`${fl}${L} step ${i + 1}: side ${ds === null ? 'open' : ds.toFixed(3) + ' m in, want ' + want.toFixed(3)}`);
+      }
+      // the underside: straight, solid, the same depth under the line of the steps all the way up
+      if (L > L0 || fl === 'W') for (const f of [0.15, 0.35, 0.5, 0.65, 0.85]) {
+        const u = f * run, line = base + 2 * f, z = zAt(u), from = line - 1.2;
+        const d = cast([xc, from, z], [0, 1, 0], 1.5);
+        if (d === null) { unders.push(`${fl}${L} at ${f}: open underneath`); continue; }
+        const dep = line - (from + d); if (dep < 0.1 || dep > 0.3) unders.push(`${fl}${L} at ${f}: underside ${dep.toFixed(3)} m under the steps`);
+      }
     }
-    const r0 = rises[1];
-    const badR = rises.filter((r) => Math.abs(r - r0) > 0.002);
-    const ru0 = runs[0];
-    const badRun = runs.filter((r) => Math.abs(r - ru0) > 0.004);
-    if (badR.length) fail.push(`${badR.length} risers differ from ${r0.toFixed(4)} m: ${[...new Set(badR.map((r) => r.toFixed(4)))].join(', ')}`);
-    if (badRun.length) fail.push(`${badRun.length} treads differ from ${ru0.toFixed(4)} m`);
+    const r0 = rises[1], badR = rises.filter((r) => Math.abs(r - r0) > 0.012);
+    if (badR.length) fail.push(`${badR.length} risers differ from ${r0.toFixed(4)} m`);
+    for (const a of [gaps, unders, sides]) if (a.length) fail.push(...a.slice(0, 8), ...(a.length > 8 ? [`... ${a.length - 8} more`] : []));
     // each floor's slab is at its landing height, and the floor zone ground matches the stair ground at the door
     for (const [L, f] of W.floors) {
       const sg = st.ground(18.7, 20.6, L * 4);
       if (Math.abs(f.y - L * 4) > 1e-6) fail.push(`L${L}: floor at y ${f.y}, not ${L * 4}`);
       if (Math.abs(sg - f.y) > 1e-6) fail.push(`L${L}: stair landing ${sg} vs floor ${f.y}`);
     }
-    return { fail, summary: `${flights.size} flights, riser ${(r0 * 1000).toFixed(1)} mm, tread ${(ru0 * 1000).toFixed(1)} mm` };
+    // the bottom (B2): the space under the stairs is floor you can walk into, down to the low end under the half
+    // landing, where you have to crouch; the stairs up still start where they did
+    const yb = L0 * 4;
+    for (const [x, z] of [[19.3, 17.2], [19.3, 15.8], [20.5, 16.5], [19.4, 14.2]]) {
+      const g = st.ground(x, z, yb); if (Math.abs(g - yb) > 1e-6) fail.push(`B2: ground under the stairs at ${x},${z} is ${g}, not the floor`);
+      const [cx, cz] = st.collide(x, z, 0.3, yb); if (Math.hypot(cx - x, cz - z) > 1e-3) fail.push(`B2: can't stand under the stairs at ${x},${z} (pushed to ${cx.toFixed(2)},${cz.toFixed(2)})`);
+    }
+    if (!st.crouchAt({ x: 19.4, y: yb, z: 14.2 })) fail.push('B2: no crouch under the half landing');
+    if (st.crouchAt({ x: 19.3, y: yb, z: 17.2 })) fail.push('B2: crouch forced where there is headroom');
+    return { fail, summary: `${flights} flights measured on the drawn stairs, riser ${(r0 * 1000).toFixed(1)} mm, ${rises.length} treads, ${sides.length} side gaps, ${unders.length} underside gaps` };
   });
   report('stairs', res);
 }
