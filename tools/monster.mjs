@@ -353,7 +353,7 @@ await sec(11, 'chase through the stairwell', `
     const o = runRoute(way, 40);
     rows.push(dir + ': you ran ' + (dir === 'up' ? 'up from B2 to the lobby and out onto it' : 'down from the lobby to B2 and out onto it') + ' with a 2.5 s start; it was in the stairwell at ' + (o.stairAt === null ? 'never' : o.stairAt.toFixed(1) + ' s') + ', top speed ' + o.top.toFixed(1) + ' m/s, ' + (o.caught !== null ? 'caught you at ' + o.caught.toFixed(1) + ' s' : 'did not catch you; last hunting at ' + o.lastHunt.toFixed(1) + ' s'));
     if (o.stairAt === null) fails.push(dir + ': never followed into the stairwell');
-    if (o.caught === null) fails.push(dir + ': gave up (last hunting ' + o.lastHunt.toFixed(1) + ' s)');
+    if (o.caught === null) { fails.push(dir + ': gave up (last hunting ' + o.lastHunt.toFixed(1) + ' s)'); rows.push(...B.log.filter((l) => /hunt|wind/.test(l)).slice(-8)); }
     if (o.top < 4.8) fails.push(dir + ': too slow (' + o.top.toFixed(1) + ' m/s)');
     // let the catch play out and you come back before the next run
     P.run(15, {}, () => G.state === 'play' && mo.state !== 'kill' && mo.state !== 'fed');

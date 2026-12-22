@@ -446,7 +446,8 @@ export class Monster {
     if (!this.active) { this.updateAudio(dt, null); return; }
     this.t += dt;
     const b = this.body, B = this.brain;
-    b.look.copy(this.eye(tv2)); b.lookW = this.state === 'roam' || this.state === 'dormant' ? 0 : 1;
+    // its head and eyes go to what it's paying attention to (see brain.attention); a plan may point them itself after
+    { const at = B.attention(tv2); if (at) { b.look.copy(at); b.lookW = 1; } else b.lookW = 0; }
     const s = this.state === 'kill' || this.state === 'take' || this.state === 'carry' ? null : (this.state === 'well' ? this.senseWell() : this.sense());
     B.update(dt);
     switch (this.state) {
@@ -827,10 +828,19 @@ export class Monster {
     }
     // stoop under door heads
     b.stoop = damp(b.stoop, this.nearDoorway() ? 0.75 : 0.05, 6, dt);
-    const v = damp(b.speed, speed, 4, dt);
+    // it's heavy at speed: it has to come round to a new heading before it can run on, so corners, doorways and
+    // dodges cost it ground (a straight is where it gains)
+    const T = G.tune || {};
+    let cap = speed;
+    if (speed > 2 && T.corner !== false) {
+      const turn = Math.abs(angDiff(this.yaw, Math.atan2(dx, dz)));
+      cap = speed * (1 - clamp((turn - 0.2) / 1.1, 0, 0.6));
+      if (this.nearDoorway()) cap = Math.min(cap, speed * 0.6);
+    }
+    const v = damp(b.speed, cap, b.speed > cap ? 9 : 4, dt);
     const st = Math.min(d, v * dt);
     this.move(dx / (d || 1) * st, dz / (d || 1) * st);
-    this.yaw = dampAngle(this.yaw, Math.atan2(dx, dz), speed > 2 ? 9 : 4, dt);
+    this.yaw = dampAngle(this.yaw, Math.atan2(dx, dz), speed > 2 ? 7 : 4, dt);
     b.speed = v;
     b.gait = speed > 2 ? 'run' : 'walk';
     this.footsteps(dt, speed > 2 ? 1 : 0.12);

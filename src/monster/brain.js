@@ -15,7 +15,7 @@ const SHAFT = new Set([-2, -1, 0, 3, 7, 10]);      // floors with a lift landing
 const LANDING = [24.5, 12.85], IN_SHAFT = [24.5, 15.5];
 const DOOR_MOUTH = [18.3, 20.6];
 // flat out after you: slower than your sprint, faster than anything you can keep up once your breath goes
-const HUNT_SPEED = 5.3;
+const HUNT_SPEED = 4.9, WINDED_SPEED = 2.9, CHARGE_SECS = 6.5, WINDED_SECS = 3.4;
 
 // is this point inside the stairwell's concrete (landings, flights, walls)? the well itself is open.
 export function stairSolid(x, y, z) {
@@ -279,7 +279,8 @@ export class Brain {
   decide() {
     const mo = this.mo, K = this.k, p = G.player, b = K.belief, age = b ? G.t - b.t : 1e9;
     const canHunt = this.canHunt;
-    if (this.plan === 'fed' && G.t < this.fedUntil) return;
+    // eating: it carries on unless it sees someone near (then it's the usual rules, below)
+    if (this.plan === 'fed' && G.t < this.fedUntil && !((this.seeP || this.seePa) && Math.hypot(this.prey().pos.x - mo.pos.x, this.prey().pos.z - mo.pos.z) < 16)) return;
     if (this.plan === 'goto') return; // (held: walking where it was sent, for tests)
     // still in the building's lower parts until someone has been inside a while
     if (this.plan === 'dormant') return;
@@ -352,7 +353,9 @@ export class Brain {
       if (!canHunt && G.t < (this.backoffUntil || 0)) { if (this.plan !== 'roam') this.setPlan('roam', 'keeping away from them for now'); return; }
       return this.setPlan('stalk', canHunt ? 'watching; waiting for its moment' : 'watching them');
     }
-    if (this.plan === 'hunt' && b && age < 7) return;
+    // still on its way to where it last had you (into the stairwell after you, say): it keeps on there; the hunt
+    // itself decides what to do when it gets there
+    if (this.plan === 'hunt' && b && (age < 7 || (age < 15 && this.legs && !this.arrived()))) return;
     if (this.plan === 'stare' && (this.pd.away || 0) < 3) return;
     // watching from cover and they step behind something: it waits a little for them to show again before it goes looking
     if (this.plan === 'stalk' && b && b.kind === 'seen' && age < 4) return;
@@ -415,6 +418,20 @@ export class Brain {
     }
     return this.seePa && !this.seeP ? pa : p;
   }
+  // where its attention is, for its head and eyes: you, whenever it can see you (it nearly always can when it
+  // knows you're there); else Clyde; else where it thinks you are, if that's fresh; else what the plan is about (the
+  // spot it's searching, the sound it's going to, the doorway it's waiting on); else nothing (it looks where it's going)
+  attention(out) {
+    const mo = this.mo, p = G.player, K = this.k, b = K.belief;
+    if (this.seeP) { this.attnWhy = 'you'; return p.eyePos(out); }
+    if (this.seePa && G.partner) { this.attnWhy = 'Clyde'; return G.partner.headPos(out); }
+    if (b && G.t - b.t < 6) { this.attnWhy = 'where it last had you'; return out.set(b.x, (b.y ?? 0) + 1.5, b.z); }
+    const pd = this.pd;
+    if (this.plan === 'ambush' && pd.at) { this.attnWhy = 'the way you will come'; return out.set(pd.at.x, mo.pos.y + 1.4, pd.at.z); }
+    if ((this.plan === 'investigate' || this.plan === 'search') && b) { this.attnWhy = 'what it heard'; return out.set(b.sx ?? b.x, (b.y ?? 0) + 1.2, b.sz ?? b.z); }
+    this.attnWhy = 'ahead';
+    return null;
+  }
   lookingAtMe() {
     const p = G.player, h = this.headPos(tv3), e = p.eyePos(tv2), dx = h.x - e.x, dy = h.y - e.y, dz = h.z - e.z, d = Math.hypot(dx, dy, dz) || 1;
     return (dx * p.fwd.x + dy * p.fwd.y + dz * p.fwd.z) / d > 0.8;
@@ -433,6 +450,10 @@ export class Brain {
     const mo = this.mo;
     this.planT += dt;
     this.perceive(dt);
+    // its wind: a flat-out run takes it out of it (a heavy thing, built for the rush, not the chase)
+    const K0 = this.k; if (K0.wind === undefined) K0.wind = 1;
+    if (this.plan !== 'hunt' || (mo.body && mo.body.speed < 3.5)) K0.wind = Math.min(1, K0.wind + dt / 4);
+    if (this.plan !== 'hunt' && K0.windedT > 0) K0.windedT = Math.max(0, K0.windedT - dt);
     // the actions it does with its whole body run themselves; this waits for them to hand back
     if (mo.state === 'peek' || mo.state === 'stand' || mo.state === 'creep' || mo.state === 'well' || mo.state === 'kill' || mo.state === 'take' || mo.state === 'carry') return false;
     this.decideT -= dt;
@@ -659,7 +680,9 @@ export class Brain {
         if (dr && dr.openAmt < 0.5) { b.speed = damp(b.speed, 0, 8, dt); return true; }
         this.where = 'stair'; mo.level = null;
       }
-      return this.straight(dt, w, o.speed, () => { this.li++; });
+      // up or down the flights it can't take at full stretch
+      const T = G.tune || {}, cap = T.stairCap === undefined ? 3.9 : T.stairCap;
+      return this.straight(dt, w, Math.min(o.speed, cap), () => { this.li++; });
     }
     if (w.kind === 'pry') {
       // prise the lift's landing doors apart, slowly, then slip through the gap
@@ -1202,6 +1225,10 @@ export class Brain {
       if (!this.pd.stared) { this.pd.stared = true; if (G.audio) G.audio.play('mjaw', { pos: mo.face, vol: 0.9 }); }
       return;
     }
+    // winded, and you've got out of its sight and gone quiet: it can't keep it up blind. It stops, heaving, and listens, and
+    // you have a chance to be gone
+    this.pd.unseen = seen ? 0 : (this.pd.unseen || 0) + dt;
+    if (K.windedT > 0 && this.pd.unseen > 1.6 && G.t - b.t > 1.0 && !(G.tune && G.tune.wind === false)) { this.setPlan('search', 'winded, and lost sight of them', { from: b.t }); return; }
     // where it's going: you, if it can see you; else where you were, a little on the way you were going
     this.pd.reT = (this.pd.reT || 0) - dt;
     if (!this.legs || this.pd.reT <= 0 || this.arrived()) {
@@ -1229,10 +1256,26 @@ export class Brain {
       this.pd.lastTgt = tgt;
       const fast = G.world.floors.get(tgt.level);
       if (seen) { this.pd.toStair = false; this.pd.stairWait = 0; }
-      if (!this.go(tgt, { speed: fast && tgt.level === 20 ? 4.6 : HUNT_SPEED, stopAt: 0.5 })) { this.setPlan('search', 'no way to where they went', { from: b.t }); return; }
+      if (!this.go(tgt, { speed: fast && tgt.level === 20 ? 4.6 : this.huntSpeed(), stopAt: 0.5 })) { this.setPlan('search', 'no way to where they went', { from: b.t }); return; }
     }
     bd.gait = 'run';
+    this.winding(dt);
+    if (this.goOpts) this.goOpts.speed = this.huntSpeed();
     this.walk(dt);
+  }
+  // HUNT_SPEED while it has the wind for it; then a few seconds of a heavy, labouring lope (you hear it), and it
+  // comes on again. It never stops, so the gap you make is what you get.
+  huntSpeed() { return this.k.windedT > 0 ? WINDED_SPEED : (G.tune && G.tune.huntSpeed) || HUNT_SPEED; }
+  winding(dt) {
+    const K = this.k, bd = this.mo.body;
+    if (K.windedT > 0) {
+      K.windedT -= dt; K.wind = Math.min(1, K.wind + dt / 6);
+      if ((this.pantT = (this.pantT || 0) - dt) <= 0) { this.pantT = 1.3; if (G.audio) G.audio.play('mbreath', { pos: this.mo.face, v: 1.4 }); }
+      if (K.windedT <= 0) { K.windedT = 0; this.note('got its wind back'); }
+      return;
+    }
+    if (bd.speed > 3.5) K.wind -= dt / (G.tune && G.tune.wind === false ? 1e9 : CHARGE_SECS);
+    if (K.wind <= 0) { K.wind = 0; K.windedT = WINDED_SECS; this.pantT = 0; this.note('winded'); }
   }
   doLunge(dt) {
     const mo = this.mo, L = this.lunge, bd = mo.body, prey = L.prey, p = G.player;
@@ -1258,7 +1301,22 @@ export class Brain {
     const mo = this.mo;
     if (this.planT < 3) { mo.body.speed = damp(mo.body.speed, 0, 6, dt); mo.body.jaw = damp(mo.body.jaw, 0.4, 0.8, dt); return; }
     // eating where it took you: it stays, low over it, until it's done
-    if (this.pd.eat && G.t < this.fedUntil) { mo.body.speed = damp(mo.body.speed, 0, 6, dt); mo.body.crouch = damp(mo.body.crouch, 0.6, 1.5, dt); mo.body.jaw = 0.5 + Math.sin(G.t * 5) * 0.3; return; }
+    if (this.pd.eat && G.t < this.fedUntil) {
+      // hunched right down over it, head low and working at it, both hands on the floor holding it
+      const bd = mo.body, R = bd.root;
+      bd.speed = damp(bd.speed, 0, 6, dt); bd.crouch = damp(bd.crouch, 0.9, 1.5, dt);
+      bd.jaw = 0.5 + Math.sin(G.t * 5) * 0.3;
+      const hg = this.pd.eatHG || (this.pd.eatHG = new THREE.Vector3());
+      hg.set(Math.sin(G.t * 2.1) * 0.06, 0.45 + Math.abs(Math.sin(G.t * 4.3)) * 0.14, 0.55); bd.headGoal = hg;
+      R.updateMatrixWorld(true);
+      for (const a of bd.arms) {
+        a.mode = 'ik'; a.grip = 1;
+        a.target.copy(R.localToWorld(tv.set(a.sx * 0.32, 0.03, 0.75)));
+        a.pole.copy(R.localToWorld(tv.set(a.sx * 0.9, 1.0, 0.2)));
+      }
+      this.attn = null;
+      return;
+    }
     if (!this.legs) {
       const away = this.pd.at && this.awayFrom(this.pd.at, this.pd.alsoAway);
       if (!away || !this.go(away, { speed: 1.2 })) { this.legs = []; }

@@ -188,7 +188,11 @@ export function stepBody(b, dt, { mx = 0, mz = 0, crouch = false, run = false } 
   // and it has to come back a quarter of the way before you can run again
   b.sprinting = wantRun && target > 2.4;
   if (b.sprinting) { b.stamina -= dt / 7.5; if (b.stamina <= 0) { b.stamina = 0; b.exhausted = true; } }
-  else { b.stamina = Math.min(1, b.stamina + dt / 6); if (b.exhausted && b.stamina >= 0.25) b.exhausted = false; }
+  else {
+    // your breath comes back quicker standing still or crouched in hiding than walking on
+    const T = G.tune || {}, rec = T.regen === 'old' ? 6 : (b.crouching || target < 0.3 ? 3 : 4);
+    b.stamina = Math.min(1, b.stamina + dt / rec); if (b.exhausted && b.stamina >= 0.25) b.exhausted = false;
+  }
   // momentum. speed changes are limited along the direction of travel: walking pace comes and goes
   // quickly, getting up to a sprint and back down from one takes a moment. turning stays responsive.
   const tvx = ml > 0 ? wx * target : 0, tvz = ml > 0 ? wz * target : 0;
