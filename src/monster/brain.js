@@ -285,6 +285,12 @@ export class Brain {
     // still in the building's lower parts until someone has been inside a while
     if (this.plan === 'dormant') return;
     const seeing = this.seeP || this.seePa;
+    // you've walked right up to it (seen or not, it knows you're there at arm's length): nothing lets its prey
+    // bump into it. It takes you
+    if (G.state === 'play' && this.where === 'floor' && p.zone && p.zone.kind === 'floor' && p.zone.level === mo.level && this.plan !== 'hunt' && this.plan !== 'fed' && Math.hypot(p.pos.x - mo.pos.x, p.pos.z - mo.pos.z) < 1.8 && Math.abs(p.pos.y - mo.pos.y) < 1.2 && !mo.blockedTo(p.pos)) {
+      this.believe({ who: 'player', where: 'floor', level: mo.level, x: p.pos.x, y: p.pos.y, z: p.pos.z, kind: 'seen', vx: 0, vz: 0 });
+      return this.setPlan('hunt', 'they walked right up to it');
+    }
     if (seeing) {
       const who = this.prey();
       const d = Math.hypot(who.pos.x - mo.pos.x, who.pos.z - mo.pos.z);

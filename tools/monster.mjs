@@ -167,7 +167,7 @@ await sec(3, 'stealth', `
   return { rows, fails };
 `);
 
-// ---- 4. walk up to it: it never backs off from someone close; it takes you ----
+// ---- 4. walk up to it: it takes you or slips away; it never lets you right up to it ----
 await sec(4, 'walk up to it', `
   G.director.canHunt = () => false;
   const ln = lane(3, 14); const px = ln.x, pz = ln.z; P.place(px, 12, pz, 0); G.flashlight.on = true;
@@ -184,7 +184,8 @@ await sec(4, 'walk up to it', `
   });
   rows.push(B.log.slice(-8).join(' | '));
   rows.push('you walk at it from ' + d0.toFixed(1) + ' m: ' + (caught ? 'it took you; black ' + ((blackAt - t0)).toFixed(2) + ' s after the catch' : 'no catch, closest ' + minD.toFixed(1) + ' m') + '; its last reason: ' + B.why);
-  if (!caught) fails.push('it let you walk up to it');
+  // (walked at with your eyes on it, it may slip away instead, as long as it does: you never get right up to it untaken)
+  if (!caught && minD < 1.6) fails.push('it let you walk right up to it (' + minD.toFixed(1) + ' m)');
   // (it holds you face to face a little over a second before the dark, so you see it)
   if (caught && blackAt - t0 > 1.6) fails.push('the catch drags (' + (blackAt - t0).toFixed(2) + ' s)');
   P.run(4);
@@ -330,16 +331,16 @@ await sec(10, 'glimpses', `
 await sec(11, 'chase through the stairwell', `
   G.director.canHunt = () => true; G.state = 'play'; G.ui.fadeBlack(0, 0);
   G.checkpoint = { L: 0, x: 20.6, y: 0, z: 20.1, yaw: Math.PI / 2 };
-  const runRoute = (way, sec) => {
-    let wi = 0, caught = null, stairAt = null, top = 0, lastHunt = 0, t = 0;
+  const runRoute = (way, sec, L1) => {
+    let wi = 0, caught = null, stairAt = null, top = 0, lastHunt = 0, t = 0, outAt = null;
     for (; t < sec; t += 1 / 30) {
       const p = G.player; let keys = {};
       if (wi < way.length) { const [x, z] = way[wi], dx = x - p.pos.x, dz = z - p.pos.z; if (Math.hypot(dx, dz) < 0.7) wi++; p.yaw = Math.atan2(-dx, -dz); keys = { KeyW: true, ShiftLeft: true }; }
       P.frame(keys);
-      top = Math.max(top, mo.body.speed); if (B.plan === 'hunt') lastHunt = t; if (B.where === 'stair' && stairAt === null) stairAt = t;
+      top = Math.max(top, mo.body.speed); if (B.plan === 'hunt') lastHunt = t; if (B.where === 'stair' && stairAt === null) stairAt = t; if (stairAt !== null && outAt === null && B.where === 'floor' && mo.level === L1) outAt = t;
       if (mo.state === 'kill') { caught = t; break; }
     }
-    return { caught, stairAt, top, lastHunt, wi, py: G.player.pos.y };
+    return { caught, stairAt, top, lastHunt, wi, py: G.player.pos.y, outAt };
   };
   // (the stair doors on B2, B1 and the lobby are ordinary doors; you've opened the ones you go through)
   for (const [dir, L0, L1] of [['up', -2, 0], ['down', 0, -2]]) {
@@ -350,10 +351,11 @@ await sec(11, 'chase through the stairwell', `
     B.setPlan('hunt', 'test: seen', { force: true, stare: 2.5 });
     const r = B.stairLegs({ level: L0, x: 16, z: 20.7, inStair: false }, { level: L1, x: 17.5, z: 20.7 }, () => true);
     const way = [[17.5, 20.7]].concat(r.filter((w) => w.kind === 'stair').map((w) => [w.x, w.z])).concat([[17.5, 20.7], [14, 20.7], [10, 20.7], [6, 20.7]]);
-    const o = runRoute(way, 40);
-    rows.push(dir + ': you ran ' + (dir === 'up' ? 'up from B2 to the lobby and out onto it' : 'down from the lobby to B2 and out onto it') + ' with a 2.5 s start; it was in the stairwell at ' + (o.stairAt === null ? 'never' : o.stairAt.toFixed(1) + ' s') + ', top speed ' + o.top.toFixed(1) + ' m/s, ' + (o.caught !== null ? 'caught you at ' + o.caught.toFixed(1) + ' s' : 'did not catch you; last hunting at ' + o.lastHunt.toFixed(1) + ' s'));
+    const o = runRoute(way, 40, L1);
+    rows.push(dir + ': you ran ' + (dir === 'up' ? 'up from B2 to the lobby and out onto it' : 'down from the lobby to B2 and out onto it') + ' with a 2.5 s start; it was in the stairwell at ' + (o.stairAt === null ? 'never' : o.stairAt.toFixed(1) + ' s') + ', top speed ' + o.top.toFixed(1) + ' m/s, ' + (o.caught !== null ? 'caught you at ' + o.caught.toFixed(1) + ' s' : 'did not catch you; came out onto your floor at ' + (o.outAt === null ? 'never' : o.outAt.toFixed(1) + ' s') + ', last hunting at ' + o.lastHunt.toFixed(1) + ' s'));
     if (o.stairAt === null) fails.push(dir + ': never followed into the stairwell');
-    if (o.caught === null) { fails.push(dir + ': gave up (last hunting ' + o.lastHunt.toFixed(1) + ' s)'); rows.push(...B.log.filter((l) => /hunt|wind/.test(l)).slice(-8)); }
+    // (it tires now: a runner who keeps going can get away, but it has to come all the way after you, out onto your floor)
+    if (o.caught === null && o.outAt === null) { fails.push(dir + ': gave up before it got to your floor (last hunting ' + o.lastHunt.toFixed(1) + ' s)'); rows.push(...B.log.filter((l) => /hunt|wind/.test(l)).slice(-8)); }
     if (o.top < 4.8) fails.push(dir + ': too slow (' + o.top.toFixed(1) + ' m/s)');
     // let the catch play out and you come back before the next run
     P.run(15, {}, () => G.state === 'play' && mo.state !== 'kill' && mo.state !== 'fed');

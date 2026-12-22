@@ -149,7 +149,7 @@ export class Sprawler {
     if (L.via && L.len.length >= 3) {
       const k = L.viaAt || 2;
       const a = { len: L.len.slice(0, k), r: L.r, pole: L.pole, reach: L.len.slice(0, k).reduce((x, y) => x + y, 0), J: L.J.slice(0, k + 1), init: L.initA };
-      const b = { len: L.len.slice(k), r: L.r, pole: L.pole, reach: L.len.slice(k).reduce((x, y) => x + y, 0), J: L.J.slice(k), init: L.initB };
+      const b = { len: L.len.slice(k), r: L.r, pole: L.pole, reach: L.len.slice(k).reduce((x, y) => x + y, 0), J: L.J.slice(k), init: L.initB, tipM: L.tipM };
       this.solveChain(a, A, L.via); this.solveChain(b, L.J[k], T);
       L.initA = a.init; L.initB = b.init;
       return;
@@ -170,7 +170,7 @@ export class Sprawler {
       for (let i = 0; i < n; i++) { const d = tmp.subVectors(J[i + 1], J[i]).normalize(); J[i + 1].copy(J[i]).addScaledVector(d, L.len[i]); }
       // nothing goes into the ceiling, a wall or the floor: a joint that would is held just short of the surface,
       // so a limb pushed up runs along the ceiling instead of through it
-      for (let i = 1; i <= n; i++) this.keepOut(J[i], J[i - 1], (L.r ? L.r[0] : 0.05) + 0.03);
+      for (let i = 1; i <= n; i++) this.keepOut(J[i], J[i - 1], i === n && L.tipM != null ? L.tipM : (L.r ? L.r[0] : 0.05) + 0.03);
     }
   }
   // p is where a joint wants to be, from is the joint before it (inside the room): if the way from one to the other
@@ -284,12 +284,18 @@ export class Sprawler {
         // corner): it lets go at once and takes a new one on this side, or hangs in close till it finds one
         const to = this.findHold(L, A, this.grid, this.fy, 0.5);
         if (to) { L.step = { from: { p: this.inside(A, L.plant.p), n: L.plant.n }, to, t: 0, dur: 0.3 }; stepping++; } else L.plant = null;
-      } else if (this.grid && stepping < maxStep && L.plant) {
+      } else if (this.grid && L.plant && (stepping < maxStep || A.distanceTo(L.plant.p) > L.reach * 0.99)) {
+        // (a hold left out of reach is let go of at once, however many others are moving: no foot hangs in the air)
         const d = A.distanceTo(L.plant.p), behind = V().subVectors(L.plant.p, A).dot(this.fwd);
         if (d > L.reach * (fast ? 0.86 : 0.96) || behind < -L.reach * (fast ? 0.22 : 0.45)) {
           const to = this.findHold(L, A, this.grid, this.fy, fast ? 1.5 : 0.9);
           const dur = Math.max(0.16, 0.48 - sp * 0.06) + Math.random() * 0.1;
           if (to) { L.step = { from: L.plant, to, t: 0, dur }; stepping++; }
+          else if (d > L.reach * 0.99) {
+            // nothing to take ahead: anything in reach at all, or it lets go and draws the limb in
+            const nearer = this.findHold(L, A, this.grid, this.fy, 0);
+            if (nearer) { L.step = { from: L.plant, to: nearer, t: 0, dur }; stepping++; } else L.plant = null;
+          }
         }
       }
       let T;
@@ -299,8 +305,12 @@ export class Sprawler {
         // lifted off the surface and drawn in toward the body on the way
         const lift = Math.sin(Math.PI * s);
         T.lerp(A, lift * 0.28);
-      } else T = L.plant ? L.plant.p : V().copy(A).addScaledVector(this.toWorld(L.pref).normalize(), L.reach * 0.7);
+      } else T = L.plant ? V().copy(L.plant.p).addScaledVector(L.plant.n, L.r[L.r.length - 1] * 0.85) : V().copy(A).addScaledVector(this.toWorld(L.pref).normalize(), L.reach * 0.7);
+      // a planted hand or foot sits on its hold, touching it: its last joint is let come right up to the surface
+      // (every other joint is still kept off it)
+      L.tipM = L.plant && !L.step ? L.r[L.r.length - 1] * 0.5 : null;
       this.solve(L, A, T);
+      if (L.tipM !== null) { const n = L.len.length, d = L.J[n].distanceTo(T); if (d > 1e-3 && d < 0.06) L.J[n].copy(T); }
       // each bone a little bowed (two pieces, the middle pushed out the way the limb bends), thinner toward its end
       const pole = this.toWorld(L.pole).normalize();
       L.meshes.forEach((m, i) => {
