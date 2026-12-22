@@ -396,21 +396,34 @@ export class Exterior {
     this.circles.push({ x: 11, z: -7, r: 3.3 });
     // planters of ornamental grass gone to seed, each centred on a bay of the facade behind it (between two
     // pilasters), so it lines up with the building from the plaza; the pair east of the entry used to straddle a
-    // pilaster and the west pair sat half a metre off theirs
-    for (const [x, z, w, d] of [[3.56, -3, 4, 1.6], [39.5, -3, 4, 1.6], [44.94, -9, 1.6, 5], [3.56, -11, 4, 1.6], [39.5, -11, 4, 1.6]]) {
+    // pilaster and the west pair sat half a metre off theirs. Across the plaza they're centred on its middle line
+    // (z -7, halfway between the street walk at -14 and the tower at 0.4, through the fountain): the pairs either
+    // side of it, the long one at the east end on it (it used to sit 2 m nearer the road)
+    for (const [x, z, w, d] of [[3.56, -3, 4, 1.6], [39.5, -3, 4, 1.6], [44.94, -7, 1.6, 5], [3.56, -11, 4, 1.6], [39.5, -11, 4, 1.6]]) {
       B.box('granite', x, 0, z, w, 0.55, d); B.box('soil', x, 0.545, z, w - 0.2, 0.025, d - 0.2);
       // a cap along the rim, a little proud of the walls
       B.box('granite', x, 0.55, z - d / 2 + 0.06, w + 0.02, 0.04, 0.14); B.box('granite', x, 0.55, z + d / 2 - 0.06, w + 0.02, 0.04, 0.14);
       B.box('granite', x - w / 2 + 0.06, 0.55, z, 0.14, 0.04, d - 0.26); B.box('granite', x + w / 2 - 0.06, 0.55, z, 0.14, 0.04, d - 0.26);
       const r = mulberry32(Math.round(x * 7 + z));
-      // clumps in a loose row down the middle, each a fan of thin blades, straw and dry olive, bent out
-      const n = Math.max(3, Math.round(Math.max(w, d) / 0.55));
+      // tussocks in two staggered rows down the bed, close enough to read as one planting. Each is a dense
+      // mound of blades that rise and then arch over (two pieces, the upper bent further), flat faces towards
+      // the way they bend, with a short skirt round the base so it isn't a bundle of bare sticks
+      const len = Math.max(w, d), n = Math.max(4, Math.round((len - 0.4) / 0.42));
       for (let k = 0; k < n; k++) {
-        const f = (k + 0.5) / n - 0.5, px = x + (w > d ? f * (w - 0.5) : (r() - 0.5) * 0.3), pz = z + (w > d ? (r() - 0.5) * 0.3 : f * (d - 0.5));
-        for (let j = 0; j < 16; j++) {
-          const a = r() * Math.PI * 2, lean = 0.15 + r() * 0.55;
-          B.push(px + Math.cos(a) * 0.03, 0.565, pz + Math.sin(a) * 0.03, a, 0, lean);
-          B.box(r() < 0.65 ? 'plant_dead' : 'plant_dry', 0, 0, 0, 0.012, 0.3 + r() * 0.45, 0.006);
+        const f = (k + 0.5) / n - 0.5, side = (k % 2 ? 1 : -1) * 0.26 + (r() - 0.5) * 0.08, along = f * (len - 0.45) + (r() - 0.5) * 0.08;
+        const px = x + (w > d ? along : side), pz = z + (w > d ? side : along), big = 0.85 + r() * 0.3;
+        for (let j = 0; j < 34; j++) {
+          const a = r() * Math.PI * 2, rr = r() * 0.07, m = r() < 0.55 ? 'plant_dead' : 'plant_dry';
+          const h0 = (0.2 + r() * 0.2) * big, h1 = (0.16 + r() * 0.26) * big, l0 = 0.06 + r() * 0.32, l1 = 0.3 + r() * 0.6;
+          B.push(px + Math.cos(a) * rr, 0.565, pz + Math.sin(a) * rr, a, 0, l0);
+          B.box(m, 0, 0, 0, 0.004, h0, 0.016);
+          B.push(0, h0, 0, 0, 0, l1); B.box(m, 0, 0, 0, 0.004, h1, 0.011); B.pop();
+          B.pop();
+        }
+        for (let j = 0; j < 12; j++) {
+          const a = r() * Math.PI * 2;
+          B.push(px + Math.cos(a) * 0.09, 0.565, pz + Math.sin(a) * 0.09, a, 0, 0.7 + r() * 0.5);
+          B.box(r() < 0.6 ? 'plant_dead' : 'plant_dry', 0, 0, 0, 0.004, 0.1 + r() * 0.1, 0.014);
           B.pop();
         }
       }

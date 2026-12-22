@@ -8,6 +8,7 @@ import { clamp, damp, lerp, angDiff, dampAngle } from '../util.js';
 import { Memory } from './clydemind.js';
 import { planRoute } from './route.js';
 import { inFoot } from '../world/world.js';
+import { outsideFollow, startOutsideLook, doOutsideLook } from './clydeoutside.js';
 
 // The AI partner: an optional second body for a single player. It is you, but an AI: it walks, sprints,
 // crouches and tires with exactly your numbers (the same stepBody), bumps into the same walls, opens the same
@@ -42,6 +43,8 @@ const LINES = {
   check: ['I\'ll take a look.', 'Checking it.', 'Give me a second.'],
   checkNo: ['Check where?', 'Point me at it.'],
   checkFar: ['Not from here.', 'Get me on the same floor first.'],
+  outFar: ['Let\'s get inside first.', 'Inside first. Then I\'ll do it.'],
+  clearOut: ['Nothing out here.', 'Clear out here.', 'Just the wind out here.'],
   clear: ['Nothing in there.', 'Empty.', 'It\'s clear. Just old furniture.', 'Nobody in there.'],
   noWay: ['I couldn\'t get over there.', 'No way through to it from here.', 'Can\'t reach it. Something\'s in the way.'],
   goodFind: ['Good find.', 'That\'ll be useful.', 'Hang on to that.', 'Nice. What is it?'],
@@ -555,6 +558,11 @@ export class Partner {
       this.say(spot.ok ? 'hideSame' : this.hideAvoided ? 'hideNotThere' : 'hide', { now: true });
       return;
     }
+    // out in the grounds with you: a look over there it does out here; the rest wait till you're both in
+    if (this.zone && this.zone.kind === 'outside' && p.zone && p.zone.kind === 'outside') {
+      if (id === 'search' || id === 'check') return startOutsideLook(this, id === 'search' && this.qAim ? this.qAim : null);
+      if (id === 'lead' || id === 'watch') { this.setMode('follow'); this.closeUntil = G.t + 4; this.say('outFar', { now: true }); return; }
+    }
     if (id === 'lead') return this.startLead();
     if (id === 'watch') return this.startWatch();
     if (id === 'danger') return this.markDanger();
@@ -563,6 +571,7 @@ export class Partner {
       const pz = p.zone;
       if (!this.onFloor || !pz || pz.kind !== 'floor' || pz.level !== this.level) {
         if (this.onLandingOf(pz)) { this.later(id); return; }
+        if (this.zone && this.zone.kind === 'outside') this.setMode('follow'); // (and it comes to you)
         this.say('checkFar', { now: true }); return;
       }
       const aim = id === 'search' && this.qAim ? this.qAim : null;
@@ -833,6 +842,7 @@ export class Partner {
       else if (this.mode === 'watch') intent = this.doWatch(dt);
       else if (this.mode === 'lead') intent = this.doLead(dt);
       else if ((this.mode === 'check' || this.mode === 'return') && !(this.pauseT > 0)) intent = this.doCheck(dt);
+      else if (this.mode === 'outlook') intent = doOutsideLook(this, dt);
     }
     // never into it: a step that would take it within reach of the thing in the building isn't taken
     const mo = G.monster;
@@ -950,6 +960,8 @@ export class Partner {
     // along your footsteps, up to a few steps behind where you are now (and if it's been left well behind,
     // somewhere you can't see it, it catches up)
     this.catchUp(dt, false);
+    // outside there's no floor map: it finds its own way round out there, and in by the door (clydeoutside.js)
+    if (mine && mine.kind === 'outside') return outsideFollow(this, dt, crouch, gap) || this.idle(dt, crouch);
     while (this.ci < cr.length - 1 && cr[this.ci].jump) this.ci++;
     const behind = this.cum - (cr[this.ci] ? cr[this.ci].cum : this.cum);
     if (this.ci >= cr.length || behind < gap) { this.catchUp(dt, false); return this.idle(dt, crouch); }
