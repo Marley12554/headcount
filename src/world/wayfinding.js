@@ -1,6 +1,6 @@
 // Finding your way: map boards, big door signs, names painted on the tunnel walls, and a line painted on the floor.
 //
-//   const W = new Wayfinding({ code: 'B2', name: 'MECHANICAL', rows: m.rows(), rooms: [...] });
+//   const W = new Wayfinding({ code: 'B2', name: 'MECHANICAL', map, foot, rooms: [...] });
 //   W.board({ x, y, z, ry });            // a floor map, turned so "up" is the way you're facing
 //   W.sign({ text: ['GENERATOR'], x, y, z, ry });       // or flag: true, sticking out from the wall
 //   W.painted({ text: 'WEST TUNNEL', x, y, z, ry });
@@ -77,10 +77,14 @@ function wear(cv, seed, amount) {
 }
 
 // ---------- the map ----------
-// a floor's letters, as MapDraw writes them, looked up by world cell. z0: the z of the first row
+// a floor's letters, as MapDraw writes them, looked up by world cell. (x0, z0): the world cell the first letter stands
+// on, either may be negative. foot: the ground the floor covers, as Floor.foot; anything past it isn't on the map
 class Plan {
-  constructor(rows, z0) { this.rows = rows; this.z0 = z0; this.w = Math.max(...rows.map((r) => r.length)); this.h = rows.length; }
-  at(x, z) { const r = this.rows[z - this.z0]; return (r && r[x]) || ' '; }
+  constructor({ rows, x0 = 0, z0 = 0, foot = null }) {
+    Object.assign(this, { x0, z0, foot, x1: x0 + Math.max(...rows.map((r) => r.length)), z1: z0 + rows.length }); // x1, z1: just past the end
+    this.rows = foot ? rows.map((r, j) => [...r].map((c, i) => (foot.some(([a, b, d, e]) => x0 + i + 1 > a && x0 + i < d && z0 + j + 1 > b && z0 + j < e) ? c : ' ')).join('')) : rows;
+  }
+  at(x, z) { const r = this.rows[z - this.z0]; return (r && r[x - this.x0]) || ' '; }
   solid(x, z) { return WALLS.includes(this.at(x, z)) || this.at(x, z) === ' '; }
   kind(x, z) { const c = this.at(x, z); return this.solid(x, z) ? 'wall' : c === 's' ? 'stair' : c === 'v' ? 'lift' : c === '.' ? 'open' : c === 'H' ? 'shutter' : 'door'; }
   // every open cell reached from a cell without going through a door
@@ -91,6 +95,7 @@ class Plan {
     return seen;
   }
 }
+const planOf = (m, foot) => new Plan({ rows: typeof m.rows === 'function' ? m.rows() : m.rows, x0: m.x0, z0: m.z0, foot });
 // where a room's name goes and how big: the largest letters that fit clear of the walls, on one to three lines, as
 // near the middle of the room as that size allows. Works on cells turned the way the map is drawn
 function fitLabel(cells, text, S, max, min) {
@@ -125,7 +130,7 @@ function drawBoard(W, { w, h, here, face, seed, note }) {
   // turned so the way you're facing is up
   const [fx, fz] = face, rx = -fz, rz = fx, kw = Math.round(CW * 0.235), bx = pad, by = hb + pad, bw = CW - kw - pad * 2, bh = CH - by - pad;
   let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
-  for (let z = P.z0; z < P.z0 + P.h; z++) for (let x = 0; x < P.w; x++) if (P.at(x, z) !== ' ') for (const [a, b] of [[x, z], [x + 1, z + 1]]) { const u = a * rx + b * rz, v = -(a * fx + b * fz); u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+  for (let z = P.z0; z < P.z1; z++) for (let x = P.x0; x < P.x1; x++) if (P.at(x, z) !== ' ') for (const [a, b] of [[x, z], [x + 1, z + 1]]) { const u = a * rx + b * rz, v = -(a * fx + b * fz); u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
   const S = Math.min(bw / (u1 - u0), bh / (v1 - v0)), ox = bx + (bw - (u1 - u0) * S) / 2 - u0 * S, oy = by + (bh - (v1 - v0) * S) / 2 - v0 * S;
   const at = (x, z) => [ox + (x * rx + z * rz) * S, oy - (x * fx + z * fz) * S];
   const cell = (x, z, g = 0.6) => { const [a, b] = at(x, z), [d, e] = at(x + 1, z + 1); c.fillRect(Math.min(a, d) - g / 2, Math.min(b, e) - g / 2, S + g, S + g); };
@@ -134,13 +139,13 @@ function drawBoard(W, { w, h, here, face, seed, note }) {
   for (const r of rooms) if ((r.kind === 'stair' || r.kind === 'lift') && P.kind(...r.at) !== r.kind) r.cells = []; // (a stairwell that isn't there)
   const boxed = (r, [x, z]) => !r.box || (x >= r.box[0] && z >= r.box[1] && x <= r.box[2] && z <= r.box[3]);
   for (const r of rooms) for (const p of r.cells) if (boxed(r, p) || !owner.has(p + '')) owner.set(p + '', boxed(r, p) ? r : { kind: r.kind === 'room' || !r.kind ? 'hall' : r.kind });
-  for (const g of [S, 0.6]) for (let z = P.z0; z < P.z0 + P.h; z++) for (let x = 0; x < P.w; x++) { // first spread half way into the walls, then exactly
+  for (const g of [S, 0.6]) for (let z = P.z0; z < P.z1; z++) for (let x = P.x0; x < P.x1; x++) { // first spread half way into the walls, then exactly
     const k = P.kind(x, z); if (k === 'wall' || k === 'door') continue; // (a doorway takes the colour of the rooms either side)
     const r = owner.get(x + ',' + z); c.fillStyle = k === 'stair' ? FILL.stair : k === 'lift' ? FILL.lift : r ? FILL[r.kind || 'room'] : k === 'open' ? FILL.none : FILL.hall; cell(x, z, g);
   }
   // rooms the board says nothing about: hatched
   c.save(); c.beginPath();
-  for (let z = P.z0; z < P.z0 + P.h; z++) for (let x = 0; x < P.w; x++) { if (P.kind(x, z) !== 'open') continue; const r = owner.get(x + ',' + z); if (r && r.kind !== 'closed') continue; const [a, b] = at(x, z), [d, e] = at(x + 1, z + 1); c.rect(Math.min(a, d) - S / 2, Math.min(b, e) - S / 2, S * 2, S * 2); }
+  for (let z = P.z0; z < P.z1; z++) for (let x = P.x0; x < P.x1; x++) { if (P.kind(x, z) !== 'open') continue; const r = owner.get(x + ',' + z); if (r && r.kind !== 'closed') continue; const [a, b] = at(x, z), [d, e] = at(x + 1, z + 1); c.rect(Math.min(a, d) - S / 2, Math.min(b, e) - S / 2, S * 2, S * 2); }
   c.clip('nonzero'); c.strokeStyle = 'rgba(150,146,132,0.3)'; c.lineWidth = Math.max(1, S * 0.12);
   for (let q = -CH; q < CW; q += S * 0.75) { c.beginPath(); c.moveTo(q, CH); c.lineTo(q + CH, 0); c.stroke(); }
   c.restore();
@@ -150,26 +155,26 @@ function drawBoard(W, { w, h, here, face, seed, note }) {
   const t = 0.16, bar = (x0, z0, x1, z1) => { const [a, b] = at(x0, z0), [d, e] = at(x1, z1); const X = Math.floor(Math.min(a, d) + 0.3), Y = Math.floor(Math.min(b, e) + 0.3); c.fillRect(X, Y, Math.ceil(Math.max(a, d) - 0.3) - X, Math.ceil(Math.max(b, e) - 0.3) - Y); };
   const inside = (x, z) => P.at(x, z) !== ' ', wall = (x, z) => inside(x, z) && P.solid(x, z), open = (x, z) => inside(x, z) && !P.solid(x, z);
   c.fillStyle = WALL;
-  for (let z = P.z0; z < P.z0 + P.h; z++) for (let x = 0; x < P.w; x++) {
+  for (let z = P.z0; z < P.z1; z++) for (let x = P.x0; x < P.x1; x++) {
     if (!wall(x, z)) continue;
     // deep in solid ground there's nothing to outline
     let near = false; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (open(x + a, z + b)) near = true;
     if (!near) { c.fillStyle = '#0e1011'; cell(x, z); c.fillStyle = WALL; }
   }
-  for (let z = P.z0; z < P.z0 + P.h; z++) for (let x = 0; x < P.w; x++) {
+  for (let z = P.z0; z < P.z1; z++) for (let x = P.x0; x < P.x1; x++) {
     if (!wall(x, z)) continue; const a = x + 0.5, b = z + 0.5;
     bar(a - t, b - t, a + t, b + t);
     if (wall(x + 1, z)) bar(a, b - t, a + 1, b + t);
     if (wall(x, z + 1)) bar(a - t, b, a + t, b + 1);
   }
-  for (let z = P.z0; z < P.z0 + P.h; z++) for (let x = 0; x < P.w; x++) {
+  for (let z = P.z0; z < P.z1; z++) for (let x = P.x0; x < P.x1; x++) {
     const k = P.kind(x, z); if (k !== 'door' && k !== 'shutter') continue;
     const across = wall(x - 1, z) || wall(x + 1, z) || P.kind(x - 1, z) === k, a = x + 0.5, b = z + 0.5; // the wall it's in runs along x
     if (k === 'door') { const j = 0.36; for (const s of [-1, 1]) across ? bar(a + s * 0.5, b - t, a + s * j, b + t) : bar(a - t, b + s * 0.5, a + t, b + s * j); } // the jambs
     else for (const s of [-0.25, 0.25]) across ? bar(a + s - 0.14, b - t * 0.6, a + s + 0.14, b + t * 0.6) : bar(a - t * 0.6, b + s - 0.14, a + t * 0.6, b + s + 0.14);
   }
   c.fillStyle = '#4a4942'; // solid lumps: between walls that touch
-  for (let z = P.z0; z < P.z0 + P.h; z++) for (let x = 0; x < P.w; x++) if (wall(x, z) && wall(x + 1, z) && wall(x, z + 1) && wall(x + 1, z + 1)) bar(x + 0.5, z + 0.5, x + 1.5, z + 1.5);
+  for (let z = P.z0; z < P.z1; z++) for (let x = P.x0; x < P.x1; x++) if (wall(x, z) && wall(x + 1, z) && wall(x, z + 1) && wall(x + 1, z + 1)) bar(x + 0.5, z + 0.5, x + 1.5, z + 1.5);
   // the names. One too long for its room gets a number, and its name goes in the key
   const key = [], named = [], max = Math.round(CH * 0.033), min = Math.round(CH * 0.0185);
   const taken = new Set();
@@ -208,10 +213,10 @@ export class Wayfinding {
   // rooms: [{ at: [x, z], text, kind }]. at: any open cell in it. kind: room, hall, tunnel, stair, lift, or closed (for
   // a room the maps hatch and don't name; so is any room that isn't listed). short: what to write where the name won't
   // fit (otherwise it gets a number and goes in the key). box: [x0, z0, x1, z1], the part of a long space the name belongs in
-  constructor({ code, name, rows, z0 = 0, rooms = [], seed = 1 }) {
-    Object.assign(this, { code, name, rooms, seed, plan: new Plan(rows, z0), lines: [], prints: [], paints: [], frames: [], boards: [], made: null });
+  // map: the floor's MapDraw, or { rows, x0, z0 }. foot: the floor's foot, if it covers less than its map
+  constructor({ code, name, map, foot = null, rooms = [], seed = 1 }) {
+    Object.assign(this, { code, name, rooms, seed, plan: planOf(map, foot), lines: [], prints: [], paints: [], frames: [], boards: [], made: null });
   }
-  map(rows, z0) { this.plan = new Plan(rows, z0); return this; }
   board({ x, y = 1.5, z, ry, w = 1.12, h = 0.86, here = null, note = null }) {
     const n = [Math.round(Math.sin(ry)), Math.round(Math.cos(ry))];
     this.boards.push({ x, y, z, ry, w, h, note, face: [-n[0], -n[1]], here: here || [x + n[0] * 0.7, z + n[1] * 0.7] }); return this;
