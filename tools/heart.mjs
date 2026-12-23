@@ -4,9 +4,12 @@
 import { open } from './harness.mjs';
 const only = (process.argv.find((a) => a.startsWith('only=')) || '').slice(5).split(',').filter(Boolean);
 const want = (k) => !only.length || only.includes(String(k));
+const seed = Number((process.argv.find((a) => a.startsWith('seed=')) || 'seed=1').slice(5));
 const { ev, close } = await open({ w: 960, h: 540 });
-await ev(() => {
+await ev((seed) => {
   const G = __G;
+  // the same run every time for a seed: what it decides to do on seeing you is partly chance
+  let a = seed * 1009 + 7; Math.random = () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   G.game.startHeadless(); G.tune = { ...G.tune, shy: false }; G.director.cool = 1e9;
   const P = window.__P = {};
   P.quiet = () => {};
@@ -50,7 +53,7 @@ await ev(() => {
   P.pa = () => { const a = G.partner; return `${a.pos.x.toFixed(2)},${a.pos.y.toFixed(2)},${a.pos.z.toFixed(2)} ${a.zone ? a.zone.kind : '-'} ${a.mode}`; };
   P.pressE = () => { G.input.pressed = { KeyE: true }; P.frame({ KeyE: true }); P.frame({}); };
   P.cmd = (id) => G.partner.command(id);
-});
+}, seed);
 
 let bad = 0;
 const verdict = (name, fails) => { console.log(`== ${name}: ${fails.length ? 'FAIL' : 'ok'}`); for (const f of fails) console.log('  - ' + f); if (fails.length) bad++; };
@@ -99,9 +102,11 @@ await sec(1, 'danger through a chase', `
   rows.push('danger rose past 0.3 ' + (firstAware === null ? 'never' : firstAware.toFixed(2) + ' s') + ' after it was put in view; peak ' + peak.toFixed(2));
   // then it comes for you
   if (!caught) { B.believe({ who: 'player', where: 'floor', level: 3, x: px, y: 12, z: pz, kind: 'seen', vx: 0, vz: 0 }); B.setPlan('hunt', 'test: go', { force: true }); }
-  let huntMax = 0;
-  P.run(3, {}, (t) => { huntMax = Math.max(huntMax, H.danger); if (Math.abs(t - Math.round(t)) < 0.02) at(10 + t, 'hunt'); if (mo.state === 'kill') { caught = true; return true; } });
-  rows.push('charging: danger up to ' + huntMax.toFixed(2) + ', heart ' + H.info().bpm + ' bpm');
+  let huntMax = 0, near = 1e9;
+  // (how far off it starts is up to it, so this is until it's nearly on you, not for a set time)
+  P.run(12, {}, (t) => { huntMax = Math.max(huntMax, H.danger); near = Math.min(near, mo.level === 3 ? Math.hypot(mo.pos.x - G.player.pos.x, mo.pos.z - G.player.pos.z) : 1e9); if (Math.abs(t - Math.round(t)) < 0.02) at(10 + t, 'hunt'); if (mo.state === 'kill') { caught = true; return true; } if (near < 3.5) return true; });
+  if (near > 4 && !caught) fails.push('its charge never reached you (' + near.toFixed(1) + ' m)');
+  rows.push('charging: came within ' + near.toFixed(1) + ' m, danger up to ' + huntMax.toFixed(2) + ', heart ' + H.info().bpm + ' bpm');
   // and you get away: it is gone (put on a far floor, as if you shut a door on it and it lost you)
   P.put(-2, ...W(-2, 30, 12), 'roam'); B.pd.pause = 99; B.k.belief = null; G.player.fear = 0;
   const d0 = H.danger; let d5 = null, d15 = null;

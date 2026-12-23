@@ -1,6 +1,7 @@
 // flood-fill every place the player can stand from the stair / elevator / street start, with every door
 // swung open, and record which interactables have a reachable spot in front of them.
-// run from a build dir: node conn.mjs out.json
+// run from a build dir: node tools/conn.mjs [out.json]   (out.json: everything it found, for comparing two builds)
+// Fails if something you can use has nowhere to stand in front of it, other than what the game itself keeps from you.
 import { open } from './harness.mjs';
 import fs from 'fs';
 const { ev, close } = await open({ w: 320, h: 180 });
@@ -49,12 +50,17 @@ const res = await ev(() => {
   };
   for (const [L, f] of W.floors) {
     const items = G.interact.items.filter((it) => it.level === L && !it.anyLevel);
-    run('L' + L, (x, z) => f.grid.collide(x, z, R), 0, 48, 0, 36, [[17.8, 20.5], [17.8, 19.5], [24.5, 12.9], [24.5, 18.1], [22.9, 15.5], [26.9, 15.5]], items);
+    run('L' + L, (x, z) => f.grid.collide(x, z, R), f.grid.X0, f.grid.X1, f.grid.Z0, f.grid.Z1, [[17.8, 20.5], [17.8, 19.5], [24.5, 12.9], [24.5, 18.1], [22.9, 15.5], [26.9, 15.5]], items);
   }
   const ez = W.ext.zone;
   run('ext', (x, z) => ez.collide(x, z, R, 0), -40, 90, -40, 60, [[G.player.pos.x, G.player.pos.z], [24, -22], [24, -8]], G.interact.items.filter((it) => (it.level === 0 || it.level === undefined) && !it.anyLevel && (() => { const P = typeof it.pos === 'function' ? it.pos() : it.pos; return P.x < 0.4 || P.x > 47.6 || P.z < 0.4 || P.z > 35.6; })()));
   return out;
 });
-fs.writeFileSync(process.argv[2], JSON.stringify(res));
+if (process.argv[2]) fs.writeFileSync(process.argv[2], JSON.stringify(res));
+// shut away until you open them: the badge between the rolling shelves on 8, what's in the closed-in rooms on 11
+const SHUT = { L7: 2, L10: 2 }; let bad = 0;
 for (const k in res) console.log(k, res[k].n, 'seeds', res[k].seeds.length, 'items', Object.values(res[k].its).filter(Boolean).length + '/' + Object.keys(res[k].its).length);
+for (const k in res) { const no = Object.entries(res[k].its).filter(([, ok]) => !ok).map(([n]) => n); if (no.length !== (SHUT[k] || 0)) { bad++; console.log('FAIL', k, 'cannot be reached:', no.join(' ') || 'nothing', '(expected ' + (SHUT[k] || 0) + ')'); } }
 await close();
+console.log(bad ? 'FAIL' : 'ok');
+process.exit(bad ? 1 : 0);

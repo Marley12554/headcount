@@ -168,7 +168,7 @@ function otherFloor(B, L) {
 }
 
 // going there, along the way it would walk: is it in anyone's sight, or cutting across in front of them
-function wayThere(f, E, mine, their, late, x, z, from) {
+function wayThere(f, E, mine, their, late, x, z, calm) {
   const g = f.grid, W = g.SW, w = g.nearestWalkable(x, z, 1); if (!w) return 1;
   let i = g.si(w[0], w[1]), n = 0, bad = 0, k = 0;
   while (mine[i] > 0 && n++ < 400) {
@@ -176,27 +176,31 @@ function wayThere(f, E, mine, their, late, x, z, from) {
     if (b === i) break; i = b;
     if (n % 9) continue;
     const m = mine[i] * SS, t = their[i] * SS - late; if (m < 0.8) break;
-    k++; if (m * 0.7 + 1.5 > t) bad += 1.5; else { const q = g.sOf(i); bad += exposure(f, E, (q[0] + 0.5) * SS, (q[1] + 0.5) * SS); }
+    k++; if (calm ? t < 5 : m * 0.7 + 1.5 > t) bad += 1.5; else { const q = g.sOf(i); bad += exposure(f, E, (q[0] + 0.5) * SS, (q[1] + 0.5) * SS); }
   }
   return k ? bad / k + Math.min(bad, 4) * 0.25 : 0;
 }
 // the way out: {dest, legs?, why, cornered}. A spot here they can't see from anywhere they'll be in the next moments and
 // that it gets to well before they could, or off this floor altogether, by the stairs or up the lift shaft
-function wayOut(B, Q) {
+// restless: it has lain here long enough (you've settled on its floor): it moves on, off the floor if it can
+function wayOut(B, Q, restless = false) {
   const mo = B.mo, f = mo.floor, g = f.grid, cands = mo.candidates(mo.level).all, W = g.SW; B0.cands = cands;
   const T = comingIn(Q), late = clamp((G.t - Q[0].t) * 1.2, 0, 8), stairs = Q.some((q) => q.where === 'stair');
   const mine = B.dM = distances(f, [mo.pos], false, B.dM), their = B.dT = distances(f, T, true, B.dT), E = eyes(f, T, their);
   const near = at(f, their, mo.pos.x, mo.pos.z) - late;
-  const ok = (m, t) => m * 0.85 + 2.5 < t - late;
+  // someone who isn't going anywhere won't be at the stairs before it just because they're nearer: then it only has to
+  // go unseen, and not right past them
+  const calm = restless && !stairs && Q.every((q) => Math.hypot(q.vx || 0, q.vz || 0) < 0.6);
+  const ok = (m, t) => (calm ? t > 7 : m * 0.85 + 2.5 < t - late);
   let list = [];
   const tryIt = (x, z, m, t, extra, o) => { list.push([-exposure(f, E, x, z) * 7 - m * 0.06 + Math.min(t, 30) * 0.1 + extra + Math.random() * 0.4, x, z, o]); };
   for (let n = 0, k = 0; n < 130 && k < 34; n++) {
     const c = cands[(Math.random() * cands.length) | 0], i = g.si(Math.floor(c[0] * 5), Math.floor(c[1] * 5)), m = mine[i] * SS, t = their[i] * SS;
-    if (m > 45 || !ok(m, t) || t < 11) continue;
+    if (m > 45 || !ok(m, t) || t < 11 || (restless && m < 9)) continue;
     k++; tryIt(c[0], c[1], m, t, -open(B, mo.level, c) * 1.5, { dest: { where: 'floor', level: mo.level, x: c[0], z: c[1] }, why: 'out of their way, on this floor' });
   }
   // off the floor: better, when they're this near, or have been about here a while
-  const L2 = otherFloor(B, mo.level), leave = near < 30 ? 3.5 : 1.8;
+  const L2 = otherFloor(B, mo.level), leave = (near < 30 ? 3.5 : 1.8) + (restless ? 4 : 0);
   if (L2 !== null) {
     const sd = G.world.stair && G.world.stair.door(mo.level), ms = at(f, mine, DOOR[0], DOOR[1]), ts = at(f, their, DOOR[0], DOOR[1]);
     const to = nook(B, L2, 14);
@@ -211,10 +215,10 @@ function wayOut(B, Q) {
   const pick = () => {
     let best = null, bs = -1e9;
     list.sort((a, b) => b[0] - a[0]);
-    for (const c of list.slice(0, 9)) { const sc = c[0] - wayThere(f, E, mine, their, late, c[1], c[2]) * 6; if (sc > bs) { bs = sc; best = c[3]; } }
+    for (const c of list.slice(0, 9)) { const w = wayThere(f, E, mine, their, late, c[1], c[2], calm), sc = c[0] - w * 6; if (restless && w > 0.45) continue; if (sc > bs) { bs = sc; best = c[3]; } }
     return best && { ...best, near };
   };
-  if (list.length) return pick();
+  if (list.length || restless) return pick();
   // nothing it can get to first: the least bad corner, and still
   for (let n = 0; n < 60; n++) {
     const c = cands[(Math.random() * cands.length) | 0], i = g.si(Math.floor(c[0] * 5), Math.floor(c[1] * 5)), m = mine[i] * SS, t = their[i] * SS;
@@ -245,6 +249,8 @@ export function decide(B) {
     // right up to it, with nowhere to go: that's not safe, now or ever
     if (d < 3 && B.noticed && (B.pApproach || 0) > 0.35 && (B.plan !== 'avoid' || B.pd.cornered || B.planT < 0.6 || B.planT > 4)) { B.setPlan('hunt', 'cornered: it goes for them'); return true; }
   }
+  // how long it has been lying low in about the same place
+  { const n = K.pin; if (!n || B.where !== 'floor' || n.level !== mo.level || Math.hypot(mo.pos.x - n.x, mo.pos.z - n.z) > 6) K.pin = { level: mo.level, x: mo.pos.x, z: mo.pos.z, t: G.t, wait: rand(35, 65) }; }
   const q = threats(B)[0];
   if (q) { if (B.plan !== 'avoid') B.setPlan('avoid', q.how === 'light' ? 'a light, coming this way' : B.seeP ? 'someone, there' : 'someone is coming'); return true; }
   if (B.plan === 'avoid' && B.legs && !B.arrived()) return true;
@@ -278,8 +284,11 @@ export function doAvoid(B, dt) {
         }
       }
     }
-    if (go) {
-      const w = wayOut(B, Q);
+    // you're staying, it seems: it slips off while you're busy (or tries again in a bit, if you'd see it go)
+    const pin = B.k.pin, bored = !!pin && !moving && !B.seeP && G.t - pin.t > pin.wait;
+    if (go || bored) {
+      const w = wayOut(B, Q, bored) || (go && bored ? wayOut(B, Q) : null);
+      if (bored && !w) pin.wait += 12;
       if (w) {
         if (d.why !== w.why) B.note('avoid: ' + w.why); d.why = w.why; d.cornered = !!w.cornered; d.off = w.dest.level !== mo.level; d.held = false; d.re = 1.5;
         const speed = w.near < 18 || B.seeP ? 4.2 : w.near < 28 ? 3 : 1.8;
@@ -306,7 +315,7 @@ export function doAvoid(B, dt) {
 export function roamDest(B, only) {
   const mo = B.mo, q = threat(B, 240), me = B.myPlace(), L0 = me.where === 'floor' ? mo.level : me.level;
   let level = L0;
-  const stay = q && q.level === L0 && G.t - q.t < 60;
+  const pin = B.k.pin, stay = q && q.level === L0 && G.t - q.t < 60 && !(pin && G.t - pin.t > pin.wait);
   // (where it lay to begin with is where people go first, for the power: it doesn't stay there)
   if (!stay && (L0 === -2 || (B.pd.n || 0) >= 2 || (q && q.level === L0) || !G.world.floors.has(L0))) {
     let bs = -1e9;
