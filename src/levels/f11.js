@@ -76,20 +76,30 @@ export const f11 = {
     m.vline(18, 8, 12); m.vline(29, 8, 12);
     m.hline(18, 21, 8); m.hline(26, 29, 8);
     m.hline(22, 25, 8, 'k'); m.set(23, 8, 'q'); m.set(24, 8, 'q');
+    m.set(29, 11, 'q'); // and a way out to the east side cut through its wall
     // new offices framed along the north windows
-    m.hline(1, 16, 6, 'f'); m.vline(6, 1, 5, 'f'); m.vline(11, 1, 5, 'f'); m.vline(16, 1, 5, 'f');
+    m.hline(1, 16, 6, 'f'); m.vline(6, 1, 5, 'f'); m.vline(11, 1, 5, 'f'); m.vline(16, 1, 5);
     m.set(3, 6, '.'); m.set(8, 6, '.'); m.set(13, 6, '.');
+    // the last of them already has its board up on the east side, and a sheet hangs from there to the dust wall
+    m.set(16, 7, 'k'); m.set(16, 8, 'q');
     // dust wall around the stair side of the old open office
     m.hline(13, 17, 9, 'k');
     m.vline(13, 9, 23, 'k'); m.set(13, 18, 'q');
     // what's left of two cubicle pods
     m.hline(1, 7, 12, 'p'); m.hline(1, 7, 17, 'p'); m.vline(4, 13, 16, 'p');
+    // new stud partition up the old open office, and a dust sheet across it south of the pods
+    m.vline(9, 10, 19, 'f'); m.set(9, 14, '.');
+    m.hline(1, 12, 20, 'k'); m.set(0, 20, '#'); m.set(3, 20, 'q'); m.set(10, 20, 'q');
     // Wellbeing Conversation rooms, closed in
     m.hline(8, 20, WCZ); m.hline(8, 20, WCE); for (const x of [8, 12, 16, 20]) m.vline(x, WCZ, WCE);
     m.set(10, WCZ, 'h'); m.set(14, WCZ, 'i'); m.set(18, WCZ, 'j');
+    // a sheet across the corridor between them and the core
+    m.set(20, 24, 'k'); m.set(20, 25, 'q');
     // abatement containment
     m.vline(33, 1, 10, 'k'); m.vline(45, 1, 10, 'k'); m.hline(34, 44, 10, 'k');
-    m.set(33, 5, 'q'); m.set(39, 10, 'q');
+    m.set(33, 5, 'q'); m.set(39, 10, 'q'); m.set(45, 4, 'q');
+    // and a sheet down the demolished side
+    m.vline(38, 12, 18, 'k'); m.set(38, 15, 'q');
     // training room, now the site office
     m.hline(29, 46, 24); m.vline(29, 24, 35);
     m.set(34, 24, 't'); m.set(43, 24, 'u'); m.set(29, 30, 'w');
@@ -119,7 +129,7 @@ export const f11 = {
     cord(B, [[27.62, 1.0, 9.6], [27.62, 0.02, 9.62], [28.4, 0.01, 10.6], [28.4, 0.01, 12.2]]); strip(B, 28.4, 12.33, 0);
     P.bucket(B, g, 19.3, 9.3); P.bucket(B, g, 19.7, 9.5);
     // ---------------- north: framed offices ----------------
-    for (const [x, z, ry] of [[1.2, 3.0, FE], [10.6, 3.4, FW], [15.6, 2.0, FW]]) leanBoards(B, x, z, ry);
+    for (const [x, z, ry] of [[0.64, 3.0, FW], [11.41, 3.4, FE], [16.36, 2.0, FE]]) leanBoards(B, x, z, ry);
     P.drywallStack(B, g, 8.6, 3.2, 0, { n: 9 });
     P.ladder(B, g, 3.6, 2.2, 0.4);
     P.bucket(B, g, 7.2, 1.3);
@@ -137,14 +147,14 @@ export const f11 = {
     // ---------------- west: the old open office ----------------
     for (const [x, z, ry] of [[2.2, 10.6, FN], [5.6, 14.3, FE + 0.2]]) P.desk(B, g, x, z, ry, { seed: Math.round(x * 10), clutter: false, monitor: false });
     flippedDesk(B, g, 2.3, 15.0, 0.3);
-    for (const [x, z] of [[9.6, 10.6], [9.6, 11.4]]) chairStack(B, g, x, z, r);
+    for (const [x, z] of [[10.2, 10.6], [10.2, 11.4]]) chairStack(B, g, x, z, r);
     for (let i = 0; i < 4; i++) B.box('part', 10.8 + i * 0.12, 0, 13.4, 0.06, 1.35, 1.5, 0, 0, -0.2 - i * 0.02);
     g.rasterBox(10.7, 12.6, 11.5, 14.2, 1.4); // the leaning panels, base to tipped top
-    for (let i = 0; i < 3; i++) P.boxes(B, g, 1.6 + i * 0.7, 19.6, { n: 2, seed: 1110 + i, spread: 0.3 });
-    carpetRolls(B, g, 6.0, 20.5);
+    for (let i = 0; i < 3; i++) P.boxes(B, g, 1.1 + i * 0.6, 18.9, { n: 2, seed: 1110 + i, spread: 0.3 });
+    carpetRolls(B, g, 5.2, 22.4);
     P.filing(B, g, 0.95, 23.0, FE, { h: 1.35 }); P.filing(B, g, 0.95, 23.45, FE, { h: 1.35, drawers: 3 });
     dumpster(B, g, 8.8, 21.5, 0.2);
-    for (let i = 0; i < 6; i++) bag(B, g, 7.2 + r() * 3.6, 19.8 + r() * 1.2, r);
+    for (let i = 0; i < 6; i++) bag(B, g, 7.4 + r() * 2.6, 22.5 + r() * 0.8, r);
     P.papers(B, 4.5, 11.0, { n: 9, seed: 1120, spread: 3 });
     // a troffer left hanging by one corner
     B.push(6.9, H - 0.02, 9.2, 0.3, 0.55, 0.12); B.box('steel', 0, -0.03, 0.6, 0.62, 0.03, 1.22); B.box('em_troffer', 0, -0.035, 0.6, 0.56, 0.006, 1.16); B.pop();
@@ -155,7 +165,7 @@ export const f11 = {
     hardHat(B, 16.7, 1.94, 22.1, 'hardhat_w', 0.6);
     for (let i = 0; i < 7; i++) B.box('steel', 15.8 + r() * 0.8, 1.945, 21.6 + r() * 0.6, 0.006, 0.006, 0.04, r() * 3);
     P.bucket(B, g, 14.6, 20.2);
-    leanBoards(B, 17.85, 15.2, FW);
+    leanBoards(B, 18.36, 15.2, FE);
     P.drywallStack(B, g, 15.7, 12.0, Math.PI / 2, { n: 6 });
     // what keeps the stair doors shut from this side: shims driven into the latch gap, a wedge at the sill
     floor.stairWedges = {};
@@ -173,7 +183,12 @@ export const f11 = {
     // ---------------- the south corridor and the closed-in rooms ----------------
     sign(B, 'WELLBEING CONVERSATIONS', 14.5, 2.3, WCZ + 0.38, FS, 1.6, 0.12, { bg: '#26292c', fg: '#d8d2c2', font: 'bold 24px Arial' });
     for (const wc of WC) buildWC(floor, B, g, wc, r);
-    note(floor, 'f11_evac', 20.4, 1.45, 24.02, { flat: false, ry: 0, w: 0.42, h: 0.3 });
+    note(floor, 'f11_evac', 19.2, 1.45, 24.02, { flat: false, ry: 0, w: 0.42, h: 0.3 });
+    // the hall behind them, along the windows, and the landing outside Stair B: board and mud waiting for somebody
+    leanBoards(B, 13.6, 33.64, FN); leanBoards(B, 14.9, 33.64, FN); leanBoards(B, 8.36, 30.4, FE);
+    P.bucket(B, g, 17.4, 34.0); P.bucket(B, g, 17.75, 34.1); P.sawhorse(B, g, 10.2, 34.95, 0.04);
+    for (let i = 0; i < 3; i++) bag(B, g, 5.1 + r() * 0.5, 32.4 + i * 0.75, r);
+    stringLights(floor, B, [[7.0, 34.6], [19.0, 34.6]], 3.0, r);
     // ---------------- south staging ----------------
     P.drywallStack(B, g, 24.0, 31.0, 0, { n: 16 }); P.drywallStack(B, g, 24.0, 32.8, 0.04, { n: 11 });
     P.pallet(B, g, 26.6, 25.6, 0.2); P.boxes(B, g, 26.6, 25.6, { n: 5, seed: 1131, spread: 0.7, y: 0.13 });
@@ -497,6 +512,7 @@ function bag(B, g, x, z, r, mat = 'trashbag') {
   B.box(mat, x, s * 1.1, z, 0.06, 0.1, 0.05, r() * 3);
   g.rasterBox(x - s * 0.85, z - s * 0.8, x + s * 0.85, z + s * 0.8, s * 1.1, { occ: false });
 }
+// (x, z): 4 cm off the face they lean on; ry: the way to it
 function leanBoards(B, x, z, ry) {
   B.push(x, 0, z, ry);
   for (let i = 0; i < 3; i++) B.box('wall_reno_fin', 0, 0, 0.06 + i * 0.018, 1.2, 2.38, 0.015, 0, -0.07);
