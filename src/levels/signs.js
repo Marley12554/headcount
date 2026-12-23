@@ -55,6 +55,14 @@ const PUT = {
     w.sign({ text: ['BOILER ROOM', 'STAIR B'], icon: 'stair', x: 11.6, y: 2.48, z: 18.5, ry: E, cap: 0.09 });
     w.sign({ text: 'STAIR B', icon: 'stair', x: 8.5, y: 2.42, z: 26.4, ry: N, bg: GREEN });
     w.sign({ text: 'BOILER ROOM', x: 8.5, y: 2.42, z: 26.6, ry: S, cap: 0.1 });
+    // under the plaza: every door off the tunnels, on the tunnel's side, and the tunnels' own names
+    w.sign({ text: 'TUNNELS', x: 14.5, y: 2.42, z: 0.6, ry: S }).sign({ text: 'ELEVATORS', x: 14.5, y: 2.42, z: 0.4, ry: N });
+    w.sign({ text: 'ELECTRICAL', x: 10.5, y: 2.42, z: 0.4, ry: N });
+    w.sign({ text: 'COOLING PLANT', x: 6.5, y: 2.42, z: -3.4, ry: S, cap: 0.1 }).sign({ text: 'COOLING PLANT', x: 13.6, y: 2.42, z: -7.5, ry: E, cap: 0.1 });
+    w.sign({ text: 'WATER TANKS', x: 23.5, y: 2.42, z: -5.6, ry: N, cap: 0.1 }).sign({ text: 'WATER TANKS', x: 17.4, y: 2.42, z: -2.5, ry: W, cap: 0.1 });
+    w.sign({ text: 'PIPE STORE', x: 18.5, y: 2.42, z: -9.4, ry: S }).sign({ text: 'WATER AND POWER IN', x: 28.5, y: 2.42, z: -9.4, ry: S, cap: 0.09 });
+    w.sign({ text: 'OLD STORAGE', x: 33.4, y: 2.42, z: -7.5, ry: W, cap: 0.1 }).sign({ text: 'OLD STORAGE', x: 40.5, y: 2.42, z: -3.4, ry: S, cap: 0.1 });
+    w.painted({ text: 'WEST TUNNEL', x: 10.4, y: 1.7, z: -3.4, ry: S }).painted({ text: 'MIDDLE TUNNEL', x: 20.2, y: 1.7, z: -5.6, ry: N }).painted({ text: 'EAST TUNNEL', x: 36.2, y: 1.7, z: -3.4, ry: S });
     w.line([[18.0, 20.5], [16, 20.5], [16, 10.5], [28.9, 10.5]], { text: 'GENERATOR' });
     w.line([[5.0, 28.5], [8.5, 28.5], [8.5, 25.5], [9.8, 25.5], [9.8, 18.5], [15.94, 18.5]], { text: 'GENERATOR', quiet: true });
   },
