@@ -9,6 +9,7 @@ import { G } from '../game/state.js';
 import { note, pickup, sign, pipeLabel, tween, wait } from '../game/things.js';
 import { coreDressing, serviceRooms, emergency, powerTroffers, exitFixture, screen, climb, pipeRun, pipeCap, pipeCollar, pipeFlange, pipeValve, pipeHangers, pipeTrapeze, pipeHelpCyl, sprinklerHead } from './common.js';
 import { mulberry32, clamp, damp, easeOut } from '../util.js';
+import { b2North } from './b2north.js';
 import { makePuddle } from '../world/puddle.js';
 
 defineMat('pipe_red', () => new THREE.MeshStandardMaterial({ color: 0x8a1f17, roughness: 0.55, metalness: 0.3 }));
@@ -23,6 +24,8 @@ defineMat('chainlink_b', () => {
   t.repeat.set(4, 4);
   return new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.5, metalness: 0.7 });
 });
+defineMat('pipe_blue', () => new THREE.MeshStandardMaterial({ color: 0x2b4a68, roughness: 0.55, metalness: 0.3 }));
+defineMat('tank_steel', () => new THREE.MeshStandardMaterial({ color: 0x8b9294, roughness: 0.5, metalness: 0.45 }));
 defineMat('fabric_blue', () => new THREE.MeshStandardMaterial({ color: 0x23324a, roughness: 1 }));
 defineMat('lamp_off_red', () => new THREE.MeshStandardMaterial({ color: 0x3a0806, emissive: 0xff2010, emissiveIntensity: 0, roughness: 0.3 }));
 defineMat('lamp_off_green', () => new THREE.MeshStandardMaterial({ color: 0x06300c, emissive: 0x30ff50, emissiveIntensity: 0, roughness: 0.3 }));
@@ -36,13 +39,15 @@ const LEAK = { x: 37.85, z: 26.6 };
 let corridorPuddle = null;
 
 export const b2 = {
+  // the basement runs 16 m out under the front plaza (see b2north.js)
+  map: { w: 48, h: 52, z0: -16 }, foot: [[0.4, -15.6, 47.6, 35.6]],
   level: -2, name: 'B2', H: 3.4, reverb: 'garage', wet: 0.4, noWindows: true,
   walls: ['wall_conc', 'wall_base', 'wall_rest', 'wall_core'],
   floors: ['fl_conc', 'fl_conc_wet', 'fl_tile', 'fl_lino'],
   surf: ['conc', 'wet', 'tile', 'conc'],
   ceils: ['ce_conc', 'ce_tile_dirty'],
   regions: [
-    [13, 1, 28, 7, { wall: 1, floor: 3, ceil: 1 }],
+    [17, 1, 28, 7, { wall: 1, floor: 3, ceil: 1 }],
     [23, 18, 28, 22, { wall: 1, floor: 0 }],
     [11, 13, 17, 27, { wall: 3 }],
     [13, 9, 28, 12, { wall: 3 }],
@@ -58,16 +63,30 @@ export const b2 = {
     m.perimeter('#');
     m.core(-2);
     m.rect(0, 0, 12, 12); m.set(12, 10, 't'); m.set(12, 4, 'x');
-    m.rect(12, 0, 29, 8); m.set(20, 8, 'r');
+    m.rect(16, 0, 29, 8); m.set(20, 8, 'r'); // the office, and a hall past its west end to the tunnels
     m.rect(29, 0, 47, 12); m.set(29, 10, 'g'); m.set(34, 12, 'h');
     m.rect(40, 12, 47, 18); m.set(40, 15, 'u');
     m.rect(40, 18, 47, 24); m.set(40, 21, 'i');
-    m.rect(0, 12, 11, 35); m.set(11, 18, 'y'); m.set(11, 31, 'w');
+    m.rect(0, 12, 11, 35); m.set(11, 18, 'y');
+    // under the plaza
+    m.hline(0, 47, 0); m.set(10, 0, 'a'); m.set(14, 0, 'b'); m.set(40, 0, 'c');
+    m.rect(0, -16, 13, -4); m.set(6, -4, 'a'); m.set(13, -8, 'a');              // cooling plant
+    m.rect(17, -6, 29, 0); m.set(23, -6, 'a'); m.set(17, -3, 'a');              // water tanks (the tunnel goes round them)
+    m.rect(13, -16, 24, -10);         // pipe store
+    m.rect(24, -16, 33, -10);        // street mains
+    m.rect(33, -16, 47, -4); m.set(33, -8, 'a'); m.set(40, -4, 'a'); m.vline(38, -13, -7); m.vline(42, -13, -7); // old storage
+    m.vline(24, -9, -7); m.set(24, -8, 'b');                                    // a fire door half way along the middle tunnel
     m.hline(0, 11, 26); m.set(8, 26, 'z'); m.stairB(); // Stair B in the corner, off its own small lobby south of the boilers
     m.rect(11, 28, 29, 35); m.set(20, 28, 'n');
     m.rect(29, 28, 47, 35); m.set(38, 28, 'm');
+    // doors in walls two rooms share go in after both are drawn, or the second room's wall covers them (the boiler
+    // room's door to the cages was lost that way until now)
+    for (const [x, z] of [[18, -10], [24, -13], [28, -10], [33, -13], [29, 30]]) m.set(x, z, 'a');
+    m.set(11, 30, 'w');
   },
   doors: {
+    a: { kind: 'steel' }, b: { kind: 'steel', lite: true },
+    c: { kind: 'steel', lock: { type: 'oneway', side: 1 }, name: 'genback' }, // out of the generator room only
     t: { kind: 'steel' }, x: { kind: 'steel' }, r: {},
     g: { kind: 'steel', lock: { type: 'key', id: 'genkey' }, name: 'gen' },
     h: { kind: 'steel', lock: { type: 'oneway', side: -1 } },
@@ -144,17 +163,17 @@ export const b2 = {
     note(floor, 'b2_camp', 8.0, 0.13, 9.1, { ry: 0.5 });
 
     // ---------------- maintenance office ----------------
-    B.box('desk', 16, 0, 1.0, 5.6, 0.92, 0.75); B.box('laminate', 16, 0.92, 1.0, 5.7, 0.05, 0.8);
-    g.rasterBox(13.1, 0.6, 18.9, 1.4, 0.97);
+    B.box('desk', 19.7, 0, 1.0, 5.6, 0.92, 0.75); B.box('laminate', 19.7, 0.92, 1.0, 5.7, 0.05, 0.8);
+    g.rasterBox(16.8, 0.6, 22.6, 1.4, 0.97);
     // the tool pegboard over the bench: perforated hardboard in a frame, a shadow board with each tool's
     // outline painted on it, the tools hung on pegs in their places, two of them gone
     {
-      const PX0 = 13.3, PY0 = 1.2, PW = 5.4, PH = 1.1, PZ = 0.63; // board front face
+      const SH = 3.7, PX0 = 13.3 + SH, PY0 = 1.2, PW = 5.4, PH = 1.1, PZ = 0.63; // board front face
       const tools = [
         ['saw', 13.75], ['hammer', 14.3], ['hammer', 14.6, 0.85], ['wrench', 14.95, 0.24], ['wrench', 15.1, 0.21], ['wrench', 15.24, 0.18], ['wrench', 15.36, 0.15],
         ['gone', 15.55, 0.16, 'screwdriver'], ['screwdriver', 15.7], ['screwdriver', 15.82], ['screwdriver', 15.94], ['pliers', 16.2], ['pliers', 16.45],
         ['tape', 16.75], ['gone', 17.05, 0.3, 'hammer'], ['clamp', 17.4], ['clamp', 17.7], ['level', 18.15],
-      ];
+      ].map(([k, u, ...o]) => [k, u + SH, ...o]);
       const pxm = 380, cw = Math.round(PW * pxm), ch = Math.round(PH * pxm);
       const board = canvasTex(cw, ch, (c, w, h) => {
         c.fillStyle = '#7a6448'; c.fillRect(0, 0, w, h);
@@ -173,8 +192,8 @@ export const b2 = {
         c.fillStyle = 'rgba(20,14,8,0.85)';
         for (let y = 10; y < h; y += 9.65) for (let x = 10; x < w; x += 9.65) { c.beginPath(); c.arc(x, y, 1.7, 0, 7); c.fill(); }
       });
-      B.box(new THREE.MeshStandardMaterial({ map: board, roughness: 0.85 }), 16, PY0, 0.615, PW, PH, 0.03);
-      for (const [x, y, w, h] of [[16, PY0 - 0.02, PW + 0.06, 0.03], [16, PY0 + PH - 0.01, PW + 0.06, 0.03], [PX0 - 0.015, PY0, 0.03, PH], [PX0 + PW + 0.015, PY0, 0.03, PH]]) B.box('desk_dark', x, y, 0.62, w, h, 0.04);
+      B.box(new THREE.MeshStandardMaterial({ map: board, roughness: 0.85 }), 16 + SH, PY0, 0.615, PW, PH, 0.03);
+      for (const [x, y, w, h] of [[16 + SH, PY0 - 0.02, PW + 0.06, 0.03], [16 + SH, PY0 + PH - 0.01, PW + 0.06, 0.03], [PX0 - 0.015, PY0, 0.03, PH], [PX0 + PW + 0.015, PY0, 0.03, PH]]) B.box('desk_dark', x, y, 0.62, w, h, 0.04);
       const peg = (u, v) => B.cyl('steel', u, PY0 + v, PZ + 0.025, 0.004, 0.004, 0.05, 6, Math.PI / 2);
       for (const t of tools) {
         const [kind, u] = t, y = (v) => PY0 + v;
@@ -190,7 +209,7 @@ export const b2 = {
           B.cyl('steel', u, y(0.5 - L / 2 + 0.005), PZ + 0.008, 0.017, 0.017, 0.008, 10, Math.PI / 2);
           peg(u, 0.5 + L / 2 - 0.02);
         } else if (kind === 'screwdriver') {
-          B.cyl(u < 15.8 ? 'door_fire' : 'yellow_metal', u, y(0.62), PZ + 0.02, 0.014, 0.012, 0.1, 10);
+          B.cyl(u < 15.8 + SH ? 'door_fire' : 'yellow_metal', u, y(0.62), PZ + 0.02, 0.014, 0.012, 0.1, 10);
           B.cyl('steel', u, y(0.5), PZ + 0.02, 0.003, 0.003, 0.14, 6);
           peg(u - 0.02, 0.6); peg(u + 0.02, 0.6);
         } else if (kind === 'pliers') {
@@ -216,14 +235,14 @@ export const b2 = {
       }
     }
     for (let k = 0; k < 108; k++) r(); // (keeps the rest of the floor's random dressing as it was)
-    P.toolChest(B, g, 19.8, 0.86, R180);
-    P.desk(B, g, 23.5, 3.2, R0, { seed: 54, w: 1.6 });
-    P.chair(B, g, 23.4, 2.4, Math.PI + 0.5);
-    note(floor, 'b2_memo', 23.2, 0.76, 3.1, { ry: 0.25 });
-    note(floor, 'b2_dave', 23.32, 1.05, 3.33, { flat: false, ry: Math.PI });
+    P.toolChest(B, g, 23.4, 0.86, R180);
+    P.desk(B, g, 25.6, 3.2, R0, { seed: 54, w: 1.6 });
+    P.chair(B, g, 25.5, 2.4, Math.PI + 0.5);
+    note(floor, 'b2_memo', 25.3, 0.76, 3.1, { ry: 0.25 });
+    note(floor, 'b2_dave', 25.42, 1.05, 3.33, { flat: false, ry: Math.PI });
     P.filing(B, g, 27.6, 0.91, R180, { h: 1.3 });
     P.filing(B, g, 28.02, 0.91, R180, { h: 1.3 }); // side by side, backs to the wall
-    P.lockers(B, g, 12.855, 6.0, R270, { n: 4 }); // back to the wall at x 12.6
+    P.lockers(B, g, 16.855, 6.0, R270, { n: 4 }); // back to the wall at x 16.6
     // key board: one empty hook labelled FUEL STOR
     B.box('desk_dark', 29.38, 1.3, 4.5, 0.04, 0.6, 1.0);
     const tags = ['GEN RM', 'ELEC', 'BOILER', 'FUEL STOR', 'PUMP', 'CAGES'];
@@ -235,7 +254,7 @@ export const b2 = {
     });
     P.bin(B, g, 21.5, 6.8);
     P.poster(B, 'safety', 29.395, 1.6, 2.2, 0.5, 0.7, -Math.PI / 2);
-    P.whiteboard(B, 17.5, 1.1, 8.38, 0, 2.2, 1.0);
+    P.whiteboard(B, 18.2, 1.1, 8.38, 0, 2.2, 1.0);
 
     // ---------------- generator room ----------------
     // its door had no sign, so it read as one more plant-room door; a plate over it on the corridor side
@@ -590,7 +609,7 @@ export const b2 = {
     }
     B.box('plastic_gray', 26.4, 0, 33.6, 1.0, 1.4, 0.5); // fake tree box
     sign(B, 'HOLIDAY', 26.4, 1.1, 33.34, Math.PI, 0.3, 0.08, { bg: '#e6e0cc', fg: '#8a1a10' });
-    P.boxes(B, g, 13.0, 29.5, { n: 3, seed: 59, spread: 0.6 });
+    P.boxes(B, g, 15.8, 29.2, { n: 3, seed: 59, spread: 0.6 });
     P.stackShelf(B, g, 25.5, 29.2, R0, { len: 4, h: 1.9, d: 0.6, seed: 60 });
 
     // ---------------- the leak in the corridor ----------------
@@ -696,9 +715,11 @@ export const b2 = {
     P.bucket(B, g, 44.8, 34.2);
     B.box('cardboard', 40.5, 0, 33.0, 0.5, 0.03, 0.4, 0.8); // sodden box, flattened
 
+    b2North(floor, B, g);
+
     // ---------------- lights ----------------
     // (the stair door's exit sign and glow come from coreDressing; the lone green glows are gone)
-    powerTroffers(floor, B, [[20, 10.5], [15, 15], [15, 25.5], [26, 25.5], [35, 25.5, 'dying'], [35, 16], [20, 4], [6, 6], [38, 8.5], [5, 20], [5, 30], [20, 30.5], [44, 15]], { dist: 7, intensity: 1.0 });
+    powerTroffers(floor, B, [[20, 10.5], [15, 15], [15, 25.5], [26, 25.5], [35, 25.5, 'dying'], [35, 16], [22, 4], [6, 6], [38, 8.5], [5, 20], [5, 30], [20, 30.5], [44, 15]], { dist: 7, intensity: 1.0 });
     emergency(floor, B, 30.2, 2.6, 10.8, -Math.PI / 2, { dist: 7 });
     emergency(floor, B, 19.0, 2.6, 24.5, Math.PI, { dist: 7, flicker: 'dying' });
     floor.troffers(12, 0, 46, 34, { sx: 4, sz: 4, avoid: (x, z) => x > 29 || (x > 17 && x < 30 && z > 12 && z < 24) });
