@@ -541,10 +541,10 @@ function buildPlenum(floor, B, g) {
   B.box('wall_base', (PL.x0 + PL.x1) / 2, H, PL.z1 + 0.05, PL.x1 - PL.x0, PL.top - H, 0.1);
   B.box('steel', 4.5, top, 20.5, 7.8, 0.04, 0.12);
   // hanger wires from the slab to the grid
-  for (let x = 1.2; x < PL.x1; x += 1.2) for (let z = 13.2; z < PL.z1; z += 1.2) B.box('steel', x, top, z, 0.004, PL.top - top, 0.004);
+  for (let x = 1.2; x < PL.x1; x += 1.2) for (let z = 13.2; z < PL.z1 - 0.1; z += 1.2) B.box('steel', x, top, z, 0.004, PL.top - top, 0.004);
   // main supply duct, with seams and straps, two flex drops
   B.box('duct', (DUCT.x0 + DUCT.x1) / 2, DUCT.y0, (PL.z0 + PL.z1) / 2, DUCT.x1 - DUCT.x0, DUCT.y1 - DUCT.y0, PL.z1 - PL.z0);
-  for (let z = 13.2; z < PL.z1; z += 1.2) {
+  for (let z = 13.2; z < PL.z1 - 0.1; z += 1.2) {
     B.box('steel_dark', (DUCT.x0 + DUCT.x1) / 2, DUCT.y0 - 0.01, z, DUCT.x1 - DUCT.x0 + 0.03, DUCT.y1 - DUCT.y0 + 0.02, 0.025);
     B.box('steel', DUCT.x0 - 0.01, DUCT.y1, z + 0.3, 0.02, PL.top - DUCT.y1, 0.03); B.box('steel', DUCT.x1 + 0.01, DUCT.y1, z + 0.3, 0.02, PL.top - DUCT.y1, 0.03);
   }
