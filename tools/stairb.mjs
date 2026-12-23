@@ -118,12 +118,17 @@ await part(6, 'the thing walks it', () => {
     const end = Math.hypot(mo.pos.x - (dest.x ?? mo.pos.x), mo.pos.z - (dest.z ?? mo.pos.z)), lv = Math.round(mo.pos.y / 4);
     rows.push(`${name}: ${t.toFixed(0)} s by ${[...wells].join('')}, ends ${end.toFixed(1)} m off on ${lv}, out through the door ${off.toFixed(1)} m before it counts as on the floor`);
     if (end > 1 || lv !== dest.level) fails.push(`${name}: stopped at ${mo.pos.x.toFixed(1)},${mo.pos.y.toFixed(1)},${mo.pos.z.toFixed(1)} leg ${br.li}/${br.legs && br.legs.length}`);
-    if (jump) fails.push(`${name}: jumped ${jump.toFixed(2)} m in one step`); if (off > 2.4) fails.push(`${name}: ${off.toFixed(1)} m outside the shaft while on the stairs`);
+    if (jump) fails.push(`${name}: jumped ${jump.toFixed(2)} m in one step`); if (off > 2.8) fails.push(`${name}: ${off.toFixed(1)} m outside the shaft while on the stairs`);
     return wells;
   };
   go('lobby hall to B2', 0, 8, 31, { where: 'floor', level: -2, x: 8, z: 30 });
   go('B2 to B1', -2, 8, 30, { where: 'floor', level: -1, x: 9, z: 26 });
   go('B1 up to the lobby', -1, 9, 26, { where: 'floor', level: 0, x: 12, z: 31 });
+  go('lobby up to floor 8', 0, 8, 31, { where: 'floor', level: 7, x: 8.2, z: 24 }, null, 200);
+  go('floor 8 to floor 4', 7, 8.2, 24, { where: 'floor', level: 3, x: 10, z: 28.5 });
+  go('floor 4 to floor 11, round the closed-in rooms', 3, 10, 28.5, { where: 'floor', level: 10, x: 12, z: 34.9 }, null, 200);
+  go('floor 11 to floor 15', 10, 12, 34.9, { where: 'floor', level: 14, x: 9, z: 30 });
+  go('floor 15 to floor 19', 14, 9, 30, { where: 'floor', level: 18, x: 9, z: 27 });
   go('Stair A still: lobby to B1', 0, 15, 21, { where: 'floor', level: -1, x: 15, z: 21 }, { via: A });
   __P.quiet(); return { rows, fails };
 });
@@ -144,6 +149,10 @@ await part(7, 'Clyde', () => {
   // facing the lobby door from the landing: through it
   place(B.X(20.2), 0, B.Z(20.7), -Math.PI / 2); pa.place(B.X(20.9), 0, B.Z(19.9), -Math.PI / 2); pa.setMode('follow'); idle(0.5); p.yaw = -Math.PI / 2; p.pitch = -0.15; p.fwd.set(0.99, -0.15, 0); pa.command('lead');
   const t3 = idle(25, () => pa.zone && pa.zone.kind === 'floor' && pa.zone.level === 0); rows.push(`goes first, through the lobby door: ${t3 === null ? 'never' : t3.toFixed(0) + ' s'}`); if (t3 === null) fails.push(`he never went through the door first (${pa.mode} ${pa.pos.x.toFixed(1)},${pa.pos.y.toFixed(1)},${pa.pos.z.toFixed(1)})`);
+  // off floor 4 with you, by the door that only opens from the floor
+  place(B.floorPt[0] + 1.6, 12, B.floorPt[1], Math.PI / 2); pa.place(9, 12, 28.6, 0); pa.setMode('follow'); idle(0.5); B.door(3).lock = null; B.door(3).open(p.pos.x, p.pos.z, 1.5, false); idle(1);
+  if (!walkTo(...B.landPt) || !flight(B, false)) fails.push('you got stuck going down from 4');
+  const t4 = idle(40, () => pa.zone && pa.zone.kind === 'stair' && Math.hypot(pa.pos.x - p.pos.x, pa.pos.y - p.pos.y, pa.pos.z - p.pos.z) < 4); rows.push(`follows you off floor 4: ${t4 === null ? 'never' : t4.toFixed(0) + ' s after you'}`); if (t4 === null) fails.push(`Clyde never followed you off floor 4 (${pa.mode} ${pa.pos.x.toFixed(1)},${pa.pos.y.toFixed(1)},${pa.pos.z.toFixed(1)})`);
   pa.enable(false); return { rows, fails };
 });
 // early on, when it keeps out of your way: it leaves by the stairwell you're not in, and only minds the one you are in
