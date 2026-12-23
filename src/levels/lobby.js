@@ -507,7 +507,7 @@ function buildShutters(floor, B, g) {
     for (const [a, b] of merged) B.box('steel_dark', zx, 2.6, (a + b) / 2, 0.16, 0.2, b - a + 0.1);
   }
   door.door = true;
-  add(1.26, 2.3, 29.28, 2.32, BACK_DOOR, Math.PI / 2, false); // the back hall's door to the dock
+  add(1.26, 2.3, 29.29, 2.3, BACK_DOOR, Math.PI / 2, false, false); // the back hall's door to the dock
   floor.shutters = sections;
   floor.shutterDoor = door;
   // collision once the door shutter is down

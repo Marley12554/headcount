@@ -76,7 +76,7 @@ function kitchen(floor, B, g) {
   line(36.55, 1.0, (w) => { body(w); B.box('steel', 0, 0.88, 0, w, 0.03, 0.8); });
   line(35.6, 0.9, (w) => { // two fryer wells, the baskets hung up over them
     body(w); knobs(w, 2); B.box('steel', 0, 0.17, -0.396, w - 0.08, 0.54, 0.02);
-    for (const s of [-1, 1]) { B.box('steel', s * 0.21, 0.88, 0.02, 0.38, 0.03, 0.6); B.box('black', s * 0.21, 0.911, -0.03, 0.31, 0.002, 0.42); B.box('steel_dark', s * 0.21, 0.95, 0.24, 0.24, 0.13, 0.1); B.box('steel', s * 0.21, 1.02, 0.06, 0.02, 0.014, 0.3, 0, 0.5); }
+    for (const s of [-1, 1]) { B.box('steel', s * 0.21, 0.88, 0.02, 0.38, 0.03, 0.6); B.box('black', s * 0.21, 0.911, -0.03, 0.31, 0.002, 0.42); B.box('steel_dark', s * 0.21, 0.908, 0.24, 0.24, 0.13, 0.1); B.box('steel', s * 0.21, 1.01, 0.08, 0.02, 0.014, 0.3, 0, 0.15); }
   });
   line(34.4, 1.5, (w) => { // six burners over two ovens
     body(w); knobs(w, 6); oven(0.68, -0.37); oven(0.68, 0.37);
@@ -98,45 +98,45 @@ function kitchen(floor, B, g) {
   B.box('black', 9.12, 1.992, 34.55, 0.9, 0.006, 3.44);
   for (let i = 0; i < 6; i++) { B.box('steel_dark', 9.12, 1.984, 33.05 + i * 0.6, 0.62, 0.01, 0.52); for (let k = 0; k < 5; k++) B.box('steel', 9.12, 1.978, 32.87 + i * 0.6 + k * 0.09, 0.58, 0.008, 0.02); }
   // the table down the middle, a shelf under it, and a rack of pans over it
-  B.box('steel', 11.7, 0.86, 34.7, 0.9, 0.035, 2.4); B.box('steel', 11.7, 0.22, 34.7, 0.78, 0.02, 2.26);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) B.cyl('steel', 11.7 + sx * 0.39, 0.43, 34.7 + sz * 1.12, 0.02, 0.02, 0.86, 10);
-  g.rasterBox(11.25, 33.5, 12.15, 35.9, 0.9, { occ: false });
-  B.box('plywood', 11.62, 0.896, 34.1, 0.34, 0.022, 0.48, 0.12); B.box('plastic_beige', 11.85, 0.896, 35.3, 0.3, 0.012, 0.42, -0.2);
-  pan(B, 11.6, 0.241, 34.0, 0.2, 0.24, 0.6, 'steel'); pan(B, 11.75, 0.241, 34.7, 0.17, 0.2, 2.1, 'steel'); B.box('plastic_gray', 11.7, 0.241, 35.45, 0.5, 0.16, 0.38, 0.05);
-  for (const sx of [-1, 1]) B.cyl('steel', 11.7 + sx * 0.28, 2.12, 34.7, 0.014, 0.014, 2.0, 8, Math.PI / 2);
-  for (const sz of [-1, 1]) { B.cyl('steel', 11.7, 2.12, 34.7 + sz * 0.98, 0.014, 0.014, 0.56, 8, 0, 0, Math.PI / 2); for (const sx of [-1, 1]) B.cyl('steel_dark', 11.7 + sx * 0.28, 3.01, 34.7 + sz * 0.98, 0.004, 0.004, 1.78, 6); }
+  B.box('steel', 12.2, 0.86, 34.7, 0.9, 0.035, 2.4); B.box('steel', 12.2, 0.22, 34.7, 0.78, 0.02, 2.26);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) B.cyl('steel', 12.2 + sx * 0.39, 0.43, 34.7 + sz * 1.12, 0.02, 0.02, 0.86, 10);
+  g.rasterBox(11.75, 33.5, 12.65, 35.9, 0.9, { occ: false });
+  B.box('plywood', 12.12, 0.896, 34.1, 0.34, 0.022, 0.48, 0.12); B.box('plastic_beige', 12.35, 0.896, 35.3, 0.3, 0.012, 0.42, -0.2);
+  pan(B, 12.1, 0.241, 34.0, 0.2, 0.24, 0.6, 'steel'); pan(B, 12.25, 0.241, 34.7, 0.17, 0.2, 2.1, 'steel'); B.box('plastic_gray', 12.2, 0.241, 35.45, 0.5, 0.16, 0.38, 0.05);
+  for (const sx of [-1, 1]) B.cyl('steel', 12.2 + sx * 0.28, 2.12, 34.7, 0.014, 0.014, 2.0, 8, Math.PI / 2);
+  for (const sz of [-1, 1]) { B.cyl('steel', 12.2, 2.12, 34.7 + sz * 0.98, 0.014, 0.014, 0.56, 8, 0, 0, Math.PI / 2); for (const sx of [-1, 1]) B.cyl('steel_dark', 12.2 + sx * 0.28, 3.01, 34.7 + sz * 0.98, 0.004, 0.004, 1.78, 6); }
   for (const [sx, dz, pr] of [[-1, -0.75, 0.13], [-1, -0.3, 0.11], [1, -0.55, 0.14], [1, 0.1, 0.1], [-1, 0.45, 0.12], [1, 0.7, 0.13]]) {
     // hung by the handle: the pan's face to the side
-    const px = 11.7 + sx * 0.28; B.box('steel_dark', px, 2.02, 34.7 + dz, 0.01, 0.11, 0.012); B.box('steel_dark', px, 1.84, 34.7 + dz, 0.012, 0.2, 0.024); B.cyl('steel_dark', px, 1.84 - pr, 34.7 + dz, pr, pr * 0.9, 0.045, 20, 0, 0, Math.PI / 2);
+    const px = 12.2 + sx * 0.28; B.box('steel_dark', px, 2.02, 34.7 + dz, 0.01, 0.11, 0.012); B.box('steel_dark', px, 1.84, 34.7 + dz, 0.012, 0.2, 0.024); B.cyl('steel_dark', px, 1.84 - pr, 34.7 + dz, pr, pr * 0.9, 0.045, 20, 0, 0, Math.PI / 2);
   }
   // the sinks on the south wall, west of the door: three bowls, a tap, a drying board, a sprayer
-  B.push(10.2, 0, 37.08, FN); P.wallReg(B, 'kitchen sinks', 2.0, 0.6, 0.92);
+  B.push(10.2, 0, 38.08, FN); P.wallReg(B, 'kitchen sinks', 2.0, 0.6, 0.92);
   for (const x of [-0.96, 0.96]) for (const z of [-0.26, 0.26]) B.cyl('steel', x, 0.44, z, 0.02, 0.02, 0.88, 8);
   B.box('steel', 0, 0.3, 0, 1.94, 0.02, 0.54);
   for (let i = 0; i < 3; i++) { const x = -0.63 + i * 0.63; for (const s of [-1, 1]) { B.box('steel', x + s * 0.285, 0.6, 0, 0.015, 0.29, 0.5); B.box('steel', x, 0.6, s * 0.25, 0.57, 0.29, 0.015); } B.box('steel_dark', x, 0.59, 0, 0.57, 0.015, 0.5); B.cyl('black', x, 0.6095, 0, 0.03, 0.03, 0.004, 12); }
   for (const s of [-1, 1]) B.box('steel', 0, 0.88, s * 0.275, 2.0, 0.025, 0.05); for (let i = 0; i < 4; i++) B.box('steel', -0.95 + i * 0.633, 0.88, 0, 0.09, 0.025, 0.5);
   B.box('steel', 0, 0.905, 0.295, 2.0, 0.2, 0.012);
   for (const x of [-0.32, 0.32]) { B.cyl('steel', x, 1.03, 0.25, 0.014, 0.014, 0.26, 8); B.cyl('steel', x, 1.16, 0.12, 0.012, 0.012, 0.28, 8, Math.PI / 2); B.cyl('steel', x, 1.12, -0.02, 0.012, 0.012, 0.08, 8); }
-  B.pop(); g.rasterBox(9.2, 36.75, 11.2, 37.4, 0.92, { occ: false });
+  B.pop(); g.rasterBox(9.2, 37.75, 11.2, 38.4, 0.92, { occ: false });
   // the tall fridges by the cafe door, a wire shelf of stores in the corner past it
-  B.push(14.0, 0, 32.7, FW); P.wallReg(B, 'kitchen fridge', 1.4, 0.78, 2.0);
+  B.push(15.0, 0, 32.7, FW); P.wallReg(B, 'kitchen fridge', 1.4, 0.78, 2.0);
   B.box('steel', 0, 0.1, 0, 1.4, 1.9, 0.76); B.box('steel_dark', 0, 0, 0.02, 1.34, 0.1, 0.66); B.box('steel_dark', 0, 1.86, -0.384, 1.36, 0.11, 0.012);
   for (const s of [-1, 1]) { B.box('steel', s * 0.35, 0.13, -0.39, 0.68, 1.7, 0.03); B.box('steel_dark', s * 0.07, 0.8, -0.425, 0.025, 0.4, 0.03); }
-  B.pop(); g.rasterBox(13.6, 32.0, 14.4, 33.4, 2.0);
-  B.push(14.1, 0, 36.3, FW); P.wallReg(B, 'store shelf', 1.7, 0.5, 1.9);
+  B.pop(); g.rasterBox(14.6, 32.0, 15.4, 33.4, 2.0);
+  B.push(15.13, 0, 36.3, FW); P.wallReg(B, 'store shelf', 1.7, 0.5, 1.9);
   for (const x of [-0.83, 0.83]) for (const z of [-0.22, 0.22]) B.cyl('steel', x, 0.95, z, 0.012, 0.012, 1.9, 8);
   for (const y of [0.15, 0.62, 1.1, 1.58]) { B.box('steel', 0, y, 0.22, 1.66, 0.02, 0.012); B.box('steel', 0, y, -0.22, 1.66, 0.02, 0.012); for (let i = 0; i < 17; i++) B.box('steel', -0.8 + i * 0.1, y + 0.008, 0, 0.006, 0.006, 0.44); }
   for (const [y, list] of [[0.17, [[-0.5, 'cardboard', 0.42, 0.28], [0.12, 'plastic_beige', 0.4, 0.3], [0.58, 'plastic_beige', 0.36, 0.3]]], [0.64, [[-0.55, 'cardboard', 0.34, 0.24], [-0.1, 'cardboard', 0.38, 0.3]]], [1.12, [[0.4, 'cardboard', 0.5, 0.22]]]])
     for (const [x, mt, w, h] of list) B.box(mt, x, y, 0, w, h, 0.34, (r() - 0.5) * 0.12);
   for (let i = 0; i < 9; i++) B.cyl(i % 3 ? 'steel' : 'painted_metal', -0.7 + (i % 5) * 0.16, 1.12 + 0.06, -0.1 + Math.floor(i / 5) * 0.17, 0.05, 0.05, 0.12, 12);
   for (let i = 0; i < 4; i++) B.cyl('plastic_beige', 0.2 + i * 0.16, 0.64 + 0.09, 0.02 * (i % 2), 0.06, 0.06, 0.18, 12);
-  B.pop(); g.rasterBox(13.85, 35.45, 14.4, 37.15, 1.9);
+  B.pop(); g.rasterBox(14.85, 35.45, 15.4, 37.15, 1.9);
   // rubber mats along the line, a drain, a tray and its plates where they were dropped
   for (const z of [33.6, 35.2]) { B.box('mat_rubber', 10.0, 0.001, z, 0.8, 0.012, 1.45); }
   B.box('steel_dark', 10.75, 0.001, 35.0, 0.24, 0.004, 0.24); for (let i = 0; i < 5; i++) B.box('black', 10.67 + i * 0.04, 0.0065, 35.0, 0.012, 0.001, 0.18);
-  B.box('plastic_gray', 12.95, 0.003, 35.2, 0.42, 0.018, 0.32, 0.7);
-  for (const [x, z, a] of [[12.75, 35.75, 0.2], [13.2, 35.72, 1.4], [12.98, 35.95, 2.6]]) B.add('plate_white', new THREE.CylinderGeometry(0.11, 0.08, 0.012, 12, 1, false, a, 3.6), new THREE.Matrix4().makeTranslation(x, 0.008, z));
-  sign(B, 'NOW WASH YOUR HANDS', 9.4, 1.55, 37.398, R180, 0.5, 0.12, { bg: '#e6e2d4', fg: '#27517a', font: 'bold 24px Arial' });
+  B.box('plastic_gray', 13.65, 0.003, 35.2, 0.42, 0.018, 0.32, 0.7);
+  for (const [x, z, a] of [[13.45, 35.75, 0.2], [13.90, 35.72, 1.4], [13.68, 35.95, 2.6]]) B.add('plate_white', new THREE.CylinderGeometry(0.11, 0.08, 0.012, 12, 1, false, a, 3.6), new THREE.Matrix4().makeTranslation(x, 0.008, z));
+  sign(B, 'NOW WASH YOUR HANDS', 10.2, 1.55, 38.398, R180, 0.5, 0.12, { bg: '#e6e2d4', fg: '#27517a', font: 'bold 24px Arial' });
   B.cyl('door_fire', 13.2, 1.1, 31.72, 0.075, 0.075, 0.46, 12); B.cyl('plastic_dark', 13.2, 1.36, 31.72, 0.03, 0.05, 0.08, 8); B.box('steel_dark', 13.2, 1.08, 31.625, 0.1, 0.06, 0.05);
 }
 
@@ -144,11 +144,11 @@ function kitchen(floor, B, g) {
 function cafe(floor, B, g) {
   const r = mulberry32(77);
   // the counter on the north wall east of the door, cupboards over it, the coffee things on it
-  P.counter(B, g, 23.2, 31.92, FS, { w: 4.2 });
-  B.box('laminate', 23.2, 1.45, 31.78, 4.2, 0.7, 0.34); for (let i = 1; i < 7; i++) B.box('steel_dark', 21.1 + i * 0.6, 1.45, 31.952, 0.008, 0.7, 0.004);
-  B.box('plastic_dark', 21.6, 0.92, 31.95, 0.3, 0.42, 0.34); B.cyl('glass_int', 21.6, 1.02, 32.02, 0.07, 0.07, 0.14, 14);
-  for (const [x, z] of [[21.95, 31.9], [22.07, 32.02], [22.1, 31.86]]) mug(B, x, 0.92, z);
-  B.box('laminate', 23.1, 0.92, 31.9, 0.2, 0.26, 0.14);
+  P.counter(B, g, 24.25, 31.92, FS, { w: 4.2 });
+  B.box('laminate', 24.25, 1.45, 31.78, 4.2, 0.7, 0.34); for (let i = 1; i < 7; i++) B.box('steel_dark', 22.15 + i * 0.6, 1.45, 31.952, 0.008, 0.7, 0.004);
+  B.box('plastic_dark', 22.65, 0.92, 31.95, 0.3, 0.42, 0.34); B.cyl('glass_int', 22.65, 1.02, 32.02, 0.07, 0.07, 0.14, 14);
+  for (const [x, z] of [[23.0, 31.9], [23.12, 32.02], [23.15, 31.86]]) mug(B, x, 0.92, z);
+  B.box('laminate', 24.15, 0.92, 31.9, 0.2, 0.26, 0.14);
   // the menu board over the counter's end by the door
   const menu = canvasTex(640, 400, (c, w, h) => {
     c.fillStyle = '#1d2320'; c.fillRect(0, 0, w, h);
@@ -159,29 +159,29 @@ function cafe(floor, B, g) {
   });
   B.box('desk_dark', 17.6, 1.35, 31.62, 1.36, 0.88, 0.03); B.plane(new THREE.MeshStandardMaterial({ map: menu, roughness: 0.85 }), 17.6, 1.79, 31.637, 1.28, 0.8, 0);
   // three tables, chairs pushed about, one on its back
-  for (const [tx, tz, n, s] of [[17.7, 35.9, 3, 5], [20.8, 35.5, 4, 8], [23.2, 34.2, 3, 12]]) {
+  for (const [tx, tz, n, s] of [[17.7, 36.0, 3, 5], [20.9, 35.8, 4, 8], [24.0, 34.6, 3, 12]]) {
     roundTable(B, g, tx, tz);
     P.tableChairs(B, g, tx, tz, { n, dist: 0.76, seed: s, start: s * 0.7, mess: 0.6, chair: (B2, g2, x, z, ry) => cafeChair(B2, g2, x, z, ry) });
   }
-  B.push(19.1, 0.235, 33.6, 0.9, -Math.PI / 2); B.box('plastic_dark', 0, -0.03, 0, 0.42, 0.04, 0.42); B.box('plastic_dark', 0, 0.01, 0.2, 0.42, 0.38, 0.03); for (const [lx, lz] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) B.box('steel_dark', lx, -0.47, lz, 0.025, 0.44, 0.025); B.pop();
-  mug(B, 17.55, 0.7375, 35.75); mug(B, 23.35, 0.7375, 34.0); plates(B, 20.95, 0.7375, 35.7, 2); B.box('plastic_gray', 20.7, 0.7375, 35.3, 0.42, 0.018, 0.3, 0.5); B.box('paper', 23.0, 0.738, 34.35, 0.21, 0.002, 0.297, 0.5);
+  B.push(19.1, 0.2115, 33.6, 0.9, -Math.PI / 2); B.box('plastic_dark', 0, -0.03, 0, 0.42, 0.04, 0.42); B.box('plastic_dark', 0, 0.01, 0.2, 0.42, 0.38, 0.03); for (const [lx, lz] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) B.box('steel_dark', lx, -0.47, lz, 0.025, 0.44, 0.025); B.pop();
+  mug(B, 17.55, 0.7375, 35.85); mug(B, 24.15, 0.7375, 34.4); plates(B, 21.05, 0.7375, 36.0, 2); B.box('plastic_gray', 20.8, 0.7375, 35.6, 0.42, 0.018, 0.3, 0.5); B.box('paper', 23.8, 0.738, 34.75, 0.21, 0.002, 0.297, 0.5);
   // where the trays go back, by the kitchen door
   B.push(16.0, 0, 36.75, FE); P.wallReg(B, 'tray return', 1.1, 0.7, 1.0);
   B.box('laminate', 0, 0, 0, 1.1, 0.98, 0.7); B.box('desk', 0, 0.98, 0, 1.14, 0.03, 0.74); for (const s of [-1, 1]) { B.box('black', s * 0.27, 0.66, -0.352, 0.34, 0.18, 0.006); B.box('steel_dark', s * 0.27, 0.05, -0.352, 0.44, 0.54, 0.008); }
   for (let i = 0; i < 6; i++) B.box('plastic_gray', -0.25 + (i % 2) * 0.006, 1.01 + i * 0.018, 0, 0.42, 0.016, 0.32, (i % 3 - 1) * 0.03);
   plates(B, 0.25, 1.01, 0.05, 5); B.pop(); g.rasterBox(15.6, 36.2, 16.36, 37.3, 1.0);
-  P.vending(B, g, 24.98, 36.65, FW);
-  floor.fixture({ x: 24.1, y: 1.25, z: 36.6, color: 0xbcd2ff, intensity: 3.0, dist: 5, on: () => G.flag('power'), flicker: 'buzz' });
-  P.poster(B, 'smile', 25.398, 1.6, 34.4, 0.5, 0.7, -Math.PI / 2);
-  B.box('cork_board', 20.4, 1.05, 37.385, 1.5, 0.9, 0.02); for (let i = 0; i < 6; i++) B.plane('paper', 19.9 + (i % 4) * 0.34, 1.28 + Math.floor(i / 4) * 0.4 + r() * 0.04, 37.373, 0.2, 0.27, Math.PI, 0, (r() - 0.5) * 0.2);
-  P.papers(B, 21.8, 36.8, { n: 5, seed: 41, spread: 1.1 }); P.bin(B, g, 25.1, 32.55);
+  P.vending(B, g, 25.98, 37.1, FW);
+  floor.fixture({ x: 25.1, y: 1.25, z: 37.0, color: 0xbcd2ff, intensity: 3.0, dist: 5, on: () => G.flag('power'), flicker: 'buzz' });
+  P.poster(B, 'smile', 26.398, 1.6, 35.2, 0.5, 0.7, -Math.PI / 2);
+  B.box('cork_board', 20.4, 1.05, 38.385, 1.5, 0.9, 0.02); for (let i = 0; i < 6; i++) B.plane('paper', 19.9 + (i % 4) * 0.34, 1.28 + Math.floor(i / 4) * 0.4 + r() * 0.04, 38.373, 0.2, 0.27, Math.PI, 0, (r() - 0.5) * 0.2);
+  P.papers(B, 21.8, 37.4, { n: 5, seed: 41, spread: 1.1 }); P.bin(B, g, 26.1, 32.6);
   P.lobbyPot(B, g, 16.0, 32.1, { r0: 0.22, h: 0.42, seed: 61, kind: 'w' });
 }
 
 // ---------- the lockers ----------
 function lockers(floor, B, g) {
-  P.lockers(B, g, 2.3, 35.88, R180, { n: 8 }); P.lockers(B, g, 2.3, 41.12, 0, { n: 8 });
-  P.slatBench(B, g, 2.5, 38.4, 0, { w: 2.4, d: 0.4 });
+  P.lockers(B, g, 2.3, 35.88, R180, { n: 8 }); P.lockers(B, g, 2.3, 42.12, 0, { n: 8 });
+  P.slatBench(B, g, 2.5, 38.9, 0, { w: 2.4, d: 0.4 });
   // pegs on the west wall with two overalls still on them, boots under
   B.box('desk', 0.625, 1.7, 38.5, 0.03, 0.12, 2.2); for (let i = 0; i < 7; i++) B.box('steel', 0.675, 1.74, 37.6 + i * 0.3, 0.08, 0.015, 0.015);
   // work coats hung by the collar: one outline, body and sleeves, a little thickness
@@ -190,8 +190,8 @@ function lockers(floor, B, g) {
   const coatG = new THREE.ExtrudeGeometry(coat, { depth: 0.05, bevelThickness: 0.025, bevelSize: 0.02, bevelSegments: 2, curveSegments: 1 });
   for (const [z, k] of [[37.9, 1], [38.8, 0.94]]) { B.push(0.672, 1.735, z, R90); B.add('uniform', coatG, new THREE.Matrix4().makeScale(k, k, 1)); for (let i = 0; i < 4; i++) B.box('black', 0.012, -0.3 - i * 0.16, 0.077, 0.014, 0.014, 0.004); B.box('steel_dark', 0.1, -0.24, 0.0765, 0.09, 0.006, 0.004); B.pop(); }
   for (const [z, a] of [[37.85, 0.2], [38.02, -0.1]]) { B.box('rubber', 0.86, 0.0, z, 0.28, 0.08, 0.1, a); B.box('rubber', 0.78, 0.08, z, 0.11, 0.16, 0.1, a); }
-  B.box('uniform', 3.2, 0.448, 38.42, 0.44, 0.05, 0.3, 0.2);
-  P.papers(B, 3.0, 39.4, { n: 3, seed: 12, spread: 0.7 }); P.bin(B, g, 4.15, 37.2);
+  B.box('uniform', 3.2, 0.448, 38.92, 0.44, 0.05, 0.3, 0.2);
+  P.papers(B, 3.0, 39.4, { n: 3, seed: 12, spread: 0.7 }); P.bin(B, g, 5.1, 38.2);
   P.poster(B, 'safety', 4.98 + 0.418, 1.55, 36.9, 0.45, 0.6, -Math.PI / 2);
 }
 
@@ -206,18 +206,18 @@ function halls(floor, B, g) {
   B.box('painted_metal', 5.62, 1.05, 37.7, 0.03, 0.8, 0.56); for (let j = 0; j < 6; j++) for (let i = 0; i < 4; i++) { B.box('steel_dark', 5.645, 1.09 + j * 0.125, 37.505 + i * 0.13, 0.02, 0.05, 0.11); if ((i * 5 + j * 3) % 7 > 2) B.box('plastic_beige', 5.65, 1.1 + j * 0.125, 37.505 + i * 0.13, 0.004, 0.09, 0.085); }
   // stores along the halls, out of the way of the doors
   const cart = (x, z, ry) => { B.push(x, 0, z, ry); B.box('plastic_gray', 0, 0.12, 0, 0.62, 0.82, 0.58); B.box('plastic_dark', 0, 0.94, 0, 0.66, 0.05, 0.64); for (const s of [-1, 1]) B.cyl('rubber', s * 0.27, 0.1, 0.27, 0.1, 0.1, 0.06, 14, 0, 0, Math.PI / 2); for (const s of [-1, 1]) B.box('plastic_gray', s * 0.27, 0, -0.24, 0.05, 0.12, 0.05); B.cyl('plastic_dark', 0, 0.93, 0.35, 0.016, 0.016, 0.5, 8, 0, 0, Math.PI / 2); B.pop(); g.rasterBox(x - 0.35, z - 0.35, x + 0.35, z + 0.35, 1.0); };
-  cart(20.2, 41.02, 0.04); cart(21.05, 41.02, -0.03); cart(6.0, 41.0, 0.02);
-  P.boxes(B, g, 26.2, 41.05, { n: 5, seed: 22, spread: 0.9 });
-  P.boxes(B, g, 14.4, 41.05, { n: 4, seed: 27, spread: 0.8 });
-  P.boxes(B, g, 28.75, 34.35, { n: 4, seed: 24, spread: 0.4 });
+  cart(20.2, 42.0, 0.04); cart(21.05, 42.0, -0.03); cart(6.05, 41.95, 0.02);
+  P.boxes(B, g, 26.2, 41.95, { n: 5, seed: 22, spread: 0.9 });
+  P.boxes(B, g, 14.4, 41.95, { n: 4, seed: 27, spread: 0.8 });
+  P.boxes(B, g, 29.75, 34.7, { n: 4, seed: 24, spread: 0.4 });
   // a stack of cafe chairs, a mop and bucket by the kitchen's back door
-  B.push(9.4, 0, 41.05, 0.06); for (let k = 0; k < 5; k++) { const y = k * 0.075; B.box('plastic_dark', 0, 0.44 + y, 0, 0.42, 0.03, 0.42); B.box('plastic_dark', 0, 0.47 + y, 0.2, 0.42, 0.36, 0.022, 0, -0.08); } for (const [lx, lz] of [[-0.19, -0.18], [0.19, -0.18], [-0.19, 0.18], [0.19, 0.18]]) B.box('steel_dark', lx, 0, lz, 0.03, 0.78, 0.025); B.pop(); g.rasterBox(9.15, 40.8, 9.65, 41.3, 1.1);
+  B.push(9.4, 0, 42.05, 0.06); for (let k = 0; k < 5; k++) { const y = k * 0.075; B.box('plastic_dark', 0, 0.44 + y, 0, 0.42, 0.03, 0.42); B.box('plastic_dark', 0, 0.47 + y, 0.2, 0.42, 0.36, 0.022, 0, -0.08); } for (const [lx, lz] of [[-0.19, -0.18], [0.19, -0.18], [-0.19, 0.18], [0.19, 0.18]]) B.box('steel_dark', lx, 0, lz, 0.03, 0.78, 0.025); B.pop(); g.rasterBox(9.15, 41.8, 9.65, 42.3, 1.1);
   P.bucket(B, g, 10.6, 38.95); B.push(10.72, 0.05, 38.86, 0, -0.13); B.cyl('desk', 0, 0.75, 0, 0.012, 0.012, 1.4, 8); B.cyl('plastic_beige', 0, 0.06, 0, 0.05, 0.07, 0.12, 10); B.pop();
   P.papers(B, 8.4, 40.2, { n: 4, seed: 55, spread: 1.2 }); P.papers(B, 21.5, 29.9, { n: 4, seed: 56, spread: 1.4 });
-  P.extinguisher(B, 26.75, 0.95, 33.4, [-1, 0]);
+  P.extinguisher(B, 26.71, 0.95, 33.4, [-1, 0]);
   // pipes and a cable tray along the back hall's ceiling
-  B.pipe('painted_metal', [6.0, 3.6, 41.2], [28.9, 3.6, 41.2], 0.06, 10); B.pipe('steel_dark', [6.0, 3.66, 41.0], [28.9, 3.66, 41.0], 0.035, 8);
-  for (let x = 8; x < 28.5; x += 3) { B.box('steel_dark', x, 3.52, 41.1, 0.03, 0.02, 0.36); for (const s of [-1, 1]) B.box('steel_dark', x, 3.53, 41.1 + s * 0.165, 0.02, 0.37, 0.012); }
+  B.pipe('painted_metal', [5.5, 3.6, 42.2], [29.5, 3.6, 42.2], 0.06, 10); B.pipe('steel_dark', [5.5, 3.66, 42.0], [29.5, 3.66, 42.0], 0.035, 8);
+  for (let x = 8; x < 28.5; x += 3) { B.box('steel_dark', x, 3.52, 42.1, 0.03, 0.02, 0.36); for (const s of [-1, 1]) B.box('steel_dark', x, 3.53, 42.1 + s * 0.165, 0.02, 0.37, 0.012); }
 }
 
 // ---------- the way out to the dock ----------
@@ -230,6 +230,7 @@ function backDoor(floor, B, g) {
   B.box('door_steel', x - 0.015, 0, z, 0.03, 2.1, 1.04);
   B.box('steel', x - 0.07, 0.98, z, 0.04, 0.05, 0.8); for (const s of [-1, 1]) B.box('steel', x - 0.045, 0.97, z + s * 0.38, 0.03, 0.07, 0.04);
   for (const s of [-1, 1]) B.box('steel_dark', x - 0.11, 0, z + s * 0.65, 0.06, 2.3, 0.05);
+  B.box('steel_dark', x - 0.11, 2.3, z, 0.2, 0.2, 1.36); // the shutter's housing
   P.exitSign(B, x - 0.025, 2.72, z, Math.PI / 2); exitFixture(floor, x - 0.4, 2.6, z);
   const at = { x: x - 0.12, y: 1.05, z };
   floor.interact({ pos: new THREE.Vector3(at.x, at.y, at.z), radius: 0.4, reach: 1.6, use() { G.audio.play('rattle', { pos: at, vol: 0.7 }); G.noise(at.x, 0, at.z, 8, 'rattle'); } });
@@ -264,9 +265,13 @@ function displays(floor, B) {
 }
 
 export function dressWing(floor, B, g) {
+  // the tower's back wall stands over the middle of the wing: a deep concrete beam carries it, wall to wall, in place of
+  // the columns it has on the other floors
+  for (const [x0, x1] of [[4.6, 8.4], [8.6, 15.4], [15.6, 26.4], [26.6, 29.4]]) B.box('wall_conc', (x0 + x1) / 2, g.ceil - 0.42, 35.5, x1 - x0 + 0.02, 0.43, 0.5);
+  floor.beamOver = [5, 29]; // (the structure check: no columns wanted at z 35 between these)
   kitchen(floor, B, g); cafe(floor, B, g); lockers(floor, B, g); halls(floor, B, g); backDoor(floor, B, g); displays(floor, B);
   // ceiling lights over the wing: dead ones (the ones with power are in the lobby's own list)
-  for (const [x, z] of [[9.5, 29.95], [15.5, 29.95], [25.5, 29.95], [7.0, 37.5], [27.95, 36.5], [2.5, 38.5], [13.5, 39.95], [19.5, 39.95], [25.5, 39.95], [18.5, 34.6], [10.4, 36.3], [13.0, 33.0]]) P.troffer(B, x, g.ceil, z);
-  emergency(floor, B, 7.4, 2.5, 34.0, FW, { dist: 7, intensity: 1.2 });
+  for (const [x, z] of [[9.5, 30.0], [15.5, 30.0], [25.5, 30.0], [7.0, 37.5], [27.95, 36.5], [2.5, 38.5], [13.5, 40.5], [19.5, 40.5], [25.5, 40.5], [18.5, 34.6], [10.4, 36.3], [13.0, 33.0]]) P.troffer(B, x, g.ceil, z);
+  emergency(floor, B, 8.2, 2.5, 34.0, FW, { dist: 7, intensity: 1.2 });
 }
-export const WING_LIGHTS = [[21.5, 29.95], [12.6, 34.9], [22.4, 34.6], [22.5, 39.95], [8.5, 39.95], [7.0, 33.0]];
+export const WING_LIGHTS = [[21.5, 30.0], [12.6, 34.9], [22.4, 34.6], [22.5, 40.5], [8.5, 40.5], [7.0, 33.0]];

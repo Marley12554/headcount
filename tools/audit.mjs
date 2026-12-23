@@ -658,7 +658,7 @@ if (run('align')) {
         if (!refRows) { refRows = rows; refL = L; }
         else for (let i = 0; i < rows.length; i++) if (norm(rows[i], i) !== refRows[i]) fail.push(`L${L}: core row z=${13 + i} '${rows[i]}' differs from L${refL} '${refRows[i]}'`);
         // perimeter structural columns on the same 6 m grid
-        for (let x = 6; x < 47; x += 6) for (const z of [0, 35]) { const c = g.ch(x, z); if (c !== '#' && c !== ' ' && c !== 'X') fail.push(`L${L}: no column at ${x},${z} (found '${c}')`); }
+        for (let x = 6; x < 47; x += 6) for (const z of [0, 35]) { if (z === 35 && f.beamOver && x > f.beamOver[0] && x < f.beamOver[1]) continue; const c = g.ch(x, z); if (c !== '#' && c !== ' ' && c !== 'X') fail.push(`L${L}: no column at ${x},${z} (found '${c}')`); }
       } else {
         // the stair head on the roof still sits on the shaft
         for (let i = 0; i < 9; i++) if (rows[i].slice(0, 5) !== refRows[i].slice(0, 5)) fail.push(`L20: stair head row z=${13 + i} '${rows[i].slice(0, 5)}' vs '${refRows[i].slice(0, 5)}'`);
