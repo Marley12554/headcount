@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { KEYS, plateMat } from '../game/keycolors.js';
 import { Builder } from './builder.js';
 import { ELEV as E } from './mapdraw.js';
 import { M } from '../render/materials.js';
@@ -9,6 +10,7 @@ import { pushBox } from './stair.js';
 
 const LEVELS = [-2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 
+const CARD = [7, 10]; // the floors the blue card is for
 export class Elevator {
   constructor(scene, servedFloors) {
     this.scene = scene;
@@ -61,13 +63,15 @@ export class Elevator {
       c.fillStyle = '#2a2c2e'; c.fillRect(0, 0, w, h);
       c.strokeStyle = '#777'; c.lineWidth = 2; c.strokeRect(4, 4, w - 8, h - 8);
       c.fillStyle = '#ddd'; c.font = 'bold 15px Arial'; c.textAlign = 'center';
-      LEVELS.forEach((L, i) => { const col = i % 2, row = 6 - Math.floor(i / 2); c.fillText(floorName(L), 34 + col * 60, 64 + row * 36); });
+      LEVELS.forEach((L, i) => { const col = i % 2, row = 6 - Math.floor(i / 2); if (CARD.includes(L)) { c.fillStyle = KEYS.card2.css; c.fillRect(34 + col * 60 - 27, 64 + row * 36 - 22, 57, 33); } c.fillStyle = '#fff'; c.fillText(floorName(L), 34 + col * 60, 64 + row * 36); });
       c.font = '9px Arial'; c.fillText('HAVERLY MUTUAL', w / 2, 20); c.fillText('LOW RISE  B2–12', w / 2, 32);
-      c.fillStyle = '#111'; c.fillRect(30, 290, 68, 18);
+      c.fillStyle = '#111'; c.fillRect(30, 296, 68, 12);
     });
     const pm = new THREE.MeshStandardMaterial({ map: pnl, roughness: 0.4, metalness: 0.4 });
     const px = 25.55, pz = z0 + 0.0;
     B.plane(pm, px, 1.25, pz + 0.002, 0.32, 0.8, 0);
+    // the card's plate under its slot: the two floors that need it are on the same blue
+    B.plane(plateMat('card2', 0.16, 0.15, '8 · 11'), px, 0.755, pz + 0.004, 0.17, 0.16, 0);
     B.finish(this.car);
     // buttons
     LEVELS.forEach((L, i) => {
@@ -84,6 +88,7 @@ export class Elevator {
         pos: () => m.getWorldPosition(new THREE.Vector3()), radius: 0.03, reach: 1.3, noOcclusion: true,
         zoneTest: (z) => z && z.kind === 'elev',
         use: () => this.press(btn),
+        keyFor: () => (CARD.includes(L) && G.flag('power') ? 'card2' : null),
       });
     });
     // car indicator above door inside
@@ -181,7 +186,7 @@ export class Elevator {
   allowed(L) {
     if (!G.flag('power')) return false;
     if ([-2, -1, 0, 3].includes(L)) return true;
-    if ((L === 7 || L === 10) && G.has('card2')) return true;
+    if (CARD.includes(L) && G.has('card2')) return true;
     return false;
   }
   call(L, land) {

@@ -25,6 +25,11 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; oversc
 #hotbar .hs svg { width: calc(40px * var(--ui)); height: calc(40px * var(--ui)); fill: none; stroke: rgba(243,229,171,.8); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 #hotbar .hs.sel { border: calc(2.5px * var(--ui)) solid #f3e5ab; transform: translateY(calc(-5px * var(--ui))); box-shadow: 0 0 calc(10px * var(--ui)) rgba(243,229,171,.4), inset 0 0 calc(10px * var(--ui)) rgba(243,229,171,.18); }
 #hotbar .hs.sel b { color: #fbf1c8; }
+/* a key's colour and shape: on its slot, by its name, and by the words at the crosshair (keycolors.js) */
+svg.kc { stroke: #fffdf4; stroke-width: 2.2; stroke-linejoin: round; width: 1.15em; height: 1.15em; vertical-align: -0.2em; margin-right: .45em; flex: none; }
+#hotbar .hs.keyed::after { content: ''; position: absolute; left: 8%; right: 8%; bottom: 5%; height: 9%; border-radius: 99px; background: var(--kc); }
+#hotbar .hs svg.kc { position: absolute; right: 5%; top: 5%; width: 32%; height: 32%; margin: 0; stroke: #fffdf4; stroke-width: 2.4; fill: var(--kc); }
+.invItem span svg.kc, #paper.item h1 svg.kc { width: 1.15em; height: 1.15em; flex: none; stroke: #fffdf4; stroke-width: 2.2; }
 #hotName { position: absolute; left: 50%; bottom: calc(calc(86px * var(--ui)) + env(safe-area-inset-bottom)); transform: translateX(-50%); font-size: calc(15px * var(--ui)); letter-spacing: .04em; color: #efe6cc; text-shadow: 0 0 calc(4px * var(--ui)) #000, 0 0 calc(2px * var(--ui)) #000; white-space: nowrap; opacity: 0; transition: opacity .5s; }
 #hotName.show { opacity: .95; transition: opacity .1s; }
 body.invOpen #hotbar, body.invOpen #hotName { opacity: 0; }

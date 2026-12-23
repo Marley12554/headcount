@@ -1,6 +1,7 @@
 // 8: Records. A windowless mobile storage room (ten units on rails, one aisle open at a time), tall static
 // stacks with blind ends, the records office, the reading room, and a cage of boxes nobody came back for.
 import * as THREE from 'three';
+import { keyMat, plateMat } from '../game/keycolors.js';
 import * as P from '../world/props.js';
 import { M, defineMat } from '../render/materials.js';
 import { canvasTex, label } from '../render/textures.js';
@@ -308,8 +309,9 @@ function buildMobile(floor, B, g) {
   const lab = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.1), boxLabelMat('SS-114', 114)); lab.position.set(0.222, 0.13, 0); lab.rotation.y = Math.PI / 2; boxGrp.add(lab);
   // the one that still has the data center stripe
   const badge = new THREE.Group();
-  const bc = new THREE.Mesh(new THREE.BoxGeometry(0.054, 0.003, 0.086), M('card_white')); badge.add(bc);
-  const bstrip = new THREE.Mesh(new THREE.BoxGeometry(0.0545, 0.0035, 0.02), new THREE.MeshStandardMaterial({ color: 0x2050a0, roughness: 0.4 })); bstrip.position.z = -0.03; badge.add(bstrip);
+  const bc = new THREE.Mesh(new THREE.BoxGeometry(0.054, 0.003, 0.086), keyMat('badge3')); badge.add(bc);
+  const bface = new THREE.Mesh(new THREE.PlaneGeometry(0.052, 0.084), plateMat('badge3', 0.052, 0.084, 'IT · 15')); bface.rotation.x = -Math.PI / 2; bface.position.y = 0.0019; badge.add(bface);
+  const bback = bface.clone(); bback.rotation.x = Math.PI / 2; bback.position.y = -0.0019; badge.add(bback);
   const bly = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.002, 0.2), M('lanyard')); bly.position.set(0, -0.002, -0.14); bly.rotation.y = 0.3; badge.add(bly);
   badge.position.set(0.09, 0.255, 0.03); badge.rotation.set(-0.08, 0.5, 0.05);
   boxGrp.add(badge);
@@ -342,9 +344,9 @@ function buildMobile(floor, B, g) {
     use() {
       boxState.taken = true;
       floor.group.attach(badge);
-      takeIntoHand(badge, { id: 'badge3', name: 'IT access badge', desc: 'P. Natarajan · Data Center · 15' });
+      takeIntoHand(badge, { id: 'badge3', name: 'Yellow IT access badge', desc: 'P. Natarajan · Data Center · 15' });
     },
-    hlObj: badge, itemName: 'IT access badge',
+    hlObj: badge, itemName: 'Yellow IT access badge', keyId: 'badge3',
   });
   // S. Tran's letter, slid in front of the boxes on unit 3, Bay A
   const letterU = units[2];

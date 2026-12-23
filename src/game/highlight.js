@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { G } from './state.js';
 import { input } from './input.js';
 import { damp } from '../util.js';
+import { KEYS, keySvg, keyWords, doorNeeds } from './keycolors.js';
 
 const maskMat = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false, side: THREE.DoubleSide });
 const _b = new THREE.Box3(), _v = new THREE.Vector3(), _c = new THREE.Vector3();
@@ -21,10 +22,17 @@ export function hlObject(it) {
   if (it.group && it.group.isObject3D) return it.group;
   return null;
 }
+// the key it takes, if it takes one: that key's colour and shape go in front of the words
+export function hlKey(it) {
+  if (it.door) { const n = doorNeeds(it.door); return n && n.key && KEYS[n.key] ? n.key : null; }
+  return it.keyFor ? it.keyFor() : null;
+}
 // what pressing E does, in a word or two
 export function hlVerb(it) {
+  const k = hlKey(it); if (k) return keyWords(k);
+  if (it.door) { const n = doorNeeds(it.door); if (n) return n.text; }
   if (it.verb) return typeof it.verb === 'function' ? it.verb() : it.verb;
-  if (it.isPickup || it.itemName) return 'Take ' + (it.itemName || it.name || '');
+  if (it.isPickup || it.itemName) { const n = it.itemName || it.name || ''; return 'Take ' + (it.keyId && KEYS[it.keyId] ? n[0].toLowerCase() + n.slice(1) : n); }
   if (it.door) return it.door.isOpen ? 'Close' : 'Open';
   if (it.isNote) return 'Read';
   return 'Use';
@@ -101,7 +109,7 @@ export class Highlight {
     if (!on) return;
     const it = this.cur;
     const text = (it.hold ? 'Hold · ' : '') + hlVerb(it);
-    if (text !== this.lblText) { this.lblText = text; this.lbl.innerHTML = esc(text.trim()); }
+    if (text !== this.lblText) { this.lblText = text; this.lbl.innerHTML = keySvg(hlKey(it) || it.keyId) + esc(text.trim()); }
     if (this.key) this.key.textContent = input.touchMode ? '' : 'E';
     el.classList.toggle('touchy', !!input.touchMode);
     const r = this.rect(); if (!r) return;
@@ -114,9 +122,13 @@ export class Highlight {
     if (x + ew > W - pad) x = Math.max(pad, r.x0 - ew + 14 * ui);
     // never over the crosshair itself
     if (x < W / 2 + 26 * ui && x + ew > W / 2 - 26 * ui && Math.abs(midY - H / 2) < 30 * ui) x = W / 2 + 26 * ui;
-    const y = Math.min(H - eh - pad, Math.max(pad, midY - eh / 2));
+    let y = Math.min(H - eh - pad, Math.max(pad, midY - eh / 2));
     // on a phone it stops short of the thumb buttons, so neither covers the other
-    if (input.touchMode) { const b = this.thumbs(W, H); if (y + eh > b.y) x = Math.min(x, b.x - ew - pad); }
+    if (input.touchMode) { const b = this.thumbs(W, H); if (y + eh > b.y && x > b.x - ew - pad) {
+      x = b.x - ew - pad;
+      // moved over that way it can land on a small thing (a key on its hook) and hide it: then it goes just above
+      if (r.x1 - r.x0 < ew && x < r.x1 && x + ew > r.x0) y = r.y0 - eh - pad > pad ? r.y0 - eh - pad : Math.min(H - eh - pad, r.y1 + pad);
+    } }
     el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
     if (this.frame && !(this.obj && this.meshes.length)) {
       const g = 6 * ui;

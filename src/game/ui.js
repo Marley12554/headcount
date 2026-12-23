@@ -1,5 +1,6 @@
 import { G } from './state.js';
 import { input } from './input.js';
+import { KEYS, keySvg } from './keycolors.js';
 import { refFaceURL } from '../monster/face.js';
 let refURL = null;
 
@@ -98,7 +99,7 @@ export class UI {
     if (key !== this.hotKey) {
       const prev = this.hotKey ? this.hotKey.split(',').filter(Boolean) : [];
       this.hotKey = key;
-      hb.innerHTML = items.map((it, i) => `<div class="hs" data-i="${i}"><b>${i + 1}</b>${this.slotPic(it)}</div>`).join('');
+      hb.innerHTML = items.map((it, i) => `<div class="hs${KEYS[it.id] ? ' keyed' : ''}" data-i="${i}"${KEYS[it.id] ? ` style="--kc:${KEYS[it.id].css}"` : ''}><b>${i + 1}</b>${this.slotPic(it)}${keySvg(it.id)}</div>`).join('');
       hb.classList.toggle('empty', !items.length);
       if (!this.hotWired) { this.hotWired = true; hb.addEventListener('click', (e) => { const s = e.target.closest('.hs'); if (s) this.pickHot(+s.dataset.i); }); }
       // keep what's in hand where it now sits; if it got used up, hands go back to just the flashlight
@@ -130,7 +131,7 @@ export class UI {
     hb.classList.add('lively'); this.hotLively = 1.6;
     // its name, just over the bar, while the bar is lit
     const hn = $('hotName');
-    if (hn) { hn.textContent = it ? it.name : 'Flashlight only'; hn.classList.add('show'); }
+    if (hn) { hn.innerHTML = it ? keySvg(it.id) + esc(it.name) : 'Flashlight only'; hn.classList.add('show'); }
   }
   update(dt) {
     this.updateStamina(dt);
@@ -168,7 +169,7 @@ export class UI {
   }
   renderInv() {
     if (!this.invGrid) return;
-    this.invGrid.innerHTML = this.invItems().map((it) => `<div class="invItem" data-id="${it.id}">${this.slotPic(it)}<span>${esc(it.name)}</span></div>`).join('');
+    this.invGrid.innerHTML = this.invItems().map((it) => `<div class="invItem" data-id="${it.id}">${this.slotPic(it)}<span>${keySvg(it.id)}${esc(it.name)}</span></div>`).join('');
   }
   toggleInv(on = !this.invOpen) {
     if (!this.invEl || on === this.invOpen) return;
@@ -196,7 +197,7 @@ export class UI {
     const it = this.invItems().find((x) => x.id === id);
     if (!it) return;
     this.toggleInv(false);
-    this.openNote({ style: 'item', selfLit: true, html: `${itemIcon(it, true)}<h1>${esc(it.name)}</h1>${it.desc ? `<p>${esc(it.desc)}</p>` : ''}` });
+    this.openNote({ style: 'item', selfLit: true, html: `${itemIcon(it, true)}<h1>${keySvg(it.id)}${esc(it.name)}</h1>${it.desc ? `<p>${esc(it.desc)}</p>` : ''}` });
   }
   openNote(n) {
     this.reading = n; this.readT = 0;

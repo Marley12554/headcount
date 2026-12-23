@@ -4,6 +4,7 @@
 // copies of the lights that are lighting you in the world, moved into the camera's frame, so it is as dark
 // or as lit as where you stand.
 import * as THREE from 'three';
+import { keyMat, plateMat } from './keycolors.js';
 import { G } from './state.js';
 import { M } from '../render/materials.js';
 import { damp, clamp } from '../util.js';
@@ -18,7 +19,7 @@ const R90 = Math.PI / 2;
 // from where it rests at the bottom right of the view
 const POSE = {
   _flashlight: { item: { p: [0, 0, 0.01] }, hand: { p: [0, 0, 0], r: [0.02, 0.04, 0] } },
-  genkey: { item: { p: [-0.004, 0.044, -0.022], r: [0, R90 - 0.35, 0.15], s: 1.0 }, hand: { p: [-0.025, 0.012, 0.0], r: [-0.25, 0.1, 0] } },
+  genkey: { item: { p: [-0.004, 0.03, -0.022], r: [0, R90 - 0.25, Math.PI + 0.1], s: 1.0 }, hand: { p: [-0.025, 0.012, 0.0], r: [-0.25, 0.1, 0] } },
   bmukey: { item: { p: [-0.004, 0.036, -0.02], r: [-R90 + 0.25, 0.2, 0.2], s: 1.3 }, hand: { p: [-0.025, 0.012, 0.0], r: [-0.25, 0.1, 0] } },
   card2: { item: { p: [-0.006, 0.046, -0.02], r: [-0.35, -0.3, 0.12], s: 0.8 }, hand: { p: [-0.025, 0.012, 0.0], r: [-0.25, 0.1, 0] } },
   badge3: { item: { p: [-0.006, 0.042, -0.02], r: [-R90 - 0.3, 0.1, -0.15], s: 0.8 }, hand: { p: [-0.025, 0.012, 0.0], r: [-0.25, 0.1, 0] } },
@@ -95,7 +96,8 @@ function buildFlashlight() {
 }
 function buildCard() {
   const g = new THREE.Group();
-  const c = new THREE.Mesh(new THREE.BoxGeometry(0.054, 0.086, 0.003), M('card_white')); g.add(c);
+  const c = new THREE.Mesh(new THREE.BoxGeometry(0.054, 0.086, 0.003), keyMat('card2')); g.add(c);
+  for (const d of [-1, 1]) { const f = new THREE.Mesh(new THREE.PlaneGeometry(0.052, 0.084), plateMat('card2', 0.052, 0.084, '8 · 11')); f.rotation.y = d > 0 ? 0 : Math.PI; f.position.z = d * 0.0019; g.add(f); }
   const st = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.012, 0.004), M('steel')); st.position.set(0, 0.05, 0); g.add(st);
   const ly = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.09, 0.002), M('lanyard')); ly.position.set(0.004, -0.08, 0.004); ly.rotation.z = 0.15; g.add(ly);
   return g;
@@ -163,6 +165,8 @@ export class Viewmodel {
     this.itemR.clear();
     const o = id ? this.model(id) : null;
     const pose = POSE[id] || { item: {}, hand: {} };
+    // a tag that hangs on its hook is held up the other way: its print turns with it
+    if (o) o.traverse((c) => { if (c.userData.flipHeld) { c.userData.flipHeld = false; c.rotateZ(Math.PI); } });
     if (o) {
       const ip = pose.item || {};
       o.position.set(...(ip.p || [0, 0, 0])); o.rotation.set(...(ip.r || [0, 0, 0])); o.scale.setScalar(ip.s || 1);

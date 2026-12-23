@@ -1,5 +1,6 @@
 // Ground floor: atrium, security office, mail room, café, service hall, loading.
 import * as THREE from 'three';
+import { keyMat, plateMat } from '../game/keycolors.js';
 import * as P from '../world/props.js';
 import { R0, R90, R180, R270 } from '../world/props.js';
 import { M, defineMat } from '../render/materials.js';
@@ -9,7 +10,7 @@ import { note, pickup, sign, tween, wait } from '../game/things.js';
 import { coreDressing, emergency, powerTroffers, exitFixture, screen } from './common.js';
 import { pushBox } from '../world/stair.js';
 import { mulberry32 } from '../util.js';
-for (const [n, c] of [['yellow', 0xd8b023], ['blue', 0x2f5fa8], ['green', 0x3d8a4a], ['white', 0xd8d8d0]]) defineMat('keytag_' + n, () => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6 }));
+for (const [n, c] of [['black', 0x2b2c2d], ['grey', 0x7d8080], ['white', 0xd8d8d0]]) defineMat('keytag_' + n, () => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6 }));
 import { Door } from '../game/doors.js';
 import { drawWing, dressWing, WING, WING_DOORS, WING_REGIONS, WING_LIGHTS, BACK_DOOR } from './lobbywing.js';
 
@@ -253,7 +254,8 @@ export const lobby = {
         }));
       });
       B.plane(new THREE.MeshStandardMaterial({ map: board, roughness: 0.85 }), XB - 0.0035, 1.55, 17.6, 0.5, 0.64, -Math.PI / 2); // clear of the back's largest inflation
-      const TAGS = ['keytag_yellow', 'keytag_blue', 'keytag_green', 'keytag_white', 'keytag_blue', 'keytag_yellow'];
+      // (plain tags: colours are kept for the keys that open something, keycolors.js)
+      const TAGS = ['keytag_black', 'keytag_white', 'keytag_grey', 'keytag_white', 'keytag_black', 'keytag_grey'];
       ROWS.forEach((hy, ri) => COLS.forEach((z, ci) => {
         B.box('steel', 10.36, hy, z, 0.045, 0.006, 0.006); // the hook, out from the board
         B.box('steel', 10.339, hy, z, 0.004, 0.016, 0.006); // its upturned tip
@@ -292,14 +294,14 @@ export const lobby = {
     B.box('led_green', 10.264, 2.005, 17.79, 0.008, 0.012, 0.012); // status light
     floor.fixture({ x: 10.12, y: 1.86, z: 17.6, color: 0x7dffa8, intensity: 0.45, dist: 1.5, on: true, flicker: 'steady' });
     pickup(floor, {
-      id: 'genkey', name: 'Generator room key', desc: 'Brass. Red tag: GEN RM · B2', x: 10.345, y: 1.318, z: 17.654,
+      id: 'genkey', name: 'Red generator room key', desc: 'Brass. Red tag: GEN RM · B2', x: 10.345, y: 1.318, z: 17.654,
       build(grp) {
         // a heavier brass key than the rest, on its own big red tag with a white label band, so it stands out
         const ring = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.0025, 6, 14), M('steel')); ring.rotation.y = Math.PI / 2; grp.add(ring);
         const bow = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.004, 10), M('yellow_metal')); bow.rotation.z = Math.PI / 2; bow.position.y = -0.022; grp.add(bow);
         const blade = new THREE.Mesh(new THREE.BoxGeometry(0.0025, 0.036, 0.008), M('yellow_metal')); blade.position.y = -0.05; grp.add(blade);
-        const tag = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.064, 0.028), M('door_fire')); tag.position.set(-0.002, -0.052, 0.017); grp.add(tag);
-        const band = new THREE.Mesh(new THREE.BoxGeometry(0.0045, 0.013, 0.024), M('paper')); band.position.set(-0.002, -0.042, 0.017); grp.add(band);
+        const tag = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.072, 0.04), keyMat('genkey')); tag.position.set(-0.002, -0.056, 0.023); grp.add(tag);
+        for (const d of [-1, 1]) { const f = new THREE.Mesh(new THREE.PlaneGeometry(0.038, 0.07), plateMat('genkey', 0.038, 0.07, 'GEN RM')); f.rotation.y = d * Math.PI / 2; f.position.set(-0.002 + d * 0.0024, -0.056, 0.023); f.userData.flipHeld = true; grp.add(f); }
       },
     });
     P.filing(B, g, 1.45, 18.6, R90, { h: 1.3 });

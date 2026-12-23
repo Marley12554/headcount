@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { label } from '../render/textures.js';
+import { KEYS, keyMat, keyPlate, plateMat } from './keycolors.js';
 import { G } from './state.js';
 import { M } from '../render/materials.js';
 import { Builder } from '../world/builder.js';
@@ -11,6 +13,9 @@ const OPEN_A = 1.52;
 export const JAMB = 0.045, GAP = 0.004, H_LEAF = 2.13, HEAD = 2.2, LEAF_T = 0.045;
 // The window in a door that has one: its centre along the leaf (as a share of its width, from the hinge), its sill,
 // width and height. The sill is above your eyes when you crouch
+// the notice on the shut side of a door that has no key: it opens from the other side
+let notice = null;
+const noticeMat = () => notice || (notice = new THREE.MeshStandardMaterial({ map: label('', { w: 312, h: 240, bg: '#26292b', fg: '#efece2', lines: ['NO KEY', 'OPENS FROM', 'OTHER SIDE'], font: 'bold 42px Arial, sans-serif', grime: 0.1, border: '#efece2' }), color: 0x8a8a8a, roughness: 1 }));
 const LITE = { at: 0.68, y: 1.35, w: 0.18, h: 0.5 };
 const _m4 = new THREE.Matrix4(), _o = new THREE.Vector3(), _d = new THREE.Vector3();
 
@@ -113,6 +118,7 @@ export class Door {
         if (k === 'wood' || k === 'exec') for (const s of [-1, 1]) B.cyl(hw, w - 0.075, 0.84, s * (ht + 0.004), 0.018, 0.018, 0.008, 12, Math.PI / 2); // key cylinder
       }
     }
+    this.lockPlates(B, w, ht);
     // a surface closer on the pull face of a one-way door: body on the top rail, arm to the frame head
     if (this.swingSide && k !== 'glass' && k !== 'gate') {
       const pl = this.pullLocal ?? this.localSide(this.swingSide);
@@ -162,6 +168,13 @@ export class Door {
       if (this.axis === 'x') { rx = along; rz = this.c + s * 0.115; }
       else { rz = along; rx = this.c + s * 0.115; }
       F.box('plastic_dark', rx, this.y + 1.15, rz, this.axis === 'x' ? 0.09 : 0.03, 0.13, this.axis === 'x' ? 0.03 : 0.09);
+      const kid = this.lock && KEYS[this.lock.card] ? this.lock.card : null;
+      if (kid) {
+        // a plate in the badge's colour behind the reader, its shape over it
+        const ry = this.axis === 'x' ? (s > 0 ? 0 : Math.PI) : s * Math.PI / 2, off = this.c + s * 0.106;
+        const at = (y, w, h, m, o = 0) => F.plane(m, this.axis === 'x' ? rx : off + s * o, this.y + y, this.axis === 'x' ? off + s * o : rz, w, h, ry);
+        at(1.27, 0.15, 0.36, keyMat(kid)); at(1.37, 0.13, 0.13, plateMat(kid, 0.13, 0.13), 0.002);
+      }
       this.readerPos = new THREE.Vector3(rx, this.y + 1.2, rz);
       this.led = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.02), new THREE.MeshBasicMaterial({ color: 0xff2a10 }));
       this.led.position.set(rx + (this.axis === 'z' ? s * 0.02 : 0), this.y + 1.24, rz + (this.axis === 'x' ? s * 0.02 : 0));
@@ -169,6 +182,26 @@ export class Door {
     }
     F.finish(this.root);
     this.updateArm();
+  }
+  // what the lock takes, on the door itself. A key's colour and shape, big at eye height and again round the lock; a door
+  // that only opens from the other side gets a plain dark notice there and no colour. (The stair doors that never open
+  // show why they don't: boards, a chain, a weld)
+  lockPlates(B, w, ht) {
+    const l = this.lock, k = this.kind; if (!l) return;
+    if (l.type === 'key' && KEYS[l.id]) {
+      for (const s of [-1, 1]) {
+        keyPlate(B, l.id, w * 0.44, 1.5, s * ht, 0.3, 0.34, s, KEYS[l.id].color.toUpperCase() + ' KEY');
+        B.box(keyMat(l.id), w - 0.085, 0.79, s * (ht + 0.002), 0.12, 0.29, 0.004); // the escutcheon the lever and the lock sit on
+        B.cyl('steel', w - 0.075, 0.84, s * (ht + 0.006), 0.021, 0.021, 0.01, 14, Math.PI / 2);
+        B.box('black', w - 0.075, 0.831, s * (ht + 0.0115), 0.004, 0.018, 0.001);
+      }
+    } else if (l.type === 'card' && KEYS[l.card]) {
+      const s = this.localSide(l.side || 1);
+      keyPlate(B, l.card, w * 0.27, 1.5, s * ht, 0.26, 0.3, s, KEYS[l.card].color.toUpperCase() + ' BADGE');
+    } else if (l.type === 'oneway' || l.type === 'thumb') {
+      const s = this.localSide(-l.side), g = k === 'glass', x = this.win ? w * 0.27 : w * 0.46;
+      B.box(noticeMat(), x, 1.4, s * ((g ? 0.005 : ht) + 0.002), 0.26, 0.2, 0.004);
+    }
   }
   // the leaf with a real opening through it, a pane of wired safety glass in the middle of its thickness, and a
   // steel bead round the opening on both faces (it used to be a solid slab with the glass buried inside it)
@@ -450,6 +483,7 @@ export function doorInteract(door, hooks = {}) {
 export function checkLock(door, lock, side) {
   const A = G.audio, ui = G.ui;
   const pos = { x: door.mid.x, y: door.y + 1, z: door.mid.z };
+  door.tried = true; // (from now on the words by the crosshair can say what's wrong with it)
   const rattle = () => { door.jiggle = 0.25; A && A.play('locked', { pos }); };
   switch (lock.type) {
     case 'key':

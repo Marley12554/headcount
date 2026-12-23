@@ -1,6 +1,7 @@
 // Roof. Wind, rain, plant equipment and the drop. The building maintenance unit (BMU) is parked over
 // Haverly's corner: key switch, slew the jib out over the parapet, open the gate, ride the cradle down the face.
 import * as THREE from 'three';
+import { keyMat, plateMat } from '../game/keycolors.js';
 import * as P from '../world/props.js';
 import { M, defineMat } from '../render/materials.js';
 import { Builder } from '../world/builder.js';
@@ -337,10 +338,13 @@ function buildBMU(floor, B, g) {
   sign(B, 'OUT ▸', px - 0.177, 0.98, BZ + 0.33, FE, 0.09, 0.025, { bg: null, fg: '#ddd', font: 'bold 30px Arial' });
   note(floor, 'r_bmu', px - 0.176, 1.12, BZ - 0.12, { flat: false, ry: FE, w: 0.16, h: 0.11, reach: 1.6 });
   // key switch
+  // the key's colour round the switch, and its shape over it
+  B.box(keyMat('bmukey'), px - 0.176, 1.04, BZ + 0.12, 0.003, 0.12, 0.12);
+  B.plane(plateMat('bmukey', 0.1, 0.1), px - 0.178, 1.212, BZ + 0.12, 0.1, 0.1, FE);
   const ksw = new THREE.Group(); ksw.position.set(px - 0.18, 1.1, BZ + 0.12); ksw.rotation.z = Math.PI / 2;
   { const kb = new Builder(); kb.cyl('steel', 0, 0, 0, 0.03, 0.03, 0.02, 14); kb.box('black', 0, 0.011, 0, 0.006, 0.002, 0.022); kb.finish(ksw); }
   const keyMesh = new THREE.Group();
-  { const kb = new Builder(); kb.box('brass', 0, 0.01, 0, 0.004, 0.035, 0.012); kb.box('brass', 0, 0.045, 0, 0.006, 0.03, 0.028); kb.box('cord_red', 0, 0.06, 0.02, 0.003, 0.05, 0.02, 0, 0.3); kb.finish(keyMesh); }
+  { const kb = new Builder(); kb.box('brass', 0, 0.01, 0, 0.004, 0.035, 0.012); kb.box('brass', 0, 0.045, 0, 0.006, 0.03, 0.028); kb.box(keyMat('bmukey'), 0, 0.06, 0.02, 0.003, 0.05, 0.02, 0, 0.3); kb.finish(keyMesh); }
   keyMesh.visible = false; ksw.add(keyMesh);
   floor.group.add(ksw);
   ST.ksw = ksw;
@@ -423,7 +427,7 @@ function buildBMU(floor, B, g) {
   // ---- interactions on the panel ----
   let jig = 0;
   floor.interact({
-    pos: new THREE.Vector3(px - 0.19, Y + 1.1, BZ + 0.12), radius: 0.09, reach: 1.7, looseAim: true,
+    pos: new THREE.Vector3(px - 0.19, Y + 1.1, BZ + 0.12), radius: 0.09, reach: 1.7, looseAim: true, keyFor: () => 'bmukey',
     enabled: () => !ST.on,
     use: () => {
       const at = { x: px - 0.2, y: Y + 1.1, z: BZ + 0.12 };

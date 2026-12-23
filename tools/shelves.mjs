@@ -45,7 +45,7 @@ const r = await ev(() => {
   }
   // and take the thing in the box, for real
   const t = turnTo(8, WAYS['Stair A'], 'the badge'); if (t) { goUse(box, t[0]); box.use(); wait(2.5); G.ui.closeNote(); // (it reads the label out)
-    const b = G.interact.items.find((i) => i.level === L && i.itemName === 'IT access badge'), s = b && b.enabled() && goUse(b, t[0]); if (s) { b.use(); wait(1.5); } rows.push(`the badge: ${G.has('badge3') ? 'in hand' : 'NOT TAKEN'}`); if (!G.has('badge3')) fails.push('the badge could not be taken'); }
+    const b = G.interact.items.find((i) => i.level === L && i.itemName === 'Yellow IT access badge'), s = b && b.enabled() && goUse(b, t[0]); if (s) { b.use(); wait(1.5); } rows.push(`the badge: ${G.has('badge3') ? 'in hand' : 'NOT TAKEN'}`); if (!G.has('badge3')) fails.push('the badge could not be taken'); }
   return { rows, fails };
 });
 r.rows.forEach((s) => console.log('  ' + s)); r.fails.slice(0, 30).forEach((s) => console.log('  FAIL ' + s)); console.log(r.fails.length ? `${r.fails.length} FAILED` : 'all ok'); await Promise.race([close(), new Promise((q) => setTimeout(q, 1500))]); process.exit(r.fails.length ? 1 : 0);

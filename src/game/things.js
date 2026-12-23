@@ -122,7 +122,7 @@ export function pickup(floor, { id, name, desc = '', x, y, z, build, radius = 0.
       takeIntoHand(grp, { id, name, desc, onTaken: onTake });
     },
   });
-  it.group = grp; it.isPickup = true; it.itemName = name;
+  it.group = grp; it.isPickup = true; it.itemName = name; it.keyId = id;
   return it;
 }
 

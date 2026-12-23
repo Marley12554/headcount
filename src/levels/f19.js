@@ -1,6 +1,7 @@
 // 19: Executive. Carpet, walnut and glass. Every office looks onto the corridor and the corridor looks into
 // every office. Haverly's corner office is the only room with solid walls, and the only one with a light on.
 import * as THREE from 'three';
+import { keyMat, plateMat } from '../game/keycolors.js';
 import * as P from '../world/props.js';
 import { M, defineMat } from '../render/materials.js';
 import { canvasTex, label } from '../render/textures.js';
@@ -533,12 +534,14 @@ function drawerSetup(floor, B, dx, dz) {
   const pull = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.014, 0.014), M('brass')); pull.position.set(0, 0.06, -0.044); grp.add(pull);
   const box = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.09, 0.52), M('walnut')); box.position.set(0, 0.045, 0.26); grp.add(box);
   const inner = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.002, 0.48), M('leather_blk')); inner.position.set(0, 0.092, 0.26); grp.add(inner);
-  // key ring with a red tag, and the clutter that lives in drawers
+  // key ring with a green tag, and the clutter that lives in drawers
   const key = new THREE.Group();
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.0025, 6, 14), M('steel')); ring.rotation.x = Math.PI / 2; key.add(ring);
   const blade = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.003, 0.05), M('brass')); blade.position.set(0.012, 0, 0.03); key.add(blade);
   const bow = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.004, 12), M('brass')); bow.position.set(0.012, 0, 0.005); key.add(bow);
-  const tag = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.002, 0.06), new THREE.MeshStandardMaterial({ map: label('BMU', { w: 64, h: 32, bg: '#8a1a10', fg: '#eee', font: 'bold 20px Arial', grime: 0.1 }), roughness: 0.7 }));
+  const tag = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.002, 0.066), keyMat('bmukey'));
+  const tagF = new THREE.Mesh(new THREE.PlaneGeometry(0.038, 0.064), plateMat('bmukey', 0.038, 0.064, 'BMU')); tagF.rotation.x = -Math.PI / 2; tagF.position.y = 0.0014; tag.add(tagF);
+  const tagB = tagF.clone(); tagB.rotation.x = Math.PI / 2; tagB.position.y = -0.0014; tag.add(tagB);
   tag.position.set(-0.02, 0, -0.03); tag.rotation.y = 0.4; key.add(tag);
   key.position.set(0.15, 0.096, 0.2); key.rotation.y = -0.5; grp.add(key);
   heldModel('bmukey', key);
@@ -565,9 +568,9 @@ function drawerSetup(floor, B, dx, dz) {
     use() {
       ST.keyTaken = true;
       floor.group.attach(key);
-      takeIntoHand(key, { id: 'bmukey', name: 'BMU key', desc: 'Red tag. "BMU".', sound: 'keys' });
+      takeIntoHand(key, { id: 'bmukey', name: 'Green BMU key', desc: 'Green tag. "BMU".', sound: 'keys' });
     },
-    hlObj: key, itemName: 'BMU key',
+    hlObj: key, itemName: 'Green BMU key', keyId: 'bmukey',
   });
 }
 

@@ -23,8 +23,8 @@ s = await st(); console.log('after the door', JSON.stringify(s));
 const unlocked = await ev(() => { const f = __G.world.floors.get(-2); return !f.doors.some((x) => x.lock && x.lock.id === 'genkey'); });
 if (!unlocked) fails.push('the generator room door should be unlocked');
 if (s.inv.includes('genkey')) fails.push('the generator room key should be gone from the bag');
-if (s.slots !== s.inv.length + 1) fails.push('the hotbar should match the bag');
-if (s.held !== '_flashlight') fails.push('with the key used, the flashlight should be back in hand, got ' + s.held);
+if (s.slots !== s.inv.length) fails.push('the hotbar should match the bag');
+if (s.held) fails.push('with the key used, nothing but the flashlight should be in hand, got ' + s.held);
 // the roof BMU key, turned in its panel
 await ev(() => { __G.give('bmukey', 'BMU key'); }); await step();
 const bmu = await ev(() => {

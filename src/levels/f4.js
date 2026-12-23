@@ -1,6 +1,7 @@
 // 4: Claims. Open office. Low cubicle walls you can see over, a glass manager's office, the copy room
 // with its tile off, a break room, and the town hall where the Smile Week party never got cleaned up.
 import * as THREE from 'three';
+import { keyMat, plateMat } from '../game/keycolors.js';
 import * as P from '../world/props.js';
 import { M, defineMat } from '../render/materials.js';
 import { canvasTex } from '../render/textures.js';
@@ -320,10 +321,11 @@ export const f4 = {
     sign(B, 'G. PRUITT  ·  CLAIMS MANAGER', 8.602, 1.55, 15.6, FW, 0.5, 0.07, { bg: '#c9c4b4', fg: '#222', font: 'bold 24px Arial' });
     // the card
     pickup(floor, {
-      id: 'card2', name: 'Elevator card', desc: 'G. Pruitt · Claims · Floors 8, 11',
+      id: 'card2', name: 'Blue elevator card', desc: 'G. Pruitt · Claims · Floors 8, 11',
       x: 4.6, y: 0.765, z: 15.85, radius: 0.14, reach: 1.7,
       build(grp) {
-        const c = new THREE.Mesh(new THREE.BoxGeometry(0.054, 0.003, 0.086), M('card_white')); c.rotation.y = 0.35; grp.add(c);
+        const c = new THREE.Mesh(new THREE.BoxGeometry(0.054, 0.003, 0.086), keyMat('card2')); c.rotation.y = 0.35; grp.add(c);
+        const cf = new THREE.Mesh(new THREE.PlaneGeometry(0.052, 0.084), plateMat('card2', 0.052, 0.084, '8 · 11')); cf.rotation.order = 'YXZ'; cf.rotation.set(-Math.PI / 2, 0.35, 0); cf.position.y = 0.0019; grp.add(cf);
         const st = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.004, 0.012), M('steel')); st.position.set(-0.012, 0.002, -0.05); grp.add(st);
         for (let i = 0; i < 10; i++) {
           const a = (i / 10) * Math.PI * 2;
