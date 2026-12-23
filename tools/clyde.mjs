@@ -56,6 +56,9 @@ if (want(2)) verdict('route round it', await ev(() => {
     const mid = p0[Math.floor(p0.length / 2)];
     let open = 0; for (let a = 0; a < 8; a++) if (g.nearestWalkable(mid[0] + Math.cos(a) * 2.6, mid[1] + Math.sin(a) * 2.6, 0.1)) open++;
     if (open < 7 || Math.hypot(mid[0] - ax, mid[1] - az) < 4 || Math.hypot(mid[0] - bx, mid[1] - bz) < 4) continue;
+    // (and there is a way round: not a gap that everyone has to go through)
+    const len = (q) => q.reduce((n, c, i) => n + (i ? Math.hypot(c[0] - q[i - 1][0], c[1] - q[i - 1][1]) : 0), 0), round = g.findPath(ax, az, bx, bz, 25000, (sx, sz) => (Math.hypot((sx + 0.5) * 0.2 - mid[0], (sz + 0.5) * 0.2 - mid[1]) < 2.8 ? 1e6 : 0));
+    if (!round || len(round) > len(p0) * 1.5) continue;
     best = { ax, az, bx, bz, mx: mid[0], mz: mid[1], p0 };
   }
   if (!best) return { rows: ['(no open place found)'], fails: [] };

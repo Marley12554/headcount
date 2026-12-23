@@ -1738,19 +1738,19 @@ export class Partner {
     if (this.lockedDoors) for (const d of this.lockedDoors) if (d.lock && !d.isOpen && Math.abs(d.mid.y - (this.zone && this.zone.floor ? this.zone.floor.y : d.mid.y)) < 1) shut.push(d);
     // an open door's leaf stands out into the room where the map has nothing: no way through it either
     const leaves = [];
-    for (const d of this.doors()) if (d.isOpen && Math.abs(d.theta) > 0.25 && Math.hypot(d.mid.x - this.pos.x, d.mid.z - this.pos.z) < 20) leaves.push([d.hx / SS, d.hz / SS, d.tip.x / SS, d.tip.y / SS, Math.sign((d.tip.x - d.hx) * (this.pos.z - d.hz) - (d.tip.y - d.hz) * (this.pos.x - d.hx))]);
+    for (const d of this.doors()) if (d.isOpen && Math.abs(d.theta) > 0.25 && Math.hypot(d.mid.x - this.pos.x, d.mid.z - this.pos.z) < 20) leaves.push([d.hx / SS, d.hz / SS, d.tip.x / SS, d.tip.y / SS, segDist(this.pos.x, this.pos.z, d.hx, d.hz, d.tip.x, d.tip.y) < 0.36 ? Math.sign((d.tip.x - d.hx) * (this.pos.z - d.hz) - (d.tip.y - d.hz) * (this.pos.x - d.hx)) : 0]);
     // you: it goes round you, not through where you're standing
     const p = G.player;
     if (p.zone && this.zone && p.zone === this.zone && Math.hypot(p.pos.x - gx, p.pos.z - gz) > 1.2) pts.push([p.pos.x / SS, p.pos.z / SS, 0.75 / SS, 1.3 / SS, 40, 4]);
     if (!pts.length && !shut.length && !leaves.length) return null;
     for (const q of pts) { q[2] *= q[2]; q[3] *= q[3]; }
     const boxes = shut.map((d) => d.axis === 'x' ? [d.a0 / SS, (d.c - 0.25) / SS, d.a1 / SS, (d.c + 0.25) / SS] : [(d.c - 0.25) / SS, d.a0 / SS, (d.c + 0.25) / SS, d.a1 / SS]);
-    // (right up against a leaf already: along it on its own side is the way out, only not through it)
+    // (only when it's right up against a leaf already: along it on its own side is the way out, only not through it)
     const LR = 0.32 / SS, ox = this.pos.x / SS, oz = this.pos.z / SS, OUT = 0.5 / SS;
     return (sx, sz) => {
       for (const b of boxes) if (sx >= b[0] && sx <= b[2] && sz >= b[1] && sz <= b[3]) return 1e6;
       const cx = sx + 0.5, cz = sz + 0.5;
-      for (const l of leaves) { const vx = l[2] - l[0], vz = l[3] - l[1], t = Math.max(0, Math.min(1, ((cx - l[0]) * vx + (cz - l[1]) * vz) / (vx * vx + vz * vz || 1))); if (Math.hypot(cx - l[0] - vx * t, cz - l[1] - vz * t) < LR) { if (Math.hypot(cx - ox, cz - oz) < OUT && Math.sign(vx * (cz - l[1]) - vz * (cx - l[0])) === l[4]) continue; return 1e6; } }
+      for (const l of leaves) { const vx = l[2] - l[0], vz = l[3] - l[1], t = Math.max(0, Math.min(1, ((cx - l[0]) * vx + (cz - l[1]) * vz) / (vx * vx + vz * vz || 1))); if (Math.hypot(cx - l[0] - vx * t, cz - l[1] - vz * t) < LR) { if (l[4] && Math.hypot(cx - ox, cz - oz) < OUT && Math.sign(vx * (cz - l[1]) - vz * (cx - l[0])) === l[4]) continue; return 1e6; } }
       let c = 0; for (const q of pts) { const dx = sx - q[0], dz = sz - q[1], d2 = dx * dx + dz * dz; if (d2 < q[2]) c += q[4]; else if (d2 < q[3]) c += q[5] * (1 - d2 / q[3]); } return c;
     };
   }
@@ -2371,3 +2371,5 @@ export class Partner {
     G.noiseSrc = null;
   }
 }
+// how far (x, z) is from the line between two points
+function segDist(x, z, ax, az, bx, bz) { const vx = bx - ax, vz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz || 1))); return Math.hypot(x - ax - vx * t, z - az - vz * t); }
