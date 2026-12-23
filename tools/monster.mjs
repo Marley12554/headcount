@@ -200,10 +200,10 @@ await sec(5, 'hunt and rush', `
   const ln = lane(3, 14); const px = ln.x, pz = ln.z; P.place(px, 12, pz, Math.atan2(ln.dx, ln.dz)); G.flashlight.on = true;
   const mx = px + ln.dx * 11, mz = pz + ln.dz * 11; P.put(3, mx, mz, 'roam'); B.pd.pause = 99; mo.yaw = Math.atan2(px - mx, pz - mz);
   let top = 0, plans = new Set(), lunged = false, caught = false, shake = 0;
-  // (it works its way in first, unseen, and goes for you when it's close enough to pounce)
-  P.run(45, {}, () => { plans.add(B.plan); top = Math.max(top, mo.body.speed); if (B.lunge) lunged = true; shake = Math.max(shake, G.player.encShake || 0); if (mo.state === 'kill') caught = true; return caught; });
-  rows.push('you, 11 m off, back to it, light on: plans ' + [...plans].join(' > ') + '; top speed ' + top.toFixed(1) + ' m/s; ' + (lunged ? 'rushed you' : 'no rush') + '; ' + (caught ? 'caught' : 'not caught') + '; shake up to ' + shake.toFixed(3));
-  if (!plans.has('hunt')) fails.push('never hunted');
+  // (it works its way in first, unseen, and goes for you when it's close enough to pounce: that can take it over a minute)
+  const t5 = G.t; P.run(150, {}, () => { plans.add(B.plan); top = Math.max(top, mo.body.speed); if (B.lunge) lunged = true; shake = Math.max(shake, G.player.encShake || 0); if (mo.state === 'kill') caught = true; return caught; });
+  rows.push('you, 11 m off, back to it, light on: plans ' + [...plans].join(' > ') + '; top speed ' + top.toFixed(1) + ' m/s; ' + (lunged ? 'rushed you' : 'no rush') + '; ' + (caught ? 'caught after ' + (G.t - t5).toFixed(0) + ' s' : 'not caught') + '; shake up to ' + shake.toFixed(3));
+  if (!plans.has('hunt')) fails.push('never hunted: ' + B.log.slice(-10).join(' | '));
   if (!lunged) fails.push('no rush at the end');
   if (!caught) fails.push('did not catch you');
   if (shake <= 0) fails.push('no screen shake in the encounter');

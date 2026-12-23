@@ -9,6 +9,7 @@ const POINTS = {
   0: [[24, 5], [12, 6], [36, 12], [17, 20], [31, 9], [14, 30], [20, 26], [36, 31], [44, 8]],
   '-1': [[9, 8], [24, 6], [36, 9], [17, 20], [34, 21], [20, 26], [36, 30], [10, 24], [24, 11]],
   '-2': [[22, 10.5], [14.5, 10.5], [14, 20], [35, 8], [35, 20], [30, 25.5], [7, 6], [8, 18], [20, 31], [38, 32]],
+  7: [[16.5, 6], [24, 10], [16.5, 18], [5, 17], [8.5, 28], [20, 25.5], [33, 6], [38.1, 18], [33, 29], [46, 16]],
 };
 const { ev, close } = await open({ w: 320, h: 180 });
 await ev(() => { const G = __G; window.requestAnimationFrame = () => 0; G.game.startHeadless(); if (G.partner) G.partner.enable(false); G.monster.active = false; G.monster.update = () => {}; G.flashlight.on = true; if (G.director) G.director.cool = 1e9; });
