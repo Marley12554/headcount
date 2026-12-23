@@ -88,6 +88,7 @@ export const f4 = {
     [1, 27, 12, 34, { wall: 2, floor: 2 }],
     [14, 27, 28, 34, { wall: 1, floor: 1 }],
     [23, 18, 28, 22, { wall: 3, floor: 3, ceil: 1 }],
+    [40, 23, 46, 25, { wall: 1, floor: 2 }],
   ],
   skipCeil: (x, z) => (x === 3 && (z === 15 || z === 25)) || (x === 37 && z === 18) || (x === 16 && z === 10),
   breakable: (cx, cz) => (cz === 12 && cx >= 1 && cx <= 7) || (cx === 8 && cz >= 13 && cz <= 19 && cz !== 16),
@@ -109,19 +110,32 @@ export const f4 = {
     m.hline(0, 13, 26); m.set(11, 26, 'b');
     m.vline(13, 27, 35);
     // town hall, glass front
-    m.hline(14, 28, 26, 'G'); m.set(20, 26, 'r'); m.set(29, 26, '#');
+    m.hline(14, 28, 26); m.hline(22, 26, 26, 'G'); m.set(20, 26, 'r'); m.set(29, 26, '#');
     m.vline(29, 27, 35);
     // cubicles
-    cubeRowX(m, 2, 14, 4); cubeRowX(m, 17, 29, 4); cubeRowX(m, 32, 44, 4);
+    cubeRowX(m, 2, 11, 4); cubeRowX(m, 17, 26, 4); cubeRowX(m, 32, 44, 4);
     cubeRowX(m, 32, 44, 10);
     cubeRowZ(m, 13, 22, 13);
-    cubeRowZ(m, 14, 32, 34); cubeRowZ(m, 14, 32, 41);
+    cubeRowZ(m, 14, 20, 34); cubeRowZ(m, 14, 20, 41);
+    cubeRowZ(m, 28, 31, 34); cubeRowZ(m, 28, 31, 41);
+    // the north desks are three bays, not one room 46 m long: a wall you can walk round and one with a door
+    m.vline(15, 3, 8); m.hline(15, 17, 8); m.vline(30, 1, 8);
+    m.hline(14, 17, 26); // (the town hall's glass starts past the west aisle)
+    // across the east side: the phone room and the print room
+    m.rect(32, 22, 39, 26); m.hline(39, 46, 22); m.hline(39, 46, 26);
+    m.set(30, 18, '#'); m.set(31, 24, '#'); // short walls into the long aisle beside the lifts
+    // every door after the walls
+    m.set(29, 11, 'x'); // the lift lobby's way out east
+    m.set(16, 8, 'w'); m.set(30, 7, 'i');
+    m.set(13, 33, 'g'); m.set(29, 28, 'h');
+    m.set(35, 22, 'j'); m.set(37, 26, 'l'); m.set(39, 24, 'u'); m.set(44, 22, 'n'); m.set(42, 26, 't');
     m.stairB();
   },
   doors: {
     m: { kind: 'glass', lock: { type: 'thumb', side: -1 }, name: 'gwen' },
     c: {}, b: {},
-    r: { kind: 'glass' },
+    r: { lite: true }, h: { lite: true }, x: { lite: true },
+    w: {}, i: {}, g: {}, j: { lite: true }, l: { lite: true }, u: {}, n: {}, t: {},
   },
   build(floor, B, g) {
     const r = mulberry32(404);
@@ -174,12 +188,14 @@ export const f4 = {
       return true;
     };
     // ---------------- open office: cubicle pods ----------------
-    cubeDesksX(B, g, 2, 14, 4, { seed: 11, cb: genericCb(1) });
-    cubeDesksX(B, g, 17, 29, 4, { seed: 12, cb: genericCb(2) });
+    cubeDesksX(B, g, 2, 11, 4, { seed: 11, cb: genericCb(1) });
+    cubeDesksX(B, g, 17, 26, 4, { seed: 12, cb: genericCb(2) });
     cubeDesksX(B, g, 32, 44, 4, { seed: 13, cb: genericCb(3) });
     cubeDesksX(B, g, 32, 44, 10, { seed: 14, cb: genericCb(4) });
-    cubeDesksZ(B, g, 14, 32, 34, { seed: 15, cb: genericCb(5) });
-    cubeDesksZ(B, g, 14, 32, 41, { seed: 16, cb: genericCb(6) });
+    cubeDesksZ(B, g, 14, 20, 34, { seed: 15, cb: genericCb(5) });
+    cubeDesksZ(B, g, 14, 20, 41, { seed: 16, cb: genericCb(6) });
+    cubeDesksZ(B, g, 28, 31, 34, { seed: 18, cb: genericCb(7) });
+    cubeDesksZ(B, g, 28, 31, 41, { seed: 19, cb: genericCb(8) });
     // west pod, by Gwen's office. Lena sat with her back to the glass.
     let lena = null;
     cubeDesksZ(B, g, 13, 22, 13, {
@@ -338,21 +354,21 @@ export const f4 = {
     sign(B, 'PLEASE LABEL YOUR FOOD', 7.75, 1.35, 27.372, 0, 0.36, 0.1, { bg: '#e8e2d0', fg: '#222', font: 'bold 20px Arial' });
     B.box('plastic_dark', 7.08, 0.92, 27.0, 0.22, 0.36, 0.25); B.cyl('glass_int', 7.08, 1.0, 26.93, 0.06, 0.06, 0.12, 12); // coffee maker
     mug(B, 5.5, 0.92, 27.1); mug(B, 5.8, 0.92, 26.95, 'plastic_beige'); mug(B, 6.2, 0.92, 27.12);
-    P.vending(B, g, 12.47, 29.4, FW); P.vending(B, g, 12.47, 30.55, FW);
+    P.vending(B, g, 12.47, 29.0, FW); P.vending(B, g, 12.47, 30.15, FW);
     floor.fixture({ x: 11.6, y: 1.25, z: 30.0, color: 0xbcd2ff, intensity: 3.2, dist: 5.5, on: () => G.flag('power'), flicker: 'buzz' });
-    P.cooler(B, g, 12.6, 32.2);
+    P.cooler(B, g, 12.6, 31.4);
     // four tables on an even grid
-    const TX = [6.7, 9.5], TZ = [30.8, 33.5];
+    const TX = [6.7, 9.5], TZ = [30.3, 32.9];
     for (const tz of TZ) for (const tx of TX) roundTable(B, g, tx, tz);
     for (const tz of TZ) for (const tx of TX) {
       const n = 3 + Math.floor(r() * 2);
       P.tableChairs(B, g, tx, tz, { n, dist: 0.82, seed: Math.round(tx * 10 + tz), start: r() < 0.5 ? 0 : Math.PI / 4, mess: 0.6, chair: (B, g, x, z, ry) => cafeChair(B, g, x, z, ry) });
     }
-    B.box('cardboard', 9.5, 0.74, 30.8, 0.42, 0.04, 0.42, 0.4); mug(B, 6.9, 0.74, 30.5); mug(B, 9.7, 0.74, 33.3, 'plastic_beige');
-    P.couch(B, g, 12.2, 34.95, FN, { w: 2.0 });
+    B.box('cardboard', 9.5, 0.74, 30.3, 0.42, 0.04, 0.42, 0.4); mug(B, 6.9, 0.74, 30.0); mug(B, 9.7, 0.74, 32.7, 'plastic_beige');
+    P.couch(B, g, 10.2, 34.95, FN, { w: 2.0 });
     B.box('cork', 9.75, 1.0, 26.612, 1.5, 0.9, 0.02);
     for (let i = 0; i < 7; i++) B.plane('paper', 9.2 + (i % 4) * 0.36, 1.2 + Math.floor(i / 4) * 0.42 + r() * 0.05, 26.624, 0.2, 0.27, 0, 0, (r() - 0.5) * 0.2);
-    P.poster(B, 'smile', 13.398, 1.55, 33.6, 0.5, 0.7, -Math.PI / 2);
+    P.poster(B, 'smile', 13.398, 1.55, 32.2, 0.5, 0.7, -Math.PI / 2);
     P.bin(B, g, 8.55, 26.95);
     emergency(floor, B, 12.86, 2.45, 28.6, -Math.PI / 2, { dist: 7, flicker: 'buzz', intensity: 1.3 });
     // the extinguisher, on its bracket by the door
@@ -389,8 +405,8 @@ export const f4 = {
       c.fillStyle = '#1f3f8a'; c.font = 'bold 62px Arial'; c.fillText('CONGRATULATIONS KAYLA!', 30, 70);
       c.fillStyle = '#b8401c'; c.font = 'bold 34px Arial'; c.fillText('97.2  ·  #1 ON FLOOR 4  ·  :)', 220, 116);
     });
-    B.plane(new THREE.MeshStandardMaterial({ map: kb, roughness: 0.8 }), 17.6, 2.15, 26.612, 4.4, 0.55, 0, 0, -0.004);
-    B.plane('paper', 17.6, 2.15, 26.388, 4.4, 0.55, Math.PI, 0, 0.004);
+    B.plane(new THREE.MeshStandardMaterial({ map: kb, roughness: 0.8 }), 24.6, 2.15, 26.612, 4.4, 0.55, 0, 0, -0.004);
+    B.plane('paper', 24.6, 2.15, 26.388, 4.4, 0.55, Math.PI, 0, 0.004);
     // balloons: three still up, sagging; two dead on the floor
     const balloons = [];
     for (const [bx, by, bz, mat, s] of [[22.8, 2.45, 29.4, 'mylar', 1], [16.4, 2.2, 33.6, 'balloon_red', 0.85], [25.9, 1.75, 32.9, 'balloon_red', 0.7]]) {
@@ -431,7 +447,7 @@ export const f4 = {
         tween(1.2, (k) => tv.on(k < 0.15 ? (Math.random() < 0.5 ? 0.9 : 0.05) : 0.85));
       }
     });
-    emergency(floor, B, 13.14, 2.45, 33.4, Math.PI / 2, { dist: 7, flicker: 'dying', intensity: 1.0 });
+    emergency(floor, B, 13.14, 2.45, 28.4, Math.PI / 2, { dist: 7, flicker: 'dying', intensity: 1.0 });
     // ---------------- around the core ----------------
     for (const z of [14.0, 14.45, 14.9]) P.filing(B, g, 18.1, z, FW, { h: 1.05, drawers: 3 });
     P.copier(B, g, 30.1, 17.0, FE);
@@ -443,7 +459,8 @@ export const f4 = {
     P.couch(B, g, 46.95, 20.0, FW, { w: 2.0, mat: 'couch' });
     P.plant(B, g, 47.0, 18.4, { seed: 63, h: 1.6 }); P.plant(B, g, 47.0, 21.6, { seed: 64 });
     P.plant(B, g, 15.9, 1.2, { seed: 65 }); P.plant(B, g, 31.0, 1.2, { seed: 66, h: 1.5 });
-    P.copier(B, g, 16.0, 7.2, FS);
+    P.copier(B, g, 15.95, 4.6, FE);
+    phoneRoom(floor, B, g); printRoom(floor, B, g); bays(floor, B, g);
     P.papers(B, 37.0, 13.4, { n: 6, seed: 91, spread: 2 }); P.papers(B, 10.5, 23.5, { n: 4, seed: 92, spread: 1.2 });
     // missing tiles: black above
     tileHole(floor, B, 37.2, 18.0, { void: true });
@@ -453,7 +470,7 @@ export const f4 = {
     // ---------------- the restroom note ----------------
     note(floor, 'f4_lena', 28.4, 0.0, 18.75, { ry: 0.7 }); // on the floor of the east stall
     // ---------------- ceiling: light fixtures on the 2ft grid ----------------
-    const lit = [[24.0, 11.0], [9.5, 7.4, 'dying'], [31.2, 7.4], [38.3, 13.4], [38.3, 25.4, 'dying'], [16.5, 18.0], [21.3, 24.6]].map(([x, z, f]) => [snapX(x), snapZ(z), f]);
+    const lit = [[24.0, 11.0], [9.5, 7.4, 'dying'], [31.2, 7.4], [38.3, 13.4], [36.0, 24.3, 'dying'], [43.2, 24.3], [16.5, 18.0], [21.3, 24.6]].map(([x, z, f]) => [snapX(x), snapZ(z), f]);
     powerTroffers(floor, B, lit, { dist: 8, intensity: 1.2 });
     const holes = [[3.3, 15.3], [3.3, 25.5], [37.5, 18.3], [16.5, 10.5]];
     for (let z = 1.8; z < 35; z += 3.0) for (let x = 1.5; x < 47; x += 3.0) {
@@ -463,6 +480,7 @@ export const f4 = {
       if (holes.some(([hx, hz]) => Math.abs(hx - sx) < 0.8 && Math.abs(hz - sz) < 1.1)) continue;
       const c = g.ch(Math.floor(sx), Math.floor(sz));
       if (c !== '.' && c !== 'p') continue;
+      if ([[-0.35, 0], [0.35, 0], [0, -0.65], [0, 0.65]].some(([a, b]) => '#Gwigjlnuthbcr'.includes(g.ch(Math.floor(sx + a), Math.floor(sz + b))) && g.blockedAt(Math.floor((sx + a) * 5), Math.floor((sz + b) * 5)))) continue; // (none cut by a wall)
       P.troffer(B, sx, H, sz);
     }
     // ---------------- plenum (above the copy room and the office) ----------------
@@ -515,6 +533,50 @@ export const f4 = {
     if (floor.lenaScr) floor.lenaScr.on(0.75);
   },
 };
+
+// ---------- the rooms across the east side ----------
+// carrels for taking calls: a shelf with fabric sides, a phone, a chair
+function phoneRoom(floor, B, g) {
+  const r = mulberry32(2204);
+  const carrel = (x, z, rot, k) => {
+    B.push(x, 0, z, rot);
+    B.box('desk', 0, 0.72, 0.02, 1.02, 0.03, 0.6);
+    for (const s of [-1, 1]) { B.box('part', s * 0.525, 0, 0.0, 0.035, 1.5, 0.66); B.box('part_cap', s * 0.525, 1.5, 0.0, 0.04, 0.02, 0.67); }
+    B.box('part', 0, 0.75, 0.31, 1.02, 0.75, 0.03);
+    B.box('plastic_dark', -0.22, 0.75, 0.08, 0.2, 0.05, 0.22, 0.12); B.box('plastic_dark', -0.27, 0.8, 0.08, 0.055, 0.035, 0.2, 0.12); // phone and handset
+    if (k % 2) { B.cyl('plastic_dark', 0.2, 0.765, 0.06, 0.075, 0.075, 0.012, 14); B.box('plastic_dark', 0.2, 0.77, -0.02, 0.05, 0.03, 0.05); } // a headset, put down
+    else B.box('paper', 0.18, 0.7505, 0.02, 0.21, 0.002, 0.297, 0.15);
+    B.plane('paper', 0.12, 1.2, 0.293, 0.2, 0.27, Math.PI, 0, (r() - 0.5) * 0.12);
+    B.pop();
+    g.rasterBox(x - 0.54, z - 0.34, x + 0.54, z + 0.34, 1.5);
+    const back = rot === FN ? -1 : 1;
+    cafeChair(B, g, x + (r() - 0.5) * 0.3, z + back * (0.78 + r() * 0.15), (rot === FN ? Math.PI : 0) + (r() - 0.5) * 0.9);
+  };
+  for (const [i, x] of [33.4, 34.5, 35.6].entries()) carrel(x, 26.06, FN, i);
+  for (const [i, x] of [37.2, 38.3].entries()) carrel(x, 22.94, FS, i + 3);
+  B.box('cork', 32.615, 1.05, 24.4, 0.02, 0.9, 1.3);
+  for (let i = 0; i < 5; i++) B.plane('paper', 32.627, 1.28 + (i % 2) * 0.4, 23.95 + (i >> 1) * 0.42 + (i % 2) * 0.1, 0.2, 0.27, Math.PI / 2, 0, (r() - 0.5) * 0.2);
+  sign(B, 'CALLS MAY BE RECORDED', 39.398, 1.55, 23.2, -Math.PI / 2, 0.5, 0.12, { bg: '#c9c4b4', fg: '#222', font: 'bold 24px Arial' });
+  P.bin(B, g, 33.0, 23.0); P.papers(B, 36.4, 24.6, { n: 5, seed: 221, spread: 1.3 });
+}
+function printRoom(floor, B, g) {
+  P.copier(B, g, 40.9, 22.95, FS); P.copier(B, g, 42.4, 22.95, FS);
+  // shelves of paper, and the counter with the guillotine
+  P.bookshelf(B, g, 44.5, 26.18, FN, { w: 2.2, h: 1.9, seed: 226, fill: 0.7 });
+  P.table(B, g, 40.55, 26.0, 0, { w: 1.7, d: 0.7, mat: 'laminate' });
+  B.box('steel_dark', 40.3, 0.74, 26.0, 0.5, 0.02, 0.42, 0.04); B.box('steel', 40.52, 0.76, 25.85, 0.04, 0.03, 0.46, 0.04, 0, 0.25);
+  for (let i = 0; i < 5; i++) B.box('card_white', 41.1, 0.74 + i * 0.055, 26.05, 0.3, 0.054, 0.22, ((i * 3) % 4 - 1.5) * 0.05);
+  P.boxes(B, g, 46.7, 23.4, { n: 4, seed: 227, spread: 0.4 });
+  P.bin(B, g, 45.9, 26.1); P.papers(B, 42.6, 24.3, { n: 9, seed: 228, spread: 1.4 });
+  sign(B, 'CLEAR JAMS BEFORE YOU GO', 41.65, 1.62, 22.602, 0, 0.7, 0.14, { bg: '#e8e2d0', fg: '#222', font: 'bold 19px Arial', grime: 0.05 });
+}
+// what stands along the new walls in the north bays
+function bays(floor, B, g) {
+  for (const z of [3.9, 4.35, 4.8, 5.25]) P.filing(B, g, 15.13, z, FW, { h: 1.3 });
+  P.whiteboard(B, 30.38, 0.95, 4.4, FW, 2.2, 1.1);
+  P.filing(B, g, 30.87, 2.4, FE, { h: 1.05, drawers: 3 }); P.filing(B, g, 30.87, 2.85, FE, { h: 1.05, drawers: 3 });
+  P.poster(B, 'team', 30.602, 1.55, 4.6, 0.5, 0.7, Math.PI / 2);
+}
 
 function buildPlenum(floor, B, g) {
   const y = floor.y;

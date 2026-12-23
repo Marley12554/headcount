@@ -81,13 +81,21 @@ if (want(3)) verdict('peek', await ev(() => {
     if (!a || !b) continue;
     const A = [(a[0] + 0.5) * 0.2, (a[1] + 0.5) * 0.2], B = [(b[0] + 0.5) * 0.2, (b[1] + 0.5) * 0.2];
     const path = g.findPath(A[0], A[1], B[0], B[1], 20000); if (!path || path.length > 6) continue;
-    pick = { d, A, B }; break;
+    // you stand well away and out of his sight, or he comes over to you instead
+    let away = null;
+    for (const [ox, oz] of [[-6, 0], [6, 0], [0, -6], [0, 6], [-9, 0], [9, 0], [0, -9], [0, 9]]) {
+      const c = g.nearestWalkable(A[0] + ox, A[1] + oz, 0.4); if (!c) continue;
+      const C = [(c[0] + 0.5) * 0.2, (c[1] + 0.5) * 0.2];
+      if (Math.hypot(C[0] - A[0], C[1] - A[1]) > 5 && [A, B].every((q) => g.losBlocked(C[0], 1.6, C[1], q[0], 1.6, q[1]))) { away = C; break; }
+    }
+    if (!away) continue;
+    pick = { d, A, B, away }; break;
   }
   if (!pick) return { rows: ['(no door found)'], fails: ['no door to test'] };
-  const { d, A, B } = pick;
+  const { d, A, B, away } = pick;
   if (d.isOpen) d.close && d.close();
   pa.memory.add({ kind: 'died', level: 3, x: B[0], z: B[1], t: G.t - 120 });
-  P.place(A[0] - 6, 12, A[1], 0); // you're well away
+  P.place(away[0], 12, away[1], 0);
   pa.place(A[0], 12, A[1], 0); pa.startSeek({ level: 3, x: B[0], z: B[1] }, null);
   let peeked = false, opened = false, there = false, t = 0;
   for (; t < 20; t += 1 / 30) { P.frame({}); if (pa.peek) peeked = true; if (d.isOpen) opened = true; if (Math.hypot(pa.pos.x - B[0], pa.pos.z - B[1]) < 1) { there = true; break; } }

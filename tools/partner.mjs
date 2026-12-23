@@ -327,6 +327,8 @@ if (want(8)) {
     // the locked office door on floor 4: sent to check it, it tries it and says it's locked, never "empty"
     const door = f.doors.find((d) => d.lock); P.idle(0.1);
     if (door) {
+      // (it has already pointed out what's on show in there: through the glass it would rightly tell you about that first)
+      for (const it of G.interact.items) if (it.isPickup && it.level === 3) pa.pointed.add(it);
       const ww = g.nearestWalkable(door.mid.x + 1.6, door.mid.z, 1.5) || g.nearestWalkable(door.mid.x - 1.6, door.mid.z, 1.5);
       const sx = (ww[0] + 0.5) * 0.2, sz = (ww[1] + 0.5) * 0.2;
       P.place(sx + 1.2, f.y, sz + 0.8, 0); pa.place(sx, f.y, sz + 0.4, 0); pa.setMode('wait');
@@ -359,12 +361,14 @@ if (want(8)) {
 // ---- 9. a friend ----
 if (want(9)) {
   const r = await ev(() => {
-    const G = __G, P = __P, fails = [], rows = [], pa = G.partner, f = G.world.floors.get(3), g = f.grid, Y = f.y;
+    const G = __G, P = __P, fails = [], rows = [], pa = G.partner; let f = G.world.floors.get(3), g = f.grid, Y = f.y;
     const ad = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
     const facing = () => pa.yaw + pa.headYaw;
     const toYou = () => Math.atan2(-(G.player.pos.x - pa.pos.x), -(G.player.pos.z - pa.pos.z));
     // a long open run of floor: start, direction, the length that's clear with a metre and a half either side
     let lane = null;
+    const levels = [3, 0, -1, 7]; // the first of these with such a run (floor 4's bays may be too short for one)
+    for (const lv of levels) { if (lane) break; f = G.world.floors.get(lv); g = f.grid; Y = f.y;
     // (scanned over the whole floor, half a metre apart, the longest such run wins)
     for (let x = g.X0 + 2; x < g.X1 - 2 && !lane; x += 0.5) for (let z = g.Z0 + 2; z < g.Z1 - 2 && !lane; z += 0.5) {
       if (!g.navOk(Math.floor(x * 5), Math.floor(z * 5))) continue;
@@ -373,7 +377,8 @@ if (want(9)) {
         if (ok(0) && ok(1.1) && ok(-1.1)) { lane = { x, z, dx, dz, L }; break; }
       }
     }
-    if (!lane) return { rows, fails: ['no long open run of floor on floor 4 to test on'] };
+    }
+    if (!lane) return { rows, fails: ['no long open run of floor to test on'] };
     const yawAlong = Math.atan2(-lane.dx, -lane.dz);
     rows.push(`test run: ${lane.x.toFixed(1)},${lane.z.toFixed(1)} heading ${lane.dx},${lane.dz}, ${lane.L} m`);
     P.quiet(); pa.enable(true);
@@ -430,7 +435,7 @@ if (want(9)) {
     // it has gone on ahead to look at something further along
     pa.place(lane.x + lane.dx * 6, Y, lane.z + lane.dz * 6, yawAlong); pa.setMode('check'); pa.auto = true; pa.goal = { x: lane.x + lane.dx * 13, z: lane.z + lane.dz * 13 }; pa.at = false; pa.searchCool = 1e9; pa.headYaw = 0; P.idle(0.4);
     const mo = G.monster, d0 = P.dist();
-    mo.appear(3, lane.x + lane.dx * 19, lane.z + lane.dz * 19, yawAlong + Math.PI);
+    mo.appear(f.level, lane.x + lane.dx * 19, lane.z + lane.dz * 19, yawAlong + Math.PI);
     const said2 = []; pa.say = (k, o) => { said2.push(k); return s0(k, o); };
     let sawAt = null, minToMo = 99, maxSp = 0, t = 0;
     for (; t < 5; t += 1 / 30) {
@@ -454,11 +459,11 @@ if (want(9)) {
     const tgt = pa.checkTarget();
     if (tgt) {
       const said3 = []; pa.say = (k, o) => { said3.push(k); return s0(k, o); };
-      pa.mem = { x: tgt.x, z: tgt.z, t: G.t, kind: 'seen', level: 3 }; const p0 = pa.pos.clone();
+      pa.mem = { x: tgt.x, z: tgt.z, t: G.t, kind: 'seen', level: f.level }; const p0 = pa.pos.clone();
       P.cmd('check'); P.idle(3);
       const moved = Math.hypot(pa.pos.x - p0.x, pa.pos.z - p0.z);
-      pa.mem = { x: tgt.x, z: tgt.z, t: G.t, kind: 'heard', level: 3 };
-      P.cmd('check'); const m1 = pa.mode; P.idle(0.5); pa.mem = { x: tgt.x, z: tgt.z, t: G.t, kind: 'heard', level: 3 }; P.cmd('check'); const m2 = pa.mode, careful = pa.careful;
+      pa.mem = { x: tgt.x, z: tgt.z, t: G.t, kind: 'heard', level: f.level };
+      P.cmd('check'); const m1 = pa.mode; P.idle(0.5); pa.mem = { x: tgt.x, z: tgt.z, t: G.t, kind: 'heard', level: f.level }; P.cmd('check'); const m2 = pa.mode, careful = pa.careful;
       pa.say = s0;
       rows.push(`orders: where it saw it -> ${said3[0]}, moved ${moved.toFixed(2)} m; where it heard it -> ${said3[1]} (mode ${m1}), asked again -> ${said3[2]} (mode ${m2}, careful ${careful})`);
       if (said3[0] !== 'refuse' || moved > 1.5) fails.push('it went toward where it had seen the thing');
