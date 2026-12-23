@@ -95,5 +95,7 @@ export class MapDraw {
     return this;
   }
   rows() { return this.g.map((r) => r.join('')); }
+  // a blank map the size a level asks for (def.map: { w, h, x0, z0 }), or the tower's own outline
+  static of(def) { const q = def.map || {}; return new MapDraw(q.w, q.h, '.', q); }
   print() { return this.rows().map((r, i) => String(i + this.z0).padStart(3) + ' ' + r).join('\n'); }
 }

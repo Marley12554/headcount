@@ -5,6 +5,7 @@ import { G } from '../game/state.js';
 import { STAIR, STAIRS, ELEV, FOOT, stairAt } from './mapdraw.js';
 export { FOOT };
 import { clamp } from '../util.js';
+import { ducks } from './shutter.js';
 
 // is (x, z) inside the building at this level? (a level with no floor built has the tower's own outline)
 export const inFoot = (x, z, L = 0) => { const f = G.world && G.world.floors.get(L); return f ? f.inside(x, z) : x > FOOT.x0 && x < FOOT.x1 && z > FOOT.z0 && z < FOOT.z1; };
@@ -54,6 +55,7 @@ export class World {
       surface: (x, z) => (def.surface && def.surface(x, z)) || f.surfaceAt(x, z),
       reverb: def.reverb || 'office', wet: def.wet ?? 0.3,
       noiseMul: def.noiseMul,
+      crouchAt: (p, b) => !!f.lows && ducks(f, p, b),
     };
   }
   addStair(stair) {

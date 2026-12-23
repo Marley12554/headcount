@@ -16,7 +16,7 @@ p.on('pageerror', (e) => { console.log('pageerror', e.message); process.exitCode
 await p.addScriptTag({ content: js });
 const r = await p.evaluate((plans) => {
   const { Wayfinding, Builder, ROOMS, MapDraw, FOOT, defs } = window.T, out = []; let bad = 0; const fail = (s) => { bad++; out.push('FAIL ' + s); };
-  const floors = plans || Object.fromEntries(defs.map((d) => { const m = new MapDraw(); d.draw(m); return [d.level, { x0: m.x0, z0: m.z0, rows: m.rows(), foot: d.foot }]; }));
+  const floors = plans || Object.fromEntries(defs.map((d) => { const m = MapDraw.of(d); d.draw(m); return [d.level, { x0: m.x0, z0: m.z0, rows: m.rows(), foot: d.foot }]; }));
   for (const [L, f] of Object.entries(floors)) {
     if (!ROOMS[L]) continue; let ms = 0, info, W; const keys = [];
     for (const ry of [0, 1, 2, 3].map((k) => k * Math.PI / 2)) {

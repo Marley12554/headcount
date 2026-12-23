@@ -7,6 +7,8 @@ import { NewBody, FACE_OFF } from './newbody.js';
 import { STAIR as S, STAIRS, nearestStair } from '../world/mapdraw.js';
 import { clamp, damp, lerp, angDiff, dampAngle } from '../util.js';
 import { Brain, stairSolid, placeOf, SEES_THROUGH_DOOR_GLASS } from './brain.js';
+import { nearLow } from '../world/shutter.js';
+import { SHUT } from '../world/grid.js';
 import { hookMonsterSteps } from '../game/mstep.js';
 import { HeadOff, playTear } from './headoff.js';
 
@@ -700,8 +702,8 @@ export class Monster {
   // how far up someone can be lifted from (x, y, z) before their head meets the ceiling
   headroom(x, y, z, want) {
     const S = this.body.surfaces(); if (!S) return want;
-    const h = S.grid.raycast(x, y - S.fy, z, 0, 1, 0, want + 0.3);
-    return h ? clamp(h.t - 0.3, 0, want) : want;
+    const h = S.grid.raycast(x, y - S.fy, z, 0, 1, 0, want + 0.3), up = h ? clamp(h.t - 0.3, 0, want) : want;
+    return this.floor && nearLow(this.floor, x, z) < 0.35 ? Math.min(up, clamp(SHUT - 0.15 - (y - S.fy), 0, want)) : up;
   }
   // the same as with you, seen from outside: hands on his shoulders, up off the floor, the scream in his face, his
   // head torn off, the rest of him dropped. Then it goes straight back to looking for you
@@ -861,6 +863,8 @@ export class Monster {
       cap = speed * (1 - clamp((turn - 0.2) / 1.1, 0, 0.6));
       if (this.nearDoorway()) cap = Math.min(cap, speed * 0.6);
     }
+    // folding itself down under a jammed shutter costs it about what ducking costs you
+    if (b.duck > 0.3) cap = Math.min(cap, 2.2);
     const v = damp(b.speed, cap, b.speed > cap ? 9 : 4, dt);
     const st = Math.min(d, v * dt);
     this.move(dx / (d || 1) * st, dz / (d || 1) * st);

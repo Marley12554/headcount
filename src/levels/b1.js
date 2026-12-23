@@ -9,6 +9,8 @@ import { coreDressing, serviceRooms, emergency, powerTroffers, exitFixture, scre
 import { mulberry32 } from '../util.js';
 import { cnv, normalFromHeight } from '../render/textures.js';
 import { pushBox } from '../world/stair.js';
+import { fireShutters } from '../world/shutter.js';
+import { drawNorth, NORTH_REGIONS, NORTH_DOORS, buildNorth, NORTH_LIGHTS } from './b1north.js';
 
 defineMat('paint_stall', () => new THREE.MeshStandardMaterial({ color: 0x8f8c80, roughness: 0.8 }));
 defineMat('arm_white', () => new THREE.MeshStandardMaterial({ color: 0xd6d3cb, roughness: 0.5 }));
@@ -17,16 +19,18 @@ defineMat('em_carhead', () => new THREE.MeshStandardMaterial({ color: 0x777777, 
 const HATCH = { x0: 46.0, z0: 15.0, x1: 47.0, z1: 16.0 };
 
 export const b1 = {
+  map: { w: 48, h: 52, z0: -16 }, foot: [[0.4, -15.6, 47.6, 35.6]], // it runs on north, out under the plaza
   level: -1, name: 'B1', H: 3.0, reverb: 'garage', wet: 0.5, noWindows: true,
   walls: ['wall_conc', 'wall_base', 'wall_rest', 'wall_core'],
-  floors: ['fl_conc', 'fl_tile', 'fl_lino'],
-  surf: ['conc', 'tile', 'conc'],
+  floors: ['fl_conc', 'fl_tile', 'fl_lino', 'fl_conc_wet'],
+  surf: ['conc', 'tile', 'conc', 'conc'],
   ceils: ['ce_conc', 'ce_tile_dirty'],
   regions: [
     [18, 10, 29, 12, { wall: 3, floor: 1, ceil: 1 }],
     [23, 18, 28, 22, { wall: 1, floor: 0 }],
     [41, 13, 46, 17, { wall: 1, floor: 2 }],
     [44, 24, 46, 26, { wall: 1, floor: 2, ceil: 1 }],
+    ...NORTH_REGIONS,
   ],
   skipFloor: (x, z) => x === 46 && z === 15,
   amb: () => ({ room: 0.28, hum: G.flag('power') ? 0.02 : 0, rainIn: 0.02 }),
@@ -42,11 +46,18 @@ export const b1 = {
     // parking booth by the gate
     m.rect(43, 23, 47, 27, 'G'); m.set(43, 23, '#'); m.set(43, 27, '#'); m.vline(47, 23, 27, '#');
     m.set(43, 25, 'c');
+    drawNorth(m);
+    // the fire shutters that came down with the lockdown, and jammed: they cut the ring road into four
+    m.hline(1, 17, 18); m.hline(6, 12, 18, 'H');
+    m.vline(22, 24, 34); m.vline(22, 24, 29, 'H');
+    m.vline(30, 1, 8); m.vline(30, 6, 8, 'H');
+    m.hline(30, 39, 18); m.hline(33, 38, 18, 'H');
   },
   doors: {
     a: { kind: 'steel' },
     b: { kind: 'glass' },
     c: {},
+    ...NORTH_DOORS,
   },
   build(floor, B, g) {
     const H = g.ceil;
@@ -62,7 +73,7 @@ export const b1 = {
     // columns stood at the ends of stalls and in the aisles, which were too narrow to drive, and a car parked
     // between others couldn't have pulled out.)
     const pillars = [];
-    const WCOL = [9.45, 18.25, 27.05], SCOL = [14.65, 23.45, 29.55], NCOL = [40.25];
+    const WCOL = [9.45, 18.5, 27.25], SCOL = [14.65, 22.5, 29.55], NCOL = [40.25];
     for (const z of WCOL) pillars.push([0.6, z, 'W', Math.PI / 2, 0.905, z]);
     for (const x of SCOL) pillars.push([x, 35.4, 'S', Math.PI, x, 35.095]);
     for (const x of NCOL) pillars.push([x, 0.6, 'N', 0, x, 0.905]);
@@ -78,6 +89,7 @@ export const b1 = {
     for (const z of WCOL) B.box('wall_conc', 9.43, H - 0.42, z, 17.04, 0.42, 0.5); // (from the pilaster's face to the core, so the two never share a face)
     for (const x of SCOL) B.box('wall_conc', x, H - 0.42, 29.57, 0.5, 0.42, 11.04);
     for (const x of NCOL) B.box('wall_conc', x, H - 0.42, 6.43, 0.5, 0.42, 11.04);
+    fireShutters(floor, B, g, { side: (r) => (r.axis === 'x' ? 1 : -1) });
     // ---------------- sprinklers ----------------
     // the riser comes up through the slab beside the stairwell, with its valve and gauge; a cross main
     // takes it to the two branch lines, which run the length of the garage on hangers, through sleeves
@@ -105,6 +117,8 @@ export const b1 = {
       // sleeves where it goes through the beams
       for (const bx of z === 8.5 ? NCOL : SCOL) for (const sx of [-1, 1]) pipeCollar(B, 'pipe_red', [bx + sx * 0.25, SY, z], [bx + sx * 2, SY, z], 0.06);
     }
+    // and where they go through the fire walls: over the north aisle's shutter, and the cross main past the west beam
+    for (const q of [-1, 1]) { pipeCollar(B, 'pipe_red', [30.5 + q * 0.1, SY, 8.5], [30.5 + q * 2, SY, 8.5], 0.06); pipeCollar(B, 'pipe_red', [CX, SY, 18.5 + q * 0.25], [CX, SY, 18.5 + q * 2], 0.07); }
     // ---------------- stall lines, walkways and drive arrows ----------------
     // Four rows of stalls, each backing onto a wall, each opening onto an aisle with nothing parked across it:
     //  west wall (facing east, onto the west aisle, x 5.8 to 12.4), south wall (facing north, onto the south aisle,
@@ -113,19 +127,21 @@ export const b1 = {
     //  along the south aisle, north up the west aisle, east along the north aisle, south down the east aisle and out.
     const lines = floor.stallLines = []; // [x0, z0, x1, z1] (the parking check reads these)
     const line = (x0, z0, x1, z1) => { lines.push([x0, z0, x1, z1]); B.flat('paint_stall', x0, z0, x1, z1, 0.004); };
-    const ROW_W = [[1.0, 3.7, 6.4, 9.1], [9.8, 12.5, 15.2, 17.9], [18.6, 21.3, 24.0, 26.7]]; // (Stair B stands in the corner past them)
+    const ROW_W = [[1.0, 3.7, 6.4, 9.1], [9.8, 12.5, 15.2, 17.9], [19.1, 21.8, 24.5]]; // (Stair B stands in the corner past them)
     for (const grp of ROW_W) for (const z of grp) line(0.5, z - 0.05, 5.8, z + 0.05);
-    const ROW_S = [[6.2, 8.9, 11.6, 14.3], [15.0, 17.7, 20.4, 23.1], [23.8, 26.5, 29.2]];
+    const ROW_S = [[6.2, 8.9, 11.6, 14.3], [15.0, 17.7, 20.4], [23.8, 26.5, 29.2]];
     for (const grp of ROW_S) for (const x of grp) line(x - 0.05, 30.2, x + 0.05, 35.5);
     const ROW_N = [[31.8, 34.5, 37.2, 39.9], [40.6, 43.3, 46.0]];
     for (const grp of ROW_N) for (const x of grp) line(x - 0.05, 0.5, x + 0.05, 5.8);
-    for (const z of [13.2, 15.9, 18.6]) line(12.4, z - 0.05, 17.8, z + 0.05);
+    for (const z of [12.9, 15.6, 18.3]) line(12.4, z - 0.05, 17.8, z + 0.05);
     // hatched: nowhere to park (outside Stair B's door; the strip by the booth; in front of the stair door)
     const hatch = (x0, z0, x1, z1, mat = 'paint_yellow') => {
       for (const [a, b, c, d] of [[x0, z0, x1, z0 + 0.1], [x0, z1 - 0.1, x1, z1], [x0, z0, x0 + 0.1, z1], [x1 - 0.1, z0, x1, z1]]) B.flat(mat, a, b, c, d, 0.004);
       for (let x = x0 + 0.45; x < x1 - 0.3; x += 0.6) B.flat(mat, x, z0 + 0.1, x + 0.12, z1 - 0.1, 0.004);
     };
     hatch(4.7, 27.5, 6.1, 35.5); hatch(40.3, 19.3, 47.2, 22.8); hatch(12.5, 18.9, 17.8, 22.3, 'paint_stall');
+    hatch(20.5, 30.2, 22.15, 35.5); hatch(22.85, 30.2, 23.7, 35.5); lines.push([22.05, 30.2, 22.15, 35.5], [22.85, 30.2, 22.95, 35.5]); // either side of the fire wall
+    hatch(46.1, 0.6, 47.3, 5.8); // the way to the service tunnel's door
     // a zebra crossing over the west aisle from the stair door to the west stalls
     for (let x = 6.1; x < 12.2; x += 0.9) B.flat('paint_stall', x, 19.4, x + 0.45, 21.4, 0.004);
     // drive arrows: a shaft and a stepped head, pointing the way round
@@ -146,9 +162,9 @@ export const b1 = {
     // each in the middle of its stall, square to its lines, with an aisle in front of it to back out into
     const cars = [
       [3.05, 5.05, R90, 'car_paint'], [10.25, 32.95, R0, 'car_paint3'], [35.85, 3.05, R0, 'car_paint2'],
-      [3.05, 13.85, R270, 'car_paint3'], [3.05, 22.65, R90, 'car_paint'],
+      [3.05, 13.85, R270, 'car_paint3'], [3.05, 23.15, R90, 'car_paint'],
       [19.05, 32.95, R180, 'car_paint2'], [41.95, 3.05, R180, 'car_paint'], [27.85, 32.95, R0, 'car_paint3'],
-      [15.15, 14.55, R90, 'car_paint'],
+      [15.15, 14.25, R90, 'car_paint'],
     ];
     cars.forEach(([x, z, rot, paint], i) => P.car(B, g, x, z, rot, { paint, seed: i }));
     // one with a ticket under the wiper
@@ -376,10 +392,11 @@ export const b1 = {
     B.box('painted_metal', 46.5, 2.12, 28.9, 1.24, 0.18, 0.02);
     for (const x of [46.0, 47.0]) B.cyl('steel_dark', x, (2.3 + H) / 2, 28.9, 0.008, 0.008, H - 2.3, 6);
     sign(B, 'GARAGE CLOSED AFTER 22:00', 46.5, 2.21, 28.912, 0, 1.2, 0.14, { bg: '#2a2c2e' });
+    buildNorth(floor, B, g);
     // ---------------- lights ----------------
     // (the stair door's exit sign and glow come from coreDressing; the lone green glows that stood here with
     // no sign and no door are gone)
-    powerTroffers(floor, B, [[9, 9], [21, 7.5], [33, 9], [9, 21], [9, 27], [21, 27], [33, 27, 'dying'], [39, 21], [24, 11.5], [44, 15.5]], { dist: 9, intensity: 1.3 });
+    powerTroffers(floor, B, [[9, 9], [21, 7.5], [33, 9], [9, 21], [9, 27], [21, 27], [33, 27, 'dying'], [39, 21], [24, 11.5], [44, 15.5], ...NORTH_LIGHTS], { dist: 9, intensity: 1.3 });
     emergency(floor, B, 0.7, 2.4, 22.65, -Math.PI / 2, { dist: 8, flicker: 'dying' });
     emergency(floor, B, 26.0, 2.4, 24.04, Math.PI, { dist: 8 }); // on the core's south wall, over the south aisle
     for (let z = 3; z < 35; z += 6) for (let x = 3; x < 46; x += 6) { if (x > 16 && x < 31 && z > 8 && z < 24) continue; if (x > 39 && z > 11 && z < 28) continue; P.troffer(B, x, H, z, { rot: Math.PI / 2 }); }

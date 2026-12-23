@@ -7,10 +7,12 @@ import { G } from '../game/state.js';
 import { Sprawler } from './sprawler.js';
 import { stairSolid } from './brain.js';
 import { clamp, damp } from '../util.js';
+import { nearLow } from '../world/shutter.js';
 
 export const FACE_OFF = new THREE.Vector3(0, 0, 0); // the face is the head here: no offset
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const tv = V(), tv2 = V();
+const DUCK = 0.88;                  // and with a shutter to go under
 const STAND = 2.0;                  // face height standing
 const ARM_LIMB = ['overhead', 'wallArm'];
 
@@ -33,7 +35,7 @@ export class NewBody {
     this.root = new THREE.Group(); this.root.name = 'monsterRoot'; scene.add(this.root);
     this.face = new THREE.Object3D(); this.root.add(this.face);
     this.speed = 0; this.gait = 'walk'; this.phase = 0; this.t = 0;
-    this.crouch = 0; this.stoop = 0; this.tilt = 0; this.jaw = 0;
+    this.crouch = 0; this.stoop = 0; this.duck = 0; this.tilt = 0; this.jaw = 0;
     this.headGoal = null; this.look = V(); this.lookW = 0; this.pitchMax = 1.1; this.yawMax = 1.05;
     this._yaw = 0; this._pitch = 0; this.headTurnRate = 0;
     this.arms = [{ sx: 1, mode: 'hang', w: 0, grip: 0, target: V(), pole: V() }, { sx: -1, mode: 'hang', w: 0, grip: 0, target: V(), pole: V() }];
@@ -67,6 +69,9 @@ export class NewBody {
     if (sp > 0.05) this.phase += (sp / (run ? 1.25 : 0.82)) * Math.PI * dt;
     const R = this.root, yaw = R.rotation.y;
     const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = -fz, rz = fx;
+    // a shutter jammed part way down: it gets right down on the way there and stays down till it's all through
+    { const mo = G.monster, B = mo && mo.brain, f = mo && mo.floor, d = B && B.where === 'floor' && f && f.lows ? nearLow(f, R.position.x, R.position.z) : 9;
+      this.duck = damp(this.duck, clamp((1.25 + sp * 0.16 - d) / 0.6, 0, 1), 14, dt); this.s.low = this.duck; }
     // the head: where it was told, or standing (lower when low, bent forward under a door frame)
     let hx, hy, hz;
     R.updateMatrixWorld(true);
@@ -80,6 +85,7 @@ export class NewBody {
       const ahead = 0.1 + this.stoop * 0.25 + rn * 0.4;
       hx = R.position.x + fx * ahead; hz = R.position.z + fz * ahead; hy = R.position.y + lift;
     }
+    hy = Math.min(hy, R.position.y + STAND + 1 - this.duck * (STAND + 1 - DUCK));
     if (this.fresh) this.head.set(hx, hy, hz);
     else { const k = 1 - Math.exp(-12 * dt); this.head.x += (hx - this.head.x) * k; this.head.y += (hy - this.head.y) * k; this.head.z += (hz - this.head.z) * k; }
     // the look, held in the body's frame, only so far round (it's a neck)

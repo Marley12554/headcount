@@ -8,12 +8,15 @@ export const SS = 1 / SUB;
 // kinds
 export const K = {
   EMPTY: 0, WALL: 1, WINDOW: 2, GLASS: 3, DOOR: 4, PART: 5, FILL: 6, PROP: 7, RAIL: 8,
-  STAIR: 9, SHAFT: 10, PLASTIC: 11, STUD: 12, OUT: 13,
+  STAIR: 9, SHAFT: 10, PLASTIC: 11, STUD: 12, OUT: 13, LOW: 14,
 };
+// how high the bottom edge of a jammed fire shutter ('H' on a map) hangs: you, Clyde and the thing all have to get
+// down to go under, and nobody standing sees past it (shutter.js draws it and makes whoever walks into it duck)
+export const SHUT = 1.3;
 
 const WALLISH = new Set(['#', 'W', 'G', 'X']);
 export function isDoorChar(ch) { return ch === 'D' || ch === 'S' || ch === 'E' || ch === 'e' || (ch >= 'a' && ch <= 'z' && !'spfkvoq'.includes(ch)); }
-const connects = (ch) => WALLISH.has(ch) || isDoorChar(ch) || ch === 'k' || ch === 'f' || ch === 'q';
+const connects = (ch) => WALLISH.has(ch) || isDoorChar(ch) || ch === 'k' || ch === 'f' || ch === 'q' || ch === 'H';
 
 export class FloorGrid {
   // (x0, z0) is the world cell the map's first character stands on. Every cell (cx, cz) and subcell (sx, sz)
@@ -97,6 +100,10 @@ export class FloorGrid {
           if (nE === '#') for (let i = 3; i < 5; i++) this.setSub(bx + i, bz + 2, K.WALL, full);
           if (nW === '#') for (let i = 0; i < 2; i++) this.setSub(bx + i, bz + 2, K.WALL, full);
         }
+      } else if (c === 'H') {
+        const ax = nE === 'H' || nW === 'H' || !(nN === 'H' || nS === 'H') && (connects(nE) || connects(nW));
+        for (let i = 0; i < SUB; i++) this.setSub(ax ? bx + i : bx + 2, ax ? bz + 2 : bz + i, K.LOW, [[SHUT, H]], { mv: 0, occ: [SHUT - 0.1, H], rend: false }); // (a hand's width lower for limbs feeling their way under)
+        (this.lowCells || (this.lowCells = [])).push({ cx, cz, axis: ax ? 'x' : 'z' });
       } else if (c === 'q') {
         const same = (n) => n === 'f' || n === 'k' || n === 'q' || connects(n);
         const ax = same(nE) || same(nW);
@@ -341,12 +348,15 @@ export class FloorGrid {
         if (this.in(sx, sz)) {
           const i = this.si(sx, sz);
           const t1 = Math.min(tmx, tmz);
-          if (this.oh0[i] > this.ol0[i] && n > 0) {
+          // (something hanging over the cell it starts in, a header or a jammed shutter, is still in the way going up)
+          if (this.oh0[i] > this.ol0[i] && (n > 0 || (dy > 0 && oy < this.ol0[i]))) {
             const y0 = oy + dy * t0, y1 = oy + dy * t1;
             if (Math.max(y0, y1) > this.ol0[i] && Math.min(y0, y1) < this.oh0[i]) {
               if (t0 < best) {
                 best = t0; ny = 0;
                 if (lastAxis === 0) { nx = -stepX; nz = 0; } else { nz = -stepZ; nx = 0; }
+                // coming up under a hanging one
+                if (y0 < this.ol0[i] - 0.01 && dy > 0) { best = (this.ol0[i] - oy) / dy; nx = 0; nz = 0; ny = -1; }
                 // hitting the top of a low object
                 if (y0 > this.oh0[i] - 0.01 && dy < 0) { best = (this.oh0[i] - oy) / dy; nx = 0; nz = 0; ny = 1; }
               }

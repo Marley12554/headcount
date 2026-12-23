@@ -135,6 +135,8 @@ export class Sprawler {
     const pelvis = V().copy(H).addScaledVector(f, -0.5 + (1 - sp) * 0.2).addScaledVector(u, -0.5 - (1 - sp) * 0.45 + sw * 0.1).addScaledVector(r, -0.8 * sp * sd);
     // the hips trail where they were a moment ago (they swing out on a turn, drag behind when it starts)
     if (this.lag) pelvis.add(this.lag);
+    // right down under something low, its hips come up off the floor behind it instead of through it
+    if (this.low > 0.02) pelvis.y = Math.max(pelvis.y, this.fy + 0.3 * this.low);
     // and it breathes: slow, uneven
     const br = Math.sin(this.t * 1.7) * 0.025 + Math.sin(this.t * 0.63) * 0.02;
     shoulder.addScaledVector(u, br); shoulderL.addScaledVector(u, br * 0.8);

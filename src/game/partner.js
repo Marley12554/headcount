@@ -7,6 +7,7 @@ import { stepBody } from './player.js';
 import { clamp, damp, lerp, angDiff, dampAngle } from '../util.js';
 import { Memory } from './clydemind.js';
 import { planRoute } from './route.js';
+import { nearLow } from '../world/shutter.js';
 import { inFoot } from '../world/world.js';
 import { STAIRS, nearestStair } from '../world/mapdraw.js';
 import { outsideFollow, startOutsideLook, doOutsideLook } from './clydeoutside.js';
@@ -154,7 +155,7 @@ export class Partner {
     // the body stepBody moves: the same fields as the player's
     this.pos = new THREE.Vector3(0, -100, 0);
     this.vel = new THREE.Vector2();
-    this.yaw = 0; this.crouchT = 0; this.crouching = false;
+    this.yaw = 0; this.crouchT = 0; this.crouching = false; this.duck = 0; this.reach = 0.55; // (bent right over, his head goes in well ahead of his feet)
     this.stamina = 1; this.exhausted = false;
     this.phase = 0; this.lastStep = 0; this.stillT = 0; this.speed = 0; this.r = 0.3;
     this.zone = null;
@@ -367,6 +368,9 @@ export class Partner {
     const swing = Math.min(1, sp / 1.9) * (0.42 + runT * 0.4) * (1 - c * 0.5);
     const ph = this.phase;
     if (this.dead) return;
+    // a jammed shutter to get under: crouched he's still too tall for it, so he bends right over as well
+    const lf = this.zone && this.zone.floor, low = lf && lf.lows ? nearLow(lf, this.pos.x, this.pos.z) : 9;
+    this.duck = damp(this.duck, clamp((1.25 + sp * 0.16 - low) / 0.4, 0, 1), 11, dt); const dk = this.duck * c;
     this.hips.position.y = 0.97 - c * 0.5 + (sp > 0.2 ? Math.abs(Math.sin(ph)) * 0.025 * (1 + runT) : 0);
     for (const L of this.legs) {
       const p = L.s < 0 ? ph : ph + Math.PI;
@@ -375,7 +379,7 @@ export class Partner {
       L.knee.rotation.x = -(0.04 + Math.max(0, Math.sin(p - 1.1)) * swing * 1.5) - c * 2.2;
       L.ankle.rotation.x = c * 0.9 + Math.max(0, -sw) * 0.25;
     }
-    this.torso.rotation.x = -c * 0.38 - runT * 0.18;
+    this.torso.rotation.x = -c * 0.38 - runT * 0.18 - dk * 0.8;
     for (const A of this.arms) {
       const p = A.s < 0 ? ph + Math.PI : ph;
       // elbows bend forward, a little at rest, more as it runs
@@ -386,7 +390,7 @@ export class Partner {
         const sh0 = 0.3 + sh * 0.25, el0 = clamp(Math.PI / 2 + (this.beamPitch || -0.18) - sh0, 0.5, 1.9);
         sh = lerp(sh, sh0, this.lightK); el = lerp(el, el0, this.lightK);
       }
-      A.sh.rotation.x = sh; A.el.rotation.x = el;
+      A.sh.rotation.x = sh + dk * 0.8; A.el.rotation.x = el;
       A.sh.rotation.z = A.s * (0.08 + c * 0.1);
     }
     // standing, it isn't a statue: weight shifts from foot to foot, the torso turns a little with the head
@@ -394,7 +398,7 @@ export class Partner {
     this.hips.rotation.z = Math.sin(G.t * 0.55 + 0.7) * 0.025 * st;
     this.hips.position.x = Math.sin(G.t * 0.55 + 0.7) * 0.012 * st;
     this.torso.rotation.y = this.headYaw * 0.3 + Math.sin(G.t * 0.31) * 0.03 * st;
-    this.head.rotation.y = this.headYaw * 0.7; this.head.rotation.x = this.headPitch; this.head.rotation.z = this.headRoll || 0;
+    this.head.rotation.y = this.headYaw * 0.7; this.head.rotation.x = this.headPitch + dk * 0.7; this.head.rotation.z = this.headRoll || 0;
     // mood on the chest light: calm blue, tense amber
     const m = this.mats;
     m.led.emissive.setRGB(lerp(0.44, 1.0, this.tense), lerp(0.7, 0.55, this.tense), lerp(1.0, 0.12, this.tense));

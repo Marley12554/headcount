@@ -172,7 +172,7 @@ export class Player {
 // intent: { mx, mz } (local: -z forward, +x right, each -1..1), crouch, run
 export function stepBody(b, dt, { mx = 0, mz = 0, crouch = false, run = false } = {}) {
   const zone = b.zone;
-  const forceCrouch = zone && (zone.forceCrouch || (zone.crouchAt && zone.crouchAt(b.pos)));
+  const forceCrouch = zone && (zone.forceCrouch || (zone.crouchAt && zone.crouchAt(b.pos, b)));
   b.crouching = crouch || forceCrouch;
   b.crouchT = damp(b.crouchT, b.crouching ? 1 : 0, 10, dt);
   const ml = Math.hypot(mx, mz);

@@ -39,7 +39,7 @@ const PUT = {
     w.sign({ text: 'STAIR B', icon: 'stair', x: 4.6, y: 2.42, z: 29.45, ry: E, cap: 0.12, bg: GREEN, flag: true });
   },
   '-1': (w) => {
-    w.board({ x: 20.9, z: 13.4, ry: N }).board({ x: 18.4, z: 18.4, ry: W }).board({ x: 4.6, z: 30.6, ry: E });
+    w.board({ x: 20.9, z: 13.4, ry: N }).board({ x: 18.4, z: 19.07, ry: W, w: 0.86, h: 0.66 }).board({ x: 4.6, z: 30.6, ry: E });
     w.sign({ text: 'STAIR A', icon: 'stair', x: 18.4, y: 2.4, z: 19.7, ry: W, cap: 0.13, bg: GREEN, flag: true });
     w.sign({ text: 'STAIR B', icon: 'stair', x: 4.6, y: 2.4, z: 29.45, ry: E, cap: 0.13, bg: GREEN, flag: true });
     w.painted({ text: 'ELEVATOR', arrow: 'left', x: 18.4, y: 1.7, z: 16.1, ry: W, cap: 0.16, band: '#2c4a63' });
