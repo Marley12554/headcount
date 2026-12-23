@@ -48,9 +48,11 @@ export function buildNorth(floor, B, g) {
   P.pillar(B, g, 0.6, -6.35, { s: 0.6, h: H, mat: 'wall_conc' }); B.box('yellow_metal', 0.6, 0, -6.35, 0.64, 0.9, 0.64);
   floor.pillars.push([0.6, -6.35]); sign(B, 'W0', 0.905, 1.9, -6.35, R90, 0.3, 0.3, { bg: '#c9a227', fg: '#111', font: 'bold 44px Arial' });
   B.box('wall_conc', 10.65, H - 0.42, -6.35, 19.48, 0.42, 0.5);
-  B.box('wall_conc', 9.5, 2.45, 0.5, 7.0, H - 2.45, 0.24); // the header over the way through
-  sign(B, 'PARKING NORTH', 9.5, 2.72, 0.625, 0, 1.7, 0.24, { bg: '#2a2c2e' });
-  sign(B, 'EXIT · ELEVATORS · STAIRS', 9.5, 2.72, 0.375, R180, 2.2, 0.24, { bg: '#2a2c2e' });
+  // the tower's outer wall comes down over the way through: a deep beam carries it, in place of the columns it has elsewhere
+  B.box('wall_conc', 9.5, 2.45, 0.5, 7.0, H - 2.45, 0.5);
+  floor.beamOverN = [5, 13]; // (the structure check: no columns wanted at z 0 between these)
+  sign(B, 'PARKING NORTH', 9.5, 2.72, 0.755, 0, 1.7, 0.24, { bg: '#2a2c2e' });
+  sign(B, 'EXIT · ELEVATORS · STAIRS', 9.5, 2.72, 0.245, R180, 2.2, 0.24, { bg: '#2a2c2e' });
   for (const [x, z, rot, paint, seed] of [[3.05, -13.45, R90, 'car_paint3', 21], [3.05, -8.05, R270, 'car_paint', 22], [3.05, -1.95, R90, 'car_paint2', 23], [15.15, -4.65, R270, 'car_paint2', 25]]) P.car(B, g, x, z, rot, { paint, seed });
   // the sprinklers' branch carries on up the aisle
   { const y = H - 0.15, a = [8, y, 0.62], b = [8, y, -14.6]; B.pipe('pipe_red', a, b, 0.06, 8); pipeCap(B, 'pipe_red', a, b, 0.06); pipeCap(B, 'pipe_red', b, a, 0.06);
@@ -80,7 +82,7 @@ export function buildNorth(floor, B, g) {
   pipeLabel(B, 'TO FOUNTAIN', 18.25, 2.3, -12.4, -R90, { r: 0.09, axis: 'z', w: 0.7, color: '#2f5a7a', fg: '#eee' });
   B.cyl('plastic_gray', 16.35, 0.75, -12.4, 0.62, 0.62, 1.5, 28); B.cyl('plastic_dark', 16.35, 1.53, -12.4, 0.25, 0.25, 0.06, 18); P.footAny(g, 16.35, -12.4, 1.2, 1.2, 0, 1.5);
   for (const z of [-13.4, -11.4]) { pipeRun(B, 'pipe_green', [[16.95, 0.5, z], [16.35, 0.5, z], [16.35, 0.5, z + (z < -12.4 ? 0.45 : -0.45)]], 0.07); g.rasterBox(16.2, Math.min(z, -12.4), 16.5, Math.max(z, -12.4), 0.6, { occ: false }); g.rasterBox(16.3, z - 0.1, 17.7, z + 0.1, 0.6, { occ: false }); }
-  P.wallPanel(B, 15.2, 1.1, -8.6, R180, { w: 0.6, h: 0.9 });
+  P.wallPanel(B, 15.2, 1.1, -8.72, R0, { w: 0.6, h: 0.9 });
   sign(B, '', 16.2, 1.6, -8.61, R180, 0.6, 0.3, { bg: '#c9a227', fg: '#111', lines: ['PUMPS LOCKED OUT', 'FOUNTAIN IS DRY'], font: 'bold 24px Arial' });
   steelShelf(B, g, 14.8, -15.1, R180, 1.6, 71, 0.5); P.bucket(B, g, 14.0, -9.0);
 
@@ -118,7 +120,7 @@ export function buildNorth(floor, B, g) {
     B.cyl('steel', x, 0.84, -13.4, 0.024, 0.024, 0.65, 10, R90); g.rasterBox(x - 0.05, -13.75, x + 0.05, -13.05, 0.86, { occ: false });
   }
   bike(B, g, 38.75, -13.4, 'car_paint2'); bike(B, g, 42.55, -13.4, 'door_fire', 0.02); bike(B, g, 43.5, -13.4, 'steel_dark');
-  P.lockers(B, g, 37.6, -9.05, R0, { n: 4 }); P.slatBench(B, g, 44.0, -9.3, R0);
+  P.lockers(B, g, 37.6, -8.85, R0, { n: 4 }); P.slatBench(B, g, 44.0, -9.3, R0);
   sign(B, '', 41, 1.7, -15.38, 0, 0.8, 0.4, { bg: '#e0d8c0', fg: '#8a1a10', lines: ['BIKES LEFT AFTER', 'THE 1ST ARE REMOVED'], font: 'bold 20px Arial' });
 
   // ---------------- workshop ----------------
@@ -132,7 +134,7 @@ export function buildNorth(floor, B, g) {
 
   // ---------------- road salt ----------------
   for (const [x, z, n, s] of [[35.0, -0.7, 4, 1], [36.5, -0.7, 5, 2], [38.0, -0.7, 2, 3]]) { P.pallet(B, g, x, z, 0); bags(B, g, x, z, n, s); }
-  spreader(B, g, 42.9, -0.9); steelShelf(B, g, 34.05, -3.4, -R90, 1.6, 74, 0.5);
+  spreader(B, g, 42.9, -0.9); steelShelf(B, g, 33.9, -3.4, -R90, 1.6, 74, 0.5);
   for (let i = 0; i < 3; i++) { const x = 40.0 + i * 0.28; B.cyl('plywood', x, 0.78, 0.27, 0.016, 0.016, 1.5, 8, -0.12); B.box('steel_dark', x, 0.0, 0.14, 0.24, 0.34, 0.02, 0, -0.12); } g.rasterBox(39.85, 0.05, 40.75, 0.4, 1.5, { occ: false }); // snow shovels
   sign(B, 'SALT · KEEP DRY', 36.5, 1.9, 0.378, R180, 0.8, 0.16, { bg: '#c9a227', fg: '#111' });
 

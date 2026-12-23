@@ -40,7 +40,9 @@ const walkOut = (L, side, shut = false, cx = 21.3, cz = 20.9, seek = false) => e
   if (!P.walkTo(16.6, 20.6)) fails.push('you got stuck in the doorway');
   // left behind: he sets off for where you are now (as when he's fallen back), and you walk on
   if (seek) pa.startSeek({ level: L, x: p.pos.x, z: p.pos.z }, null);
-  if (!P.walkTo(15.6, 20.6 + side * 2.6) || !P.walkTo(15.4, 20.6 + side * 4.5)) fails.push('you got stuck in the corridor');
+  // (right on B1 there's a wall and a fire shutter a step on: round to the left along it)
+  const way = side < 0 && L === -1 ? [[15.6, 19.5], [12.6, 19.5]] : [[15.6, 20.6 + side * 2.6], [15.4, 20.6 + side * 4.5]];
+  if (!way.every(([x, z]) => P.walkTo(x, z))) fails.push('you got stuck in the corridor');
   // the fire door swings shut behind you
   if (shut) sd.close(1, false);
   // you stop and wait a while, out of sight of the landing

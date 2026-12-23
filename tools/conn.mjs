@@ -12,7 +12,9 @@ const res = await ev(() => {
   // swing every door wide open
   for (const [L, f] of W.floors) for (const d of f.doors || []) { d.lock = null; const t = d.angleAway(1); d.theta = d.target = t; d.updateTip && d.updateTip(); }
   for (const [L, d] of W.stair.doors) { d.lock = null; const t = d.angleAway(1); d.theta = d.target = t; d.updateTip && d.updateTip(); }
-  const run = (name, collide, x0, x1, z0, z1, seeds, items) => {
+  const run = (name, collide, x0, x1, z0, z1, seeds, items, g) => {
+    // (not from the other side of a wall: the game doesn't let you either. Things hung on a wall are allowed their own)
+    const through = (P, x, z) => { if (!g) return false; const l = Math.hypot(P.x - x, P.z - z); for (let t = 0; t < l - 0.35; t += 0.05) { const px = x + (P.x - x) * t / l, pz = z + (P.z - z) * t / l; if (g.ch(Math.floor(px), Math.floor(pz)) === '#' && (() => { const c = g.collide(px, pz, 0.02); return Math.abs(c[0] - px) + Math.abs(c[1] - pz) > 2e-3; })()) return true; } return false; };
     const nx = Math.round((x1 - x0) / S), nz = Math.round((z1 - z0) / S);
     const free = new Uint8Array(nx * nz);
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
@@ -43,17 +45,17 @@ const res = await ev(() => {
     for (const it of items) {
       const P = typeof it.pos === 'function' ? it.pos() : it.pos;
       let ok = false;
-      for (const r of [0.5, 0.7, 0.95, 1.2, 1.45]) { for (let k = 0; k < 32 && !ok; k++) { const a = k / 32 * 6.283, x = P.x + Math.sin(a) * r, z = P.z + Math.cos(a) * r; const i = Math.floor((x - x0) / S), j = Math.floor((z - z0) / S); if (i < 0 || j < 0 || i >= nx || j >= nz) continue; if (seen[j * nx + i]) ok = true; } if (ok) break; }
+      for (const r of [0.5, 0.7, 0.95, 1.2, 1.45]) { for (let k = 0; k < 32 && !ok; k++) { const a = k / 32 * 6.283, x = P.x + Math.sin(a) * r, z = P.z + Math.cos(a) * r; const i = Math.floor((x - x0) / S), j = Math.floor((z - z0) / S); if (i < 0 || j < 0 || i >= nx || j >= nz) continue; if (seen[j * nx + i] && !through(P, x, z)) ok = true; } if (ok) break; }
       its[(it.label || it.name || 'item') + '@' + P.x.toFixed(1) + ',' + P.y.toFixed(1) + ',' + P.z.toFixed(1)] = ok;
     }
     out[name] = { n, seeds: used, buckets, its };
   };
   for (const [L, f] of W.floors) {
     const items = G.interact.items.filter((it) => it.level === L && !it.anyLevel);
-    run('L' + L, (x, z) => f.grid.collide(x, z, R), f.grid.X0, f.grid.X1, f.grid.Z0, f.grid.Z1, [[17.8, 20.5], [17.8, 19.5], [24.5, 12.9], [24.5, 18.1], [22.9, 15.5], [26.9, 15.5]], items);
+    run('L' + L, (x, z) => f.grid.collide(x, z, R), f.grid.X0, f.grid.X1, f.grid.Z0, f.grid.Z1, [[17.8, 20.5], [17.8, 19.5], [24.5, 12.9], [24.5, 18.1], [22.9, 15.5], [26.9, 15.5]], items, f.grid);
   }
   const ez = W.ext.zone;
-  run('ext', (x, z) => ez.collide(x, z, R, 0), -40, 90, -40, 60, [[G.player.pos.x, G.player.pos.z], [24, -22], [24, -8]], G.interact.items.filter((it) => (it.level === 0 || it.level === undefined) && !it.anyLevel && (() => { const P = typeof it.pos === 'function' ? it.pos() : it.pos; return P.x < 0.4 || P.x > 47.6 || P.z < 0.4 || P.z > 35.6; })()));
+  run('ext', (x, z) => ez.collide(x, z, R, 0), -40, 90, -40, 60, [[G.player.pos.x, G.player.pos.z], [24, -22], [24, -8]], G.interact.items.filter((it) => (it.level === 0 || it.level === undefined) && !it.anyLevel && (() => { const P = typeof it.pos === 'function' ? it.pos() : it.pos; const g0 = W.floors.get(0).grid; if (g0.in(Math.floor(P.x), Math.floor(P.z)) && g0.ch(Math.floor(P.x), Math.floor(P.z)) !== ' ') return false; /* the lobby's back wing is indoors */ return P.x < 0.4 || P.x > 47.6 || P.z < 0.4 || P.z > 35.6; })()));
   return out;
 });
 if (process.argv[2]) fs.writeFileSync(process.argv[2], JSON.stringify(res));
