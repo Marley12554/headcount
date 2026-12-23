@@ -856,7 +856,7 @@ export class Brain {
         if (this.go({ where: 'stair', level: ls, stair: wells[(Math.random() * wells.length) | 0] }, { speed: 1.2, sneak: true })) return;
       }
       const dest = this.shy ? Shy.roamDest(this, onlyLevels) : this.roamDest(onlyLevels);
-      if (!dest || !this.go(dest, { speed: rand(1.0, 1.25), sneak: this.shy ? 2 : true })) { this.pd.pause = 2; return; }
+      if (!dest || !this.go(dest, { speed: rand(1.0, 1.25), sneak: this.shy ? 2 : true, stairs: this.shy ? { cost: Shy.shun(this) } : null })) { this.pd.pause = 2; return; }
     }
     b.crouch = damp(b.crouch, 0, 2, dt);
     this.walk(dt);

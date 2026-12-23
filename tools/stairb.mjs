@@ -2,6 +2,7 @@
 //   1 you walk it from B2 to the top and back, and in and out of its doors   2 what's drawn and which stairwell you're in
 //   3 routes: the nearer stairwell, one named, one ruled out, out of one and into the other   4 sound   5 sight
 //   6 the thing walks it, both ways, without ever leaving the ground or jumping   7 Clyde follows you through it, and goes first
+//   8 early on it leaves by the stairwell you are not in   9 Clyde keeps off the stairs he saw it on
 // usage: npm run dev && CHROME_PATH=... node tools/stairb.mjs [only=1,2,...]
 import { open } from './harness.mjs';
 const only = (process.argv.find((a) => a.startsWith('only=')) || '').slice(5).split(',').filter(Boolean);
@@ -143,6 +144,39 @@ await part(7, 'Clyde', () => {
   place(B.X(20.2), 0, B.Z(20.7), -Math.PI / 2); pa.place(B.X(20.9), 0, B.Z(19.9), -Math.PI / 2); pa.setMode('follow'); idle(0.5); p.yaw = -Math.PI / 2; p.pitch = -0.15; p.fwd.set(0.99, -0.15, 0); pa.command('lead');
   const t3 = idle(25, () => pa.zone && pa.zone.kind === 'floor' && pa.zone.level === 0); rows.push(`goes first, through the lobby door: ${t3 === null ? 'never' : t3.toFixed(0) + ' s'}`); if (t3 === null) fails.push(`he never went through the door first (${pa.mode} ${pa.pos.x.toFixed(1)},${pa.pos.y.toFixed(1)},${pa.pos.z.toFixed(1)})`);
   pa.enable(false); return { rows, fails };
+});
+// early on, when it keeps out of your way: it leaves by the stairwell you're not in, and only minds the one you are in
+await part(8, 'it slips off by the other one', () => {
+  const G = __G, { A, B, place } = __P, rows = [], fails = [], mo = G.monster, br = mo.brain, p = G.player;
+  let a = 0; Math.random = () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  G.flags.power = false; G.director.canHunt = () => false; if (!br.shy) fails.push('not keeping out of the way');
+  // you come down one stairwell to B1 and out of its door; it is between the two
+  const run = (you, L, seed, mx, mz) => {
+    a = seed; __P.quiet(); G.director.canHunt = () => false; mo.active = true; place(you.landPt[0], (L + 1) * 4, you.landPt[1]); mo.appear(L, mx, mz, 0); br.where = 'floor'; br.k.near = {}; br.k.belief = null; br.k.pin = null; br.setPlan('roam', 'test', { force: true }); br.pd.pause = 60;
+    __P.flight(you, false); const d = you.door(L); d.open(p.pos.x, p.pos.z, 1.5, false); __P.idle(0.8); __P.walkTo(you.floorPt[0] + you.out * 1.5, you.floorPt[1]);
+    let by = null; const seenBy = () => { if (br.where === 'stair') by = br.stair.id; else if (br.where === 'shaft') by = 'lift'; return !!by; };
+    for (let t = 0; t < 40 && !seenBy(); t += 1 / 30) __P.frame({}); d.close(); return by || 'stayed';
+  };
+  for (const [you, not] of [[A, 'A'], [B, 'B']]) {
+    const got = {}; for (const L of [-1, 0]) for (let s = 1; s <= 4; s++) { const q = G.world.floors.get(L).grid.nearestWalkable(12, 27.5, 4); const by = run(you, L, s * 77, (q[0] + 0.5) * 0.2, (q[1] + 0.5) * 0.2); got[by] = (got[by] || 0) + 1; }
+    rows.push(`you come out of ${you.id}: it left by ${JSON.stringify(got)}`); if (got[not]) fails.push(`met you on stairwell ${not} ${got[not]} times`);
+    if (!got[not === 'A' ? 'B' : 'A']) fails.push(`never took the other stairwell with you at ${not}`);
+  }
+  // on a landing itself: someone below in the same shaft matters, someone in the other doesn't
+  for (const s of [A, B]) {
+    __P.quiet(); mo.active = true; mo.appear(0, 20, 10.5, 0); br.where = 'stair'; mo.level = null; mo.pos.set(s.landPt[0], 0, s.landPt[1]); br.k.near = {}; br.k.belief = null; G.noises.length = 0; p.pos.set(40, 0, 30); 
+    const T = (o) => { br.setPlan('roam', 'test', { force: true }); br.pd.pause = 60; br.k.near = { player: { who: 'player', where: 'stair', stair: o, level: -1, x: o.landPt[0], y: -4, z: o.landPt[1], t: G.t, vx: 0, vz: 0, how: 'heard' } }; br.decide(); return br.plan === 'avoid'; };
+    const same = T(s), other = T(s === A ? B : A); rows.push(`on ${s.id}: someone below it ${same}, someone in the other ${other}`); if (!same || other) fails.push(`on ${s.id}: minds the wrong one`);
+  }
+  G.flags.power = true; __P.quiet(); return { rows, fails };
+});
+
+await part(9, 'Clyde keeps off the stairs it was on', () => {
+  const G = __G, { A, B, place } = __P, rows = [], fails = [], pa = G.partner; __P.quiet(); pa.enable(true); place(9, -4, 26.5);
+  const by = (seen, x, z, to) => { pa.memory.clear(); if (seen) pa.memory.sighting(0, ...seen.floorPt, 'roam'); pa.place(x, 0, z, 0); pa.lastSawP = null; pa.startSeek(to, null); pa.doSeek(1 / 30); const w = (pa.route || []).find((q) => q.kind === 'stair'); pa.setMode('wait'); return w ? (B.inside(w.x, w.z, 0.1) ? 'B' : 'A') : 'none'; };
+  const near = { level: -1, x: 9, z: 26.5 }, far = { level: -1, x: 20, z: 8 };
+  for (const [n, got, exp] of [['nothing seen, by the hall', by(null, 8, 31, near), 'B'], ['seen at B', by(B, 8, 31, near), 'A'], ['nothing seen, by the lifts', by(null, 20, 10.5, far), 'A'], ['seen at A', by(A, 20, 10.5, far), 'B']]) { rows.push(`${n}: goes by ${got}`); if (got !== exp) fails.push(`${n}: went by ${got}, should be ${exp}`); }
+  pa.memory.clear(); pa.enable(false); return { rows, fails };
 });
 console.log(failed ? `${failed} FAILED` : 'all ok');
 await Promise.race([close(), new Promise((r) => setTimeout(r, 1500))]);

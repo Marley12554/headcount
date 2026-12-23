@@ -39,6 +39,12 @@ export class Memory {
     for (let i = this.ev.length - 1; i >= 0; i--) { const e = this.ev[i]; if ((e.kind === 'seen' || e.kind === 'heard') && (level === undefined || e.level === level)) return e; }
     return null;
   }
+  // how many metres longer he'd rather walk than go by that stairwell: he saw or heard it there, not long ago
+  stairRisk(st) {
+    let c = 0;
+    for (const e of this.ev) if ((e.kind === 'seen' || e.kind === 'heard') && e.near) { const [x, z] = e.near.split(',').map(Number), age = G.t - (e.tLast ?? e.t); if (age < 150 && nearestStair(x, z) === st) c = Math.max(c, 90 * (1 - age / 150)); }
+    return c;
+  }
   // where it probably is now on this floor, from the last time he saw or heard it: where it was, moved on the way
   // it was going for a few seconds, and a circle of doubt that grows with time. null if it's been too long to guess
   estimate(level) {

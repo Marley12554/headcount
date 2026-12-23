@@ -740,7 +740,7 @@ export class Partner {
     const lvl = here.kind === 'floor' ? here.level : here.kind === 'stair' ? Math.round(this.pos.y / 4) : null;
     if (lvl === null) { this.setMode('follow'); return this.idle(dt, false); }
     if (!this.route) {
-      this.route = planRoute({ level: lvl, x: this.pos.x, z: this.pos.z, inStair: here.kind === 'stair' }, this.seekTo); this.ri = 0;
+      this.route = planRoute({ level: lvl, x: this.pos.x, z: this.pos.z, inStair: here.kind === 'stair' }, this.seekTo, { cost: (st) => this.memory.stairRisk(st) }); this.ri = 0;
       this.replans = (this.replans || 0) + 1;
       // no way there (a door it can't open, nowhere to stand), or it has tried and failed a few times: it says so
       // and waits where it is for you to turn up
