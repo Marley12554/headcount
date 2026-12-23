@@ -764,7 +764,7 @@ export function bucket(B, g, x, z) { B.cyl('plastic_beige', x, 0.2, z, 0.15, 0.1
 export function ladder(B, g, x, z, rot) {
   B.push(x, 0, z, rot);
   for (const s of [-1, 1]) { B.box('yellow_metal', s * 0.22, 0, -0.3, 0.05, 1.9, 0.05, 0, 0.18); B.box('yellow_metal', s * 0.22, 0, 0.3, 0.05, 1.9, 0.05, 0, -0.18); }
-  for (let i = 0; i < 5; i++) B.box('yellow_metal', 0, 0.3 + i * 0.32, -0.25 + i * 0.05, 0.44, 0.03, 0.08);
+  for (let i = 0; i < 5; i++) B.box('yellow_metal', 0, 0.3 + i * 0.32, -0.4155 + i * 0.0582, 0.44, 0.03, 0.08); // (up the front rails)
   B.pop();
   foot(g, x, z, 0.6, 0.8, rot, 1.9, { occ: false });
 }
