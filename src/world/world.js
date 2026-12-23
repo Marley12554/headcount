@@ -10,7 +10,9 @@ export const inFoot = (x, z) => x > FOOT.x0 && x < FOOT.x1 && z > FOOT.z0 && z <
 export const inStair = (x, z) => x > STAIR.x0 && x < STAIR.x1 && z > STAIR.z0 && z < STAIR.z1;
 export const inCar = (x, z) => x > ELEV.x0 && x < ELEV.x1 && z > ELEV.z0 && z < ELEV.z1;
 
-const _n = new THREE.Vector3();
+const _n = new THREE.Vector3(), _w = new THREE.Vector3(), _e = new THREE.Vector3(), _c = new THREE.Vector3(), _s = new THREE.Vector4();
+// how far off the stairwell still shows through a stair door's window: clear up to PEEK0, gone by PEEK1 (metres)
+const PEEK0 = 11, PEEK1 = 15;
 
 // ray against the inside of an axis-aligned box (walls + floor + ceiling)
 export function insideBoxRay(o, d, maxT, x0, y0, z0, x1, y1, z1) {
@@ -31,6 +33,7 @@ export class World {
     this.stair = null; this.elev = null; this.ext = null; this.shell = null;
     this.special = null; // forced zone (plenum crawl, gondola)
     this.visLevels = new Set();
+    this.peekLevels = new Set(); this.peekStair = 0; // seen only through a shut stair door's window
     this.stairVis = false; this.carVis = false; this.extVis = true;
   }
   addFloor(f) {
@@ -94,9 +97,30 @@ export class World {
   }
   floorAt(L) { return this.floors.get(L); }
   // ---------- visibility ----------
+  // through a shut stair door's window: { k: how clearly (0..1), inView: it's on screen }, or null when nothing could be
+  // seen through it from where you stand (behind something, too far off, or along the door)
+  peek(d, zone) {
+    if (!d || !d.dark || d.barricade) return null;
+    const e = G.player.eyePos(_e), w = d.windowPos(_w);
+    const across = Math.abs(e.x - w.x), dist = e.distanceTo(w);
+    if (dist > PEEK1 || across < dist * 0.2) return null;
+    if (zone.kind === 'floor') { const f = zone.floor; if (f.grid.losBlocked(e.x, e.y - f.y, e.z, w.x - 0.12, w.y - f.y, w.z)) return null; }
+    // where the window is on the screen (-1..1 each way): nothing beyond it needs drawing outside that
+    const cam = G.cam, rect = [1, 1, -1, -1]; cam.updateMatrixWorld();
+    for (const dy of [-0.25, 0.25]) for (const dz of [-0.09, 0.09]) {
+      _c.set(w.x, w.y + dy, w.z + dz).applyMatrix4(cam.matrixWorldInverse);
+      if (_c.z > -0.06) { if (dist > 0.8) return { k: 1, inView: false, rect }; rect[0] = rect[1] = -1; rect[2] = rect[3] = 1; continue; } // your nose against it
+      _c.applyMatrix4(cam.projectionMatrix);
+      rect[0] = Math.min(rect[0], _c.x - 0.03); rect[1] = Math.min(rect[1], _c.y - 0.03); rect[2] = Math.max(rect[2], _c.x + 0.03); rect[3] = Math.max(rect[3], _c.y + 0.03);
+    }
+    const inView = rect[0] < 1 && rect[2] > -1 && rect[1] < 1 && rect[3] > -1;
+    const k = Math.min(1, Math.max(0, (PEEK1 - dist) / (PEEK1 - PEEK0)));
+    return { k, inView, rect };
+  }
   updateVisibility() {
     const p = G.player, zone = p.zone;
     const vis = this.visLevels; vis.clear();
+    this.peekLevels.clear(); this.peekStair = 0;
     let stairVis = false, carVis = false, extVis = false, shellVis = false;
     const k = zone ? zone.kind : 'outside';
     const pl = Math.round(p.pos.y / 4);
@@ -104,6 +128,11 @@ export class World {
       vis.add(zone.level);
       const d = this.stair && this.stair.door(zone.level);
       if (d && (d.openAmt > 0.003 || Math.hypot(p.pos.x - 18.5, p.pos.z - 20.5) < 2.5)) stairVis = true;
+      if (d) {
+        const q = stairVis ? null : this.peek(d, zone);
+        d.setPeek(stairVis ? 1 : q ? q.k : 0);
+        if (q) { this.peekStair = q.k; this.stair.group.userData.rect = q.rect; if (q.inView) stairVis = true; }
+      }
       if (zone.level >= 0) extVis = true;
       if (zone.level === 20) { shellVis = true; }
     } else if (k === 'stair') {
@@ -111,6 +140,13 @@ export class World {
       if (this.floors.has(pl) && Math.abs(p.pos.y - pl * 4) < 2.2) {
         const d = this.stair.door(pl);
         if (d && d.openAmt > 0.003) { vis.add(pl); if (pl >= 0) extVis = true; if (pl === 20) shellVis = true; }
+      }
+      // through the windows of the doors on the landings just above and below
+      for (const L of new Set([Math.floor((p.pos.y + 1) / 4), Math.ceil((p.pos.y + 1) / 4)])) {
+        const d = this.stair.door(L); if (!d || !d.dark) continue;
+        const open = vis.has(L), q = open || !this.floors.has(L) ? null : this.peek(d, zone);
+        d.setPeek(open ? 1 : q ? q.k : 0);
+        if (q) { this.peekLevels.add(L); this.floors.get(L).group.userData.rect = q.rect; if (q.inView) { vis.add(L); if (L === 20) extVis = shellVis = true; } } // not the grounds outside: that's the far side of the floor's own windows
       }
     } else if (k === 'elev') {
       carVis = true;
@@ -127,7 +163,9 @@ export class World {
     if (this.elev && !carVis) {
       for (const L of vis) if (Math.abs(this.elev.y - L * 4) < 3.9) carVis = true;
     }
-    for (const [L, f] of this.floors) f.group.visible = vis.has(L);
+    // what's only seen through a small window is drawn last, and only inside the window's own patch of the screen
+    for (const [L, f] of this.floors) { f.group.visible = vis.has(L); this.drawLast(f.group, this.peekLevels.has(L)); }
+    if (this.stair) this.drawLast(this.stair.group, this.peekStair > 0);
     if (this.stair) {
       this.stair.group.visible = stairVis;
       for (const [L, d] of this.stair.doors) d.root.visible = stairVis || vis.has(L);
@@ -143,14 +181,30 @@ export class World {
     }
     this.stairVis = stairVis; this.carVis = carVis; this.extVis = extVis; this.shellVis = shellVis;
   }
+  drawLast(root, on) {
+    if (!!root.userData.last === on) return;
+    root.userData.last = on; root.traverse((o) => {
+      if (o.isGroup) o.renderOrder = on ? 1 : 0;
+      if (!o.isMesh) return;
+      if (on) {
+        o.onBeforeRender = (r) => {
+          const c = root.userData.rect, t = r.getRenderTarget(); if (!t) return;
+          const x0 = Math.max(0, Math.floor((c[0] + 1) / 2 * t.width)), y0 = Math.max(0, Math.floor((c[1] + 1) / 2 * t.height));
+          r.state.scissor(_s.set(x0, y0, Math.max(0, Math.min(t.width, Math.ceil((c[2] + 1) / 2 * t.width)) - x0), Math.max(0, Math.min(t.height, Math.ceil((c[3] + 1) / 2 * t.height)) - y0)));
+          r.state.setScissorTest(true);
+        };
+        o.onAfterRender = (r) => { r.state.setScissorTest(false); };
+      } else { delete o.onBeforeRender; delete o.onAfterRender; }
+    });
+  }
   fixtureVisible(fx) {
     const z = G.player && G.player.zone;
     if (z && z.kind === 'plenum') return !!fx.plenum;
     if (fx.plenum) return false;
-    if (fx.stair) return this.stairVis;
+    if (fx.stair) return this.peekStair ? this.peekStair * 0.35 : this.stairVis;
     if (fx.elev) return this.carVis;
     if (fx.ext) return this.extVis;
-    return this.visLevels.has(fx.level);
+    return this.peekLevels.has(fx.level) ? 0.35 : this.visLevels.has(fx.level);
   }
   levelVisible(L) { return this.visLevels.has(L); }
   // ---------- queries ----------

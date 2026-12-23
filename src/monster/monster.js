@@ -6,7 +6,7 @@ import { HIP } from './body.js';
 import { NewBody, FACE_OFF } from './newbody.js';
 import { STAIR as S } from '../world/mapdraw.js';
 import { clamp, damp, lerp, angDiff, dampAngle } from '../util.js';
-import { Brain, stairSolid, placeOf } from './brain.js';
+import { Brain, stairSolid, placeOf, SEES_THROUGH_DOOR_GLASS } from './brain.js';
 import { hookMonsterSteps } from '../game/mstep.js';
 import { HeadOff, playTear } from './headoff.js';
 
@@ -52,14 +52,14 @@ export class Monster {
   }
   playerOnFloor() { const z = G.player.zone; return z && z.kind === 'floor' ? z.level : null; }
   // line of sight on the monster's floor between two world points
-  clear(a, b, level = this.level) {
+  clear(a, b, level = this.level, doorGlass = true) {
     const f = G.world.floors.get(level); if (!f) return false;
-    return !f.grid.losBlocked(a.x, a.y - f.y, a.z, b.x, b.y - f.y, b.z);
+    return !f.grid.losBlocked(a.x, a.y - f.y, a.z, b.x, b.y - f.y, b.z, { doorGlass });
   }
   // can the player see this world point (ignoring view direction)?
-  canSee(pt) {
+  canSee(pt) { // through door windows as well, whatever it can do itself
     const p = G.player, B = this.brain;
-    return B.lineClear(this.eye(tv3), placeOf(p.pos, p.zone), pt, B.myPlace());
+    return B.lineClear(this.eye(tv3), placeOf(p.pos, p.zone), pt, B.myPlace(), true);
   }
   view(pt) {
     const cam = G.cam;
@@ -686,7 +686,7 @@ export class Monster {
     const pa = G.partner;
     if (!pa || this.level === null || !pa.huntable(this.level)) return null;
     const dPa = Math.hypot(pa.pos.x - this.pos.x, pa.pos.z - this.pos.z);
-    const seePa = dPa < 32 && this.clear(tv.set(this.pos.x, this.pos.y + 2.3, this.pos.z), pa.headPos(tv3));
+    const seePa = dPa < 32 && this.clear(tv.set(this.pos.x, this.pos.y + 2.3, this.pos.z), pa.headPos(tv3), this.level, SEES_THROUGH_DOOR_GLASS);
     let heardPa = false;
     for (const n of G.noises) if (n.src === 'partner' && G.t - n.t < 0.3 && n.level === this.level && Math.hypot(n.x - this.pos.x, n.z - this.pos.z) < n.r) heardPa = true;
     return { pa, dPa, seePa, heardPa };

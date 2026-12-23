@@ -3,6 +3,7 @@ import * as T from './textures.js';
 import { G } from '../game/state.js';
 import * as S from './sheets.js';
 import { antiTile } from './antitile.js';
+import { mulberry32 } from '../util.js';
 
 const cache = {};
 function std(o) { return new THREE.MeshStandardMaterial(o); }
@@ -119,6 +120,34 @@ const defs = {
     return m;
   },
   glass_int: () => new THREE.MeshStandardMaterial({ color: 0xb8c6cc, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide }),
+  // wired safety glass for a door's window: a 13 mm grid of 0.6 mm wires welded at the crossings, set in the pane, with
+  // grime round the edge. One picture for the whole pane, with mipmaps, so from across a room the wires melt into a
+  // faint haze and never shimmer
+  glass_wired: () => {
+    const map = T.canvasTex(576, 1600, (c, w, h) => {
+      const mm = w / 184, p = 12.7 * mm, r = mulberry32(88);
+      c.clearRect(0, 0, w, h); c.fillStyle = 'rgba(120,146,134,.055)'; c.fillRect(0, 0, w, h);
+      const edge = (x0, y0, x1, y1, a) => { const g = c.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, `rgba(96,90,74,${a})`); g.addColorStop(1, 'rgba(96,90,74,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); };
+      edge(0, 0, 70, 0, 0.3); edge(w, 0, w - 70, 0, 0.3); edge(0, 0, 0, 90, 0.26); edge(0, h, 0, h - 170, 0.42);
+      for (let i = 0; i < 26; i++) { const x = r() * w, y = r() * h, q = 20 + r() * 80, g = c.createRadialGradient(x, y, 0, x, y, q); g.addColorStop(0, `rgba(150,148,132,${0.03 + r() * 0.06})`); g.addColorStop(1, 'rgba(150,148,132,0)'); c.fillStyle = g; c.fillRect(x - q, y - q, 2 * q, 2 * q); }
+      const x0 = (w % p) / 2, y0 = (h % p) / 2;
+      c.fillStyle = 'rgba(150,152,150,.96)';
+      for (let x = x0; x < w; x += p) c.fillRect(x - 0.95, 0, 1.9, h);
+      for (let y = y0; y < h; y += p) c.fillRect(0, y - 0.95, w, 1.9);
+      for (let x = x0; x < w; x += p) for (let y = y0; y < h; y += p) c.fillRect(x - 1.7, y - 1.7, 3.4, 3.4);
+    });
+    return new THREE.MeshStandardMaterial({ map, color: 0xb4b8b4, roughness: 0.2, metalness: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  },
+  // brown paper taped over a window from the inside
+  door_paper: () => {
+    const map = T.canvasTex(128, 320, (c, w, h) => {
+      const r = mulberry32(19); c.fillStyle = '#7d6a4c'; c.fillRect(0, 0, w, h);
+      for (let i = 0; i < 600; i++) { c.fillStyle = r() < 0.5 ? 'rgba(48,36,20,.12)' : 'rgba(196,174,130,.1)'; c.fillRect(r() * w, r() * h, 1 + r() * 9, 1); }
+      for (const y of [h * 0.34, h * 0.69]) { c.fillStyle = 'rgba(30,22,12,.45)'; c.fillRect(0, y, w, 1.5); c.fillStyle = 'rgba(206,186,146,.25)'; c.fillRect(0, y + 1.5, w, 2); }
+      const g = c.createRadialGradient(w * 0.7, h * 0.86, 4, w * 0.7, h * 0.86, 70); g.addColorStop(0, 'rgba(40,28,14,.5)'); g.addColorStop(0.8, 'rgba(40,28,14,.32)'); g.addColorStop(1, 'rgba(40,28,14,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+    });
+    return std({ map, roughness: 0.95 });
+  },
   glass_frosted: () => new THREE.MeshStandardMaterial({ color: 0xc8d0d2, roughness: 0.6, metalness: 0, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }),
   plastic: () => {
     const s = T.plastic('a');

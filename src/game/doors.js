@@ -9,6 +9,9 @@ const OPEN_A = 1.52;
 // at each end, the leaf hangs GAP inside the jamb on its hinge side. Leaf height H_LEAF is a 7 ft door;
 // the frame head runs from the top of the leaf to the wall header at HEAD (the grid's door header height).
 export const JAMB = 0.045, GAP = 0.004, H_LEAF = 2.13, HEAD = 2.2, LEAF_T = 0.045;
+// The window in a door that has one: its centre along the leaf (as a share of its width, from the hinge), its sill,
+// width and height. The sill is above your eyes when you crouch
+const LITE = { at: 0.68, y: 1.35, w: 0.18, h: 0.5 };
 const _m4 = new THREE.Matrix4(), _o = new THREE.Vector3(), _d = new THREE.Vector3();
 
 export class Door {
@@ -40,6 +43,9 @@ export class Door {
     }
     // how far the leaf can swing each way before it meets a wall or furniture (set by limitSwing)
     this.maxPos = OPEN_A; this.maxNeg = OPEN_A;
+    // fire doors have a window; others where the level asks for one (lite: true)
+    if (this.kind === 'fire') this.lite = true;
+    this.win = this.lite ? { u0: this.w * LITE.at - LITE.w / 2, u1: this.w * LITE.at + LITE.w / 2, y0: LITE.y, y1: LITE.y + LITE.h } : null;
     this.root = new THREE.Group();
     this.pivot = new THREE.Group();
     this.pivot.position.set(this.hx, o.y, this.hz);
@@ -82,18 +88,11 @@ export class Door {
       B.box('glass_int', (0.06 + w - 0.1) / 2, 0.12, 0, w - 0.16, h - 0.2, 0.01);
       for (const s of [-1, 1]) pull(s, w - 0.05, 0.75, 1.25);
     } else {
-      B.box(mat, w / 2, 0, 0, w, h, t, 0, 0, 0, 1);
+      if (this.win) this.buildLite(B, mat);
+      else B.box(mat, w / 2, 0, 0, w, h, t, 0, 0, 0, 1);
       // kick plates, flush on both faces
       if (k === 'fire' || k === 'steel') for (const s of [-1, 1]) B.box('steel', w / 2, 0.02, s * (ht + 0.002), w - 0.04, 0.25, 0.004);
       if (k === 'fire') {
-        // vision panel with a steel bead on both faces
-        const vx = w * 0.68, vy = 1.35, vw = 0.18, vh = 0.5;
-        B.box('glass_int', vx, vy, 0, vw, vh, t + 0.002);
-        for (const s of [-1, 1]) {
-          const z = s * (ht + 0.004);
-          B.box('steel_dark', vx, vy - 0.02, z, vw + 0.04, 0.02, 0.008); B.box('steel_dark', vx, vy + vh, z, vw + 0.04, 0.02, 0.008);
-          B.box('steel_dark', vx - vw / 2 - 0.01, vy, z, 0.02, vh, 0.008); B.box('steel_dark', vx + vw / 2 + 0.01, vy, z, 0.02, vh, 0.008);
-        }
         // a door that swings both ways (the stair doors: they open away from whoever opens them) has a push
         // plate on each face and no handle to pull; its closer is a spring in the floor, so nothing on the head
         if (this.twoWay) {
@@ -171,6 +170,57 @@ export class Door {
     F.finish(this.root);
     this.updateArm();
   }
+  // the leaf with a real opening through it, a pane of wired safety glass in the middle of its thickness, and a
+  // steel bead round the opening on both faces (it used to be a solid slab with the glass buried inside it)
+  buildLite(B, mat) {
+    const w = this.w, h = this.h, t = LEAF_T, { u0, u1, y0, y1 } = this.win;
+    const s = new THREE.Shape([[0, 0], [w, 0], [w, h], [0, h]].map(([x, y]) => new THREE.Vector2(x, y)));
+    s.holes.push(new THREE.Path([[u0, y0], [u0, y1], [u1, y1], [u1, y0]].map(([x, y]) => new THREE.Vector2(x, y))));
+    const geo = new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: false, curveSegments: 1 });
+    geo.translate(0, 0, -t / 2);
+    B.add(mat, geo);
+    const cx = (u0 + u1) / 2, vw = u1 - u0, vh = y1 - y0;
+    const pane = new THREE.PlaneGeometry(vw + 0.004, vh + 0.004); pane.translate(cx, (y0 + y1) / 2, 0);
+    B.add('glass_wired', pane);
+    for (const q of [-1, 1]) {
+      const z = q * (t / 2 + 0.004);
+      B.box('steel_dark', cx, y0 - 0.02, z, vw + 0.04, 0.02, 0.008); B.box('steel_dark', cx, y1, z, vw + 0.04, 0.02, 0.008);
+      B.box('steel_dark', u0 - 0.01, y0, z, 0.02, vh, 0.008); B.box('steel_dark', u1 + 0.01, y0, z, 0.02, vh, 0.008);
+    }
+    // behind the pane, for a stair door: while what's on the far side isn't being drawn, plain dark (one sheet for
+    // each way of looking, so it never covers the wires). World.updateVisibility fades it (setPeek)
+    if (this.stairDoor) {
+      const g = new THREE.PlaneGeometry(vw + 0.004, vh + 0.004);
+      this.dark = [1, -1].map((side) => { // side: the local z you look from
+        const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x040405, transparent: true, depthWrite: false }));
+        m.position.set(cx, (y0 + y1) / 2, -side * 0.005); if (side < 0) m.rotation.y = Math.PI;
+        m.renderOrder = -1; this.pivot.add(m); return m;
+      });
+      // a floor that was closed off: the glass papered over from the inside
+      if (this.papered) {
+        const p = new THREE.Mesh(g, M('door_paper')); const side = this.localSide(1); // you're in the stairs, at +x
+        p.position.set(cx, (y0 + y1) / 2, -side * 0.004); if (side < 0) p.rotation.y = Math.PI; this.pivot.add(p);
+        for (const m of this.dark) m.visible = false;
+        this.dark = null; this.win = { ...this.win, shut: true };
+      }
+    }
+  }
+  // how much of the far side shows through the window: 0 dark .. 1 clear
+  setPeek(k) { if (this.dark && k !== this.peek) { this.peek = k; for (const m of this.dark) { m.visible = k < 0.999; m.material.opacity = 1 - k; } } }
+  // does the straight line a -> b go through the window's opening? (heights from this door's own floor). Both faces of
+  // the leaf count, so looking along the door you see less and less through it, as with a real one
+  throughWindow(ax, ay, az, bx, by, bz) {
+    const q = this.win; if (!q || q.shut) return false;
+    const lx = (this.tip.x - this.hx) / this.w, lz = (this.tip.y - this.hz) / this.w; // along the leaf
+    const dA = (ax - this.hx) * -lz + (az - this.hz) * lx, dB = (bx - this.hx) * -lz + (bz - this.hz) * lx; // off it
+    if (dA * dB >= 0) return false;
+    const uA = (ax - this.hx) * lx + (az - this.hz) * lz, uB = (bx - this.hx) * lx + (bz - this.hz) * lz;
+    const t = dA / (dA - dB), dt = LEAF_T / 2 / Math.abs(dA - dB);
+    const u = uA + (uB - uA) * t, y = ay + (by - ay) * t, su = Math.abs(uB - uA) * dt, sy = Math.abs(by - ay) * dt;
+    return u - su > q.u0 && u + su < q.u1 && y - sy > q.y0 && y + sy < q.y1;
+  }
+  // the middle of the window in the world
+  windowPos(v) { const q = this.win, k = (q.u0 + q.u1) / 2 / this.w; return v.set(this.hx + (this.tip.x - this.hx) * k, this.y + (q.y0 + q.y1) / 2, this.hz + (this.tip.y - this.hz) * k); }
   // closer arm: two links from the spindle on the leaf to the shoe on the frame, elbow out from the wall
   updateArm() {
     if (!this.closer) return;
@@ -329,13 +379,16 @@ export class Door {
     if (t < 0 || t > 1 || u < 0 || u > 1) return -1;
     return t;
   }
-  blocksSeg(ax, ay, az, bx, by, bz) {
+  // glass: whether a line may go through the door's window (sight does, a voice doesn't)
+  blocksSeg(ax, ay, az, bx, by, bz, glass = true) {
     const t = this.segHit(ax, az, bx, bz);
     if (t < 0) return false;
     const y = ay + (by - ay) * t;
     if (this.kind === 'glass') return false;
+    if (glass && this.win && this.throughWindow(ax, ay, az, bx, by, bz)) return false;
     return y < this.h && y > 0;
   }
+  // a hand, a limb or an aim stops at the glass: only sight goes through a window
   raycast(ox, oy, oz, dx, dy, dz, maxT) {
     const t = this.segHit(ox, oz, ox + dx * maxT, oz + dz * maxT);
     if (t < 0) return null;

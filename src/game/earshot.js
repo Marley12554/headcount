@@ -29,7 +29,7 @@ export function earshot(aPos, aZone, bPos, bZone, r = 22) {
       d = flat(aPos, bPos);
       // round a corner or through a wall: muffled, and it doesn't carry as far
       const g = A.floor && A.floor.grid, fy = A.floor ? A.floor.y : 0;
-      if (g && g.losBlocked(aPos.x, aPos.y + 1.5 - fy, aPos.z, bPos.x, bPos.y + 1.5 - fy, bPos.z)) { muffled = true; d *= 2.2; }
+      if (g && g.losBlocked(aPos.x, aPos.y + 1.5 - fy, aPos.z, bPos.x, bPos.y + 1.5 - fy, bPos.z, { doorGlass: false })) { muffled = true; d *= 2.2; }
     }
   } else if (A.k === 'stair' && B.k === 'stair') {
     // the stairwell carries it up and down, with an echo the further it goes

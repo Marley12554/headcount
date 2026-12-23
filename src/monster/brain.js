@@ -15,6 +15,8 @@ const SHAFT = new Set([-2, -1, 0, 3, 7, 10]);      // floors with a lift landing
 const LANDING = [24.5, 12.85], IN_SHAFT = [24.5, 15.5];
 const DOOR_MOUTH = [18.3, 20.6];
 // flat out after you: slower than your sprint, faster than anything you can keep up once your breath goes
+// can it see you through the window in a shut door (you and Clyde always can)
+export const SEES_THROUGH_DOOR_GLASS = true;
 const HUNT_SPEED = 4.9, WINDED_SPEED = 2.9, CHARGE_SECS = 6.5, WINDED_SECS = 3.4;
 
 // is this point inside the stairwell's concrete (landings, flights, walls)? the well itself is open.
@@ -95,11 +97,13 @@ export class Brain {
 
   // a clear line between a and b, each in its own place. Only the stairwell, its open doors and a shared floor
   // let sight through (the lift shaft and the car keep it in)
-  lineClear(a, pa, b, pb) {
+  // glass: through a door's window too (it can; SEES_THROUGH_DOOR_GLASS switches that off for it alone)
+  lineClear(a, pa, b, pb, glass = SEES_THROUGH_DOOR_GLASS) {
+    const o = { doorGlass: glass };
     if (pa.where === 'floor' && pb.where === 'floor') {
       if (pa.level !== pb.level) return false;
       const f = G.world.floors.get(pa.level); if (!f) return false;
-      return !f.grid.losBlocked(a.x, a.y - f.y, a.z, b.x, b.y - f.y, b.z);
+      return !f.grid.losBlocked(a.x, a.y - f.y, a.z, b.x, b.y - f.y, b.z, o);
     }
     if (pa.where === 'stair' && pb.where === 'stair') {
       const n = Math.ceil(a.distanceTo(b) / 0.15);
@@ -110,9 +114,14 @@ export class Brain {
     if ((pa.where === 'floor' && pb.where === 'stair') || (pa.where === 'stair' && pb.where === 'floor')) {
       const [fp, sp, fl] = pa.where === 'floor' ? [a, b, pa.level] : [b, a, pb.level];
       const d = G.world.stair && G.world.stair.door(fl);
-      if (!d || d.openAmt < 0.35) return false;
+      if (!d) return false;
       if (Math.abs(sp.y - (fl * 4 + 1.5)) > 1.6 || sp.z < S.land - 0.2) return false;
       const f = G.world.floors.get(fl); if (!f) return false;
+      if (d.openAmt < 0.35) { // shut, or nearly: through its window, if the line between them goes that way
+        if (!glass || d.barricade || !d.throughWindow(fp.x, fp.y - f.y, fp.z, sp.x, sp.y - f.y, sp.z)) return false;
+        const t = (18.3 - fp.x) / (sp.x - fp.x); // up to the doorway on the floor's side; the landing beyond is clear
+        return t > 0 && t < 1 && !f.grid.losBlocked(fp.x, fp.y - f.y, fp.z, 18.3, fp.y - f.y + (sp.y - fp.y) * t, fp.z + (sp.z - fp.z) * t, o);
+      }
       return !f.grid.losBlocked(fp.x, fp.y - f.y, fp.z, DOOR_MOUTH[0], sp.y - f.y, DOOR_MOUTH[1]);
     }
     return false;

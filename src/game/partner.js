@@ -1982,7 +1982,7 @@ export class Partner {
     if (f && p.zone && p.zone.kind === 'floor' && p.zone.level === this.level) {
       const h = this.headPos(tv), d = Math.hypot(p.pos.x - h.x, p.pos.z - h.z);
       if (d < 30 && !f.grid.losBlocked(h.x, h.y - f.y, h.z, p.pos.x, p.pos.y + 1.5 - f.y, p.pos.z)) this.lastSawP = { level: this.level, x: p.pos.x, z: p.pos.z, t: G.t };
-    }
+    } else if (f && p.zone && p.zone.kind === 'stair' && this.throughStairDoor(p.eyePos(tv2))) this.lastSawP = { level: this.level, x: 18, z: 20.5, t: G.t };
     const enc = mo && mo.enc;
     if (this.seeing && mo) {
       const dMe = Math.hypot(mo.pos.x - this.pos.x, mo.pos.z - this.pos.z), dYou = Math.hypot(mo.pos.x - p.pos.x, mo.pos.z - p.pos.z);
@@ -2008,12 +2008,27 @@ export class Partner {
     }
     this.prevState = G.state;
   }
+  // from the floor, is there a clear line to a point on the landing, through the stair door's window or the open door
+  throughStairDoor(pt) {
+    const mo = G.monster; if (!this.onFloor || !mo || !mo.brain) return false;
+    return mo.brain.lineClear(this.headPos(tv), { where: 'floor', level: this.level }, pt, { where: 'stair', level: this.level }, true);
+  }
   perceive() {
     const mo = G.monster, f = this.onFloor ? this.zone.floor : null;
     const same = mo && mo.active && mo.level !== null && mo.level === this.level && f;
     const was = this.seeing;
     this.seeing = false;
-    if (!same) return;
+    if (!same) {
+      // out on the landing, seen through the stair door: it's at the door, as far as he's concerned
+      if (!f || !mo || !mo.active || mo.brain.where !== 'stair' || Math.abs(mo.pos.y - f.y) > 1) return;
+      const h = this.headPos(tv), d = Math.hypot(mo.pos.x - h.x, mo.pos.z - h.z), a = Math.abs(angDiff(this.yaw + this.headYaw, Math.atan2(-(mo.pos.x - h.x), -(mo.pos.z - h.z))));
+      if (d > 14 || a > 1.3 || !this.throughStairDoor(tv2.set(mo.pos.x, mo.pos.y + 1.7, mo.pos.z))) return;
+      this.seeing = true;
+      this.mem = { x: 17.9, z: 20.5, t: G.t, kind: 'seen', level: this.level, threat: mo.state === 'hunt' || mo.state === 'kill' ? 1 : d < 5 ? 0.75 : 0.5 };
+      this.memory.sighting(this.level, 17.9, 20.5, mo.state);
+      if (!was) this.onSighting();
+      return;
+    }
     const h = this.headPos(tv), d = Math.hypot(mo.pos.x - h.x, mo.pos.z - h.z);
     // sight: in front of its cameras (about 150 degrees across), within 24 m, nothing solid between
     const look = this.yaw + this.headYaw;

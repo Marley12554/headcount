@@ -252,7 +252,7 @@ export class FloorGrid {
   }
 
   // line of sight between two points (floor-local y). returns true if blocked.
-  losBlocked(ax, ay, az, bx, by, bz, { ignoreDyn = false } = {}) {
+  losBlocked(ax, ay, az, bx, by, bz, { ignoreDyn = false, doorGlass = true } = {}) {
     const dx = bx - ax, dz = bz - az, dy = by - ay;
     const len = Math.hypot(dx, dz);
     if (len < 1e-4) return false;
@@ -277,7 +277,7 @@ export class FloorGrid {
       if (t1 >= 1) break;
       if (tmx < tmz) { t0 = tmx; tmx += tdx; sx += stepX; } else { t0 = tmz; tmz += tdz; sz += stepZ; }
     }
-    if (!ignoreDyn) for (const o of this.dyn) if (o.blocksSeg && o.blocksSeg(ax, ay, az, bx, by, bz)) return true;
+    if (!ignoreDyn) for (const o of this.dyn) if (o.blocksSeg && o.blocksSeg(ax, ay, az, bx, by, bz, doorGlass)) return true;
     return false;
   }
 

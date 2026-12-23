@@ -158,7 +158,7 @@ export class Floor {
       if (ch === 'e') { this.deadElevator(dc); continue; }
       const o = (def.doors && def.doors[ch]) || {};
       if (o.skip) continue;
-      const d = new Door({ cx: dc.cx, cz: dc.cz, axis: dc.axis, a0: dc.a0, a1: dc.a1, y: this.y, level: this.level, kind: o.kind || def.doorKind || 'wood', hinge: dc.hinge, lock: o.lock || null, swingSide: o.swingSide || 0, monsterOk: o.monsterOk !== false, name: o.name || '', reader: o.reader || null });
+      const d = new Door({ cx: dc.cx, cz: dc.cz, axis: dc.axis, a0: dc.a0, a1: dc.a1, y: this.y, level: this.level, kind: o.kind || def.doorKind || 'wood', hinge: dc.hinge, lock: o.lock || null, swingSide: o.swingSide || 0, monsterOk: o.monsterOk !== false, name: o.name || '', reader: o.reader || null, lite: !!o.lite });
       this.addDoor(d, o);
     }
     // a widened opening that furniture now crowds goes back to the plain cell width
@@ -304,7 +304,7 @@ export class Floor {
     dc.widened = 0;
     // rebuild the door at the plain width
     const i = this.doors.indexOf(d);
-    const nd = new Door({ cx: dc.cx, cz: dc.cz, axis: dc.axis, a0: dc.a0, a1: dc.a1, y: this.y, level: this.level, kind: d.kind, hinge: d.hinge, lock: d.lock, swingSide: d.swingSide, monsterOk: d.monsterOk, name: d.name, reader: d.reader });
+    const nd = new Door({ cx: dc.cx, cz: dc.cz, axis: dc.axis, a0: dc.a0, a1: dc.a1, y: this.y, level: this.level, kind: d.kind, lite: d.lite, hinge: d.hinge, lock: d.lock, swingSide: d.swingSide, monsterOk: d.monsterOk, name: d.name, reader: d.reader });
     this.group.remove(d.root);
     this.grid.dyn = this.grid.dyn.filter((x) => x !== d);
     this.doors.splice(i, 1);

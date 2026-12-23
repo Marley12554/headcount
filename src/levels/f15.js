@@ -122,7 +122,7 @@ export const f15 = {
     m.hline(0, 15, 24); m.vline(15, 25, 35); m.set(15, 29, 'b');
   },
   doors: {
-    h: { kind: 'steel', name: 'hallN' }, u: { kind: 'steel', name: 'hallS' },
+    h: { kind: 'steel', name: 'hallN', lite: true }, u: { kind: 'steel', name: 'hallS', lite: true },
     n: { kind: 'glass' }, i: {}, b: { kind: 'steel' },
   },
   build(floor, B, g) {

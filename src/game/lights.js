@@ -157,7 +157,10 @@ export class LightPool {
       if (fx.strike > 0) { fx.strike -= dt; f *= Math.random() < 0.35 ? 1 : 0.04; }
       fx.cur = f;
       if (fx.mat) fx.mat.emissiveIntensity = (fx.matInt ?? 1) * (fx.sharedMax ? Math.max(fx.mat.__max || 0, f) : f);
-      if (!on || !visibleTest(fx)) continue;
+      // 0 to 1: a lamp you'd only see the light of through a door's window counts for less
+      const vis = on ? +visibleTest(fx) : 0;
+      if (!vis) { fx.view = 0; continue; }
+      fx.view = fx.view ? damp(fx.view, vis, 4, dt) : vis;
       const d2 = viewPos.distanceToSquared(fx.pos);
       // past this a fixture gets no light of its own; its light fades out over the last stretch instead of
       // being cut at a line (cut at a line, the space round a lamp lit up the moment you stepped inside it)
@@ -165,7 +168,7 @@ export class LightPool {
       if (d2 > far * far) { fx.dfade = 0; continue; }
       const kd = Math.min(1, Math.max(0, (far - Math.sqrt(d2)) / (far * 0.5)));
       fx.dfade = kd * kd * (3 - 2 * kd);
-      scored.push([fx, fx.intensity / (d2 + 4)]);
+      scored.push([fx, fx.intensity * fx.view / (d2 + 4)]);
     }
     scored.sort((a, b) => b[1] - a[1]);
     const want = scored.slice(0, this.lights.length).map((s) => s[0]);
@@ -190,7 +193,7 @@ export class LightPool {
         L.l.position.copy(fx.pos);
         L.l.color.setHex(fx.color);
         L.l.distance = fx.dist;
-        L.l.intensity = fx.intensity * fx.cur * L.w * (fx.share ?? 1) * (fx.dfade ?? 1);
+        L.l.intensity = fx.intensity * fx.cur * L.w * (fx.share ?? 1) * (fx.dfade ?? 1) * (fx.view || 1);
       } else L.l.intensity = 0;
     }
   }

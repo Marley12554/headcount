@@ -84,10 +84,10 @@ export const lobby = {
   },
   doors: {
     a: { lock: { type: 'thumb', side: 1 }, name: 'security' },
-    b: {}, c: {}, d: {}, i: {},
+    b: {}, c: {}, d: { lite: true }, i: { lite: true }, // the doors out to the service hall have a window, as such doors do
     l: { lock: { type: 'oneway', side: 1 } },
     j: {},
-    n: { kind: 'steel' },
+    n: { kind: 'steel', lite: true },
     h: { kind: 'steel', name: 'side' },
   },
   build(floor, B, g) {

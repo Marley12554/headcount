@@ -214,8 +214,7 @@ export class Stairwell {
       const cfg = this.cfg.doors[L] || { lock: { type: 'oneway', side: -1, hint: '' } };
       // the stair doors swing both ways and open away from whoever opens them, from either side (the user's
       // call: a door you have to pull toward you plays badly). Before, they swung the escape way only
-      const d = new Door({ cx: 18, cz: 20, axis: 'z', a0: SD.a0, a1: SD.a1, y: L * 4, level: L, kind: 'fire', hinge: 1, lock: cfg.lock ?? null, swingSide: 0, twoWay: true, monsterOk: cfg.monsterOk !== false, reader: cfg.reader || null, name: 'stair' + L });
-      d.stairDoor = true;
+      const d = new Door({ cx: 18, cz: 20, axis: 'z', a0: SD.a0, a1: SD.a1, y: L * 4, level: L, kind: 'fire', hinge: 1, lock: cfg.lock ?? null, swingSide: 0, twoWay: true, monsterOk: cfg.monsterOk !== false, reader: cfg.reader || null, name: 'stair' + L, stairDoor: true, papered: !!(cfg.lock && cfg.lock.type === 'never') });
       this.doors.set(L, d);
       d.root.name = 'stairdoor' + L;
       this.group.parent.add(d.root);
