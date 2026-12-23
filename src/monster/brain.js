@@ -774,7 +774,7 @@ export class Brain {
   patrolMark() {
     const mo = this.mo; if (mo.level === null) return;
     let m = this.k.patrol.get(mo.level); if (!m) this.k.patrol.set(mo.level, m = new Map());
-    m.set(((mo.pos.x / 4) | 0) * 100 + ((mo.pos.z / 4) | 0), G.t);
+    m.set(Math.floor(mo.pos.x / 4) * 100 + Math.floor(mo.pos.z / 4), G.t);
   }
   // path costs: out of your sight where it can manage it, and well round you
   sneakCost(hard = false) {
@@ -783,7 +783,7 @@ export class Brain {
     const E = p.eyePos(new THREE.Vector3()), g = f.grid, cache = new Map(), leaf = this.avoidCost();
     return (sx, sz) => {
       if (leaf && leaf(sx, sz) >= 1e6) return 1e6;
-      const cx = (sx / 5) | 0, cz = (sz / 5) | 0, k = cx * 1000 + cz;
+      const cx = Math.floor(sx / 5), cz = Math.floor(sz / 5), k = cx * 1000 + cz;
       let v = cache.get(k);
       if (v === undefined) {
         const x = cx + 0.5, z = cz + 0.5, dd = Math.hypot(x - E.x, z - E.z);
@@ -861,7 +861,7 @@ export class Brain {
     let best = null, bs = -1e9;
     for (let n = 0; n < 40; n++) {
       const c = cands[(Math.random() * cands.length) | 0]; if (!c) continue;
-      const last = pm && pm.get(((c[0] / 4) | 0) * 100 + ((c[1] / 4) | 0));
+      const last = pm && pm.get(Math.floor(c[0] / 4) * 100 + Math.floor(c[1] / 4));
       const stale = last === undefined ? 1 : clamp((G.t - last) / 200, 0, 1);
       const d = level === mo.level ? Math.hypot(c[0] - mo.pos.x, c[1] - mo.pos.z) : 10;
       const sc = stale * 3 - Math.abs(d - 14) * 0.08 + Math.random();

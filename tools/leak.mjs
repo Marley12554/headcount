@@ -6,7 +6,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 import path from 'path';
 const file = 'file://' + path.resolve('index.html') + '?debug';
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 320, height: 180 } });
 const errs = [];
 page.on('pageerror', (e) => errs.push(e.message));
@@ -20,15 +20,15 @@ const res = await page.evaluate(() => {
     // start on the floor side of the stair door
     let sx = Math.floor(17.9 * SUB), sz = Math.floor(20.5 * SUB);
     if (f.def.start) { sx = Math.floor(f.def.start[0] * SUB); sz = Math.floor(f.def.start[1] * SUB); }
-    const q = [[sx, sz]]; seen[sz * SW + sx] = 1;
+    const q = [[sx, sz]]; seen[g.si(sx, sz)] = 1;
     const leaks = [];
     while (q.length) {
       const [x, z] = q.pop();
-      if (x <= 1 || z <= 1 || x >= SW - 2 || z >= SH - 2) { if (leaks.length < 12) leaks.push([(x / SUB).toFixed(1), (z / SUB).toFixed(1), g.ch(Math.floor(x / SUB), Math.floor(z / SUB))]); continue; }
+      if (x <= g.sx0 + 1 || z <= g.sz0 + 1 || x >= g.sx1 - 2 || z >= g.sz1 - 2) { if (leaks.length < 12) leaks.push([(x / SUB).toFixed(1), (z / SUB).toFixed(1), g.ch(Math.floor(x / SUB), Math.floor(z / SUB))]); continue; }
       for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const nx = x + dx, nz = z + dz;
-        if (nx < 0 || nz < 0 || nx >= SW || nz >= SH) continue;
-        const i = nz * SW + nx;
+        if (!g.in(nx, nz)) continue;
+        const i = g.si(nx, nz);
         if (seen[i]) continue;
         if (g.mv[i]) continue;
         const ch = g.ch(Math.floor(nx / SUB), Math.floor(nz / SUB));
@@ -38,12 +38,12 @@ const res = await page.evaluate(() => {
     }
     // sight: any non-occluding subcell on the facade line ring (subcell 2 of the border cells) that isn't a window
     const facade = [];
-    for (let x = 2; x < SW - 2; x++) for (const z of [2, SH - 3]) { const i = z * SW + x; if (!(g.oh0[i] > g.ol0[i]) && g.k[i] !== 2 && g.k[i] !== 3 && facade.length < 12) facade.push([(x / SUB).toFixed(1), (z / SUB).toFixed(1), g.k[i]]); }
-    for (let z = 2; z < SH - 2; z++) for (const x of [2, SW - 3]) { const i = z * SW + x; if (!(g.oh0[i] > g.ol0[i]) && g.k[i] !== 2 && g.k[i] !== 3 && facade.length < 12) facade.push([(x / SUB).toFixed(1), (z / SUB).toFixed(1), g.k[i]]); }
+    for (let x = g.sx0 + 2; x < g.sx1 - 2; x++) for (const z of [g.sz0 + 2, g.sz1 - 3]) { const i = g.si(x, z); if (!(g.oh0[i] > g.ol0[i]) && g.k[i] !== 2 && g.k[i] !== 3 && facade.length < 12) facade.push([(x / SUB).toFixed(1), (z / SUB).toFixed(1), g.k[i]]); }
+    for (let z = g.sz0 + 2; z < g.sz1 - 2; z++) for (const x of [g.sx0 + 2, g.sx1 - 3]) { const i = g.si(x, z); if (!(g.oh0[i] > g.ol0[i]) && g.k[i] !== 2 && g.k[i] !== 3 && facade.length < 12) facade.push([(x / SUB).toFixed(1), (z / SUB).toFixed(1), g.k[i]]); }
     // unreachable floor area (open subcells not seen), grouped by cell
     const cells = new Set();
-    for (let z = 3; z < SH - 3; z++) for (let x = 3; x < SW - 3; x++) {
-      const i = z * SW + x;
+    for (let z = g.sz0 + 3; z < g.sz1 - 3; z++) for (let x = g.sx0 + 3; x < g.sx1 - 3; x++) {
+      const i = g.si(x, z);
       if (g.mv[i] || seen[i]) continue;
       const ch = g.ch(Math.floor(x / SUB), Math.floor(z / SUB));
       if (ch !== '.') continue;

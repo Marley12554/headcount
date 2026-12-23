@@ -5,7 +5,7 @@ import { M } from '../render/materials.js';
 import { Door, doorInteract, HEAD } from '../game/doors.js';
 import { G, levelY } from '../game/state.js';
 import * as P from './props.js';
-import { STAIR } from './mapdraw.js';
+import { STAIR, FOOT } from './mapdraw.js';
 import { clamp, damp } from '../util.js';
 import { sign } from '../game/things.js';
 
@@ -89,7 +89,10 @@ export class Floor {
     this.y = def.y ?? levelY(def.level);
     this.name = def.name;
     const rows = map.rows();
-    this.grid = new FloorGrid(rows, { H: def.H || 2.8, y: this.y, level: this.level, partH: def.partH || 1.35 });
+    this.grid = new FloorGrid(rows, { H: def.H || 2.8, y: this.y, level: this.level, partH: def.partH || 1.35, x0: map.x0, z0: map.z0 });
+    // the ground this floor covers, inside its outer walls: rectangles [x0, z0, x1, z1]. The tower's own outline,
+    // unless the level says it runs on past it
+    this.foot = def.foot || [[FOOT.x0, FOOT.z0, FOOT.x1, FOOT.z1]];
     this.grid.floor = this;
     this.group = new THREE.Group();
     this.group.position.y = this.y;
@@ -110,10 +113,11 @@ export class Floor {
     this.B.mount = (x, y, z, dx, dz, maxT) => { const h = this.grid.raycast(x, y, z, dx, 0, dz, maxT); return h && h.ny === 0 ? h.t : null; };
   }
   wx(x) { return x; }
+  inside(x, z) { for (const r of this.foot) if (x > r[0] && x < r[2] && z > r[1] && z < r[3]) return true; return false; }
   surfaceAt(x, z) {
     const g = this.grid, cx = Math.floor(x), cz = Math.floor(z);
-    if (cx < 0 || cz < 0 || cx >= g.W || cz >= g.Hc) return 'conc';
-    return (this.def.surf || [])[g.floorMat[cz * g.W + cx]] || 'carpet';
+    if (!g.inC(cx, cz)) return 'conc';
+    return (this.def.surf || [])[g.floorMat[g.ci(cx, cz)]] || 'carpet';
   }
   // add a lit fixture to the light pool
   fixture(o) {
@@ -224,7 +228,7 @@ export class Floor {
     g.navPrep = () => {
       const a = g.navCell || (g.navCell = new Uint8Array(g.W * g.Hc));
       a.fill(0);
-      if (this._doorMap) for (const [k, d] of this._doorMap) if (!d.monsterOk) { const c = k.indexOf(','); a[(+k.slice(c + 1)) * g.W + (+k.slice(0, c))] = 1; }
+      if (this._doorMap) for (const [k, d] of this._doorMap) if (!d.monsterOk) { const c = k.indexOf(','); a[g.ci(+k.slice(0, c), +k.slice(c + 1))] = 1; }
     };
     this.peeks = null;
     return this;
@@ -352,7 +356,7 @@ export class Floor {
   }
   windows() {
     const g = this.g || this.grid, B = this.B, H = g.ceil;
-    for (let cz = 0; cz < g.Hc; cz++) for (let cx = 0; cx < g.W; cx++) {
+    for (let cz = g.Z0; cz < g.Z1; cz++) for (let cx = g.X0; cx < g.X1; cx++) {
       const c = g.ch(cx, cz);
       if (c !== 'W' && c !== 'G') continue;
       const sx = cx * SUB + 2, sz = cz * SUB + 2;

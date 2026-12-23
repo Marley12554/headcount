@@ -2,11 +2,12 @@
 // decides what gets drawn, and answers raycasts / sight checks in world coordinates.
 import * as THREE from 'three';
 import { G } from '../game/state.js';
-import { STAIR, ELEV } from './mapdraw.js';
+import { STAIR, ELEV, FOOT } from './mapdraw.js';
+export { FOOT };
 import { clamp } from '../util.js';
 
-export const FOOT = { x0: 0.4, z0: 0.4, x1: 47.6, z1: 35.6 };
-export const inFoot = (x, z) => x > FOOT.x0 && x < FOOT.x1 && z > FOOT.z0 && z < FOOT.z1;
+// is (x, z) inside the building at this level? (a level with no floor built has the tower's own outline)
+export const inFoot = (x, z, L = 0) => { const f = G.world && G.world.floors.get(L); return f ? f.inside(x, z) : x > FOOT.x0 && x < FOOT.x1 && z > FOOT.z0 && z < FOOT.z1; };
 export const inStair = (x, z) => x > STAIR.x0 && x < STAIR.x1 && z > STAIR.z0 && z < STAIR.z1;
 export const inCar = (x, z) => x > ELEV.x0 && x < ELEV.x1 && z > ELEV.z0 && z < ELEV.z1;
 
@@ -91,8 +92,8 @@ export class World {
     const { x, y, z } = pos;
     if (inStair(x, z) && y > -8.6 && y < 80.6) return this.stairZone;
     if (this.elev && inCar(x, z) && Math.abs(y - this.elev.y) < 1.2) return this.elevZone;
-    if (!inFoot(x, z)) return this.ext ? this.ext.zone : cur;
     const L = Math.round(y / 4);
+    if (!inFoot(x, z, L)) return this.ext ? this.ext.zone : cur;
     return this.zones.get(L) || cur;
   }
   floorAt(L) { return this.floors.get(L); }

@@ -288,7 +288,7 @@ export class Door {
       for (let u = 0.18; u <= this.w + 0.001; u += 0.06) for (const off of [-0.09, 0, 0.09]) {
         const x = this.hx + ca * u + sa * off, z = this.hz - sa * u + ca * off;
         const sx = Math.floor(x * 5), sz = Math.floor(z * 5);
-        if (sx < 0 || sz < 0 || sx >= g.SW || sz >= g.SH) continue; // outside the building: the exterior's business
+        if (!g.in(sx, sz)) continue; // outside the building: the exterior's business
         if (g.blockedAt(sx, sz)) return true;
       }
       return false;

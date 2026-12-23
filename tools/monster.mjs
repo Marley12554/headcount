@@ -108,7 +108,7 @@ const prep = `
   // a long open stretch of floor with a clear view along it: start x, z and the way along it
   const lane = (L, len) => {
     const g = G.world.floors.get(L).grid;
-    for (let x = 2; x < g.W - 2; x += 0.5) for (let z = 2; z < g.Hc - 2; z += 0.5) {
+    for (let x = g.X0 + 2; x < g.X1 - 2; x += 0.5) for (let z = g.Z0 + 2; z < g.Z1 - 2; z += 0.5) {
       if (!g.navOk(Math.floor(x * 5), Math.floor(z * 5))) continue;
       for (const [dx, dz] of [[1, 0], [0, 1]]) {
         const ok = (o) => g.walkLine(x - dz * o, z + dx * o, x + dx * len - dz * o, z + dz * len + dx * o);

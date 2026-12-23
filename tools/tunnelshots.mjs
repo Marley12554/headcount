@@ -10,7 +10,7 @@ for (const [name, w, h, touch] of [['phone', 844, 390, true], ['desktop', 1280, 
     const g = G.world.floors.get(3).grid;
     // a long clear view down a corridor
     let best = null;
-    for (let x = 2; x < g.W - 2 && !best; x += 0.5) for (let z = 2; z < g.Hc - 2 && !best; z += 0.5) {
+    for (let x = g.X0 + 2; x < g.X1 - 2 && !best; x += 0.5) for (let z = g.Z0 + 2; z < g.Z1 - 2 && !best; z += 0.5) {
       if (!g.navOk(Math.floor(x * 5), Math.floor(z * 5))) continue;
       if (g.walkLine(x, z, x + 14, z) && !g.losBlocked(x, 1.6, z, x + 14, 1.6, z)) best = [x, z];
     }

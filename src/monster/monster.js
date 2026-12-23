@@ -162,7 +162,7 @@ export class Monster {
   candidates(level) {
     if (this.cands.has(level)) return this.cands.get(level);
     const f = G.world.floors.get(level), g = f.grid, out = [];
-    for (let sz = 1; sz < g.SH - 1; sz += 2) for (let sx = 1; sx < g.SW - 1; sx += 2) {
+    for (let sz = g.sz0 + 1; sz < g.sz1 - 1; sz += 2) for (let sx = g.sx0 + 1; sx < g.sx1 - 1; sx += 2) {
       const i = g.si(sx, sz);
       if (!g.walk[i]) continue;
       const c = g.clear[i];
@@ -171,7 +171,7 @@ export class Monster {
     // places to stand in the open: room for its shoulders and hanging arms (0.45 m clear all round), so never
     // in a doorway or against a frame, where it stood half inside the wall
     const all = [];
-    for (let sz = 1; sz < g.SH - 1; sz += 3) for (let sx = 1; sx < g.SW - 1; sx += 3) { const i = g.si(sx, sz); if (g.walk[i] && g.clear[i] >= 2.3) all.push([(sx + 0.5) * SS, (sz + 0.5) * SS]); }
+    for (let sz = g.sz0 + 1; sz < g.sz1 - 1; sz += 3) for (let sx = g.sx0 + 1; sx < g.sx1 - 1; sx += 3) { const i = g.si(sx, sz); if (g.walk[i] && g.clear[i] >= 2.3) all.push([(sx + 0.5) * SS, (sz + 0.5) * SS]); }
     const r = { wall: out, all };
     this.cands.set(level, r);
     return r;

@@ -1315,7 +1315,7 @@ export class Partner {
   standScore(c, g, ax, az, moving, close, p, pv) {
     const d = Math.hypot(c.x - ax, c.z - az), dYou = Math.hypot(c.x - p.pos.x, c.z - p.pos.z);
     if (dYou < 0.9) return -1e9;
-    if (!inFoot(c.x, c.z)) return -1e9; // (the floor's map runs on a little past the doors outside; it stays in)
+    if (!inFoot(c.x, c.z, this.level)) return -1e9; // (the floor's map runs on a little past the doors outside; it stays in)
     if (g.losBlocked(p.pos.x, 1.2, p.pos.z, c.x, 1.2, c.z)) return -1e9;
     if (this.gateBetweenPts(c, p.pos)) return -1e9;
     // on your side of things: somewhere you could walk to in a few steps, not just see. (Through the glass along

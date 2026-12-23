@@ -33,7 +33,7 @@ for (const zname of zones) {
       const L = +zname, f = W.floors.get(L), Z = W.zones.get(L), g = f.grid;
       groups = [f.group];
       groundAt = (x, z) => Z.ground(x, z);
-      for (let x = 0.1; x < g.SW * 0.2; x += 0.2) for (let z = 0.1; z < g.SH * 0.2; z += 0.2) {
+      for (let x = g.X0 + 0.1; x < g.X1; x += 0.2) for (let z = g.Z0 + 0.1; z < g.Z1; z += 0.2) {
         const [nx, nz] = Z.collide(x, z, R);
         // only where the game actually puts you in this floor's zone (not the stairwell, and not the
         // elevator shaft, which is the car's zone when the car is here and behind shut doors when not)

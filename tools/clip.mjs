@@ -50,8 +50,7 @@ for (const zname of zones) {
       if (W.shell) groups.push(['shell', W.shell.group || W.shell]);
     } else {
       const L = +zname, f = W.floors.get(L), Z = W.zones.get(L), g = f.grid;
-      const X = g.SW * 0.2, Zm = g.SH * 0.2;
-      for (let x = GS / 2; x < X; x += GS) for (let z = GS / 2; z < Zm; z += GS) {
+      for (let x = g.X0 + GS / 2; x < g.X1; x += GS) for (let z = g.Z0 + GS / 2; z < g.Z1; z += GS) {
         if (!g.walk && false) continue;
         const [nx, nz] = Z.collide(x, z, R);
         if (Math.abs(nx - x) + Math.abs(nz - z) < 1e-4 && !(Z.stuck && Z.stuck()) && W.zoneFor({ x, y: Z.ground(x, z) + 0.1, z }, null) === Z) { put(x, z, Z.ground(x, z)); nFree++; }

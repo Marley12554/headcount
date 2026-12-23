@@ -96,22 +96,22 @@ function distances(f, from, theirs, out) {
   if (!QX.q || QX.q.length < N) QX.q = new Int32Array(N);
   const q = QX.q, shut = new Set();
   // a door that's locked to them (it isn't, to it)
-  if (theirs && f._doorMap) for (const [k, d] of f._doorMap) if (d.lock && !d.isOpen) { const c = k.indexOf(','); shut.add((+k.slice(c + 1)) * g.W + (+k.slice(0, c))); }
+  if (theirs && f._doorMap) for (const [k, d] of f._doorMap) if (d.lock && !d.isOpen) { const c = k.indexOf(','); shut.add(g.ci(+k.slice(0, c), +k.slice(c + 1))); }
   if (g.navPrep) g.navPrep();
-  let a = 0, b = 0;
-  for (const o of from) { const s = g.nearestWalkable(o.x, o.z, 2), i = s ? s[1] * W + s[0] : -1; if (i >= 0 && out[i]) { out[i] = 0; q[b++] = i; } }
+  const X = g.sx0, Z = g.sz0; let a = 0, b = 0;
+  for (const o of from) { const s = g.nearestWalkable(o.x, o.z, 2), i = s ? g.si(s[0], s[1]) : -1; if (i >= 0 && out[i]) { out[i] = 0; q[b++] = i; } }
   while (a < b) {
-    const c = q[a++], cx = c % W, cz = (c / W) | 0, d = out[c] + 1;
+    const c = q[a++], cx = c % W + X, cz = ((c / W) | 0) + Z, d = out[c] + 1;
     for (let k = 0; k < 4; k++) {
-      const nx = cx + (k === 0 ? 1 : k === 1 ? -1 : 0), nz = cz + (k === 2 ? 1 : k === 3 ? -1 : 0), i = nz * W + nx;
+      const nx = cx + (k === 0 ? 1 : k === 1 ? -1 : 0), nz = cz + (k === 2 ? 1 : k === 3 ? -1 : 0), i = (nz - Z) * W + nx - X;
       if (!g.navOk(nx, nz) || out[i] !== 65535) continue;
-      if (shut.size && shut.has(((nz / 5) | 0) * g.W + ((nx / 5) | 0))) continue;
+      if (shut.size && shut.has(g.ci(Math.floor(nx / 5), Math.floor(nz / 5)))) continue;
       out[i] = d; q[b++] = i;
     }
   }
   return out;
 }
-const at = (f, D, x, z) => { const w = f.grid.nearestWalkable(x, z, 1); return w ? D[w[1] * f.grid.SW + w[0]] * SS : 1e5; };
+const at = (f, D, x, z) => { const w = f.grid.nearestWalkable(x, z, 1); return w ? D[f.grid.si(w[0], w[1])] * SS : 1e5; };
 // the places they could be looking from within the next few seconds: where they are, and round about as far as they
 // could have walked, more of it the way they're going
 function eyes(f, Q, D) {
@@ -139,7 +139,7 @@ function exposure(f, E, x, z) {
 }
 // how much of its floor can see this spot (0: a nook, 1: the middle of everything)
 function open(B, level, c) {
-  const M = B.openM || (B.openM = new Map()), k = level * 1e6 + ((c[0] * 5) | 0) * 1000 + ((c[1] * 5) | 0);
+  const M = B.openM || (B.openM = new Map()), k = level * 1e6 + Math.floor(c[0] * 5) * 1000 + Math.floor(c[1] * 5);
   let v = M.get(k); if (v !== undefined) return v;
   const f = G.world.floors.get(level), C = B.mo.candidates(level).all; let n = 0, s = 0;
   for (let i = 7; n < 24 && i < C.length * 3; i += 97) { const q = C[i % C.length], d = Math.hypot(q[0] - c[0], q[1] - c[1]); if (d > 24 || d < 2) continue; n++; if (!f.grid.losBlocked(q[0], 1.6, q[1], c[0], 1.6, c[1], { ignoreDyn: true })) s++; }
@@ -170,13 +170,13 @@ function otherFloor(B, L) {
 // going there, along the way it would walk: is it in anyone's sight, or cutting across in front of them
 function wayThere(f, E, mine, their, late, x, z, from) {
   const g = f.grid, W = g.SW, w = g.nearestWalkable(x, z, 1); if (!w) return 1;
-  let i = w[1] * W + w[0], n = 0, bad = 0, k = 0;
+  let i = g.si(w[0], w[1]), n = 0, bad = 0, k = 0;
   while (mine[i] > 0 && n++ < 400) {
     let b = i; for (const j of [i + 1, i - 1, i + W, i - W]) if (mine[j] < mine[b]) b = j;
     if (b === i) break; i = b;
     if (n % 9) continue;
     const m = mine[i] * SS, t = their[i] * SS - late; if (m < 0.8) break;
-    k++; if (m * 0.7 + 1.5 > t) bad += 1.5; else { const v = exposure(f, E, ((i % W) + 0.5) * SS, (((i / W) | 0) + 0.5) * SS); bad += v; }
+    k++; if (m * 0.7 + 1.5 > t) bad += 1.5; else { const q = g.sOf(i); bad += exposure(f, E, (q[0] + 0.5) * SS, (q[1] + 0.5) * SS); }
   }
   return k ? bad / k + Math.min(bad, 4) * 0.25 : 0;
 }
@@ -191,7 +191,7 @@ function wayOut(B, Q) {
   let list = [];
   const tryIt = (x, z, m, t, extra, o) => { list.push([-exposure(f, E, x, z) * 7 - m * 0.06 + Math.min(t, 30) * 0.1 + extra + Math.random() * 0.4, x, z, o]); };
   for (let n = 0, k = 0; n < 130 && k < 34; n++) {
-    const c = cands[(Math.random() * cands.length) | 0], i = Math.floor(c[1] * 5) * W + Math.floor(c[0] * 5), m = mine[i] * SS, t = their[i] * SS;
+    const c = cands[(Math.random() * cands.length) | 0], i = g.si(Math.floor(c[0] * 5), Math.floor(c[1] * 5)), m = mine[i] * SS, t = their[i] * SS;
     if (m > 45 || !ok(m, t) || t < 11) continue;
     k++; tryIt(c[0], c[1], m, t, -open(B, mo.level, c) * 1.5, { dest: { where: 'floor', level: mo.level, x: c[0], z: c[1] }, why: 'out of their way, on this floor' });
   }
@@ -217,7 +217,7 @@ function wayOut(B, Q) {
   if (list.length) return pick();
   // nothing it can get to first: the least bad corner, and still
   for (let n = 0; n < 60; n++) {
-    const c = cands[(Math.random() * cands.length) | 0], i = Math.floor(c[1] * 5) * W + Math.floor(c[0] * 5), m = mine[i] * SS, t = their[i] * SS;
+    const c = cands[(Math.random() * cands.length) | 0], i = g.si(Math.floor(c[0] * 5), Math.floor(c[1] * 5)), m = mine[i] * SS, t = their[i] * SS;
     if (m > 14 || m > t + 1) continue;
     tryIt(c[0], c[1], m, t, 0, { dest: { where: 'floor', level: mo.level, x: c[0], z: c[1] }, why: 'nowhere left to go: into a corner', cornered: true });
   }

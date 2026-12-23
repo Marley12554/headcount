@@ -16,10 +16,16 @@ export function isDoorChar(ch) { return ch === 'D' || ch === 'S' || ch === 'E' |
 const connects = (ch) => WALLISH.has(ch) || isDoorChar(ch) || ch === 'k' || ch === 'f' || ch === 'q';
 
 export class FloorGrid {
-  constructor(rows, { H = 2.8, y = 0, level = 0, doorH = 2.1, partH = 1.35 } = {}) {
+  // (x0, z0) is the world cell the map's first character stands on. Every cell (cx, cz) and subcell (sx, sz)
+  // a caller passes in or gets back is a world one, floor(x) and floor(x * SUB), and may be negative on a floor
+  // that runs north or west of the tower. Only the arrays start at 0: si/ci turn a world index into theirs,
+  // sOf turns one back, and in/inC say whether it's on the map at all.
+  constructor(rows, { H = 2.8, y = 0, level = 0, doorH = 2.1, partH = 1.35, x0 = 0, z0 = 0 } = {}) {
     this.rows = rows;
     this.W = rows[0].length;
     this.Hc = rows.length;
+    this.X0 = x0; this.Z0 = z0; this.X1 = x0 + this.W; this.Z1 = z0 + this.Hc; // cells, X1/Z1 just past the end
+    this.sx0 = x0 * SUB; this.sz0 = z0 * SUB; this.sx1 = this.X1 * SUB; this.sz1 = this.Z1 * SUB;
     for (const r of rows) if (r.length !== this.W) throw new Error('row length mismatch: ' + r.length + ' vs ' + this.W + ' :: ' + r);
     this.ceil = H; this.y = y; this.level = level; this.doorH = doorH; this.partH = partH;
     this.SW = this.W * SUB; this.SH = this.Hc * SUB;
@@ -37,11 +43,15 @@ export class FloorGrid {
     this.doorCells = [];
     this.parse();
   }
-  ch(cx, cz) { if (cx < 0 || cz < 0 || cx >= this.W || cz >= this.Hc) return ' '; return this.rows[cz][cx]; }
-  si(sx, sz) { return sz * this.SW + sx; }
+  ch(cx, cz) { return this.inC(cx, cz) ? this.rows[cz - this.Z0][cx - this.X0] : ' '; }
+  si(sx, sz) { return (sz - this.sz0) * this.SW + sx - this.sx0; }
+  ci(cx, cz) { return (cz - this.Z0) * this.W + cx - this.X0; }
+  sOf(i) { return [i % this.SW + this.sx0, ((i / this.SW) | 0) + this.sz0]; }
+  in(sx, sz) { return sx >= this.sx0 && sz >= this.sz0 && sx < this.sx1 && sz < this.sz1; }
+  inC(cx, cz) { return cx >= this.X0 && cz >= this.Z0 && cx < this.X1 && cz < this.Z1; }
 
   setSub(sx, sz, kind, iv, { mv = 1, occ = true, rend = true } = {}) {
-    if (sx < 0 || sz < 0 || sx >= this.SW || sz >= this.SH) return;
+    if (!this.in(sx, sz)) return;
     const i = this.si(sx, sz);
     this.k[i] = kind; this.mv[i] = mv ? 1 : 0; this.rend[i] = rend ? 1 : 0;
     this.lo0[i] = iv[0] ? iv[0][0] : 1; this.hi0[i] = iv[0] ? iv[0][1] : 0;
@@ -55,7 +65,7 @@ export class FloorGrid {
   parse() {
     const H = this.ceil;
     const full = [[0, H]];
-    for (let cz = 0; cz < this.Hc; cz++) for (let cx = 0; cx < this.W; cx++) {
+    for (let cz = this.Z0; cz < this.Z1; cz++) for (let cx = this.X0; cx < this.X1; cx++) {
       const c = this.ch(cx, cz);
       const bx = cx * SUB, bz = cz * SUB;
       const nE = this.ch(cx + 1, cz), nW = this.ch(cx - 1, cz), nN = this.ch(cx, cz - 1), nS = this.ch(cx, cz + 1);
@@ -137,8 +147,8 @@ export class FloorGrid {
   // material regions
   region(x0, z0, x1, z1, { wall, floor, ceil } = {}) {
     for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
-      if (x < 0 || z < 0 || x >= this.W || z >= this.Hc) continue;
-      const i = z * this.W + x;
+      if (!this.inC(x, z)) continue;
+      const i = this.ci(x, z);
       if (wall !== undefined) this.cellMat[i] = wall;
       if (floor !== undefined) this.floorMat[i] = floor;
       if (ceil !== undefined) this.ceilMat[i] = ceil;
@@ -154,7 +164,7 @@ export class FloorGrid {
     if (sx1 < sx0) { sx0 = sx1 = Math.floor((x0 + x1) / 2 * SUB); this.thinFixed = (this.thinFixed || 0) + 1; }
     if (sz1 < sz0) { sz0 = sz1 = Math.floor((z0 + z1) / 2 * SUB); this.thinFixed = (this.thinFixed || 0) + 1; }
     for (let sz = sz0; sz <= sz1; sz++) for (let sx = sx0; sx <= sx1; sx++) {
-      if (sx < 0 || sz < 0 || sx >= this.SW || sz >= this.SH) continue;
+      if (!this.in(sx, sz)) continue;
       const i = this.si(sx, sz);
       if (this.k[i] !== K.EMPTY && this.k[i] !== K.PROP) continue;
       this.k[i] = kind; this.mv[i] = mv ? 1 : 0; this.rend[i] = 0;
@@ -166,7 +176,7 @@ export class FloorGrid {
     const sx0 = Math.ceil(x0 * SUB - 0.5 + 1e-4), sx1 = Math.floor(x1 * SUB - 0.5 - 1e-4);
     const sz0 = Math.ceil(z0 * SUB - 0.5 + 1e-4), sz1 = Math.floor(z1 * SUB - 0.5 - 1e-4);
     for (let sz = sz0; sz <= sz1; sz++) for (let sx = sx0; sx <= sx1; sx++) {
-      if (sx < 0 || sz < 0 || sx >= this.SW || sz >= this.SH) continue;
+      if (!this.in(sx, sz)) continue;
       const i = this.si(sx, sz);
       if (this.k[i] !== K.PROP) continue;
       this.k[i] = K.EMPTY; this.mv[i] = 0; this.lo0[i] = 1; this.hi0[i] = 0; this.ol0[i] = 1; this.oh0[i] = 0;
@@ -177,7 +187,7 @@ export class FloorGrid {
     const sx0 = Math.ceil(x0 * SUB - 0.5 + 1e-4), sx1 = Math.floor(x1 * SUB - 0.5 - 1e-4);
     const sz0 = Math.ceil(z0 * SUB - 0.5 + 1e-4), sz1 = Math.floor(z1 * SUB - 0.5 - 1e-4);
     for (let sz = sz0; sz <= sz1; sz++) for (let sx = sx0; sx <= sx1; sx++) {
-      if (sx < 0 || sz < 0 || sx >= this.SW || sz >= this.SH) return false;
+      if (!this.in(sx, sz)) return false;
       const i = this.si(sx, sz);
       if (this.mv[i] || (this.k[i] !== K.EMPTY && this.k[i] !== K.STAIR)) return false;
     }
@@ -185,7 +195,7 @@ export class FloorGrid {
   }
 
   blockedAt(sx, sz) {
-    if (sx < 0 || sz < 0 || sx >= this.SW || sz >= this.SH) return true;
+    if (!this.in(sx, sz)) return true;
     const i = this.si(sx, sz);
     if (!this.mv[i]) return false;
     if (this.k[i] === K.SHAFT && this.shaftOpen && this.shaftOpen(sx, sz)) return false;
@@ -265,7 +275,7 @@ export class FloorGrid {
     let t0 = 0;
     for (let n = 0; n < 2000; n++) {
       const t1 = Math.min(tmx, tmz, 1);
-      if (sx >= 0 && sz >= 0 && sx < this.SW && sz < this.SH) {
+      if (this.in(sx, sz)) {
         const i = this.si(sx, sz);
         if (this.oh0[i] > this.ol0[i]) {
           const y0 = ay + dy * t0, y1 = ay + dy * t1;
@@ -297,7 +307,7 @@ export class FloorGrid {
     let t0 = 0;
     for (let n = 0; n < 2000; n++) {
       const t1 = Math.min(tmx, tmz, 1);
-      if (sx >= 0 && sz >= 0 && sx < this.SW && sz < this.SH) {
+      if (this.in(sx, sz)) {
         const i = this.si(sx, sz), kk = this.k[i];
         if ((kk === K.GLASS || kk === K.WINDOW) && this.mv[i]) {
           const y = ay + dy * (t0 + t1) / 2;
@@ -328,7 +338,7 @@ export class FloorGrid {
       let tmz = dz > 0 ? ((sz + 1) * SS - oz) / dz : dz < 0 ? (sz * SS - oz) / dz : Infinity;
       let t0 = 0, lastAxis = -1;
       for (let n = 0; n < 1000 && t0 < best; n++) {
-        if (sx >= 0 && sz >= 0 && sx < this.SW && sz < this.SH) {
+        if (this.in(sx, sz)) {
           const i = this.si(sx, sz);
           const t1 = Math.min(tmx, tmz);
           if (this.oh0[i] > this.ol0[i] && n > 0) {
@@ -390,12 +400,12 @@ export class FloorGrid {
   }
   // monster-blocked doors set by game: function(sx,sz) -> bool
   navOk(sx, sz) {
-    if (sx < 0 || sz < 0 || sx >= this.SW || sz >= this.SH) return false;
+    if (!this.in(sx, sz)) return false;
     const i = this.si(sx, sz);
     if (!this.walk[i]) return false;
     // doors the monster can't use: a per-cell table (rebuilt at the start of every path search), so the
     // search doesn't build a string key and look up a Map for every neighbour it tries
-    if (this.navCell) { if (this.navCell[((sz / SUB) | 0) * this.W + ((sx / SUB) | 0)]) return false; }
+    if (this.navCell) { if (this.navCell[this.ci(Math.floor(sx / SUB), Math.floor(sz / SUB))]) return false; }
     else if (this.navBlock && this.navBlock(sx, sz)) return false;
     return true;
   }
@@ -420,7 +430,7 @@ export class FloorGrid {
     if (!this._g || this._g.length !== N) { this._g = new Float32Array(N); this._p = new Int32Array(N); this._st = new Uint32Array(N); this._gen = 0; this._hi = new Int32Array(1024); this._hf = new Float32Array(1024); }
     const gs = this._g, par = this._p, st = this._st;
     const gen = (this._gen += 2);
-    const si = s[1] * W + s[0], gi = g[1] * W + g[0];
+    const X = this.sx0, Z = this.sz0, si = this.si(s[0], s[1]), gi = this.si(g[0], g[1]);
     // binary heap in typed arrays: no garbage per step (the old one swapped through temporary arrays,
     // which on a long search was most of its time and fed the garbage collector)
     let heap = this._hi, hf = this._hf, hn = 0;
@@ -439,7 +449,7 @@ export class FloorGrid {
       }
       return top;
     };
-    const h = (i) => { const x = i % W, z = (i / W) | 0; const ddx = Math.abs(x - g[0]), ddz = Math.abs(z - g[1]); return (ddx + ddz) + (1.414 - 2) * Math.min(ddx, ddz); };
+    const h = (i) => { const x = i % W + X, z = ((i / W) | 0) + Z; const ddx = Math.abs(x - g[0]), ddz = Math.abs(z - g[1]); return (ddx + ddz) + (1.414 - 2) * Math.min(ddx, ddz); };
     gs[si] = 0; par[si] = -1; st[si] = gen; push(si, h(si));
     let n = 0, found = false;
     const DX = [1, -1, 0, 0, 1, 1, -1, -1], DZ = [0, 0, 1, -1, 1, -1, 1, -1], DC = [1, 1, 1, 1, 1.414, 1.414, 1.414, 1.414];
@@ -448,13 +458,13 @@ export class FloorGrid {
       if (st[c] === gen + 1) continue;
       st[c] = gen + 1;
       if (c === gi) { found = true; break; }
-      const cx = c % W, cz = (c / W) | 0;
+      const cx = c % W + X, cz = ((c / W) | 0) + Z;
       for (let k = 0; k < 8; k++) {
         const ddx = DX[k], ddz = DZ[k], cost = DC[k];
         const nx = cx + ddx, nz = cz + ddz;
         if (!this.navOk(nx, nz)) continue;
         if (ddx && ddz && (!this.navOk(cx + ddx, cz) || !this.navOk(cx, cz + ddz))) continue;
-        const ni = nz * W + nx;
+        const ni = (nz - Z) * W + nx - X;
         if (st[ni] === gen + 1) continue;
         const ex = extra ? extra(nx, nz) : 0;
         if (ex >= 1e6) continue; // (shut to this walker: a locked door it knows of)
@@ -464,7 +474,7 @@ export class FloorGrid {
     }
     if (!found) return null;
     const pts = [];
-    for (let c = gi; c !== -1; c = par[c]) pts.push([(c % W + 0.5) * SS, (((c / W) | 0) + 0.5) * SS]);
+    for (let c = gi; c !== -1; c = par[c]) pts.push([(c % W + X + 0.5) * SS, (((c / W) | 0) + Z + 0.5) * SS]);
     pts.reverse();
     return this.smoothPath(pts, extra);
   }
@@ -519,7 +529,7 @@ export function buildGridMeshes(g, matFor, { baseboard = true } = {}) {
     return res.filter((a) => a[1] - a[0] > 0.005);
   };
   const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-  for (let sz = 0; sz < g.SH; sz++) for (let sx = 0; sx < g.SW; sx++) {
+  for (let sz = g.sz0; sz < g.sz1; sz++) for (let sx = g.sx0; sx < g.sx1; sx++) {
     const i = g.si(sx, sz);
     if (!g.rend[i]) continue;
     const A = ivOf(i);
@@ -530,7 +540,7 @@ export function buildGridMeshes(g, matFor, { baseboard = true } = {}) {
       const [ddx, ddz] = dirs[d];
       const nx = sx + ddx, nz = sz + ddz;
       let B = [], outside = false;
-      if (nx < 0 || nz < 0 || nx >= g.SW || nz >= g.SH) outside = true;
+      if (!g.in(nx, nz)) outside = true;
       else {
         const ni = g.si(nx, nz);
         if (g.rend[ni] || g.k[ni] === K.SHAFT || g.k[ni] === K.FILL) B = ivOf(ni);
@@ -549,7 +559,7 @@ export function buildGridMeshes(g, matFor, { baseboard = true } = {}) {
           mcx = c2x; mcz = c2z;
         }
       }
-      const cm = outside ? -1 : g.cellMat[Math.max(0, Math.min(g.Hc - 1, mcz)) * g.W + Math.max(0, Math.min(g.W - 1, mcx))];
+      const cm = outside ? -1 : g.cellMat[g.ci(Math.max(g.X0, Math.min(g.X1 - 1, mcx)), Math.max(g.Z0, Math.min(g.Z1 - 1, mcz)))];
       // stairwell-facing faces are drawn by the stairwell
       if (!outside && g.ch(Math.floor(nx / SUB), Math.floor(nz / SUB)) === 's') continue;
       if (!outside && g.excl && g.excl.some((e) => (nx + 0.5) * SS > e[0] && (nx + 0.5) * SS < e[2] && (nz + 0.5) * SS > e[1] && (nz + 0.5) * SS < e[3])) continue;
@@ -572,7 +582,7 @@ export function buildGridMeshes(g, matFor, { baseboard = true } = {}) {
     }
     // horizontal faces (tops/bottoms of intervals not at floor/ceil)
     for (const [lo, hi] of A) {
-      const mat = matFor(kind, g.cellMat[cz * g.W + cx], false, true);
+      const mat = matFor(kind, g.cellMat[g.ci(cx, cz)], false, true);
       if (!mat) continue;
       if (hi < H - 0.005) { const key = `T|${hi.toFixed(3)}|${mat}|${sz}`; let r = tops.get(key); if (!r) { r = { y: hi, up: true, mat, sz, segs: [] }; tops.set(key, r); } r.segs.push(sx); }
       if (lo > 0.005) { const key = `B|${lo.toFixed(3)}|${mat}|${sz}`; let r = tops.get(key); if (!r) { r = { y: lo, up: false, mat, sz, segs: [] }; tops.set(key, r); } r.segs.push(sx); }
@@ -640,24 +650,24 @@ export function buildGridMeshes(g, matFor, { baseboard = true } = {}) {
 
 // floor or ceiling quads by material map; greedy rectangles over cells
 export function buildPlanes(g, matArr, y, up, skip) {
-  const W = g.W, H = g.Hc;
+  const W = g.W, H = g.Hc, X = g.X0, Z = g.Z0; // (x, z below count from the map's corner)
   const used = new Uint8Array(W * H);
   const buckets = new Map();
   for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
     const i = z * W + x;
-    if (used[i] || skip(x, z)) continue;
+    if (used[i] || skip(x + X, z + Z)) continue;
     const m = matArr[i];
     if (m === null || m === undefined || m < 0) { used[i] = 1; continue; }
     let w = 1;
-    while (x + w < W && !used[i + w] && !skip(x + w, z) && matArr[i + w] === m) w++;
+    while (x + w < W && !used[i + w] && !skip(x + w + X, z + Z) && matArr[i + w] === m) w++;
     let h = 1;
     outer: while (z + h < H) {
-      for (let k = 0; k < w; k++) { const j = (z + h) * W + x + k; if (used[j] || skip(x + k, z + h) || matArr[j] !== m) break outer; }
+      for (let k = 0; k < w; k++) { const j = (z + h) * W + x + k; if (used[j] || skip(x + k + X, z + h + Z) || matArr[j] !== m) break outer; }
       h++;
     }
     for (let dz = 0; dz < h; dz++) for (let dx = 0; dx < w; dx++) used[(z + dz) * W + x + dx] = 1;
     let b = buckets.get(m); if (!b) { b = { p: [], n: [], u: [], idx: [] }; buckets.set(m, b); }
-    let rects = [[x, z, x + w, z + h]];
+    let rects = [[x + X, z + Z, x + w + X, z + h + Z]];
     for (const e of g.excl || []) {
       const nr = [];
       for (const r of rects) {

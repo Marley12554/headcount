@@ -86,7 +86,7 @@ export function unisexRestroom(floor, B, g, { seed = 1, tile = 'wall_rest' } = {
   const pal = floor.pal;
   // walls, floor: tile inside the room
   const wi = palIndex(pal.wall, tile), fi = palIndex(pal.floor, 'fl_tile_wc'), ci = palIndex(pal.ceil, 'ce_tile_wc');
-  for (let z = 18; z <= 22; z++) for (let x = 26; x <= 28; x++) { const i = z * g.W + x; g.cellMat[i] = wi; g.floorMat[i] = fi; g.ceilMat[i] = ci; }
+  for (let z = 18; z <= 22; z++) for (let x = 26; x <= 28; x++) { const i = g.ci(x, z); g.cellMat[i] = wi; g.floorMat[i] = fi; g.ceilMat[i] = ci; }
   // the doorway: 1 m wide (x 27..28) on the centre line, a header over it at door height
   for (const [scx, i0, i1] of [[26, 3, 4], [28, 0, 1]]) for (let i = i0; i <= i1; i++) g.setSub(scx * SUB + i, 23 * SUB + 2, K.WALL, [[0, H]]);
   for (let i = 0; i < SUB; i++) g.setSub(27 * SUB + i, 23 * SUB + 2, K.DOOR, [[HEAD, H]], { mv: 0, occ: true });
@@ -233,7 +233,7 @@ export function unisexRestroom(floor, B, g, { seed = 1, tile = 'wall_rest' } = {
 export function janitorCloset(floor, B, g, { seed = 1 } = {}) {
   const H = g.ceil, pal = floor.pal;
   const wi = palIndex(pal.wall, 'wall_core'), fi = palIndex(pal.floor, 'fl_conc');
-  for (let z = 18; z <= 22; z++) for (let x = 23; x <= 24; x++) { g.cellMat[z * g.W + x] = wi; g.floorMat[z * g.W + x] = fi; }
+  for (let z = 18; z <= 22; z++) for (let x = 23; x <= 24; x++) { const i = g.ci(x, z); g.cellMat[i] = wi; g.floorMat[i] = fi; }
   sign(B, 'JANITOR', 24.75, 1.6, 23.62, 0, 0.36, 0.11, { bg: '#2a2c2e', font: 'bold 30px Arial' });
   // mop sink: a low terrazzo basin in the north-west corner, a tap and a hose above it
   const mx = 22.6 + 0.33, mz = 17.6 + 0.33;

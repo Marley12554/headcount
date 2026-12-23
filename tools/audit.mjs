@@ -359,7 +359,7 @@ if (run('float')) {
       const g = f.grid, y0 = q.y0 - f.y - EPS, y1 = q.y1 - f.y + EPS;
       const sx0 = Math.floor((q.x0 - EPS) * 5), sx1 = Math.floor((q.x1 + EPS) * 5), sz0 = Math.floor((q.z0 - EPS) * 5), sz1 = Math.floor((q.z1 + EPS) * 5);
       for (let sz = sz0; sz <= sz1; sz++) for (let sx = sx0; sx <= sx1; sx++) {
-        if (sx < 0 || sz < 0 || sx >= g.SW || sz >= g.SH) continue;
+        if (!g.in(sx, sz)) continue;
         const i = g.si(sx, sz), k = g.k[i];
         if (k === 0 || k === 9 || k === 7) continue; // empty, stair hole, rasterized prop (not a surface)
         const ivs = [[g.lo0[i], g.hi0[i]], [g.lo1[i], g.hi1[i]]];
@@ -518,11 +518,11 @@ if (run('pipes')) {
         if (pt.y >= f.y && pt.y <= f.y + f.grid.ceil) room = f;
       }
       // between one floor's ceiling and the next one's floor: inside the slab
-      if (!room) { const g0 = W.floors.values().next().value.grid; return pt.y < hi && pt.x >= 0 && pt.z >= 0 && pt.x <= g0.SW / 5 && pt.z <= g0.SH / 5; }
+      if (!room) { const g0 = W.floors.values().next().value.grid; return pt.y < hi && pt.x >= g0.X0 && pt.z >= g0.Z0 && pt.x <= g0.X1 && pt.z <= g0.Z1; }
       for (const f of [room]) {
         const g = f.grid, ly = pt.y - f.y;
         const sx = Math.floor(pt.x * 5), sz = Math.floor(pt.z * 5);
-        if (sx < 0 || sz < 0 || sx >= g.SW || sz >= g.SH) continue;
+        if (!g.in(sx, sz)) continue;
         const i = g.si(sx, sz), k = g.k[i];
         if (k === 0 || k === 9 || k === 7) continue;
         const ivs = [[g.lo0[i], g.hi0[i]], [g.lo1[i], g.hi1[i]]];
@@ -1021,7 +1021,7 @@ if (run('wallprops')) {
     const cast = (g, x, z, dx, dz, ly) => {
       for (let t = 0; t <= 3; t += 0.005) {
         const sx = Math.floor((x + dx * t) * SUB), sz = Math.floor((z + dz * t) * SUB);
-        if (sx < 0 || sz < 0 || sx >= g.SW || sz >= g.SH) return 9;
+        if (!g.in(sx, sz)) return 9;
         const i = g.si(sx, sz);
         if (!SOLID.has(g.k[i])) continue;
         if ((ly >= g.lo0[i] && ly <= g.hi0[i]) || (ly >= g.lo1[i] && ly <= g.hi1[i])) return t;
@@ -1031,7 +1031,7 @@ if (run('wallprops')) {
     const castAny = (g, x, z, dx, dz, ly) => {
       for (let t = 0; t <= 3; t += 0.005) {
         const sx = Math.floor((x + dx * t) * SUB), sz = Math.floor((z + dz * t) * SUB);
-        if (sx < 0 || sz < 0 || sx >= g.SW || sz >= g.SH) return 9;
+        if (!g.in(sx, sz)) return 9;
         const i = g.si(sx, sz);
         if (g.k[i] && ((ly >= g.lo0[i] && ly <= g.hi0[i]) || (ly >= g.lo1[i] && ly <= g.hi1[i]) || (ly >= g.ol0[i] && ly <= g.oh0[i]))) return t;
       }
@@ -1041,7 +1041,7 @@ if (run('wallprops')) {
       const f = p.L === undefined ? null : G.world.floors.get(p.L);
       if (!f) { skipped++; if (globalThis.__WP_DBG) fail.push(`skipped ${p.kind} L${p.L} ${p.x.toFixed(1)},${p.z.toFixed(1)}`); continue; }
       const g = f.grid, ly = p.y + (p.mount ? 0 : Math.min(p.h, 1.2) * 0.5); // y is floor-local
-      if (p.x < 0 || p.z < 0 || p.x * SUB >= g.SW || p.z * SUB >= g.SH) { skipped++; continue; }
+      if (p.x < g.X0 || p.z < g.Z0 || p.x >= g.X1 || p.z >= g.Z1) { skipped++; continue; }
       n++;
       const sx = -p.fz, sz = p.fx, half = Math.max(0, p.w / 2 - 0.08);
       let gb = 9, gf = 9;
@@ -1082,9 +1082,9 @@ if (run('invisible')) {
       for (const f of floors) {
         if (y1 < f.y + 0.1 || y0 > f.y + f.grid.ceil - 0.05) continue; // anything between ankle height and the ceiling
         const g = f.grid, cv = cover.get(f);
-        const sx0 = Math.max(0, Math.floor(x0 * SUB)), sx1 = Math.min(g.SW - 1, Math.floor(x1 * SUB)), sz0 = Math.max(0, Math.floor(z0 * SUB)), sz1 = Math.min(g.SH - 1, Math.floor(z1 * SUB));
+        const sx0 = Math.max(g.sx0, Math.floor(x0 * SUB)), sx1 = Math.min(g.sx1 - 1, Math.floor(x1 * SUB)), sz0 = Math.max(g.sz0, Math.floor(z0 * SUB)), sz1 = Math.min(g.sz1 - 1, Math.floor(z1 * SUB));
         if (sx1 - sx0 > 400 || sz1 - sz0 > 400) continue;
-        for (let sz = sz0; sz <= sz1; sz++) for (let sx = sx0; sx <= sx1; sx++) cv[sz * g.SW + sx] = 1;
+        for (let sz = sz0; sz <= sz1; sz++) for (let sx = sx0; sx <= sx1; sx++) cv[g.si(sx, sz)] = 1;
       }
     };
     let meshes = 0;
@@ -1111,15 +1111,15 @@ if (run('invisible')) {
     for (const f of floors) {
       const g = f.grid, cv = cover.get(f), seen = new Uint8Array(g.SW * g.SH);
       // a blocked cell you can walk up to (a free cell beside it) with nothing drawn in it
-      const free = (sx, sz) => sx >= 0 && sz >= 0 && sx < g.SW && sz < g.SH && !g.mv[sz * g.SW + sx];
+      const free = (sx, sz) => g.in(sx, sz) && !g.mv[g.si(sx, sz)];
       const bad = (i) => { if (!g.mv[i] || !(g.lo0[i] < 1.2 && g.hi0[i] > 0.3) || g.k[i] === 13 || g.k[i] === 10 || cv[i]) return false;
-        const sx = i % g.SW, sz = (i - sx) / g.SW; return free(sx + 1, sz) || free(sx - 1, sz) || free(sx, sz + 1) || free(sx, sz - 1); };
+        const [sx, sz] = g.sOf(i); return free(sx + 1, sz) || free(sx - 1, sz) || free(sx, sz + 1) || free(sx, sz - 1); };
       for (let i = 0; i < g.SW * g.SH; i++) if (g.mv[i] && g.lo0[i] < 1.2) blocked++;
       for (let i = 0; i < g.SW * g.SH; i++) {
         if (seen[i] || !bad(i)) continue;
         const q = [i]; seen[i] = 1; let n = 0, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; const kinds = new Set();
-        while (q.length) { const j = q.pop(); n++; const sx = j % g.SW, sz = (j - sx) / g.SW; kinds.add(KN[g.k[j]]); x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); z0 = Math.min(z0, sz); z1 = Math.max(z1, sz);
-          for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = sx + dx, nz = sz + dz; if (nx < 0 || nz < 0 || nx >= g.SW || nz >= g.SH) continue; const k = nz * g.SW + nx; if (!seen[k] && bad(k)) { seen[k] = 1; q.push(k); } } }
+        while (q.length) { const j = q.pop(); n++; const [sx, sz] = g.sOf(j); kinds.add(KN[g.k[j]]); x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); z0 = Math.min(z0, sz); z1 = Math.max(z1, sz);
+          for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = sx + dx, nz = sz + dz; if (!g.in(nx, nz)) continue; const k = g.si(nx, nz); if (!seen[k] && bad(k)) { seen[k] = 1; q.push(k); } } }
         if (n < 8) { small++; continue; } // a cell or two round a prop's edge: rounding to the 20 cm grid
         runs++;
         fail.push(`${f.name || 'L' + f.level}: ${n} blocked cells with nothing drawn (${[...kinds].join('/')}), x ${(x0 / SUB).toFixed(1)}-${((x1 + 1) / SUB).toFixed(1)}, z ${(z0 / SUB).toFixed(1)}-${((z1 + 1) / SUB).toFixed(1)}`);

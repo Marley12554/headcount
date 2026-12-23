@@ -366,7 +366,7 @@ if (want(9)) {
     // a long open run of floor: start, direction, the length that's clear with a metre and a half either side
     let lane = null;
     // (scanned over the whole floor, half a metre apart, the longest such run wins)
-    for (let x = 2; x < g.W - 2 && !lane; x += 0.5) for (let z = 2; z < g.Hc - 2 && !lane; z += 0.5) {
+    for (let x = g.X0 + 2; x < g.X1 - 2 && !lane; x += 0.5) for (let z = g.Z0 + 2; z < g.Z1 - 2 && !lane; z += 0.5) {
       if (!g.navOk(Math.floor(x * 5), Math.floor(z * 5))) continue;
       for (const [dx, dz] of [[1, 0], [0, 1]]) {
         const L = 21, ok = (o) => g.walkLine(x - dz * o, z + dx * o, x + dx * L - dz * o, z + dz * L + dx * o);
