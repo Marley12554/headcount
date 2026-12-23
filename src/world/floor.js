@@ -5,7 +5,7 @@ import { M } from '../render/materials.js';
 import { Door, doorInteract, HEAD } from '../game/doors.js';
 import { G, levelY } from '../game/state.js';
 import * as P from './props.js';
-import { STAIR, FOOT } from './mapdraw.js';
+import { STAIR, STAIRS, FOOT, nearestStair } from './mapdraw.js';
 import { clamp, damp } from '../util.js';
 import { sign } from '../game/things.js';
 
@@ -151,10 +151,12 @@ export class Floor {
     const def = this.def, g = this.grid, B = this.B;
     if (def.excl) g.excl = def.excl;
     else if (def.core !== false) g.excl = [[STAIR.x0, STAIR.z0, STAIR.x1, STAIR.z1], [22.6, 13.6, 26.4, 17.4]];
+    const sb = STAIRS[1], hasB = g.ch(...sb.doorCell) === 'S';
+    if (hasB) g.excl = [...(g.excl || []), [sb.x0, sb.z0, sb.x1, sb.z1]];
     this.prepareDoorways();
     if (def.build) def.build(this, B, g);
     yield;
-    if (STAIR_B[this.level]) this.stairB(STAIR_B[this.level]);
+    if (STAIR_B[this.level] && !hasB) this.stairB(STAIR_B[this.level]);
     // doors
     for (const dc of g.doorCells) {
       const ch = dc.ch;
@@ -248,7 +250,7 @@ export class Floor {
       if (ch === 'E' || ch === 'e') continue;
       const o = (def.doors && def.doors[ch]) || {};
       if (o.skip) continue;
-      dc.hinge = ch === 'S' ? 1 : (o.hinge ?? ((dc.cx + dc.cz) % 2));
+      dc.hinge = ch === 'S' ? (nearestStair(dc.cx + 0.5, dc.cz + 0.5).turn ? 0 : 1) : (o.hinge ?? ((dc.cx + dc.cz) % 2));
       // door header at frame height across the cell
       for (let i = 0; i < SUB; i++) {
         const sx = dc.axis === 'x' ? dc.cx * SUB + i : dc.cx * SUB + 2, sz = dc.axis === 'x' ? dc.cz * SUB + 2 : dc.cz * SUB + i;

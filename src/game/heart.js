@@ -8,7 +8,7 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const placeOf = (pos, zone) => {
   const k = zone ? zone.kind : 'outside';
   if (k === 'floor' || k === 'plenum') return { where: 'floor', level: zone.level };
-  if (k === 'stair' || k === 'elev') return { where: k, level: Math.round(pos.y / 4) };
+  if (k === 'stair' || k === 'elev') return { where: k, level: Math.round(pos.y / 4), stair: zone.stair };
   return { where: 'outside', level: null };
 };
 // the audio is scheduled this far ahead, and the throb at the edges of the view waits the same, so they land together
@@ -25,7 +25,7 @@ export class Heart {
     if (!mo.active || (G.state !== 'play' && G.state !== 'cut')) { this.why = ''; return clamp((p.fear || 0) * 0.7, 0, 1); }
     const B = mo.brain || {}, plan = B.plan;
     const me = B.myPlace ? B.myPlace() : { where: 'floor', level: mo.level }, pp = placeOf(p.pos, p.zone);
-    const same = me.where === pp.where && (me.level === pp.level || me.where === 'stair');
+    const same = me.where === pp.where && (me.where === 'stair' ? me.stair === pp.stair : me.level === pp.level);
     const d = same ? Math.hypot(mo.pos.x - p.pos.x, mo.pos.z - p.pos.z) + Math.max(0, Math.abs(mo.pos.y - p.pos.y) - 1.5) : Infinity;
     const close = clamp((16 - d) / 13, 0, 1); // 1 within 3 m, nothing past 16 m
     const bel = B.k && B.k.belief, age = bel && bel.who === 'player' ? G.t - bel.t : Infinity;

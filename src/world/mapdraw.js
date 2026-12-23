@@ -20,6 +20,37 @@ export const CORE = [
 export const CORE_X = 18, CORE_Z = 13;
 // stairwell interior (world) and elevator car rect
 export const STAIR = { x0: 18.6, x1: 22.4, z0: 13.6, z1: 21.4, land: 18.4, mid: 15.3, wx0: 20.1, wx1: 20.9 };
+// ---------- the stairwells ----------
+// One stairwell is drawn, round STAIR above. Where each real one stands is a StairPlace: Stair A is right there, and
+// Stair B is the same shaft turned half round into the south-west corner, so its door faces east into the building.
+// Anything that has to do with stairs works in the drawn stairwell's own coordinates ("local") and turns them with
+// X/Z, which go both ways (a half turn undoes itself). Which stairwell a point belongs to is never stored apart from
+// the point: stairAt says which shaft it is inside of, nearestStair whose door it is nearest to.
+export class StairPlace {
+  constructor(id, min, max, turn = null) {
+    this.id = id; this.name = 'STAIR ' + id; this.min = min; this.max = max; this.turn = turn; this.s = turn ? -1 : 1;
+    const ax = this.X(STAIR.x0), bx = this.X(STAIR.x1), az = this.Z(STAIR.z0), bz = this.Z(STAIR.z1);
+    this.x0 = Math.min(ax, bx); this.x1 = Math.max(ax, bx); this.z0 = Math.min(az, bz); this.z1 = Math.max(az, bz);
+    this.out = -this.s;                                  // the world x direction from the door out onto the floor
+    this.doorX = this.X(18.5); this.doorZ = this.Z(20.5); // the middle of the door cell
+    this.mouth = this.at(18.3, 20.6);                    // in the doorway, on the floor's side
+    this.floorPt = this.at(17.55, 20.6);                 // just outside the door, on the floor
+    this.landPt = this.at(19.6, 20.6);                   // just inside it, on the landing
+    this.well = null;                                    // the built Stairwell (world.addStair)
+  }
+  X(x) { return this.turn ? this.turn[0] - x : x; }
+  Z(z) { return this.turn ? this.turn[1] - z : z; }
+  at(x, z) { return [this.X(x), this.Z(z)]; }
+  get doorCell() { return [Math.floor(this.doorX), Math.floor(this.doorZ)]; }
+  inside(x, z, pad = 0) { return x > this.x0 - pad && x < this.x1 + pad && z > this.z0 - pad && z < this.z1 + pad; }
+  has(L) { return L >= this.min && L <= this.max; }
+  door(L) { return this.well ? this.well.door(L) : undefined; }
+  toDoor(x, z) { return Math.hypot(x - this.doorX, z - this.doorZ); }
+}
+export const STAIRS = [new StairPlace('A', -2, 20), new StairPlace('B', -2, 2, [23, 49])];
+export const stairAt = (x, z, pad = 0) => STAIRS.find((s) => s.inside(x, z, pad)) || null;
+// the stairwell whose door is nearest (on storey L, if given: only those that go there)
+export const nearestStair = (x, z, L = null) => { let b = null, bd = 1e9; for (const s of STAIRS) if (L === null || s.has(L)) { const d = s.toDoor(x, z); if (d < bd) { bd = d; b = s; } } return b || STAIRS[0]; };
 export const ELEV = { x0: 22.75, x1: 26.25, z0: 13.75, z1: 17.25, doorX: 24.5, doorZ: 13.5 };
 
 export class MapDraw {
@@ -55,6 +86,12 @@ export class MapDraw {
         this.set(CORE_X + i, CORE_Z + j, ch);
       }
     });
+    return this;
+  }
+  // Stair B's shaft: the core's stairwell cells, turned half round into the south-west corner
+  stairB() {
+    const s = STAIRS[1];
+    for (let j = 0; j < 9; j++) for (let i = 0; i < 5; i++) this.set(...s.at(CORE_X + i + 0.5, CORE_Z + j + 0.5).map(Math.floor), CORE[j][i]);
     return this;
   }
   rows() { return this.g.map((r) => r.join('')); }

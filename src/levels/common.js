@@ -1,4 +1,5 @@
 // Shared dressing for the core (stair door side, elevator lobby face, restrooms) and small helpers.
+import { STAIRS } from '../world/mapdraw.js';
 import * as THREE from 'three';
 import * as P from '../world/props.js';
 import { defineMat, M } from '../render/materials.js';
@@ -21,9 +22,12 @@ export function exitFixture(floor, x, y, z) {
 export function coreDressing(floor, B, g, { restrooms = true, seed = 1, wall = 'wall_rest', sign2 = null } = {}) {
   const L = floor.level;
   // stair door, floor side
-  P.exitSign(B, 18.37, 2.3, 20.5, Math.PI / 2);
-  exitFixture(floor, 18.1, 2.2, 20.5);
-  sign(B, 'STAIR A', 18.39, 1.62, 19.72, -Math.PI / 2, 0.36, 0.1, { bg: '#1d2a22', fg: '#cfe8d8' });
+  for (const s of STAIRS) {
+    if (g.ch(...s.doorCell) !== 'S') continue;
+    P.exitSign(B, s.X(18.37), 2.3, s.Z(20.5), s.s * Math.PI / 2);
+    exitFixture(floor, s.X(18.1), 2.2, s.Z(20.5));
+    sign(B, s.name, s.X(18.39), 1.62, s.Z(19.72), -s.s * Math.PI / 2, 0.36, 0.1, { bg: '#1d2a22', fg: '#cfe8d8' });
+  }
   // floor number + elevator signage on the core's north face
   sign(B, floorName(L), 23.2, 1.55, 13.385, Math.PI, 0.22, 0.22, { font: 'bold 44px Arial', bg: '#202224' });
   if (L <= 11) sign(B, 'LOW RISE  B2 – 12', 24.5, 2.55, 13.385, Math.PI, 0.9, 0.11, { bg: '#202224', font: 'bold 22px Arial' });

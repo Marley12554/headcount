@@ -51,10 +51,10 @@ await ev(() => {
   H.allDoors = () => {
     const out = [];
     for (const [L, f] of W.floors) for (const d of f.doors) out.push({ d, L, f, stair: false });
-    for (const [L, d] of W.stair.doors) out.push({ d, L, f: W.floors.get(L), stair: true });
+    for (const st of W.stairs) for (const [L, d] of st.doors) out.push({ d, L, f: W.floors.get(L), stair: true, id: st.id });
     return out;
   };
-  H.tag = (x) => `L${x.L} ${x.stair ? 'stair door' : (x.d.name || x.d.kind)} @${x.d.mid.x.toFixed(1)},${x.d.mid.z.toFixed(1)}`;
+  H.tag = (x) => `L${x.L} ${x.stair ? 'stair ' + x.id + ' door' : (x.d.name || x.d.kind)} @${x.d.mid.x.toFixed(1)},${x.d.mid.z.toFixed(1)}`;
   H.inScene = (o) => { let p = o; while (p) { if (p === G.scene) return true; p = p.parent; } return false; };
   // put the player at (x, y, z) facing (yaw), zone resolved
   H.place = (x, y, z, yaw = 0) => { G.game.tp(x, y, z, yaw, 0); G.player.vel.set(0, 0); G.player.stamina = 1; G.player.exhausted = false; };
@@ -86,12 +86,13 @@ if (run('reveal')) {
     G.game.paused = false;
     for (let i = 0; i < 4; i++) await frame();
     let n = 0;
-    for (const [L, d] of G.world.stair.doors) {
+    for (const st of G.world.stairs) for (const [L, d] of st.doors) {
       if (d.barricade) continue;
-      G.game.tp(19.3, L * 4, 20.6, -Math.PI / 2, 0);
+      const [px, pz] = st.place.at(19.3, 20.6);
+      G.game.tp(px, L * 4, pz, st.place.out * Math.PI / 2, 0);
       for (let i = 0; i < 3; i++) await frame();
       const p0 = R.info.programs.length, t0 = R.info.memory.textures, lock = d.lock; d.lock = null;
-      d.open(19.3, 20.6);
+      d.open(px, pz);
       for (let i = 0; i < 8; i++) await frame();
       const dp = R.info.programs.length - p0, dt = R.info.memory.textures - t0;
       if (dp || dt) fail.push(`L${L}: first sight of the floor through its stair door compiled ${dp} shader(s) and uploaded ${dt} texture(s)`);
@@ -566,15 +567,17 @@ if (run('pipes')) {
 if (run('stairs')) {
   const res = await ev(() => {
     const G = __G, W = G.world, fail = [], THREE = G.THREE;
-    const st = W.stair, S = { x0: 18.6, x1: 22.4, z0: 13.6, z1: 21.4, land: 18.4, mid: 15.3, wx0: 20.1, wx1: 20.9 };
+    let sum = [];
+    for (const st of W.stairs) {
+    const PL = st.place, nf = fail.length, S = { x0: 18.6, x1: 22.4, z0: 13.6, z1: 21.4, land: 18.4, mid: 15.3, wx0: 20.1, wx1: 20.9 };
     // the flights are measured on what's drawn: rays straight down onto every tread, straight up into every
     // flight's underside, and in from the side of every step, against the stairwell's own meshes
     const meshes = []; st.group.traverse((m) => { if (m.isMesh) meshes.push(m); });
     const rc = new THREE.Raycaster();
-    const cast = (o, d, far = 3) => { rc.set(new THREE.Vector3(...o), new THREE.Vector3(...d)); rc.far = far; const h = rc.intersectObjects(meshes, false)[0]; return h ? h.distance : null; };
+    const cast = (o, d, far = 3) => { rc.set(new THREE.Vector3(PL.X(o[0]), o[1], PL.Z(o[2])), new THREE.Vector3(d[0] * PL.s, d[1], d[2] * PL.s)); rc.far = far; const h = rc.intersectObjects(meshes, false)[0]; return h ? h.distance : null; };
     const run = S.land - S.mid, NST = 12, t = run / NST, hR = 2 / NST;
     const rises = [], gaps = [], unders = [], sides = []; let flights = 0;
-    const L0 = -2, L1 = 20;
+    const L0 = PL.min, L1 = PL.max;
     for (let L = L0; L < L1; L++) for (const fl of ['E', 'W']) {
       flights++;
       const base = fl === 'E' ? L * 4 : L * 4 + 2, xa = fl === 'E' ? S.wx1 : S.x0, xb = fl === 'E' ? S.x1 : S.wx0, xc = (xa + xb) / 2;
@@ -605,20 +608,24 @@ if (run('stairs')) {
     for (const a of [gaps, unders, sides]) if (a.length) fail.push(...a.slice(0, 8), ...(a.length > 8 ? [`... ${a.length - 8} more`] : []));
     // each floor's slab is at its landing height, and the floor zone ground matches the stair ground at the door
     for (const [L, f] of W.floors) {
-      const sg = st.ground(18.7, 20.6, L * 4);
+      if (!PL.has(L)) continue;
+      const sg = st.ground(...PL.at(18.7, 20.6), L * 4);
       if (Math.abs(f.y - L * 4) > 1e-6) fail.push(`L${L}: floor at y ${f.y}, not ${L * 4}`);
       if (Math.abs(sg - f.y) > 1e-6) fail.push(`L${L}: stair landing ${sg} vs floor ${f.y}`);
     }
     // the bottom (B2): the space under the stairs is floor you can walk into, down to the low end under the half
     // landing, where you have to crouch; the stairs up still start where they did
     const yb = L0 * 4;
-    for (const [x, z] of [[19.3, 17.2], [19.3, 15.8], [20.5, 16.5], [19.4, 14.2]]) {
+    for (const [x, z] of [[19.3, 17.2], [19.3, 15.8], [20.5, 16.5], [19.4, 14.2]].map((q) => PL.at(...q))) {
       const g = st.ground(x, z, yb); if (Math.abs(g - yb) > 1e-6) fail.push(`B2: ground under the stairs at ${x},${z} is ${g}, not the floor`);
       const [cx, cz] = st.collide(x, z, 0.3, yb); if (Math.hypot(cx - x, cz - z) > 1e-3) fail.push(`B2: can't stand under the stairs at ${x},${z} (pushed to ${cx.toFixed(2)},${cz.toFixed(2)})`);
     }
-    if (!st.crouchAt({ x: 19.4, y: yb, z: 14.2 })) fail.push('B2: no crouch under the half landing');
-    if (st.crouchAt({ x: 19.3, y: yb, z: 17.2 })) fail.push('B2: crouch forced where there is headroom');
-    return { fail, summary: `${flights} flights measured on the drawn stairs, riser ${(r0 * 1000).toFixed(1)} mm, ${rises.length} treads, ${sides.length} side gaps, ${unders.length} underside gaps` };
+    if (!st.crouchAt({ x: PL.X(19.4), y: yb, z: PL.Z(14.2) })) fail.push('B2: no crouch under the half landing');
+    if (st.crouchAt({ x: PL.X(19.3), y: yb, z: PL.Z(17.2) })) fail.push('B2: crouch forced where there is headroom');
+    for (let i = nf; i < fail.length; i++) fail[i] = PL.name + ': ' + fail[i];
+    sum.push(`${PL.name}: ${flights} flights measured on the drawn stairs, riser ${(r0 * 1000).toFixed(1)} mm, ${rises.length} treads, ${sides.length} side gaps, ${unders.length} underside gaps`);
+    }
+    return { fail, summary: sum.join('; ') };
   });
   report('stairs', res);
 }
@@ -628,19 +635,19 @@ if (run('align')) {
   const res = await ev(() => {
     const G = __G, W = G.world, fail = [];
     const st = W.stair;
-    const ref = st.door(0);
-    for (const [L, d] of st.doors) {
+    for (const st of W.stairs) { const ref = st.door(0); for (const [L, d] of st.doors) {
       if (d.a0 !== ref.a0 || d.a1 !== ref.a1 || d.c !== ref.c || d.hinge !== ref.hinge) fail.push(`stair door L${L} at ${d.c},${d.a0}-${d.a1} vs ${ref.c},${ref.a0}-${ref.a1}`);
+    }
+      for (const [L, f] of W.floors) { // the floor's own wall opening at the stair door matches the stair door (Stair B: on the floors it has been built on)
+        const [cx, cz] = st.place.doorCell, dc = f.grid.doorCells.find((c) => c.ch === 'S' && c.cx === cx && c.cz === cz);
+        if (!dc) { if (st.id === 'A' || L <= 0) fail.push(`L${L}: no doorway for ${st.place.name}`); continue; }
+        if (Math.abs(dc.a0 - ref.a0) > 1e-6 || Math.abs(dc.a1 - ref.a1) > 1e-6) fail.push(`L${L}: wall opening for ${st.place.name} is ${dc.a0.toFixed(2)}-${dc.a1.toFixed(2)}, the door is ${ref.a0}-${ref.a1}`);
+      }
     }
     const core = null;
     let refRows = null, refL = null;
     for (const [L, f] of W.floors) {
       const g = f.grid;
-      // the floor's own wall opening at the stair door matches the stair door
-      const dc = g.doorCells.find((c) => c.ch === 'S');
-      if (!dc) { fail.push(`L${L}: no stair doorway`); continue; }
-      if (dc.cx !== 18 || dc.cz !== 20) fail.push(`L${L}: stair doorway at ${dc.cx},${dc.cz}`);
-      if (Math.abs(dc.a0 - ref.a0) > 1e-6 || Math.abs(dc.a1 - ref.a1) > 1e-6) fail.push(`L${L}: wall opening at the stair door is ${dc.a0.toFixed(2)}-${dc.a1.toFixed(2)}, the door is ${ref.a0}-${ref.a1}`);
       // core block identical (stair, shafts, elevator doors, core walls)
       const rows = [];
       for (let z = 13; z <= 23; z++) { let r = ''; for (let x = 18; x <= 29; x++) { let c = g.ch(x, z); if (c === 'E' || c === 'e') c = 'E'; rows.push && (r += c); } rows.push(r); }
@@ -657,7 +664,7 @@ if (run('align')) {
         for (let i = 0; i < 9; i++) if (rows[i].slice(0, 5) !== refRows[i].slice(0, 5)) fail.push(`L20: stair head row z=${13 + i} '${rows[i].slice(0, 5)}' vs '${refRows[i].slice(0, 5)}'`);
       }
     }
-    return { fail, summary: `${st.doors.size} stair doors, ${W.floors.size} floors` };
+    return { fail, summary: `${W.stairs.map((q) => q.doors.size).join(' + ')} stair doors, ${W.floors.size} floors` };
   });
   report('align', res);
 }
@@ -889,15 +896,15 @@ if (run('swing')) {
     const G = __G, W = G.world, fail = [], rows = [];
     // every stair door opens away from whoever opens it (the user's call): from the floor it swings into
     // the stairwell, from the stairwell out onto the floor, and far enough either way to walk through
-    for (const [L, d] of W.stair.doors) {
-      const r = [];
+    for (const st of W.stairs) for (const [L, d] of st.doors) {
+      const r = [], PL = st.place;
       for (const [from, want] of [[-1, 'stair'], [1, 'floor']]) {
-        const th = d.angleAway(from);
+        const th = d.angleAway(from * PL.s);
         const a = d.base + th, tipX = d.hx + Math.cos(a) * d.w;
-        const side = tipX > 18.45 ? 'stair' : 'floor';
+        const side = PL.X(tipX) > 18.45 ? 'stair' : 'floor';
         r.push((from < 0 ? 'from floor ' : 'from stair ') + side + ' ' + (Math.abs(th) * 57.3).toFixed(0));
-        if (side !== want) fail.push(`stair door on ${L}: opened ${from < 0 ? 'from the floor' : 'from the stairwell'} it swings into the ${side}, toward the one opening it`);
-        if (Math.abs(th) < 1.2) fail.push(`stair door on ${L}: opened ${from < 0 ? 'from the floor' : 'from the stairwell'} it only gets ${(Math.abs(th) * 57.3).toFixed(0)} degrees`);
+        if (side !== want) fail.push(`${PL.name} door on ${L}: opened ${from < 0 ? 'from the floor' : 'from the stairwell'} it swings into the ${side}, toward the one opening it`);
+        if (Math.abs(th) < 1.2) fail.push(`${PL.name} door on ${L}: opened ${from < 0 ? 'from the floor' : 'from the stairwell'} it only gets ${(Math.abs(th) * 57.3).toFixed(0)} degrees`);
       }
       rows.push(L + ':' + r.join('/'));
     }

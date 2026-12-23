@@ -63,6 +63,7 @@ export const b2 = {
     m.rect(40, 12, 47, 18); m.set(40, 15, 'u');
     m.rect(40, 18, 47, 24); m.set(40, 21, 'i');
     m.rect(0, 12, 11, 35); m.set(11, 18, 'y'); m.set(11, 31, 'w');
+    m.hline(0, 11, 26); m.set(8, 26, 'z'); m.stairB(); // Stair B in the corner, off its own small lobby south of the boilers
     m.rect(11, 28, 29, 35); m.set(20, 28, 'n');
     m.rect(29, 28, 47, 35); m.set(38, 28, 'm');
   },
@@ -71,7 +72,7 @@ export const b2 = {
     g: { kind: 'steel', lock: { type: 'key', id: 'genkey' }, name: 'gen' },
     h: { kind: 'steel', lock: { type: 'oneway', side: -1 } },
     u: { kind: 'steel', lock: { type: 'oneway', side: 1 }, name: 'fuel' },
-    i: { kind: 'steel' }, y: { kind: 'steel' }, w: { kind: 'steel' }, n: { kind: 'steel' }, m: { kind: 'steel' },
+    i: { kind: 'steel' }, y: { kind: 'steel' }, w: { kind: 'steel' }, z: { kind: 'steel', lite: true }, n: { kind: 'steel' }, m: { kind: 'steel' },
   },
   build(floor, B, g) {
     const H = g.ceil;
@@ -563,11 +564,11 @@ export const b2 = {
     B.box('steel_dark', 8.6, HWR - 0.97, 24.3, 0.45, 0.02, 0.05);
     sign(B, 'EXPANSION TANK', 8.6, HWR - 0.6, 24.095, Math.PI, 0.28, 0.06, { bg: '#e6e0cc', fg: '#111' });
     // a condenser line runs along the west wall, through the room from wall to wall
-    pipeRun(B, 'pipe_green', [[2.0, H - 0.4, 12.6], [2.0, H - 0.4, 35.4]], 0.08);
-    for (const z of [12.6, 35.4]) pipeCollar(B, 'pipe_green', [2.0, H - 0.4, z], [2.0, H - 0.4, 24], 0.08);
-    pipeHangers(B, [2.0, H - 0.4, 12.6], [2.0, H - 0.4, 35.4], 0.08, H, { step: 3, from: 1.4 });
-    B.box('painted_metal', 1.6, 0, 29, 1.0, 1.8, 1.2); g.rasterBox(1.0, 28.3, 2.2, 29.7, 1.8);
-    P.toolChest(B, g, 9.6, 27.2, R270);
+    pipeRun(B, 'pipe_green', [[2.0, H - 0.4, 12.6], [2.0, H - 0.4, 26.4]], 0.08);
+    for (const z of [12.6, 26.4]) pipeCollar(B, 'pipe_green', [2.0, H - 0.4, z], [2.0, H - 0.4, 20], 0.08);
+    pipeHangers(B, [2.0, H - 0.4, 12.6], [2.0, H - 0.4, 26.4], 0.08, H, { step: 3, from: 1.4 });
+    B.box('painted_metal', 1.1, 0, 25.6, 1.0, 1.8, 1.2); g.rasterBox(0.6, 25.0, 1.6, 26.2, 1.8);
+    P.toolChest(B, g, 9.95, 29.2, R270);
     B.box('desk', 9.8, 0, 33.4, 1.2, 0.9, 0.6); g.rasterBox(9.2, 33.05, 10.4, 33.75, 0.95);
     P.ladder(B, g, 1.8, 20.5, 1.2);
     P.bucket(B, g, 8.6, 14.0);

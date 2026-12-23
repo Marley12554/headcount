@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { Builder } from './builder.js';
 import { M, defineMat } from '../render/materials.js';
-import { canvasTex, tex, cnv, fbm, whiteNoise } from '../render/textures.js';
+import { canvasTex, tex, cnv, fbm, whiteNoise, label } from '../render/textures.js';
 import { Forest, fbm2 } from './forest.js';
 import { G } from '../game/state.js';
 import { clamp, mulberry32, rr, smooth } from '../util.js';
@@ -448,6 +448,13 @@ export class Exterior {
     B.box('steel_dark', 48.4, 2.6, 8.5, 1.6, 0.12, 2.0);
     B.box('em_bulb', 48.1, 2.5, 8.5, 0.1, 0.1, 0.1);
     this.fx({ x: 48.3, y: 2.4, z: 8.5, color: 0xcfdcff, intensity: 7, dist: 8, flicker: 'dying', on: true, mat: M('em_bulb'), matInt: 2 });
+    // Stair B's exit on the west side: a flush steel door with no handle out here (it only opens from the stairs), a
+    // small canopy and a sign
+    for (const s of [-1, 1]) B.box('steel_dark', 0.36, 0, 28.5 + s * 0.56, 0.1, 2.18, 0.08);
+    B.box('steel_dark', 0.36, 2.1, 28.5, 0.1, 0.08, 1.2);
+    B.box('door_steel', 0.375, 0, 28.5, 0.05, 2.1, 1.04);
+    B.box('steel_dark', -0.1, 2.6, 28.5, 1.0, 0.1, 1.6);
+    B.plane(new THREE.MeshStandardMaterial({ map: label('EXIT ONLY  ·  NO ENTRY', { w: 512, h: 96, bg: '#1d2a22', fg: '#cfe8d8', font: 'bold 40px Arial' }), roughness: 0.6 }), 0.345, 1.55, 28.5, 0.6, 0.11, -Math.PI / 2);
     // -------- the service yard: where the east drive ends at the back fence --------
     // The service drive round the east side turns west along the back to the loading dock; past the turn it used
     // to run on into the fence for no reason. That end is now the building's bin store, east of the turn and

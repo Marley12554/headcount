@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { G } from '../game/state.js';
 import { planRoute, stairDoorSpot } from '../game/route.js';
-import { STAIR as S, ELEV as EV } from '../world/mapdraw.js';
+import { STAIR as S, STAIRS, stairAt, nearestStair, ELEV as EV } from '../world/mapdraw.js';
 import { clamp, damp, angDiff, dampAngle } from '../util.js';
 import * as Shy from './shy.js';
 
@@ -14,15 +14,15 @@ const tv = new THREE.Vector3(), tv2 = new THREE.Vector3(), tv3 = new THREE.Vecto
 const rand = (a, b) => a + Math.random() * (b - a);
 const SHAFT = new Set([-2, -1, 0, 3, 7, 10]);      // floors with a lift landing
 const LANDING = [24.5, 12.85], IN_SHAFT = [24.5, 15.5];
-const DOOR_MOUTH = [18.3, 20.6];
 // flat out after you: slower than your sprint, faster than anything you can keep up once your breath goes
 // can it see you through the window in a shut door (you and Clyde always can)
 export const SEES_THROUGH_DOOR_GLASS = true;
 const HUNT_SPEED = 4.9, WINDED_SPEED = 2.9, CHARGE_SECS = 6.5, WINDED_SECS = 3.4;
 
-// is this point inside the stairwell's concrete (landings, flights, walls)? the well itself is open.
+// is this point inside a stairwell's concrete (landings, flights, walls), or out of any stairwell? the well itself is open.
 export function stairSolid(x, y, z) {
-  if (x < S.x0 || x > S.x1 || z < S.z0 || z > S.z1) return true;
+  const st = stairAt(x, z); if (!st) return true;
+  x = st.X(x); z = st.Z(z);
   if (x > S.wx0 && x < S.wx1 && z > S.mid && z < S.land) return false;
   const yl = y - Math.floor(y / 4) * 4;
   if (z >= S.land) return yl > 3.76 || yl < 0.02;
@@ -31,13 +31,16 @@ export function stairSolid(x, y, z) {
   const fl = x >= S.wx1 ? 2 * (S.land - z) / run : 2 + 2 * (z - S.mid) / run;
   return (yl > fl - 0.5 && yl < fl + 0.02) || (yl + 4 > fl - 0.5 && yl + 4 < fl + 0.02);
 }
-const inStairXZ = (x, z) => x > S.x0 - 0.05 && x < S.x1 && z > S.z0 && z < S.z1;
+// (a little past the door side: someone stepping through it is on the stairs)
+const inStairXZ = (x, z) => stairAt(x, z, 0.05);
+// whose doorway is this near (within r of its door), on this storey
+const byStairDoor = (x, z, r, L = null) => { const s = nearestStair(x, z, L); return Math.hypot(x - s.mouth[0], z - s.mouth[1]) < r ? s : null; };
 
 // where something is: a floor, the stairs, the lift shaft (or the car), or out of the building
 export function placeOf(pos, zone) {
   const k = zone ? zone.kind : 'outside';
   if (k === 'floor' || k === 'plenum') return { where: 'floor', level: zone.level };
-  if (k === 'stair') return { where: 'stair', level: Math.round(pos.y / 4) };
+  if (k === 'stair') return { where: 'stair', level: Math.round(pos.y / 4), stair: zone.stair || nearestStair(pos.x, pos.z) };
   if (k === 'elev') return { where: 'elev', level: Math.round(pos.y / 4) };
   return { where: 'outside', level: null };
 }
@@ -102,7 +105,9 @@ export class Brain {
 
   // ================= where it is =================
   // the monster's own place, kept up as it moves
-  myPlace() { return { where: this.where, level: this.where === 'floor' ? this.mo.level : Math.round(this.mo.pos.y / 4) }; }
+  myPlace() { const p = { where: this.where, level: this.where === 'floor' ? this.mo.level : Math.round(this.mo.pos.y / 4) }; if (p.where === 'stair') p.stair = this.stair; return p; }
+  // the stairwell it is in, or whose door it is nearest to. Always worked out from where it stands
+  get stair() { return nearestStair(this.mo.pos.x, this.mo.pos.z); }
   headPos(v = tv) { return this.mo.body.headWorld(v); }
   facing() { return this.mo.yaw + (this.mo.body._yaw || 0); }
 
@@ -124,16 +129,16 @@ export class Brain {
     // one on a floor, one in the stairs: only through that floor's open stair door, the stair one on its landing
     if ((pa.where === 'floor' && pb.where === 'stair') || (pa.where === 'stair' && pb.where === 'floor')) {
       const [fp, sp, fl] = pa.where === 'floor' ? [a, b, pa.level] : [b, a, pb.level];
-      const d = G.world.stair && G.world.stair.door(fl);
+      const st = nearestStair(sp.x, sp.z), d = st.door(fl);
       if (!d) return false;
-      if (Math.abs(sp.y - (fl * 4 + 1.5)) > 1.6 || sp.z < S.land - 0.2) return false;
+      if (Math.abs(sp.y - (fl * 4 + 1.5)) > 1.6 || st.Z(sp.z) < S.land - 0.2) return false;
       const f = G.world.floors.get(fl); if (!f) return false;
       if (d.openAmt < 0.35) { // shut, or nearly: through its window, if the line between them goes that way
         if (!glass || d.barricade || !d.throughWindow(fp.x, fp.y - f.y, fp.z, sp.x, sp.y - f.y, sp.z)) return false;
-        const t = (18.3 - fp.x) / (sp.x - fp.x); // up to the doorway on the floor's side; the landing beyond is clear
-        return t > 0 && t < 1 && !f.grid.losBlocked(fp.x, fp.y - f.y, fp.z, 18.3, fp.y - f.y + (sp.y - fp.y) * t, fp.z + (sp.z - fp.z) * t, o);
+        const mx = st.mouth[0], t = (mx - fp.x) / (sp.x - fp.x); // up to the doorway on the floor's side; the landing beyond is clear
+        return t > 0 && t < 1 && !f.grid.losBlocked(fp.x, fp.y - f.y, fp.z, mx, fp.y - f.y + (sp.y - fp.y) * t, fp.z + (sp.z - fp.z) * t, o);
       }
-      return !f.grid.losBlocked(fp.x, fp.y - f.y, fp.z, DOOR_MOUTH[0], sp.y - f.y, DOOR_MOUTH[1]);
+      return !f.grid.losBlocked(fp.x, fp.y - f.y, fp.z, st.mouth[0], sp.y - f.y, st.mouth[1]);
     }
     return false;
   }
@@ -213,17 +218,17 @@ export class Brain {
   }
   hears(n) {
     const mo = this.mo, me = this.myPlace();
-    const nStair = inStairXZ(n.x, n.z) && n.kind !== 'door';
-    const nearDoor = Math.hypot(n.x - 18.5, n.z - 20.6) < 5;
+    const nst = nearestStair(n.x, n.z), nStair = inStairXZ(n.x, n.z) && n.kind !== 'door';
+    const nearDoor = nst.toDoor(n.x, n.z) < 5;
     const dy = Math.abs(n.y - mo.pos.y);
     if (me.where === 'shaft') return n.kind === 'elevator' || (Math.hypot(n.x - LANDING[0], n.z - LANDING[1]) < 6 && dy < 3 && n.r > 4);
     if (me.where === 'floor') {
       if (nStair) {
         if (nearDoor && n.level === mo.level && Math.hypot(n.x - mo.pos.x, n.z - mo.pos.z) < n.r) return true;
         // with its door open, the stairwell carries sound out onto this floor: the way it goes, through the doorway
-        const sd = G.world.stair && G.world.stair.door(mo.level);
+        const sd = nst.door(mo.level), M = nst.mouth;
         if (!sd || sd.openAmt < 0.3) return false;
-        const inW = Math.hypot(n.x - DOOR_MOUTH[0], n.z - DOOR_MOUTH[1], n.y - mo.pos.y), outW = Math.hypot(mo.pos.x - DOOR_MOUTH[0], mo.pos.z - DOOR_MOUTH[1]);
+        const inW = Math.hypot(n.x - M[0], n.z - M[1], n.y - mo.pos.y), outW = Math.hypot(mo.pos.x - M[0], mo.pos.z - M[1]);
         return inW + outW < n.r * 1.2;
       }
       // the lift: the car arriving rings up and down the shaft, heard from near its landing
@@ -233,13 +238,15 @@ export class Brain {
       return n.r >= 10 && Math.abs(n.level - mo.level) === 1 && Math.hypot(n.x - mo.pos.x, n.z - mo.pos.z) < n.r * 0.35;
     }
     if (me.where === 'stair') {
-      // the stairwell carries sound up and down
-      if (nStair || nearDoor) return dy < 11 && Math.hypot(n.x - mo.pos.x, n.z - mo.pos.z, dy * 0.6) < n.r * 1.6;
+      // the stairwell carries sound up and down (its own; the other one is a building away)
+      const st = me.stair;
+      if (nStair && nst !== st) return false;
+      if (nStair || (nearDoor && nst === st)) return dy < 11 && Math.hypot(n.x - mo.pos.x, n.z - mo.pos.z, dy * 0.6) < n.r * 1.6;
       // from a landing, the floor behind its door (muffled unless the door's open)
       const L = Math.round(mo.pos.y / 4);
-      if (n.level === L && Math.abs(mo.pos.y - L * 4) < 1 && mo.pos.z > S.land - 0.3) {
-        const d = G.world.stair && G.world.stair.door(L), k = d && d.openAmt > 0.3 ? 1 : 0.55;
-        return Math.hypot(n.x - DOOR_MOUTH[0], n.z - DOOR_MOUTH[1]) < n.r * k;
+      if (n.level === L && Math.abs(mo.pos.y - L * 4) < 1 && st.Z(mo.pos.z) > S.land - 0.3) {
+        const d = st.door(L), k = d && d.openAmt > 0.3 ? 1 : 0.55;
+        return Math.hypot(n.x - st.mouth[0], n.z - st.mouth[1]) < n.r * k;
       }
       return false;
     }
@@ -251,7 +258,7 @@ export class Brain {
     const err = clamp(n.r * 0.1, 0.4, 2.5);
     const x = n.x + (Math.random() - 0.5) * err, z = n.z + (Math.random() - 0.5) * err;
     // the stair door, or the lift: that's how they leave (or come onto) this floor
-    if (n.kind === 'door' && Math.hypot(n.x - 18.5, n.z - 20.6) < 2.5) this.exitSeen(n.level, 'stair');
+    if (n.kind === 'door' && nearestStair(n.x, n.z).toDoor(n.x, n.z) < 2.5) this.exitSeen(n.level, 'stair', nearestStair(n.x, n.z));
     if (n.kind === 'elevator') this.exitSeen(n.level, 'elev');
     if (K.dull.some((q) => q.kind === n.kind && q.level === n.level && Math.hypot(q.x - n.x, q.z - n.z) < 3.5 && G.t - q.t < 120) && n.r < 20) return;
     const b = K.belief;
@@ -264,8 +271,14 @@ export class Brain {
     const vx = prev && G.t - prev.t > 0.2 && prev.level === n.level ? clamp((n.x - prev.x) / (G.t - prev.t), -3, 3) : 0, vz = prev && G.t - prev.t > 0.2 && prev.level === n.level ? clamp((n.z - prev.z) / (G.t - prev.t), -3, 3) : 0;
     this.believe({ who: partner ? 'partner' : 'player', where: nStair ? 'stair' : 'floor', level: n.level, x, y: nStair ? n.y : n.level * 4, z, kind: 'heard', loud: n.r, sound: n.kind, sx: n.x, sz: n.z, vx, vz, run: this.heardRun.length });
   }
-  exitSeen(level, how) {
-    const e = this.k.exits.get(level) || { stair: 0, elev: 0 }; e[how]++; this.k.exits.set(level, e);
+  exitSeen(level, how, st = null) {
+    const e = this.k.exits.get(level) || { stair: 0, elev: 0, by: {} }; e[how]++; this.k.exits.set(level, e);
+    if (st) e.by[st.id] = (e.by[st.id] || 0) + 1;
+  }
+  // the stairwell it has known you to leave that floor by; if it doesn't know, the one nearest where it last had you
+  exitStair(L) {
+    const e = this.k.exits.get(L), by = (e && e.by) || {}, b = this.k.belief, at = b && b.level === L ? b : this.mo.pos;
+    return STAIRS.filter((s) => s.well && s.has(L)).sort((p, q) => (by[q.id] || 0) - (by[p.id] || 0) || p.toDoor(at.x, at.z) - q.toDoor(at.x, at.z))[0] || STAIRS[0];
   }
   // went to a sound and nothing was there
   nothingThere(b) { if (b) { const K = this.k; (K.empties || (K.empties = [])).push({ level: b.level, x: b.x, z: b.z, t: G.t }); if (K.empties.length > 12) K.empties.shift(); } if (b && b.kind === 'heard') { this.k.dull.push({ kind: b.sound, level: b.level, x: b.sx ?? b.x, z: b.sz ?? b.z, t: G.t }); if (this.k.dull.length > 20) this.k.dull.shift(); } }
@@ -512,9 +525,11 @@ export class Brain {
 
   // ================= getting about =================
   // walk to a place anywhere in the building. speed in m/s; sneak keeps it out of your sight where it can
-  go(dest, { speed = 1.2, sneak = false, stopAt = 0.45 } = {}) {
+  // stairs: { via, cost } says which stairwell to take, or how much it would rather not take each (see planRoute)
+  go(dest, { speed = 1.2, sneak = false, stopAt = 0.45, stairs = null } = {}) {
+    this.goOpts = { speed, sneak, stopAt, stairs };
     this.legs = this.planLegs(dest);
-    this.li = 0; this.legPath = null; this.goOpts = { speed, sneak, stopAt }; this.dest = dest;
+    this.li = 0; this.legPath = null; this.dest = dest;
     this.mo.path = null;
     return !!this.legs;
   }
@@ -529,13 +544,20 @@ export class Brain {
       return [{ kind: 'shaft', x: IN_SHAFT[0], y: L * 4, z: IN_SHAFT[1] }, { kind: 'pry', level: L }, { kind: 'floor', level: L, x: LANDING[0], z: LANDING[1], unpry: L, enter: true }, { kind: 'replan' }];
     }
     if (dest.where === 'stair') {
+      // which stairwell: the one named, or the one the point is in; else the one it's in, or the nearest that goes there
+      const st = dest.stair || (dest.x !== undefined ? nearestStair(dest.x, dest.z) : from.inStair && me.stair.has(dest.level) ? me.stair : nearestStair(mo.pos.x, mo.pos.z, dest.level));
+      const [lx, lz] = st.landPt, only = { via: st };
+      if (from.inStair && me.stair !== st) {
+        // it's in the other one: out onto a floor first, then in by that one's door
+        return this.stairLegs(from, { level: dest.level, x: lx, z: lz, stair: st }, pass);
+      }
       // somewhere on the landing of the floor it's on (or the landing it's on): through the door and across, no more
-      const onLanding = dest.x !== undefined && Math.abs((dest.y ?? dest.level * 4) - dest.level * 4) < 0.35 && dest.z > 18.2;
-      const across = onLanding ? [{ kind: 'stair', level: dest.level, x: clamp(dest.x, 18.9, 22.1), z: clamp(dest.z, 18.7, 21.1), y: dest.level * 4 }] : [];
+      const onLanding = dest.x !== undefined && Math.abs((dest.y ?? dest.level * 4) - dest.level * 4) < 0.35 && st.Z(dest.z) > 18.2;
+      const across = onLanding ? [{ kind: 'stair', level: dest.level, x: st.X(clamp(st.X(dest.x), 18.9, 22.1)), z: st.Z(clamp(st.Z(dest.z), 18.7, 21.1)), y: dest.level * 4 }] : [];
       // somewhere on a flight: the way up (or down) the stairs as far as where they are on it, then to them
       if (dest.x !== undefined && dest.y !== undefined && !onLanding) {
         const up = dest.y > dest.level * 4, nl = dest.level + (up ? 1 : 0), lo = up ? dest.level : dest.level - 1;
-        const r2 = this.stairLegs(from, { level: up ? nl + 0 : lo, x: 19.6, z: 20.6 }, pass) || this.stairLegs(from, { level: dest.level, x: 19.6, z: 20.6 }, pass);
+        const r2 = this.stairLegs(from, { level: up ? nl + 0 : lo, x: lx, z: lz }, pass, only) || this.stairLegs(from, { level: dest.level, x: lx, z: lz }, pass, only);
         if (r2) {
           const going = r2.filter((w) => w.kind === 'stair');
           const ys = going.map((w) => w.y), climbing = ys.length > 1 && ys[ys.length - 1] > ys[0];
@@ -546,19 +568,19 @@ export class Brain {
       // a landing or flight by a floor it can't get onto (no floor there, or the route ends short of it): up or down
       // the stairs toward a floor beyond it that it can reach, stopping where they are
       if (!G.world.floors.has(dest.level) || (dest.y !== undefined && !onLanding)) {
-        const th = this.stairThrough(from, dest, pass);
+        const th = this.stairThrough(from, dest, pass, st);
         if (th) return th;
       }
       if (!from.inStair && from.level === dest.level) {
-        const dr = G.world.stair && G.world.stair.door(dest.level);
+        const dr = st.door(dest.level);
         if (dr && !pass(dr) && !dr.isOpen) return null;
-        return [{ kind: 'floor', level: dest.level, x: 17.5, z: 20.7, door: true }, { kind: 'stair', level: dest.level, x: 19.6, z: 20.6, y: dest.level * 4 }, ...across];
+        return [{ kind: 'floor', level: dest.level, x: st.X(17.5), z: st.Z(20.7), door: true }, { kind: 'stair', level: dest.level, x: lx, z: lz, y: dest.level * 4 }, ...across];
       }
-      if (from.inStair && Math.abs(mo.pos.y - dest.level * 4) < 0.35 && mo.pos.z > 18.2) return [{ kind: 'stair', level: dest.level, x: 19.6, z: 20.6, y: dest.level * 4 }, ...across].slice(across.length ? 1 : 0);
-      const r = this.stairLegs(from, { level: dest.level, x: 19.6, z: 20.6 }, pass);
+      if (from.inStair && Math.abs(mo.pos.y - dest.level * 4) < 0.35 && st.Z(mo.pos.z) > 18.2) return [{ kind: 'stair', level: dest.level, x: lx, z: lz, y: dest.level * 4 }, ...across].slice(across.length ? 1 : 0);
+      const r = this.stairLegs(from, { level: dest.level, x: lx, z: lz }, pass, only);
       if (!r) return null;
       // the stairs part only: stop on that landing
-      const cut = r.findIndex((w) => w.kind === 'stair' && w.level === dest.level && Math.abs(w.y - dest.level * 4) < 0.1 && w.x === 19.6);
+      const cut = r.findIndex((w) => w.kind === 'stair' && w.level === dest.level && Math.abs(w.y - dest.level * 4) < 0.1 && w.x === lx);
       return cut >= 0 ? [...r.slice(0, cut + 1), ...across] : r;
     }
     const to = { level: dest.level, x: dest.x, z: dest.z };
@@ -569,15 +591,15 @@ export class Brain {
   }
   // a route on the stairs past a point (dest.y, on a flight or a landing with no floor), toward the first floor beyond it
   // in that direction that it can get to, cut where the point is
-  stairThrough(from, dest, pass) {
+  stairThrough(from, dest, pass, st) {
     // its own floor's stair door has to let it through
-    if (!from.inStair) { const dr = G.world.stair && G.world.stair.door(from.level); if (dr && !dr.isOpen && !pass(dr)) return null; }
+    if (!from.inStair) { const dr = st.door(from.level); if (dr && !dr.isOpen && !pass(dr)) return null; }
     const y = dest.y ?? dest.level * 4, myY = from.inStair ? this.mo.pos.y : from.level * 4, up = y > myY + 0.05;
-    const levels = [...G.world.floors.keys()].filter((L) => (up ? L * 4 >= y - 0.05 : L * 4 <= y + 0.05) && L !== from.level).sort((a, b) => (up ? a - b : b - a));
-    const px = dest.x ?? 19.6, pz = dest.z ?? 20.6;
+    const levels = [...G.world.floors.keys()].filter((L) => (up ? L * 4 >= y - 0.05 : L * 4 <= y + 0.05) && L !== from.level && st.has(L)).sort((a, b) => (up ? a - b : b - a));
+    const px = dest.x ?? st.landPt[0], pz = dest.z ?? st.landPt[1];
     for (const L of levels) {
       // (the doors of the floors beyond don't matter: it stops on the stairs short of them)
-      const r = this.stairLegs(from, { level: L, x: 17.5, z: 20.7 }, () => true);
+      const r = this.stairLegs(from, { level: L, x: st.X(17.5), z: st.Z(20.7) }, () => true, { via: st });
       if (!r) continue;
       const i = r.findIndex((w) => w.kind === 'stair' && (up ? w.y > y + 0.05 : w.y < y - 0.05) || w.kind === 'floor' && w.level === L);
       if (i < 0) continue;
@@ -585,8 +607,9 @@ export class Brain {
     }
     return null;
   }
-  stairLegs(from, to, pass) {
-    const r = planRoute(from, to, { pass: (d) => pass(d) });
+  // opts.via: only by that stairwell; opts.cost(place): so many metres dearer, or Infinity for not that one (see route.js)
+  stairLegs(from, to, pass, opts = null) {
+    const r = planRoute(from, to, { ...(this.goOpts && this.goOpts.stairs), ...opts, pass: (d) => pass(d) });
     // on the stairs already: a point it is past (between it and the next) is not gone back to
     if (r && from.inStair) {
       const P = this.mo.pos, dd = (a, q) => Math.hypot(a.x - q.x, (a.y ?? 0) - (q.y ?? 0), a.z - q.z);
@@ -646,7 +669,7 @@ export class Brain {
       // in through the stair door: straight through the doorway and a couple of steps on, clear of its leaf
       if ((w.enter || w.straight) && (this.where === 'stair' || this.throughDoor)) {
         this.throughDoor = !w.straight;
-        if (this.where === 'stair' && Math.abs(mo.pos.y - w.level * 4) < 0.6) { const dr = G.world.stair && G.world.stair.door(w.level); if (dr && dr.openAmt < 0.5) { this.stairDoor(o.speed > 2); b.speed = damp(b.speed, 0, 8, dt); return true; } }
+        if (this.where === 'stair' && Math.abs(mo.pos.y - w.level * 4) < 0.6) { const dr = this.stair.door(w.level); if (dr && dr.openAmt < 0.5) { this.stairDoor(o.speed > 2); b.speed = damp(b.speed, 0, 8, dt); return true; } }
         return this.straight(dt, { x: w.x, y: w.level * 4, z: w.z }, Math.min(o.speed, 2), () => { this.where = 'floor'; mo.level = w.level; mo.pos.y = w.level * 4; this.li++; this.legPath = null; });
       }
       this.throughDoor = false;
@@ -690,7 +713,7 @@ export class Brain {
       const pe = mo.path[mo.path.length - 1], dEnd = pe ? Math.hypot(pe[0] - mo.pos.x, pe[1] - mo.pos.z) : d;
       if (d < (last ? o.stopAt : 0.4) || dEnd < (last ? o.stopAt + 0.1 : 0.45) || mo.pi >= mo.path.length) { this.li++; this.legPath = null; return !last; }
       // at the stair door with it already open: straight through (its leaf stands in the way of the last step)
-      if (w.door && d < 1.7) { const dr = G.world.stair && G.world.stair.door(mo.level); if (dr && dr.openAmt > 0.5) { this.li++; this.legPath = null; return true; } }
+      if (w.door && d < 1.7) { const dr = this.stair.door(mo.level); if (dr && dr.openAmt > 0.5) { this.li++; this.legPath = null; return true; } }
       if (w.door || (this.legs[this.li + 1] && this.legs[this.li + 1].kind === 'stair')) this.stairDoor(o.speed > 2);
       const before = this.doorStates();
       mo.followPath(dt, o.speed, { stopAt: last ? o.stopAt : 0.05, quietDoors: o.speed < 2 });
@@ -707,7 +730,7 @@ export class Brain {
     if (w.kind === 'stair') {
       if (this.where === 'floor') {
         // through the stair door first
-        const dr = G.world.stair && G.world.stair.door(mo.level);
+        const dr = nearestStair(w.x, w.z).door(mo.level);
         if (dr && !dr.isOpen) { this.stairDoor(o.speed > 2); b.speed = damp(b.speed, 0, 8, dt); return true; }
         if (dr && dr.openAmt < 0.5) { b.speed = damp(b.speed, 0, 8, dt); return true; }
         this.where = 'stair'; mo.level = null;
@@ -760,8 +783,7 @@ export class Brain {
     return true;
   }
   stairDoor(loud) {
-    const st = G.world.stair, mo = this.mo; if (!st) return;
-    const L = Math.round(mo.pos.y / 4), d = st.door(L);
+    const mo = this.mo, L = Math.round(mo.pos.y / 4), d = this.stair.door(L);
     if (!d || d.isOpen || d.monsterOk === false) return;
     if (Math.hypot(d.mid.x - mo.pos.x, d.mid.z - mo.pos.z) < 1.7 && Math.abs(mo.pos.y - L * 4) < 0.6) { G.noiseSrc = 'monster'; d.open(mo.pos.x, mo.pos.z, loud ? 1.5 : 0.5, !loud); G.noiseSrc = null; this.k.opened.add(d); this.k.openedT.set(d, G.t); if (this.where === 'floor') mo.doorWait = d; }
   }
@@ -830,7 +852,8 @@ export class Brain {
       if (!onlyLevels && !this.shy && this.pd.k % (idle ? 3 : 5) === 0) {
         const L = this.myPlace().level, opts = [...G.world.floors.keys()].filter((q) => q >= -2 && q <= 18).sort((a, b) => Math.abs(a - L) - Math.abs(b - L)).slice(0, 4);
         const ls = opts[(Math.random() * opts.length) | 0];
-        if (this.go({ where: 'stair', level: ls }, { speed: 1.2, sneak: true })) return;
+        const wells = STAIRS.filter((s) => s.well && s.has(ls) && s.has(L));
+        if (this.go({ where: 'stair', level: ls, stair: wells[(Math.random() * wells.length) | 0] }, { speed: 1.2, sneak: true })) return;
       }
       const dest = this.shy ? Shy.roamDest(this, onlyLevels) : this.roamDest(onlyLevels);
       if (!dest || !this.go(dest, { speed: rand(1.0, 1.25), sneak: this.shy ? 2 : true })) { this.pd.pause = 2; return; }
@@ -897,7 +920,7 @@ export class Brain {
     if (!this.pd.spots) {
       this.searchedFor = b.t;
       this.pd.spots = this.searchSpots(b);
-      if (!this.pd.spots.length) this.pd.spots = [b.where === 'floor' ? { where: 'floor', level: b.level, x: b.x, z: b.z } : { where: 'stair', level: b.level }];
+      if (!this.pd.spots.length) this.pd.spots = [b.where === 'floor' ? { where: 'floor', level: b.level, x: b.x, z: b.z } : { where: 'stair', level: b.level, stair: nearestStair(b.x, b.z) }];
       this.pd.i = 0; this.pd.look = 0;
       K.lostAt = { level: b.level, x: b.x, z: b.z, t: G.t };
       this.note(`search ${this.pd.spots.length} spots on ${b.level}`);
@@ -919,7 +942,7 @@ export class Brain {
   }
   searchSpots(b) {
     const mo = this.mo, K = this.k, out = [];
-    if (b.where === 'stair') return [{ where: 'stair', level: b.level }];
+    if (b.where === 'stair') return [{ where: 'stair', level: b.level, stair: nearestStair(b.x, b.z) }];
     const f = G.world.floors.get(b.level); if (!f) return out;
     const g = f.grid;
     for (const h of K.hides) if (h.level === b.level && Math.hypot(h.x - b.x, h.z - b.z) < 20) out.push({ where: 'floor', level: b.level, x: h.x, z: h.z, sc: 10 + h.n });
@@ -955,9 +978,9 @@ export class Brain {
       if (L === undefined || L === null) { this.setPlan('roam', 'no floor to watch'); return; }
       const ex = K.exits.get(L) || { stair: 0, elev: 0 };
       // the way off that floor: the stairs, unless they're shut there, or it has known you take the lift
-      const sd = G.world.stair && G.world.stair.door(L), stairShut = !sd || sd.barricade || (sd.lock && sd.lock.type === 'never');
+      const st = this.exitStair(L), sd = st.door(L), stairShut = !sd || sd.barricade || (sd.lock && sd.lock.type === 'never');
       const how = SHAFT.has(L) && (stairShut || ex.elev > ex.stair) ? 'elev' : 'stair';
-      const at = how === 'elev' ? { x: LANDING[0], z: LANDING[1] } : stairDoorSpot(L);
+      const at = how === 'elev' ? { x: LANDING[0], z: LANDING[1] } : stairDoorSpot(L, st);
       this.pd.spot = at && this.ambushSpot(L, at);
       this.pd.at = at; this.pd.how = how; this.lastAmbush = this.pd.from;
       if (!this.pd.spot) { this.setPlan('roam', 'nowhere to wait'); return; }
@@ -982,10 +1005,11 @@ export class Brain {
       let L = below ? Math.floor((y - 0.3) / 4) : Math.ceil((y + 0.3) / 4);
       L = clamp(L, -2, 20);
       // a corner of that landing by its door, low down
-      return { spot: { where: 'stair', level: L, x: 19.2, y: L * 4, z: 21.05 }, at: { x: below ? 21.65 : 19.35, z: below ? 18 : 19.3 }, how: 'on the landing ' + (below ? 'below' : 'above') + ' them' };
+      const st = nearestStair(n.x, n.z); L = clamp(L, st.min, st.max);
+      return { spot: { where: 'stair', level: L, x: st.X(19.2), y: L * 4, z: st.Z(21.05) }, at: { x: st.X(below ? 21.65 : 19.35), z: st.Z(below ? 18 : 19.3) }, how: 'on the landing ' + (below ? 'below' : 'above') + ' them' };
     }
     const L = n.level, f = G.world.floors.get(L); if (!f) return null;
-    const g = f.grid, out = stairDoorSpot(L), pth = out && g.findPath(n.x, n.z, out.x, out.z, 30000);
+    const g = f.grid, out = stairDoorSpot(L, nearestStair(n.x, n.z, L)), pth = out && g.findPath(n.x, n.z, out.x, out.z, 30000);
     if (pth) {
       const doors = f.doors.filter((d) => !d.lock && Math.hypot(d.mid.x - n.x, d.mid.z - n.z) > 3.5);
       for (let i = 0; i < pth.length; i++) {
@@ -1058,7 +1082,7 @@ export class Brain {
       this.pd.reT = rand(3, 6);
       const spot = same ? this.stalkSpot(b) : null;
       if (spot && this.canHunt) this.pd.band = Math.max(3.6, (this.pd.band ?? 14) - rand(2.5, 4));
-      const dest = spot || (b.where === 'stair' ? { where: 'stair', level: b.level } : { where: 'floor', level: b.level, x: b.x, z: b.z });
+      const dest = spot || (b.where === 'stair' ? { where: 'stair', level: b.level, stair: nearestStair(b.x, b.z) } : { where: 'floor', level: b.level, x: b.x, z: b.z });
       if (!spot && Math.hypot(b.x - mo.pos.x, b.z - mo.pos.z) < 10 && same) { this.legs = []; this.li = 0; }
       else if (!this.go(dest, { speed: same ? 1.3 : 1.8, sneak: true, stopAt: spot ? 0.4 : 9 })) { this.legs = []; this.li = 0; }
     }
@@ -1138,7 +1162,7 @@ export class Brain {
     const mo = this.mo, p = G.player, dy = mo.pos.y - p.pos.y;
     if (Math.abs(dy) < 6 || Math.abs(dy) > 14) return false;
     // only from a half landing, which it is on as it goes up or down
-    if (mo.pos.z > S.mid + 0.2) return false;
+    if (this.stair.Z(mo.pos.z) > S.mid + 0.2) return false;
     this.nextGlimpse = G.t + (G.director ? G.director.nextCool() : 60);
     return mo.beginWell();
   }
@@ -1275,8 +1299,8 @@ export class Brain {
         if (this.arrived() && !seen) {
           // they went into the stairwell (lost by its door, or the door was heard): after them, onto the landing,
           // where it can hear which way they went
-          const byDoor = b.where === 'floor' && Math.hypot(b.x - DOOR_MOUTH[0], b.z - DOOR_MOUTH[1]) < 4.5;
-          if ((byDoor || b.where === 'stair') && this.where !== 'stair' && !this.pd.toStair) { this.pd.toStair = true; tgt = { where: 'stair', level: b.where === 'stair' ? Math.round(b.y / 4) : b.level }; }
+          const byDoor = b.where === 'floor' && byStairDoor(b.x, b.z, 4.5, b.level);
+          if ((byDoor || b.where === 'stair') && this.where !== 'stair' && !this.pd.toStair) { this.pd.toStair = true; tgt = { where: 'stair', level: b.where === 'stair' ? Math.round(b.y / 4) : b.level, stair: nearestStair(b.x, b.z, b.level) }; }
           else if (this.where === 'stair' && (this.pd.stairWait = (this.pd.stairWait || 0) + 0.35) < 2.5) { bd.speed = damp(bd.speed, 0, 8, dt); return; }
           else { this.setPlan('search', 'got there; they are gone', { from: b.t }); return; }
         }

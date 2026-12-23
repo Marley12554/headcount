@@ -32,7 +32,7 @@ export const b1 = {
   amb: () => ({ room: 0.28, hum: G.flag('power') ? 0.02 : 0, rainIn: 0.02 }),
   draw(m) {
     m.perimeter('#');
-    m.core(-1);
+    m.core(-1); m.stairB();
     // glass elevator vestibule
     m.hline(17, 30, 9, 'G'); m.vline(17, 9, 13, 'G'); m.vline(30, 9, 13, 'G');
     m.set(17, 9, '#'); m.set(30, 9, '#'); m.set(17, 13, '#'); m.set(30, 13, '#');
@@ -95,12 +95,12 @@ export const b1 = {
     pipeRun(B, 'pipe_red', [[CX, SY, 8.5], [CX, SY, 27.5]], 0.07);
     pipeHangers(B, [CX, SY, 8.5], [CX, SY, 27.5], 0.07, H, { step: 3, from: 1.5 });
     for (const z of [8.5, 27.5]) {
-      const x1 = z === 8.5 ? 46.4 : 42.6;
-      B.pipe('pipe_red', [0.9, SY, z], [x1, SY, z], 0.06, 8);
-      pipeCap(B, 'pipe_red', [0.9, SY, z], [x1, SY, z], 0.06);
-      pipeCap(B, 'pipe_red', [x1, SY, z], [0.9, SY, z], 0.06);
-      pipeHangers(B, [0.9, SY, z], [x1, SY, z], 0.06, H, { step: 3, from: 0.6 });
-      for (let x = 2.4; x < x1; x += 3) sprinklerHead(B, [x, SY, z], 0.06);
+      const x0 = z === 8.5 ? 0.9 : 5.1, x1 = z === 8.5 ? 46.4 : 42.6; // (the south one starts at Stair B's wall)
+      B.pipe('pipe_red', [x0, SY, z], [x1, SY, z], 0.06, 8);
+      pipeCap(B, 'pipe_red', [x0, SY, z], [x1, SY, z], 0.06);
+      pipeCap(B, 'pipe_red', [x1, SY, z], [x0, SY, z], 0.06);
+      pipeHangers(B, [x0, SY, z], [x1, SY, z], 0.06, H, { step: 3, from: 0.6 });
+      for (let x = z === 8.5 ? 2.4 : 8.4; x < x1; x += 3) sprinklerHead(B, [x, SY, z], 0.06);
       B.sphere('pipe_red', CX, SY, z, 0.085); // the tee where the cross main meets it
       // sleeves where it goes through the beams
       for (const bx of z === 8.5 ? NCOL : SCOL) for (const sx of [-1, 1]) pipeCollar(B, 'pipe_red', [bx + sx * 0.25, SY, z], [bx + sx * 2, SY, z], 0.06);
@@ -113,19 +113,19 @@ export const b1 = {
     //  along the south aisle, north up the west aisle, east along the north aisle, south down the east aisle and out.
     const lines = floor.stallLines = []; // [x0, z0, x1, z1] (the parking check reads these)
     const line = (x0, z0, x1, z1) => { lines.push([x0, z0, x1, z1]); B.flat('paint_stall', x0, z0, x1, z1, 0.004); };
-    const ROW_W = [[1.0, 3.7, 6.4, 9.1], [9.8, 12.5, 15.2, 17.9], [18.6, 21.3, 24.0, 26.7], [27.4, 30.1]];
+    const ROW_W = [[1.0, 3.7, 6.4, 9.1], [9.8, 12.5, 15.2, 17.9], [18.6, 21.3, 24.0, 26.7]]; // (Stair B stands in the corner past them)
     for (const grp of ROW_W) for (const z of grp) line(0.5, z - 0.05, 5.8, z + 0.05);
     const ROW_S = [[6.2, 8.9, 11.6, 14.3], [15.0, 17.7, 20.4, 23.1], [23.8, 26.5, 29.2]];
     for (const grp of ROW_S) for (const x of grp) line(x - 0.05, 30.2, x + 0.05, 35.5);
     const ROW_N = [[31.8, 34.5, 37.2, 39.9], [40.6, 43.3, 46.0]];
     for (const grp of ROW_N) for (const x of grp) line(x - 0.05, 0.5, x + 0.05, 5.8);
     for (const z of [13.2, 15.9, 18.6]) line(12.4, z - 0.05, 17.8, z + 0.05);
-    // hatched: nowhere to park (the south-west corner; the strip by the booth; in front of the stair door)
+    // hatched: nowhere to park (outside Stair B's door; the strip by the booth; in front of the stair door)
     const hatch = (x0, z0, x1, z1, mat = 'paint_yellow') => {
       for (const [a, b, c, d] of [[x0, z0, x1, z0 + 0.1], [x0, z1 - 0.1, x1, z1], [x0, z0, x0 + 0.1, z1], [x1 - 0.1, z0, x1, z1]]) B.flat(mat, a, b, c, d, 0.004);
       for (let x = x0 + 0.45; x < x1 - 0.3; x += 0.6) B.flat(mat, x, z0 + 0.1, x + 0.12, z1 - 0.1, 0.004);
     };
-    hatch(0.5, 30.4, 6.0, 35.5); hatch(40.3, 19.3, 47.2, 22.8); hatch(12.5, 18.9, 17.8, 22.3, 'paint_stall');
+    hatch(4.7, 27.5, 6.1, 35.5); hatch(40.3, 19.3, 47.2, 22.8); hatch(12.5, 18.9, 17.8, 22.3, 'paint_stall');
     // a zebra crossing over the west aisle from the stair door to the west stalls
     for (let x = 6.1; x < 12.2; x += 0.9) B.flat('paint_stall', x, 19.4, x + 0.45, 21.4, 0.004);
     // drive arrows: a shaft and a stepped head, pointing the way round
@@ -148,7 +148,7 @@ export const b1 = {
       [3.05, 5.05, R90, 'car_paint'], [10.25, 32.95, R0, 'car_paint3'], [35.85, 3.05, R0, 'car_paint2'],
       [3.05, 13.85, R270, 'car_paint3'], [3.05, 22.65, R90, 'car_paint'],
       [19.05, 32.95, R180, 'car_paint2'], [41.95, 3.05, R180, 'car_paint'], [27.85, 32.95, R0, 'car_paint3'],
-      [15.15, 14.55, R90, 'car_paint'], [3.05, 28.75, R270, 'car_paint3'],
+      [15.15, 14.55, R90, 'car_paint'],
     ];
     cars.forEach(([x, z, rot, paint], i) => P.car(B, g, x, z, rot, { paint, seed: i }));
     // one with a ticket under the wiper
@@ -204,7 +204,7 @@ export const b1 = {
     // ring in a pocket by the free edge; a yellow round-tube guardrail bolted to the floor round the opening
     // on the two open sides, the west side left open where you step onto the ladder. (The old one had a rail
     // frame made of flat sticks standing up through the closed lid.)
-    for (const [x0, z0, x1, z1] of [[46, 15, 46.03, 16], [46.97, 15, 47, 16], [46, 15, 47, 15.03], [46, 15.97, 47, 16]]) B.box('steel_dark', (x0 + x1) / 2, -0.6, (z0 + z1) / 2, x1 - x0, 0.6, z1 - z0);
+    for (const [x0, z0, x1, z1] of [[46, 15, 46.03, 16], [46.97, 15, 47, 16], [46, 15, 47, 15.03], [46, 15.97, 47, 16]]) B.box('steel_dark', (x0 + x1) / 2, -0.59, (z0 + z1) / 2, x1 - x0, 0.59, z1 - z0);
     // the ladder's rails stop just under the floor
     for (const z of [15.25, 15.75]) B.box('yellow_metal', 46.85, -0.6, z, 0.05, 0.57, 0.05);
     // the frame: a steel angle round the edge, its top flush with the floor, a ledge inside that the lid rests on

@@ -5,6 +5,7 @@
 // in a hiding place, getting caught, a door that wouldn't open, a room he looked in. What he believes is worked out
 // from those whenever he needs it, with the reason attached, so he can say why (and so he can be wrong: he only
 // knows what he saw or heard himself).
+import { nearestStair } from '../world/mapdraw.js';
 import { G } from './state.js';
 
 // how bad a place is to go back to, by what happened there
@@ -83,7 +84,8 @@ export class Memory {
   }
 }
 
-// the stair door is the one way between floors it's likely to use; a sighting near it is "at the stairs"
+// a stair door is the way between floors it's likely to use; a sighting near it is "at the stairs"
 export function nearStair(level, x, z) {
-  return Math.hypot(x - 17.6, z - 20.6) < 5 ? '17.6,20.6' : null;
+  const s = nearestStair(x, z, level), [a, b] = s.at(17.6, 20.6);
+  return Math.hypot(x - a, z - b) < 5 ? `${a.toFixed(1)},${b.toFixed(1)}` : null;
 }

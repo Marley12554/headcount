@@ -1,18 +1,21 @@
-// Stair A door rules per level, and the visible reason each sealed floor stays sealed.
+// The stair doors' rules per level, for each stairwell, and the visible reason each sealed floor stays sealed.
 import * as THREE from 'three';
 import { Builder } from '../world/builder.js';
 import { STAIR as S } from '../world/mapdraw.js';
 import { SD } from '../world/stair.js';
 import { G } from '../game/state.js';
 import { label } from '../render/textures.js';
+import * as P from '../world/props.js';
+import { slatTex } from './lobby.js';
 
 const BUILT = new Set([-2, -1, 0, 3, 7, 10, 14, 18, 20]);
 const SEALS = ['boards', 'chain', 'welded', 'tape', 'reader', 'boards', 'chain', 'tape', 'welded', 'reader', 'chain', 'boards', 'tape', 'welded'];
 
-export function stairConfig() {
+// (a side here is -1 for the floor's side of the door and 1 for the stairs', whichever way the stairwell stands)
+export function stairConfig(place) {
   const doors = {};
-  let si = 0;
-  for (let L = -2; L <= 20; L++) {
+  let si = place.id === 'B' ? 5 : 0;
+  for (let L = place.min; L <= place.max; L++) {
     if (L === -2) doors[L] = { lock: null, plate: 'MECHANICAL' };
     else if (L === -1) doors[L] = { lock: null, plate: 'PARKING' };
     else if (L === 0) doors[L] = { lock: null, plate: 'LOBBY · EXIT' };
@@ -73,6 +76,28 @@ export function decorateSeals(stair) {
     }
   }
   B.finish(stair.group);
+}
+
+// Stair B's way out at ground level: a steel exit door in the shaft's west wall, across the landing from its door in.
+// It's one of the building's exterior openings, so the lockdown brings a shutter down over it like the rest, and that
+// happens before anyone can have walked this far.
+export function westExit(stair) {
+  const B = new Builder(), T = stair.place, wx = S.x1, zc = 20.5;
+  for (const s of [-1, 1]) B.box('steel_dark', wx - 0.03, 0, zc + s * 0.56, 0.06, 2.18, 0.08);
+  B.box('steel_dark', wx - 0.03, 2.1, zc, 0.06, 0.08, 1.2);
+  B.box('door_steel', wx - 0.015, 0, zc, 0.03, 2.1, 1.04);
+  B.box('steel', wx - 0.07, 0.98, zc, 0.04, 0.05, 0.8);
+  for (const s of [-1, 1]) B.box('steel', wx - 0.045, 0.97, zc + s * 0.38, 0.03, 0.07, 0.04);
+  B.box('steel_dark', wx - 0.11, 2.3, zc, 0.2, 0.2, 1.36); // the shutter's housing, and its guides
+  for (const s of [-1, 1]) B.box('steel_dark', wx - 0.11, 0, zc + s * 0.65, 0.06, 2.3, 0.05);
+  P.exitSign(B, wx - 0.025, 2.72, zc, Math.PI / 2);
+  B.finish(stair.group);
+  const m = new THREE.MeshStandardMaterial({ map: slatTex(false), roughness: 0.5, metalness: 0.6 });
+  m.map.repeat.set(1.26 / 0.8, 2.3 / 0.8);
+  const sh = stair.exitShutter = new THREE.Mesh(new THREE.PlaneGeometry(1.26, 2.3), m);
+  sh.position.set(wx - 0.11, 1.15, zc); sh.rotation.y = -Math.PI / 2; sh.visible = false; stair.group.add(sh);
+  const at = new THREE.Vector3(T.X(wx - 0.12), 1.05, T.Z(zc)), it = { pos: at, radius: 0.4, reach: 1.6, anyZone: true, enabled: () => !!G.flag('sealed'), use() { G.audio.play('rattle', { pos: at, vol: 0.7 }); G.noise(at.x, 0, at.z, 8, 'rattle'); } };
+  G.interact.add(it);
 }
 
 export { BUILT };

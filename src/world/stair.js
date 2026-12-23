@@ -79,23 +79,28 @@ function numberTex(L) {
     for (let i = 0; i < 300; i++) { c.clearRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 1 + Math.random() * 2); }
   });
 }
-function plateTex(L, line2) {
+function plateTex(L, line2, T) {
   return canvasTex(256, 192, (c, w, h) => {
     c.fillStyle = '#e8e2d0'; c.fillRect(0, 0, w, h);
     c.fillStyle = '#1b1b1b'; c.fillRect(6, 6, w - 12, h - 12);
     c.fillStyle = '#e8e2d0'; c.textAlign = 'center';
-    c.font = 'bold 24px Arial'; c.fillText('STAIR A', w / 2, 40);
+    c.font = 'bold 24px Arial'; c.fillText(T.name, w / 2, 40);
     c.font = 'bold 64px Arial'; c.fillText(floorName(L), w / 2, 108);
     c.font = '15px Arial'; c.fillText(line2, w / 2, 152);
-    c.font = '11px Arial'; c.fillText(L === 20 ? '' : 'ROOF ACCESS ▲', w / 2, 174);
+    c.font = '11px Arial'; c.fillText(L === 20 ? '' : T.max === 20 ? 'ROOF ACCESS ▲' : 'NO ROOF ACCESS', w / 2, 174);
   });
 }
 
+// Built in the drawn stairwell's own coordinates (S), then stood where its place says: this.group is turned, and
+// everything asked from outside comes in and goes out in world coordinates. Doors live in the world directly.
 export class Stairwell {
-  constructor(scene, cfg) {
-    this.cfg = cfg; // {doors: {L: {...}} , floors: Map}
+  constructor(scene, cfg, place) {
+    this.cfg = cfg; // {doors: {L: {...}}}; a lock's or reader's side is -1 for the floor side of the door, 1 for the stair side
+    this.place = place; this.id = place.id; place.well = this;
+    this.min = place.min; this.max = place.max;
     this.group = new THREE.Group();
     this.group.name = 'stair';
+    if (place.turn) { this.group.position.set(place.turn[0], 0, place.turn[1]); this.group.rotation.y = Math.PI; }
     scene.add(this.group);
     this.doors = new Map();
     this.items = [];
@@ -103,7 +108,7 @@ export class Stairwell {
     this.build();
   }
   build() {
-    const B = new Builder();
+    const B = new Builder(), T = this.place, STAIR_MIN = this.min, STAIR_MAX = this.max;
     const yTop = STAIR_MAX * 4 + 3.4;
     const yBot = STAIR_MIN * 4 - 0.25;
     const run = S.land - S.mid, tread = run / NST;
@@ -168,14 +173,14 @@ export class Stairwell {
       }
       // big number on east wall facing the door
       const nm = new THREE.MeshStandardMaterial({ map: numberTex(L), transparent: true, roughness: 0.9, depthWrite: false });
-      B.plane(nm, S.x1 - 0.005, y + 1.75, 19.9, 0.95, 0.95, -Math.PI / 2);
+      B.plane(nm, S.x1 - 0.005, y + 1.75, this.id === 'B' && L === 0 ? 19.2 : 19.9, 0.95, 0.95, -Math.PI / 2); // (beside the exit door, where there is one)
       // sign plate by the door (stair side)
       const cfg = this.cfg.doors[L] || {};
-      const pm = new THREE.MeshStandardMaterial({ map: plateTex(L, cfg.plate || 'NO RE-ENTRY'), roughness: 0.5 });
+      const pm = new THREE.MeshStandardMaterial({ map: plateTex(L, cfg.plate || 'NO RE-ENTRY', T), roughness: 0.5 });
       B.plane(pm, S.x0 + 0.005, y + 1.55, 19.55, 0.34, 0.255, Math.PI / 2);
       // emergency light at landing
       P.emergLight(B, S.x0 + 0.04, y + 2.45, SD.a0 + 0.6, -Math.PI / 2);
-      this.fixtures.push({ pos: new THREE.Vector3(S.x0 + 0.4, y + 2.4, SD.a0 + 0.6), color: 0xffe2b8, intensity: 10, dist: 9, stair: true, level: L, on: () => G.flag('power') && L !== 10, flicker: L === 7 ? 'dying' : L % 5 === 2 ? 'buzz' : 'steady' });
+      this.fixtures.push({ pos: new THREE.Vector3(T.X(S.x0 + 0.4), y + 2.4, T.Z(SD.a0 + 0.6)), color: 0xffe2b8, intensity: 10, dist: 9, stair: this, level: L, on: () => G.flag('power') && L !== 10, flicker: L === 7 ? 'dying' : L % 5 === 2 ? 'buzz' : 'steady' });
     }
     // shaft walls (inner faces) with door openings on west wall
     const wall = 'wall_stair';
@@ -212,11 +217,13 @@ export class Stairwell {
     // doors for each level
     for (let L = STAIR_MIN; L <= STAIR_MAX; L++) {
       const cfg = this.cfg.doors[L] || { lock: { type: 'oneway', side: -1, hint: '' } };
+      const [dcx, dcz] = T.doorCell, da = [T.Z(SD.a0), T.Z(SD.a1)].sort((a, b) => a - b);
+      const turned = (o) => (o && o.side && T.turn ? { ...o, side: -o.side } : o);
       // the stair doors swing both ways and open away from whoever opens them, from either side (the user's
       // call: a door you have to pull toward you plays badly). Before, they swung the escape way only
-      const d = new Door({ cx: 18, cz: 20, axis: 'z', a0: SD.a0, a1: SD.a1, y: L * 4, level: L, kind: 'fire', hinge: 1, lock: cfg.lock ?? null, swingSide: 0, twoWay: true, monsterOk: cfg.monsterOk !== false, reader: cfg.reader || null, name: 'stair' + L, stairDoor: true, papered: !!(cfg.lock && cfg.lock.type === 'never') });
+      const d = new Door({ cx: dcx, cz: dcz, axis: 'z', a0: da[0], a1: da[1], y: L * 4, level: L, kind: 'fire', hinge: T.turn ? 0 : 1, lock: turned(cfg.lock) ?? null, swingSide: 0, twoWay: true, monsterOk: cfg.monsterOk !== false, reader: turned(cfg.reader) || null, name: (T.turn ? 'stairB' : 'stair') + L, stairDoor: true, stairSide: T.s, papered: !!(cfg.lock && cfg.lock.type === 'never') });
       this.doors.set(L, d);
-      d.root.name = 'stairdoor' + L;
+      d.root.name = 'stairdoor' + (T.turn ? 'B' : '') + L; d.stair = this;
       this.group.parent.add(d.root);
       const it = doorInteract(d, cfg.hooks || {});
       it.anyZone = true;
@@ -239,11 +246,13 @@ export class Stairwell {
   // ---- zone functions ----
   // on the floor at the very bottom (B2), not up on the stairs: the open space under the flight and the half
   // landing, and the bottom of the well, are floor you can walk on
-  underB2(x, z, y) { return y < STAIR_MIN * 4 + 0.9 && x < S.wx1 && z < S.land; }
+  underB2(x, z, y) { return this.under(this.place.X(x), this.place.Z(z), y); }
+  under(x, z, y) { return y < this.min * 4 + 0.9 && x < S.wx1 && z < S.land; }
   // the low end of that space, under the half landing (1.8 m of headroom): you crouch to get in there
-  crouchAt(p) { return p.y < STAIR_MIN * 4 + 0.9 && p.x < S.wx1 + 0.1 && p.z < S.mid + 0.3; }
+  crouchAt(p) { return p.y < this.min * 4 + 0.9 && this.place.X(p.x) < S.wx1 + 0.1 && this.place.Z(p.z) < S.mid + 0.3; }
   ground(x, z, y) {
-    if (this.underB2(x, z, y)) return STAIR_MIN * 4;
+    x = this.place.X(x); z = this.place.Z(z);
+    if (this.under(x, z, y)) return this.min * 4;
     let r;
     if (z >= S.land) r = 4 * Math.round(y / 4);
     else if (z <= S.mid) r = 4 * Math.round((y - 2) / 4) + 2;
@@ -252,9 +261,11 @@ export class Stairwell {
       if (x >= (S.wx0 + S.wx1) / 2) { const k = Math.round((y - 2 * t) / 4); r = 4 * k + 2 * t; }
       else { const w = 2 + 2 * (1 - t); const k = Math.round((y - w) / 4); r = 4 * k + w; }
     }
-    return clamp(r, STAIR_MIN * 4, STAIR_MAX * 4);
+    return clamp(r, this.min * 4, this.max * 4);
   }
   collide(x, z, r, y) {
+    const T = this.place, STAIR_MIN = this.min, STAIR_MAX = this.max;
+    x = T.X(x); z = T.Z(z);
     const L = Math.round(y / 4);
     const nearLanding = Math.abs(y - L * 4) < 0.35;
     const d = this.doors.get(L);
@@ -271,9 +282,9 @@ export class Stairwell {
       if (y > STAIR_MAX * 4 - 0.6) [x, z] = pushBox(x, z, r, S.wx1, S.mid - 0.02, S.x1 + 1, S.land - 0.05);
       // barricades
       if (d && d.barricade && nearLanding) [x, z] = pushBox(x, z, r, S.x0 - 1, 19.5, S.x0 + 1.2, 21.5);
-      if (d && nearLanding) { const p = d.collide(x, z, r); if (p) { x += p[0]; z += p[1]; } }
+      if (d && nearLanding) { const p = d.collide(T.X(x), T.Z(z), r); if (p) { x += p[0] * T.s; z += p[1] * T.s; } }
     }
-    return [x, z];
+    return [T.X(x), T.Z(z)];
   }
 }
 

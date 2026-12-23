@@ -8,6 +8,7 @@ import { clamp, damp, lerp, angDiff, dampAngle } from '../util.js';
 import { Memory } from './clydemind.js';
 import { planRoute } from './route.js';
 import { inFoot } from '../world/world.js';
+import { STAIRS, nearestStair } from '../world/mapdraw.js';
 import { outsideFollow, startOutsideLook, doOutsideLook } from './clydeoutside.js';
 import { stairLeadWanted, startStairLead, doStairLead } from './clydestairs.js';
 import { youReach, clydeReach, youSay, styleCaption, garble } from './earshot.js';
@@ -347,7 +348,7 @@ export class Partner {
   get onFloor() { return !!(this.zone && this.zone.kind === 'floor'); }
   // in the stairwell, on the landing of the floor you're on (in its doorway, say): as good as on that floor for an
   // order; it steps out onto the floor and does it
-  onLandingOf(pz) { return !!(pz && pz.kind === 'floor' && this.zone && this.zone.kind === 'stair' && Math.abs(this.pos.y - pz.level * 4) < 0.45 && this.pos.z > 18.2); }
+  onLandingOf(pz) { return !!(pz && pz.kind === 'floor' && this.zone && this.zone.kind === 'stair' && Math.abs(this.pos.y - pz.level * 4) < 0.45 && this.zone.stair.Z(this.pos.z) > 18.2); }
   // the thing it saw: still there to be had? (you, or anyone, may have picked it up since)
   itemThere() { const it = this.sawItem; return !!(it && G.interact.items.includes(it) && (!it.enabled || it.enabled())); }
   sayReunion() { if (G.t - (this.reunionT || -1e9) < 25) return; this.reunionT = G.t; this.say('reunion'); }
@@ -775,7 +776,7 @@ export class Partner {
       this.ri++;
       // through the stair door and a couple of steps on: it lets the door swing to behind it, as you do with a
       // fire door (left open, its leaf stands out into the corridor)
-      if (w.straight) { const sd = G.world.stair && G.world.stair.door(w.level), p = G.player; if (sd && sd.isOpen && Math.hypot(p.pos.x - sd.mid.x, p.pos.z - sd.mid.z) > 2) { G.noiseSrc = 'partner'; sd.close(0.8, this.tense > 0.3); G.noiseSrc = null; } }
+      if (w.straight) { const sd = nearestStair(w.x, w.z, w.level).door(w.level), p = G.player; if (sd && sd.isOpen && Math.hypot(p.pos.x - sd.mid.x, p.pos.z - sd.mid.z) > 2) { G.noiseSrc = 'partner'; sd.close(0.8, this.tense > 0.3); G.noiseSrc = null; } }
       return this.idle(dt, false);
     }
     const pk = this.peekAhead(dt, w.x, w.z); if (pk) return pk;
@@ -882,7 +883,7 @@ export class Partner {
   visibleNow() {
     const w = G.world, z = this.zone; if (!z) return false;
     if (z.kind === 'floor') return w.levelVisible(z.level);
-    if (z.kind === 'stair') return !!w.stairVis;
+    if (z.kind === 'stair') return w.stairSeen(z.stair);
     if (z.kind === 'elev') return !!w.carVis;
     if (z.kind === 'outside') return !!w.extVis;
     return false;
@@ -1494,8 +1495,7 @@ export class Partner {
     const list = [];
     const f = this.onFloor ? this.zone.floor : null;
     if (f) for (const d of f.doors) list.push(d);
-    const st = G.world.stair, sd = st && st.door(this.level);
-    if (sd && Math.abs(this.pos.y - this.level * 4) < 1.2) list.push(sd);
+    if (Math.abs(this.pos.y - this.level * 4) < 1.2) for (const s of STAIRS) { const sd = s.door(this.level); if (sd) list.push(sd); }
     if (this.zone && this.zone.kind === 'outside' && G.world.ext && G.world.ext.doors) for (const d of G.world.ext.doors) list.push(d);
     return list;
   }
@@ -1982,7 +1982,7 @@ export class Partner {
     if (f && p.zone && p.zone.kind === 'floor' && p.zone.level === this.level) {
       const h = this.headPos(tv), d = Math.hypot(p.pos.x - h.x, p.pos.z - h.z);
       if (d < 30 && !f.grid.losBlocked(h.x, h.y - f.y, h.z, p.pos.x, p.pos.y + 1.5 - f.y, p.pos.z)) this.lastSawP = { level: this.level, x: p.pos.x, z: p.pos.z, t: G.t };
-    } else if (f && p.zone && p.zone.kind === 'stair' && this.throughStairDoor(p.eyePos(tv2))) this.lastSawP = { level: this.level, x: 18, z: 20.5, t: G.t };
+    } else if (f && p.zone && p.zone.kind === 'stair' && this.throughStairDoor(p.eyePos(tv2))) { const s = p.zone.stair; this.lastSawP = { level: this.level, x: s.X(18), z: s.Z(20.5), t: G.t }; }
     const enc = mo && mo.enc;
     if (this.seeing && mo) {
       const dMe = Math.hypot(mo.pos.x - this.pos.x, mo.pos.z - this.pos.z), dYou = Math.hypot(mo.pos.x - p.pos.x, mo.pos.z - p.pos.z);
@@ -2024,8 +2024,9 @@ export class Partner {
       const h = this.headPos(tv), d = Math.hypot(mo.pos.x - h.x, mo.pos.z - h.z), a = Math.abs(angDiff(this.yaw + this.headYaw, Math.atan2(-(mo.pos.x - h.x), -(mo.pos.z - h.z))));
       if (d > 14 || a > 1.3 || !this.throughStairDoor(tv2.set(mo.pos.x, mo.pos.y + 1.7, mo.pos.z))) return;
       this.seeing = true;
-      this.mem = { x: 17.9, z: 20.5, t: G.t, kind: 'seen', level: this.level, threat: mo.state === 'hunt' || mo.state === 'kill' ? 1 : d < 5 ? 0.75 : 0.5 };
-      this.memory.sighting(this.level, 17.9, 20.5, mo.state);
+      const [sx, sz] = mo.brain.stair.at(17.9, 20.5);
+      this.mem = { x: sx, z: sz, t: G.t, kind: 'seen', level: this.level, threat: mo.state === 'hunt' || mo.state === 'kill' ? 1 : d < 5 ? 0.75 : 0.5 };
+      this.memory.sighting(this.level, sx, sz, mo.state);
       if (!was) this.onSighting();
       return;
     }

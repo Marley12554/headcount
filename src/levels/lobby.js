@@ -12,7 +12,7 @@ import { mulberry32 } from '../util.js';
 for (const [n, c] of [['yellow', 0xd8b023], ['blue', 0x2f5fa8], ['green', 0x3d8a4a], ['white', 0xd8d8d0]]) defineMat('keytag_' + n, () => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6 }));
 import { Door } from '../game/doors.js';
 
-function slatTex(grille) {
+export function slatTex(grille) {
   return canvasTex(128, 256, (c, w, h) => {
     if (grille) {
       c.clearRect(0, 0, w, h);
@@ -44,10 +44,11 @@ export const lobby = {
   ceils: ['ce_lobby', 'ce_tile', 'ce_conc'],
   regions: [
     [0, 0, 47, 12, { wall: 1 }],
-    [1, 13, 9, 27, { wall: 2, floor: 1, ceil: 1 }],
+    [1, 13, 9, 26, { wall: 2, floor: 1, ceil: 1 }],
     [11, 12, 17, 28, { wall: 5 }],
     [11, 24, 39, 27, { wall: 5 }],
-    [1, 29, 29, 34, { wall: 4, floor: 2, ceil: 2 }],
+    [5, 28, 29, 34, { wall: 4, floor: 2, ceil: 2 }],
+    [4, 27, 5, 28, { wall: 4, floor: 2, ceil: 2 }], [4, 35, 29, 35, { wall: 4, floor: 2, ceil: 2 }],
     [31, 29, 46, 34, { wall: 4, floor: 2, ceil: 2 }],
     [23, 18, 28, 22, { wall: 3, floor: 3, ceil: 1 }],
     [30, 13, 46, 22, { wall: 0, floor: 3 }],
@@ -65,11 +66,12 @@ export const lobby = {
     m.rect(0, 12, 10, 20);
     for (let x = 2; x <= 6; x++) m.set(x, 12, 'G');
     m.set(8, 12, 'a');
-    m.rect(0, 20, 10, 28);
-    m.set(5, 20, 'b'); m.set(5, 28, 'c');
+    m.rect(0, 20, 10, 27);
+    m.set(5, 20, 'b'); m.set(7, 27, 'c');
     // back wall, service hall doors
     m.hline(10, 47, 28);
     m.set(14, 28, 'd'); m.set(24, 28, 'i');
+    m.stairB(); // its door opens onto the hall's west end, outside the mail room's back door
     // café south wall + staff door
     m.hline(29, 47, 23);
     m.set(31, 23, 'l'); // off to the side, behind the reception desk's west end
@@ -300,8 +302,8 @@ export const lobby = {
     P.bin(B, g, 7.8, 14.0);
     P.poster(B, 'safety', 0.602, 1.6, 15.4, 0.5, 0.7, Math.PI / 2);
     // ---------------- mail room ----------------
-    // two pigeonhole units flanking the back door, so the way from the door into the room stays clear
-    for (const x of [2.5, 8.3]) {
+    // two pigeonhole units side by side, west of the back door
+    for (const x of [1.75, 4.05]) {
       B.box('desk', x, 0, 27.2, 2.2, 1.9, 0.4);
       for (let i = 0; i < 6; i++) for (let j = 0; j < 9; j++) { B.box('desk_dark', x - 1.05 + j * 0.25, 0.4 + i * 0.25, 26.99, 0.01, 0.24, 0.02); if (r() < 0.4) B.box('paper', x - 0.95 + j * 0.25, 0.42 + i * 0.25, 27.1, 0.2, 0.02, 0.25); }
       g.rasterBox(x - 1.1, 27.0, x + 1.1, 27.4, 1.9); // back on the wall at 27.4
@@ -380,17 +382,17 @@ export const lobby = {
     // ---------------- service hall ----------------
     // the freight elevator's frame and door, set into the north wall (its face is at z 35.4); they used to
     // stand 0.55 m out from it
-    B.box('painted_metal', 2.6, 0, 35.25, 2.4, 2.4, 0.3);
-    B.box('door_steel', 2.6, 0, 35.08, 1.8, 2.2, 0.04); sign(B, 'FREIGHT', 2.6, 2.3, 35.05, Math.PI, 0.4, 0.1);
-    g.rasterBox(1.4, 34.95, 3.8, 35.4, 2.4);
+    B.box('painted_metal', 7.0, 0, 35.25, 2.4, 2.4, 0.3);
+    B.box('door_steel', 7.0, 0, 35.08, 1.8, 2.2, 0.04); sign(B, 'FREIGHT', 7.0, 2.3, 35.05, Math.PI, 0.4, 0.1);
+    g.rasterBox(5.8, 34.95, 8.2, 35.4, 2.4);
     P.wallPanel(B, 12.5, 1.1, 28.72, Math.PI, { w: 0.8, h: 1.0, mat: 'door_fire' }); // door toward the room, back on the wall at 28.6
     sign(B, 'FIRE ALARM CONTROL', 12.5, 2.25, 28.62, 0, 0.6, 0.1, { bg: '#5a1510', fg: '#eee' });
     for (let i = 0; i < 6; i++) B.box(i === 2 ? 'led_amber' : 'plastic_dark', 12.2 + i * 0.12, 1.7, 28.726, 0.04, 0.04, 0.01);
     // stores along the back wall, in blocks
     P.boxes(B, g, 19, 34.6, { n: 8, seed: 21, spread: 1.6 });
     P.boxes(B, g, 27.4, 34.9, { n: 4, seed: 22, spread: 0.8 });
-    for (const x of [8, 16, 22]) { B.box('plastic_gray', x, 0, 34.6, 0.7, 1.0, 0.5); g.rasterBox(x - 0.35, 34.3, x + 0.35, 34.9, 1.0); }
-    P.lockers(B, g, 7.8, 28.855, R180, { n: 5 }); // back to the wall at z 28.6
+    for (const x of [10, 16, 22]) { B.box('plastic_gray', x, 0, 34.6, 0.7, 1.0, 0.5); g.rasterBox(x - 0.35, 34.3, x + 0.35, 34.9, 1.0); }
+    P.lockers(B, g, 17.6, 28.855, R180, { n: 5 }); // back to the wall at z 28.6
     P.bin(B, g, 13.5, 30.0);
     // ---------------- loading ----------------
     // roll-up dock doors against the north wall (face at z 35.4), the coil box on top against it too; they
@@ -411,7 +413,7 @@ export const lobby = {
     exitFixture(floor, 47 - 0.5, 2.95, 8.9);
     P.exitSign(B, 47.375, 2.86, 8.5, Math.PI / 2); // over the side door, on the wall above the shutter housing
     P.exitSign(B, 24.0, 2.55, 0.625, Math.PI); exitFixture(floor, 24.0, 2.45, 0.9); // over the front doors
-    P.exitSign(B, 2.6, 2.62, 35.375, 0); exitFixture(floor, 2.6, 2.5, 34.9); // over the freight door
+    P.exitSign(B, 7.0, 2.62, 35.375, 0); exitFixture(floor, 7.0, 2.5, 34.9); // over the freight door
     powerTroffers(floor, B, [[24, 10.5], [12, 6], [36, 6], [24, 2.4, 'dying'], [14, 25.5], [32, 25.5], [5, 16.5], [20, 31.5], [38, 31], [38, 17]], { dist: 8, intensity: 1.2 });
     floor.troffers(0, 0, 46, 34, { sx: 4, sz: 4, avoid: (x, z) => (x > 17 && x < 30 && z > 12 && z < 24) });
     // ---------------- shutters ----------------

@@ -198,7 +198,7 @@ export class Door {
       });
       // a floor that was closed off: the glass papered over from the inside
       if (this.papered) {
-        const p = new THREE.Mesh(g, M('door_paper')); const side = this.localSide(1); // you're in the stairs, at +x
+        const p = new THREE.Mesh(g, M('door_paper')); const side = this.localSide(this.stairSide || 1); // you're in the stairs
         p.position.set(cx, (y0 + y1) / 2, -side * 0.004); if (side < 0) p.rotation.y = Math.PI; this.pivot.add(p);
         for (const m of this.dark) m.visible = false;
         this.dark = null; this.win = { ...this.win, shut: true };

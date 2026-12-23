@@ -2,13 +2,12 @@
 // decides what gets drawn, and answers raycasts / sight checks in world coordinates.
 import * as THREE from 'three';
 import { G } from '../game/state.js';
-import { STAIR, ELEV, FOOT } from './mapdraw.js';
+import { STAIR, STAIRS, ELEV, FOOT, stairAt } from './mapdraw.js';
 export { FOOT };
 import { clamp } from '../util.js';
 
 // is (x, z) inside the building at this level? (a level with no floor built has the tower's own outline)
 export const inFoot = (x, z, L = 0) => { const f = G.world && G.world.floors.get(L); return f ? f.inside(x, z) : x > FOOT.x0 && x < FOOT.x1 && z > FOOT.z0 && z < FOOT.z1; };
-export const inStair = (x, z) => x > STAIR.x0 && x < STAIR.x1 && z > STAIR.z0 && z < STAIR.z1;
 export const inCar = (x, z) => x > ELEV.x0 && x < ELEV.x1 && z > ELEV.z0 && z < ELEV.z1;
 
 const _n = new THREE.Vector3(), _w = new THREE.Vector3(), _e = new THREE.Vector3(), _c = new THREE.Vector3(), _s = new THREE.Vector4();
@@ -31,10 +30,12 @@ export class World {
     this.scene = scene;
     this.floors = new Map();
     this.zones = new Map();
-    this.stair = null; this.elev = null; this.ext = null; this.shell = null;
+    this.stairs = [];  // the stairwells, A first (each one's place is its .place, see STAIRS in mapdraw.js)
+    this.stair = null; // Stair A, the one the story's doors are on
+    this.elev = null; this.ext = null; this.shell = null;
     this.special = null; // forced zone (plenum crawl, gondola)
     this.visLevels = new Set();
-    this.peekLevels = new Set(); this.peekStair = 0; // seen only through a shut stair door's window
+    this.peekLevels = new Set(); // seen only through a shut stair door's window (a stairwell's own .peek is the same for it)
     this.stairVis = false; this.carVis = false; this.extVis = true;
   }
   addFloor(f) {
@@ -55,26 +56,28 @@ export class World {
       noiseMul: def.noiseMul,
     };
   }
-  setStair(stair) {
-    this.stair = stair;
-    const w = this;
-    this.stairZone = {
-      kind: 'stair',
+  addStair(stair) {
+    const place = stair.place, cell = place.doorCell;
+    this.stairs.push(stair); if (place.id === 'A') this.stair = stair;
+    stair.vis = false; stair.peek = 0;
+    stair.zone = {
+      kind: 'stair', stair: place,
       get level() { return Math.round(G.player.pos.y / 4); },
       collide: (x, z, r, y) => stair.collide(x, z, r, y),
       ground: (x, z, y) => stair.ground(x, z, y),
       crouchAt: (p) => stair.crouchAt(p),
       surface: () => 'conc', reverb: 'stair', wet: 0.55,
     };
+    if (place.id === 'A') this.stairZone = stair.zone;
     // stair doors also live in each built floor's collision / sight
     for (const [L, f] of this.floors) {
       const d = stair.door(L);
-      if (!d || f.def.core === false && !f.def.stairDoor) continue;
+      if (!d || f.def.core === false && !f.def.stairDoor || f.grid.ch(...cell) !== 'S') continue;
       f.grid.dyn.push(d);
       // how far it can swing out onto this floor before it meets a wall or furniture there
-      d.limitSwingSide(f.grid, -1);
+      d.limitSwingSide(f.grid, place.out);
       if (!f._doorMap) f._doorMap = new Map();
-      f._doorMap.set('18,20', d);
+      f._doorMap.set(cell.join(), d);
     }
   }
   setElevator(elev) {
@@ -90,13 +93,16 @@ export class World {
   zoneFor(pos, cur) {
     if (this.special) return this.special;
     const { x, y, z } = pos;
-    if (inStair(x, z) && y > -8.6 && y < 80.6) return this.stairZone;
+    const st = stairAt(x, z);
+    if (st && st.well && y > st.min * 4 - 0.6 && y < st.max * 4 + 0.6) return st.well.zone;
     if (this.elev && inCar(x, z) && Math.abs(y - this.elev.y) < 1.2) return this.elevZone;
     const L = Math.round(y / 4);
     if (!inFoot(x, z, L)) return this.ext ? this.ext.zone : cur;
     return this.zones.get(L) || cur;
   }
   floorAt(L) { return this.floors.get(L); }
+  // is this stairwell (its place) being drawn?
+  stairSeen(place) { return !!(place && place.well && place.well.vis); }
   // ---------- visibility ----------
   // through a shut stair door's window: { k: how clearly (0..1), inView: it's on screen }, or null when nothing could be
   // seen through it from where you stand (behind something, too far off, or along the door)
@@ -105,7 +111,7 @@ export class World {
     const e = G.player.eyePos(_e), w = d.windowPos(_w);
     const across = Math.abs(e.x - w.x), dist = e.distanceTo(w);
     if (dist > PEEK1 || across < dist * 0.2) return null;
-    if (zone.kind === 'floor') { const f = zone.floor; if (f.grid.losBlocked(e.x, e.y - f.y, e.z, w.x - 0.12, w.y - f.y, w.z)) return null; }
+    if (zone.kind === 'floor') { const f = zone.floor; if (f.grid.losBlocked(e.x, e.y - f.y, e.z, w.x + d.stair.place.out * 0.12, w.y - f.y, w.z)) return null; }
     // where the window is on the screen (-1..1 each way): nothing beyond it needs drawing outside that
     const cam = G.cam, rect = [1, 1, -1, -1]; cam.updateMatrixWorld();
     for (const dy of [-0.25, 0.25]) for (const dz of [-0.09, 0.09]) {
@@ -121,30 +127,30 @@ export class World {
   updateVisibility() {
     const p = G.player, zone = p.zone;
     const vis = this.visLevels; vis.clear();
-    this.peekLevels.clear(); this.peekStair = 0;
-    let stairVis = false, carVis = false, extVis = false, shellVis = false;
+    this.peekLevels.clear(); for (const s of this.stairs) { s.vis = false; s.peek = 0; }
+    let carVis = false, extVis = false, shellVis = false;
     const k = zone ? zone.kind : 'outside';
     const pl = Math.round(p.pos.y / 4);
     if (k === 'floor') {
       vis.add(zone.level);
-      const d = this.stair && this.stair.door(zone.level);
-      if (d && (d.openAmt > 0.003 || Math.hypot(p.pos.x - 18.5, p.pos.z - 20.5) < 2.5)) stairVis = true;
-      if (d) {
-        const q = stairVis ? null : this.peek(d, zone);
-        d.setPeek(stairVis ? 1 : q ? q.k : 0);
-        if (q) { this.peekStair = q.k; this.stair.group.userData.rect = q.rect; if (q.inView) stairVis = true; }
+      for (const s of this.stairs) {
+        const d = s.door(zone.level); if (!d) continue;
+        if (d.openAmt > 0.003 || s.place.toDoor(p.pos.x, p.pos.z) < 2.5) s.vis = true;
+        const q = s.vis ? null : this.peek(d, zone);
+        d.setPeek(s.vis ? 1 : q ? q.k : 0);
+        if (q) { s.peek = q.k; s.group.userData.rect = q.rect; if (q.inView) s.vis = true; }
       }
       if (zone.level >= 0) extVis = true;
       if (zone.level === 20) { shellVis = true; }
     } else if (k === 'stair') {
-      stairVis = true;
+      const S = zone.stair.well; S.vis = true;
       if (this.floors.has(pl) && Math.abs(p.pos.y - pl * 4) < 2.2) {
-        const d = this.stair.door(pl);
+        const d = S.door(pl);
         if (d && d.openAmt > 0.003) { vis.add(pl); if (pl >= 0) extVis = true; if (pl === 20) shellVis = true; }
       }
       // through the windows of the doors on the landings just above and below
       for (const L of new Set([Math.floor((p.pos.y + 1) / 4), Math.ceil((p.pos.y + 1) / 4)])) {
-        const d = this.stair.door(L); if (!d || !d.dark) continue;
+        const d = S.door(L); if (!d || !d.dark) continue;
         const open = vis.has(L), q = open || !this.floors.has(L) ? null : this.peek(d, zone);
         d.setPeek(open ? 1 : q ? q.k : 0);
         if (q) { this.peekLevels.add(L); this.floors.get(L).group.userData.rect = q.rect; if (q.inView) { vis.add(L); if (L === 20) extVis = shellVis = true; } } // not the grounds outside: that's the far side of the floor's own windows
@@ -166,10 +172,10 @@ export class World {
     }
     // what's only seen through a small window is drawn last, and only inside the window's own patch of the screen
     for (const [L, f] of this.floors) { f.group.visible = vis.has(L); this.drawLast(f.group, this.peekLevels.has(L)); }
-    if (this.stair) this.drawLast(this.stair.group, this.peekStair > 0);
-    if (this.stair) {
-      this.stair.group.visible = stairVis;
-      for (const [L, d] of this.stair.doors) d.root.visible = stairVis || vis.has(L);
+    for (const s of this.stairs) {
+      this.drawLast(s.group, s.peek > 0);
+      s.group.visible = s.vis;
+      for (const [L, d] of s.doors) d.root.visible = s.vis || vis.has(L);
     }
     if (this.elev) {
       this.elev.car.visible = carVis;
@@ -180,7 +186,7 @@ export class World {
       // a floor's gondola opening shows that floor's rooms when they're drawn, and a pane when they aren't
       if (this.ext.plugs) for (const [m, L] of this.ext.plugs) m.visible = !vis.has(L);
     }
-    this.stairVis = stairVis; this.carVis = carVis; this.extVis = extVis; this.shellVis = shellVis;
+    this.stairVis = this.stairs.some((s) => s.vis); this.carVis = carVis; this.extVis = extVis; this.shellVis = shellVis;
   }
   drawLast(root, on) {
     if (!!root.userData.last === on) return;
@@ -202,7 +208,7 @@ export class World {
     const z = G.player && G.player.zone;
     if (z && z.kind === 'plenum') return !!fx.plenum;
     if (fx.plenum) return false;
-    if (fx.stair) return this.peekStair ? this.peekStair * 0.35 : this.stairVis;
+    if (fx.stair) return fx.stair.peek ? fx.stair.peek * 0.35 : fx.stair.vis;
     if (fx.elev) return this.carVis;
     if (fx.ext) return this.extVis;
     return this.peekLevels.has(fx.level) ? 0.35 : this.visLevels.has(fx.level);
@@ -226,22 +232,22 @@ export class World {
       return { t: h.t, n: _n.set(h.nx, h.ny, h.nz) };
     }
     if (k === 'stair') {
-      const g = this.stair.ground(o.x, o.z, o.y - 1.5);
-      const h = insideBoxRay(o, d, maxT, STAIR.x0, g, STAIR.z0, STAIR.x1, g + 3.6, STAIR.z1);
+      const T = zone.stair, st = T.well, g = st.ground(o.x, o.z, o.y - 1.5);
+      const h = insideBoxRay(o, d, maxT, T.x0, g, T.z0, T.x1, g + 3.6, T.z1);
       let tt = h ? h.t : maxT, n = h ? [h.n.x, h.n.y, h.n.z] : [0, 0, 0];
       // through an open stair door: the ray carries on into that floor
-      if (h && h.n.x === 1) {
+      if (h && h.n.x === -T.out) {
         const hy = o.y + d.y * h.t, hz = o.z + d.z * h.t, L = Math.round(hy / 4);
-        const sd = this.stair.door(L), f = this.floors.get(L);
+        const sd = st.door(L), f = this.floors.get(L);
         if (sd && f && sd.openAmt > 0.05 && hz > sd.a0 + 0.04 && hz < sd.a1 - 0.04 && hy > L * 4 && hy < L * 4 + 2.15) {
           const px = o.x + d.x * h.t;
-          const h2 = f.grid.raycast(px - 0.005, hy - f.y, hz, d.x, d.y, d.z, maxT - h.t, skip);
+          const h2 = f.grid.raycast(px + T.out * 0.005, hy - f.y, hz, d.x, d.y, d.z, maxT - h.t, skip);
           if (h2) { tt = h.t + h2.t; n = [h2.nx, h2.ny, h2.nz]; } else { tt = maxT; n = [0, 0, 0]; }
         }
       }
       // the stair doors themselves (an open leaf stands in the stairwell)
       for (const L of [Math.floor(o.y / 4), Math.ceil(o.y / 4)]) {
-        const sd = this.stair.door(L);
+        const sd = st.door(L);
         if (!sd || sd === skip) continue;
         const hd = sd.raycast(o.x, o.y - L * 4, o.z, d.x, d.y, d.z, tt);
         if (hd && hd.t < tt) { tt = hd.t; n = [hd.nx, hd.ny, hd.nz]; }
@@ -258,7 +264,7 @@ export class World {
   }
   update(dt) {
     for (const f of this.floors.values()) f.update(dt);
-    if (this.stair) for (const d of this.stair.doors.values()) d.update(dt);
+    for (const s of this.stairs) { for (const d of s.doors.values()) d.update(dt); if (s.exitShutter) s.exitShutter.visible = !!G.flag('sealed'); }
     if (this.elev) this.elev.update(dt);
     if (this.ext) this.ext.update(dt);
   }

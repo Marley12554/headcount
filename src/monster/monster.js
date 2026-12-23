@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { G } from '../game/state.js';
 import { HIP } from './body.js';
 import { NewBody, FACE_OFF } from './newbody.js';
-import { STAIR as S } from '../world/mapdraw.js';
+import { STAIR as S, STAIRS, nearestStair } from '../world/mapdraw.js';
 import { clamp, damp, lerp, angDiff, dampAngle } from '../util.js';
 import { Brain, stairSolid, placeOf, SEES_THROUGH_DOOR_GLASS } from './brain.js';
 import { hookMonsterSteps } from '../game/mstep.js';
@@ -421,17 +421,17 @@ export class Monster {
   beginWell() {
     const p = G.player, up = this.pos.y > p.pos.y;
     const y0 = Math.floor(this.pos.y / 4) * 4 + 2;
-    const x = clamp(this.pos.x, S.wx0 + 0.15, S.wx1 - 0.15), z = S.mid - 0.42;
+    const T = this.brain.stair, x = T.X(clamp(T.X(this.pos.x), S.wx0 + 0.15, S.wx1 - 0.15)), z = T.Z(S.mid - 0.42);
     this.setState('well', { kind: 'well', L: Math.round(y0 / 4), y0, up, tx: x, tz: z, at: false, noticedT: 0, unseenT: 0, holdT: rand(14, 22), gone: false });
     return true;
   }
   wellPose() {
-    const e = this.enc, b = this.body, x = this.pos.x, y0 = e.y0, z = this.pos.z;
-    this.yaw = 0;
+    const e = this.enc, b = this.body, x = this.pos.x, y0 = e.y0, z = this.pos.z, T = this.brain.stair, s = T.s;
+    this.yaw = T.turn ? Math.PI : 0;
     b.crouch = 0; b.stoop = 0; b.jaw = 0.1; b.speed = 0;
     b.headGoal = new THREE.Vector3(0, e.up ? 1.25 : 1.45, e.up ? 0.85 : 0.7);
     b.lookW = 1; b.look.copy(this.eye(tv)); b.pitchMax = 1.5;
-    for (const a of b.arms) { a.mode = 'ik'; a.w = 1; a.grip = 0.7; a.target.set(x + a.sx * 0.25, y0 + 1.05, S.mid - 0.02); a.pole.set(x + a.sx * 0.6, y0 + 0.6, z - 0.4); }
+    for (const a of b.arms) { a.mode = 'ik'; a.w = 1; a.grip = 0.7; a.target.set(x + a.sx * 0.25 * s, y0 + 1.05, T.Z(S.mid - 0.02)); a.pole.set(x + a.sx * 0.6 * s, y0 + 0.6, z - 0.4 * s); }
   }
 
   // ================= per frame =================
@@ -441,7 +441,7 @@ export class Monster {
     const f = G.world && G.world.floors.get(-2); if (!f) return;
     const c = this.candidates(-2).all;
     let best = null, bd = -1;
-    for (const q of c) { const d = Math.hypot(q[0] - 18.5, q[1] - 20.5); if (d > bd) { bd = d; best = q; } }
+    for (const q of c) { const d = nearestStair(q[0], q[1], -2).toDoor(q[0], q[1]); if (d > bd) { bd = d; best = q; } }
     if (!best) return;
     this.appear(-2, best[0], best[1], 0);
     this.brain.where = 'floor';
@@ -481,7 +481,7 @@ export class Monster {
     b.update(dt, still);
     // drawn only where it could be seen from where you are (it's still there either way)
     const w = G.world, where = B.where;
-    b.root.visible = where === 'floor' ? !!(w.visLevels && w.visLevels.has(this.level)) : where === 'stair' ? !!w.stairVis : false;
+    b.root.visible = where === 'floor' ? !!(w.visLevels && w.visLevels.has(this.level)) : where === 'stair' ? w.stairSeen(B.stair) : false;
     this.updateAudio(dt, s);
   }
   solid() {
@@ -774,7 +774,7 @@ export class Monster {
       // the last steps to the rail
       const dx = e.tx - this.pos.x, dz = e.tz - this.pos.z, d = Math.hypot(dx, dz);
       this.pos.y = damp(this.pos.y, e.y0, 6, dt);
-      if (d > 0.04) { const st = Math.min(d, 0.9 * dt); this.pos.x += dx / d * st; this.pos.z += dz / d * st; this.yaw = dampAngle(this.yaw, 0, 5, dt); b.speed = 0.9; return; }
+      if (d > 0.04) { const st = Math.min(d, 0.9 * dt); this.pos.x += dx / d * st; this.pos.z += dz / d * st; this.yaw = dampAngle(this.yaw, this.brain.stair.turn ? Math.PI : 0, 5, dt); b.speed = 0.9; return; }
       e.at = true; this.pos.y = e.y0; this.wellPose();
     }
     // you've come too close, or left the stairs, or looked long enough: it pulls back off the rail, and goes
@@ -792,8 +792,8 @@ export class Monster {
     for (const a of b.arms) a.mode = 'hang';
     if (e.goneT > 0.5) {
       // back from the rail onto the landing, then whatever it was doing
-      const tz = S.mid - 1.0;
-      if (this.pos.z > tz + 0.05) { this.pos.z = Math.max(tz, this.pos.z - 0.9 * dt); b.speed = 0.6; return; }
+      const T = this.brain.stair, tz = S.mid - 1.0, lz = T.Z(this.pos.z);
+      if (lz > tz + 0.05) { this.pos.z = T.Z(Math.max(tz, lz - 0.9 * dt)); b.speed = 0.6; return; }
       b.pitchMax = 1.1; b.headGoal = null;
       this.goneWhenUnseen();
     }
@@ -872,8 +872,7 @@ export class Monster {
   doors() {
     const f = this.floor; if (!f) return [];
     const list = f.doors.slice();
-    const sd = G.world.stair && G.world.stair.door(this.level);
-    if (sd) list.push(sd);
+    for (const s of STAIRS) { const sd = s.door(this.level); if (sd) list.push(sd); }
     return list;
   }
   doorAhead(nx, nz) {

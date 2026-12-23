@@ -13,6 +13,7 @@ import { breathe } from './game/inpieces.js';
 import { World } from './world/world.js';
 import { Exterior } from './world/exterior.js';
 import { Stairwell } from './world/stair.js';
+import { STAIRS } from './world/mapdraw.js';
 import { Elevator } from './world/elevator.js';
 import { LEVEL_DEFS, makeFloor } from './levels/index.js';
 import { stairConfig } from './levels/stairdoors.js';
@@ -88,10 +89,12 @@ async function boot() {
     for (const it of f.items) G.interact.add(it);
   }
   await step('stairs', 0.75);
-  const stair = new Stairwell(scene, stairConfig(world));
-  world.setStair(stair);
-  for (const fx of stair.fixtures) G.lights.add(fx);
-  for (const it of stair.items) G.interact.add(it);
+  for (const place of STAIRS) {
+    const stair = new Stairwell(scene, stairConfig(place), place);
+    world.addStair(stair);
+    for (const fx of stair.fixtures) G.lights.add(fx);
+    for (const it of stair.items) G.interact.add(it);
+  }
   await step('elevator', 0.82);
   const elev = new Elevator(scene);
   for (const L of [-2, -1, 0, 3, 7, 10]) { const f = world.floors.get(L); if (f) elev.addLanding(L, f); }

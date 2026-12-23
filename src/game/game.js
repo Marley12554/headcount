@@ -4,7 +4,7 @@ import { G, floorName } from './state.js';
 import { input } from './input.js';
 import { M } from '../render/materials.js';
 import { updateTweens, wait, tween } from './things.js';
-import { decorateSeals, BUILT } from '../levels/stairdoors.js';
+import { decorateSeals, westExit, BUILT } from '../levels/stairdoors.js';
 import { STAIR as S } from '../world/mapdraw.js';
 import { pryable } from './pry.js';
 import { clamp, damp, lerp, smooth } from '../util.js';
@@ -70,7 +70,7 @@ export class Game {
       brick.castShadow = true; ext.group.add(brick);
       this.sideBrick = brick;
     }
-    decorateSeals(world.stair);
+    for (const s of world.stairs) { decorateSeals(s); if (s.place.id === 'B') westExit(s); }
     this.setupPry();
     // exit signs run on battery
     M('em_exit').emissiveIntensity = 1.5;

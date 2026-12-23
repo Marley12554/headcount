@@ -3,12 +3,11 @@
 // caught up, then takes the next one. (It used to drop the order the moment either of you was on the stairs: said
 // "Me first", then just followed; or, already on a landing, "Get me on the same floor first.")
 import { G } from './state.js';
-import { stairDoorSpot, canPass } from './route.js';
-import { STAIR_MIN, STAIR_MAX } from '../world/stair.js';
+import { stairDoorSpot, canPass, landing, flightLegs, enterLegs } from './route.js';
+import { nearestStair } from '../world/mapdraw.js';
 
-const DOOR_FLOOR = [17.55, 20.6], DOOR_STAIR = [19.6, 20.6];
-// the flights' turning points, as in route.js: from a landing to the one above, and to the one below
-const UP = [[21.65, 18.0], [21.65, 14.5], [19.35, 14.5], [19.35, 19.3]], DOWN = [[19.35, 18.0], [19.35, 14.5], [21.65, 14.5], [21.65, 19.3]];
+// the stairwell you mean: the one you're in, or the one whose door you're by
+const yours = () => { const p = G.player; return nearestStair(p.pos.x, p.pos.z, p.zone && p.zone.kind === 'floor' ? p.zone.level : null); };
 
 // is this a Go first for the stairs: you're on them, or in the stair doorway looking out onto them
 export function stairLeadWanted(pa) {
@@ -17,32 +16,28 @@ export function stairLeadWanted(pa) {
   if (Math.abs(p.pos.y - pa.pos.y) > 2.6 || Math.hypot(p.pos.x - pa.pos.x, p.pos.z - pa.pos.z) > 14) return false;
   if (pz.kind === 'stair') return true;
   if (pz.kind !== 'floor') return false;
-  const dx = DOOR_STAIR[0] - p.pos.x, dz = DOOR_STAIR[1] - p.pos.z, d = Math.hypot(dx, dz);
+  const L = yours().landPt, dx = L[0] - p.pos.x, dz = L[1] - p.pos.z, d = Math.hypot(dx, dz);
   return d < 3.2 && (p.fwd.x * dx + p.fwd.z * dz) / (Math.hypot(p.fwd.x, p.fwd.z) * d || 1) > 0.5;
 }
 
 // the landing one storey on from you, the way you're looking
-function nextLanding(y, step) {
+function nextLanding(y, step, st) {
   const L = step < 0 ? Math.ceil(y / 4 - 0.25) - 1 : Math.floor(y / 4 + 0.25) + 1;
-  return L >= STAIR_MIN && L <= STAIR_MAX ? L : null;
+  return st.has(L) ? L : null;
 }
 
 // from where it is to storey L's landing (every storey has one, whether or not its floor can be walked)
-function routeTo(pa, L) {
+function routeTo(pa, L, st) {
   const here = pa.zone, out = [];
   let lvl = Math.round(pa.pos.y / 4);
   if (here.kind === 'floor') {
-    const d0 = stairDoorSpot(here.level); if (!d0) return null;
+    const d0 = stairDoorSpot(here.level, st); if (!d0) return null;
     lvl = here.level;
     out.push({ kind: 'floor', level: lvl, x: d0.x, z: d0.z, door: true });
-  }
-  out.push({ kind: 'stair', level: lvl, x: DOOR_STAIR[0], z: DOOR_STAIR[1], y: lvl * 4 });
+  } else if (nearestStair(pa.pos.x, pa.pos.z) !== st) return null; // (he's in the other one)
+  out.push(landing(st, lvl));
   const step = L > lvl ? 1 : -1;
-  for (let k = lvl; k !== L; k += step) {
-    out.push({ kind: 'stair', level: k, x: step > 0 ? 21.65 : 19.35, z: 19.6, y: k * 4 });
-    (step > 0 ? UP : DOWN).forEach(([x, z], i) => out.push({ kind: 'stair', level: k, x, z, y: k * 4 + step * (i < 1 ? 0 : i < 3 ? 2 : 4) }));
-    out.push({ kind: 'stair', level: k + step, x: DOOR_STAIR[0], z: DOOR_STAIR[1], y: (k + step) * 4 });
-  }
+  for (let k = lvl; k !== L; k += step) out.push(...flightLegs(st, k, step));
   // already on the near landing, or past it on the flight it's taking: it doesn't go back to it
   if (here.kind === 'stair' && Math.abs(pa.pos.y - lvl * 4) < 0.5) out.shift();
   while (out.length > 1 && here.kind === 'stair' && out[0].kind === 'stair' && (out[0].y - pa.pos.y) * step < -0.5) out.shift();
@@ -53,24 +48,23 @@ function routeTo(pa, L) {
 // not on down the stairs. (On the B1 landing, facing the B1 door, he said "Fine, down" and took the next flight.)
 // The door wins whenever it's anywhere in front of you; a flight only when the door is off to the side or behind
 function doorAhead(pa) {
-  const p = G.player, pz = p.zone, st = G.world.stair;
-  if (!pz || pz.kind !== 'stair' || !st) return null;
+  const p = G.player, pz = p.zone, st = yours();
+  if (!pz || pz.kind !== 'stair') return null;
   const L = Math.round(p.pos.y / 4);
-  if (Math.abs(p.pos.y - L * 4) > 0.5 || Math.hypot(p.pos.x - DOOR_STAIR[0], p.pos.z - DOOR_STAIR[1]) > 2.6) return null;
+  if (Math.abs(p.pos.y - L * 4) > 0.5 || Math.hypot(p.pos.x - st.landPt[0], p.pos.z - st.landPt[1]) > 2.6) return null;
   const f = G.world.floors.get(L), d = st.door(L);
-  if (!f || !f.grid || !d || !canPass(d, DOOR_STAIR[0], DOOR_STAIR[1])) return null;
+  if (!f || !f.grid || !d || !canPass(d, st.landPt[0], st.landPt[1])) return null;
   const fl = Math.hypot(p.fwd.x, p.fwd.z) || 1, dx = d.mid.x - p.pos.x, dz = d.mid.z - p.pos.z, dl = Math.hypot(dx, dz) || 1;
   const cos = (p.fwd.x * dx + p.fwd.z * dz) / (fl * dl);
-  return cos > Math.cos(75 * Math.PI / 180) ? { L, f, d } : null;
+  return cos > Math.cos(75 * Math.PI / 180) ? { L, f, d, st } : null;
 }
 // through that door and a few steps on into the floor, where it waits for you and then goes on ahead as on any floor
-function doorRoute(pa, L, f) {
-  const r = routeTo(pa, L) || [];
-  const d1 = stairDoorSpot(L); if (!d1) return null;
-  r.push({ kind: 'floor', level: L, x: d1.x, z: d1.z, door: true, enter: true });
-  const g = f.grid;
-  const w = g.nearestWalkable(d1.x - 1.6, d1.z - 0.3, 1.0); if (w) r.push({ kind: 'floor', level: L, x: (w[0] + 0.5) * 0.2, z: (w[1] + 0.5) * 0.2, straight: true });
-  const w2 = g.nearestWalkable(d1.x - 4.0, d1.z, 1.5); if (w2) r.push({ kind: 'floor', level: L, x: (w2[0] + 0.5) * 0.2, z: (w2[1] + 0.5) * 0.2 });
+function doorRoute(pa, L, f, st) {
+  const r = routeTo(pa, L, st) || [];
+  const e = enterLegs(st, L); if (!e) return null;
+  r.push(...e);
+  const g = f.grid, d1 = e[0];
+  const w2 = g.nearestWalkable(d1.x + st.out * 4.0, d1.z, 1.5); if (w2) r.push({ kind: 'floor', level: L, x: (w2[0] + 0.5) * 0.2, z: (w2[1] + 0.5) * 0.2 });
   return r;
 }
 
@@ -78,20 +72,20 @@ export function startStairLead(pa) {
   const p = G.player;
   const da = doorAhead(pa);
   if (da) {
-    const route = doorRoute(pa, da.L, da.f);
+    const route = doorRoute(pa, da.L, da.f, da.st);
     if (!route) { pa.say('noWay', { now: true }); return; }
-    pa.setMode('stairlead'); pa.slStep = 0; pa.slDoor = da.L; pa.slTo = da.L; pa.route = route; pa.ri = 0; pa.slWaitT = 0; pa.stuckT = 0;
+    pa.setMode('stairlead'); pa.slStep = 0; pa.slDoor = da.L; pa.slTo = da.L; pa.slStair = da.st; pa.route = route; pa.ri = 0; pa.slWaitT = 0; pa.stuckT = 0;
     pa.say('lead', { now: true });
     return;
   }
   pa.slDoor = null;
   let step = p.fwd.y < -0.15 ? -1 : p.fwd.y > 0.15 ? 1 : 0;
   if (!step) step = G.world.floors.has(Math.round(p.pos.y / 4) - 1) ? -1 : 1;
-  const L = nextLanding(p.pos.y, step);
+  const st = yours(), L = nextLanding(p.pos.y, step, st);
   if (L === null) { pa.say('leadStairEnd', { now: true }); return; }
-  const route = routeTo(pa, L);
+  const route = routeTo(pa, L, st);
   if (!route) { pa.say('noWay', { now: true }); return; }
-  pa.setMode('stairlead'); pa.slStep = step; pa.slTo = L; pa.route = route; pa.ri = 0; pa.slWaitT = 0; pa.stuckT = 0;
+  pa.setMode('stairlead'); pa.slStep = step; pa.slTo = L; pa.slStair = st; pa.route = route; pa.ri = 0; pa.slWaitT = 0; pa.stuckT = 0;
   pa.say(step < 0 ? 'leadDown' : 'leadUp', { now: true });
 }
 
@@ -118,9 +112,9 @@ export function doStairLead(pa, dt) {
     pa.slWaitT += dt; pa.lookSweep = Math.sin(pa.slWaitT * 1.1) * 0.6;
     const near = Math.hypot(p.pos.x - pa.pos.x, p.pos.z - pa.pos.z) < 3.2 && Math.abs(p.pos.y - pa.pos.y) < 1.3;
     if (near && pa.slWaitT > 1.2) {
-      const L = nextLanding(pa.pos.y, pa.slStep);
+      const L = nextLanding(pa.pos.y, pa.slStep, pa.slStair);
       if (L === null) { pa.lookSweep = 0; pa.say('leadStairEnd'); pa.setMode('follow'); return idle(); }
-      const r = routeTo(pa, L); if (!r) { pa.setMode('follow'); return idle(); }
+      const r = routeTo(pa, L, pa.slStair); if (!r) { pa.setMode('follow'); return idle(); }
       pa.lookSweep = 0; pa.route = r; pa.ri = 0; pa.slTo = L; pa.slWaitT = 0;
     }
     return idle();
@@ -138,6 +132,6 @@ export function doStairLead(pa, dt) {
     pa.stuckT += dt; if (pa.stuckT > 0.25) pa.openDoorAhead();
     // a turning point it can't quite stand on (a barricade on that landing, say) but is right by: on to the next
     if (pa.stuckT > 0.5 && d < 0.95 && (w.y === undefined || Math.abs(pa.pos.y - w.y) < 0.9)) { pa.ri++; pa.stuckT = 0; return idle(); }
-    if (pa.stuckT > 4) { pa.stuckT = 0; pa.route = routeTo(pa, pa.slTo); pa.ri = 0; if (!pa.route) pa.setMode('follow'); } } else pa.stuckT = 0;
+    if (pa.stuckT > 4) { pa.stuckT = 0; pa.route = routeTo(pa, pa.slTo, pa.slStair); pa.ri = 0; if (!pa.route) pa.setMode('follow'); } } else pa.stuckT = 0;
   return out;
 }

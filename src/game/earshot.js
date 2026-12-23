@@ -6,16 +6,15 @@
 // your own caption first; if he couldn't hear you, he just doesn't answer.
 import * as THREE from 'three';
 import { G } from './state.js';
+import { stairAt, nearestStair } from '../world/mapdraw.js';
 
-const MOUTH = [18.5, 20.6]; // the stair door, where the stairwell and each floor meet
-const inStair = (x, z) => x > 18.6 && x < 23 && z > 13 && z < 22.6;
 const placeOf = (pos, zone) => {
   const k = zone ? zone.kind : 'outside';
   if (k === 'floor') return { k: 'floor', L: zone.level, floor: zone.floor };
-  if (k === 'stair' || (k !== 'outside' && inStair(pos.x, pos.z))) return { k: 'stair', L: Math.round(pos.y / 4) };
+  if (k === 'stair' || (k !== 'outside' && k !== 'plenum' && stairAt(pos.x, pos.z))) return { k: 'stair', L: Math.round(pos.y / 4), st: nearestStair(pos.x, pos.z) };
   return { k, L: Math.round(pos.y / 4) };
 };
-const doorOpen = (L) => { const d = G.world.stair && G.world.stair.door(L); return !d || d.openAmt > 0.3; };
+const doorOpen = (st, L) => { const d = st.door(L); return !d || d.openAmt > 0.3; };
 
 // how well a voice at a carries to b: { a: 0 (not at all) .. 1 (right there), muffled, echo }
 // r: how far the voice carries in the open (a normal voice about 22 m, a whisper 6 m)
@@ -32,14 +31,15 @@ export function earshot(aPos, aZone, bPos, bZone, r = 22) {
       if (g && g.losBlocked(aPos.x, aPos.y + 1.5 - fy, aPos.z, bPos.x, bPos.y + 1.5 - fy, bPos.z, { doorGlass: false })) { muffled = true; d *= 2.2; }
     }
   } else if (A.k === 'stair' && B.k === 'stair') {
-    // the stairwell carries it up and down, with an echo the further it goes
-    d = well(aPos, bPos) / 1.5; echo = Math.abs(aPos.y - bPos.y) > 2.5;
+    // the stairwell carries it up and down, with an echo the further it goes (from one stairwell to the other: not at all)
+    if (A.st === B.st) d = well(aPos, bPos) / 1.5; echo = Math.abs(aPos.y - bPos.y) > 2.5;
   } else if ((A.k === 'floor' && B.k === 'stair') || (A.k === 'stair' && B.k === 'floor')) {
     const F = A.k === 'floor' ? A : B, fp = A.k === 'floor' ? aPos : bPos, sp = A.k === 'floor' ? bPos : aPos;
-    const m = { x: MOUTH[0], y: F.L * 4, z: MOUTH[1] };
+    const st = (A.k === 'floor' ? B : A).st, M = st.at(18.5, 20.6); // the stair door, where the stairwell and the floor meet
+    const m = { x: M[0], y: F.L * 4, z: M[1] };
     d = flat(fp, m) + well(m, sp) / 1.5;
     echo = Math.abs(sp.y - F.L * 4) > 2.5;
-    if (!doorOpen(F.L)) { muffled = true; d *= 2.6; }
+    if (!doorOpen(st, F.L)) { muffled = true; d *= 2.6; }
   } else if ((A.k === 'outside' && B.k === 'floor' && B.L === 0) || (B.k === 'outside' && A.k === 'floor' && A.L === 0) || (A.k === 'outside' && B.k === 'outside')) {
     d = flat(aPos, bPos);
     if (A.k !== B.k) {
