@@ -116,16 +116,18 @@ export const f15 = {
     m.vline(29, 0, 12); m.vline(29, 24, 35);
     m.set(29, 10, 'h'); m.set(29, 30, 'u');
     // NOC, glass to the corridor
-    m.hline(1, 13, 9, 'G'); m.set(0, 9, '#'); m.set(14, 9, '#'); m.set(7, 9, 'n'); m.vline(14, 0, 8);
+    m.hline(1, 13, 9, 'G'); m.set(0, 9, '#'); m.set(14, 9, '#'); m.set(7, 9, 'n'); m.vline(14, 0, 8); m.set(14, 7, 'g');
     // IT office
     m.hline(0, 12, 12); m.vline(12, 13, 23); m.set(12, 18, 'i');
+    // the corridor's doors: into the west end, and through to the stair side
+    m.set(14, 10, '#'); m.set(14, 11, 'j'); m.hline(13, 18, 12); m.set(16, 12, 'l');
     // UPS room
-    m.hline(0, 15, 24); m.vline(15, 25, 35); m.set(15, 29, 'b');
+    m.hline(0, 15, 24); m.vline(15, 25, 35); m.set(15, 29, 'b'); m.set(9, 24, 'd');
     m.stairB();
   },
   doors: {
     h: { kind: 'steel', name: 'hallN', lite: true }, u: { kind: 'steel', name: 'hallS', lite: true },
-    n: { kind: 'glass' }, i: {}, b: { kind: 'steel' },
+    n: { kind: 'glass' }, i: {}, b: { kind: 'steel' }, d: { kind: 'steel' }, g: {}, j: { lite: true }, l: { lite: true },
   },
   build(floor, B, g) {
     const r = mulberry32(1515);
@@ -135,14 +137,19 @@ export const f15 = {
     sign(B, 'DATA CENTER  ·  AUTHORIZED PERSONNEL ONLY', 29.398, 2.45, 10.5, -Math.PI / 2, 1.8, 0.14, { bg: '#26292c', fg: '#d8d2c2', font: 'bold 22px Arial' });
     sign(B, '15', 19.4, 1.95, 13.398, Math.PI, 0.3, 0.26, { bg: '#26292c', fg: '#d8d2c2', font: 'bold 54px Arial' });
     B.box('plastic_dark', 29.37, 1.2, 9.45, 0.06, 0.15, 0.1);
-    P.cooler(B, g, 15.2, 11.9);
+    P.cooler(B, g, 17.7, 11.95);
+    const plate = { bg: '#26292c', fg: '#d8d2c2', font: 'bold 30px Arial' };
+    sign(B, 'NOC', 14.602, 1.55, 6.6, FW, 0.3, 0.12, plate); sign(B, 'STAIR A', 15.55, 1.55, 12.398, Math.PI, 0.4, 0.12, plate); sign(B, 'BATTERY ROOM', 8.45, 1.55, 24.398, Math.PI, 0.56, 0.12, plate);
+    // stair side: kit that never got further than here
+    P.pallet(B, g, 14.0, 14.3, 0.1); P.boxes(B, g, 14.0, 14.3, { n: 5, seed: 1510, spread: 0.6, y: 0.13 });
+    P.pallet(B, g, 14.2, 22.0, -0.2); P.boxes(B, g, 14.2, 22.0, { n: 4, seed: 1511, spread: 0.6, y: 0.13 });
     // north staging bench: servers half built
     P.table(B, g, 19.0, 1.6, 0, { w: 2.4, d: 0.8, mat: 'laminate' });
     P.table(B, g, 23.0, 1.6, 0, { w: 2.4, d: 0.8, mat: 'laminate' });
     for (const [x, z] of [[18.5, 1.6], [19.5, 1.5], [22.6, 1.65]]) { B.box('rack_side', x, 0.74, z, 0.44, 0.09, 0.6); B.box('plastic_dark', x, 0.83, z, 0.4, 0.004, 0.56); }
     for (let i = 0; i < 6; i++) B.box('plastic_dark', 23.3 + i * 0.12, 0.74, 1.4 + r() * 0.3, 0.1, 0.025, 0.15, r());
     P.boxes(B, g, 26.5, 1.4, { n: 5, seed: 1501, spread: 1.0 });
-    P.boxes(B, g, 16.2, 6.5, { n: 4, seed: 1502, spread: 0.8 });
+    P.boxes(B, g, 15.9, 2.0, { n: 4, seed: 1502, spread: 0.8 });
     for (const [x, z, ry] of [[19.2, 2.4, 0.3], [23.4, 2.5, -0.4]]) P.chair(B, g, x, z, ry);
     crashCart(B, g, 25.6, 5.8, 0.4);
     // ---------------- NOC ----------------
