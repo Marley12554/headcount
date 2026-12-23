@@ -511,7 +511,7 @@ if (run('pipes')) {
     const solidAt = (pt) => {
       const e = 0.004;
       if (P.some((b) => pt.x > b.x0 - e && pt.x < b.x1 + e && pt.y > b.y0 - e && pt.y < b.y1 + e && pt.z > b.z0 - e && pt.z < b.z1 + e)) return true;
-      const outside = pt.x < 0 || pt.z < 0 || pt.x > 48 || pt.z > 36;
+      const outside = (pt.x < 0 || pt.z < 0 || pt.x > 48 || pt.z > 36) && !(pt.y > 0 && [...W.floors.values()].some((f) => f.inside(pt.x, pt.z) && pt.y > f.y - 0.5 && pt.y < f.y + f.grid.ceil + 0.5));
       if (outside) return pt.y <= (W.ext && W.ext.zone && W.ext.zone.ground ? W.ext.zone.ground(pt.x, pt.z, pt.y) : 0);
       let room = null, lo = Infinity, hi = -Infinity;
       for (const f of W.floors.values()) {

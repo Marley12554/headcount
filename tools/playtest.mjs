@@ -123,7 +123,7 @@ const outside = await ev(() => {
     ['back out', [[49.4, 8.5]], 'outside'],
     ['down the garage ramp', [[51, 11.5], [51, 27], [50.4, 31.5]]],
     ['back up the ramp to the service drive', [[51, 12.5], [58, 10], [58, 41]]],
-    ['to the loading dock', [[30, 41.5]]],
+    ['to the loading dock', [[46, 40.2], [31, 40.2]]],
     ['through to the parking lot', [[30.6, 43.3], [-2, 43.3], [-19, 30], [-19, 10]]],
     ['round the drive back to the car', [[-19, -22], [24, -24], [27.5, -38]]],
   ];

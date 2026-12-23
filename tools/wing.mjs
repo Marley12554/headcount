@@ -16,7 +16,7 @@ const r = await ev(() => {
   const ROOMS = { security: [5, 16], 'mail room': [5, 23], kitchen: [10.3, 34], cafe: [19.5, 34], lockers: [3, 40.5], 'back hall west': [12, 40], 'back hall east': [24, 40], 'service hall west': [10, 30], 'service hall east': [23, 30], loading: [36, 31], reception: [36, 19], wellness: [42, 26], 'elevator hall': [24, 11] };
   const F = flood(44, 8.5); rows.push('metres to walk from the side door: ' + Object.entries(ROOMS).map(([n, p]) => `${n} ${F.to(...p) ?? 'no'}`).join(', '));
   for (const [n, p] of Object.entries(ROOMS)) if (F.to(...p) === null) fails.push(`no way to ${n}`);
-  for (const [a, b] of F.Q) { const x = (a + .5) * .2, z = (b + .5) * .2; if (!f.inside(x, z) && !(x > 47 && z > 7.7 && z < 9.3)) { fails.push(`you can walk out of the building at ${x.toFixed(1)},${z.toFixed(1)}`); break; } }
+  for (const [a, b] of F.Q) { const x = (a + .5) * .2, z = (b + .5) * .2; if (g.ch(Math.floor(x), Math.floor(z)) === ' ') { fails.push(`you can walk out of the building at ${x.toFixed(1)},${z.toFixed(1)}`); break; } }
   const one = new Set(); doors.forEach((q, k) => { const S = flood(44, 8.5, k); for (const [n, p] of Object.entries(ROOMS)) if (S.to(...p) === null) one.add(`${n} (by the door at ${q.x.toFixed(1)}, ${q.z.toFixed(1)})`); });
   rows.push('one way in only: ' + ([...one].join(', ') || 'none'));
   // sight: from every fourth walkable spot, the farthest you see at eye height; doors shut

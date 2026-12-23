@@ -251,7 +251,7 @@ function displays(floor, B) {
     c.font = '300 74px Helvetica Neue, Arial'; c.fillText('4400', 64, 150); c.fillText('CAPSTAN', 64, 226); c.fillRect(66, 252, 120, 3);
     c.font = '24px Helvetica Neue, Arial'; ['Home of Haverly Mutual.', 'Twenty floors, one family.'].forEach((s, i) => c.fillText(s, 66, 304 + i * 36));
   });
-  B.box('desk_dark', 9.62, 1.02, 5.5, 0.04, 1.76, 2.8); B.plane(new THREE.MeshStandardMaterial({ map: el, roughness: 0.7 }), 9.642, 1.9, 5.5, 2.72, 1.68, R90);
+  B.box('desk_dark', 9.62, 1.02, 5.5, 0.04, 1.76, 2.8); B.plane(new THREE.MeshStandardMaterial({ map: el, color: 0x7d7a72, roughness: 0.9 }), 9.642, 1.9, 5.5, 2.72, 1.68, R90);
   for (const [z, k] of [[4.3, 'art1'], [5.5, 'art2'], [6.7, 'art3']]) P.frame(B, 9.385, 1.75, z, R90, 0.62, 0.86, k);
   // east, facing the front doors: what the company says it stands for. Its other side, over the couch: prints
   const val = canvasTex(1024, 640, (c, w, h) => {

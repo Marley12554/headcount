@@ -384,7 +384,8 @@ export class FloorGrid {
     const d = new Float32Array(N).fill(INF);
     for (let i = 0; i < N; i++) {
       const k = this.k[i];
-      if (this.mv[i] || k === K.STAIR || k === K.SHAFT) d[i] = 0;
+      // (outside the building isn't somewhere to walk to: on a floor bigger than the tower's 48 x 36 there can be a lot of it)
+      if (this.mv[i] || k === K.STAIR || k === K.SHAFT || this.rows[((i / this.SW) | 0) / SUB | 0][(i % this.SW) / SUB | 0] === ' ') d[i] = 0;
     }
     // chamfer distance transform
     const W = this.SW, Hh = this.SH;

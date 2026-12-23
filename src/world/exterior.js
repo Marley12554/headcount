@@ -818,7 +818,7 @@ export class Exterior {
     // its walls are the lobby's own (the grid's outer faces). Here: the flat roof with a coping round it, plant on it,
     // rain pipes down the back, and the steel door by the dock, flush and without a handle like Stair B's
     B.box('ce_conc', 15, 3.9, 39.25, 29.9, 0.28, 7.5);
-    for (const [x, z, w, d] of [[15, 42.9, 30.0, 0.24], [0.16, 39.25, 0.24, 7.3], [29.84, 39.25, 0.24, 7.3]]) B.box('facade', x, 3.86, z, w, 0.56, d);
+    for (const [x, z, w, d] of [[15, 42.9, 30.0, 0.24], [0.16, 39.28, 0.24, 6.98], [29.84, 39.28, 0.24, 6.98]]) B.box('facade', x, 3.86, z, w, 0.56, d);
     for (const [x, z, w, h, d] of [[6.5, 39.6, 2.2, 1.0, 1.5], [20.5, 39.2, 1.6, 0.9, 1.6], [12.2, 38.6, 0.9, 0.7, 0.9]]) {
       B.box('steel_dark', x, 4.18, z, w + 0.1, 0.12, d + 0.1); B.box('painted_metal', x, 4.3, z, w, h, d);
       for (let k = 0; k < 6; k++) B.box('steel_dark', x, 4.42 + k * (h - 0.25) / 6, z + d / 2 + 0.004, w * 0.8, 0.05, 0.012);
