@@ -1112,7 +1112,7 @@ export class Partner {
     const spot = this.searchSpot();
     this.searchCool = spot ? 0 : 3;
     if (!spot) return;
-    this.setMode('check'); this.auto = true; this.goal = spot; this.path = null; this.at = false; this.saw = null;
+    this.setMode('check'); this.auto = true; this.goal = spot; this.goalDoor = null; this.path = null; this.at = false; this.saw = null;
   }
   searchSpot() {
     const p = G.player, f = this.zone.floor, g = f.grid, e = p.eyePos(tv2);
@@ -1183,7 +1183,7 @@ export class Partner {
     }
     return null;
   }
-  endCheck() { this.at = false; this.saw = null; this.auto = false; this.triedDoor = null; this.lookSweep = 0; this.path = null; this.searchCool = 5 + Math.random() * 7; this.scoutRest = G.t + 6 + Math.random() * 6; this.setMode('follow'); }
+  endCheck() { this.at = false; this.saw = null; this.auto = false; this.triedDoor = null; this.goalDoor = null; this.lookSweep = 0; this.path = null; this.searchCool = 5 + Math.random() * 7; this.scoutRest = G.t + 6 + Math.random() * 6; this.setMode('follow'); }
   // a door near a point (the place it was sent to look)
   doorAt(x, z, within = 1.7) {
     let best = null, bd = within;
@@ -1234,7 +1234,7 @@ export class Partner {
     if (this.goalName === 'scout') {
       const spot = this.scoutSpot; this.scoutSpot = null; this.goalName = 'accompany';
       if (spot) {
-        this.setMode('check'); this.auto = true; this.goal = spot; this.path = null; this.at = false; this.saw = null;
+        this.setMode('check'); this.auto = true; this.goal = spot; this.goalDoor = null; this.path = null; this.at = false; this.saw = null;
         if (Math.random() < 0.3) this.say('scoutGo');
         return this.idle(dt, crouch);
       }
@@ -2106,7 +2106,7 @@ export class Partner {
     if (this.mode === 'watch' && this.watchAt && m && Math.hypot(m.x - this.watchAt.x, m.z - this.watchAt.z) < 7) { this.heardSaidT = G.t; this.say('watchHeard'); return; }
     if (!this.heardSaidT || G.t - this.heardSaidT > 35) { this.heardSaidT = G.t; this.say(Math.random() < 0.5 ? 'suspicious' : 'heard'); }
   }
-  endCheckQuiet() { this.at = false; this.saw = null; this.auto = false; this.triedDoor = null; this.lookSweep = 0; this.path = null; }
+  endCheckQuiet() { this.at = false; this.saw = null; this.auto = false; this.triedDoor = null; this.goalDoor = null; this.lookSweep = 0; this.path = null; }
   // running from what it saw: to you, unless the way to you goes past it; then away from it first
   doFlee(dt) {
     const p = G.player, f = this.onFloor ? this.zone.floor : null;

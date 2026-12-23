@@ -332,7 +332,7 @@ if (want(8)) {
       const ww = g.nearestWalkable(door.mid.x + 1.6, door.mid.z, 1.5) || g.nearestWalkable(door.mid.x - 1.6, door.mid.z, 1.5);
       const sx = (ww[0] + 0.5) * 0.2, sz = (ww[1] + 0.5) * 0.2;
       P.place(sx + 1.2, f.y, sz + 0.8, 0); pa.place(sx, f.y, sz + 0.4, 0); pa.setMode('wait');
-      pa.goal = { x: sx, z: sz }; pa.mode = 'check'; pa.auto = false; pa.at = false; pa.saw = null; pa.path = null; pa.triedDoor = null;
+      pa.goal = { x: sx, z: sz }; pa.mode = 'check'; pa.auto = false; pa.at = false; pa.saw = null; pa.path = null; pa.triedDoor = null; pa.goalDoor = null;
       const lines = new Set();
       for (let k = 0; k < 30 * 8; k++) { P.frame({}); if (pa.cur) lines.add(pa.cur.text); }
       const all = [...lines].join(' / ');
