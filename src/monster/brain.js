@@ -315,8 +315,9 @@ export class Brain {
   decide() {
     const mo = this.mo, K = this.k, p = G.player, b = K.belief, age = b ? G.t - b.t : 1e9;
     const canHunt = this.canHunt;
-    // eating: it carries on unless it sees someone near (then it's the usual rules, below)
-    if (this.plan === 'fed' && G.t < this.fedUntil && !((this.seeP || this.seePa) && Math.hypot(this.prey().pos.x - mo.pos.x, this.prey().pos.z - mo.pos.z) < 16)) return;
+    // it has just had someone: it's off away from there, and carries on unless they come right up to it (you have to
+    // come back past the place: it isn't stood there waiting for you)
+    if (this.plan === 'fed' && G.t < this.fedUntil && !((this.seeP || this.seePa) && Math.hypot(this.prey().pos.x - mo.pos.x, this.prey().pos.z - mo.pos.z) < 6)) return;
     if (this.plan === 'goto') return; // (held: walking where it was sent, for tests)
     const seeing = this.seeP || this.seePa;
     // you've walked right up to it (seen or not, it knows you're there at arm's length): nothing lets its prey
@@ -394,6 +395,13 @@ export class Brain {
       }
       if (this.plan === 'retreat' && this.planT < 6) return;
       if (this.plan === 'watch' && this.planT < 12) return;
+      // only Clyde there, keeping still, and you nowhere about: it watches him a while, then goes off to find you (he
+      // doesn't move while it's there, so otherwise the two of them stay like that)
+      if (who !== p && !(p.zone && p.zone.kind === 'floor' && p.zone.level === mo.level)) {
+        if (G.t - (this.himT ?? -1e9) > 8) this.himSince = G.t, this.himFor = rand(25, 45);
+        this.himT = G.t;
+        if (G.t - this.himSince > this.himFor) { this.leaveFloor(rand(60, 90)); return this.setPlan('roam', 'only the robot, and it does nothing: it leaves him', { force: true }); }
+      }
       if (!canHunt && G.t < (this.backoffUntil || 0)) { if (this.plan !== 'roam') this.setPlan('roam', 'keeping away from them for now'); return; }
       return this.setPlan('stalk', canHunt ? 'watching; waiting for its moment' : 'watching them');
     }
@@ -414,6 +422,7 @@ export class Brain {
         return this.setPlan('stalk', 'they are near; keep close and out of sight');
       }
       if (this.plan === 'investigate' && this.pd.from === b.t) return;
+      if (this.lookedInto === b.t) return; // it has been and looked: the same sound or door again is nothing new
       // someone moving about close by, heard again and again: that's them, near. Keep with them by ear
       const dB = Math.hypot(b.x - mo.pos.x, b.z - mo.pos.z) + Math.abs((b.level ?? 0) - (this.myPlace().level ?? 0)) * 6;
       if (b.kind === 'heard' && (b.run || 0) >= 3 && age < 2 && dB < 14) {
@@ -448,6 +457,15 @@ export class Brain {
     if (this.plan !== 'roam') this.setPlan('roam', 'nothing to go on: walk the building and listen');
   }
   ambushedFor(b) { return this.lastAmbush === b.t; }
+  // off this floor for a while, whatever it last saw or heard here
+  leaveFloor(sec) { this.backoffUntil = G.t + sec; this.backoffLevel = this.mo.level; this.k.belief = null; this.legs = null; }
+  // it has just taken Clyde. If you're about, it goes on looking for you; if there's been no sign of you, there's nothing
+  // more for it here and it goes elsewhere
+  tookHim() {
+    const p = G.player, near = p.zone && p.zone.level === this.mo.level && Math.hypot(p.pos.x - this.mo.pos.x, p.pos.z - this.mo.pos.z) < 30, b = this.k.belief;
+    if (near || (b && b.who === 'player' && G.t - b.t < 20)) this.setPlan('search', 'it has the robot; the other one was with it', { force: true, from: b ? b.t : G.t });
+    else { this.leaveFloor(rand(60, 90)); this.setPlan('roam', 'it has the robot, and nobody else is here', { force: true }); }
+  }
   // each time you get away from it (it ducked out of your sight, or your stare held it and you left): it counts, and
   // after a few it stops waiting. The count wears off slowly
   dodged() { const K = this.k; K.dodges = Math.max(0, (K.dodges || 0) - Math.floor((G.t - (K.dodgeT ?? G.t)) / 90)) + 1; K.dodgeT = G.t; }
@@ -913,7 +931,7 @@ export class Brain {
     }
     if (!this.walk(dt) || this.arrived()) {
       if (this.canHunt) this.setPlan('search', 'nothing in sight where the sound was', { from: b.t, force: true });
-      else { this.pd.look = (this.pd.look || 0) + dt; mo.body.speed = 0; this.lookAround(dt); if (this.pd.look > 4) { this.nothingThere(b); this.setPlan('roam', 'looked; nothing'); } }
+      else { this.pd.look = (this.pd.look || 0) + dt; mo.body.speed = 0; this.lookAround(dt); if (this.pd.look > 4) { this.lookedInto = b.t; this.nothingThere(b); this.setPlan('roam', 'looked; nothing'); } }
     }
   }
   // lost them: go through the places near where they were that someone could be out of sight in, the ones it has
@@ -1362,7 +1380,7 @@ export class Brain {
     if (this.planT < 3) { mo.body.speed = damp(mo.body.speed, 0, 6, dt); mo.body.jaw = damp(mo.body.jaw, 0.4, 0.8, dt); return; }
     if (!this.legs) {
       const away = this.pd.at && this.awayFrom(this.pd.at, this.pd.alsoAway);
-      if (!away || !this.go(away, { speed: 1.2 })) { this.legs = []; }
+      if (!away || !this.go(away, { speed: 1.9 })) { this.legs = []; }
     }
     if (this.legs.length && !this.arrived()) this.walk(dt);
     else mo.body.speed = damp(mo.body.speed, 0, 6, dt);

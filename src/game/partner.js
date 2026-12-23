@@ -864,7 +864,9 @@ export class Partner {
   updateDead(dt) {
     // a while later it's back up, by the side door, and comes to find you
     this.deadT = (this.deadT || 0) + dt;
-    if (this.deadT > 18 && G.state === 'play') { this.revive(); return; }
+    // (not with the thing standing there: it waits for it to go, up to a point)
+    const mo = G.monster, by = mo && mo.active && mo.level === 0 && Math.hypot(mo.pos.x - 45.4, mo.pos.z - 8.5) < 24;
+    if (this.deadT > (by ? 100 : 18) && G.state === 'play') { this.revive(); return; }
     if (this.lift > 0) { this.dropV = (this.dropV || 0) + 9.8 * dt; this.lift = Math.max(0, this.lift - this.dropV * dt); this.root.position.y = this.pos.y + this.lift; }
     if (this.fallT === undefined || this.fallT > 1) return;
     this.fallT = Math.min(1, this.fallT + dt * 1.6);
@@ -1061,6 +1063,12 @@ export class Partner {
     if (mine && mine.kind === 'outside') return outsideFollow(this, dt, crouch, gap) || this.idle(dt, crouch);
     while (this.ci < cr.length - 1 && cr[this.ci].jump) this.ci++;
     const behind = this.cum - (cr[this.ci] ? cr[this.ci].cum : this.cum);
+    // it lost your line (it ran from something, say) and you've gone off into the stairs: to the last place you were on this
+    // floor, by the way it finds itself, and on after you from there
+    if (this.ci >= cr.length && this.offTrail && this.onFloor && pz && pz.kind === 'stair') {
+      let k = cr.length - 1; while (k >= 0 && !(cr[k].kind === 'floor' && Math.abs(cr[k].y - this.pos.y) < 0.6)) k--;
+      if (k >= 0) return this.pathTo(cr[k].x, cr[k].z, dt, { run: this.tense < 0.4, crouch, stop: 0.6, onArrive: (ok) => { if (ok) { this.ci = k + 1; this.offTrail = false; } } });
+    }
     if (this.ci >= cr.length || behind < gap) { this.catchUp(dt, false); return this.idle(dt, crouch); }
     const c = cr[this.ci];
     const dh = Math.hypot(c.x - this.pos.x, c.z - this.pos.z), dy = Math.abs(c.y - this.pos.y);
@@ -1072,12 +1080,23 @@ export class Partner {
     // off your line on a floor (it went to look at something, say) and your next steps aren't straight ahead of it
     // past a wall: it finds its way round on the floor to the last of your steps on this floor, and goes on from there
     // (straight at them it would walk into the wall between)
+    // your next step is through a stair door (the floor's own map ends in the doorway, so it can never see a clear way
+    // from here): to in front of the door, round its leaf if that stands open, and then straight through
+    const st = g && dy < 1.2 ? nearestStair(c.x, c.z, this.level) : null;
+    if (st && (c.kind === 'stair' || st.toDoor(c.x, c.z) < 0.7)) {
+      const [fx, fz] = st.floorPt;
+      if (st.toDoor(this.pos.x, this.pos.z) > 0.75 && Math.hypot(fx - this.pos.x, fz - this.pos.z) > 0.5) return this.pathTo(fx, fz, dt, { run: this.tense < 0.4, crouch, stop: 0.4, exact: true });
+      this.path = null; const out = this.steer(c.x, c.z, dt, { crouch }); this.watchStuck(dt, out, c); return out;
+    }
     if (g && !g.walkLine(this.pos.x, this.pos.z, c.x, c.z)) {
       let j = this.ci;
       if (c.kind !== 'floor') { j = -1; for (let k = this.ci; k >= 0; k--) { const q = cr[k]; if (q.kind === 'floor' && Math.abs(q.y - this.pos.y) < 0.6) { j = k; break; } } }
       const q = j >= 0 ? cr[j] : null;
       if (q) {
-        if (Math.hypot(q.x - this.pos.x, q.z - this.pos.z) < 0.6) { this.ci = j + 1; this.path = null; return this.idle(dt, crouch); }
+        if (Math.hypot(q.x - this.pos.x, q.z - this.pos.z) < 0.6) {
+          this.ci = j + 1; this.path = null;
+          return this.idle(dt, crouch);
+        }
         return this.pathTo(q.x, q.z, dt, { run: this.tense < 0.4, crouch, stop: 0.4, onArrive: (ok) => { if (ok) this.ci = j + 1; } });
       }
     }
@@ -1558,7 +1577,7 @@ export class Partner {
     // it keeps an eye on you while it waits, and on the doorway when it can't see you
     return this.idle(dt, crouch);
   }
-  pathTo(x, z, dt, { run = false, crouch = false, stop = 0.4, onArrive = null } = {}) {
+  pathTo(x, z, dt, { run = false, crouch = false, stop = 0.4, onArrive = null, exact = false } = {}) {
     const g = this.zone.floor.grid;
     this.repathT -= dt;
     if (!this.path || this.repathT <= 0) {
@@ -1572,7 +1591,7 @@ export class Partner {
     const dGoal = Math.hypot(x - this.pos.x, z - this.pos.z);
     // there, or as good as: within reach and off to the side or behind, it doesn't turn round on the spot to
     // shuffle the last few inches (that's how it ended up circling a point)
-    if (dGoal < stop || (dGoal < Math.max(stop, 0.4) + 0.6 && Math.abs(angDiff(this.yaw, Math.atan2(-(x - this.pos.x), -(z - this.pos.z)))) > 1.3)) { this.path = null; if (onArrive) onArrive(true); return { mx: 0, mz: 0, crouch, run: false }; }
+    if (dGoal < stop || (!exact && dGoal < Math.max(stop, 0.4) + 0.6 && Math.abs(angDiff(this.yaw, Math.atan2(-(x - this.pos.x), -(z - this.pos.z)))) > 1.3)) { this.path = null; if (onArrive) onArrive(true); return { mx: 0, mz: 0, crouch, run: false }; }
     const P = this.path;
     while (this.pi < P.length - 1 && Math.hypot(P[this.pi][0] - this.pos.x, P[this.pi][1] - this.pos.z) < 0.4) this.pi++;
     const w = P[Math.min(this.pi, P.length - 1)];
@@ -1719,18 +1738,19 @@ export class Partner {
     if (this.lockedDoors) for (const d of this.lockedDoors) if (d.lock && !d.isOpen && Math.abs(d.mid.y - (this.zone && this.zone.floor ? this.zone.floor.y : d.mid.y)) < 1) shut.push(d);
     // an open door's leaf stands out into the room where the map has nothing: no way through it either
     const leaves = [];
-    for (const d of this.doors()) if (d.isOpen && Math.abs(d.theta) > 0.25 && Math.hypot(d.mid.x - this.pos.x, d.mid.z - this.pos.z) < 20) leaves.push([d.hx / SS, d.hz / SS, d.tip.x / SS, d.tip.y / SS]);
+    for (const d of this.doors()) if (d.isOpen && Math.abs(d.theta) > 0.25 && Math.hypot(d.mid.x - this.pos.x, d.mid.z - this.pos.z) < 20) leaves.push([d.hx / SS, d.hz / SS, d.tip.x / SS, d.tip.y / SS, Math.sign((d.tip.x - d.hx) * (this.pos.z - d.hz) - (d.tip.y - d.hz) * (this.pos.x - d.hx))]);
     // you: it goes round you, not through where you're standing
     const p = G.player;
     if (p.zone && this.zone && p.zone === this.zone && Math.hypot(p.pos.x - gx, p.pos.z - gz) > 1.2) pts.push([p.pos.x / SS, p.pos.z / SS, 0.75 / SS, 1.3 / SS, 40, 4]);
     if (!pts.length && !shut.length && !leaves.length) return null;
     for (const q of pts) { q[2] *= q[2]; q[3] *= q[3]; }
     const boxes = shut.map((d) => d.axis === 'x' ? [d.a0 / SS, (d.c - 0.25) / SS, d.a1 / SS, (d.c + 0.25) / SS] : [(d.c - 0.25) / SS, d.a0 / SS, (d.c + 0.25) / SS, d.a1 / SS]);
-    const LR = 0.32 / SS;
+    // (right up against a leaf already: along it on its own side is the way out, only not through it)
+    const LR = 0.32 / SS, ox = this.pos.x / SS, oz = this.pos.z / SS, OUT = 0.5 / SS;
     return (sx, sz) => {
       for (const b of boxes) if (sx >= b[0] && sx <= b[2] && sz >= b[1] && sz <= b[3]) return 1e6;
       const cx = sx + 0.5, cz = sz + 0.5;
-      for (const l of leaves) { const vx = l[2] - l[0], vz = l[3] - l[1], t = Math.max(0, Math.min(1, ((cx - l[0]) * vx + (cz - l[1]) * vz) / (vx * vx + vz * vz || 1))); if (Math.hypot(cx - l[0] - vx * t, cz - l[1] - vz * t) < LR) return 1e6; }
+      for (const l of leaves) { const vx = l[2] - l[0], vz = l[3] - l[1], t = Math.max(0, Math.min(1, ((cx - l[0]) * vx + (cz - l[1]) * vz) / (vx * vx + vz * vz || 1))); if (Math.hypot(cx - l[0] - vx * t, cz - l[1] - vz * t) < LR) { if (Math.hypot(cx - ox, cz - oz) < OUT && Math.sign(vx * (cz - l[1]) - vz * (cx - l[0])) === l[4]) continue; return 1e6; } }
       let c = 0; for (const q of pts) { const dx = sx - q[0], dz = sz - q[1], d2 = dx * dx + dz * dz; if (d2 < q[2]) c += q[4]; else if (d2 < q[3]) c += q[5] * (1 - d2 / q[3]); } return c;
     };
   }

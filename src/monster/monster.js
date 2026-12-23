@@ -740,7 +740,7 @@ export class Monster {
     if (t > C_TEAR + 0.2 && !e.tossed) { e.tossed = true; this.headOff.toss(tv.set(-uz * 1.4 - ux * 0.4, 1.3, ux * 1.4 - uz * 0.4)); }
     if (t > C_DROP && !e.held) { e.held = true; pa.taken(); this.letGo(); }
     if (e.held && this.state === 'take') b.s.bite = damp(b.s.bite, 0, 6, dt);
-    if (t > C_DONE) { b.s.bite = 0; this.brain.setPlan('search', 'it has the robot; the other one was with it', { force: true, from: this.brain.k.belief ? this.brain.k.belief.t : G.t }); }
+    if (t > C_DONE) { b.s.bite = 0; this.brain.tookHim(); }
   }
   letGo() { const b = this.body; b.headGoal = null; for (const a of b.arms) { a.mode = 'hang'; a.elbow = null; } }
   // an arm round to someone's shoulder, from its own side: out past its face, the elbow wide, and in. at: their eyes;
