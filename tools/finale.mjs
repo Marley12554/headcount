@@ -1,7 +1,9 @@
+// usage: node tools/finale.mjs [off]   (NO_DRAW=1: no pictures, a couple of minutes). Ends PASS or FAILED.
 // f19 (knock, release, drawer, key, console) -> roof (key, slew, gate, board) -> ride down -> finale -> ending
 import { open } from './harness.mjs';
 const { page, ev, gwait, shot, close } = await open();
 const INDEX_OFF = process.argv[2] === 'off';
+let bad = 0; const must = (ok, what) => { console.log((ok ? 'ok   ' : 'FAIL ') + what); if (!ok) bad++; return ok; };
 await ev(() => {
   const G = __G, g = G.game; g.startHeadless(); g.powerOn(); G.flashlight.toggle(true);
   G.director.cool = 1e9; G.director.insideT = 1e9; G.secrets.cred = true;
@@ -26,10 +28,10 @@ const tapE = async () => { await page.keyboard.down('KeyE'); await gwait(0.12); 
 const holdE = async (sec) => { await page.keyboard.down('KeyE'); await gwait(sec); await page.keyboard.up('KeyE'); await gwait(0.1); };
 const use = async (label, L, idx, how = 'tap', sec = 0) => {
   const spot = await ev(({ L, idx }) => __G.reach(__G.interact.items[idx], L), { L, idx });
-  if (!spot) { console.log('FAIL reach', label, idx); return false; }
+  if (!spot) return must(false, 'reach ' + label + ' ' + idx);
   await gwait(0.05);
   const tgt = await ev((idx) => __G.interact.target === __G.interact.items[idx], idx);
-  if (!tgt) { console.log('FAIL target lost', label); return false; }
+  if (!tgt) return must(false, 'target lost ' + label);
   if (how === 'tap') await tapE(); else await holdE(sec);
   console.log('used', label, JSON.stringify(spot.map((v) => +v.toFixed(2))));
   return true;
@@ -56,13 +58,13 @@ await ev((i) => { const P = __G.interact.items[i].pos(); __G.game.aim(P.x, P.y, 
 await use('bmu key', 18, keyI);
 await shot('e_key');
 await gwait(0.8);
-console.log(' has bmukey', await ev(() => __G.has('bmukey')));
+must(await ev(() => __G.has('bmukey')), 'the roof key in hand');
 await use('console login', 18, conI); await gwait(3.0); await shot('e_console');
 await use('console dash', 18, conI); await gwait(0.4);
 console.log(' console state ok');
 if (INDEX_OFF) {
   await use('console confirm', 18, conI); await gwait(1.5);
-  console.log(' indexOff', await ev(() => __G.flag('indexOff')));
+  must(await ev(() => __G.flag('indexOff')), 'scoring turned off');
   await shot('e_consoleoff');
   await gwait(5);
   console.log(' after indexOff', JSON.stringify(await ev(() => ({ st: __G.monster.state, log: __G.log.slice(-3) }))));
@@ -79,11 +81,12 @@ await use('key switch', 20, ksI);
 await gwait(1.5);
 await use('slew', 20, slI, 'hold', 8.6);
 await shot('e_slewed');
-await use('gate', 20, gateI); await gwait(1.2);
+await use('gate', 20, gateI); await gwait(2); // it takes 1.5 s to swing round, and only then can you board
 const tKey = await ev(() => __G.t);
 await use('board', 20, boardI); await gwait(3.2);
 console.log(' boarded', JSON.stringify(await ev(() => ({ zone: __G.player.zone && __G.player.zone.kind, fin: __G.director.finale, mon: __G.monster.state, log: __G.log.slice(-4) }))));
 await shot('e_aboard');
+must(await ev(() => __G.player.zone && __G.player.zone.kind === 'gondola'), 'standing on the platform');
 // ride down: hold the lower button
 const downI = await ev(() => { const its = __G.interact.items.filter((it) => it.hold === 9999 && it.anyLevel && it.radius === 0.045); return its.map((it) => __G.interact.items.indexOf(it)); });
 console.log('pendant items', downI);
@@ -95,7 +98,7 @@ const pressDown = async (sec) => {
   await holdE(sec);
 };
 let shots = 0;
-for (let k = 0; k < 40; k++) {
+for (let k = 0; k < 80; k++) {
   await ev((i) => { const it = __G.interact.items[i]; const P = it.pos(); __G.game.aim(P.x, P.y, P.z); }, downI[0]);
   await page.keyboard.down('KeyE');
   await gwait(1.0);
@@ -114,18 +117,28 @@ await page.keyboard.up('KeyE');
 await gwait(1.0);
 console.log(' landed', JSON.stringify(await ev(() => ({ py: __G.player.pos.y, mon: __G.monster.state, vis: __G.monster.body.root.visible, mpos: __G.monster.pos }))));
 await ev(() => { const P = __G.monster.body.headWorld(); __G.game.aim(P.x, P.y, P.z); }); await gwait(0.6); await shot('e_lobby');
+must(await ev(() => __G.player.pos.y < 1), 'at the bottom');
 const offI = await ev(() => __G.interact.items.findIndex((it) => it.anyLevel && it.radius === 0.55));
 await ev((i) => { const P = __G.interact.items[i].pos(); __G.game.aim(P.x, P.y, P.z); }, offI);
 await gwait(0.05);
 await tapE(); await gwait(3);
 console.log(' stepped off', JSON.stringify(await ev(() => ({ pos: __G.player.pos, zone: __G.player.zone && __G.player.zone.kind, st: __G.state }))));
+must(await ev(() => __G.player.zone && __G.player.zone.kind === 'outside'), 'off the platform, in the street');
 await shot('e_street');
 // walk away from the building
 await ev(() => { __G.player.yaw = 0; __G.player.pitch = 0; });
+// (a knee-high planter stands straight ahead: along the front of it first, then past its end)
+await page.keyboard.down('KeyA');
+for (let k = 0; k < 12; k++) { await gwait(0.4); if (await ev(() => __G.player.pos.x < 37)) break; }
+await page.keyboard.up('KeyA');
 await page.keyboard.down('KeyW');
-for (let k = 0; k < 20; k++) { await gwait(1); const s = await ev(() => ({ z: +__G.player.pos.z.toFixed(1), st: __G.state })); if (k % 3 === 0) console.log(' walk', JSON.stringify(s)); if (s.st === 'end') break; }
+let took = 0;
+for (let k = 0; k < 20; k++) { await gwait(1); took++; const s = await ev(() => ({ x: +__G.player.pos.x.toFixed(1), z: +__G.player.pos.z.toFixed(1), st: __G.state })); if (k % 3 === 0) console.log(' walk', JSON.stringify(s)); if (s.st === 'end') break; }
 await page.keyboard.up('KeyW');
-await gwait(4);
+await new Promise((q) => setTimeout(q, 4000));
+must(took < 20, 'the ending came from walking away, ' + took + ' s on');
 console.log(' end', JSON.stringify(await ev(() => ({ st: __G.state, text: document.getElementById('endText').innerText }))));
+must(await ev(() => __G.state === 'end' && document.getElementById('endText').innerText.trim().length > 20), 'the ending is on the screen');
 await shot('e_end');
 await close();
+console.log(bad ? `${bad} FAILED` : 'PASS'); process.exit(bad ? 1 : 0);

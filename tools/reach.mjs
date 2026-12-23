@@ -1,4 +1,5 @@
 // for every enabled interactable: is there somewhere to stand from which aiming at it makes it the target?
+// (two on 8 are down shut aisles of the moving shelves and always fail here: tools/shelves.mjs turns the wheels and gets them)
 import { open } from './harness.mjs';
 const { ev, close } = await open({ w: 320, h: 180 });
 const res = await ev(() => {
@@ -37,6 +38,6 @@ const res = await ev(() => {
   return out;
 });
 console.log('ok', res.ok, 'skipped', res.skip, 'fail', res.fail.length);
-for (const f of res.fail) console.log(JSON.stringify(f));
+for (const f of res.fail) console.log(JSON.stringify(f) + (f.L === 7 && f.p[0] < 14 && f.p[2] < 12 ? '  <- on the moving shelves: see tools/shelves.mjs' : ''));
 console.log('buried', JSON.stringify(res.buried || [], null, 0));
 await close();

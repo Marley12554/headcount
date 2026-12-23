@@ -17,9 +17,12 @@ export async function open({ w = 960, h = 540, touch = false, query = '' } = {})
   // NO_TREES=1: hide the woods' instanced trees and plants (their own audit covers them), for long scripted runs
   // that only care about the story or the building, which the software renderer otherwise crawls through
   if (process.env.NO_TREES) await page.evaluate(() => { const F = window.__G && __G.world.ext && __G.world.ext.forest; if (F) for (const m of F.meshes) m.visible = false; });
+  // NO_DRAW=1: the game runs frame by frame as always, keys and all, but nothing is drawn and no pictures are taken: for
+  // long scripted runs (the ending) on a machine that draws in software and would take half an hour over them
+  if (process.env.NO_DRAW) await page.evaluate(() => { window.__G.renderer.render = (scene, cam) => { scene.updateMatrixWorld(); cam.updateMatrixWorld(); }; });
   const ev = (fn, arg) => page.evaluate(fn, arg);
   const gwait = async (sec) => { const t1 = await page.evaluate(() => __G.t); await page.waitForFunction((t) => __G.t > t, t1 + sec, { timeout: 300000, polling: 100 }); };
-  const shot = async (name) => { await page.screenshot({ path: 'shots/' + name + '.png', timeout: 300000 }); console.log('shot', name); };
+  const shot = async (name) => { if (process.env.NO_DRAW) return; await page.screenshot({ path: 'shots/' + name + '.png', timeout: 300000 }); console.log('shot', name); };
   const close = async () => { console.log(errs.length ? errs.slice(0, 20).join('\n') : 'no errors'); await browser.close(); };
   return { page, ev, gwait, shot, close, errs };
 }
