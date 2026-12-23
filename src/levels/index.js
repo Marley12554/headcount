@@ -15,7 +15,7 @@ export const LEVEL_DEFS = [b2, b1, lobby, f4, f8, f11, f15, f19, roof];
 
 // in pieces, with a breath between them (see game/inpieces.js)
 export async function makeFloor(def, breathe) {
-  const m = new MapDraw();
+  const q = def.map || {}, m = new MapDraw(q.w, q.h, '.', q); // map: { w, h, x0, z0 }, for a floor bigger than the tower's 48 x 36
   def.draw(m);
   const f = new Floor(def, m);
   for (const it = f.build(); !it.next().done;) await breathe();
