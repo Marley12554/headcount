@@ -57,10 +57,18 @@ export const f8 = {
     // reading room
     m.vline(12, 23, 35); m.set(12, 28, 'c');
     m.stairB();
+    // the stacks in three fire compartments, the doors between them facing the ends of ranges; the lift lobby opens on
+    // the first as well as the corridor
+    m.hline(30, 46, 12); m.set(31, 12, 'g'); m.set(42, 12, 'h');
+    m.hline(30, 46, 23); m.set(36, 23, 'i'); m.set(44, 23, 'j');
+    m.set(29, 11, '.');
+    m.hline(15, 17, 12); m.set(16, 12, 'l');           // and one across the west corridor
+    m.set(8, 22, 'd');                                 // records office to reading room
   },
   doors: {
     a: { kind: 'steel', name: 'mobile' },
-    b: {}, c: {},
+    b: {}, c: {}, d: {}, l: { kind: 'fire' },
+    g: { kind: 'fire' }, h: { kind: 'fire' }, i: { kind: 'fire' }, j: { kind: 'fire' },
   },
   build(floor, B, g) {
     const r = mulberry32(808);
@@ -146,7 +154,9 @@ export const f8 = {
     B.box('box_old', 15.1, 0.74, 24.6, 0.42, 0.31, 0.32, 0.3); B.box('cardboard', 16.0, 0.74, 24.5, 0.42, 0.02, 0.32, -0.2);
     // ---------------- east stacks ----------------
     for (const x of [31.6, 34.2, 36.8, 39.4, 42.0, 44.6]) {
-      for (const [z0, z1] of [[1.5, 11.5], [13.5, 22.5], [24.5, 33.5]]) {
+      // (a range that ends at a fire door stops short of it)
+      const n = x === 31.6 || x === 42.0, s = x === 36.8 || x === 44.6;
+      for (const [z0, z1] of [[1.5, n ? 10.5 : 11.2], [n ? 14.5 : 13.8, s ? 21.5 : 22.2], [s ? 25.5 : 24.8, 33.5]]) {
         P.stackShelf(B, g, x, (z0 + z1) / 2, Math.PI / 2, { len: z1 - z0, h: 2.35, d: 1.0, seed: Math.round(x * 10 + z0) });
         // end panel with a range label
         const lab = String.fromCharCode(65 + Math.round((x - 31.6) / 2.6)) + (z0 < 5 ? '1' : z0 < 20 ? '2' : '3');
@@ -156,21 +166,25 @@ export const f8 = {
         }
       }
     }
-    P.papers(B, 38.0, 12.5, { n: 5, seed: 99, spread: 2 }); P.papers(B, 33.0, 23.5, { n: 3, seed: 100, spread: 1 });
-    cart(B, g, 40.7, 12.6, 1.5, r); cart(B, g, 46.0, 28.0, 0, r);
+    // what's behind each fire door, on the side you come from
+    const range = (t, x, z, ry) => { sign(B, t, x, 1.62, z, ry, 0.62, 0.2, { bg: '#2a2c2e', lines: t.split('|'), font: 'bold 26px Arial' }); };
+    for (const x of [31.5, 42.5]) { range('RANGES|A2 TO F2', x - 1.12, 12.39, FS); range('RANGES|A1 TO F1', x + 1.12, 12.61, FN); }
+    for (const x of [36.5, 44.5]) { range('RANGES|A3 TO F3', x - 1.12, 23.39, FS); range('RANGES|A2 TO F2', x + 1.12, 23.61, FN); }
+    P.papers(B, 38.1, 17.0, { n: 5, seed: 99, spread: 0.9 }); P.papers(B, 32.9, 27.5, { n: 3, seed: 100, spread: 0.9 });
+    cart(B, g, 46.55, 8.4, 1.5, r); cart(B, g, 46.55, 28.0, 1.6, r);
     // a box down in an aisle, spilled
     B.box('box_old', 35.5, 0, 18.0, 0.42, 0.31, 0.32, 0.7); P.footAny(g, 35.5, 18.0, 0.42, 0.32, 0.7, 0.31, { occ: false }); for (let i = 0; i < 6; i++) B.box('paper', 35.4 + r() * 0.6, 0.002, 17.6 + r() * 1.0, 0.21, 0.002, 0.297, r() * 6);
     // ---------------- mobile storage ----------------
     buildMobile(floor, B, g);
     // ---------------- lights ----------------
-    powerTroffers(floor, B, [[24.3, 11.4], [14.1, 18.0, 'dying'], [21.3, 24.6], [38.1, 12.6], [38.1, 23.4, 'dying'], [21.9, 2.4]], { dist: 8, intensity: 1.15 });
+    powerTroffers(floor, B, [[24.3, 11.4], [14.1, 18.0, 'dying'], [21.3, 24.6], [35.7, 7.8], [40.5, 18.0, 'dying'], [33.3, 29.4], [21.9, 2.4]], { dist: 8, intensity: 1.15 });
     emergency(floor, B, 13.85, 2.45, 6.0, -Math.PI / 2, { dist: 7, flicker: 'dying', intensity: 0.9 });
     for (let z = 1.8; z < 35; z += 3.0) for (let x = 1.5; x < 47; x += 3.0) {
       const sx = Math.round((x - 0.3) / 0.6) * 0.6 + 0.3, sz = Math.round(z / 0.6) * 0.6;
       if (sx > 17.6 && sx < 30.0 && sz > 12.8 && sz < 23.8) continue;
       const c = g.ch(Math.floor(sx), Math.floor(sz));
       if (c !== '.') continue;
-      if ([[24.3, 11.4], [14.1, 18.0], [21.3, 24.6], [38.1, 12.6], [38.1, 23.4], [21.9, 2.4]].some(([a, b]) => Math.abs(a - sx) < 1.5 && Math.abs(b - sz) < 1.5)) continue;
+      if ([[24.3, 11.4], [14.1, 18.0], [21.3, 24.6], [35.7, 7.8], [40.5, 18.0], [33.3, 29.4], [21.9, 2.4]].some(([a, b]) => Math.abs(a - sx) < 1.5 && Math.abs(b - sz) < 1.5)) continue;
       P.troffer(B, sx, H, sz);
     }
   },
