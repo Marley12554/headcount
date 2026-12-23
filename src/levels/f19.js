@@ -48,10 +48,11 @@ export const f19 = {
     [18, 13, 29, 23, { wall: 1 }],
     [23, 18, 28, 22, { wall: 2, floor: 3 }],
     [19, 6, 29, 12, { floor: 2, ceil: 1 }],
-    [0, 6, 17, 28, { ceil: 1 }],
+    [0, 6, 18, 28, { ceil: 1 }],
     [0, 6, 4, 15, { floor: 1 }],
     [37, 0, 46, 7, { ceil: 1 }],
     [8, 3, 12, 7, { floor: 4 }],
+    [6, 8, 12, 12, { ceil: 0 }],
     [0, 30, 11, 35, { wall: 3, floor: 3 }],
     [13, 30, 23, 35, { wall: 4, floor: 5, ceil: 2 }],
   ],
@@ -69,7 +70,8 @@ export const f19 = {
     // north offices: glass fronts on z = 5, solid dividers on the facade columns
     m.hline(1, 35, 5, 'G'); m.set(0, 5, '#');
     for (const x of [6, 12, 18, 24, 30]) m.vline(x, 1, 5);
-    for (const x of [3, 9, 15, 20, 28, 33]) m.set(x, 5, 'n');
+    for (const x of [3, 9, 15, 28, 33]) m.set(x, 5, 'n');
+    m.set(20, 5, 'x');
     // reception's logo wall, free standing in front of the offices
     m.hline(21, 27, 7);
     // Haverly's office and anteroom, then the boardroom
@@ -86,14 +88,26 @@ export const f19 = {
     m.hline(31, 35, 29, 'G'); m.set(33, 29, 'n');
     m.hline(37, 46, 29, 'G'); m.set(39, 29, 'n'); m.set(47, 29, '#');
     for (const x of [12, 24, 30, 36]) m.vline(x, 29, 34);
-    // lounge: a fireplace wall splitting the seating
-    m.hline(4, 9, 17);
+    // the west half: records and a meeting room in the middle, the lounge between them, a hall on each side
+    m.rect(5, 7, 13, 13);
+    m.rect(5, 17, 13, 24);
+    m.vline(5, 19, 22, 'G'); m.vline(13, 19, 22, 'G');
+    // short walls that end the long views down the halls
+    m.vline(18, 6, 10); m.vline(18, 26, 28);
+    m.hline(29, 31, 24); m.vline(31, 24, 26);
+    m.hline(30, 35, 13); m.vline(36, 27, 28);
     m.stairB();
+    // doors last: a wall drawn later would cover them
+    m.set(5, 10, 'i'); m.set(13, 12, 'j'); m.set(5, 20, 'l'); m.set(13, 21, 't');
+    m.set(33, 13, 'r'); m.set(36, 28, 'u'); m.set(39, 13, 'w'); m.set(12, 32, 'g');
   },
   doors: {
-    n: { kind: 'glass' }, a: { kind: 'glass' }, b: { kind: 'glass' },
+    n: { kind: 'glass' }, x: { kind: 'glass', hinge: 0 }, // (x opens back against the side wall: the guest chairs stand close on the other hand)
+    a: { kind: 'glass' }, b: { kind: 'glass' },
     h: { kind: 'exec', name: 'haverly', monsterOk: false, hinge: 0, hooks: { before: () => haverlyDoorBefore() } },
     d: { kind: 'exec' }, c: { kind: 'wood' }, m: { kind: 'wood' },
+    i: { kind: 'wood' }, j: { kind: 'wood' }, g: { kind: 'wood' }, l: { kind: 'glass' }, t: { kind: 'glass' },
+    r: { kind: 'exec' }, u: { kind: 'exec' }, w: { kind: 'exec' },
   },
   build(floor, B, g) {
     Object.assign(ST, { released: false, knocks: 0, drawerOpen: false, keyTaken: false, console: 'off', typing: 0, busy: false, pressing: false, denied: false, blink: -1 });
@@ -102,6 +116,8 @@ export const f19 = {
     coreDressing(floor, B, g, { seed: 19 });
     reception(floor, B, g, r);
     lounge(floor, B, g, r);
+    records(floor, B, g);
+    meetingRoom(floor, B, g);
     // ---------------- north offices ----------------
     execOffice(floor, B, g, { x0: 0, x1: 6, wz: 0, fz: 5, door: 3, name: 'W. OKONKWO', title: 'CHIEF FINANCIAL OFFICER', seed: 1, mess: 'boxes' });
     execOffice(floor, B, g, { x0: 6, x1: 12, wz: 0, fz: 5, door: 9, name: 'K. LINDQVIST', title: 'CHIEF OPERATING OFFICER', seed: 2, mess: 'wrecked' });
@@ -124,11 +140,11 @@ export const f19 = {
     emergency(floor, B, 26.0, 2.55, 23.9, FN, { dist: 8, flicker: 'buzz', intensity: 1.0 });
     emergency(floor, B, 18.1, 2.55, 15.0, FE, { dist: 7, flicker: 'buzz', intensity: 0.9 });
     // corridor dressing
-    for (const [x, z] of [[29.4, 6.4], [35.4, 12.4], [30.6, 28.1], [12.6, 28.1], [17.4, 6.4]]) P.plant(B, g, x, z, { seed: 1900 + x * 3 | 0, h: 1.4 });
+    for (const [x, z] of [[29.4, 6.4], [35.4, 12.4], [30.6, 28.1], [12.6, 28.1], [17.4, 6.4], [30.1, 25.0]]) P.plant(B, g, x, z, { seed: 1900 + x * 3 | 0, h: 1.4 });
     P.frame(B, 29.625, 1.6, 19.5, FE, 1.2, 0.85, 'art2');
     P.frame(B, 25.9, 1.6, 23.625, FS, 1.3, 0.9, 'art1');
     P.frame(B, 21.0, 1.6, 23.625, FS, 0.9, 0.65, 'art3');
-    P.papers(B, 32.4, 14.0, { n: 3, seed: 1911, spread: 1.0 });
+    P.papers(B, 32.4, 15.6, { n: 3, seed: 1911, spread: 1.0 });
   },
   afterBuild(floor) {
     floor.breakPane(10, 5); floor.breakPane(11, 5);
@@ -324,10 +340,10 @@ function reception(floor, B, g, r) {
   B.cyl('pot', 22.9, 1.12, 9.0, 0.06, 0.05, 0.12, 10);
   for (let i = 0; i < 3; i++) B.box('plant_dead', 22.9 + (r() - 0.5) * 0.05, 1.18, 9.0, 0.008, 0.25 + r() * 0.1, 0.008, 0, (r() - 0.5) * 0.4, (r() - 0.5) * 0.4);
   // waiting area by the dead elevators
-  armchair(B, g, 19.4, 10.4, FE + 0.2, 'leather_blk');
-  armchair(B, g, 19.4, 11.7, FE - 0.1, 'leather_blk');
-  lowTable(B, g, 20.5, 11.05, 0.6, 0.6, { glass: true });
-  for (let i = 0; i < 3; i++) B.box(['paper', 'polo', 'leather_ox'][i], 20.5 + (r() - 0.5) * 0.3, 0.405 + i * 0.006, 11.05 + (r() - 0.5) * 0.3, 0.21, 0.005, 0.28, r());
+  armchair(B, g, 19.15, 7.25, FE + 0.12, 'leather_blk');
+  armchair(B, g, 19.15, 8.85, FE - 0.1, 'leather_blk');
+  lowTable(B, g, 19.1, 8.05, 0.55, 0.55, { glass: true });
+  for (let i = 0; i < 3; i++) B.box(['paper', 'polo', 'leather_ox'][i], 19.1 + (r() - 0.5) * 0.2, 0.405 + i * 0.006, 8.05 + (r() - 0.5) * 0.3, 0.21, 0.005, 0.28, r());
   rug(B, 24.5, 11.0, 5.0, 2.4, 'rug2');
 }
 
@@ -353,30 +369,24 @@ function lounge(floor, B, g, r) {
   g.rasterBox(3.6, 8.7, 4.1, 13.1, 0.85, { occ: false });
   for (const [z, y] of [[9.6, 1.06], [12.0, 1.06]]) { B.cyl('bottle_c', 3.0, y + 0.06, z, 0.035, 0.03, 0.12, 10); }
   B.cyl('bottle_a', 3.05, 1.06 + 0.13, 10.6, 0.04, 0.045, 0.26, 10);
-  // seating north of the fireplace
-  rug(B, 9.5, 12.0, 7.0, 5.0);
-  sofa(B, g, 9.0, 9.6, FS + 0.0);
-  armchair(B, g, 6.2, 12.4, FE - 0.25);
-  armchair(B, g, 12.6, 12.0, FW + 0.3);
-  lowTable(B, g, 9.2, 11.8, 1.4, 0.8);
-  B.cyl('glass_int', 9.5, 0.44, 11.7, 0.035, 0.03, 0.1, 10); B.cyl('glass_int', 8.8, 0.44, 11.95, 0.035, 0.03, 0.1, 10);
-  floorLamp(B, 11.6, 9.3);
-  // fireplace wall: a dead gas fireplace north, a dead screen south
-  B.box('marble', 6.9, 0, 17.25, 3.0, 1.2, 0.3);
-  B.box('fireglass', 6.9, 0.32, 17.095, 2.2, 0.5, 0.01);
-  B.box('marble', 6.9, 0, 16.85, 3.2, 0.1, 0.5);
-  g.rasterBox(5.3, 16.6, 8.5, 17.4, 1.2);
-  P.frame(B, 6.9, 1.85, 17.375, FN, 1.5, 0.9, 'art2');
-  B.box('plastic_dark', 6.9, 1.1, 17.625, 2.0, 1.15, 0.05); B.plane('screen_off', 6.9, 1.675, 17.652, 1.94, 1.09, FN);
-  // seating south: facing the screen
-  rug(B, 7.0, 21.4, 6.0, 4.0, 'rug2');
-  sofa(B, g, 6.9, 22.4, FN);
-  armchair(B, g, 3.8, 20.6, FE + 0.35);
-  armchair(B, g, 10.0, 20.4, FW - 0.35);
-  lowTable(B, g, 6.9, 20.6, 1.6, 0.7, { glass: true });
-  floorLamp(B, 3.2, 22.8);
-  // piano by the south windows
-  piano(B, g, 4.2, 25.2, 0.25);
+  // the lounge: a sofa and chairs round a dead gas fireplace, backed on to the records room
+  rug(B, 9.3, 15.2, 5.6, 2.4);
+  sofa(B, g, 9.1, 14.07, FS);
+  armchair(B, g, 6.6, 14.7, FE - 0.35);
+  armchair(B, g, 11.75, 14.75, FW + 0.35);
+  lowTable(B, g, 9.1, 15.25, 1.3, 0.6);
+  B.cyl('glass_int', 9.4, 0.44, 15.15, 0.035, 0.03, 0.1, 10); B.cyl('glass_int', 8.75, 0.44, 15.35, 0.035, 0.03, 0.1, 10);
+  floorLamp(B, 10.6, 13.85);
+  P.frame(B, 7.0, 1.7, 13.625, FS, 0.9, 0.65, 'art3');
+  B.box('marble', 9.1, 0, 17.25, 3.0, 1.2, 0.3);
+  B.box('fireglass', 9.1, 0.32, 17.095, 2.2, 0.5, 0.01);
+  B.box('marble', 9.1, 0, 16.95, 3.2, 0.1, 0.4);
+  g.rasterBox(7.5, 16.7, 10.7, 17.4, 1.2);
+  P.frame(B, 9.1, 1.85, 17.375, FN, 1.5, 0.9, 'art2');
+  // the west hall: chairs by the windows, the piano in the corner by the stairs
+  armchair(B, g, 1.15, 19.9, FE + 0.3); armchair(B, g, 1.15, 21.7, FE - 0.25);
+  lowTable(B, g, 1.0, 20.8, 0.5, 0.5, { glass: true });
+  piano(B, g, 2.3, 24.7, 0.2);
   // awards cabinet on the core wall
   B.box('walnut', 18.18, 0, 15.0, 0.4, 2.1, 2.2); B.box('glass_int', 17.97, 0.3, 15.0, 0.01, 1.7, 2.1);
   for (let k = 0; k < 3; k++) {
@@ -408,6 +418,42 @@ function piano(B, g, x, z, ry) {
   B.box('piano', 0, 0, -1.45, 0.7, 0.48, 0.35);
   B.pop();
   g.rasterBox(x - 0.95, z - 1.7, x + 0.95, z + 1.15, 1.2, { occ: false });
+}
+
+// records: two runs of drawers with an aisle round them, and what they were part way through shredding
+function records(floor, B, g) {
+  for (const x of [8.0, 10.6]) for (let k = 0; k < 6; k++) for (const s of [-1, 1]) P.filing(B, g, x + s * 0.31, 9.0 + k * 0.42, s > 0 ? FW + Math.PI : FW, { h: 1.3 });
+  for (const x of [8.0, 10.6]) B.box('walnut', x, 1.3, 10.05, 1.28, 0.03, 2.56);
+  B.push(9.35, 0, 7.98, 0); B.box('plastic_dark', 0, 0, 0, 0.42, 0.62, 0.34); B.box('plastic_beige', 0, 0.62, 0, 0.44, 0.1, 0.36); B.box('black', 0, 0.721, 0, 0.3, 0.003, 0.02); B.pop();
+  g.rasterBox(9.1, 7.78, 9.6, 8.18, 0.75);
+  P.boxes(B, g, 6.4, 8.3, { n: 4, seed: 1951, spread: 0.4 });
+  P.boxes(B, g, 12.7, 8.4, { n: 3, seed: 1952, spread: 0.4 });
+  P.papers(B, 9.4, 9.0, { n: 8, seed: 1953, spread: 1.1 });
+  sign(B, 'RECORDS', 5.382, 1.6, 9.35, FW + Math.PI, 0.4, 0.09, { bg: '#d9d2c0', fg: '#2a2016', font: 'bold 28px Georgia', grime: 0.05 });
+  sign(B, 'RECORDS', 13.618, 1.6, 11.35, FW, 0.4, 0.09, { bg: '#d9d2c0', fg: '#2a2016', font: 'bold 28px Georgia', grime: 0.05 });
+}
+
+// 19B: a table for eight and a dead screen
+function meetingRoom(floor, B, g) {
+  const r = mulberry32(1960), tx = 9.5, tz = 21.0;
+  rug(B, tx, tz, 6.2, 4.2, 'rug2');
+  B.box('walnut', tx, 0.71, tz, 3.6, 0.045, 1.3);
+  for (const s of [-1, 1]) B.box('walnut_dark', tx + s * 1.2, 0, tz, 0.12, 0.71, 0.9);
+  g.rasterBox(tx - 1.8, tz - 0.65, tx + 1.8, tz + 0.65, 0.76);
+  for (let i = 0; i < 4; i++) for (const s of [-1, 1]) {
+    if (i === 3 && s > 0) continue;
+    execChair(B, g, tx - 1.3 + i * 0.87, tz + s * (0.98 + r() * 0.12), (s > 0 ? FN : FS) + (r() - 0.5) * 0.7);
+  }
+  for (let i = 0; i < 5; i++) B.box('paper', tx - 1.3 + i * 0.62, 0.756, tz + (i % 2 ? 0.35 : -0.35), 0.21, 0.003, 0.3, r() * 0.5);
+  for (let i = 0; i < 3; i++) B.cyl('glass_int', tx - 0.9 + i * 0.9, 0.806, tz + (i % 2 ? -0.42 : 0.42), 0.035, 0.03, 0.1, 10);
+  B.cyl('plastic_dark', tx, 0.77, tz, 0.14, 0.16, 0.03, 3);
+  B.box('plastic_dark', tx, 1.05, 17.625, 2.0, 1.15, 0.05); B.plane('screen_off', tx, 1.625, 17.652, 1.94, 1.09, FN);
+  P.whiteboard(B, tx, 1.0, 24.38, FN, 2.2, 1.1);
+  B.box('walnut', 7.0, 0, 24.15, 1.4, 0.8, 0.44); g.rasterBox(6.3, 23.93, 7.7, 24.4, 0.82);
+  for (let i = 0; i < 4; i++) B.cyl('porcelain', 6.6 + i * 0.16, 0.835, 24.12, 0.04, 0.035, 0.07, 10);
+  P.plant(B, g, 12.9, 18.1, { seed: 1961, h: 1.4 }); P.plant(B, g, 6.1, 18.1, { seed: 1962, h: 1.3 });
+  sign(B, '19B', 5.382, 1.6, 18.8, FW + Math.PI, 0.2, 0.08, { bg: '#d9d2c0', fg: '#2a2016', font: 'bold 30px Georgia', grime: 0.05 });
+  sign(B, '19B', 13.618, 1.6, 18.8, FW, 0.2, 0.08, { bg: '#d9d2c0', fg: '#2a2016', font: 'bold 30px Georgia', grime: 0.05 });
 }
 
 // ---------------- Haverly ----------------
@@ -644,8 +690,8 @@ function anteroom(floor, B, g, r) {
     },
   });
   // waiting chairs by the glass, a coat stand
-  armchair(B, g, 37.4, 12.3, FN + 0.3, 'leather_blk');
-  armchair(B, g, 38.5, 12.4, FN - 0.1, 'leather_blk');
+  armchair(B, g, 37.15, 12.35, FN + 0.2, 'leather_blk');
+  armchair(B, g, 38.1, 12.45, FN - 0.1, 'leather_blk');
   B.cyl('walnut_dark', 46.3, 0.9, 12.7, 0.02, 0.02, 1.8, 6); B.cyl('walnut_dark', 46.3, 0.02, 12.7, 0.2, 0.22, 0.04, 10);
   B.box('coat2', 46.3, 1.0, 12.62, 0.4, 0.7, 0.12, 0.3);
   g.rasterBox(46.05, 12.45, 46.55, 12.95, 1.8, { occ: false });
@@ -759,9 +805,9 @@ function mediaRoom(floor, B, g, r) {
   B.box('steel', 22.9, 1.6, 31.4, 0.03, 0.03, 2.2); for (const z of [30.4, 32.4]) B.box('steel', 22.9, 0, z, 0.03, 1.6, 0.03);
   for (let i = 0; i < 8; i++) B.box('polo', 22.9, 0.98, 30.5 + i * 0.26, 0.42, 0.62, 0.04, 0, 0, (r() - 0.5) * 0.08);
   g.rasterBox(22.6, 30.3, 23.2, 32.5, 1.6, { occ: false });
-  B.box('desk_dark', 12.9, 0, 31.4, 0.5, 0.74, 1.4); g.rasterBox(12.65, 30.7, 13.15, 32.1, 0.76);
-  B.plane('mirror', 12.615, 1.35, 31.4, 1.2, 0.8, FW);
-  for (let i = 0; i < 6; i++) B.sphere('ivory', 12.64, 0.95 + (i < 3 ? 0 : 0.8), 30.9 + (i % 3) * 0.5, 0.03);
+  B.box('desk_dark', 12.9, 0, 30.6, 0.5, 0.74, 1.4); g.rasterBox(12.65, 29.9, 13.15, 31.3, 0.76);
+  B.plane('mirror', 12.615, 1.35, 30.6, 1.2, 0.8, FW);
+  for (let i = 0; i < 6; i++) B.sphere('ivory', 12.64, 0.95 + (i < 3 ? 0 : 0.8), 30.1 + (i % 3) * 0.5, 0.03);
   sign(B, 'STUDIO · RECORDING WHEN LIT', 15.5, 2.3, 29.38, FS, 1.0, 0.09, { bg: '#1a1a1a', fg: '#c83020', font: 'bold 22px Arial', grime: 0.2 });
 }
 
