@@ -16,6 +16,8 @@ export const SHUT = 1.3;
 
 const WALLISH = new Set(['#', 'W', 'G', 'X']);
 export function isDoorChar(ch) { return ch === 'D' || ch === 'S' || ch === 'E' || ch === 'e' || (ch >= 'a' && ch <= 'z' && !'spfkvoq'.includes(ch)); }
+// a cell of open floor (not a wall, a door, a shaft or outside)
+const openCell = (ch) => ch !== ' ' && ch !== 's' && ch !== 'v' && !WALLISH.has(ch) && !isDoorChar(ch);
 const connects = (ch) => WALLISH.has(ch) || isDoorChar(ch) || ch === 'k' || ch === 'f' || ch === 'q' || ch === 'H';
 
 export class FloorGrid {
@@ -567,6 +569,12 @@ export function buildGridMeshes(g, matFor, { baseboard = true } = {}) {
         if (WALLISH.has(chn) || chn === 'p') { // try the subcell's own cell
           const c2x = Math.floor(nx / SUB), c2z = Math.floor(nz / SUB);
           mcx = c2x; mcz = c2z;
+          // in a room's inside corner that's a wall cell too: the room is the open cell across the corner
+          if (WALLISH.has(g.ch(mcx, mcz))) {
+            const q = (v) => { const m = ((v % SUB) + SUB) % SUB; return m > 2 ? 1 : m < 2 ? -1 : 0; };
+            const dx = ddx || q(nx), dz = ddz || q(nz);
+            if (dx && dz && openCell(g.ch(c2x + dx, c2z + dz))) { mcx = c2x + dx; mcz = c2z + dz; }
+          }
         }
       }
       const cm = outside ? -1 : g.cellMat[g.ci(Math.max(g.X0, Math.min(g.X1 - 1, mcx)), Math.max(g.Z0, Math.min(g.Z1 - 1, mcz)))];
@@ -661,23 +669,36 @@ export function buildGridMeshes(g, matFor, { baseboard = true } = {}) {
 // floor or ceiling quads by material map; greedy rectangles over cells
 export function buildPlanes(g, matArr, y, up, skip) {
   const W = g.W, H = g.Hc, X = g.X0, Z = g.Z0; // (x, z below count from the map's corner)
-  const used = new Uint8Array(W * H);
-  const buckets = new Map();
+  // worked in quarter cells: under a wall or a door the material changes along the wall's middle, so each room's
+  // floor and ceiling run right up to its own walls. A quarter takes the open cell it's nearest to
+  const W2 = W * 2, H2 = H * 2, mat = new Int16Array(W2 * H2);
   for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
-    const i = z * W + x;
-    if (used[i] || skip(x + X, z + Z)) continue;
-    const m = matArr[i];
-    if (m === null || m === undefined || m < 0) { used[i] = 1; continue; }
+    const cx = x + X, cz = z + Z, own = skip(cx, cz) ? -1 : (matArr[z * W + x] ?? -1), ch = g.ch(cx, cz);
+    const wall = own >= 0 && (WALLISH.has(ch) || isDoorChar(ch));
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
+      let m = own;
+      if (wall) for (const [dx, dz] of [[0, j * 2 - 1], [i * 2 - 1, 0], [i * 2 - 1, j * 2 - 1]]) {
+        if (!openCell(g.ch(cx + dx, cz + dz)) || skip(cx + dx, cz + dz)) continue;
+        const o = matArr[(z + dz) * W + x + dx]; if (o >= 0) m = o; break;
+      }
+      mat[(z * 2 + j) * W2 + x * 2 + i] = m;
+    }
+  }
+  const used = new Uint8Array(W2 * H2);
+  const buckets = new Map();
+  for (let z = 0; z < H2; z++) for (let x = 0; x < W2; x++) {
+    const i = z * W2 + x, m = mat[i];
+    if (used[i] || m < 0) continue;
     let w = 1;
-    while (x + w < W && !used[i + w] && !skip(x + w + X, z + Z) && matArr[i + w] === m) w++;
+    while (x + w < W2 && !used[i + w] && mat[i + w] === m) w++;
     let h = 1;
-    outer: while (z + h < H) {
-      for (let k = 0; k < w; k++) { const j = (z + h) * W + x + k; if (used[j] || skip(x + k + X, z + h + Z) || matArr[j] !== m) break outer; }
+    outer: while (z + h < H2) {
+      for (let k = 0; k < w; k++) { const j = (z + h) * W2 + x + k; if (used[j] || mat[j] !== m) break outer; }
       h++;
     }
-    for (let dz = 0; dz < h; dz++) for (let dx = 0; dx < w; dx++) used[(z + dz) * W + x + dx] = 1;
+    for (let dz = 0; dz < h; dz++) for (let dx = 0; dx < w; dx++) used[(z + dz) * W2 + x + dx] = 1;
     let b = buckets.get(m); if (!b) { b = { p: [], n: [], u: [], idx: [] }; buckets.set(m, b); }
-    let rects = [[x + X, z + Z, x + w + X, z + h + Z]];
+    let rects = [[x / 2 + X, z / 2 + Z, (x + w) / 2 + X, (z + h) / 2 + Z]];
     for (const e of g.excl || []) {
       const nr = [];
       for (const r of rects) {

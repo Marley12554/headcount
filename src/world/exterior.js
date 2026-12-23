@@ -64,6 +64,8 @@ defineMat('gravel', () => {
 // the clearing: everything inside the fence. R1 is the campus, R2 the road in up to its gate
 const R1 = [-27, -31, 66, 44], R2 = [14, -47, 32, -31];
 // gravel verges inside the fence, at the plaza's height
+// the back wing's outline, one storey (levels/lobbywing.js)
+const WING = [0.4, 35.0, 29.6, 42.6];
 const VERGES = [[-27, -31, 19, -29], [29, -31, 66, -29], [-27, -29, -26, 43], [-27, 43, -4, 44], [54, 43, 66, 44], [65, -29, 66, 43], [14, -47, 19, -31], [29, -47, 32, -31]];
 // forest floor at the same height just outside it, before the ground starts to roll
 const OUTSTRIPS = [[-29.5, -33.5, -27, 46.5], [-27, 44, 68.5, 46.5], [66, -33.5, 68.5, 44], [-27, -33.5, 11.5, -31], [11.5, -49.5, 14, -31], [34.5, -33.5, 66, -31], [32, -49.5, 34.5, -31], [14, -49.5, 19.5, -47], [28.5, -49.5, 32, -47]];
@@ -183,6 +185,7 @@ uniform vec3 fpos; uniform vec3 fdir; uniform float fon; uniform float flash; un
 varying float vA; varying vec3 vW;
 void main(){
   if (vW.x > foot.x && vW.x < foot.z && vW.z > foot.y && vW.z < foot.w && vW.y < roofY) discard;
+  if (vW.x > 0.3 && vW.x < 29.7 && vW.z > 35.0 && vW.z < 42.7 && vW.y < 4.2) discard; // the back wing
   if (vW.y < -4.5) discard;
   vec3 d = vW - fpos; float L = length(d);
   float cone = smoothstep(0.82, 0.95, dot(d / L, fdir)) * fon * 3.0 / (1.0 + L * L * 0.08);
@@ -320,6 +323,7 @@ export class Exterior {
       const gap = sd && !sd.shut && sd.door.openAmt > 0.6 && z > 8 + 0.05 && z < 9 - 0.05;
       if (!gap) [x, z] = pushBox(x, z, r, 0.4, 0.4, 47.6, 35.6);
       else { [x, z] = pushBox(x, z, r, 0.4, 0.4, 47.6, 8.0); [x, z] = pushBox(x, z, r, 0.4, 9.0, 47.6, 35.6); }
+      [x, z] = pushBox(x, z, r, ...WING);
       for (const b of this.boxes) [x, z] = pushBox(x, z, r, b.x0, b.z0, b.x1, b.z1);
       for (const c of this.circles) {
         const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz), m = c.r + r;
@@ -346,6 +350,7 @@ export class Exterior {
       if (nn && t0 > 1e-4 && t0 < best) { best = t0; n.set(0, 0, 0); n.setComponent(nn[0], nn[1]); }
     };
     test(0.4, 0.4, 47.6, 35.6, 80);
+    test(...WING, 4.42);
     for (const b of this.boxes) if (!b.see) test(b.x0, b.z0, b.x1, b.z1, b.h);
     if (best >= maxT) return null;
     return { t: best, n };
@@ -378,7 +383,8 @@ export class Exterior {
     B.flat('sidewalk', 47.6, 12, 49, 28, 0.003);
     B.flat('sidewalk', 53.3, 12, 54, 34.3, 0.003);
     B.flat('sidewalk', 47.6, 34.3, 54, 35.6, 0.003);
-    B.flat('sidewalk', -4, 35.6, 54, 44, 0.003); // service lane at the back
+    B.flat('sidewalk', 29.6, 35.6, 54, 44, 0.003); // service lane at the back, and the alley round the wing
+    B.flat('sidewalk', -4, 42.6, 29.6, 44, 0.003); B.flat('sidewalk', -4, 35.6, 0.4, 42.6, 0.003);
     B.flat('sidewalk', -4, 0.4, 0.4, 35.6, 0.003);
     // gravel verges inside the fence, a curb up from the asphalt
     for (const v of VERGES) B.flat('gravel', ...v, 0.003);
@@ -792,21 +798,37 @@ export class Exterior {
     B.box('yellow_metal', 49.5, -4, 29.4, 0.25, 1.0, 0.25); B.box('yellow_metal', 49.5, -4, 32.6, 0.25, 1.0, 0.25);
     this.circles.push({ x: 49.5, z: 29.4, r: 0.18 }, { x: 49.5, z: 32.6, r: 0.18 });
     // -------- back: service lane and loading dock --------
-    // dock platform
-    B.box('wall_conc', 37, 0, 37.4, 14, 1.2, 3.6);
+    // dock platform, from the back wing's end wall
+    B.box('wall_conc', 36.8, 0, 37.4, 14.4, 1.2, 3.6);
     B.box('rubber', 33, 0.4, 39.25, 0.6, 0.7, 0.12); B.box('rubber', 41, 0.4, 39.25, 0.6, 0.7, 0.12);
-    this.box(30, 35.6, 44, 39.2, 1.2);
-    // dumpster, pallets, box truck
-    B.box('car_paint', 22, 0, 38.6, 3.2, 1.4, 1.6); B.box('plastic_dark', 22, 1.4, 38.6, 3.3, 0.06, 1.7, 0, 0.1);
-    this.box(20.4, 37.8, 23.6, 39.4, 1.4);
+    this.box(29.6, 35.6, 44, 39.2, 1.2);
+    // dumpster and pallets against the tower's back wall past the dock, the box truck across from the platform
+    B.box('car_paint', 46.6, 0, 36.75, 3.2, 1.4, 1.6); B.box('plastic_dark', 46.6, 1.4, 36.75, 3.3, 0.06, 1.7, 0, 0.1);
+    this.box(45.0, 35.95, 48.2, 37.55, 1.4);
     // two pallets, one on the other
-    P.pallet(B, null, 26, 38.4, 0.3); P.pallet(B, null, 26.3, 38.5, 0.1, { y: 0.13 });
-    this.box(25.2, 37.6, 27.1, 39.4, 0.26);
-    B.box('car_paint3', 9, 0.4, 40.2, 7, 2.8, 2.4); B.box('car_paint3', 13.6, 0.4, 40.2, 2.2, 2.0, 2.3); B.box('car_glass', 14.66, 1.4, 40.2, 0.1, 0.8, 2.0);
-    for (const x of [7, 11, 13.6]) for (const s of [-1, 1]) B.cyl('rubber', x, 0.4 * Math.cos(Math.PI / 14), 40.2 + s * 1.004, 0.4, 0.4, 0.3, 14, Math.PI / 2);
-    this.box(5.5, 39, 14.8, 41.4, 3.2);
+    P.pallet(B, null, 50.3, 36.7, 0.3); P.pallet(B, null, 50.6, 36.8, 0.1, { y: 0.13 });
+    this.box(49.5, 35.9, 51.4, 37.7, 0.26);
+    {
+      const X = 28.2, Z = 42.35; // (from where it used to stand, at x 9, z 40.2)
+      B.box('car_paint3', 9 + X, 0.4, Z, 7, 2.8, 2.4); B.box('car_paint3', 13.6 + X, 0.4, Z, 2.2, 2.0, 2.3); B.box('car_glass', 14.66 + X, 1.4, Z, 0.1, 0.8, 2.0);
+      for (const x of [7, 11, 13.6]) for (const s of [-1, 1]) B.cyl('rubber', x + X, 0.4 * Math.cos(Math.PI / 14), Z + s * 1.004, 0.4, 0.4, 0.3, 14, Math.PI / 2);
+      this.box(5.5 + X, Z - 1.2, 14.8 + X, Z + 1.2, 3.2);
+    }
+    // -------- the back wing's outside --------
+    // its walls are the lobby's own (the grid's outer faces). Here: the flat roof with a coping round it, plant on it,
+    // rain pipes down the back, and the steel door by the dock, flush and without a handle like Stair B's
+    B.box('ce_conc', 15, 3.9, 39.25, 29.9, 0.28, 7.5);
+    for (const [x, z, w, d] of [[15, 42.9, 30.0, 0.24], [0.16, 39.25, 0.24, 7.3], [29.84, 39.25, 0.24, 7.3]]) B.box('facade', x, 3.86, z, w, 0.56, d);
+    for (const [x, z, w, h, d] of [[6.5, 39.6, 2.2, 1.0, 1.5], [20.5, 39.2, 1.6, 0.9, 1.6], [12.2, 38.6, 0.9, 0.7, 0.9]]) {
+      B.box('steel_dark', x, 4.18, z, w + 0.1, 0.12, d + 0.1); B.box('painted_metal', x, 4.3, z, w, h, d);
+      for (let k = 0; k < 6; k++) B.box('steel_dark', x, 4.42 + k * (h - 0.25) / 6, z + d / 2 + 0.004, w * 0.8, 0.05, 0.012);
+    }
+    for (const x of [7.5, 21.5]) { B.box('steel_dark', x, 0.12, 42.67, 0.1, 3.76, 0.1); for (const y of [0.6, 2.0, 3.3]) B.box('steel_dark', x, y, 42.65, 0.2, 0.04, 0.08); }
+    for (const s of [-1, 1]) B.box('steel_dark', 29.64, 0, 40.5 + s * 0.56, 0.1, 2.18, 0.08);
+    B.box('steel_dark', 29.64, 2.1, 40.5, 0.1, 0.08, 1.2); B.box('door_steel', 29.625, 0, 40.5, 0.05, 2.1, 1.04); B.box('steel_dark', 30.1, 2.6, 40.5, 1.0, 0.1, 1.6);
+    B.plane(new THREE.MeshStandardMaterial({ map: label('EXIT ONLY  \u00b7  DELIVERIES AT DOCK', { w: 640, h: 96, bg: '#1d2a22', fg: '#cfe8d8', font: 'bold 34px Arial' }), roughness: 0.6 }), 29.655, 1.55, 40.5, 0.7, 0.105, Math.PI / 2);
     // -------- puddles (only after rain) --------
-    if (G.rain) for (const [x, z, rx, rz] of [[24, -22, 2.5, 1.2], [36, -20, 1.6, 0.8], [15, -26.5, 3, 1.1], [-8, 10, 2.2, 1.4], [51, 31, 1.8, 1.2], [26, 41, 2, 1.0], [4, -9, 1.2, 0.8], [46, -24, 2.2, 0.9]]) {
+    if (G.rain) for (const [x, z, rx, rz] of [[24, -22, 2.5, 1.2], [36, -20, 1.6, 0.8], [15, -26.5, 3, 1.1], [-8, 10, 2.2, 1.4], [51, 31, 1.8, 1.2], [33, 40.3, 2, 0.7], [4, -9, 1.2, 0.8], [46, -24, 2.2, 0.9]]) {
       // soft-edged and irregular, with a damp ring (they were hard-edged ellipses)
       const y = this.ground(x, z) + 0.004;
       this.puddles.push(makePuddle(this.group, { x, y, z, rx: rx * 0.85, rz: rz * 0.85, seed: 70 + this.puddles.length }));

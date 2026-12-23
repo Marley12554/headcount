@@ -11,6 +11,7 @@ import { pushBox } from '../world/stair.js';
 import { mulberry32 } from '../util.js';
 for (const [n, c] of [['yellow', 0xd8b023], ['blue', 0x2f5fa8], ['green', 0x3d8a4a], ['white', 0xd8d8d0]]) defineMat('keytag_' + n, () => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6 }));
 import { Door } from '../game/doors.js';
+import { drawWing, dressWing, WING, WING_DOORS, WING_REGIONS, WING_LIGHTS, BACK_DOOR } from './lobbywing.js';
 
 export function slatTex(grille) {
   return canvasTex(128, 256, (c, w, h) => {
@@ -38,6 +39,7 @@ export function slatTex(grille) {
 
 export const lobby = {
   level: 0, name: 'Lobby', H: 3.9, reverb: 'hall', wet: 0.4,
+  map: { w: 48, h: 43 }, foot: [[0.4, 0.4, 47.6, 35.6], [WING.x0, WING.z0, WING.x1, WING.z1]], // the back wing runs on past the tower (lobbywing.js)
   walls: ['wall_lobby', 'wall_stone', 'wall_office', 'wall_rest', 'wall_base', 'wall_core'],
   floors: ['fl_stone', 'fl_vinyl', 'fl_conc', 'fl_tile', 'fl_carpet'],
   surf: ['stone', 'tile', 'conc', 'tile', 'carpet'],
@@ -47,8 +49,7 @@ export const lobby = {
     [1, 13, 9, 26, { wall: 2, floor: 1, ceil: 1 }],
     [11, 12, 17, 28, { wall: 5 }],
     [11, 24, 39, 27, { wall: 5 }],
-    [5, 28, 29, 34, { wall: 4, floor: 2, ceil: 2 }],
-    [4, 27, 5, 28, { wall: 4, floor: 2, ceil: 2 }], [4, 35, 29, 35, { wall: 4, floor: 2, ceil: 2 }],
+    ...WING_REGIONS,
     [31, 29, 46, 34, { wall: 4, floor: 2, ceil: 2 }],
     [23, 18, 28, 22, { wall: 3, floor: 3, ceil: 1 }],
     [30, 13, 46, 22, { wall: 0, floor: 3 }],
@@ -56,9 +57,11 @@ export const lobby = {
   ],
   glassMat: (cx, cz) => (cz === 0 ? 'glass' : null),
   draw(m) {
-    m.perimeter('W');
+    m.rect(0, 0, 47, 35, 'W');
+    for (const x of [0, 47]) for (const z of [0, 6, 12, 18, 24, 30, 35]) m.set(x, z, '#');
+    drawWing(m);
     for (let x = 1; x < 47; x++) m.set(x, 0, x % 6 === 0 ? '#' : 'G');
-    m.hline(0, 47, 35, '#');
+    m.hline(30, 47, 35, '#');
     m.vline(0, 28, 35, '#'); m.vline(47, 23, 35, '#');
     m.core(0);
     m.set(29, 12, '#');
@@ -77,10 +80,12 @@ export const lobby = {
     m.set(31, 23, 'l'); // off to the side, behind the reception desk's west end
     // wellness room
     m.rect(40, 23, 47, 28);
-    m.set(40, 25, 'j');
+    m.set(40, 25, 'j'); m.set(43, 28, 'y'); // and a way through to loading
     // loading
     m.vline(30, 28, 35);
     m.set(30, 31, 'n');
+    // two walls across the front, to break up the view from one end to the other
+    m.vline(9, 3, 7); m.vline(37, 2, 5);
     // side entrance
     m.set(47, 8, 'h');
   },
@@ -91,6 +96,7 @@ export const lobby = {
     j: {},
     n: { kind: 'steel', lite: true },
     h: { kind: 'steel', name: 'side' },
+    y: {}, ...WING_DOORS,
   },
   build(floor, B, g) {
     const H = g.ceil;
@@ -379,21 +385,8 @@ export const lobby = {
     g.rasterBox(42.1, 25.3, 42.5, 25.7, 1.5, { occ: false });
     sign(B, 'WELLNESS ROOM', 40.398, 1.6, 24.55, -Math.PI / 2, 0.4, 0.1, { bg: '#2c2a26' });
     P.plant(B, g, 46.3, 27.2, { seed: 13, dead: true });
-    // ---------------- service hall ----------------
-    // the freight elevator's frame and door, set into the north wall (its face is at z 35.4); they used to
-    // stand 0.55 m out from it
-    B.box('painted_metal', 7.0, 0, 35.25, 2.4, 2.4, 0.3);
-    B.box('door_steel', 7.0, 0, 35.08, 1.8, 2.2, 0.04); sign(B, 'FREIGHT', 7.0, 2.3, 35.05, Math.PI, 0.4, 0.1);
-    g.rasterBox(5.8, 34.95, 8.2, 35.4, 2.4);
-    P.wallPanel(B, 12.5, 1.1, 28.72, Math.PI, { w: 0.8, h: 1.0, mat: 'door_fire' }); // door toward the room, back on the wall at 28.6
-    sign(B, 'FIRE ALARM CONTROL', 12.5, 2.25, 28.62, 0, 0.6, 0.1, { bg: '#5a1510', fg: '#eee' });
-    for (let i = 0; i < 6; i++) B.box(i === 2 ? 'led_amber' : 'plastic_dark', 12.2 + i * 0.12, 1.7, 28.726, 0.04, 0.04, 0.01);
-    // stores along the back wall, in blocks
-    P.boxes(B, g, 19, 34.6, { n: 8, seed: 21, spread: 1.6 });
-    P.boxes(B, g, 27.4, 34.9, { n: 4, seed: 22, spread: 0.8 });
-    for (const x of [10, 16, 22]) { B.box('plastic_gray', x, 0, 34.6, 0.7, 1.0, 0.5); g.rasterBox(x - 0.35, 34.3, x + 0.35, 34.9, 1.0); }
-    P.lockers(B, g, 17.6, 28.855, R180, { n: 5 }); // back to the wall at z 28.6
-    P.bin(B, g, 13.5, 30.0);
+    // ---------------- service hall and the back wing ----------------
+    dressWing(floor, B, g);
     // ---------------- loading ----------------
     // roll-up dock doors against the north wall (face at z 35.4), the coil box on top against it too; they
     // used to hang 0.4 m out in the room
@@ -408,14 +401,13 @@ export const lobby = {
     B.box('yellow_metal', 42.5, 0, 33.2, 0.6, 0.15, 1.2); B.box('yellow_metal', 42.5, 0.15, 33.85, 0.5, 1.1, 0.1); g.rasterBox(42.1, 32.5, 42.9, 34, 1.2);
     // ---------------- lights ----------------
     // exit signs only over real ways out, each with its own green glow: the side door, the front doors (chained),
-    // and the freight door to the dock (the stair door has its own, from coreDressing). There used to be green
+    // and the back hall's door to the dock (its own, in lobbywing.js; the stair doors' come from coreDressing). There used to be green
     // glows on bare walls with no sign and no door
     exitFixture(floor, 47 - 0.5, 2.95, 8.9);
     P.exitSign(B, 47.375, 2.86, 8.5, Math.PI / 2); // over the side door, on the wall above the shutter housing
     P.exitSign(B, 24.0, 2.55, 0.625, Math.PI); exitFixture(floor, 24.0, 2.45, 0.9); // over the front doors
-    P.exitSign(B, 7.0, 2.62, 35.375, 0); exitFixture(floor, 7.0, 2.5, 34.9); // over the freight door
-    powerTroffers(floor, B, [[24, 10.5], [12, 6], [36, 6], [24, 2.4, 'dying'], [14, 25.5], [32, 25.5], [5, 16.5], [20, 31.5], [38, 31], [38, 17]], { dist: 8, intensity: 1.2 });
-    floor.troffers(0, 0, 46, 34, { sx: 4, sz: 4, avoid: (x, z) => (x > 17 && x < 30 && z > 12 && z < 24) });
+    powerTroffers(floor, B, [[24, 10.5], [12, 6], [36, 6], [24, 2.4, 'dying'], [14, 25.5], [32, 25.5], [5, 16.5], [38, 31], [38, 17], ...WING_LIGHTS], { dist: 8, intensity: 1.2 });
+    floor.troffers(0, 0, 46, 34, { sx: 4, sz: 4, avoid: (x, z) => (x > 17 && x < 30 && z > 12 && z < 24) || (x < 30 && z > 28) });
     // ---------------- shutters ----------------
     buildShutters(floor, B, g);
     // screens wake up with emergency power
@@ -515,6 +507,7 @@ function buildShutters(floor, B, g) {
     for (const [a, b] of merged) B.box('steel_dark', zx, 2.6, (a + b) / 2, 0.16, 0.2, b - a + 0.1);
   }
   door.door = true;
+  add(1.26, 2.3, 29.28, 2.32, BACK_DOOR, Math.PI / 2, false); // the back hall's door to the dock
   floor.shutters = sections;
   floor.shutterDoor = door;
   // collision once the door shutter is down

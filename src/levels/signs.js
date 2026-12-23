@@ -35,6 +35,12 @@ const PUT = {
     w.sign({ text: 'SECURITY', x: 8.5, y: 2.42, z: 12.4, ry: N, cap: 0.1 });
     w.sign({ text: ['SERVICE', 'STAIR B'], icon: 'stair', x: 14.5, y: 2.5, z: 28.4, ry: N, cap: 0.085 });
     w.sign({ text: 'SERVICE', x: 24.5, y: 2.42, z: 28.4, ry: N, cap: 0.1 });
+    // the back wing
+    w.board({ x: 47.4, z: 12.5, ry: W }).board({ x: 26.6, z: 37.2, ry: E });
+    w.sign({ text: 'KITCHEN', x: 11.5, y: 2.42, z: 31.4, ry: N, cap: 0.1 }).sign({ text: 'KITCHEN', x: 12.5, y: 2.42, z: 38.6, ry: S, cap: 0.1 });
+    w.sign({ text: 'STAFF CAFE', x: 19.5, y: 2.42, z: 31.4, ry: N, cap: 0.1 }).sign({ text: 'STAFF CAFE', x: 23.5, y: 2.42, z: 38.6, ry: S, cap: 0.1 });
+    w.sign({ text: 'LOCKERS', x: 5.6, y: 2.4, z: 38.6, ry: E, cap: 0.1, flag: true });
+    w.sign({ text: 'LOBBY', x: 14.5, y: 2.42, z: 28.6, ry: S, cap: 0.1 }).sign({ text: 'LOBBY', x: 24.5, y: 2.42, z: 28.6, ry: S, cap: 0.1 });
     w.sign({ text: 'LOADING', x: 30.4, y: 2.42, z: 31.5, ry: W, cap: 0.12 });
     w.sign({ text: 'STAIR B', icon: 'stair', x: 4.6, y: 2.42, z: 29.45, ry: E, cap: 0.12, bg: GREEN, flag: true });
   },
