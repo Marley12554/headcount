@@ -440,6 +440,9 @@ export class FloorGrid {
     const s = this.nearestWalkable(x0, z0, 2), g = this.nearestWalkable(x1, z1, 3);
     if (!s || !g) return null;
     const W = this.SW, N = W * this.SH;
+    // the callers' limits were set on the tower's own 48 x 36 outline. A bigger floor needs more: a search meant to
+    // cross a floor gets all of it, a short one the same share as before
+    maxNodes = maxNodes >= 20000 ? N : maxNodes * N / 43200;
     if (!this._g || this._g.length !== N) { this._g = new Float32Array(N); this._p = new Int32Array(N); this._st = new Uint32Array(N); this._gen = 0; this._hi = new Int32Array(1024); this._hf = new Float32Array(1024); }
     const gs = this._g, par = this._p, st = this._st;
     const gen = (this._gen += 2);

@@ -681,22 +681,24 @@ export class Brain {
       if (w.unpry !== undefined) this.pry(w.unpry, Math.max(0, (this.pryHold || 0) - dt)), this.pryHold = Math.max(0, (this.pryHold || 0) - dt);
       const f = mo.floor;
       // pressing on and getting nowhere (something in the way the map doesn't know of): go round it
+      if (b.speed <= 0.4 && this.stuck) { this.stuck.t = this.stuck.r = 0; this.stuck.x = mo.pos.x; this.stuck.z = mo.pos.z; } // (setting off again after standing about isn't getting nowhere)
       if (mo.waitT <= 0 && b.speed > 0.4) {
         const sk = this.stuck || (this.stuck = { x: mo.pos.x, z: mo.pos.z, t: 0, n: 0, bad: [] });
-        sk.t += dt;
+        // (how far it has been from where it was, not where it ends up: out and back again isn't stuck)
+        sk.t += dt; sk.r = Math.max(sk.r || 0, Math.hypot(mo.pos.x - sk.x, mo.pos.z - sk.z));
         if (sk.t > 1.5) {
-          if (Math.hypot(mo.pos.x - sk.x, mo.pos.z - sk.z) < 0.25) {
+          if (sk.r < 0.25) {
             sk.n++; sk.bad.push([mo.pos.x, mo.pos.z, G.t]); if (sk.bad.length > 8) sk.bad.shift();
             let dn = null; for (const dd of mo.doors()) if (Math.hypot(dd.mid.x - mo.pos.x, dd.mid.z - mo.pos.z) < 1.6) dn = dd;
             const why = dn ? `door ${dn.kind} open ${dn.isOpen} ${dn.openAmt.toFixed(2)}${dn.closing ? ' closing' : ''}` : 'no door';
             this.note(`stuck at ${mo.pos.x.toFixed(1)},${mo.pos.z.toFixed(1)} on ${mo.level} (${why})`);
             (this.stuckLog || (this.stuckLog = [])).push({ level: mo.level, x: mo.pos.x, z: mo.pos.z, t: G.t, why, plan: this.plan, to: [w.x.toFixed(1), w.z.toFixed(1)], next: mo.path && mo.path[mo.pi] ? mo.path[mo.pi].map((v) => +v.toFixed(1)) : null, st: mo.state, dP: +Math.hypot(G.player.pos.x - mo.pos.x, G.player.pos.z - mo.pos.z).toFixed(1), pi: mo.pi, plen: mo.path ? mo.path.length : 0, blk: (() => { const n = mo.path && mo.path[mo.pi]; if (!n) return null; const dx = n[0] - mo.pos.x, dz = n[1] - mo.pos.z, l = Math.hypot(dx, dz) || 1; const g = mo.floor.grid; g.agent = 'monster'; const c = g.collide(mo.pos.x + dx / l * 0.15, mo.pos.z + dz / l * 0.15, 0.26); g.agent = null; return [+(c[0] - mo.pos.x).toFixed(2), +(c[1] - mo.pos.z).toFixed(2), +(dx / l * 0.15).toFixed(2), +(dz / l * 0.15).toFixed(2)]; })(), recent: this.log.slice(-4) }); if (this.stuckLog.length > 40) this.stuckLog.shift();
             // its goal is just beside it (by an open door's leaf, say): that is near enough
-            if (last && Math.hypot(w.x - mo.pos.x, w.z - mo.pos.z) < 1.3) { sk.n = 0; sk.t = 0; this.li++; this.legPath = null; return false; }
+            if (last && Math.hypot(w.x - mo.pos.x, w.z - mo.pos.z) < 1.3) { sk.n = 0; sk.t = sk.r = 0; this.li++; this.legPath = null; return false; }
             if (sk.n >= 3) { sk.n = 0; this.legs = null; return false; }
             this.legPath = null;
           } else sk.n = 0;
-          sk.t = 0; sk.x = mo.pos.x; sk.z = mo.pos.z;
+          sk.t = 0; sk.r = 0; sk.x = mo.pos.x; sk.z = mo.pos.z;
         }
       }
       if (!this.legPath || this.legPath.w !== w || (o.repath && (this.repT -= dt) <= 0)) {
@@ -705,7 +707,9 @@ export class Brain {
         const ex = bad.length ? (sx, sz) => { const x = (sx + 0.5) * SS, z = (sz + 0.5) * SS; let c = ex0 ? ex0(sx, sz) : 0; for (const q of bad) if (Math.hypot(x - q[0], z - q[1]) < 0.8) c += 25; return c; } : ex0;
         const pth = f.grid.findPath(mo.pos.x, mo.pos.z, w.x, w.z, 30000, ex) || f.grid.findPath(mo.pos.x, mo.pos.z, w.x, w.z, 30000);
         if (!pth) { this.legs = null; this.note('no way to ' + w.level + ' ' + w.x.toFixed(1) + ',' + w.z.toFixed(1)); return false; }
-        this.legPath = { w, seen: this.reseen || new Set() }; this.reseen = null; mo.path = pth; mo.pi = 1;
+        this.legPath = { w, seen: this.reseen || new Set() }; this.reseen = null; mo.path = pth;
+        // (from a spot tight against something, first out to where the way starts, or it presses into the corner of it)
+        mo.pi = pth.length > 1 && f.grid.walkLine(mo.pos.x, mo.pos.z, pth[1][0], pth[1][1]) ? 1 : 0;
         // doors already standing open near it when the way was made are allowed for
         for (const dd of mo.doors()) if (dd.openAmt > 0.9 && Math.hypot(dd.mid.x - mo.pos.x, dd.mid.z - mo.pos.z) < 2.4) this.legPath.seen.add(dd);
       }

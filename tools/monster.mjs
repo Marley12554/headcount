@@ -244,13 +244,15 @@ await sec(7, 'search and remember', `
   if (G.state !== 'play') { G.state = 'play'; G.ui.fadeBlack(0, 0); }
   // next time it searches from near there, the place it found you comes first
   B.believe({ who: 'player', where: 'floor', level: 3, x: px + 2, y: 12, z: pz, kind: 'seen', vx: 0, vz: 0 });
-  B.setPlan('search', 'test', { force: true, from: B.k.belief.t }); P.run(0.2);
+  const t2 = G.t; B.setPlan('search', 'test', { force: true, from: B.k.belief.t }); P.run(0.2);
   const first = B.pd.spots && B.pd.spots[0];
   const h = B.k.hides[0];
-  const firstIsHide = first && h && Math.hypot(first.x - h.x, first.z - h.z) < 0.5;
-  rows.push('the next search starts at ' + (firstIsHide ? 'the place it found you before' : 'somewhere else'));
+  // (from where it stands it may see you there at once and be done searching: that's the old place found again)
+  const again = !first && h && h.t >= t2;
+  const firstIsHide = again || first && h && Math.hypot(first.x - h.x, first.z - h.z) < 0.5;
+  rows.push('the next search starts at ' + (again ? 'you, seen at once where it found you before' : firstIsHide ? 'the place it found you before' : 'somewhere else'));
   if (found && !B.k.hides.length) fails.push('found you but kept no record of the hiding place');
-  if (h && !firstIsHide) fails.push('did not check the old hiding place first');
+  if (h && !firstIsHide) fails.push('did not check the old hiding place first: plan ' + B.plan + ', first ' + JSON.stringify(first) + ', remembered ' + JSON.stringify(B.k.hides) + ', log ' + B.log.slice(-6).join(' | '));
   G.player.crouching = false;
   return { rows, fails };
 `);
