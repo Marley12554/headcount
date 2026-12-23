@@ -840,6 +840,9 @@ if (run('flash')) {
         A.sim(3.2, { KeyW: true }, (dt) => {
           tt += dt;
           G.player.yaw = yaw; G.player.pitch = 0;
+          // the light sits in the hand, and the hands only move in drawn frames: without this they stay wherever the last
+          // frame before this section left them (half raised, after 'aim'), and every reading is off by the same 1.4 degrees
+          G.viewmodel.update(dt);
           const cam = G.cam, fw = G.player.fwd, fl = G.flashlight;
           // where the beam points vs where the crosshair is, measured at 3 m
           const aimP = cam.position.clone().addScaledVector(fw, 3);

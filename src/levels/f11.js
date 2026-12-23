@@ -10,6 +10,7 @@ import { heldModel } from '../game/viewmodel.js';
 import { Builder } from '../world/builder.js';
 import { coreDressing, emergency, tileHole, camPath } from './common.js';
 import { mulberry32, clamp, easeInOut } from '../util.js';
+import { STAIRS } from '../world/mapdraw.js';
 
 const FN = 0, FS = Math.PI, FE = -Math.PI / 2, FW = Math.PI / 2;
 const H = 2.8;
@@ -29,14 +30,15 @@ defineMat('tyvek', () => new THREE.MeshStandardMaterial({ color: 0xdedcd6, rough
 defineMat('strap', () => new THREE.MeshStandardMaterial({ color: 0x18181a, roughness: 0.8 }));
 defineMat('ringlight_off', () => new THREE.MeshStandardMaterial({ color: 0xbfbfbf, roughness: 0.3, emissive: 0xffffff, emissiveIntensity: 0 }));
 
-// the three closed-in rooms: patch cell in the z = 28 wall, room spans x0..x1
+// the three closed-in rooms: patch cell in the z = WCZ wall, room spans x0..x1. Stair B stands in the corner west of
+// them, and a hall runs behind them, so they have no windows
 const WC = [
-  { n: 1, cx: 2, x0: 0.6, x1: 4.4 },
-  { n: 2, cx: 6, x0: 4.6, x1: 8.4 },
-  { n: 3, cx: 10, x0: 8.6, x1: 12.4, broken: true },
+  { n: 1, cx: 10, x0: 8.6, x1: 12.4 },
+  { n: 2, cx: 14, x0: 12.6, x1: 16.4 },
+  { n: 3, cx: 18, x0: 16.6, x1: 20.4, broken: true },
 ];
-const WCZ = 28;
-const HOLES = [[5, 9], [9, 15], [2, 21], [14, 11], [21, 3], [27, 5], [31, 15], [36, 18], [41, 20], [44, 14], [16, 26], [24, 30], [20, 33], [7, 25], [11, 2]];
+const WCZ = 26, WCE = WCZ + 7; // (WCE: their back wall)
+const HOLES = [[5, 9], [9, 15], [2, 21], [14, 11], [21, 3], [27, 5], [31, 15], [36, 18], [41, 20], [44, 14], [16, 24], [24, 30], [22, 34], [6, 25], [11, 2]];
 
 function blindsMat() {
   const t = canvasTex(64, 256, (c, w, h) => {
@@ -58,8 +60,10 @@ export const f11 = {
     [18, 13, 29, 23, { wall: 2, ceil: 2 }],
     [18, 8, 29, 12, { wall: 1, floor: 1, ceil: 2 }],
     [23, 18, 28, 22, { wall: 3, floor: 3, ceil: 2 }],
-    [0, 28, 12, 35, { wall: 1, floor: 4, ceil: 2 }],
-    [0, 24, 12, 27, { wall: 1 }],
+    [0, 24, 20, 25, { wall: 1 }],
+    [5, 26, 7, 35, { wall: 1 }],
+    [8, 34, 20, 35, { wall: 1 }],
+    [8, WCZ, 20, WCE, { wall: 1, floor: 4, ceil: 2 }],
     [29, 24, 47, 35, { wall: 1, floor: 1, ceil: 2 }],
     [34, 1, 44, 9, { ceil: 3 }],
   ],
@@ -81,14 +85,15 @@ export const f11 = {
     // what's left of two cubicle pods
     m.hline(1, 7, 12, 'p'); m.hline(1, 7, 17, 'p'); m.vline(4, 13, 16, 'p');
     // Wellbeing Conversation rooms, closed in
-    m.hline(0, 12, WCZ); m.vline(4, 29, 35); m.vline(8, 29, 35); m.vline(12, 29, 35);
-    m.set(2, WCZ, 'h'); m.set(6, WCZ, 'i'); m.set(10, WCZ, 'j');
+    m.hline(8, 20, WCZ); m.hline(8, 20, WCE); for (const x of [8, 12, 16, 20]) m.vline(x, WCZ, WCE);
+    m.set(10, WCZ, 'h'); m.set(14, WCZ, 'i'); m.set(18, WCZ, 'j');
     // abatement containment
     m.vline(33, 1, 10, 'k'); m.vline(45, 1, 10, 'k'); m.hline(34, 44, 10, 'k');
     m.set(33, 5, 'q'); m.set(39, 10, 'q');
     // training room, now the site office
     m.hline(29, 46, 24); m.vline(29, 24, 35);
     m.set(34, 24, 't'); m.set(43, 24, 'u'); m.set(29, 30, 'w');
+    m.stairB();
   },
   doors: {
     h: { skip: true }, i: { skip: true }, j: { skip: true },
@@ -152,32 +157,36 @@ export const f11 = {
     P.bucket(B, g, 14.6, 20.2);
     leanBoards(B, 17.85, 15.2, FW);
     P.drywallStack(B, g, 15.7, 12.0, Math.PI / 2, { n: 6 });
-    // what keeps the stair door shut from this side: shims driven into the latch gap, a wedge at the sill
-    const wedges = new THREE.Group();
-    const wedgeM = M('steel_dark');
-    for (const [y, z] of [[0.95, 20.98], [1.08, 20.98]]) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.012, 0.09), wedgeM); s.position.set(18.37, y, z); s.rotation.y = 0.15; wedges.add(s); }
-    const w2 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.035, 0.12), M('plywood')); w2.position.set(18.32, 0.02, 20.6); w2.rotation.z = 0.12; wedges.add(w2);
-    wedges.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-    floor.group.add(wedges);
-    floor.stairWedges = wedges;
+    // what keeps the stair doors shut from this side: shims driven into the latch gap, a wedge at the sill
+    floor.stairWedges = {};
+    for (const st of STAIRS) {
+      const wedges = new THREE.Group();
+      const wedgeM = M('steel_dark');
+      for (const [y, x] of [[0.82, 18.385], [1.42, 18.4]]) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.045, 0.014), wedgeM); s.position.set(x, y, 20.012); wedges.add(s); } // (their ends between the leaf's edge and the jamb)
+      const w2 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.035, 0.12), M('plywood')); w2.position.set(18.405, 0.02, 20.6); w2.rotation.z = 0.12; wedges.add(w2);
+      wedges.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      if (st.turn) { wedges.position.set(st.turn[0], 0, st.turn[1]); wedges.rotation.y = Math.PI; }
+      floor.group.add(wedges);
+      floor.stairWedges[st.id] = wedges;
+    }
     buildCrowbar(floor);
     // ---------------- the south corridor and the closed-in rooms ----------------
-    sign(B, 'WELLBEING CONVERSATIONS', 6.5, 2.3, WCZ + 0.38, FS, 1.6, 0.12, { bg: '#26292c', fg: '#d8d2c2', font: 'bold 24px Arial' });
+    sign(B, 'WELLBEING CONVERSATIONS', 14.5, 2.3, WCZ + 0.38, FS, 1.6, 0.12, { bg: '#26292c', fg: '#d8d2c2', font: 'bold 24px Arial' });
     for (const wc of WC) buildWC(floor, B, g, wc, r);
     note(floor, 'f11_evac', 20.4, 1.45, 24.02, { flat: false, ry: 0, w: 0.42, h: 0.3 });
     // ---------------- south staging ----------------
-    P.drywallStack(B, g, 16.6, 30.4, 0, { n: 16 }); P.drywallStack(B, g, 16.6, 32.6, 0.04, { n: 11 });
-    P.pallet(B, g, 20.6, 31.0, 0.2); P.boxes(B, g, 20.6, 31.0, { n: 5, seed: 1131, spread: 0.7, y: 0.13 });
-    P.pallet(B, g, 22.4, 33.8, -0.3);
-    for (let i = 0; i < 6; i++) B.box('ce_tile', 22.4, 0.13 + i * 0.016, 33.8, 0.6, 0.015, 1.2, -0.3 + (r() - 0.5) * 0.06);
-    P.ladder(B, g, 26.0, 29.2, 1.1);
-    P.sawhorse(B, g, 19.6, 26.9, 0); P.sawhorse(B, g, 19.6, 28.4, 0);
-    B.box('door_wood', 19.6, 0.83, 27.65, 0.9, 0.045, 2.1); g.rasterBox(19.1, 26.5, 20.1, 28.8, 0.85, { occ: false });
+    P.drywallStack(B, g, 24.0, 31.0, 0, { n: 16 }); P.drywallStack(B, g, 24.0, 32.8, 0.04, { n: 11 });
+    P.pallet(B, g, 26.6, 25.6, 0.2); P.boxes(B, g, 26.6, 25.6, { n: 5, seed: 1131, spread: 0.7, y: 0.13 });
+    P.pallet(B, g, 26.9, 32.4, -0.3);
+    for (let i = 0; i < 6; i++) B.box('ce_tile', 26.9, 0.13 + i * 0.016, 32.4, 0.6, 0.015, 1.2, -0.3 + (r() - 0.5) * 0.06);
+    P.ladder(B, g, 26.0, 28.4, 1.1);
+    P.sawhorse(B, g, 22.7, 26.9, 0); P.sawhorse(B, g, 22.7, 28.4, 0);
+    B.box('door_wood', 22.7, 0.83, 27.65, 0.9, 0.045, 2.1); g.rasterBox(22.2, 26.5, 23.2, 28.8, 0.85, { occ: false });
     P.toolChest(B, g, 27.8, 34.6, FS);
     P.bucket(B, g, 24.4, 34.8); P.bucket(B, g, 24.8, 34.6);
     P.workLight(B, 24.0, 27.6, 1.75);
     floor.fixture({ x: 24.0, y: 1.6, z: 27.45, color: 0xfff0d8, intensity: 5, dist: 8, on: () => G.flag('power'), flicker: 'buzz' });
-    cord(B, [[24.02, 1.05, 27.6], [24.02, 0.02, 27.62], [23.2, 0.01, 26.2], [19.0, 0.01, 25.5], [14.0, 0.01, 25.6], [13.6, 0.01, 23.9]]); strip(B, 13.58, 23.77, 0.1);
+    cord(B, [[24.02, 1.05, 27.6], [24.02, 0.02, 27.62], [23.6, 0.01, 25.6], [19.0, 0.01, 25.5], [14.0, 0.01, 25.6], [13.6, 0.01, 23.9]]); strip(B, 13.58, 23.77, 0.1);
     // ---------------- east: demolished office ----------------
     for (const [x, z] of [[31.2, 13.0], [31.65, 13.0], [32.1, 13.0]]) P.filing(B, g, x, z, FS, { h: 1.35 });
     B.box('painted_metal', 32.1, 0.75, 12.62, 0.36, 0.14, 0.5); // a drawer left out
@@ -233,7 +242,7 @@ export const f11 = {
     stringLights(floor, B, [[37.6, 12.0], [37.6, 22.5]], 3.5, r);
     emergency(floor, B, 46.95, 2.45, 30.0, FW, { dist: 8, flicker: 'dying', intensity: 0.9 });
     for (const [x, z] of [[33.3, 30.0], [39.3, 30.0], [44.1, 30.0], [33.3, 33.6]]) P.troffer(B, x, H, z);
-    for (const wc of WC) P.troffer(B, wc.cx + 0.3, H, 32.4);
+    for (const wc of WC) P.troffer(B, wc.cx + 0.3, H, 30.4);
     // missing tiles all over
     for (const [cx, cz] of HOLES) tileHole(floor, B, cx + 0.2, cz + 0.2, { mat: 'ce_tile_dirty', void: true });
     for (const [cx, cz] of HOLES) if (r() < 0.7) B.box('ce_tile_dirty', cx + 0.3 + r() * 0.4, 0.002, cz + 0.3 + r() * 0.4, 0.6, 0.012, 0.6, r() * 0.8);
@@ -242,19 +251,20 @@ export const f11 = {
     for (const wc of WC) wc.seal && wc.seal();
     floor.grid.buildNav(0.3);
   },
-  onDoorPried(floor) {
+  onDoorPried(floor, st = STAIRS[0]) {
     // the stairwell pulls the air: every sheet on the floor breathes in once
     const f = floor || G.world.floors.get(10);
-    if (f.stairWedges) {
-      const parts = f.stairWedges.children.slice();
+    const wd = f.stairWedges && f.stairWedges[st.id];
+    if (wd) {
+      const parts = wd.children.slice();
       parts.forEach((p, i) => { const y0 = p.position.y; tween(0.35 + i * 0.08, (k) => { p.position.y = y0 + (0.012 - y0) * k * k; p.position.x -= 0.004; p.rotation.z += 0.08; }); });
-      G.audio.play('clack', { pos: { x: 18.3, y: f.y + 0.1, z: 20.8 }, vol: 0.4, delay: 0.35 });
+      G.audio.play('clack', { pos: { x: st.X(18.3), y: f.y + 0.1, z: st.Z(20.8) }, vol: 0.4, delay: 0.35 });
     }
     for (const fl of f.flaps || []) {
       const cx = fl.axis === 'x' ? fl.a0 + 0.5 : fl.c, cz = fl.axis === 'x' ? fl.c : fl.a0 + 0.5;
-      const d = Math.hypot(cx - 18.5, cz - 20.5);
+      const d = Math.hypot(cx - st.doorX, cz - st.doorZ);
       // sheets lean toward the open door
-      fl.gustDir = fl.axis === 'x' ? Math.sign(20.5 - fl.c || 1) : Math.sign(18.5 - fl.c || 1);
+      fl.gustDir = fl.axis === 'x' ? Math.sign(st.doorZ - fl.c || 1) : Math.sign(st.doorX - fl.c || 1);
       wait(d * 0.03, () => { fl.gust = 1; });
     }
   },
@@ -267,12 +277,11 @@ function buildWC(floor, B, g, wc, r) {
   // room plate beside a door that isn't there any more
   sign(B, 'WC-' + wc.n, X + 0.85, 1.55, WCZ + 0.38, FS, 0.2, 0.12, { bg: '#c9c4b4', fg: '#222', font: 'bold 34px Arial' });
   B.box('plastic_dark', X + 0.85, 1.48, WCZ + 0.392, 0.24, 0.16, 0.012);
-  // inside: blinds down, a chair facing a screen
+  // inside: a blind down over the far wall, as if there were a window behind it, and a chair facing a screen
   const bm = blindsMat();
   bm.map.repeat.set(1, 3.4);
-  B.plane(bm, (wc.x0 + wc.x1) / 2, 1.7, 35.39, wc.x1 - wc.x0 - 0.1, 1.72, FS);
-  if (wc.n === 1) B.plane(bm, 0.61, 1.7, (28.6 + 35.4) / 2, 6.7, 1.72, FW);
-  const cz = 32.5, tz = 34.55;
+  B.plane(bm, (wc.x0 + wc.x1) / 2, 1.7, WCE + 0.39, wc.x1 - wc.x0 - 0.1, 1.72, FS);
+  const cz = WCZ + 4.5, tz = WCZ + 6.55;
   P.table(B, g, X, tz, 0, { w: 1.0, d: 0.5, mat: 'desk_dark' });
   // monitor, facing the chair
   B.box('plastic_dark', X, 0.74, tz + 0.05, 0.22, 0.02, 0.16); B.box('plastic_dark', X, 0.76, tz + 0.08, 0.04, 0.12, 0.03);
@@ -365,7 +374,7 @@ function buildWC(floor, B, g, wc, r) {
         if (!floor.knockedBack && wc.n !== 3) {
           floor.knockedBack = true;
           // something on the other side of WC-2 knocks back. Once.
-          wait(1.9, () => G.audio.play('knock', { pos: { x: 6.5, y: y + 0.9, z: 31.2 }, vol: 0.32, rev: 1.2, occl: 0.5 }));
+          wait(1.9, () => G.audio.play('knock', { pos: { x: 14.5, y: y + 0.9, z: WCZ + 3.2 }, vol: 0.32, rev: 1.2, occl: 0.5 }));
         }
         return;
       }

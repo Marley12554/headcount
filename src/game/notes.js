@@ -20,7 +20,7 @@ export const NOTES = {
     html: `<h1>Night Log — Desk 1</h1>
 <p>22:10 &nbsp;Rounds done. 4 still badged in on 11. Called up, no answer. Facilities says those rooms are "in session."</p>
 <p>23:40 &nbsp;Badge 00000 through the garage gate. Nothing on camera. Ticket to IT.</p>
-<p>01:15 &nbsp;00000 again. Stair A, every floor, 01:15:04 to 01:15:09. That's five seconds for twenty floors.</p>
+<p>01:15 &nbsp;00000 again. Both stairs, every floor, 01:15:04 to 01:15:09. That's five seconds for twenty floors.</p>
 <p>02:02 &nbsp;Lockdown engaged from EXEC 19. Haverly's credentials. Shutters down. Tried his cell twice.</p>
 <p>02:30 &nbsp;Power off at the main. Generator didn't start. Fuel's been shut off at the valve since the last test. Key's in the cabinet.</p>
 <p>02:31 &nbsp;Somebody standing on camera 6. Not moving. Going to look.</p>`,
@@ -54,7 +54,7 @@ export const NOTES = {
 <tr><td>B1</td><td>Parking</td></tr>
 <tr><td>B2</td><td>Mechanical · Emergency Generator</td></tr>
 </table>
-<p style="margin-top:12px;font-size:12px">Low Rise elevators serve B2–12. High Rise elevators out of service.<br>Stair A serves all floors. Re-entry is from the floor side only except L, B1, B2.</p>`,
+<p style="margin-top:12px;font-size:12px">Low Rise elevators serve B2–12. High Rise elevators out of service.<br>Stair A serves all floors and the roof. Stair B serves B2–19. Re-entry is from the floor side only except L, B1, B2.</p>`,
   },
   g_mail: {
     style: 'email',
@@ -215,12 +215,13 @@ export const NOTES = {
     html: `<h1>Floor 11 — Evacuation Plan</h1>
 <div style="position:relative;height:300px;border:2px solid #222;margin-top:8px;font-family:Arial;font-size:11px">
  <div style="position:absolute;left:38%;top:36%;width:24%;height:30%;border:2px solid #222;text-align:center;padding-top:30px">CORE<br>Stair A ◂</div>
+ <div style="position:absolute;left:0;top:75%;width:10%;height:25%;border:2px solid #222;border-left:0;border-bottom:0;padding:4px">Stair B ▸</div>
  <div style="position:absolute;left:4%;top:4%;width:30%;height:24%;border:1px solid #222;padding:4px">Open office</div>
  <div style="position:absolute;left:66%;top:4%;width:30%;height:24%;border:1px solid #222;padding:4px">Open office</div>
- <div style="position:absolute;left:4%;top:72%;width:12%;height:24%;border:2px solid #222;padding:4px;background:rgba(150,30,25,.12)">WC-1</div>
- <div style="position:absolute;left:17%;top:72%;width:12%;height:24%;border:2px solid #222;padding:4px;background:rgba(150,30,25,.12)">WC-2</div>
- <div style="position:absolute;left:30%;top:72%;width:12%;height:24%;border:2px solid #222;padding:4px;background:rgba(150,30,25,.12)">WC-3</div>
- <div style="position:absolute;left:4%;top:62%;width:38%;height:8%;border-bottom:1px dashed #222;padding:2px">corridor</div>
+ <div style="position:absolute;left:17%;top:73%;width:8.5%;height:19%;border:2px solid #222;padding:4px;background:rgba(150,30,25,.12)">WC-1</div>
+ <div style="position:absolute;left:25.5%;top:73%;width:8.5%;height:19%;border:2px solid #222;padding:4px;background:rgba(150,30,25,.12)">WC-2</div>
+ <div style="position:absolute;left:34%;top:73%;width:8.5%;height:19%;border:2px solid #222;padding:4px;background:rgba(150,30,25,.12)">WC-3</div>
+ <div style="position:absolute;left:12%;top:65%;width:31%;height:7%;border-bottom:1px dashed #222;padding:2px">corridor</div>
  <div style="position:absolute;left:66%;top:72%;width:30%;height:24%;border:1px solid #222;padding:4px">Training</div>
  <div style="position:absolute;left:46%;top:84%;font-size:16px">● YOU ARE HERE</div>
 </div>
@@ -287,7 +288,7 @@ export const NOTES = {
 <tr><td>Holder</td><td>REFERENCE (test)</td></tr>
 <tr><td>Index today</td><td>100.0</td></tr>
 <tr><td>Index 30-day</td><td>100.0</td></tr>
-<tr><td>Last read</td><td>STAIR A · ALL FLOORS</td></tr>
+<tr><td>Last read</td><td>STAIR A + B · ALL FLOORS</td></tr>
 <tr><td>Status</td><td>IN BUILDING</td></tr>
 </table>
 <p class="hand" style="margin-top:10px">This badge was never printed. — P.N.</p>`,

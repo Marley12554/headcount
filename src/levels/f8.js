@@ -56,6 +56,7 @@ export const f8 = {
     m.vline(10, 13, 22); m.hline(0, 12, 22); m.set(10, 17, 'b'); m.set(0, 22, '#');
     // reading room
     m.vline(12, 23, 35); m.set(12, 28, 'c');
+    m.stairB();
   },
   doors: {
     a: { kind: 'steel', name: 'mobile' },
@@ -100,7 +101,7 @@ export const f8 = {
     P.papers(B, 5.5, 17.2, { n: 7, seed: 88, spread: 2 });
     P.plant(B, g, 1.2, 13.2, { seed: 89 });
     // ---------------- reading room ----------------
-    for (const [x, z] of [[4.0, 26.0], [4.0, 30.0], [8.4, 26.0], [8.4, 30.0]]) {
+    for (const [x, z] of [[4.0, 25.2], [8.6, 33.2], [8.6, 25.6], [8.6, 29.4]]) { // (Stair B has the corner)
       P.table(B, g, x, z, 0, { w: 2.2, d: 1.0, mat: 'desk' });
       for (const dx of [-0.55, 0.55]) {
         B.box('steel', x + dx, 0.74, z, 0.08, 0.02, 0.12);

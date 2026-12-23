@@ -84,15 +84,16 @@ export class Game {
   }
   setupPry() {
     const st = G.world.stair;
-    // floor 11 stair door: something heavy jammed it shut from the floor side; a crowbar does it
-    const d10 = st.door(10);
-    if (d10) {
-      const pos = () => ({ x: 18.5, y: 41, z: 20.5 });
+    // floor 11's stair doors: jammed shut from the floor side; a crowbar does it
+    for (const w of G.world.stairs) {
+      const d10 = w.door(10);
+      if (!d10) continue;
+      const pos = () => ({ x: w.place.doorX, y: 41, z: w.place.doorZ });
       pryable(d10.interactable, {
         sec: 2.6, pos,
         can: () => G.has('crowbar') && d10.lock && d10.lock.type === 'jammed',
         onTick: (k) => { d10.theta = Math.sin(G.t * 40) * 0.006 * k; d10.pivot.rotation.y = d10.base + d10.theta; },
-        onDone: () => { d10.lock = null; d10.theta = 0; G.audio.play('pop', { pos: pos(), vol: 1 }); d10.open(G.player.pos.x, G.player.pos.z, 0.6); const f10 = G.world.floors.get(10); if (f10 && f10.def.onDoorPried) f10.def.onDoorPried(f10); },
+        onDone: () => { d10.lock = null; d10.theta = 0; G.audio.play('pop', { pos: pos(), vol: 1 }); d10.open(G.player.pos.x, G.player.pos.z, 0.6); const f10 = G.world.floors.get(10); if (f10 && f10.def.onDoorPried) f10.def.onDoorPried(f10, w.place); },
       });
     }
     // roof door: padlocked chain through the push bar, stair side

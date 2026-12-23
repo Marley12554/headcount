@@ -19,6 +19,7 @@ export function stairConfig(place) {
     if (L === -2) doors[L] = { lock: null, plate: 'MECHANICAL' };
     else if (L === -1) doors[L] = { lock: null, plate: 'PARKING' };
     else if (L === 0) doors[L] = { lock: null, plate: 'LOBBY · EXIT' };
+    else if (L === 3 && place.id === 'B') doors[L] = { lock: { type: 'oneway', side: -1 }, plate: 'CLAIMS' }; // (Stair A's is barricaded)
     else if (L === 3) doors[L] = { lock: { type: 'blocked' }, barricade: true, plate: 'CLAIMS', monsterOk: false };
     else if (L === 7) doors[L] = { lock: { type: 'oneway', side: -1 }, plate: 'RECORDS' };
     else if (L === 10) doors[L] = { lock: { type: 'jammed' }, plate: 'PEOPLE & CULTURE' };
@@ -66,7 +67,7 @@ export function decorateSeals(stair) {
       // beads along the latch edge and the head, and a flat bar welded across the leaf
       for (let k = 0; k < 9; k++) B.box('rust', df + 0.012, y + 0.15 + k * 0.22, a0 + 0.06, 0.024, 0.12, 0.05);
       for (let k = 0; k < 4; k++) B.box('rust', df + 0.012, y + 2.08, a0 + 0.15 + k * 0.28, 0.024, 0.05, 0.12);
-      B.box('steel_dark', df + 0.008, y + 0.9, ac, 0.016, 0.12, a1 - a0 - 0.12);
+      B.box('steel_dark', df + 0.011, y + 0.9, ac, 0.018, 0.12, a1 - a0 - 0.12);
     } else if (seal === 'tape') {
       for (const [yy, rot, k] of [[1.5, 0.45, 0], [1.1, -0.4, 1], [0.6, 0.32, 2]]) B.plane(tape, wf + 0.004 + k * 0.0015, y + yy, ac, (a1 - a0) / Math.cos(rot) + 0.1, 0.07, Math.PI / 2, 0, rot);
       B.plane(abate, df + 0.002, y + 1.4, ac, 0.42, 0.42, Math.PI / 2);

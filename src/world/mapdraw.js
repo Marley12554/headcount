@@ -47,7 +47,7 @@ export class StairPlace {
   door(L) { return this.well ? this.well.door(L) : undefined; }
   toDoor(x, z) { return Math.hypot(x - this.doorX, z - this.doorZ); }
 }
-export const STAIRS = [new StairPlace('A', -2, 20), new StairPlace('B', -2, 2, [23, 49])];
+export const STAIRS = [new StairPlace('A', -2, 20), new StairPlace('B', -2, 18, [23, 49])];
 export const stairAt = (x, z, pad = 0) => STAIRS.find((s) => s.inside(x, z, pad)) || null;
 // the stairwell whose door is nearest (on storey L, if given: only those that go there)
 export const nearestStair = (x, z, L = null) => { let b = null, bd = 1e9; for (const s of STAIRS) if (L === null || s.has(L)) { const d = s.toDoor(x, z); if (d < bd) { bd = d; b = s; } } return b || STAIRS[0]; };

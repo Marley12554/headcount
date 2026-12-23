@@ -911,7 +911,9 @@ export class Exterior {
         const vy0 = L === 1 ? 0.1 / 4 : 0, vy1 = 1;
         for (const c of cells) {
           if (c.col) continue;
-          const variant = r() < 0.12 ? 1 : r() < 0.06 ? 2 : 0;
+          const variant0 = r(), variant1 = variant0 < 0.12 ? 0 : r(); // (drawn for every bay, so blanking some doesn't shuffle the rest)
+          if (c.blank) continue;
+          const variant = variant0 < 0.12 ? 1 : variant1 < 0.06 ? 2 : 0;
           const lit = L === 18 && axis === 'z' && fixed < 1 && c.x >= 37 && c.x < 43;
           const gondola = axis === 'z' && fixed < 1 && c.x >= 37 && c.x < 42 && built.has(L);
           const u0 = ((lit ? 3 : variant) + 0.0) / 4, u1 = ((lit ? 3 : variant) + 1) / 4;
@@ -935,10 +937,12 @@ export class Exterior {
         }
       }
     };
-    const cellsAlong = (n) => { const a = []; for (let i = 1; i < n - 1; i++) a.push({ x: i, col: i % 6 === 0 }); return a; };
+    // Stair B's shaft stands in the south-west corner on every storey: no windows there, plain concrete set back a little
+    // between the columns (see below)
+    const cellsAlong = (n, b0 = 1, b1 = 0) => { const a = []; for (let i = 1; i < n - 1; i++) a.push({ x: i, col: i % 6 === 0, blank: i >= b0 && i <= b1 }); return a; };
     side('z', 0.38, [0, 0, -1], cellsAlong(48), true);
-    side('z', 35.62, [0, 0, 1], cellsAlong(48), false);
-    side('x', 0.38, [-1, 0, 0], cellsAlong(36), false);
+    side('z', 35.62, [0, 0, 1], cellsAlong(48, 1, 4), false);
+    side('x', 0.38, [-1, 0, 0], cellsAlong(36, 27, 34), false);
     side('x', 47.62, [1, 0, 0], cellsAlong(36), true);
     const mk = (P, U, N, I, m) => {
       const geo = new THREE.BufferGeometry();
@@ -958,6 +962,9 @@ export class Exterior {
     for (let x = 6; x < 47; x += 6) { B.box('facade', x + 0.5, 3.898, 0.3, 1.0, 76.104, 0.24); B.box('facade', x + 0.5, 3.898, 35.7, 1.0, 76.104, 0.24); }
     for (let z = 6; z < 35; z += 6) { B.box('facade', 0.3, 3.898, z + 0.5, 0.24, 76.104, 1.0); B.box('facade', 47.7, 3.898, z + 0.5, 0.24, 76.104, 1.0); }
     for (const [x, z] of [[0.5, 0.5], [47.5, 0.5], [0.5, 35.5], [47.5, 35.5]]) B.box('facade', x, 3.898, z, 1.24, 76.104, 1.24); // (2 mm past the lobby ceiling and the roof slab, which they used to meet exactly)
+    // Stair B's blank walls
+    for (const [z0, z1] of [[27, 30], [31, 34.9]]) B.box('facade', 0.44, 3.898, (z0 + z1) / 2, 0.2, 76.104, z1 - z0);
+    B.box('facade', 3.05, 3.898, 35.56, 3.9, 76.104, 0.2);
     // slab edges every floor
     for (let L = 1; L <= 19; L++) {
       const y = L * 4 - 0.12;

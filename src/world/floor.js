@@ -9,10 +9,6 @@ import { STAIR, STAIRS, FOOT, nearestStair } from './mapdraw.js';
 import { clamp, damp } from '../util.js';
 import { sign } from '../game/things.js';
 
-// where the second stairwell's door is on each floor (the layouts differ, so it sits where each floor has a
-// clear stretch of solid wall at the far end from the main stair): wall line x, z and the side it faces
-const STAIR_B = { [-2]: [46.0, 35.5, 'z-'], [-1]: [44.4, 35.5, 'z-'], 0: [47.5, 34.0, 'x-'], 3: [30.4, 35.5, 'z-'], 7: [0.5, 10.4, 'x+'], 10: [46.6, 24.5, 'z-'], 14: [47.5, 33.8, 'x-'], 18: [47.5, 30.4, 'x-'] };
-
 // hanging plastic sheet geometry with soft vertical folds
 function sheetGeo(w, h, seed) {
   const geo = new THREE.PlaneGeometry(w, h, 10, 6);
@@ -126,26 +122,6 @@ export class Floor {
     return fx;
   }
   interact(it) { it.level = it.level ?? this.level; this.items.push(it); return it; }
-  // the second stairwell's door, boarded shut: scenery only (the wall behind it stays solid). An EXIT sign
-  // and its green glow above, as over any exit. [x, z of the wall line, side it faces]
-  stairB([wx, wz, side]) {
-    const B = this.B, nx = side === 'x-' ? -1 : side === 'x+' ? 1 : 0, nz = side === 'z-' ? -1 : side === 'z+' ? 1 : 0;
-    const fx = wx + nx * 0.1, fz = wz + nz * 0.1, ry = Math.atan2(-nx, -nz);
-    B.push(fx, 0, fz, ry);
-    // frame, leaf, push bar (local -z is into the room, the wall's face is z = 0)
-    for (const s of [-1, 1]) B.box('steel_dark', s * 0.56, 0, -0.04, 0.08, 2.18, 0.08);
-    B.box('steel_dark', 0, 2.1, -0.04, 1.2, 0.08, 0.08);
-    B.box('door_steel', 0, 0, -0.02, 1.04, 2.1, 0.04);
-    B.box('steel', 0, 0.98, -0.06, 0.8, 0.05, 0.04);
-    for (const s of [-1, 1]) B.box('steel', s * 0.38, 0.97, -0.055, 0.04, 0.07, 0.03);
-    // boards nailed across the frame
-    for (const [y, rz, w] of [[0.55, 0.12, 1.3], [1.15, -0.1, 1.32], [1.7, 0.06, 1.28]]) B.box('plywood', 0, y, -0.1, w, 0.16, 0.04, 0, 0, rz);
-    B.pop();
-    P.exitSign(B, fx + nx * 0.025, 2.4, fz + nz * 0.025, ry);
-    // its plate on the leaf, above the boards
-    sign(B, 'STAIR B', fx + nx * 0.042, 1.98, fz + nz * 0.042, Math.atan2(nx, nz), 0.36, 0.1, { bg: '#1d2a22', fg: '#cfe8d8' });
-    this.fixture({ x: fx + nx * 0.3, y: 2.3, z: fz + nz * 0.3, color: 0x40ff70, intensity: 1.1, dist: 3.5, on: true, flicker: 'steady' });
-  }
   // (a generator: each yield is a place where the loading screen may stop for a breath, see game/inpieces.js)
   *build() {
     const def = this.def, g = this.grid, B = this.B;
@@ -156,7 +132,6 @@ export class Floor {
     this.prepareDoorways();
     if (def.build) def.build(this, B, g);
     yield;
-    if (STAIR_B[this.level] && !hasB) this.stairB(STAIR_B[this.level]);
     // doors
     for (const dc of g.doorCells) {
       const ch = dc.ch;

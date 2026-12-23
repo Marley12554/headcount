@@ -10,6 +10,7 @@ import { note, sign, tween, wait } from '../game/things.js';
 import { coreDressing, emergency, screen, pipeRun } from './common.js';
 import { mulberry32, clamp, damp, easeInOut } from '../util.js';
 import { BUILT } from './stairdoors.js';
+import { STAIRS } from '../world/mapdraw.js';
 
 const FN = 0, FS = Math.PI, FE = -Math.PI / 2, FW = Math.PI / 2;
 const H = 3.0;
@@ -120,6 +121,7 @@ export const f15 = {
     m.hline(0, 12, 12); m.vline(12, 13, 23); m.set(12, 18, 'i');
     // UPS room
     m.hline(0, 15, 24); m.vline(15, 25, 35); m.set(15, 29, 'b');
+    m.stairB();
   },
   doors: {
     h: { kind: 'steel', name: 'hallN', lite: true }, u: { kind: 'steel', name: 'hallS', lite: true },
@@ -152,15 +154,15 @@ export const f15 = {
     g.rasterBox(1.35, 24.95, 6.55, 25.85, 1.9);
     for (let i = 0; i < 4; i++) floor.fixture({ x: 2.0 + i * 1.3, y: 1.4, z: 26.0, color: 0x40ff60, intensity: 0.15, dist: 1.2, on: () => G.flag('power'), flicker: 'steady' });
     for (const z of [28.6, 31.4]) {
-      for (const s of [-1, 1]) B.box('steel_dark', 7.5, 0, z + s * 0.38, 12.0, 0.034, 0.034);
-      for (let k = 0; k < 4; k++) B.box('steel_dark', 7.5, 0.05 + k * 0.42, z, 12.0, 0.03, 0.79);
-      for (let x = 1.6; x < 13.5; x += 0.24) for (let k = 0; k < 4; k++) { B.box('battery', x, 0.08 + k * 0.42, z, 0.2, 0.3, 0.32); B.box('steel', x - 0.05, 0.38 + k * 0.42, z - 0.1, 0.03, 0.012, 0.03); B.box('cord_red', x + 0.05, 0.38 + k * 0.42, z - 0.1, 0.03, 0.012, 0.03); }
-      for (const xx of [1.5, 7.5, 13.5]) B.box('steel_dark', xx, 0, z, 0.04, 1.75, 0.8);
-      g.rasterBox(1.4, z - 0.42, 13.6, z + 0.42, 1.75);
+      for (const s of [-1, 1]) B.box('steel_dark', 10.5, 0, z + s * 0.38, 6.0, 0.034, 0.034); // (they stop short of Stair B)
+      for (let k = 0; k < 4; k++) B.box('steel_dark', 10.5, 0.05 + k * 0.42, z, 6.0, 0.03, 0.79);
+      for (let x = 7.64; x < 13.4; x += 0.24) for (let k = 0; k < 4; k++) { B.box('battery', x, 0.08 + k * 0.42, z, 0.2, 0.3, 0.32); B.box('steel', x - 0.05, 0.38 + k * 0.42, z - 0.1, 0.03, 0.012, 0.03); B.box('cord_red', x + 0.05, 0.38 + k * 0.42, z - 0.1, 0.03, 0.012, 0.03); }
+      for (const xx of [7.5, 10.5, 13.5]) B.box('steel_dark', xx, 0, z, 0.04, 1.75, 0.8);
+      g.rasterBox(7.45, z - 0.42, 13.55, z + 0.42, 1.75);
     }
     sign(B, 'BATTERY ROOM · NO OPEN FLAME', 7.5, 2.2, 24.62, 0, 1.4, 0.14, { bg: '#c9a227', fg: '#111', font: 'bold 22px Arial' });
     B.box('painted_metal', 15.36, 0.6, 33.0, 0.08, 1.4, 0.8);
-    emergency(floor, B, 0.7, 2.5, 30.7, FE, { dist: 7, flicker: 'buzz', intensity: 0.8 });
+    emergency(floor, B, 4.7, 2.5, 31.7, FE, { dist: 7, flicker: 'buzz', intensity: 0.8 });
     // ---------------- staging (south) ----------------
     for (let i = 0; i < 5; i++) P.boxes(B, g, 17.5 + i * 1.8, 33.8 + r() * 0.6, { n: 3, seed: 1520 + i, spread: 0.6 });
     palletJack(B, g, 22.0, 30.0, 0.7);
@@ -458,7 +460,7 @@ function finishBoot(floor, st, draw) {
     const levels = [...BUILT].sort((a, b) => Math.abs(a - 14) - Math.abs(b - 14));
     levels.forEach((L, i) => {
       const d = 1.2 + i * 0.55 + Math.random() * 0.2;
-      G.audio.play('unlock', { pos: { x: 18.5, y: L * 4 + 1.1, z: 20.5 }, vol: L === 14 ? 1 : 1.6, delay: d, rev: 1.4 });
+      for (const s of STAIRS) if (s.has(L)) G.audio.play('unlock', { pos: { x: s.doorX, y: L * 4 + 1.1, z: s.doorZ }, vol: L === 14 ? 1 : 1.6, delay: d + (s.turn ? 0.07 : 0), rev: 1.4 });
     });
     if (G.director && G.director.onEvent) G.director.onEvent('maint');
   }
@@ -484,7 +486,7 @@ function nocRoom(floor, B, g, r) {
         const a = floor.acx;
         c.fillStyle = '#8fd8a0'; c.font = '10px Courier New';
         c.fillText('ACX-01  ' + (a ? ({ frozen: 'NO HEARTBEAT', off: 'OFFLINE', boot: 'STARTING', lockdown: 'LOCKDOWN', maint: 'MAINT' }[a.state]) : ''), 8, 18);
-        for (let k = 0; k < 9; k++) { const L = [-2, -1, 0, 3, 7, 10, 14, 18, 20][k]; c.fillStyle = a && a.state === 'maint' ? '#ffb040' : '#ff5040'; c.fillText('STAIR A  ' + (L === 20 ? 'R' : L < 0 ? 'B' + -L : L === 0 ? 'L' : L + 1) + '  ' + (a && a.state === 'maint' ? 'OPEN' : 'SECURED'), 8, 34 + k * 9); }
+        for (let k = 0; k < 9; k++) { const L = [-2, -1, 0, 3, 7, 10, 14, 18, 20][k]; c.fillStyle = a && a.state === 'maint' ? '#ffb040' : '#ff5040'; c.fillText((L === 20 ? 'STAIR A  ' : 'STAIR A/B ') + (L === 20 ? 'R' : L < 0 ? 'B' + -L : L === 0 ? 'L' : L + 1) + '  ' + (a && a.state === 'maint' ? 'OPEN' : 'SECURED'), 8, 34 + k * 9); }
         return;
       }
       // a grainy camera view: floor lines to a vanishing point, a few boxes

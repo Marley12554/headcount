@@ -27,21 +27,22 @@ await ev(() => {
 await part(1, 'you walk it', () => {
   const G = __G, { B, place, walkTo, flight, at, idle } = __P, rows = [], fails = [], p = G.player;
   place(...[B.landPt[0], -8, B.landPt[1]]); idle(0.3);
-  for (let L = -2; L < 2; L++) { if (!flight(B, true)) { fails.push(`stuck going up from ${L} at ${at()}`); break; } if (Math.abs(p.pos.y - (L + 1) * 4) > 0.05) fails.push(`one flight up from ${L} is y ${p.pos.y}`); }
+  const TOP = B.max;
+  for (let L = -2; L < TOP; L++) { if (!flight(B, true)) { fails.push(`stuck going up from ${L} at ${at()}`); break; } if (Math.abs(p.pos.y - (L + 1) * 4) > 0.05) fails.push(`one flight up from ${L} is y ${p.pos.y}`); }
   rows.push('top ' + at());
-  for (let L = 2; L > -2; L--) { if (!flight(B, false)) { fails.push(`stuck going down from ${L} at ${at()}`); break; } if (Math.abs(p.pos.y - (L - 1) * 4) > 0.05) fails.push(`one flight down from ${L} is y ${p.pos.y}`); }
+  for (let L = TOP; L > -2; L--) { if (!flight(B, false)) { fails.push(`stuck going down from ${L} at ${at()}`); break; } if (Math.abs(p.pos.y - (L - 1) * 4) > 0.05) fails.push(`one flight down from ${L} is y ${p.pos.y}`); }
   rows.push('bottom ' + at());
-  for (const L of [-2, -1, 0]) {
+  for (const L of [-2, -1, 0, 3, 7, 10, 14, 18]) {
     const d = B.door(L); if (!d) { fails.push('no door on ' + L); continue; }
-    if (d.lock) fails.push(`the door on ${L} is locked`);
+    if (d.lock && L < 1) fails.push(`the door on ${L} is locked`); d.lock = null; // (the locks above have their own check, stairlocks.mjs)
     place(B.floorPt[0] + B.out * 1.4, L * 4, B.floorPt[1], Math.PI / 2); idle(0.2); d.open(p.pos.x, p.pos.z, 1.5, false); idle(1);
     if (!walkTo(...B.landPt)) fails.push(`can't walk in on ${L}: ${at()}`); if (p.zone.kind !== 'stair' || p.zone.stair !== B) fails.push(`in on ${L} but the game has you in ${p.zone.kind}`);
     d.close ? d.close() : 0; idle(1.5); d.open(p.pos.x, p.pos.z, 1.5, false); idle(1);
     if (!walkTo(B.floorPt[0] + B.out * 1.6, B.floorPt[1])) fails.push(`can't walk out on ${L}: ${at()}`); if (p.zone.kind !== 'floor' || p.zone.level !== L) fails.push(`out on ${L} but the game has you in ${p.zone.kind} ${p.zone.level}`);
   }
-  for (const L of [1, 2]) { const d = B.door(L); if (!d || !d.lock || d.lock.type !== 'never') fails.push(`the door on ${L}, which has no floor behind it, isn't sealed`); }
+  for (const L of [1, 2, 4, 5, 6, 8, 9, 11, 12, 13, 15, 16, 17]) { const d = B.door(L); if (!d || !d.lock || d.lock.type !== 'never') fails.push(`the door on ${L}, which has no floor behind it, isn't sealed`); }
   // nothing pushes you through a wall: every point you can be pushed to is inside the shaft
-  for (let y = -8; y <= 8; y += 2) for (let x = B.x0 - 0.3; x < B.x1 + 0.3; x += 0.3) for (let z = B.z0 - 0.3; z < B.z1 + 0.3; z += 0.3) { const [a, b] = B.well.collide(x, z, 0.3, y); if (a < B.x0 - 1.2 || a > B.x1 + 1.2 || b < B.z0 || b > B.z1) { fails.push(`pushed out of the shaft at ${x.toFixed(1)},${y},${z.toFixed(1)}`); return { rows, fails }; } }
+  for (let y = -8; y <= TOP * 4; y += 2) for (let x = B.x0 - 0.3; x < B.x1 + 0.3; x += 0.3) for (let z = B.z0 - 0.3; z < B.z1 + 0.3; z += 0.3) { const [a, b] = B.well.collide(x, z, 0.3, y); if (a < B.x0 - 1.2 || a > B.x1 + 1.2 || b < B.z0 || b > B.z1) { fails.push(`pushed out of the shaft at ${x.toFixed(1)},${y},${z.toFixed(1)}`); return { rows, fails }; } }
   return { rows, fails };
 });
 
@@ -74,7 +75,7 @@ await part(3, 'routes', async () => {
   T('lifts on B1 to the lobby, A ruled out', legsFrom(-1, 20, 8, { where: 'floor', level: 0, x: 20, z: 10.5 }, { cost: (s) => (s === A ? Infinity : 0) }), 'B');
   T("on Stair B's B1 landing to Stair A's lobby landing", legsFrom(-1, B.landPt[0], B.landPt[1], { where: 'stair', level: 0, stair: A }, null, -4), 'BA');
   T("to Stair B's landing from the lobby", legsFrom(0, 20, 10.5, { where: 'stair', level: 0, stair: B }), 'B');
-  T("on Stair B to floor 8, which it doesn't reach yet", legsFrom(0, B.landPt[0], B.landPt[1], { where: 'floor', level: 7, x: 20, z: 10 }, null, 0), 'BA');
+  T('on Stair B to floor 8', legsFrom(0, B.landPt[0], B.landPt[1], { where: 'floor', level: 7, x: 8, z: 30 }, null, 0), 'B');
   // a route by B is a route by A turned half round: the flights point for point
   const f = (s) => { const r = legsFrom(-2, ...s.floorPt, { where: 'floor', level: 0, x: s.floorPt[0], z: s.floorPt[1] }, { via: s }); return r.filter((w) => w.kind === 'stair').map((w) => [s.X(w.x).toFixed(2), w.y, s.Z(w.z).toFixed(2)].join()).join(' '); };
   if (f(A) !== f(B)) fails.push('the flights in B are not those of A turned');

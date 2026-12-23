@@ -116,6 +116,7 @@ export const f4 = {
     cubeRowX(m, 32, 44, 10);
     cubeRowZ(m, 13, 22, 13);
     cubeRowZ(m, 14, 32, 34); cubeRowZ(m, 14, 32, 41);
+    m.stairB();
   },
   doors: {
     m: { kind: 'glass', lock: { type: 'thumb', side: -1 }, name: 'gwen' },
@@ -331,27 +332,28 @@ export const f4 = {
     P.bin(B, g, 7.8, 24.6); P.bin(B, g, 7.8, 25.2);
     P.poster(B, 'safety', 8.38, 1.55, 22.2, 0.45, 0.6, -Math.PI / 2);
     // ---------------- break room ----------------
-    P.counter(B, g, 3.4, 26.92, FS, { w: 4.2 });
-    B.box('laminate', 3.4, 1.42, 26.78, 4.2, 0.72, 0.34); B.box('steel_dark', 3.4, 1.41, 26.95, 4.2, 0.01, 0.01);
-    P.fridge(B, g, 6.1, 26.98, FS);
-    sign(B, 'PLEASE LABEL YOUR FOOD', 6.1, 1.35, 27.372, 0, 0.36, 0.1, { bg: '#e8e2d0', fg: '#222', font: 'bold 20px Arial' });
-    B.box('plastic_dark', 1.9, 0.92, 27.0, 0.22, 0.36, 0.25); B.cyl('glass_int', 1.9, 1.0, 26.93, 0.06, 0.06, 0.12, 12); // coffee maker
-    mug(B, 2.4, 0.92, 27.1); mug(B, 2.55, 0.92, 26.95, 'plastic_beige'); mug(B, 4.9, 0.92, 27.12);
+    P.counter(B, g, 6.0, 26.92, FS, { w: 2.6 }); // (Stair B stands in the room's west end)
+    B.box('laminate', 6.0, 1.42, 26.78, 2.6, 0.72, 0.34); B.box('steel_dark', 6.0, 1.41, 26.95, 2.6, 0.01, 0.01);
+    P.fridge(B, g, 7.75, 26.98, FS);
+    sign(B, 'PLEASE LABEL YOUR FOOD', 7.75, 1.35, 27.372, 0, 0.36, 0.1, { bg: '#e8e2d0', fg: '#222', font: 'bold 20px Arial' });
+    B.box('plastic_dark', 7.08, 0.92, 27.0, 0.22, 0.36, 0.25); B.cyl('glass_int', 7.08, 1.0, 26.93, 0.06, 0.06, 0.12, 12); // coffee maker
+    mug(B, 5.5, 0.92, 27.1); mug(B, 5.8, 0.92, 26.95, 'plastic_beige'); mug(B, 6.2, 0.92, 27.12);
     P.vending(B, g, 12.47, 29.4, FW); P.vending(B, g, 12.47, 30.55, FW);
     floor.fixture({ x: 11.6, y: 1.25, z: 30.0, color: 0xbcd2ff, intensity: 3.2, dist: 5.5, on: () => G.flag('power'), flicker: 'buzz' });
     P.cooler(B, g, 12.6, 32.2);
     // four tables on an even grid
-    roundTable(B, g, 3.4, 30.4); roundTable(B, g, 6.9, 30.4); roundTable(B, g, 3.4, 33.4); roundTable(B, g, 6.9, 33.4);
-    for (const [tx, tz] of [[3.4, 30.4], [6.9, 30.4], [3.4, 33.4], [6.9, 33.4]]) {
+    const TX = [6.7, 9.5], TZ = [30.8, 33.5];
+    for (const tz of TZ) for (const tx of TX) roundTable(B, g, tx, tz);
+    for (const tz of TZ) for (const tx of TX) {
       const n = 3 + Math.floor(r() * 2);
       P.tableChairs(B, g, tx, tz, { n, dist: 0.82, seed: Math.round(tx * 10 + tz), start: r() < 0.5 ? 0 : Math.PI / 4, mess: 0.6, chair: (B, g, x, z, ry) => cafeChair(B, g, x, z, ry) });
     }
-    B.box('cardboard', 6.9, 0.74, 30.4, 0.42, 0.04, 0.42, 0.4); mug(B, 3.6, 0.74, 30.1); mug(B, 7.1, 0.74, 33.2, 'plastic_beige');
-    P.couch(B, g, 10.0, 34.95, FN, { w: 2.0 });
-    B.box('cork', 9.4, 1.0, 26.612, 1.5, 0.9, 0.02);
-    for (let i = 0; i < 7; i++) B.plane('paper', 8.85 + (i % 4) * 0.36, 1.2 + Math.floor(i / 4) * 0.42 + r() * 0.05, 26.624, 0.2, 0.27, 0, 0, (r() - 0.5) * 0.2);
+    B.box('cardboard', 9.5, 0.74, 30.8, 0.42, 0.04, 0.42, 0.4); mug(B, 6.9, 0.74, 30.5); mug(B, 9.7, 0.74, 33.3, 'plastic_beige');
+    P.couch(B, g, 12.2, 34.95, FN, { w: 2.0 });
+    B.box('cork', 9.75, 1.0, 26.612, 1.5, 0.9, 0.02);
+    for (let i = 0; i < 7; i++) B.plane('paper', 9.2 + (i % 4) * 0.36, 1.2 + Math.floor(i / 4) * 0.42 + r() * 0.05, 26.624, 0.2, 0.27, 0, 0, (r() - 0.5) * 0.2);
     P.poster(B, 'smile', 13.398, 1.55, 33.6, 0.5, 0.7, -Math.PI / 2);
-    P.bin(B, g, 7.2, 27.0);
+    P.bin(B, g, 8.55, 26.95);
     emergency(floor, B, 12.86, 2.45, 28.6, -Math.PI / 2, { dist: 7, flicker: 'buzz', intensity: 1.3 });
     // the extinguisher, on its bracket by the door
     B.box('steel_dark', 13.385, 1.0, 27.75, 0.03, 0.16, 0.12);

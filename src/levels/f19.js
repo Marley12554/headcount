@@ -88,6 +88,7 @@ export const f19 = {
     for (const x of [12, 24, 30, 36]) m.vline(x, 29, 34);
     // lounge: a fireplace wall splitting the seating
     m.hline(4, 9, 17);
+    m.stairB();
   },
   doors: {
     n: { kind: 'glass' }, a: { kind: 'glass' }, b: { kind: 'glass' },
@@ -375,7 +376,7 @@ function lounge(floor, B, g, r) {
   lowTable(B, g, 6.9, 20.6, 1.6, 0.7, { glass: true });
   floorLamp(B, 3.2, 22.8);
   // piano by the south windows
-  piano(B, g, 4.2, 26.2, 0.25);
+  piano(B, g, 4.2, 25.2, 0.25);
   // awards cabinet on the core wall
   B.box('walnut', 18.18, 0, 15.0, 0.4, 2.1, 2.2); B.box('glass_int', 17.97, 0.3, 15.0, 0.01, 1.7, 2.1);
   for (let k = 0; k < 3; k++) {
@@ -765,20 +766,22 @@ function mediaRoom(floor, B, g, r) {
 }
 
 function pantry(floor, B, g, r) {
-  P.counter(B, g, 4.0, 29.9, FS, { w: 5.2 });
+  P.counter(B, g, 6.2, 29.9, FS, { w: 3.0 }); // (Stair B stands in the room's west end)
   P.fridge(B, g, 10.8, 29.98, FS);
-  B.box('steel', 6.1, 0.92, 29.95, 0.3, 0.42, 0.3); // coffee machine
+  B.box('steel', 7.45, 0.92, 29.95, 0.3, 0.42, 0.3); // coffee machine
   // island with the catering nobody ate
+  B.push(3.4, 0, 0, 0);
   B.box('walnut', 5.0, 0, 32.6, 2.6, 0.9, 1.0); B.box('marble', 5.0, 0.9, 32.6, 2.7, 0.04, 1.1);
-  g.rasterBox(3.65, 32.05, 6.35, 33.15, 0.94);
+  g.rasterBox(7.05, 32.05, 9.75, 33.15, 0.94);
   B.box('steel', 4.3, 0.94, 32.6, 0.9, 0.02, 0.6);
   B.box('cake_old', 4.3, 0.96, 32.6, 0.8, 0.09, 0.5);
   for (let i = 0; i < 9; i++) B.sphere('mold', 4.0 + r() * 0.6, 1.05, 32.4 + r() * 0.4, 0.03 + r() * 0.04, 1, 0.3, 1);
   const ct = label('', { w: 256, h: 96, bg: null, fg: '#c84a6a', lines: ['SMILE WEEK!', ':)'], font: 'bold 34px Arial', grime: 0 });
   B.plane(new THREE.MeshStandardMaterial({ map: ct, transparent: true, roughness: 0.9 }), 4.3, 1.052, 32.6, 0.7, 0.26, 0, -Math.PI / 2);
   for (let i = 0; i < 8; i++) B.cyl('porcelain', 5.6 + (i % 2) * 0.3, 0.94 + Math.floor(i / 2) * 0.012, 32.5 + (i % 2) * 0.1, 0.11, 0.1, 0.012, 14);
-  for (let i = 0; i < 2; i++) { B.sphere('trashbag', 1.2 + i * 0.5, 0.25, 34.4, 0.32, 1, 0.8, 1); }
-  g.rasterBox(0.8, 34.0, 2.0, 34.8, 0.5, { occ: false });
+  B.pop();
+  for (let i = 0; i < 2; i++) { B.sphere('trashbag', 5.2 + i * 0.5, 0.25, 34.4, 0.32, 1, 0.8, 1); }
+  g.rasterBox(4.8, 34.0, 6.0, 34.8, 0.5, { occ: false });
   sign(B, 'PANTRY', 9.4, 1.6, 29.38, FS, 0.4, 0.09, { bg: '#d9d2c0', fg: '#2a2016', font: 'bold 28px Georgia', grime: 0.05 });
   sign(B, 'STUDIO', 16.4, 1.6, 29.38, FS, 0.4, 0.09, { bg: '#d9d2c0', fg: '#2a2016', font: 'bold 28px Georgia', grime: 0.05 });
 }
