@@ -8,6 +8,7 @@ import { planRoute, stairDoorSpot } from '../game/route.js';
 import { STAIR as S, STAIRS, stairAt, nearestStair, ELEV as EV } from '../world/mapdraw.js';
 import { clamp, damp, angDiff, dampAngle } from '../util.js';
 import * as Shy from './shy.js';
+import * as Trail from './trail.js';
 
 const SS = 0.2;
 const tv = new THREE.Vector3(), tv2 = new THREE.Vector3(), tv3 = new THREE.Vector3();
@@ -90,7 +91,7 @@ export class Brain {
       belief: b && { who: b.who, kind: b.kind, where: b.where, level: b.level, age: +(G.t - b.t).toFixed(1) },
       seeP: this.seeP, seePa: this.seePa, hides: this.k.hides.length, react: { ...this.k.react }, legs: this.legs ? this.legs.length - this.li : 0 };
   }
-  note(s) { this.log.push(`${G.t.toFixed(1)} ${s}`); if (this.log.length > 60) this.log.shift(); }
+  note(s) { this.log.push(`${G.t.toFixed(1)} ${s}`); if (this.log.length > 200) this.log.shift(); }
   setPlan(p, why, data = {}) {
     if (this.plan === p && !data.force) { this.why = why; return false; }
     this.note(`${this.plan} -> ${p}: ${why}`);
@@ -183,6 +184,7 @@ export class Brain {
       if (n.src === 'monster' || this.ownDoor(n)) continue;
       const h = this.hears(n); if (h) this.heard(n);
       if (shy && (h || Shy.faint(this, n))) faint.push(n);
+      if (!shy) Trail.hear(this, n);
     }
     if (shy) Shy.sense(this, faint, dt);
     if (G.noises.length) this.lastNoiseT = Math.max(this.lastNoiseT, G.noises[G.noises.length - 1].t);
@@ -302,6 +304,7 @@ export class Brain {
       if (dd > 10) continue;
       if (f.grid.losBlocked(h.x, h.y - f.y, h.z, d.mid.x, 1.2, d.mid.z, { ignoreDyn: true })) continue;
       const was = K.doors.get(d), open = d.isOpen;
+      Trail.look(this, d);
       if (was === false && open && !K.opened.has(d) && (!K.belief || G.t - K.belief.t > 6)) {
         this.note(`door found open on ${mo.level}`);
         this.believe({ who: 'player', where: 'floor', level: mo.level, x: d.mid.x, y: f.y, z: d.mid.z, kind: 'trace', vx: 0, vz: 0 });
@@ -452,8 +455,10 @@ export class Brain {
       }
       return this.setPlan('investigate', b.kind === 'trace' ? 'a door that was shut is open' : 'heard something', { from: b.t });
     }
+    if ((this.plan === 'search' || this.plan === 'ambush') && this.where !== 'shaft' && age > 12 && Trail.stale(this) && Trail.lead(this).level !== (b ? b.level : null)) return this.setPlan('roam', 'heard them on another floor');
     if (this.plan === 'search' || this.plan === 'ambush' || this.plan === 'investigate') return;
-    if (b && age < 150 && b.where === 'floor' && canHunt && !this.ambushedFor(b)) return this.setPlan('ambush', 'they have to leave that floor some way', { from: b.t, level: b.level });
+    const gone = Trail.lead(this), moved = b && gone && gone.level !== b.level && gone.t > b.t; // heard since, on another floor
+    if (b && age < 150 && b.where === 'floor' && canHunt && !moved && !this.ambushedFor(b)) return this.setPlan('ambush', 'they have to leave that floor some way', { from: b.t, level: b.level });
     if (this.plan !== 'roam') this.setPlan('roam', 'nothing to go on: walk the building and listen');
   }
   ambushedFor(b) { return this.lastAmbush === b.t; }
@@ -711,6 +716,11 @@ export class Brain {
             const why = dn ? `door ${dn.kind} open ${dn.isOpen} ${dn.openAmt.toFixed(2)}${dn.closing ? ' closing' : ''}` : 'no door';
             this.note(`stuck at ${mo.pos.x.toFixed(1)},${mo.pos.z.toFixed(1)} on ${mo.level} (${why})`);
             (this.stuckLog || (this.stuckLog = [])).push({ level: mo.level, x: mo.pos.x, z: mo.pos.z, t: G.t, why, plan: this.plan, to: [w.x.toFixed(1), w.z.toFixed(1)], next: mo.path && mo.path[mo.pi] ? mo.path[mo.pi].map((v) => +v.toFixed(1)) : null, st: mo.state, dP: +Math.hypot(G.player.pos.x - mo.pos.x, G.player.pos.z - mo.pos.z).toFixed(1), pi: mo.pi, plen: mo.path ? mo.path.length : 0, blk: (() => { const n = mo.path && mo.path[mo.pi]; if (!n) return null; const dx = n[0] - mo.pos.x, dz = n[1] - mo.pos.z, l = Math.hypot(dx, dz) || 1; const g = mo.floor.grid; g.agent = 'monster'; const c = g.collide(mo.pos.x + dx / l * 0.15, mo.pos.z + dz / l * 0.15, 0.26); g.agent = null; return [+(c[0] - mo.pos.x).toFixed(2), +(c[1] - mo.pos.z).toFixed(2), +(dx / l * 0.15).toFixed(2), +(dz / l * 0.15).toFixed(2)]; })(), recent: this.log.slice(-4) }); if (this.stuckLog.length > 40) this.stuckLog.shift();
+            // an open door's leaf across a narrow way: it pushes it to, and goes on
+            if (dn && dn.isOpen && dn.tip && !dn.closing && !dn.lock && !inStairXZ(dn.mid.x, dn.mid.z)) {
+              const vx = dn.tip.x - dn.hx, vz = dn.tip.y - dn.hz, t = clamp(((mo.pos.x - dn.hx) * vx + (mo.pos.z - dn.hz) * vz) / (vx * vx + vz * vz || 1), 0, 1);
+              if (Math.hypot(mo.pos.x - dn.hx - vx * t, mo.pos.z - dn.hz - vz * t) < 0.5) { G.noiseSrc = 'monster'; dn.close(0.8, true); G.noiseSrc = null; this.k.openedT.set(dn, G.t); }
+            }
             // its goal is just beside it (by an open door's leaf, say): that is near enough
             if (last && Math.hypot(w.x - mo.pos.x, w.z - mo.pos.z) < 1.3) { sk.n = 0; sk.t = sk.r = 0; this.li++; this.legPath = null; return false; }
             if (sk.n >= 3) { sk.n = 0; this.legs = null; return false; }
@@ -841,12 +851,16 @@ export class Brain {
   // an open door's leaf stands out into the room where the map has nothing: its paths go round it
   avoidCost() {
     const mo = this.mo, leaves = [];
-    for (const d of mo.doors()) if (d.isOpen && Math.abs(d.theta) > 0.25 && d.tip && Math.hypot(d.mid.x - mo.pos.x, d.mid.z - mo.pos.z) < 25) leaves.push([d.hx / SS, d.hz / SS, d.tip.x / SS, d.tip.y / SS]);
+    for (const d of mo.doors()) if (d.isOpen && Math.abs(d.theta) > 0.25 && d.tip && Math.hypot(d.mid.x - mo.pos.x, d.mid.z - mo.pos.z) < 25) {
+      // right up against one already: along it, on its own side, is the way out (only not through it)
+      const vx = d.tip.x - d.hx, vz = d.tip.y - d.hz, px = mo.pos.x - d.hx, pz = mo.pos.z - d.hz, t = clamp((px * vx + pz * vz) / (vx * vx + vz * vz || 1), 0, 1);
+      leaves.push([d.hx / SS, d.hz / SS, d.tip.x / SS, d.tip.y / SS, Math.hypot(px - vx * t, pz - vz * t) < 0.4 ? Math.sign(vx * pz - vz * px) : 0]);
+    }
     if (!leaves.length) return null;
-    const LR = 0.34 / SS;
+    const LR = 0.34 / SS, ox = mo.pos.x / SS, oz = mo.pos.z / SS, OUT = 0.7 / SS;
     return (sx, sz) => {
       const cx = sx + 0.5, cz = sz + 0.5;
-      for (const l of leaves) { const vx = l[2] - l[0], vz = l[3] - l[1], t = Math.max(0, Math.min(1, ((cx - l[0]) * vx + (cz - l[1]) * vz) / (vx * vx + vz * vz || 1))); if (Math.hypot(cx - l[0] - vx * t, cz - l[1] - vz * t) < LR) return 1e6; }
+      for (const l of leaves) { const vx = l[2] - l[0], vz = l[3] - l[1], t = Math.max(0, Math.min(1, ((cx - l[0]) * vx + (cz - l[1]) * vz) / (vx * vx + vz * vz || 1))); if (Math.hypot(cx - l[0] - vx * t, cz - l[1] - vz * t) < LR && !(l[4] && Math.hypot(cx - ox, cz - oz) < OUT && (vx * (cz - l[1]) - vz * (cx - l[0])) * l[4] > 0)) return 1e6; }
       return 0;
     };
   }
@@ -861,6 +875,12 @@ export class Brain {
   // no lead: walk the floors you've been on lately and the parts it hasn't walked in a while; stop and listen
   doRoam(dt, onlyLevels = null) {
     const mo = this.mo, b = mo.body;
+    // it has heard you somewhere else in the building: that's where it's going now
+    if (!onlyLevels && !this.shy && Trail.stale(this) && this.where !== 'shaft' && G.t - (this.turnedT ?? -1e9) > 6) {
+      this.turnedT = G.t; this.pd.pause = 0; this.pd.n = 0;
+      const d = this.roamDest(null, Trail.lead(this).level);
+      if (d && this.go(d, { speed: rand(1.7, 2.1), sneak: true })) this.note(`off to ${d.level}: it heard them there`);
+    }
     if (this.pd.pause > 0) {
       this.pd.pause -= dt; b.speed = damp(b.speed, 0, 6, dt);
       this.lookAround(dt, 2.0);
@@ -873,7 +893,7 @@ export class Brain {
       const b0 = this.k.belief, idle = !b0 || G.t - b0.t > 75;
       if (!onlyLevels && !this.shy && this.pd.k % (idle ? 3 : 5) === 0) {
         const L = this.myPlace().level, opts = [...G.world.floors.keys()].filter((q) => q >= -2 && q <= 18).sort((a, b) => Math.abs(a - L) - Math.abs(b - L)).slice(0, 4);
-        const ls = opts[(Math.random() * opts.length) | 0];
+        const q = Trail.lead(this), ls = q && opts.includes(q.level) ? q.level : Trail.pick(this, opts, L, null) ?? L;
         const wells = STAIRS.filter((s) => s.well && s.has(ls) && s.has(L));
         if (this.go({ where: 'stair', level: ls, stair: wells[(Math.random() * wells.length) | 0] }, { speed: 1.2, sneak: true })) return;
       }
@@ -883,24 +903,23 @@ export class Brain {
     b.crouch = damp(b.crouch, 0, 2, dt);
     this.walk(dt);
   }
-  roamDest(onlyLevels) {
+  roamDest(onlyLevels, to) {
     const mo = this.mo, K = this.k, me = this.myPlace();
     // which floor: where there was any sign of you, recently, counts most; staying put a while counts too
     let level = me.where === 'floor' ? mo.level : me.level;
     const levels = onlyLevels || [...G.world.floors.keys()];
     const b0 = K.belief, idle = !b0 || G.t - b0.t > 75;
     const away = G.t < (this.backoffUntil || 0) ? this.backoffLevel : null;
-    if ((this.pd.n || 0) >= (idle ? 2 : 3) || !levels.includes(level) || onlyLevels || level === away) {
+    if (to !== undefined) level = to;
+    else if ((this.pd.n || 0) >= (idle ? 2 : 3) || !levels.includes(level) || onlyLevels || level === away) {
+      if (idle && !onlyLevels && me.where === 'floor' && (this.pd.n || 0) >= 2) Trail.cleared(this, level);
       let best = null, bs = -1e9;
-      for (const L of levels) {
-        if (!G.world.floors.has(L) || L === away) continue;
-        const seen = K.floorSeen.get(L), rec = seen !== undefined ? Math.exp(-(G.t - seen) / 150) * 4 : 0;
-        const sc = rec + (L === level ? 0.6 : 0) + Math.random() * 1.5 - Math.abs(L - level) * 0.05;
-        if (sc > bs) { bs = sc; best = L; }
-      }
+      if (!onlyLevels) best = Trail.pick(this, levels, level, away);
+      else for (const L of levels) { const sc = Math.random() * 1.5 + (L === level ? 0.6 : 0); if (G.world.floors.has(L) && L !== away && sc > bs) { bs = sc; best = L; } }
       if (best !== level) this.pd.n = 0;
       level = best;
     }
+    const lq = onlyLevels ? null : Trail.lead(this), hq = lq && lq.level === level && !lq.well && G.t - lq.t < 45 ? lq : null;
     // somewhere by a wall to stop and listen, not out in the middle of the floor
     const C = mo.candidates(level), cands = C.wall.length > 20 ? C.wall : C.all, pm = K.patrol.get(level);
     let best = null, bs = -1e9;
@@ -909,7 +928,8 @@ export class Brain {
       const last = pm && pm.get(Math.floor(c[0] / 4) * 100 + Math.floor(c[1] / 4));
       const stale = last === undefined ? 1 : clamp((G.t - last) / 200, 0, 1);
       const d = level === mo.level ? Math.hypot(c[0] - mo.pos.x, c[1] - mo.pos.z) : 10;
-      const sc = stale * 3 - Math.abs(d - 14) * 0.08 + Math.random();
+      // towards where it heard you, but not right to it: near enough to hear better
+      const sc = stale * 3 - Math.abs(d - 14) * 0.08 + Math.random() - (hq ? Math.abs(Math.hypot(c[0] - hq.x, c[1] - hq.z) - 7) * 0.25 : 0);
       if (sc > bs) { bs = sc; best = c; }
     }
     return best && { where: 'floor', level, x: best[0], z: best[1] };
@@ -1428,7 +1448,7 @@ export class Brain {
   afterRespawn(ck) {
     const K = this.k;
     K.belief = null;
-    this.fedUntil = G.t + 24;
+    this.fedUntil = G.t + 24; K.fedT = G.t; K.lead = null;
     this.setPlan('fed', 'it has had you', { force: true, at: this.lastAt || { x: this.mo.pos.x, z: this.mo.pos.z }, alsoAway: ck ? { level: ck.L, x: ck.x, z: ck.z } : null });
   }
   // the director's story beats

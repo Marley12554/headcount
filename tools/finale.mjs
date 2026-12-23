@@ -111,7 +111,7 @@ for (let k = 0; k < 80; k++) {
     await gwait(0.1); await shot('e_beat' + shots++); await gwait(0.3);
     continue;
   }
-  if (r.py < 1.0) break;
+  if (r.py < 0.2) break;
 }
 await page.keyboard.up('KeyE');
 await gwait(1.0);
