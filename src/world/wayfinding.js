@@ -239,10 +239,10 @@ export class Wayfinding {
     if (flag) {
       const out = w / 2 + 0.05, cx = x + nx * out, cz = z + nz * out;
       // its two faces look along the wall. Seen from the front of either, the far end of the sign from the wall is on one side
-      for (const s of [1, -1]) this.prints.push({ cv: draw(s > 0 ? arr : other[arr] || arr), x: cx, y, z: cz, ry: ry + s * Math.PI / 2, w, h, off: 0.0115 });
-      this.frames.push({ x: cx, y, z: cz, ry: ry + Math.PI / 2, w: w + 0.012, h: h + 0.012, d: 0.014 }, { x: x + nx * 0.026, y, z: z + nz * 0.026, ry, w: 0.05, h: h * 0.8, d: 0.052 });
+      for (const s of [1, -1]) this.prints.push({ cv: draw(s > 0 ? arr : other[arr] || arr), x: cx, y, z: cz, ry: ry + s * Math.PI / 2, w, h, off: 0.0115, wall: { x, y, z, ry } });
+      this.frames.push({ x: cx, y, z: cz, ry: ry + Math.PI / 2, w: w + 0.012, h: h + 0.012, d: 0.014, wall: { x, y, z, ry } }, { x: x + nx * 0.026, y, z: z + nz * 0.026, ry, w: 0.05, h: h * 0.8, d: 0.052, wall: { x, y, z, ry } });
     } else {
-      this.prints.push({ cv: draw(arr), x, y, z, ry, w, h, off: 0.0165 }); this.frames.push({ x: x + nx * 0.006, y, z: z + nz * 0.006, ry, w: w + 0.012, h: h + 0.012, d: 0.012 });
+      this.prints.push({ cv: draw(arr), x, y, z, ry, w, h, off: 0.0165 }); this.frames.push({ x: x + nx * 0.006, y, z: z + nz * 0.006, ry, w: w + 0.012, h: h + 0.012, d: 0.012, wall: { x, y, z, ry } });
     }
     return this;
   }
@@ -282,6 +282,15 @@ export class Wayfinding {
       // flat on the floor, reading along the way it leads
       const x = g.q[0] + g.d[0] * m - g.d[1] * o, z = g.q[1] + g.d[1] * m + g.d[0] * o;
       this.paints.push({ cv, x, y, z, w, h: CH / D, flat: Math.atan2(-g.d[1], g.d[0]), off: 0.004 });
+    }
+    return this;
+  }
+  // everything on a wall moved onto the wall's face. mount: Builder.mount, how far off the wall behind a point is
+  seat(mount) {
+    for (const p of [...this.boards, ...this.prints, ...this.paints, ...this.frames]) {
+      const ry = p.wall ? p.wall.ry : p.ry; if (p.flat !== undefined || ry === undefined) continue;
+      const o = p.wall || p, nx = Math.sin(ry), nz = Math.cos(ry), t = mount(o.x + nx * 0.1, o.y, o.z + nz * 0.1, -nx, -nz, 0.3); if (t === null) { (this.loose = this.loose || []).push([o.x, o.y, o.z]); continue; }
+      p.x += nx * (0.1 - t); p.z += nz * (0.1 - t);
     }
     return this;
   }
@@ -335,7 +344,7 @@ export class Wayfinding {
       const s = this.sheet(this.prints, 2048), m = new THREE.MeshStandardMaterial({ map: tex(s.cv, { wrap: false }), roughness: 0.8 }); m.name = 'signs'; info.sheets.push([s.W, s.H]);
       for (const p of this.prints) B.add(m, this.quad(p));
     }
-    const paint = { transparent: true, depthWrite: false, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
+    const paint = { transparent: true, depthWrite: false, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4 }; // (no slope factor: seen along the floor it pulled the paint out through the foot of a wall in front of it)
     if (this.paints.length) {
       const s = this.sheet(this.paints, 1024), t = new THREE.DataTexture(s.data, s.W, s.H); t.flipY = true; t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; t.needsUpdate = true; info.sheets.push([s.W, s.H]);
       const m = new THREE.MeshStandardMaterial({ map: t, ...paint }); m.name = 'signs_painted'; for (const p of this.paints) B.add(m, this.quad(p));

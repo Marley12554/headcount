@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import * as P from '../world/props.js';
 import { defineMat, M } from '../render/materials.js';
 import { sign } from '../game/things.js';
+import { putSigns } from './signs.js';
 import { G, floorName } from '../game/state.js';
 import { mulberry32, easeInOut, lerp, clamp, angDiff } from '../util.js';
 import { canvasTex } from '../render/textures.js';
@@ -35,6 +36,7 @@ export function coreDressing(floor, B, g, { restrooms = true, seed = 1, wall = '
   // fire extinguisher cabinet beside the stair door
   B.box('door_fire', 18.36, 0.9, 22.3, 0.06, 0.7, 0.36);
   B.box('glass_int', 18.33, 1.0, 22.3, 0.01, 0.5, 0.28);
+  putSigns(floor, B, g); // map boards, big signs (signs.js), on the floors that have them
   if (!restrooms) return;
   unisexRestroom(floor, B, g, { seed, tile: wall });
   janitorCloset(floor, B, g, { seed });
