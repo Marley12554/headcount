@@ -1,0 +1,71 @@
+// The first part of the night, before the power is on: you come in by the side door, find the generator key, and walk the
+// lobby, B1 and B2 looking for its door. How soon, how often and how close do you see the thing, and what signs of it do
+// you get instead? You really walk (keys held, doors opened), with a light, looking about, at a walk, mostly running, or
+// mostly crouched. It must never jump, stand stuck, or be caught in a corner more than it can help.
+// usage: npm run dev && CHROME_PATH=... node tools/early.mjs [mode=walk|run|sneak] [seeds=1,2,3] [minutes=10] [clyde] [page=path] [log]
+import { open } from './harness.mjs';
+const arg = (k, d) => (process.argv.find((a) => a.startsWith(k + '=')) || `${k}=${d}`).slice(k.length + 1);
+const mode = arg('mode', 'walk'), seeds = arg('seeds', '1,2,3').split(',').map(Number), mins = +arg('minutes', '10'), clyde = process.argv.includes('clyde'), log = process.argv.includes('log');
+const { ev, page, close } = await open({ w: 640, h: 360 });
+const all = [];
+for (const seed of seeds) {
+  if (seed !== seeds[0]) { await page.reload(); await page.waitForFunction(() => window.__G && document.getElementById('loading').classList.contains('hidden'), null, { timeout: 280000 }); }
+  const r = await ev(([mode, seed, mins, clyde]) => {
+    window.requestAnimationFrame = () => 0;
+    const mul = (a) => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+    Math.random = mul(seed * 1009 + 7); const rnd = mul(seed * 7919 + 13);
+    const G = __G, I = G.input, mo = G.monster, B = mo.brain, p = G.player;
+    G.game.startHeadless(); if (G.partner) G.partner.enable(clyde);
+    G.game.tp(45.4, 0, 8.5, Math.PI / 2, 0); G.flashlight.on = true; G.checkpoint = { x: 45.4, y: 0, z: 8.5, yaw: Math.PI / 2 };
+    const t0 = G.t, M = { seed, eps: [], kills: 0, jumps: 0, hunts: 0, signsT: 0, doors: 0, near: {}, plans: {}, stuck: 0, maxStill: 0, clyde: 0 };
+    let skip = -1, last = null, ep = null, lastPlan = B.plan, was = false, dn = 0;
+    const frame = (keys) => {
+      I.keys = keys; I.mdx = 0; I.mdy = 0; G.game.sim(1 / 30, () => G.world.updateVisibility()); I.pressed = {};
+      if (last && mo.state !== 'kill' && mo.state !== 'carry' && mo.pos.distanceTo(last) > 0.6) M.jumps++;
+      last = (last || mo.pos.clone()).copy(mo.pos);
+      const T = G.t - t0, s = mo._s || {}, d = mo.pos.distanceTo(p.pos);
+      M.plans[B.plan] = (M.plans[B.plan] || 0) + 1 / 30;
+      if (B.plan !== lastPlan) { if (B.plan === 'hunt') M.hunts++; lastPlan = B.plan; }
+      if (mo.state === 'kill' && !was) { M.kills++; M.killT = M.killT || T; } was = mo.state === 'kill';
+      // seen: in your view with nothing between, and lit, or near enough to make out in the dark
+      const seen = G.state === 'play' && mo.body.root.visible && s.glimpsed && (s.noticed || (d < 22 && s.lit > 0) || d < 7);
+      if (seen && T > skip) { if (!ep || T - ep.end > 5) { ep = { t: +T.toFixed(0), d: d, dur: 0, plan: B.plan, L: B.myPlace().level, where: B.where, moved: 0, noticed: false, at: [mo.pos.x, mo.pos.y, mo.pos.z].map((v) => +v.toFixed(1)).join(), you: [p.pos.x, p.pos.y, p.pos.z].map((v) => +v.toFixed(1)).join(), v: +mo.body.speed.toFixed(1), pt: +B.planT.toFixed(1), pd: `${B.pd.why || ''}${B.pd.held ? ' held' : ''}${B.pd.cornered ? ' cornered' : ''}`, near: ((q) => (q ? `${q.how} ${(G.t - q.t).toFixed(1)} s ago, off by ${Math.hypot(q.x - p.pos.x, q.z - p.pos.z).toFixed(1)}` : ''))((B.k.near || {}).player) }; M.eps.push(ep); } ep.end = T; ep.dur += 1 / 30; ep.d = Math.min(ep.d, d); ep.noticed = ep.noticed || !!s.noticed; }
+      const pl = p.zone && p.zone.kind === 'floor' ? p.zone.level : null, same = B.where === 'floor' && mo.level === pl;
+      if (!seen && same && mo.body.speed > 0.4 && d < (mo.body.speed > 2 ? 25 : 9)) M.signsT += 1 / 30;
+      for (const n of G.noises) if (n.src === 'monster' && n.t > dn) { if (n.kind === 'door' && Math.hypot(n.x - p.pos.x, (n.y - p.pos.y) * 1.5, n.z - p.pos.z) < 28 && !seen) M.doors++; } if (G.noises.length) dn = Math.max(dn, G.noises[G.noises.length - 1].t);
+      const k = same ? (d < 8 ? 'under 8 m' : d < 16 ? '8-16 m' : 'same floor') : 'elsewhere'; M.near[k] = (M.near[k] || 0) + 1 / 30;
+      if (G.partner && clyde && G.partner.seeing) M.clyde += 1 / 30;
+    };
+    const keysNow = () => { const q = rnd(); return mode === 'run' ? (q < 0.75 ? { KeyW: true, ShiftLeft: true } : { KeyW: true }) : mode === 'sneak' ? (q < 0.8 ? { KeyW: true, ControlLeft: true } : { KeyW: true }) : (q < 0.08 ? { KeyW: true, ShiftLeft: true } : { KeyW: true }); };
+    let sway = 0;
+    const step = (x, z, keys, tol, max = 12) => { let t = 0, best = 1e9, st = 0; while (t < max && G.state === 'play') { const dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz); if (d < tol) return true; if (d < best - 0.02) { best = d; st = 0; } else if ((st += 1 / 30) > 2.5) return false; const want = Math.atan2(-dx, -dz); p.yaw = want; p.pitch = -0.08;
+      // doors: opened the way you would, walking up to them
+      const f = p.zone && p.zone.floor; if (f) for (const q of f.doors) if (!q.isOpen && !q.lock && Math.hypot(q.mid.x - p.pos.x, q.mid.z - p.pos.z) < 1.4) q.open(p.pos.x, p.pos.z, 1);
+      const L = Math.round(p.pos.y / 4), sd = G.world.stair.door(L); if (sd && !sd.isOpen && Math.hypot(sd.mid.x - p.pos.x, sd.mid.z - p.pos.z) < 1.4 && Math.abs(p.pos.y - L * 4) < 0.6) sd.open(p.pos.x, p.pos.z, 1);
+      frame(keys); t += 1 / 30; } return false; };
+    const look = (sec) => { const y0 = p.yaw; for (let t = 0; t < sec && G.state === 'play'; t += 1 / 30) { p.yaw = y0 + Math.sin(t * 1.1) * 1.9; frame({}); } p.yaw = y0; };
+    const goTo = (x, z) => { const z0 = p.zone; if (!z0 || z0.kind !== 'floor') return false; const g = z0.floor.grid, w = g.nearestWalkable(x, z, 3); if (!w) return false; const pth = g.findPath(p.pos.x, p.pos.z, (w[0] + 0.5) * 0.2, (w[1] + 0.5) * 0.2, 40000); if (!pth) return false; const k = keysNow(); for (const [a, b] of pth) if (!step(a, b, k, 0.4)) return false; return true; };
+    const floorTo = (L1) => { const z0 = p.zone; if (!z0 || z0.kind !== 'floor') return false; const wps = __route({ level: z0.level, x: p.pos.x, z: p.pos.z }, { level: L1, x: 15, z: L1 === 0 ? 24 : 20.7 }); if (!wps) return false; const k = keysNow(); for (const w of wps) { if (w.kind === 'floor' && p.zone && p.zone.kind === 'floor' && p.zone.level === w.level) { if (!goTo(w.x, w.z)) step(w.x, w.z, k, 0.4); } else step(w.x, w.z, k, 0.35); if (G.state !== 'play') return false; } return p.zone && p.zone.kind === 'floor' && p.zone.level === L1; };
+    // where someone looking for the generator goes: the lobby and the security desk, down, along the corridors, back up
+    const SPOTS = { 0: [[33, 10], [25, 10], [12, 9], [11.5, 17.6], [14, 24], [35, 18], [20, 25], [38, 26], [5, 5]], [-1]: [[14, 20], [14, 10], [24, 10], [33, 14], [36, 25], [20, 26], [8, 25]], [-2]: [[14, 20.7], [14, 10], [27.6, 10], [32, 14], [36, 25], [20, 26.5], [6, 6], [36, 16], [20, 4]] };
+    const plan = [[0, 7], [-1, 3], [-2, 7], [0, 4], [-2, 6], [-1, 4], [0, 5], [-2, 9], [-1, 9], [0, 9]]; let legs = 0, fails = 0;
+    outer: for (const [L, n] of plan) {
+      if (p.zone && p.zone.kind === 'floor' && p.zone.level !== L && !floorTo(L)) { fails++; if (G.state === 'play') { G.game.tp(16.8, L * 4, 20.7, Math.PI / 2, 0); skip = G.t - t0 + 5; } }
+      const S = SPOTS[L].slice(); if (L !== 0 || legs) S.sort(() => rnd() - 0.5);
+      for (let i = 0; i < n; i++) { if (G.t - t0 > mins * 60) break outer; if (G.state !== 'play') { for (let k = 0; k < 900 && G.state !== 'play'; k++) frame({}); G.state = 'play'; continue outer; } const q = S[i % S.length]; if (goTo(q[0], q[1])) legs++; if (rnd() < 0.6) look(1 + rnd() * 4); }
+    }
+    M.min = +((G.t - t0) / 60).toFixed(1); M.legs = legs; M.fails = fails; M.stuck = (B.stuckLog || []).length; M.sl = (B.stuckLog || []).slice(-3).map((s) => `${s.level} ${s.x.toFixed(1)},${s.z.toFixed(1)} ${s.plan} ${s.why}`);
+    for (const e of M.eps) { e.d = +e.d.toFixed(1); e.dur = +e.dur.toFixed(1); e.end = +e.end.toFixed(0); }
+    M.log = B.log.slice(-60);
+    return M;
+  }, [mode, seed, mins, clyde]);
+  all.push(r);
+  const f = r.eps[0];
+  console.log(`${mode}${clyde ? '+Clyde' : ''} seed ${seed}: ${r.min} min, seen ${r.eps.length} times (${r.eps.filter((e) => e.noticed).length} outright)${f ? `, first at ${f.t} s, nearest ${Math.min(...r.eps.map((e) => e.d))} m, ${r.eps.reduce((a, e) => a + e.dur, 0).toFixed(0)} s in all` : ''}; signs ${r.signsT.toFixed(0)} s of steps, ${r.doors} doors; hunts ${r.hunts}, caught ${r.kills}${r.killT ? ` (first ${r.killT.toFixed(0)} s)` : ''}, jumps ${r.jumps}, stuck ${r.stuck}${clyde ? `, Clyde saw it ${r.clyde.toFixed(0)} s` : ''}; ${Object.entries(r.near).map(([k, v]) => `${k} ${(v / r.min / 0.6).toFixed(0)}%`).join(', ')} | ${Object.entries(r.plans).map(([k, v]) => `${k} ${v.toFixed(0)}`).join(' ')} (walked ${r.legs}, ${r.fails} lost)`);
+  if (log) { for (const e of r.eps) console.log('   ', JSON.stringify(e)); for (const s of r.sl) console.log('    stuck', s); console.log('   ' + r.log.join('\n   ')); }
+}
+const n = all.length, sum = (f) => all.reduce((a, r) => a + f(r), 0), firsts = all.map((r) => (r.eps[0] ? r.eps[0].t : r.min * 60)).sort((a, b) => a - b);
+console.log(`== early, ${mode}${clyde ? ' with Clyde' : ''}: seen ${(sum((r) => r.eps.length) / n).toFixed(1)} times a run (${(sum((r) => r.eps.reduce((a, e) => a + e.dur, 0)) / n).toFixed(1)} s), never in ${all.filter((r) => !r.eps.length).length} of ${n}; first at ${firsts[n >> 1]} s (median); caught ${sum((r) => r.kills)}; steps ${(sum((r) => r.signsT) / n).toFixed(0)} s and ${(sum((r) => r.doors) / n).toFixed(1)} doors heard; jumps ${sum((r) => r.jumps)}, stuck ${sum((r) => r.stuck)}`);
+await close();
+const often = sum((r) => r.eps.length) / n > 2.5; if (often) console.log('FAIL: seen too often for this early');
+process.exit(sum((r) => r.jumps) || often ? 1 : 0);

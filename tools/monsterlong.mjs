@@ -10,7 +10,7 @@ const seed = Number((process.argv.find((a) => a.startsWith('seed=')) || 'seed=1'
 const { ev, close } = await open({ w: 640, h: 360 });
 const r = await ev(([mins, seed, dbg]) => { window.__dbgLog = dbg;
   const G = __G, I = G.input, mo = G.monster, B = mo.brain;
-  G.game.startHeadless(); G.game.powerOn(); if (G.partner) G.partner.enable(false);
+  G.game.startHeadless(); G.tune = { ...G.tune, shy: false }; G.game.powerOn(); if (G.partner) G.partner.enable(false);
   G.director.insideT = 100; B.debugHear = /debug/.test(location.search + (window.__dbg || ''));
   let rnd = seed * 7919 + 1; const rand = () => { rnd = (rnd * 1103515245 + 12345) & 0x7fffffff; return rnd / 0x7fffffff; };
   const M = { frames: 0, jumps: 0, worst: [], plans: {}, flaps: 0, kills: 0, noticedEps: 0, noticedT: 0, visT: 0, near20: 0, headMax: 0 };

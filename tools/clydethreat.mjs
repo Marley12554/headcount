@@ -7,7 +7,7 @@
 import { open } from './harness.mjs';
 const { ev, close } = await open({ w: 640, h: 360 });
 const r = await ev(() => {
-  const G = __G, T = G.THREE; G.game.startHeadless(); G.game.powerOn(); G.director.cool = 1e9; G.director.canHunt = () => false;
+  const G = __G, T = G.THREE; G.game.startHeadless(); G.tune = { ...G.tune, shy: false }; G.game.powerOn(); G.director.cool = 1e9; G.director.canHunt = () => false;
   const pa = G.partner, p = G.player, mo = G.monster, rows = [], fails = [];
   pa.enable(true); pa.searchCool = 1e9;
   const frame = (keys = {}) => { G.input.keys = keys; G.input.mdx = 0; G.input.mdy = 0; G.game.sim(1 / 30, () => G.world.updateVisibility()); G.input.pressed = {}; };

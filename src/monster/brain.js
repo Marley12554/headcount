@@ -7,6 +7,7 @@ import { G } from '../game/state.js';
 import { planRoute, stairDoorSpot } from '../game/route.js';
 import { STAIR as S, ELEV as EV } from '../world/mapdraw.js';
 import { clamp, damp, angDiff, dampAngle } from '../util.js';
+import * as Shy from './shy.js';
 
 const SS = 0.2;
 const tv = new THREE.Vector3(), tv2 = new THREE.Vector3(), tv3 = new THREE.Vector3();
@@ -68,8 +69,18 @@ export class Brain {
     this.nextGlimpse = 60;
     this.log = [];
   }
-  // it goes for you once the power is on, or from the second time you've seen it (the first is only a glimpse)
-  get canHunt() { const D = G.director; if (!D) return false; if (D.finale) return false; return D.canHunt() || (this.k.noticedN || 0) >= 2; }
+  // the first part of the night, when it keeps out of your way and your sight (shy.js): until the power has been on about a
+  // minute. After that it's round you, then after you
+  get shy() {
+    const D = G.director;
+    if (!D || D.finale || D.canHunt() || (G.tune && G.tune.shy === false)) return false;
+    if (!G.flag('power')) return true;
+    if (this.k.bolderAt === undefined) { this.k.bolderAt = G.t + rand(45, 80); this.nextGlimpse = this.k.bolderAt; this.k.noticedN = 0; }
+    return G.t < this.k.bolderAt;
+  }
+  // it goes for you once you've been on two of the upper floors, or from the second time you've seen it (the first is only a
+  // glimpse, and what you caught sight of while it was keeping out of your way doesn't count)
+  get canHunt() { const D = G.director; if (!D) return false; if (D.finale) return false; return D.canHunt() || ((this.k.noticedN || 0) >= 2 && !this.shy); }
   info() {
     const b = this.k.belief;
     return { plan: this.plan, why: this.why, where: this.where, level: this.mo.level,
@@ -161,11 +172,14 @@ export class Brain {
       this.traces();
     }
     // hearing: every noise since the last look, if it carried this far
+    const shy = this.shy, faint = shy ? [] : null;
     for (const n of G.noises) {
       if (n.t <= this.lastNoiseT) continue;
       if (n.src === 'monster' || this.ownDoor(n)) continue;
-      if (this.hears(n)) this.heard(n);
+      const h = this.hears(n); if (h) this.heard(n);
+      if (shy && (h || Shy.faint(this, n))) faint.push(n);
     }
+    if (shy) Shy.sense(this, faint, dt);
     if (G.noises.length) this.lastNoiseT = Math.max(this.lastNoiseT, G.noises[G.noises.length - 1].t);
     // coming at it: how fast you've been closing on it
     { const dx = mo.pos.x - p.pos.x, dz = mo.pos.z - p.pos.z, dl = Math.hypot(dx, dz) || 1; this.pApproach = damp(this.pApproach || 0, (p.vel.x * dx + p.vel.y * dz) / dl, 3, dt); }
@@ -175,7 +189,7 @@ export class Brain {
     if (nowNoticed && !this.noticed) {
       this.noticedT = 0; this.watchReact = { t: 0, x: p.pos.x, z: p.pos.z, seen: 0 };
       // a new time you've seen it (not the same look, broken for a moment)
-      if (G.t - (K.noticedEnd ?? -1e9) > 6) K.noticedN = (K.noticedN || 0) + 1;
+      if (!shy && G.t - (K.noticedEnd ?? -1e9) > 6) { K.noticedN = (K.noticedN || 0) + 1; K.looked = true; }
     }
     if (!nowNoticed && this.noticed) K.noticedEnd = G.t;
     this.noticed = nowNoticed;
@@ -291,15 +305,17 @@ export class Brain {
     // eating: it carries on unless it sees someone near (then it's the usual rules, below)
     if (this.plan === 'fed' && G.t < this.fedUntil && !((this.seeP || this.seePa) && Math.hypot(this.prey().pos.x - mo.pos.x, this.prey().pos.z - mo.pos.z) < 16)) return;
     if (this.plan === 'goto') return; // (held: walking where it was sent, for tests)
-    // still in the building's lower parts until someone has been inside a while
-    if (this.plan === 'dormant') return;
     const seeing = this.seeP || this.seePa;
     // you've walked right up to it (seen or not, it knows you're there at arm's length): nothing lets its prey
     // bump into it. It takes you
-    if (G.state === 'play' && this.where === 'floor' && p.zone && p.zone.kind === 'floor' && p.zone.level === mo.level && this.plan !== 'hunt' && this.plan !== 'fed' && Math.hypot(p.pos.x - mo.pos.x, p.pos.z - mo.pos.z) < 1.8 && Math.abs(p.pos.y - mo.pos.y) < 1.2 && !mo.blockedTo(p.pos)) {
+    if (G.state === 'play' && this.where === 'floor' && p.zone && p.zone.kind === 'floor' && p.zone.level === mo.level && this.plan !== 'hunt' && this.plan !== 'fed' && Math.hypot(p.pos.x - mo.pos.x, p.pos.z - mo.pos.z) < 1.8 && Math.abs(p.pos.y - mo.pos.y) < 1.2 && !mo.blockedTo(p.pos) && !(this.shy && Shy.slipsBy(this))) {
       this.believe({ who: 'player', where: 'floor', level: mo.level, x: p.pos.x, y: p.pos.y, z: p.pos.z, kind: 'seen', vx: 0, vz: 0 });
       return this.setPlan('hunt', 'they walked right up to it');
     }
+    if (this.shy && Shy.decide(this)) return;
+    if (this.plan === 'avoid') this.setPlan('roam', 'done keeping out of the way');
+    // still in the building's lower parts until someone has been inside a while
+    if (this.plan === 'dormant') return;
     if (seeing) {
       const who = this.prey();
       const d = Math.hypot(who.pos.x - mo.pos.x, who.pos.z - mo.pos.z);
@@ -477,6 +493,7 @@ export class Brain {
     switch (this.plan) {
       case 'dormant': this.doDormant(dt); break;
       case 'roam': this.doRoam(dt); break;
+      case 'avoid': Shy.doAvoid(this, dt); break;
       case 'investigate': this.doInvestigate(dt); break;
       case 'search': this.doSearch(dt); break;
       case 'ambush': this.doAmbush(dt); break;
@@ -661,7 +678,7 @@ export class Brain {
       }
       if (!this.legPath || this.legPath.w !== w || (o.repath && (this.repT -= dt) <= 0)) {
         this.repT = o.repath || 99;
-        const ex0 = o.sneak ? this.sneakCost() : this.avoidCost(), bad = this.stuck ? this.stuck.bad.filter((q) => G.t - q[2] < 30) : [];
+        const ex0 = o.sneak ? this.sneakCost(o.sneak === 2) : this.avoidCost(), bad = this.stuck ? this.stuck.bad.filter((q) => G.t - q[2] < 30) : [];
         const ex = bad.length ? (sx, sz) => { const x = (sx + 0.5) * SS, z = (sz + 0.5) * SS; let c = ex0 ? ex0(sx, sz) : 0; for (const q of bad) if (Math.hypot(x - q[0], z - q[1]) < 0.8) c += 25; return c; } : ex0;
         const pth = f.grid.findPath(mo.pos.x, mo.pos.z, w.x, w.z, 30000, ex) || f.grid.findPath(mo.pos.x, mo.pos.z, w.x, w.z, 30000);
         if (!pth) { this.legs = null; this.note('no way to ' + w.level + ' ' + w.x.toFixed(1) + ',' + w.z.toFixed(1)); return false; }
@@ -760,7 +777,7 @@ export class Brain {
     m.set(((mo.pos.x / 4) | 0) * 100 + ((mo.pos.z / 4) | 0), G.t);
   }
   // path costs: out of your sight where it can manage it, and well round you
-  sneakCost() {
+  sneakCost(hard = false) {
     const p = G.player, mo = this.mo, f = mo.floor, pp = placeOf(p.pos, p.zone);
     if (!f || pp.where !== 'floor' || pp.level !== mo.level) return this.avoidCost();
     const E = p.eyePos(new THREE.Vector3()), g = f.grid, cache = new Map(), leaf = this.avoidCost();
@@ -770,7 +787,7 @@ export class Brain {
       let v = cache.get(k);
       if (v === undefined) {
         const x = cx + 0.5, z = cz + 0.5, dd = Math.hypot(x - E.x, z - E.z);
-        v = dd > 30 ? 0 : (g.losBlocked(x, 1.5, z, E.x, E.y - f.y, E.z, { ignoreDyn: true }) ? 0 : 2.5) + (dd < 3 ? 6 : 0);
+        v = dd > 30 ? 0 : (g.losBlocked(x, 1.5, z, E.x, E.y - f.y, E.z, { ignoreDyn: true }) ? 0 : hard ? 6 : 2.5) + (dd < 3 ? 6 : hard && dd < 7 ? 3 : 0);
         cache.set(k, v);
       }
       // and along the walls, not across the middle of a room, where it would stand out against everything
@@ -806,17 +823,17 @@ export class Brain {
       return;
     }
     if (!this.legs || this.arrived()) {
-      if (this.legs && this.arrived()) { const lis = this.dest && this.dest.where === 'stair'; this.pd.pause = lis ? rand(14, 26) : rand(1.5, 4); this.pd.n = (this.pd.n || 0) + 1; this.legs = null; return; }
+      if (this.legs && this.arrived()) { const lis = this.dest && this.dest.where === 'stair'; this.pd.pause = lis ? rand(14, 26) : this.shy ? rand(8, 20) : rand(1.5, 4); this.pd.n = (this.pd.n || 0) + 1; this.legs = null; return; }
       // now and then it goes and listens in the stairwell, where the sounds of every floor carry
       this.pd.k = (this.pd.k || 0) + 1;
       const b0 = this.k.belief, idle = !b0 || G.t - b0.t > 75;
-      if (!onlyLevels && this.pd.k % (idle ? 3 : 5) === 0) {
+      if (!onlyLevels && !this.shy && this.pd.k % (idle ? 3 : 5) === 0) {
         const L = this.myPlace().level, opts = [...G.world.floors.keys()].filter((q) => q >= -2 && q <= 18).sort((a, b) => Math.abs(a - L) - Math.abs(b - L)).slice(0, 4);
         const ls = opts[(Math.random() * opts.length) | 0];
         if (this.go({ where: 'stair', level: ls }, { speed: 1.2, sneak: true })) return;
       }
-      const dest = this.roamDest(onlyLevels);
-      if (!dest || !this.go(dest, { speed: rand(1.0, 1.25), sneak: true })) { this.pd.pause = 2; return; }
+      const dest = this.shy ? Shy.roamDest(this, onlyLevels) : this.roamDest(onlyLevels);
+      if (!dest || !this.go(dest, { speed: rand(1.0, 1.25), sneak: this.shy ? 2 : true })) { this.pd.pause = 2; return; }
     }
     b.crouch = damp(b.crouch, 0, 2, dt);
     this.walk(dt);
@@ -1086,16 +1103,16 @@ export class Brain {
   // a glimpse it has to walk to: a corner to lean round, the dark end of a long view, or right up behind you
   glimpse(dt) {
     const mo = this.mo, p = G.player, L = mo.level, D = G.director;
-    const phase = D ? D.phase : 1;
+    const phase = D ? D.phase : 1, K0 = this.k;
     if (!this.pd.gl) {
       const slow = p.speed < 0.6, away = !this.lookingAtMe();
       const kinds = [];
-      if (phase >= 1 && slow && away && Math.hypot(p.pos.x - mo.pos.x, p.pos.z - mo.pos.z) < 16) kinds.push('creep');
-      kinds.push('peek', 'peek'); if (phase >= 1) kinds.push('stand');
+      if (phase >= 1 && K0.looked && slow && away && Math.hypot(p.pos.x - mo.pos.x, p.pos.z - mo.pos.z) < 16) kinds.push('creep');
+      kinds.push('peek', 'peek'); if (phase >= 1 && K0.looked) kinds.push('stand');
       const kind = kinds[(Math.random() * kinds.length) | 0];
       let spot = null;
       if (kind === 'peek') {
-        for (const sp of mo.findPeek(L, phase === 0 ? { dmin: 9, dmax: 16, behind: 0.6 } : { dmin: 4, dmax: 13, behind: 1 })) {
+        for (const sp of mo.findPeek(L, phase === 0 || !K0.looked ? { dmin: 9, dmax: 16, behind: 0.6 } : { dmin: 4, dmax: 13, behind: 1 })) {
           if (Math.hypot(sp.x - mo.pos.x, sp.z - mo.pos.z) > 18) continue;
           spot = sp; break;
         }
@@ -1114,7 +1131,7 @@ export class Brain {
     this.pd.gl = null;
     this.nextGlimpse = G.t + (D ? D.nextCool() : 60);
     const ok = gl.kind === 'peek' ? mo.beginPeek(gl.spot) : gl.kind === 'stand' ? mo.beginStand(gl.spot) : mo.beginCreep();
-    if (!ok) this.nextGlimpse = G.t + 10; else this.note('glimpse: ' + gl.kind);
+    if (!ok) this.nextGlimpse = G.t + 10; else { this.k.looked = true; this.note('glimpse: ' + gl.kind); }
     return true;
   }
   wellGlimpse() {

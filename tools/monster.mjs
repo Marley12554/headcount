@@ -7,7 +7,7 @@ const want = (k) => !only.length || only.includes(String(k));
 const { ev, close } = await open({ w: 960, h: 540 });
 await ev(() => {
   const G = __G;
-  G.game.startHeadless(); G.director.cool = 1e9;
+  G.game.startHeadless(); G.director.cool = 1e9; G.tune = { ...G.tune, shy: false }; // (later in the night: early on it keeps out of the way, tools/early.mjs)
   const P = window.__P = {};
   P.quiet = () => {};
   if (G.partner) G.partner.enable(false);

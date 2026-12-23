@@ -1,0 +1,322 @@
+// The first part of the night, before you've seen it properly: it doesn't want to be seen. It goes by its ears (and by
+// your light, on the walls), and is gone by a way you can't see before you get there. What you have of it is what that
+// leaves: steps somewhere, a door moving, a door left open. It only ever walks, as always; if you do come on it, or
+// it has nowhere left to go, it's really there, and as dangerous as ever.
+//
+// When this ends: the power comes on, and about a minute later (Brain.shy). Being caught sight of before that doesn't
+// make it any bolder. After it, it follows you about and lets you have one look, from a distance; from the second one
+// on, or once you've been on two of the upper floors, it hunts.
+import { G } from '../game/state.js';
+import { STAIR as S } from '../world/mapdraw.js';
+import { clamp, damp } from '../util.js';
+
+const SS = 0.2, DOOR = [17.4, 20.6], LAND = [24.5, 12.85];
+const LIFT = new Set([-2, -1, 0, 3, 7, 10]);
+const rand = (a, b) => a + Math.random() * (b - a);
+const inStair = (x, z) => x > S.x0 - 0.05 && x < S.x1 && z > S.z0 && z < S.z1;
+
+// ---------- what it can tell ----------
+// a sound too faint to know what it was, but enough to know someone is there and about where: in an empty building at
+// night, listening for nothing else, it hears a walk from most of a floor away; someone creeping only when they're near
+export function faint(B, n) {
+  const mo = B.mo, me = B.myPlace(), nStair = inStair(n.x, n.z) && n.kind !== 'door', far = n.r * 3.5 + 2;
+  const flat = Math.hypot(n.x - mo.pos.x, n.z - mo.pos.z);
+  if (me.where === 'shaft') return false;
+  if (me.where === 'stair') return nStair || Math.hypot(n.x - DOOR[0], n.z - DOOR[1]) < 6 ? Math.hypot(flat, (n.y - mo.pos.y) * 0.7) < n.r * 3 + 2 : false;
+  if (nStair) {
+    // through this floor's stair door
+    const sd = G.world.stair && G.world.stair.door(mo.level), k = sd && sd.openAmt > 0.3 ? 1 : 0.6;
+    return Math.abs(n.y - mo.pos.y) < 7 && Math.hypot(DOOR[0] - mo.pos.x, DOOR[1] - mo.pos.z) + Math.abs(n.y - mo.pos.y) * 2 < far * k;
+  }
+  if (n.level === mo.level) return flat < Math.min(45, far);
+  // overhead, or underneath
+  return Math.abs(n.level - mo.level) === 1 && n.r >= 4 && flat < n.r * 1.3;
+}
+// your light, where it falls on something it can see: someone is coming, from about there
+function glow(B) {
+  const mo = B.mo, fl = G.flashlight, p = G.player, f = mo.floor;
+  if (!f || B.where !== 'floor' || !fl.on || !(fl.level > 0.5) || !p.zone || p.zone.kind !== 'floor' || p.zone.level !== mo.level) return false;
+  const h = B.headPos(B._gv || (B._gv = mo.pos.clone())), fc = B.facing();
+  for (const a of [0, -0.3, 0.3]) {
+    const c = Math.cos(a), s = Math.sin(a), dx = fl.dir.x * c - fl.dir.z * s, dz = fl.dir.x * s + fl.dir.z * c;
+    const hit = f.grid.raycast(fl.pos.x, fl.pos.y - f.y, fl.pos.z, dx, fl.dir.y, dz, 24); if (!hit || hit.t < 0.65) continue;
+    const t = hit.t - 0.25;
+    const x = fl.pos.x + dx * t, y = fl.pos.y + fl.dir.y * t, z = fl.pos.z + dz * t, ex = x - h.x, ez = z - h.z, d = Math.hypot(ex, ez);
+    if (d > 26 || (d > 5 && (Math.sin(fc) * ex + Math.cos(fc) * ez) / d < -0.35)) continue;
+    if (!f.grid.losBlocked(h.x, h.y - f.y, h.z, x, y - f.y, z)) return true;
+  }
+  return false;
+}
+// two pairs of feet don't sound alike (one of them is metal), so it keeps track of each of you
+export function sense(B, noises, dt) {
+  const K = B.k, p = G.player, N = K.near || (K.near = {});
+  for (const n of noises) {
+    const st = inStair(n.x, n.z) && n.kind !== 'door', e = clamp(Math.hypot(n.x - B.mo.pos.x, n.z - B.mo.pos.z) * 0.12, 0.3, 3.5), who = n.src === 'partner' ? 'partner' : 'player', q = N[who];
+    const x = n.x + rand(-e, e) * 0.5, z = n.z + rand(-e, e) * 0.5, dtq = q && q.level === n.level && q.where === (st ? 'stair' : 'floor') ? n.t - q.t : 0;
+    const v = dtq > 0.2 && dtq < 4 ? [clamp((x - q.x) / dtq, -4.5, 4.5), clamp((z - q.z) / dtq, -4.5, 4.5)] : q && dtq <= 0.2 && dtq > 0 ? [q.vx, q.vz] : [0, 0];
+    N[who] = { who, where: st ? 'stair' : 'floor', level: n.level, x, y: n.y, z, t: G.t, vx: damp(q ? q.vx : 0, v[0], 2, 0.5), vz: damp(q ? q.vz : 0, v[1], 2, 0.5), how: 'heard' };
+  }
+  if ((B.glowT = (B.glowT || 0) - dt) <= 0) {
+    B.glowT = 0.2;
+    if (B.seeP) N.player = { who: 'player', where: p.zone && p.zone.kind === 'floor' ? 'floor' : 'stair', level: B.myPlace().level, x: p.pos.x, y: p.pos.y, z: p.pos.z, t: G.t, vx: p.vel.x, vz: p.vel.y, how: 'seen' };
+    // breathing, clothes: a few steps off, however quietly they go
+    else if (B.where === 'floor' && p.zone && p.zone.kind === 'floor' && p.zone.level === B.mo.level && Math.hypot(p.pos.x - B.mo.pos.x, p.pos.z - B.mo.pos.z) < 5 && !B.mo.blockedTo(p.pos)) N.player = { who: 'player', where: 'floor', level: B.mo.level, x: p.pos.x, y: p.pos.y, z: p.pos.z, t: G.t, vx: p.vel.x, vz: p.vel.y, how: 'heard' };
+    // the stairwell carries even that: a flight or so
+    else if (B.where === 'stair' && p.zone && (p.zone.kind === 'stair' || inStair(p.pos.x, p.pos.z) || Math.hypot(p.pos.x - DOOR[0], p.pos.z - DOOR[1]) < 3) && Math.hypot(p.pos.x - B.mo.pos.x, (p.pos.y - B.mo.pos.y) * 1.3, p.pos.z - B.mo.pos.z) < 9) N.player = { who: 'player', where: inStair(p.pos.x, p.pos.z) ? 'stair' : 'floor', level: Math.round(p.pos.y / 4), x: p.pos.x, y: p.pos.y, z: p.pos.z, t: G.t, vx: p.vel.x, vz: p.vel.y, how: 'heard' };
+    else if (glow(B)) N.player = { who: 'player', where: 'floor', level: B.mo.level, x: p.pos.x + rand(-2, 2), y: p.pos.y, z: p.pos.z + rand(-2, 2), t: G.t, vx: p.vel.x, vz: p.vel.y, how: 'light' };
+    if (B.seePa) { const a = G.partner; N.partner = { who: 'partner', where: 'floor', level: B.mo.level, x: a.pos.x, y: a.pos.y, z: a.pos.z, t: G.t, vx: 0, vz: 0, how: 'seen' }; }
+  }
+}
+// everyone it knows of, freshest first: what it has seen or heard itself, or found (a door left open)
+function known(B, maxAge = 25) {
+  const N = B.k.near || {}, b = B.k.belief, out = [];
+  if (N.player) out.push(N.player);
+  if (N.partner) out.push(N.partner);
+  if (b && !out.some((q) => q.who === b.who && q.t >= b.t - 1)) out.push(b);
+  return out.filter((q) => G.t - q.t < maxAge).sort((a, c) => c.t - a.t);
+}
+export function threat(B, maxAge) { return known(B, maxAge)[0] || null; }
+// the ones that matter to it, where it is now
+function threats(B) { return known(B).filter((q) => concerns(B, q)); }
+// does it matter to it, where it is now
+function concerns(B, q) {
+  const me = B.myPlace();
+  if (me.where === 'shaft') return false;
+  if (me.where === 'stair') return q.where === 'stair' ? Math.abs((q.y ?? q.level * 4) - B.mo.pos.y) < 14 : Math.abs(q.level * 4 - B.mo.pos.y) < 5 && Math.hypot(q.x - DOOR[0], q.z - DOOR[1]) < 14;
+  return q.where === 'stair' ? Math.abs((q.y ?? q.level * 4) - B.mo.pos.y) < 5 : q.level === me.level;
+}
+
+// ---------- where to be instead ----------
+// how far (in steps of 0.2 m) every part of the floor is from here, on foot
+const QX = { q: null };
+function distances(f, from, theirs, out) {
+  const g = f.grid, N = g.SW * g.SH, W = g.SW;
+  if (!out || out.length !== N) out = new Uint16Array(N);
+  out.fill(65535);
+  if (!QX.q || QX.q.length < N) QX.q = new Int32Array(N);
+  const q = QX.q, shut = new Set();
+  // a door that's locked to them (it isn't, to it)
+  if (theirs && f._doorMap) for (const [k, d] of f._doorMap) if (d.lock && !d.isOpen) { const c = k.indexOf(','); shut.add((+k.slice(c + 1)) * g.W + (+k.slice(0, c))); }
+  if (g.navPrep) g.navPrep();
+  let a = 0, b = 0;
+  for (const o of from) { const s = g.nearestWalkable(o.x, o.z, 2), i = s ? s[1] * W + s[0] : -1; if (i >= 0 && out[i]) { out[i] = 0; q[b++] = i; } }
+  while (a < b) {
+    const c = q[a++], cx = c % W, cz = (c / W) | 0, d = out[c] + 1;
+    for (let k = 0; k < 4; k++) {
+      const nx = cx + (k === 0 ? 1 : k === 1 ? -1 : 0), nz = cz + (k === 2 ? 1 : k === 3 ? -1 : 0), i = nz * W + nx;
+      if (!g.navOk(nx, nz) || out[i] !== 65535) continue;
+      if (shut.size && shut.has(((nz / 5) | 0) * g.W + ((nx / 5) | 0))) continue;
+      out[i] = d; q[b++] = i;
+    }
+  }
+  return out;
+}
+const at = (f, D, x, z) => { const w = f.grid.nearestWalkable(x, z, 1); return w ? D[w[1] * f.grid.SW + w[0]] * SS : 1e5; };
+// the places they could be looking from within the next few seconds: where they are, and round about as far as they
+// could have walked, more of it the way they're going
+function eyes(f, Q, D) {
+  const g = f.grid, out = [], c = B0.cands;
+  for (const q of Q) {
+    const v = Math.hypot(q.vx || 0, q.vz || 0), R = clamp(6 + v * 1.2 + (G.t - q.t) * 1.2, 6, 15), top = out.length + (Q.length > 1 ? 9 : 14);
+    out.push([q.x, q.z, 3]);
+    // where they'll be, going on as they are
+    if (v > 0.5) for (const k of [1.2, 2.4]) { const w = g.nearestWalkable(q.x + q.vx * k, q.z + q.vz * k, 1); if (w) out.push([(w[0] + 0.5) * SS, (w[1] + 0.5) * SS, 2]); }
+    for (let n = 0; n < 90 && out.length < top; n++) {
+      const s = c[(Math.random() * c.length) | 0], dx = s[0] - q.x, dz = s[1] - q.z, l = Math.hypot(dx, dz); if (l > R * 1.3) continue;
+      const ahead = v > 0.4 ? (dx * q.vx + dz * q.vz) / (l * v || 1) : 0;
+      if (D[g.si(Math.floor(s[0] * 5), Math.floor(s[1] * 5))] * SS < R * (1 + ahead * 0.5)) out.push([s[0], s[1], 1 + ahead * 0.6]);
+    }
+  }
+  return out;
+}
+// anyone on the stairs is about to come in by this floor's door
+const comingIn = (Q) => Q.map((q) => (q.where === 'stair' ? { ...q, x: DOOR[0], z: DOOR[1], vx: 0, vz: 0 } : q));
+const B0 = { cands: null };
+function exposure(f, E, x, z) {
+  let s = 0, w = 0;
+  for (const e of E) { w += e[2]; if (!f.grid.losBlocked(e[0], 1.6, e[1], x, 1.5, z, { ignoreDyn: true }) || !f.grid.losBlocked(e[0], 1.6, e[1], x, 2.2, z, { ignoreDyn: true })) s += e[2]; }
+  return s / w;
+}
+// how much of its floor can see this spot (0: a nook, 1: the middle of everything)
+function open(B, level, c) {
+  const M = B.openM || (B.openM = new Map()), k = level * 1e6 + ((c[0] * 5) | 0) * 1000 + ((c[1] * 5) | 0);
+  let v = M.get(k); if (v !== undefined) return v;
+  const f = G.world.floors.get(level), C = B.mo.candidates(level).all; let n = 0, s = 0;
+  for (let i = 7; n < 24 && i < C.length * 3; i += 97) { const q = C[i % C.length], d = Math.hypot(q[0] - c[0], q[1] - c[1]); if (d > 24 || d < 2) continue; n++; if (!f.grid.losBlocked(q[0], 1.6, q[1], c[0], 1.6, c[1], { ignoreDyn: true })) s++; }
+  M.set(k, v = n ? s / n : 1); return v;
+}
+// somewhere to go to ground on a floor: a corner little of it can see, not by the stairs or the lifts
+export function nook(B, level, tries = 26) {
+  const C = B.mo.candidates(level).all, mo = B.mo; let best = null, bs = -1e9;
+  for (let n = 0; n < tries; n++) {
+    const c = C[(Math.random() * C.length) | 0]; if (!c) continue;
+    const dS = Math.hypot(c[0] - DOOR[0], c[1] - DOOR[1]), here = level === mo.level ? Math.hypot(c[0] - mo.pos.x, c[1] - mo.pos.z) : 0;
+    const sc = -open(B, level, c) * 5 + Math.min(dS, 14) * 0.12 - Math.max(0, here - 18) * 0.08 + Math.random();
+    if (sc > bs) { bs = sc; best = c; }
+  }
+  return best && { where: 'floor', level, x: best[0], z: best[1] };
+}
+// which other floor to go off to
+function otherFloor(B, L) {
+  const me = B.myPlace().level, K = B.k; let best = null, bs = -1e9;
+  for (const q of G.world.floors.keys()) {
+    if (q === L || q > 14 || (q === me && B.where === 'floor')) continue;
+    const d = Math.abs(q - me), s = K.floorSeen.get(q), sc = -d * 0.22 + (s !== undefined && G.t - s < 90 ? -1.5 : 0) + Math.random() * 1.6;
+    if (sc > bs) { bs = sc; best = q; }
+  }
+  return best;
+}
+
+// going there, along the way it would walk: is it in anyone's sight, or cutting across in front of them
+function wayThere(f, E, mine, their, late, x, z, from) {
+  const g = f.grid, W = g.SW, w = g.nearestWalkable(x, z, 1); if (!w) return 1;
+  let i = w[1] * W + w[0], n = 0, bad = 0, k = 0;
+  while (mine[i] > 0 && n++ < 400) {
+    let b = i; for (const j of [i + 1, i - 1, i + W, i - W]) if (mine[j] < mine[b]) b = j;
+    if (b === i) break; i = b;
+    if (n % 9) continue;
+    const m = mine[i] * SS, t = their[i] * SS - late; if (m < 0.8) break;
+    k++; if (m * 0.7 + 1.5 > t) bad += 1.5; else { const v = exposure(f, E, ((i % W) + 0.5) * SS, (((i / W) | 0) + 0.5) * SS); bad += v; }
+  }
+  return k ? bad / k + Math.min(bad, 4) * 0.25 : 0;
+}
+// the way out: {dest, legs?, why, cornered}. A spot here they can't see from anywhere they'll be in the next moments and
+// that it gets to well before they could, or off this floor altogether, by the stairs or up the lift shaft
+function wayOut(B, Q) {
+  const mo = B.mo, f = mo.floor, g = f.grid, cands = mo.candidates(mo.level).all, W = g.SW; B0.cands = cands;
+  const T = comingIn(Q), late = clamp((G.t - Q[0].t) * 1.2, 0, 8), stairs = Q.some((q) => q.where === 'stair');
+  const mine = B.dM = distances(f, [mo.pos], false, B.dM), their = B.dT = distances(f, T, true, B.dT), E = eyes(f, T, their);
+  const near = at(f, their, mo.pos.x, mo.pos.z) - late;
+  const ok = (m, t) => m * 0.85 + 2.5 < t - late;
+  let list = [];
+  const tryIt = (x, z, m, t, extra, o) => { list.push([-exposure(f, E, x, z) * 7 - m * 0.06 + Math.min(t, 30) * 0.1 + extra + Math.random() * 0.4, x, z, o]); };
+  for (let n = 0, k = 0; n < 130 && k < 34; n++) {
+    const c = cands[(Math.random() * cands.length) | 0], i = Math.floor(c[1] * 5) * W + Math.floor(c[0] * 5), m = mine[i] * SS, t = their[i] * SS;
+    if (m > 45 || !ok(m, t) || t < 11) continue;
+    k++; tryIt(c[0], c[1], m, t, -open(B, mo.level, c) * 1.5, { dest: { where: 'floor', level: mo.level, x: c[0], z: c[1] }, why: 'out of their way, on this floor' });
+  }
+  // off the floor: better, when they're this near, or have been about here a while
+  const L2 = otherFloor(B, mo.level), leave = near < 30 ? 3.5 : 1.8;
+  if (L2 !== null) {
+    const sd = G.world.stair && G.world.stair.door(mo.level), ms = at(f, mine, DOOR[0], DOOR[1]), ts = at(f, their, DOOR[0], DOOR[1]);
+    const to = nook(B, L2, 14);
+    if (!stairs && to && sd && sd.monsterOk !== false && ok(ms + 2, ts)) tryIt(DOOR[0], DOOR[1], ms, Math.max(ts, 20), leave, { dest: to, why: 'off this floor, by the stairs' });
+    const ml = at(f, mine, LAND[0], LAND[1]), tl = at(f, their, LAND[0], LAND[1]), el = G.world.elev;
+    if (LIFT.has(mo.level) && !(el && Math.abs(el.y - mo.pos.y) < 5) && ok(ml + 8, tl)) {
+      const L3 = [...LIFT].filter((l) => l !== mo.level && l <= 7 && !Q.some((q) => q.level === l) && G.world.floors.has(l)).sort((a, b) => Math.abs(a - mo.level) - Math.abs(b - mo.level) + rand(-1, 1))[0];
+      const up = L3 !== undefined && nook(B, L3, 14), legs = up && B.shaftLegs({ level: mo.level }, up, () => true);
+      if (legs) tryIt(LAND[0], LAND[1], ml, Math.max(tl, 20), leave - 0.5, { dest: up, legs, why: 'off this floor, up the lift shaft' });
+    }
+  }
+  const pick = () => {
+    let best = null, bs = -1e9;
+    list.sort((a, b) => b[0] - a[0]);
+    for (const c of list.slice(0, 9)) { const sc = c[0] - wayThere(f, E, mine, their, late, c[1], c[2]) * 6; if (sc > bs) { bs = sc; best = c[3]; } }
+    return best && { ...best, near };
+  };
+  if (list.length) return pick();
+  // nothing it can get to first: the least bad corner, and still
+  for (let n = 0; n < 60; n++) {
+    const c = cands[(Math.random() * cands.length) | 0], i = Math.floor(c[1] * 5) * W + Math.floor(c[0] * 5), m = mine[i] * SS, t = their[i] * SS;
+    if (m > 14 || m > t + 1) continue;
+    tryIt(c[0], c[1], m, t, 0, { dest: { where: 'floor', level: mo.level, x: c[0], z: c[1] }, why: 'nowhere left to go: into a corner', cornered: true });
+  }
+  return list.length ? pick() : null;
+}
+
+// ---------- deciding ----------
+// the two of you have all but walked into each other round a corner, you weren't coming at it, and it has somewhere to go:
+// it goes (once: stay on it and it takes you, as it would any time)
+export function slipsBy(B) {
+  const K = B.k;
+  if ((B.pApproach || 0) > 0.6 || (B.plan === 'avoid' && (B.pd.cornered || B.planT > 1.5))) return false;
+  if (B.plan !== 'avoid' && G.t - (K.slipT ?? -1e9) < 30) return false;
+  if (B.plan !== 'avoid') K.slipT = G.t;
+  return true;
+}
+// true if it has settled what to do (the rest of Brain.decide is for later in the night)
+export function decide(B) {
+  const mo = B.mo, p = G.player, K = B.k;
+  if (B.plan === 'hunt') {
+    // it was made to go for you (you had it cornered, or something set it off): it sees that through, then it's gone again
+    if (B.seeP || B.seePa || B.planT < 5 || (K.belief && G.t - K.belief.t < 6)) return true;
+  } else if (B.seeP && mo.level !== null) {
+    const d = Math.hypot(p.pos.x - mo.pos.x, p.pos.z - mo.pos.z);
+    // right up to it, with nowhere to go: that's not safe, now or ever
+    if (d < 3 && B.noticed && (B.pApproach || 0) > 0.35 && (B.plan !== 'avoid' || B.pd.cornered || B.planT < 0.6 || B.planT > 4)) { B.setPlan('hunt', 'cornered: it goes for them'); return true; }
+  }
+  const q = threats(B)[0];
+  if (q) { if (B.plan !== 'avoid') B.setPlan('avoid', q.how === 'light' ? 'a light, coming this way' : B.seeP ? 'someone, there' : 'someone is coming'); return true; }
+  if (B.plan === 'avoid' && B.legs && !B.arrived()) return true;
+  if (B.plan === 'dormant') return true;
+  if (B.plan !== 'roam') B.setPlan('roam', 'nobody near: about its own business, out of sight');
+  return true;
+}
+export function doAvoid(B, dt) {
+  const mo = B.mo, bd = mo.body, d = B.pd, Q = threats(B), q = Q[0];
+  d.look = (d.look || 0) - dt;
+  if (B.where === 'floor' && q && d.look <= 0) {
+    d.look = B.seeP ? 0.3 : 0.5;
+    const moving = B.legs && !B.arrived();
+    let go = !moving && !d.held;
+    if (d.on !== q.t) {
+      // new word of them: is where it is (or is going) still good?
+      d.on = q.t;
+      const f = mo.floor, T = comingIn(Q); B0.cands = mo.candidates(mo.level).all;
+      const D = B.dT = distances(f, T, true, B.dT), E = eyes(f, T, D), here = at(f, D, mo.pos.x, mo.pos.z);
+      const coming = T.some((o) => { const v = Math.hypot(o.vx || 0, o.vz || 0), l = Math.hypot(mo.pos.x - o.x, mo.pos.z - o.z) || 1; return v > 0.6 && ((mo.pos.x - o.x) * o.vx + (mo.pos.z - o.z) * o.vz) / (v * l) > 0.3; });
+      if (!moving) {
+        // out of sight of anywhere they'll be, and not in their way: it stays put, listening
+        const e = exposure(f, E, mo.pos.x, mo.pos.z); d.held = here > (coming ? 18 : 12) && e < 0.08; go = !d.held; if (d.held) B.legs = null;
+      } else if (B.goOpts) {
+        // nearer than it thought: quicker
+        if (here < 28 || B.seeP) B.goOpts.speed = Math.max(B.goOpts.speed, here < 18 || B.seeP ? 4.2 : 3);
+        d.re = (d.re || 0) - 0.5;
+        if (d.re <= 0) {
+          if (!d.off && B.dest) go = at(f, D, B.dest.x, B.dest.z) < 8 || exposure(f, E, B.dest.x, B.dest.z) > 0.3;
+          else { const w = B.legs[B.li]; go = !!w && w.kind === 'floor' && w.level === mo.level && at(f, D, w.x, w.z) < Math.hypot(w.x - mo.pos.x, w.z - mo.pos.z) + 3; }
+        }
+      }
+    }
+    if (go) {
+      const w = wayOut(B, Q);
+      if (w) {
+        if (d.why !== w.why) B.note('avoid: ' + w.why); d.why = w.why; d.cornered = !!w.cornered; d.off = w.dest.level !== mo.level; d.held = false; d.re = 1.5;
+        const speed = w.near < 18 || B.seeP ? 4.2 : w.near < 28 ? 3 : 1.8;
+        if (B.go(w.dest, { speed, sneak: 2, stopAt: 0.4 }) && w.legs) { B.legs = w.legs; B.li = 0; }
+      }
+    }
+  } else if (B.where === 'stair' && q && d.look <= 0) {
+    d.look = 1;
+    // on the stairs, and someone else is, or is about to be: off them by the nearest door on the side away from them
+    const s = Q.find((o) => o.where === 'stair') || q, y = s.where === 'stair' ? s.y ?? s.level * 4 : s.level * 4, gap = mo.pos.y - y, up = d.up && gap * d.up > -1.2 ? d.up : gap > 0.3 ? 1 : gap < -0.3 ? -1 : Math.random() < 0.5 ? 1 : -1;
+    if (!d.off || !B.legs || B.arrived() || d.up !== up) {
+      const L = [...G.world.floors.keys()].filter((l) => { const k = G.world.stair.door(l); return k && k.monsterOk !== false && !Q.some((o) => o.level === l && o.where !== 'stair') && (up > 0 ? l * 4 >= mo.pos.y - 0.5 : l * 4 <= mo.pos.y + 0.5); }).sort((a, b) => Math.abs(a * 4 - mo.pos.y) - Math.abs(b * 4 - mo.pos.y))[0];
+      const to = L !== undefined && nook(B, L, 14);
+      if (to && B.go(to, { speed: 3, sneak: 2, stopAt: 0.4 })) { d.off = true; d.up = up; B.note('avoid: off the stairs, onto ' + L); }
+    }
+  }
+  if (B.legs && !B.arrived()) { bd.crouch = damp(bd.crouch, 0.2, 2, dt); if (!B.walk(dt) && !B.legs) d.held = false; return; }
+  // there: down, still, listening toward them
+  bd.speed = damp(bd.speed, 0, 8, dt); bd.crouch = damp(bd.crouch, 0.45, 1.5, dt);
+  if (q) { bd.lookW = 1; bd.look.set(q.x, (q.y ?? 0) + 1.4, q.z); }
+}
+// nobody near: it moves about the building, corner to corner, and stops a long while in each to listen. Not on the floor
+// they were last on, if it knows
+export function roamDest(B, only) {
+  const mo = B.mo, q = threat(B, 240), me = B.myPlace(), L0 = me.where === 'floor' ? mo.level : me.level;
+  let level = L0;
+  const stay = q && q.level === L0 && G.t - q.t < 60;
+  // (where it lay to begin with is where people go first, for the power: it doesn't stay there)
+  if (!stay && (L0 === -2 || (B.pd.n || 0) >= 2 || (q && q.level === L0) || !G.world.floors.has(L0))) {
+    let bs = -1e9;
+    for (const L of only || G.world.floors.keys()) {
+      if (L > 14 || !G.world.floors.has(L) || (q && q.level === L && G.t - q.t < 150)) continue;
+      // near them, by a floor or two, rather than off at the other end of the building
+      const sc = -Math.abs(L - (q ? q.level : L0)) * 0.12 - (L === L0 ? 0.5 : 0) - (L === -2 ? 0.45 : 0) + Math.random();
+      if (sc > bs) { bs = sc; level = L; }
+    }
+    if (level !== L0) B.pd.n = 0;
+  }
+  return nook(B, level);
+}

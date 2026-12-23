@@ -5,7 +5,7 @@ import { execSync } from 'child_process';
 const [CW, CH] = (process.argv[2] || '1280x720').split('x').map(Number);
 const { ev, shot, close, page } = await open({ w: CW, h: CH });
 await ev(() => {
-  const G = __G; G.game.startHeadless(); G.director.cool = 1e9; if (G.partner) G.partner.enable(false); G.game.powerOn();
+  const G = __G; G.game.startHeadless(); G.tune = { ...G.tune, shy: false }; G.director.cool = 1e9; if (G.partner) G.partner.enable(false); G.game.powerOn();
   G.director.insideT = 200; G.director.canHunt = () => true;
 });
 const cases = [

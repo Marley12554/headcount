@@ -4,7 +4,7 @@
 import { open } from './harness.mjs';
 let bad = 0;
 const { ev, close } = await open({ w: 320, h: 180 });
-await ev(() => { const G = __G; G.game.startHeadless(); G.flashlight.toggle(true); });
+await ev(() => { const G = __G; G.game.startHeadless(); G.tune = { ...G.tune, shy: false }; G.flashlight.toggle(true); });
 for (const [lvl, x, y, z] of [[-1, 24, -4, 12], [-2, 24, -8, 12]]) {
   const r = await ev(([x, y, z]) => {
     const G = __G, D = G.director, mo = G.monster; mo.vanish(); D.insideT = 0; D.cool = 80; D.encounters = 0; D.pending = null;
