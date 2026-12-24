@@ -726,7 +726,7 @@ export class Monster {
       b.headGoal = this.headGoalFor(goal, h, b.headGoal || new THREE.Vector3());
       b.look.copy(h); b.lookW = 1;
       b.s.bite = sc ? lerp(0.9, -1, clamp((t - C_SCREAM) / 0.08, 0, 1)) : 0.9 * smooth(t / 0.3);
-      if (sc && !e.screamed) { e.screamed = true; if (G.audio) { G.audio.play('mjaw', { pos: this.face, vol: 1 }); G.audio.play('scare', { pos: { x: h.x + ux * 0.4, y: h.y, z: h.z + uz * 0.4 }, vol: 1 }); } }
+      if (sc && !e.screamed) { e.screamed = true; if (G.audio) { G.audio.play('mjaw', { pos: this.face, vol: 1 }); G.audio.blare({ pos: { x: h.x + ux * 0.4, y: h.y, z: h.z + uz * 0.4 } }); } }
       // its hands on his shoulders; at the end one of them goes to his head, and wrenches it off
       const rx = uz, rz = -ux, k = smooth((t - C_REACH) / (C_TEAR - C_REACH)), y = smooth((t - C_TEAR) / 0.2);
       for (const a of b.arms) {
@@ -735,7 +735,7 @@ export class Monster {
         if (a === b.arms[0] && k > 0) { a.target.lerp(tv.set(h.x + rx * a.sx * (0.13 + 0.45 * y), h.y + 0.1 + 0.2 * y, h.z + rz * a.sx * (0.13 + 0.45 * y)), k); a.elbow.y += 0.3 * k; }
       }
     }
-    if (t > C_TEAR && !e.torn) { e.torn = true; this.headOff.tear(pa, b.handWorld(0, tv)); pa.lightsOut(); }
+    if (t > C_TEAR && !e.torn) { e.torn = true; if (G.audio) G.audio.blareEnd(); this.headOff.tear(pa, b.handWorld(0, tv)); pa.lightsOut(); }
     if (e.torn && !e.tossed) this.headOff.carry(b.handWorld(0, tv), dt);
     if (t > C_TEAR + 0.2 && !e.tossed) { e.tossed = true; this.headOff.toss(tv.set(-uz * 1.4 - ux * 0.4, 1.3, ux * 1.4 - uz * 0.4)); }
     if (t > C_DROP && !e.held) { e.held = true; pa.taken(); this.letGo(); }
@@ -972,7 +972,7 @@ export class Monster {
     b.headGoal = this.headGoalFor(goal, e, b.headGoal || new THREE.Vector3());
     b.s.bite = sc ? lerp(0.9, -1, clamp((t - K_SCREAM) / 0.08, 0, 1)) : 0.9 * smooth(t / 0.22);
     b.tilt = damp(b.tilt, 0.3, 6, dt);
-    if (sc && !E.screamed) { E.screamed = true; G.audio.play('mjaw', { pos: this.face, vol: 1 }); G.audio.play('scare', { vol: 1 }); }
+    if (sc && !E.screamed) { E.screamed = true; G.audio.play('mjaw', { pos: this.face, vol: 1 }); G.audio.blare(); }
     const rx = uz, rz = -ux; // right of the line from it to the player
     // its hands on your shoulders, at the edges of what you can see, its arms coming round from either side
     for (const a of b.arms) {
@@ -980,10 +980,10 @@ export class Monster {
       this.reach(a, e, ux, uz, rx, rz, 0.33, 0.2, 0.25, 0.85, 1.0, 0.02);
     }
     if (t >= K_BLACK && !E.black) {
-      // black, and the scream cut dead with it
+      // black, at the height of the blare: everything else is cut with it, the blare holds on for half a second more
       E.black = true;
       G.ui.fadeBlack(1, 0);
-      G.audio.setDuck(0.0, 0.012);
+      G.audio.setDuck(0.0, 0.012); G.audio.blareEnd();
       G.deaths++;
       p.encShake = 0; p.shake = 0;
       this.letGo(); b.s.bite = 0;

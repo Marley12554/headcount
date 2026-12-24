@@ -2,6 +2,7 @@
 import { clamp, rr } from '../util.js';
 import { renderStep } from './steps.js';
 import { TURNSTILE_CLIPS } from './turnstileClips.js';
+import { BLARE } from './blareClip.js';
 import { renderBreath } from './breath.js';
 import { cricketPatch } from './crickets.js';
 import { audioSessionType } from './pwa.js';
@@ -114,9 +115,9 @@ export class Audio {
     window.addEventListener('pageshow', () => this.wake());
     ctx.addEventListener('statechange', () => this.wake());
     for (const e of ['touchend', 'click', 'keydown']) window.addEventListener(e, () => this.wake(), { capture: true, passive: true });
-    // the turnstile's recorded pieces, decoded once
+    // the turnstile's recorded pieces and the kill's blare, decoded once
     this.tsBufs = {};
-    for (const [k, url] of Object.entries(TURNSTILE_CLIPS)) {
+    for (const [k, url] of Object.entries({ ...TURNSTILE_CLIPS, blare: BLARE })) {
       const bin = atob(url.split(',')[1]), arr = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
       ctx.decodeAudioData(arr.buffer).then((b) => { this.tsBufs[k] = b; }, () => {});
@@ -134,7 +135,7 @@ export class Audio {
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = 0.005; comp.release.value = 0.2;
     this.master.connect(comp); comp.connect(ctx.destination);
-    this.duck = ctx.createGain(); this.duck.connect(this.master); // death/silence duck for everything but "fx2"
+    this.duck = ctx.createGain(); this.duck.connect(this.master); // death/silence duck for everything but the kill's blare
     // ambience bus with presence filter
     this.ambF = ctx.createBiquadFilter(); this.ambF.type = 'lowpass'; this.ambF.frequency.value = 18000;
     this.amb = ctx.createGain(); this.amb.gain.value = 1;
@@ -167,6 +168,28 @@ export class Audio {
   setInSilent(on) {
     if (!audioSessionType(on) || !this.ok || document.hidden) return;
     this.ctx.suspend().then(() => this.wake(), () => this.wake());
+  }
+  // the kill's blare. It runs on into the black, where everything else is cut: so it goes round the duck, with an echo of
+  // its own. Your own death: right in your ears, close, and echo and all it stops dead. At `pos`: from there, in the room
+  // you're in, and the room rings on a little. blareEnd says where the death
+  // came (0.6 s in, later if the frames are slow), and it stops 0.55 s after that; by itself, 1.66 s in
+  blare({ pos = null, vol = 0.9, rev = 0.35 } = {}) {
+    const buf = this.ok && this.tsBufs.blare; if (!buf) return;
+    const ctx = this.ctx, s = this.src(buf, false), g = this.gain(1), d = this.gain(vol); s.connect(g); g.connect(d); let last = d;
+    if (pos) {
+      last = ctx.createPanner(); last.panningModel = 'HRTF'; last.distanceModel = 'inverse'; last.refDistance = 2.4; last.rolloffFactor = 1; last.maxDistance = 80;
+      if (last.positionX) { last.positionX.value = pos.x; last.positionY.value = pos.y; last.positionZ.value = pos.z; } else last.setPosition(pos.x, pos.y, pos.z);
+      d.connect(last);
+    }
+    last.connect(this.master);
+    const c = ctx.createConvolver(), w = this.gain(rev * 0.6 * (pos ? this.revWet : 0.25)); c.buffer = this.irs[pos ? this.curRev : 'outside']; last.connect(c); c.connect(w); w.connect(this.master);
+    s.start(); this.blaring = { s, g, w, wet: w.gain.value, ring: pos ? 0.5 : 0 }; this.blareEnd(1.6);
+  }
+  blareEnd(wait = 0.49, fade = 0.06) {
+    const B = this.blaring; if (!B) return;
+    const t = this.ctx.currentTime, a = t + wait, z = a + fade;
+    for (const [v, k, e] of [[B.g.gain, 1, z], [B.w.gain, B.wet, z + B.ring]]) { v.cancelScheduledValues(t); v.setValueAtTime(k, t); v.setValueAtTime(k, a); v.linearRampToValueAtTime(0, e); }
+    B.s.stop(z + 0.01);
   }
   setVolume(v) { this.vol = v; if (this.ok) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
   setReverb(name, wet = 0.3) {
@@ -661,14 +684,6 @@ const SOUNDS = {
   buzz(d, t, o) { this.tone(d, t, { f: 110, dur: o.dur || 0.4, vol: 0.12, type: 'sawtooth', curve: 'lin' }); },
   sting(d, t) { // low distorted swell for death cut (not a jump scare stinger: very low)
     this.tone(d, t, { f: 30, f2: 22, dur: 2.5, vol: 0.5, a: 0.4, curve: 'lin' });
-  },
-  // the catch: a torn, rising shriek over a hit, short and loud (not clipped: the layers stay well under full scale)
-  scare(d, t) {
-    this.thump(d, t, { f: 46, vol: 0.9, dur: 0.5 });
-    for (const [f0, f1, k] of [[420, 1250, 1], [610, 1720, 0.7], [890, 2380, 0.45]]) this.tone(d, t + 0.01, { f: f0, f2: f1, dur: 0.62, vol: 0.075 * k, type: 'sawtooth', a: 0.012, curve: 'lin' });
-    const n = this.noiseBurst(d, t, { dur: 0.7, f: 900, q: 1.6, vol: 0.42, a: 0.008, curve: 'lin' });
-    n.fl.frequency.setValueAtTime(700, t); n.fl.frequency.exponentialRampToValueAtTime(3400, t + 0.5);
-    this.noiseBurst(d, t, { dur: 0.35, f: 180, type: 'lowpass', q: 0.7, vol: 0.5, a: 0.005, buf: this.brown });
   },
   hit(d, t) { this.thump(d, t, { f: 50, vol: 1, dur: 0.6 }); },
   wiper(d, t) { this.noiseBurst(d, t, { dur: 0.4, f: 1000, q: 2, vol: 0.06, a: 0.1, curve: 'lin' }); },

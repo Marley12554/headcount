@@ -382,7 +382,7 @@ export class Game {
       if (G.director) G.director.onRespawn();
       if (G.heart) G.heart.reset();
       G.state = 'play';
-      this.duck = 1; G.audio.setDuck(1, 1.5);
+      this.duck = 1; G.audio.setDuck(1, 1.5); G.audio.blareEnd(0, 0.05);
       G.renderer.uniforms.redTint.value = 0;
       wait(0.6, () => G.ui.fadeBlack(0, 2200));
     };
