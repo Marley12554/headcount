@@ -48,7 +48,55 @@ const PLACE = `
 }
 `;
 
+// a brick path, worked out point by point: 20 by 10 cm bricks in running bond, each a little askew, tilted, higher or
+// lower than the next, corners knocked off, now and then one sunk or gone; the joints between them lie about a
+// centimetre down, filled with sand. Heights in metres, 0 at the top of the highest brick
+const BRICK = `
+const float BR_D = 0.016; // as deep as anything goes
+float brH(vec2 p, out vec2 id, out float e) {
+  vec2 c = p / vec2(0.2, 0.1); float row = floor(c.y);
+  c.x += 0.5 * mod(row, 2.0) + (fract(row * 0.377) - 0.5) * 0.14;
+  id = vec2(floor(c.x), row);
+  vec2 q = (fract(c) - 0.5) * vec2(0.2, 0.1);
+  vec4 k = atHash(id + 57.0), n = textureLod(atNoise, p * 1.7, 0.0);
+  q += (k.y - 0.5) * 0.06 * vec2(-q.y, q.x);
+  vec2 w = vec2(0.1, 0.05) - abs(q) - 0.0042 - 0.0026 * k.xw;
+  e = min(min(w.x, w.y), 0.007 - length(max(0.007 - w, 0.0))) + (n.b - 0.5) * 0.006;
+  if (k.z > 0.66) e = min(e, length(q - sign(k.xy - 0.5) * vec2(0.1, 0.05)) - 0.01 - 0.07 * (k.z - 0.66) + (n.g - 0.5) * 0.03);
+  float top = -0.003 * k.w - 0.006 * step(0.955, k.x) + dot(q, k.zw - 0.5) * 0.06 + (n.g - 0.5) * 0.002;
+  if (fract(k.x * 13.7) < 0.013) top = -0.0145 + (n.r - 0.5) * 0.004;
+  return clamp(mix(-0.0115 + (n.r - 0.5) * 0.007, top, smoothstep(0.0, 0.0055, e)), -BR_D, 0.0);
+}
+vec2 brId, brSlope; float brE, brF;
+`;
+
 const LAY = {
+  // (see BRICK) the eye looks down into the joints: the point it really meets is found by walking along its line of
+  // sight, near by only; further off the slopes and then the joints fade out before they could flicker
+  brick: (o) => `
+  atTuv = atP / vec2(${f(o.size[0])}, ${f(o.size[1])}); atDx = dFdx(atTuv); atDy = dFdy(atTuv);
+  float brX = length(dFdx(atP)), brY = length(dFdy(atP)); brF = sqrt(brX * brY) * 0.6 + max(brX, brY) * 0.3;
+  vec3 brV = vAtW - cameraPosition; float brDist = length(brV); vec2 brP = atP;
+  float brNear = 1.0 - smoothstep(4.0, 7.0, brDist);
+  if (brNear > 0.0 && atUp > 0.5) {
+    vec2 brS = brV.xz / max(-brV.y, 0.001); brS *= min(1.0, 3.0 / max(length(brS), 0.001)) * BR_D * brNear;
+    float brA = 0.0, brPd = 0.0;
+    for (int i = 0; i <= 6; i++) {
+      float t = float(i) / 6.0, d = -brH(atP + brS * t, brId, brE) / BR_D - t;
+      if (d <= 0.0) { brA = i == 0 ? 0.0 : t - (d / (d - brPd)) / 6.0; break; }
+      brPd = d; brA = t;
+    }
+    brP += brS * brA;
+  }
+  float brH0 = brH(brP, brId, brE); brSlope = vec2(0.0);
+  float brFine = 1.0 - smoothstep(0.0025, 0.013, brF);
+  if (brFine > 0.0) {
+    vec2 a; float b, d = max(0.0016, brF * 0.5);
+    brSlope = vec2(brH(brP + vec2(d, 0.0), a, b) - brH0, brH(brP + vec2(0.0, d), a, b) - brH0) / d;
+    brSlope *= min(1.0, 0.85 / max(length(brSlope), 0.001)) * brFine; // (steeper, and a joint a pixel wide went dead black here and there)
+  }
+  atUv = brP / vec2(${f(o.size[0])}, ${f(o.size[1])});
+  vec4 atCell = atHash(brId + 57.0);`,
   // the sheet laid in world metres
   world: (o) => `
   atTuv = atP / vec2(${f(o.size[0])}, ${f(o.size[1])});
@@ -142,6 +190,51 @@ function overlay(o) {
   // where one pour of concrete or one sheet of formwork met the next
   if (o.form) s += `
   if (atUp < 0.5) { float atFy = mod(atP.y + 0.02, 4.0); float atJl = min(abs(atFy - 1.27), abs(atFy - 2.52)); atCol *= 1.0 - atLine(atJl, 0.008) * 0.3; }`;
+  // bricks (BRICK): fired red to brown, the odd one burnt nearly black or pale; sand in the joints, moss where it stays damp
+  if (o.brick) s += `
+  {
+    vec4 k = atHash(brId + 311.0);
+    vec3 b = mix(vec3(0.2, 0.062, 0.036), vec3(0.34, 0.125, 0.07), k.x);
+    b = mix(b, vec3(0.17, 0.085, 0.052), step(0.72, k.y) * 0.85);
+    if (k.z < 0.11) b = vec3(0.07, 0.04, 0.036) * (0.8 + 0.6 * k.x); else if (k.z > 0.945) b = vec3(0.33, 0.205, 0.12);
+    b *= 0.8 + 0.4 * k.w;
+    b = mix(b, vec3(0.225, 0.092, 0.056), smoothstep(0.05, 0.14, brF));
+    vec4 n = textureLod(atNoise, brP * 1.7, clamp(log2(brF * 870.0), 0.0, 6.0));
+    b *= 0.72 + 0.56 * n.g; b = mix(b, vec3(0.2, 0.165, 0.13), smoothstep(0.62, 0.8, n.r) * 0.45); // worn and dusty
+    float moss = smoothstep(0.5, 0.68, atA.g * 0.6 + atB.r * 0.4);
+    vec3 j = mix(vec3(0.115, 0.095, 0.07), vec3(0.03, 0.036, 0.015), moss) * (0.6 + 0.8 * n.b);
+    float a = max(brF * 0.6, 0.0008), m = smoothstep(-a, a + 0.0015 + moss * 0.004 * n.r, brE);
+    if (fract(atCell.x * 13.7) < 0.013) m *= 0.12; // the brick is gone: the bed it lay in
+    m = mix(m, 0.84, smoothstep(0.016, 0.05, brF));
+    float sink = mix(1.0, clamp(1.0 + brH0 * 62.0, 0.26, 1.0), brFine);
+    atCol *= mix(j, b, m) * sink / diffuse;
+    atRough += (1.0 - m) * 0.6;
+  }`;
+  // poured concrete: a joint tooled every few feet, each slab its own shade, some cracked across; dirt and moss in the joints
+  if (o.pour) s += `
+  {
+    vec2 sz = vec2(${f(o.pour[0])}, ${f(o.pour[1])}), c = atP / sz, fr = fract(c);
+    vec4 k = atHash(floor(c) + 23.0);
+    vec2 e = (0.5 - abs(fr - 0.5)) * sz;
+    float jx = atLine(e.x, 0.014), jz = atLine(e.y, 0.014), jt = max(jx, jz);
+    atCol *= 0.86 + 0.26 * k.z; atCol *= 1.0 + vec3(0.05, 0.0, -0.06) * (k.y - 0.5);
+    float v = texture(atNoise, atP * 0.13 + k.xy * 3.0).r, vw = fwidth(v);
+    float cr = (1.0 - smoothstep(0.003, 0.004 + vw * 1.5, abs(v - 0.5))) * min(1.0, 0.012 / max(vw, 1e-4)) * step(k.x, 0.42) * smoothstep(0.35, 0.55, atB.g + 0.1);
+    float moss = smoothstep(0.46, 0.64, atA.g * 0.6 + atB.r * 0.4);
+    atCol = mix(atCol, mix(vec3(0.3, 0.26, 0.21), vec3(0.2, 0.22, 0.11), moss), clamp(jt * 0.8 + cr * 0.75, 0.0, 1.0));
+    // dirt lying along the joints, wider in the damp places
+    float ed = 1.0 - smoothstep(0.0, 0.05 + 0.22 * moss, min(e.x, e.y) + (atB.b - 0.5) * 0.12);
+    atCol *= mix(vec3(1.0), vec3(0.6, 0.58, 0.44), ed * 0.55);
+    brSlope = vec2(jx * sign(0.5 - fr.x), jz * sign(0.5 - fr.y)) * -0.3 * (1.0 - smoothstep(0.004, 0.014, fwidth(atP.x) + fwidth(atP.y)));
+    atRough += (jt + cr) * 0.4;
+  }`;
+  // rough ground: bare dirt in places, thatch and old grass over the rest
+  if (o.turf) s += `
+  {
+    float g = smoothstep(0.38, 0.62, atA.r * 0.5 + atB.g * 0.5);
+    float st = texture(atNoise, mat2(0.6, 0.8, -0.8, 0.6) * atP * vec2(6.0, 0.9)).g + texture(atNoise, mat2(0.9, -0.44, 0.44, 0.9) * atP * vec2(0.8, 5.0)).g;
+    atCol *= mix(vec3(0.62, 0.56, 0.5), mix(vec3(0.62, 0.66, 0.4), vec3(1.0, 0.92, 0.62), atB.r) * (0.35 + 0.75 * st), g * ${f(o.turf)});
+  }`;
   if (o.slab || o.plank) s += `
   atCol *= 1.0 - atJoint * ${f(o.plank ? 0.62 : 0.6)}; atRough += atJoint * 0.6;`;
   return s + `
@@ -155,7 +248,7 @@ function overlay(o) {
 export function antiTile(m, o) {
   if (!m || !m.map || m.userData.antiTile) return m;
   m.userData.antiTile = true;
-  const lay = ['world', 'grid', 'slab', 'plank', 'thing'].find((k) => o[k]) || 'world';
+  const lay = ['brick', 'world', 'grid', 'slab', 'plank', 'thing'].find((k) => o[k]) || 'world';
   const size = Array.isArray(o.size) ? o.size : [o.size || 1, o.size || 1];
   nums = [];
   const body = PLACE + LAY[lay]({ ...o, size }) + '\n', over = overlay(o), vals = nums;
@@ -178,13 +271,14 @@ export function antiTile(m, o) {
 }`);
     const C = THREE.ShaderChunk;
     sh.fragmentShader = (o.still ? '#define AT_STILL\n' : '') + sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nuniform float atU[${vals.length}];\n` + HEAD + (obj ? 'flat varying vec3 vAtO;\n' : ''))
+      .replace('#include <common>', `#include <common>\nuniform float atU[${vals.length}];\n` + HEAD + (lay === 'brick' ? BRICK : o.pour ? 'vec2 brSlope;\n' : '') + (obj ? 'flat varying vec3 vAtO;\n' : ''))
       .replace('#include <map_fragment>', body + C.map_fragment.replace('texture2D( map, vMapUv )', 'textureGrad( map, atUv, atDx, atDy )').replace('diffuseColor *= sampledDiffuseColor;', 'diffuseColor.rgb *= sampledDiffuseColor.rgb;') + over)
       .replace('#include <roughnessmap_fragment>', C.roughnessmap_fragment + '\nroughnessFactor = clamp(roughnessFactor + atRough * (atRough > 0.0 ? 1.0 - roughnessFactor : roughnessFactor), 0.05, 1.0);\n')
       .replace('#include <normal_fragment_begin>', C.normal_fragment_begin.replace(/#if defined\( USE_NORMALMAP \)\s*vNormalMapUv/, '#if defined( USE_NORMALMAP )\n\t\t\tatTuv'))
       .replace('#include <normal_fragment_maps>', C.normal_fragment_maps.replaceAll('texture2D( normalMap, vNormalMapUv )', 'textureGrad( normalMap, atUv, atDx, atDy )')
         // no two slabs are laid quite level: each catches the light at its own hair's breadth of an angle
-        + (lay === 'slab' ? '\nnormal = normalize(normal + mat3(viewMatrix) * (atCell.zwx - 0.5) * 0.014);\n' : ''));
+        + (lay === 'slab' ? '\nnormal = normalize(normal + mat3(viewMatrix) * (atCell.zwx - 0.5) * 0.014);\n' : '')
+        + (lay === 'brick' || o.pour ? '\nif (atUp > 0.5) normal = normalize(normal + mat3(viewMatrix) * vec3(-brSlope.x, 0.0, -brSlope.y));\n' : ''));
   };
   m.customProgramCacheKey = () => key;
   m.needsUpdate = true;

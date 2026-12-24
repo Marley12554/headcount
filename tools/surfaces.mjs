@@ -15,7 +15,7 @@ const ALL = { pavers: F, sidewalk: F, asphalt: F, fl_stone: F, fl_conc: F, fl_co
   ce_tile: C, ce_tile_dirty: C, ce_lobby: C, ce_tile_wc: C, ce_conc: C, ce_wood: C,
   wall_office: W, wall_office2: W, wall_core: W, wall_base: W, wall_records: W, wall_server: W, wall_white: W, wall_reno: W, wall_reno_fin: W, wall_stair: W, wall_conc: W, facade: W, wall_stone: W, wall_lobby: W, wall_exec: W, wall_rest: W };
 // what comes round on purpose (joints, seams, the pile's checker), in metres: averaged out before looking for anything else
-const JOINT = { pavers: [0.5, 0.5], fl_stone: [1, 1], wall_stone: [1, 1], fl_carpet: [1, 1], fl_carpet2: [1, 1], fl_vinyl: [0.3, 0.3], fl_lino: [0.4, 0.4], fl_raised: [0.6, 0.6], ce_tile: [0.6, 0.6], ce_tile_dirty: [0.6, 0.6], ce_lobby: [0.6, 0.6], ce_tile_wc: [0.6, 0.6], wall_reno: [1.22, 0], wall_lobby: [1, 0], wall_exec: [0.667, 0], fl_wood: [0.18, 0], ce_wood: [0.14, 0], wall_conc: [0, 4] };
+const JOINT = { pavers: [0.2, 0.2], fl_stone: [1, 1], wall_stone: [1, 1], fl_carpet: [1, 1], fl_carpet2: [1, 1], fl_vinyl: [0.3, 0.3], fl_lino: [0.4, 0.4], fl_raised: [0.6, 0.6], ce_tile: [0.6, 0.6], ce_tile_dirty: [0.6, 0.6], ce_lobby: [0.6, 0.6], ce_tile_wc: [0.6, 0.6], wall_reno: [1.22, 0], wall_lobby: [1, 0], wall_exec: [0.667, 0], fl_wood: [0.18, 0], ce_wood: [0.14, 0], wall_conc: [0, 4] };
 const keys = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(ALL);
 const entry = `
 import * as THREE from 'three';
@@ -62,7 +62,7 @@ window.repeats = (key, kind, T) => {
   }
   return { u, again: again / Math.max(1, N), best };
 };
-// hard edges: of the steps between points 12 cm apart, how many happen almost entirely inside 1 cm. Median filtering over 2 cm keeps grain out of it
+// hard edges (not for the plaza's bricks, each its own color right up to its edge): of the steps between points 12 cm apart, how many happen almost entirely inside 1 cm. Median filtering over 2 cm keeps grain out of it
 window.edges = (key, kind) => {
   const n = 800, { L } = shot(key, kind, 4, n, 7.3, kind === 'wall' ? 2.05 : 4.1), A = box(box(L, n, 1), n, 1); let big = 0, hard = 0; const all = [];
   for (let y = 30; y < n - 30; y += 3) for (let x = 30; x < n - 30; x += 3) all.push(Math.abs(A[y * n + x + 12] - A[y * n + x - 12]));
@@ -88,7 +88,7 @@ await Promise.all(parts.filter((p) => p.length).map(async (part) => {
     console.log(k.padEnd(15), 'seen again', (r.again * 100).toFixed(0).padStart(3) + '%', ' likest pair', r.best.toFixed(2), ' hard edges', (r.hard * 100).toFixed(2) + '%');
     if (r.bad) fails.push(k + ': shader error ' + r.bad.slice(0, 300));
     if (r.again > 0.15) fails.push(k + ': the same shapes come round again');
-    if (r.hard > 0.01) fails.push(k + ': hard-edged patches');
+    if (r.hard > 0.01 && k !== 'pavers') fails.push(k + ': hard-edged patches');
   }
 }));
 await browser.close();

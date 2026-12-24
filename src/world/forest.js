@@ -166,7 +166,7 @@ function fernTex() {
     }
   }, { wrap: false });
 }
-function floorTex() {
+export function floorTex() {
   return canvasTex(512, 512, (c, w, h) => {
     const r = mulberry32(613);
     c.fillStyle = '#3a3026'; c.fillRect(0, 0, w, h);
