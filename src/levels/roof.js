@@ -7,6 +7,7 @@ import { M, defineMat } from '../render/materials.js';
 import { Builder } from '../world/builder.js';
 import { canvasTex, label } from '../render/textures.js';
 import { G } from '../game/state.js';
+import { keep } from '../game/save.js';
 import { note, sign, tween, wait } from '../game/things.js';
 import { emergency, camPath } from './common.js';
 import { mulberry32, clamp, damp, lerp, smooth } from '../util.js';
@@ -424,6 +425,18 @@ function buildBMU(floor, B, g) {
   pose();
   ST.pose = pose;
 
+  // ---- kept in a saved run ----
+  keep('roof', {
+    save: () => ({ on: ST.on, s: ST.s, deployed: ST.deployed, gate: ST.gateOpen, riding: ST.riding, py: ST.py, landed: ST.landed, off: ST.steppedOff }),
+    busy: () => ST.gateBusy || ST.stepping,
+    load(v) {
+      Object.assign(ST, { on: v.on, s: v.s, deployed: v.deployed, gateOpen: v.gate, riding: v.riding, py: v.py, steppedOff: v.off });
+      if (v.on) { keyMesh.visible = true; ksw.rotation.x = -Math.PI / 2; panelLamp.emissiveIntensity = 2.2; }
+      ST.gateMesh.rotation.y = v.gate ? -Math.PI + 0.06 : 0;
+      pose();
+      if (v.landed) { ST.landed = true; ST.py = BOTTOM; plat.position.y = ST.py - Y - PIV_Y; placeRopes(); if (G.world.ext) G.world.ext.box(BX - 1.25, -0.7, BX + 1.25, 0.2, 1.3); }
+    },
+  });
   // ---- interactions on the panel ----
   let jig = 0;
   floor.interact({

@@ -6,6 +6,7 @@ import { R0, R90, R180, R270 } from '../world/props.js';
 import { M, defineMat } from '../render/materials.js';
 import { canvasTex, label } from '../render/textures.js';
 import { G } from '../game/state.js';
+import { keep } from '../game/save.js';
 import { note, pickup, sign, tween, wait } from '../game/things.js';
 import { coreDressing, emergency, powerTroffers, exitFixture, screen } from './common.js';
 import { pushBox } from '../world/stair.js';
@@ -423,6 +424,7 @@ export const lobby = {
       });
     };
     let camT = 0, camGone = false, camSeen = 0;
+    keep('lobby.cam', { save: () => camGone || camSeen > 1.2, load: (v) => { camGone = !!v; } });
     const drawCam = (scr, n, figure) => scr.draw((c, w, h) => {
       c.fillStyle = '#0b0d0c'; c.fillRect(0, 0, w, h);
       // corridor in perspective

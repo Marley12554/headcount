@@ -5,6 +5,7 @@ import * as P from '../world/props.js';
 import { M, defineMat } from '../render/materials.js';
 import { canvasTex, label } from '../render/textures.js';
 import { G } from '../game/state.js';
+import { keep, takes } from '../game/save.js';
 import { note, sign, tween, wait, takeIntoHand } from '../game/things.js';
 import { heldModel } from '../game/viewmodel.js';
 import { Builder } from '../world/builder.js';
@@ -265,6 +266,17 @@ export const f11 = {
   afterBuild(floor) {
     for (const wc of WC) wc.seal && wc.seal();
     floor.grid.buildNav(0.3);
+    keep('f11.rooms', {
+      save: () => ({ open: WC.filter((w) => w.isOpen && !w.broken).map((w) => w.n), knocked: !!floor.knockedBack }),
+      load(v) { floor.knockedBack = v.knocked; for (const w of WC) if (v.open.includes(w.n) && !w.isOpen) { breakVisual(floor, null, w, 1, false); w.open(); } floor.grid.buildNav(0.3); },
+      // the shims a forced stair door let go of, on the floor
+      after() {
+        for (const s of STAIRS) {
+          const d = s.well && s.well.door(10), wd = floor.stairWedges[s.id]; if (!d || d.lock || !wd) continue;
+          for (const q of wd.children) { q.position.y = 0.012; q.position.x -= 0.1; q.rotation.z += 1.6; }
+        }
+      },
+    });
   },
   onDoorPried(floor, st = STAIRS[0]) {
     // the stairwell pulls the air: every sheet on the floor breathes in once
@@ -475,6 +487,7 @@ function buildCrowbar(floor) {
   floor.group.add(grp);
   heldModel('crowbar', grp);
   let taken = false;
+  takes('crowbar', () => { taken = true; if (grp.parent) grp.parent.remove(grp); });
   floor.interact({
     pos: new THREE.Vector3(14.64, y + 1.9, 21.5), radius: 0.24, reach: 1.9, looseAim: true, hlObj: grp, itemName: 'Crowbar',
     enabled: () => !taken,

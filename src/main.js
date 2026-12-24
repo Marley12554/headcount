@@ -21,6 +21,7 @@ import { stairConfig } from './levels/stairdoors.js';
 import { updateTweens, wait, tween } from './game/things.js';
 import { clamp, damp, lerp } from './util.js';
 import { Game } from './game/game.js';
+import * as Save from './game/save.js';
 import { Monster } from './monster/monster.js';
 import { planRoute } from './game/route.js';
 import { Director } from './monster/director.js';
@@ -35,6 +36,7 @@ import { setupWheelTouch } from './game/wheeltouch.js';
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 G.debug = params.has('debug');
+G.saves = !G.debug || params.has('save'); // (the test tools don't leave runs behind)
 // weather: a clear night by default; the storm (rain, lightning, thunder, wet ground, rain on the glass) is
 // kept whole behind ?weather=rain
 G.rain = params.get('weather') === 'rain';
@@ -131,6 +133,7 @@ async function boot() {
   // installed on a phone: it updates itself from the site; say so once when it just did
   const pwa = setupPWA();
   if (pwa.updated && $('updNote')) $('updNote').classList.add('show');
+  Save.firstLook(); if (G.debug) G.Save = Save;
   game.showTitle();
   let last = performance.now();
   const loop = (now) => {

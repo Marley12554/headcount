@@ -6,6 +6,7 @@ import * as P from '../world/props.js';
 import { M, defineMat } from '../render/materials.js';
 import { canvasTex, label } from '../render/textures.js';
 import { G } from '../game/state.js';
+import { keep, takes } from '../game/save.js';
 import { note, sign, tween, wait, readNote, takeIntoHand } from '../game/things.js';
 import { heldModel } from '../game/viewmodel.js';
 import { coreDressing, emergency, screen, camPath } from './common.js';
@@ -548,6 +549,16 @@ function drawerSetup(floor, B, dx, dz) {
   for (let i = 0; i < 3; i++) { const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.14, 6), M(i ? 'plastic_dark' : 'brass')); pen.rotation.z = Math.PI / 2; pen.rotation.y = 0.1 * i; pen.position.set(-0.35 + i * 0.03, 0.098, 0.3 + i * 0.02); grp.add(pen); }
   const pad = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.01, 0.2), M('paper')); pad.position.set(-0.15, 0.098, 0.25); pad.rotation.y = 0.2; grp.add(pad);
   grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  takes('bmukey', () => { ST.keyTaken = true; if (key.parent) key.parent.remove(key); });
+  keep('f19', {
+    save: () => ({ released: ST.released, knocks: ST.knocks, drawer: ST.drawerOpen, console: ST.console === 'typing' ? 'login' : ST.console }), busy: () => ST.busy || ST.pressing,
+    load(v) {
+      ST.released = !!v.released; ST.knocks = v.knocks || 0; ST.console = v.console || 'off';
+      if (v.drawer) { ST.drawerOpen = true; grp.position.z = dz - 0.44 - 0.34; }
+      if (ST.released && ST.door) { ST.door.monsterOk = true; if (!ST.door.isOpen) ST.door.open(ST.door.mid.x, ST.door.mid.z + 2, 0.32, true); }
+      if (G.flag('indexOff')) M('led_cam').color.setHex(0x0b1a0f);
+    },
+  });
   const _w = new THREE.Vector3();
   floor.interact({
     pos: () => { front.getWorldPosition(_w); return _w.clone(); }, radius: 0.2, reach: 1.7, looseAim: true,

@@ -6,6 +6,7 @@ import * as P from '../world/props.js';
 import { M, defineMat } from '../render/materials.js';
 import { canvasTex } from '../render/textures.js';
 import { G } from '../game/state.js';
+import { keep } from '../game/save.js';
 import { note, pickup, sign, tween, wait } from '../game/things.js';
 import { coreDressing, emergency, powerTroffers, exitFixture, screen, cubeRowX, cubeRowZ, cubeDesksX, cubeDesksZ, rectMinus, tileHole, tileMesh, camPath } from './common.js';
 import { mulberry32, clamp, damp } from '../util.js';
@@ -426,6 +427,7 @@ export const f4 = {
     B.box('plastic_dark', 29.37, 0.95, 31.0, 0.06, 1.0, 1.7);
     const tv = screen(B, 1.6, 0.9, 29.335, 1.45, 31.0, FE, null, { res: 288 });
     let tvOn = false;
+    keep('f4.tv', { save: () => tvOn, load: (v) => { if (v) { tvOn = true; drawTV(); tv.on(0.85); } } });
     const tvFx = floor.fixture({ x: 28.8, y: 1.45, z: 31.0, color: 0xa8c4ff, intensity: 2.2, dist: 6.5, on: () => tvOn, flicker: 'steady' });
     const drawTV = () => tv.draw((c, w, h) => {
       c.fillStyle = '#071019'; c.fillRect(0, 0, w, h);
@@ -489,6 +491,7 @@ export const f4 = {
     buildPlenum(floor, B, g);
   },
   afterBuild(floor) {
+    keep('f4.glass', { save: () => [...(floor.panes || [])].filter(([, q]) => q.broken).map(([k, q]) => [k, q.side || 1]), load: (v) => { for (const [k, side] of v) { const q = floor.panes.get(k); if (q && !q.broken) { q.side = side; floor.breakPane(q.cx, q.cz); } } } });
     // ---------------- glass: knock on it, or put something through it ----------------
     for (const [key, pane] of floor.panes || []) {
       const px = pane.axX ? pane.cx + 0.5 : pane.cx + 0.5, pz = pane.cz + 0.5;
@@ -661,6 +664,7 @@ function buildPlenum(floor, B, g) {
     },
   };
   floor.plenumZone = zone;
+  keep('f4.tile', { save: () => st.open, load: (v) => { if (v) { st.open = true; officeTile.position.set(officeTile.position.x + 0.62, H + 0.035, officeTile.position.z + 0.04); officeTile.rotation.y = 0.06; } } });
   let creakT = 0;
   floor.updaters.push((dt) => {
     const p = G.player;

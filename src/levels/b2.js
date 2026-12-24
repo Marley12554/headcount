@@ -6,6 +6,7 @@ import { R0, R90, R180, R270 } from '../world/props.js';
 import { M, defineMat } from '../render/materials.js';
 import { canvasTex, label } from '../render/textures.js';
 import { G } from '../game/state.js';
+import { keep } from '../game/save.js';
 import { note, pickup, sign, pipeLabel, tween, wait } from '../game/things.js';
 import { coreDressing, serviceRooms, emergency, powerTroffers, exitFixture, screen, climb, pipeRun, pipeCap, pipeCollar, pipeFlange, pipeValve, pipeHangers, pipeTrapeze, pipeHelpCyl, sprinklerHead } from './common.js';
 import { mulberry32, clamp, damp, easeOut } from '../util.js';
@@ -391,6 +392,11 @@ export const b2 = {
         else { gen.primes = 0; }
       },
     });
+    keep('b2.gen', {
+      save: () => ({ fuel: gen.fuel, primes: gen.primes }), busy: () => gen.pulling || (gen.running && !G.flag('power')),
+      load: (v) => { gen.fuel = v.fuel || 0; gen.primes = v.primes || 0; },
+      after: () => { if (G.flag('power')) { gen.running = true; gen.gk = gen.tk = 1; floor.genLoop = G.audio.loop('generator', { x: 38, y: floor.y + 1.2, z: 5 }, 0); } },
+    });
     let crankT = 0;
     floor.interact({
       pos: new THREE.Vector3(FX - 0.03, floor.y + 1.17, 5.17), radius: 0.06, reach: 1.7,
@@ -474,6 +480,7 @@ export const b2 = {
     sign(B, 'FUEL SUPPLY VALVE · NORMALLY OPEN', 40.502, 1.65, 17.45, Math.PI / 2, 0.55, 0.06, { bg: '#e6e0cc', fg: '#111', font: 'bold 18px Arial' });
     B.box('steel_dark', VX + 0.115, VY - 0.25, VZ - 0.05, 0.07, 0.18, 0.02); // tag, wired to the valve body
     let turnS = 0;
+    keep('b2.valve', { save: () => null, load() {}, after: () => { if (G.flag('fuelValve')) wheel.rotation.z = Math.PI * 3; } });
     floor.interact({
       pos: new THREE.Vector3(VX, floor.y + VY, WZ), radius: 0.2, reach: 1.7,
       enabled: () => !G.flag('fuelValve'),

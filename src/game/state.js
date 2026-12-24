@@ -14,9 +14,10 @@ export const G = {
   noises: [], // {x,y,z,r,t,level}
   setFlag(k, v = true) { this.flags[k] = v; },
   flag(k) { return !!this.flags[k]; },
-  give(id, name, desc = '') { if (!this.inv[id]) { this.inv[id] = { name, desc }; this.invOrder.push(id); } },
+  got: [], used: [], begun: false, // everything ever picked up, everything used up, and whether this run has got anywhere (see save.js)
+  give(id, name, desc = '') { if (!this.got.includes(id)) this.got.push(id); if (!this.inv[id]) { this.inv[id] = { name, desc }; this.invOrder.push(id); } },
   has(id) { return !!this.inv[id]; },
-  take(id) { delete this.inv[id]; this.invOrder = this.invOrder.filter((x) => x !== id); },
+  take(id) { if (this.inv[id] && !this.used.includes(id)) this.used.push(id); delete this.inv[id]; this.invOrder = this.invOrder.filter((x) => x !== id); },
   // noise events for the monster: radius in meters
   // src: who made it ('partner' for the AI partner's steps and doors; nothing for yours)
   noiseSrc: null,

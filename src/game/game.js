@@ -10,6 +10,7 @@ import { pryable } from './pry.js';
 import { clamp, damp, lerp, smooth } from '../util.js';
 import { youSay } from './earshot.js';
 import { hasAudioSession } from './pwa.js';
+import * as Save from './save.js';
 
 const $ = (id) => document.getElementById(id);
 const _up = new THREE.Vector3();
@@ -216,7 +217,12 @@ export class Game {
     const refresh = () => { $('sSens').value = s.sensN; $('sVol').value = s.vol; $('sBright').value = s.bright2; $('sInvert').checked = s.invert; $('sCrouch').checked = !!s.crouchToggle; $('sInSilent').checked = !!s.inSilent; this.refreshGfx(); this.applySettings(); };
     $('defaultsBtn').addEventListener('click', () => { Object.assign(s, DEFAULT_SETTINGS); s.phoneHD = true; if (input.touchMode) Object.assign(s, PRESETS.ultra, { preset: 'ultra' }); refresh(); });
     $('brightDefault').addEventListener('click', () => { s.bright2 = DEFAULT_SETTINGS.bright2; refresh(); });
-    $('startBtn').addEventListener('click', () => this.begin());
+    // New game starts there and then, unless it would wipe a run you could go back to: then it asks first
+    $('startBtn').addEventListener('click', () => { if (this.saved) $('newAsk').classList.remove('hidden'); else this.begin(); });
+    $('contBtn').addEventListener('click', () => { if (this.saved) this.begin(this.saved); });
+    $('newYes').addEventListener('click', () => { $('newAsk').classList.add('hidden'); this.begin(); });
+    $('newNo').addEventListener('click', () => $('newAsk').classList.add('hidden'));
+    window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && !this.started) $('newAsk').classList.add('hidden'); });
     $('partnerBtn').addEventListener('click', () => { if (this.started) return; s.partner = !s.partner; this.applySettings(); });
     $('resumeBtn').addEventListener('click', () => this.resume());
     $('restartBtn').addEventListener('click', () => { this.resume(); this.respawn(true); });
@@ -236,17 +242,26 @@ export class Game {
       if (G.state === 'play' || G.state === 'cut') this.pause();
     };
     input.onPauseButton = () => { if ((G.state === 'play' || G.state === 'cut') && !this.paused) this.pause(); };
+    // the page going out of sight may be the last it hears: keep the run first
+    document.addEventListener('visibilitychange', () => { if (document.hidden) Save.saveNow(); });
+    window.addEventListener('pagehide', () => Save.saveNow());
+    document.addEventListener('freeze', () => Save.saveNow());
     document.addEventListener('visibilitychange', () => { if (document.hidden && (G.state === 'play' || G.state === 'cut') && !this.paused && this.started && !G.debug) this.pause(); });
     document.addEventListener('pointerlockerror', () => { if (G.state === 'play' && !this.paused) $('clickcatch').classList.remove('hidden'); });
   }
   showTitle() {
     $('title').classList.remove('hidden');
     G.state = 'title';
+    const { save, bad } = Save.look();
+    this.saved = save || null;
+    $('contBtn').classList.toggle('off', !save); $('saveNote').classList.toggle('show', !!bad);
+    $('contInfo').textContent = $('newAskInfo').textContent = save ? Save.ago(save) : '';
   }
-  begin() {
+  // saved: the run to carry on with. Without one, from the beginning (and whatever was kept is gone)
+  begin(saved = null) {
     if (this.started) return;
     this.started = true;
-    this.firstHint();
+    if (!saved) { Save.clearSave(); this.firstHint(); } else this.settings.partner = !!saved.pa;
     G.audio.init();
     if (G.world.ext) G.audio.placeCrickets(G.world.ext.cricketSpots);
     this.applySettings();
@@ -261,12 +276,13 @@ export class Game {
     }
     input.lock();
     $('title').classList.add('hidden');
-    if (G.partner) G.partner.enable(this.settings.partner);
+    if (saved) { try { Save.apply(saved); } catch (e) { Save.giveUp(e); return; } } else if (G.partner) G.partner.enable(this.settings.partner);
     G.ui.fadeBlack(1, 0);
     G.state = 'play';
     this.duck = 1;
     G.player.updateCamera(0);
     wait(0.4, () => G.ui.fadeBlack(0, 2600));
+    if (saved) return;
     // your own first words, in the same caption as anything else you say, once the view has come up
     wait(2.2, () => { if (G.state === 'play') youSay('Okay. In, get the proof, get out.', 4.2); });
   }
@@ -392,6 +408,7 @@ export class Game {
   ending() {
     if (G.state === 'end') return;
     G.state = 'end';
+    Save.stopSaving(); // it's over: nothing to go back to
     const off = G.flag('indexOff');
     const found = ['lena', 'tran', 'cred', 'transcript', 'ref', 'haverly'].filter((k) => G.secrets[k]).length;
     const t = Math.floor(this.playT || 0), mm = Math.floor(t / 60), ss = String(t % 60).padStart(2, '0');
@@ -475,6 +492,7 @@ export class Game {
     interact.update(dt);
     this.triggers(dt);
     this.updateCheckpoint();
+    if (G.saves) Save.tick(dt);
   }
   // debug: run the simulation without drawing (soak tests). each(dt) runs before every step.
   sim(sec, each, dt = 1 / 30) {

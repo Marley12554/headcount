@@ -6,6 +6,7 @@ import { defineMat, M } from '../render/materials.js';
 import { NOTES } from './notes.js';
 import { easeInOut, mulberry32 } from '../util.js';
 import { heldModel } from './viewmodel.js';
+import { takes } from './save.js';
 
 // ---------- tweens ----------
 const tweens = [];
@@ -122,6 +123,7 @@ export function pickup(floor, { id, name, desc = '', x, y, z, build, radius = 0.
       takeIntoHand(grp, { id, name, desc, onTaken: onTake });
     },
   });
+  if (id) takes(id, () => { taken = true; floor.group.remove(grp); });
   it.group = grp; it.isPickup = true; it.itemName = name; it.keyId = id;
   return it;
 }

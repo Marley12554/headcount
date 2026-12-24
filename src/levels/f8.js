@@ -6,6 +6,7 @@ import * as P from '../world/props.js';
 import { M, defineMat } from '../render/materials.js';
 import { canvasTex, label } from '../render/textures.js';
 import { G } from '../game/state.js';
+import { keep, takes } from '../game/save.js';
 import { note, sign, tween, wait, readNote, paperMaterial, takeIntoHand } from '../game/things.js';
 import { heldModel } from '../game/viewmodel.js';
 import { Builder } from '../world/builder.js';
@@ -357,6 +358,7 @@ function buildMobile(floor, B, g) {
   floor.interact({ pos: () => new THREE.Vector3(letterU.grp.position.x + 0.02, y + ly, 3.35), radius: 0.14, reach: 1.6, use: () => readNote('f8_letter') });
   // ---------------- moving ----------------
   const rect = (u, x) => [x + 0.01, CS.z0 - 0.04, x + 0.99, CS.z1 + 0.06];
+  const r3 = (v) => Math.round(v * 1000) / 1000;
   const rasterAll = () => { for (const u of units) { const [a, b, c, d] = rect(u, u.x); g.rasterBox(a, b, c, d, CS.h); } };
   rasterAll();
   const occupied = (slot) => {
@@ -428,6 +430,19 @@ function buildMobile(floor, B, g) {
     });
     return true;
   };
+  takes('badge3', () => { boxState.taken = true; if (badge.parent) badge.parent.remove(badge); });
+  keep('f8.shelves', {
+    save: () => ({ gap: st.gap, box: boxState.open ? r3(boxGrp.position.x) : 0 }), busy: () => st.moving || boxState.busy,
+    load(v) {
+      if (v.gap !== st.gap && v.gap >= 0 && v.gap <= units.length) {
+        for (const u of units) { const [a, b, c, d] = rect(u, u.x); g.clearBox(a, b, c, d); }
+        st.gap = v.gap;
+        for (const u of units) { u.x = CS.x0 + u.i + (u.i >= v.gap ? 1 : 0); u.grp.position.x = u.x; }
+        rasterAll(); g.buildNav(0.3);
+      }
+      if (v.box) { boxState.open = true; boxGrp.position.x = v.box; lid.position.set(-0.26, 0.3, 0.02); lid.rotation.z = -0.06; }
+    },
+  });
   for (const u of units) {
     floor.interact({
       pos: () => new THREE.Vector3(u.x + 0.5, y + 1.1, CS.z1 + 0.12), radius: 0.24, reach: 1.8,

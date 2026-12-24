@@ -106,6 +106,18 @@ body.touch #hotbar { pointer-events: auto; }
 /* an installed copy that just updated itself says so, once */
 #updNote { display: none; margin-top: calc(10px * var(--ui)); font-size: calc(13px * var(--ui)); letter-spacing: .04em; color: #e9d9a6; opacity: .8; }
 #updNote.show { display: block; }
+/* the two ways in: back to your run, or a new one. Continue is there, greyed, when there's nothing to go back to */
+#saveNote { display: none; margin-top: calc(10px * var(--ui)); max-width: 84vw; text-align: center; font-size: calc(13px * var(--ui)); letter-spacing: .04em; color: #d8957c; }
+#saveNote.show { display: block; }
+.mainbtns { display: flex; justify-content: center; gap: calc(18px * var(--ui)); }
+.btn.off { opacity: .28; pointer-events: none; cursor: default; }
+#contInfo { margin-top: calc(9px * var(--ui)); min-height: 1.2em; font-size: calc(12px * var(--ui)); letter-spacing: .04em; color: #cfc8b6; opacity: .6; }
+#newAsk { position: fixed; inset: 0; z-index: 14; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.72); pointer-events: auto; }
+#newAsk .box { padding: calc(28px * var(--ui)) calc(34px * var(--ui)); max-width: 86vw; box-sizing: border-box; text-align: center; background: #0b0b0a; border: 1px solid rgba(220,212,195,.24); }
+#newAsk .pt { font-size: calc(15px * var(--ui)); letter-spacing: .28em; text-transform: uppercase; color: #d8d2c4; }
+#newAsk p { margin: calc(16px * var(--ui)) 0 0; font-family: 'Helvetica Neue', Arial, sans-serif; font-weight: 300; font-size: calc(15px * var(--ui)); line-height: 1.6; color: #cfc8b6; }
+#newAskInfo { opacity: .65; }
+#newYes { color: #e0a08a; border-color: rgba(224,140,110,.45); }
 .btn { margin-top: calc(30px * var(--ui)); padding: calc(10px * var(--ui)) calc(34px * var(--ui)); border: calc(1px * var(--ui)) solid rgba(220,212,195,.3); letter-spacing: .3em; text-transform: uppercase; font-size: calc(13px * var(--ui)); cursor: pointer; color: #d8d2c4; transition: background .2s, border-color .2s; pointer-events: auto; }
 .btn:hover { background: rgba(220,212,195,.08); border-color: rgba(220,212,195,.6); }
 .btn.small { font-size: calc(10px * var(--ui)); padding: calc(7px * var(--ui)) calc(18px * var(--ui)); margin-top: calc(16px * var(--ui)); opacity: .7; }
@@ -386,3 +398,9 @@ body.touch.reading .tb:not(#tbClose), body.touch.reading #joy:not(.active), body
 /* what's said still shows while you read, on a dark strip at the foot so it's legible over paper */
 body.touch.reading #hud { --drop: 66px; }
 body.touch.reading #lines > .show { background: rgba(8,7,6,.82); padding: 1px 9px 2px; border-radius: 4px; }
+
+/* the way in, on a phone */
+body.touch #contInfo { font-size: 13px; margin-top: 7px; }
+body.touch #saveNote { font-size: 14px; }
+body.touch #newAsk .pt { font-size: 17px; }
+body.touch #newAsk p { font-size: 16px; margin-top: 12px; }

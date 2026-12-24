@@ -50,14 +50,20 @@
   <div class="premise">People have been asking questions about Haverly Mutual's 'wellbeing program.' You're here to find answers. Get in, get proof, get out. Hopefully nobody's home.</div>
   <div class="sub">Headphones.</div>
   <div id="updNote">Updated to the newest version.</div>
-  <div id="startBtn" class="btn">Begin</div>
+  <div id="saveNote">Your saved run couldn't be loaded, so you'll have to start a new game.</div>
+  <div class="mainbtns"><div id="contBtn" class="btn off">Continue</div><div id="startBtn" class="btn">New game</div></div>
+  <div id="contInfo"></div>
   <div id="partnerBtn" class="btn small">AI partner (Clyde): Off</div>
-  <div id="contBtn" class="btn hidden">Continue</div>
   <div class="ctl desk">WASD move · Mouse look · E interact · F light · Shift run · Ctrl crouch · I pockets<span class="pq"> · T talk · Z mark</span> · Alt+Enter fullscreen</div>
   <div class="ctl tch">Left thumb moves · Drag to look</div>
   <div id="titleSettings" class="btn small">Settings</div>
   <div id="ver">Version __HCBUILD__ · built __HCDATE__</div>
 </div>
+<div id="newAsk" class="hidden"><div class="box">
+  <div class="pt">Start a new game?</div>
+  <p>This erases your saved run.<br><span id="newAskInfo"></span></p>
+  <div class="mainbtns"><div id="newNo" class="btn">Keep my run</div><div id="newYes" class="btn">Erase and start</div></div>
+</div></div>
 <div id="pause" class="hidden">
   <div class="pt">Paused</div>
   <div id="resumeBtn" class="btn">Resume</div>

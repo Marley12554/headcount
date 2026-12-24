@@ -57,6 +57,8 @@ export class Director {
   onHunt() { this.hunts++; this.cool = 9999; }
   onKill() { this.boldness = clamp(this.boldness - 0.2, 0.1, 0.92); }
   onRespawn() { this.pending = null; }
+  // something it will do about what you did, in t seconds
+  arm(what, t, L) { this.pending = { what, t, L, fn: () => (what === 'roof' ? this.roofHunt() : this.forceHunt(L)) }; }
   // story beats elsewhere in the building
   onEvent(name, pos) {
     const mo = G.monster; if (!mo) return;
@@ -72,10 +74,10 @@ export class Director {
     } else if (name === 'indexOff') {
       // it knows what was just done to it, and where: it comes for you, from wherever it is
       const L = p.zone && p.zone.level;
-      this.pending = { t: 5, fn: () => this.forceHunt(L) };
+      this.arm('index', 5, L);
     } else if (name === 'bmu') {
       // the alarm on the roof. it comes up the stairs and out of the door, which it breaks open
-      this.pending = { t: rand(4, 6), fn: () => this.roofHunt() };
+      this.arm('roof', rand(4, 6));
     } else if (name === 'gondola') {
       this.finale = true; this.pending = null;
       if (mo.active && mo.state !== 'kill') mo.vanish();

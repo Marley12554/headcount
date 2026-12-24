@@ -4,6 +4,7 @@ import * as P from '../world/props.js';
 import { R0, R90, R180, R270 } from '../world/props.js';
 import { M, defineMat } from '../render/materials.js';
 import { G } from '../game/state.js';
+import { keep } from '../game/save.js';
 import { note, sign, pipeLabel, tween, wait } from '../game/things.js';
 import { coreDressing, serviceRooms, emergency, powerTroffers, exitFixture, screen, climb, pipeRun, pipeCap, pipeCollar, pipeFlange, pipeValve, pipeHangers, pipeHelpCyl, sprinklerHead } from './common.js';
 import { mulberry32 } from '../util.js';
@@ -171,13 +172,14 @@ export const b1 = {
     note(floor, 'b1_ticket', cars[2][0] + 0.3, 1.02, cars[2][1] - 1.08, { ry: 0.1, kind: 'card', w: 0.1, h: 0.16, tilt: -0.6, noOcclusion: true, reach: 1.6 });
     // a car with its alarm still armed: blinking LED on the dash. It goes off if you lean on it.
     const alarmCars = [cars[1], cars[7]];
+    const sts = []; keep('b1.cars', { save: () => sts.map((q) => q.armed), load: (v) => sts.forEach((q, i) => { q.armed = v[i] !== false; }) });
     alarmCars.forEach(([x, z, rot], i) => {
       const led = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.01, 0.02), M('led_red').clone());
       const fz = rot === R180 ? 1 : -1;
       led.position.set(x + 0.3, 0.86, z + fz * 0.9); floor.group.add(led);
       const heads = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.08, 0.02), M('em_carhead').clone());
       heads.position.set(x, 0.62, z + fz * 2.215); floor.group.add(heads);
-      const st = { t: 0, armed: true, led, heads };
+      const st = { t: 0, armed: true, led, heads }; sts.push(st);
       floor.updaters.push((dt) => {
         led.visible = st.armed && (G.t % 1.6) < 0.08;
         if (st.t > 0) {
@@ -266,7 +268,7 @@ export const b1 = {
     floor.hatchLid = lid;
     // k: 0 shut, 1 open (up past upright, resting against the wall)
     const setLid = floor.setHatch = (k) => { lid.rotation.z = -k * 1.585; };
-    if (G.flag('hatchOpen')) setLid(1);
+    keep('b1.hatch', { save: () => null, load() {}, after: () => setLid(G.flag('hatchOpen') ? 1 : 0) });
     // closed lid is walkable; open hole blocks the cell so you don't walk into it
     const hole = {
       collide(x, z, rr) {

@@ -6,6 +6,7 @@ import * as P from '../world/props.js';
 import { M, defineMat } from '../render/materials.js';
 import { canvasTex, label } from '../render/textures.js';
 import { G } from '../game/state.js';
+import { keep } from '../game/save.js';
 import { note, sign, tween, wait } from '../game/things.js';
 import { coreDressing, emergency, screen, pipeRun } from './common.js';
 import { mulberry32, clamp, damp, easeInOut } from '../util.js';
@@ -416,6 +417,15 @@ function buildD07(floor, B, g, frontM, rearM) {
       use() { togglePlug(floor, st, side, p, psuLed, draw); },
     });
   }
+  keep('f15.acx', {
+    save: () => ({ a: st.a, b: st.b, offT: st.offT, state: st.state, bootT: st.bootT, everMaint: st.everMaint, drained: !!st.drained }),
+    load(v) {
+      Object.assign(st, v);
+      for (const [p, side] of [[plugA, 'a'], [plugB, 'b']]) { p.tail.rotation.x = st[side] ? 0 : p.n * 0.22; p.tail.position.y = st[side] ? 2.0 : 1.96; }
+      psuLed.forEach((l, k) => l.material.color.setHex(st.state === 'off' ? 0x050505 : st[k ? 'b' : 'a'] ? 0x3dff6a : 0xffa020));
+    },
+    after: draw,
+  });
   floor.updaters.push((dt) => {
     if (!st.a && !st.b) st.offT += dt;
     if (st.state === 'boot') {
