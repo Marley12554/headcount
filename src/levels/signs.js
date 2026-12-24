@@ -1,7 +1,7 @@
 // What the map boards call the rooms on each floor. at: any open cell in the room; kind: see Wayfinding. A room that
 // isn't here is hatched on the map and has no name (STAFF ONLY in the key), so leave out what players should find
 // for themselves. Rooms that aren't built yet may be listed: a board leaves out what isn't in the floor's own map.
-import { Wayfinding, SIGN_RED } from '../world/wayfinding.js';
+import { Wayfinding, SIGN_RED, LINE, lane } from '../world/wayfinding.js';
 import { floorName } from '../game/state.js';
 
 export const ROOMS = {
@@ -69,10 +69,43 @@ const PUT = {
     w.sign({ text: 'PIPE STORE', x: 18.5, y: 2.42, z: -9.4, ry: S }).sign({ text: 'WATER AND POWER IN', x: 28.5, y: 2.42, z: -9.4, ry: S, cap: 0.09 });
     w.sign({ text: 'OLD STORAGE', x: 33.4, y: 2.42, z: -7.5, ry: W, cap: 0.1 }).sign({ text: 'OLD STORAGE', x: 40.5, y: 2.42, z: -3.4, ry: S, cap: 0.1 });
     w.painted({ text: 'WEST TUNNEL', x: 10.4, y: 1.7, z: -3.4, ry: S }).painted({ text: 'MIDDLE TUNNEL', x: 20.2, y: 1.7, z: -5.6, ry: N }).painted({ text: 'EAST TUNNEL', x: 36.2, y: 1.7, z: -3.4, ry: S });
-    w.line([[18.0, 20.5], [16, 20.5], [16, 10.5], [28.9, 10.5]], { text: 'GENERATOR' });
-    w.line([[5.0, 28.5], [8.5, 28.5], [8.5, 25.5], [9.8, 25.5], [9.8, 18.5], [15.94, 18.5]], { text: 'GENERATOR', quiet: true });
+    plantLines(w);
   },
 };
+// B2's floor lines: from both stairs and the elevators to the plant a contractor would be sent to, side by side until each
+// turns off for its door. (Fuel Storage has none on purpose, like the maps: that one you follow the yellow pipe to.)
+// p: how far apart they run, painted; the maps spread them wider
+function plantLines(w) {
+  const X = 14.4, routes = (p) => {
+    const z = 20.5, hall = 10.6, b = [[5.05, 28.4], [8.4, 28.4], [8.4, 25.4], [9.8, 25.4], [9.8, 18.5], [X - p, 18.5]];
+    return {
+      // Stair A's door: west, then north up the corridor
+      boiler: [[17.75, z + 1.5 * p], [X - 2 * p, z + 1.5 * p], [X - 2 * p, 18.5 + 2 * p], [12.15, 18.5 + 2 * p]],
+      electrical: [[17.75, z + 0.5 * p], [X - p, z + 0.5 * p], [X - p, hall - p], [13.05, hall - p]],
+      cooling: [[17.75, z - 0.5 * p], [X, z - 0.5 * p], [X, -2.6]],
+      generator: [[17.75, z - 1.5 * p], [X + p, z - 1.5 * p], [X + p, hall], [28.95, hall]],
+      // the elevators: the ones that go west join the others at the corner
+      electrical2: [[27.9, hall - p], [X - p, hall - p]], cooling2: [[27.9, hall - 2 * p], [X, hall - 2 * p]],
+      // Stair B's door: through the boiler room, stopping at the edge of the bundle
+      electrical3: lane(b, p), cooling3: b, generator3: lane(b, -p),
+      // past the tunnels' door the violet one divides
+      plant: [[X, -2.6], [X, -7.4], [13.95, -7.4]], tanks: [[X + 0.12, -2.6], [16.95, -2.6]],
+    };
+  };
+  const R = routes(0.2), M = routes(0.34), to = (k, text, color, o = {}) => w.line(R[k], { map: M[k], text, color, ...o }), q = { quiet: true, end: false };
+  const C = 'COOLING AND TANKS';
+  to('boiler', 'BOILER ROOM', LINE.orange, { names: [[4.6]] });
+  to('electrical', 'ELECTRICAL', LINE.white, { names: [[5.4], [11.5]] });
+  to('cooling', C, LINE.violet, { names: [[5.7], [12.1], [18.5]], heads: [15.6, 22], end: false });
+  to('generator', 'GENERATOR', LINE.red, { names: [[5.8], [12.5], [19.5], [26]], heads: [14.8, 22.8] });
+  to('electrical2', 'ELECTRICAL', LINE.white, { ...q, names: [[4.4, true], [10.6, true]] });
+  to('cooling2', C, LINE.violet, { ...q, names: [[4.4, true], [10.6, true]] });
+  to('electrical3', 'ELECTRICAL', LINE.white, { ...q, names: [[1.7], [11.2]] });
+  to('cooling3', C, LINE.violet, { ...q, names: [[1.7], [11.2]] });
+  to('generator3', 'GENERATOR', LINE.red, { ...q, names: [[1.7], [11.2]] });
+  to('plant', 'COOLING PLANT', LINE.violet, { quiet: true, names: [[2.3]], heads: [0.8] });
+  to('tanks', 'WATER TANKS', LINE.violet, { quiet: true, names: [[1.1, true]] });
+}
 // called for each floor by coreDressing
 export function putSigns(floor, B, g) {
   const L = floor.level, put = PUT[L]; if (!put) return;

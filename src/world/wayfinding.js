@@ -4,7 +4,7 @@
 //   W.board({ x, y, z, ry });            // a floor map, turned so "up" is the way you're facing
 //   W.sign({ text: ['GENERATOR'], x, y, z, ry });       // or flag: true, sticking out from the wall
 //   W.painted({ text: 'WEST TUNNEL', x, y, z, ry });
-//   W.line([[x, z], ...], { text: 'GENERATOR' });
+//   W.line([[x, z], ...], { text: 'GENERATOR', color: LINE.red, names: [[4]] });   // a painted line with arrows in it
 //   W.finish(B);                         // before B.finish(group)
 //
 // x, y, z: the middle of the thing, on the face of the wall (y 0 is this floor's floor). ry: the way it faces, as in
@@ -16,7 +16,14 @@ import { cnv, fbm, tex } from '../render/textures.js';
 import { noise } from '../render/sheets.js';
 
 export const SIGN_RED = '#9c2a1e'; // the generator key's tag
-export const LINE_RED = '#c03a2b'; // the same red as paint on a dark floor
+// floor paint. Red is the generator's, like the tag on its key; the rest keep well clear of the other keys' colours
+export const LINE = { red: '#c03a2b', orange: '#c9681f', white: '#cbc8ba', violet: '#9266bd' };
+const PAINTS = Object.values(LINE);
+// a path moved sideways by d (to the left of the way it leads), its corners kept square: the lanes of a bundle
+export function lane(pts, d) {
+  const dir = (i) => { const a = pts[i], b = pts[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; }, n = pts.length;
+  return pts.map(([x, z], i) => { const p = dir(Math.max(0, i - 1)), q = dir(Math.min(n - 2, i)), k = d / (1 + p[0] * q[0] + p[1] * q[1]); return [x + (p[1] + q[1]) * k, z - (p[0] + q[0]) * k]; });
+}
 const FONT = 'Arial, "Helvetica Neue", Helvetica, sans-serif';
 const DARK = '#212426', PALE = '#d9d4c6';
 // the boards are dark with pale print: a flashlight held on a pale one turns all of it to glare, names included
@@ -149,8 +156,8 @@ function drawBoard(W, { w, h, here, face, seed, note }) {
   c.clip('nonzero'); c.strokeStyle = 'rgba(150,146,132,0.3)'; c.lineWidth = Math.max(1, S * 0.12);
   for (let q = -CH; q < CW; q += S * 0.75) { c.beginPath(); c.moveTo(q, CH); c.lineTo(q + CH, 0); c.stroke(); }
   c.restore();
-  // the painted line
-  for (const l of W.lines) { c.strokeStyle = HERE; c.lineWidth = Math.max(4, S * 0.36); c.lineJoin = 'round'; c.lineCap = 'butt'; c.beginPath(); l.pts.forEach((p, i) => { const q = at(...p); i ? c.lineTo(...q) : c.moveTo(...q); }); c.stroke(); }
+  // the painted lines, spread a little so each can be told from the next
+  for (const l of W.lines) { c.strokeStyle = l.color; c.lineWidth = Math.max(3, S * 0.27); c.lineJoin = 'miter'; c.lineCap = 'butt'; c.beginPath(); l.map.forEach((p, i) => { const q = at(...p); i ? c.lineTo(...q) : c.moveTo(...q); }); c.stroke(); }
   // the walls: thin, down the middle of their cells, joined up. Doors are the gaps in them
   const t = 0.16, bar = (x0, z0, x1, z1) => { const [a, b] = at(x0, z0), [d, e] = at(x1, z1); const X = Math.floor(Math.min(a, d) + 0.3), Y = Math.floor(Math.min(b, e) + 0.3); c.fillRect(X, Y, Math.ceil(Math.max(a, d) - 0.3) - X, Math.ceil(Math.max(b, e) - 0.3) - Y); };
   const inside = (x, z) => P.at(x, z) !== ' ', wall = (x, z) => inside(x, z) && P.solid(x, z), open = (x, z) => inside(x, z) && !P.solid(x, z);
@@ -178,7 +185,7 @@ function drawBoard(W, { w, h, here, face, seed, note }) {
   // the names. One too long for its room gets a number, and its name goes in the key
   const key = [], named = [], max = Math.round(CH * 0.033), min = Math.round(CH * 0.0185);
   const taken = new Set();
-  for (const l of W.lines) for (let i = 1; i < l.pts.length; i++) { const [a, b] = l.pts[i - 1], [d, e] = l.pts[i], n = Math.ceil(Math.hypot(d - a, e - b) * 4); for (let q = 0; q <= n; q++) taken.add(Math.floor(a + (d - a) * q / n) + ',' + Math.floor(b + (e - b) * q / n)); }
+  for (const l of W.lines) for (let i = 1; i < l.map.length; i++) { const [a, b] = l.map[i - 1], [d, e] = l.map[i], n = Math.ceil(Math.hypot(d - a, e - b) * 4); for (let q = 0; q <= n; q++) taken.add(Math.floor(a + (d - a) * q / n) + ',' + Math.floor(b + (e - b) * q / n)); }
   for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) taken.add(Math.floor(here[0]) + a + ',' + (Math.floor(here[1]) + b));
   for (const r of rooms) {
     if (!r.text || !r.cells.length) continue;
@@ -199,8 +206,10 @@ function drawBoard(W, { w, h, here, face, seed, note }) {
   row((a, b) => marker(c, a, b, kp * 0.72, HERE), 'YOU ARE HERE');
   row((a, b) => { c.fillStyle = FILL.stair; c.fillRect(a - kp * 0.65, b - kp * 0.65, kp * 1.3, kp * 1.3); stairIcon(c, a, b, kp * 0.85, '#f0ecdf'); }, 'STAIRS');
   row((a, b) => { c.fillStyle = FILL.lift; c.fillRect(a - kp * 0.65, b - kp * 0.65, kp * 1.3, kp * 1.3); liftIcon(c, a, b, kp * 1.1, '#f0ecdf'); }, 'ELEVATOR');
-  for (const l of W.lines) if (l.text && !l.quiet) row((a, b) => { c.fillStyle = HERE; c.fillRect(a - kp * 0.75, b - kp * 0.2, kp * 1.5, kp * 0.4); }, 'LINE TO ' + l.text);
   row((a, b) => { c.fillStyle = FILL.closed; c.fillRect(a - kp * 0.65, b - kp * 0.65, kp * 1.3, kp * 1.3); c.strokeStyle = 'rgba(170,166,150,0.8)'; c.lineWidth = 2; for (const q of [-0.45, 0, 0.45]) { c.beginPath(); c.moveTo(a + (q - 0.2) * kp, b + 0.5 * kp); c.lineTo(a + (q + 0.2) * kp, b - 0.5 * kp); c.stroke(); } }, 'STAFF ONLY');
+  const lines = W.lines.filter((l) => l.text && !l.quiet);
+  if (lines.length) { y += kp * 0.5; put(c, 'FLOOR LINES', kx, y, kp * 0.85, { align: 'left', track: 0.04 }); y += step * 0.85; }
+  for (const l of lines) row((a, b) => { c.fillStyle = l.color; c.fillRect(a - kp * 0.75, b - kp * 0.22, kp * 1.05, kp * 0.44); arrow(c, a + kp * 0.42, b, kp * 1.0, Math.PI / 2, l.color); }, l.text);
   if (key.length) { y += kp * 0.4; key.forEach((s, i) => row((a, b) => put(c, String(i + 1), a, b, kp), s)); }
   if (note) put(c, note, kx, CH - pad - kp * 0.4, kp * 0.8, { align: 'left' });
   age(c, 0, 0, CW, CH, seed, 0.4);
@@ -265,24 +274,30 @@ export class Wayfinding {
     for (const ch of text) { const w = measure(ch, px); if ('ABDOPQR04689'.includes(ch)) k.fillRect(q + w * (ch === 'A' ? 0.5 : 0.52) - px * 0.025, y - px * 0.42, px * 0.05, px * 0.84); q += w + track * px; }
     k.restore();
   }
-  // a line on the floor through pts, [x, z], in the direction it leads. words: where along it (metres) its text is
-  // painted beside it; every: or every so many metres. quiet: a branch, left out of the maps' key
-  line(pts, { text = '', color = LINE_RED, width = 0.12, every = 9, first = 2.2, quiet = false, words = null, side = 1, y = 0 } = {}) {
-    const L = { pts, text, color, width, y, quiet }; this.lines.push(L);
+  // a line on the floor through pts, [x, z], in the direction it leads. names: [[s, flip]], where along it (metres) its
+  // name is stencilled into it, a break in the line; flip turns the letters round for whoever reads it from the other
+  // side. heads: where along it there's a big arrow; one at the end too, unless end is false. Between them the line is cut into
+  // chevrons every so often. map: the path to draw on the boards, where a bundle has to be spread to be seen.
+  // quiet: a branch, left out of the maps' key
+  line(pts, { text = '', color = LINE.red, width = 0.13, names = [], heads = [], end = true, step = 1.6, quiet = false, map = pts, y = 0 } = {}) {
     let len = 0; const seg = pts.slice(1).map((p, i) => { const q = pts[i], l = Math.hypot(p[0] - q[0], p[1] - q[1]), s = { q, d: [(p[0] - q[0]) / l, (p[1] - q[1]) / l], a: len, l }; len += l; return s; });
-    L.len = len;
-    const D = 300, px = Math.round(0.13 / 0.716 * D), spots = words || Array.from({ length: Math.max(0, Math.ceil((len - first) / every)) }, (_, i) => first + i * every);
-    if (text) for (const s0 of spots) {
-      const tw = measure(text, px, 0.05), CW = Math.round(tw + px * 1.9), CH = Math.round(px * 1.2), w = CW / D;
-      // whole on one straight: slid along to fit, or left out where the straight is too short for it
-      const g = seg.find((s) => s0 >= s.a && s0 < s.a + s.l) || seg[seg.length - 1]; if (g.l < w + 0.5) continue;
-      const m = Math.min(g.l - w / 2 - 0.25, Math.max(w / 2 + 0.25, s0 - g.a)), o = side * (width / 2 + CH / D / 2 + 0.03);
-      const cv = cnv(CW, CH), c = cv.getContext('2d'); put(c, text, px * 0.2 + tw / 2, CH / 2, px, { fill: color, track: 0.05 }); this.bridges(c, text, px * 0.2 + tw / 2, CH / 2, px, 0.05); arrow(c, CW - px * 0.75, CH / 2, px * 0.95, Math.PI / 2, color);
-      wear(cv, this.seed * 13 + this.paints.length * 5 + 1, 0.1);
-      // flat on the floor, reading along the way it leads
-      const x = g.q[0] + g.d[0] * m - g.d[1] * o, z = g.q[1] + g.d[1] * m + g.d[0] * o;
-      this.paints.push({ cv, x, y, z, w, h: CH / D, flat: Math.atan2(-g.d[1], g.d[0]), off: 0.004 });
+    const L = { pts, text, color, width, y, quiet, map, len, seg, gaps: [], step }; this.lines.push(L);
+    const D = 300, on = (s, l) => { const g = seg.find((q) => s >= q.a && s <= q.a + q.l) || seg[seg.length - 1]; return [g, Math.max(g.a + l / 2 + 0.2, Math.min(g.a + g.l - l / 2 - 0.2, s))]; };
+    const lay = (cv, g, s, turn) => { wear(cv, this.seed * 13 + this.paints.length * 5 + 1, 0.1); this.paints.push({ cv, x: g.q[0] + g.d[0] * (s - g.a), y, z: g.q[1] + g.d[1] * (s - g.a), w: cv.width / D, h: cv.height / D, flat: Math.atan2(-g.d[1], g.d[0]) + (turn ? Math.PI : 0), off: 0.004 }); };
+    const px = Math.round((width - 0.015) / 0.716 * D);
+    for (const [s0, flip = false] of names) {
+      const tw = measure(text, px, 0.05), CW = Math.round(tw + px * 0.6), CH = Math.round(px * 0.82), [g, s] = on(s0, CW / D);
+      if (g.l < CW / D + 0.4) continue;
+      const cv = cnv(CW, CH), c = cv.getContext('2d'); put(c, text, CW / 2, CH / 2, px, { fill: color, track: 0.05 }); this.bridges(c, text, CW / 2, CH / 2, px, 0.05);
+      lay(cv, g, s, flip); L.gaps.push([s - CW / D / 2, s + CW / D / 2]);
     }
+    const AL = 0.4; // an arrow: as long as a foot and a bit, three times the line's width
+    for (const s0 of end ? [...heads, len] : heads) {
+      const last = s0 === len, [g, s] = last ? [seg[seg.length - 1], len - AL / 2] : on(s0, AL), cv = cnv(Math.round(AL * D), Math.round(AL * D)), c = cv.getContext('2d'), R = AL * D;
+      c.fillStyle = color; c.beginPath(); for (const [i, [u, v]] of [[0.02, 0.5 - width / AL / 2], [0.42, 0.5 - width / AL / 2], [0.42, 0.04], [0.98, 0.5], [0.42, 0.96], [0.42, 0.5 + width / AL / 2], [0.02, 0.5 + width / AL / 2]].entries()) i ? c.lineTo(u * R, v * R) : c.moveTo(u * R, v * R); c.fill();
+      lay(cv, g, s, false); L.gaps.push([s - AL / 2, last ? len + 1 : s + AL / 2 + 0.06]);
+    }
+    L.gaps.sort((a, b) => a[0] - b[0]);
     return this;
   }
   // everything on a wall moved onto the wall's face. mount: Builder.mount, how far off the wall behind a point is
@@ -317,16 +332,29 @@ export class Wayfinding {
     else { g.translate(0, 0, p.off); g.rotateY(p.ry); g.translate(p.x, p.y, p.z); }
     return g;
   }
-  // the line itself: one ribbon, mitred at the corners
+  // the line itself: a ribbon, mitred at the corners, stopping for its names and arrows and cut into chevrons that point the way
   ribbon(L) {
-    const P = L.pts, n = P.length, h = L.width / 2, pos = [], uv = [], idx = [], nor = []; let s = 0;
-    const dir = (i) => { const a = P[i], b = P[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l, l]; };
-    for (let i = 0; i < n; i++) {
-      const d0 = dir(Math.max(0, i - 1)), d1 = dir(Math.min(n - 2, i)); let mx = -(d0[1] + d1[1]), mz = d0[0] + d1[0]; const ml = Math.hypot(mx, mz); mx /= ml; mz /= ml;
-      const k = h / (mx * -d1[1] + mz * d1[0]); if (i) s += d0[2];
-      for (const q of [-1, 1]) { pos.push(P[i][0] + mx * k * q, L.y + 0.003, P[i][1] + mz * k * q); uv.push(q < 0 ? 0 : 1, s / 12 + this.lines.indexOf(L) * 0.37); nor.push(0, 1, 0); }
-      if (i) { const b = i * 2; idx.push(b - 2, b - 1, b, b, b - 1, b + 1); }
-    }
+    const P = L.pts, n = P.length, h = L.width / 2, pos = [], uv = [], idx = [], nor = [], col = PAINTS.indexOf(L.color), off = this.lines.indexOf(L) * 0.37; let open = false;
+    // a row across the line at s: its edges, and its middle, k further on (k: how far the point of a chevron stands out)
+    const row = (x, z, mx, mz, d, s, k) => {
+      for (const q of [-1, 0, 1]) { const f = q ? 0 : k; pos.push(x + mx * q + d[0] * f, L.y + 0.003, z + mz * q + d[1] * f); uv.push((col + 0.5 + q * 0.44) / PAINTS.length, (s + f) / 12 + off); nor.push(0, 1, 0); }
+      if (open) { const b = pos.length / 3 - 6; idx.push(b, b + 1, b + 3, b + 3, b + 1, b + 4, b + 1, b + 2, b + 4, b + 4, b + 2, b + 5); }
+      open = true;
+    };
+    const covered = (s, m) => L.gaps.find((g) => s > g[0] - m && s < g[1] + m);
+    L.seg.forEach((g, i) => {
+      const nx = -g.d[1] * h, nz = g.d[0] * h, at = (s, k) => row(g.q[0] + g.d[0] * (s - g.a), g.q[1] + g.d[1] * (s - g.a), nx, nz, g.d, s, k);
+      const joint = (j) => { // the corner at the start of piece j
+        const d0 = L.seg[Math.max(0, j - 1)].d, d1 = L.seg[Math.min(n - 2, j)].d, k = h / (1 + d0[0] * d1[0] + d0[1] * d1[1]), s = j < n - 1 ? L.seg[j].a : L.len;
+        if (!covered(s, 0)) row(P[j][0], P[j][1], -(d0[1] + d1[1]) * k, (d0[0] + d1[0]) * k, g.d, s, 0); else open = false;
+      };
+      if (!i) joint(0);
+      const cuts = []; for (const [a, b] of L.gaps) if (a > g.a && a < g.a + g.l) cuts.push([a, b, 0]);
+      for (let s = Math.ceil((g.a + 0.45) / L.step) * L.step; s < g.a + g.l - 0.45; s += L.step) if (!covered(s, 0.3)) cuts.push([s - 0.03, s + 0.03, h * 1.25]);
+      cuts.sort((a, b) => a[0] - b[0]);
+      for (const [a, b, k] of cuts) { if (open) at(a, k); open = false; if (b < g.a + g.l) at(b, k); }
+      joint(i + 1);
+    });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g;
   }
   finish(B) {
@@ -349,21 +377,24 @@ export class Wayfinding {
       const s = this.sheet(this.paints, 1024), t = new THREE.DataTexture(s.data, s.W, s.H); t.flipY = true; t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; t.needsUpdate = true; info.sheets.push([s.W, s.H]);
       const m = new THREE.MeshStandardMaterial({ map: t, ...paint }); m.name = 'signs_painted'; for (const p of this.paints) B.add(m, this.quad(p));
     }
-    const by = new Map(); for (const L of this.lines) (by.get(L.color) || by.set(L.color, []).get(L.color)).push(L);
-    for (const [color, ls] of by) {
-      const m = new THREE.MeshStandardMaterial({ color, alphaMap: lineWear(), ...paint }); m.name = 'signs_line'; for (const L of ls) B.add(m, this.ribbon(L));
-    }
+    if (this.lines.length) { const m = new THREE.MeshStandardMaterial({ map: linePaint(), ...paint }); m.name = 'signs_line'; for (const L of this.lines) B.add(m, this.ribbon(L)); }
     this.prints = []; this.paints = []; this.frames = []; return (this.made = info);
   }
 }
-// how the line has worn, 12 m of it before it comes round again: rubbed through in patches, its edges a little rough
+// the paints side by side, one strip each, and how they've worn: 12 m of it before it comes round again, rubbed through in
+// patches, the edges a little rough
 let worn = null;
-function lineWear() {
+function linePaint() {
   if (worn) return worn;
-  const w = 64, h = 4096, big = noise(w, h, 1, 22, 3, 71, 0.6), fine = noise(w, h, 5, 500, 4, 72, 0.6), im = new ImageData(w, h), d = im.data;
-  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
-    const e = (Math.min(x, w - 1 - x) - 1.5 - fine[i]) / 2.5;
-    d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = 255 * 0.95 * Math.max(0.05, Math.min(1, (big[i] * 0.8 + fine[i] * 0.7 + 1.75) / 0.5)) * Math.max(0, Math.min(1, e)); d[i * 4 + 3] = 255;
+  const w = 32, N = PAINTS.length, W = w * N, h = 2048, d = new Uint8Array(W * h * 4), rgb = PAINTS.map((p) => new THREE.Color(p).getHex());
+  for (let k = 0; k < N; k++) {
+    const big = noise(w, h, 1, 22, 3, 71 + k, 0.6), fine = noise(w, h, 5, 500, 4, 81 + k, 0.6);
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+      const e = (Math.min(x, w - 1 - x) - 1.5 - fine[i] * 0.6) / 1.4, o = (y * W + k * w + x) * 4;
+      d[o] = rgb[k] >> 16; d[o + 1] = rgb[k] >> 8 & 255; d[o + 2] = rgb[k] & 255;
+      d[o + 3] = 255 * 0.95 * Math.max(0.05, Math.min(1, (big[i] * 0.8 + fine[i] * 0.7 + 1.75) / 0.5)) * Math.max(0, Math.min(1, e));
+    }
   }
-  const c = cnv(w, h); c.getContext('2d').putImageData(im, 0, 0); worn = tex(c, { srgb: false }); worn.wrapS = THREE.ClampToEdgeWrapping; return worn;
+  worn = new THREE.DataTexture(d, W, h); worn.colorSpace = THREE.SRGBColorSpace; worn.wrapT = THREE.RepeatWrapping; worn.wrapS = THREE.ClampToEdgeWrapping; worn.generateMipmaps = true;
+  worn.minFilter = THREE.LinearMipmapLinearFilter; worn.magFilter = THREE.LinearFilter; worn.anisotropy = 8; worn.needsUpdate = true; return worn;
 }

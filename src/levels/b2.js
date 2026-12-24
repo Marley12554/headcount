@@ -443,6 +443,8 @@ export const b2 = {
     // the fuel line: through the generator room wall, down the plant, into Fuel Storage
     pipeRun(B, 'pipe_yellow', [[32.2, 2.95, 12.7], [32.2, 2.95, 14.5], [39.9, 2.95, 14.5], [40.3, 2.95, 14.5]], 0.045);
     pipeLabel(B, '◀ FUEL SUPPLY', 36, 2.95, 14.5, 0, { w: 0.7, r: 0.045 });
+    // a steel sleeve wherever it goes through a wall, both sides, so it reads as one pipe from room to room
+    for (const [p, q] of [[[32.2, 2.95, 12.4], [32.2, 2.95, 11.6]], [[32.2, 2.95, 12.6], [32.2, 2.95, 14.5]], [[40.4, 2.95, 14.5], [39, 2.95, 14.5]], [[40.6, 2.95, 14.5], [42, 2.95, 14.5]]]) pipeCollar(B, 'steel_dark', p, q, 0.05);
     for (let x = 33; x < 40; x += 2.5) B.box('steel_dark', x, 3.0, 14.5, 0.04, H - 3.0, 0.04);
     P.toolChest(B, g, 31.2, 22.2, R90);
     P.ladder(B, g, 38.8, 16.2, 0.4);
