@@ -409,7 +409,7 @@ export class Exterior {
   // a round footing, a pulley and a gilt ball at the top, and the rope still on each, down one side and tied off on its cleat
   flagpoles(B) {
     for (const [i, x] of [27, 30, 33].entries()) {
-      const z = -13, H = i === 1 ? 10.6 : 9.6, r0 = 0.085, r1 = 0.042, R = (y) => r0 + (r1 - r0) * Math.max(0, (y - 3) / (H - 3)), side = i === 1 ? -1 : 1; // (it tapers above 3 m, as they do)
+      const z = -13, H = i === 1 ? 10.6 : 9.6, r0 = 0.085, r1 = 0.042, side = i === 1 ? -1 : 1; // (it tapers above 3 m, as they do)
       B.cyl('ce_conc', x, 0.06, z, 0.36, 0.38, 0.12, 24);
       B.cyl('flagpole', x, 0.135, z, 0.2, 0.225, 0.03, 24); B.cyl('flagpole', x, 0.2, z, 0.098, 0.19, 0.1, 24); B.cyl('flagpole', x, 0.27, z, 0.098, 0.098, 0.04, 20);
       for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2; B.cyl('steel_dark', x + Math.cos(a) * 0.285, 0.13, z + Math.sin(a) * 0.285, 0.017, 0.017, 0.03, 6); }
@@ -429,7 +429,7 @@ export class Exterior {
       }
       // figure-eights round the horns, and the tail left hanging
       for (let k = 0; k < 4; k++) { const d = 0.012 + k * 0.012, e = k % 2 ? 1 : -1; B.pipe('halyard', [cx + side * d, cy + 0.075, z - e * 0.018], [cx + side * d, cy - 0.075, z + e * 0.018], rope, 5); }
-      B.pipe('halyard', [cx + side * 0.02, cy - 0.07, z + 0.02], [cx + side * 0.035, cy - 0.52, z + 0.035], rope, 5); B.pipe('halyard', [cx + side * 0.035, cy - 0.52, z + 0.035], [cx + side * 0.03, cy - 0.68, z + 0.01], rope, 5);
+      B.pipe('halyard', [cx + side * 0.02, cy - 0.07, z + 0.02], [cx + side * 0.035, cy - 0.52, z + 0.035], rope, 5); B.pipe('halyard', [cx + side * 0.035, cy - 0.52, z + 0.035], [cx + side * 0.03, cy - 0.68, z + 0.01], rope, 5); B.sphere('halyard', cx + side * 0.03, cy - 0.685, z + 0.01, 0.016);
       this.circles.push({ x, z, r: 0.38 });
     }
   }
