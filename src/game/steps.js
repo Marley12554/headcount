@@ -31,7 +31,6 @@ export class Biquad {
 //  scuff: the sole sliding                              [band Hz, length ms, level, grit density]
 //  air: the top end rolls off above this (shoe, distance, ears)
 //  grains: loose bits crushed under the sole            [[Hz from, to], first s, last s, how many, level, softness]
-//  joint: a second tick, crossing onto the next brick; rocks: how often one is loose and clacks back down
 //  rustle: stems and blades brushed and trodden on       [level, Hz, how many snap]
 //  wet: a damp film (a soft tack as the sole lifts), water: depth of standing water 0..1
 const SURF = {
@@ -42,9 +41,10 @@ const SURF = {
   pavement: { knock: [820, 1.0, 8, 1.05], click: [2200, 1.0, 1.7, 0.5], thud: [160, 13, 0.65], scuff: [2300, 35, 0.025, 0.001], air: 7000, toe: 0.45, vol: 1.1 },
   // asphalt: tar and stones. It gives, so there's no clack at all: a dull, heavy pat, and loose grit ground under the sole
   asphalt:  { knock: [400, 0.8, 11, 0.8], thud: [125, 17, 0.6], scuff: [1500, 95, 0.09, 0], grains: [[2400, 5200], 0.012, 0.15, 20, 1.15, 0.1], air: 6200, toe: 0.4, vol: 1.15 },
-  // brick, laid loose on sand: small fired blocks. A bright tick with a short clink to it, another as the ball of the foot
-  // crosses a joint, and now and then one that rocks
-  brick:    { knock: [1300, 1.1, 5, 0.6], click: [3800, 1.3, 1.6, 0.9], thud: [185, 10, 0.35], modes: [[1870, 20, 0.24], [2790, 15, 0.19], [4150, 10, 0.12]], scuff: [2500, 45, 0.05, 0.003], joint: 1.0, rocks: 0.35, air: 11000, toe: 0.55, vol: 1.15 },
+  // brick, bedded in sand and packed tight by years of feet: nothing in it is free to ring. A short, dry knock, lower and
+  // duller than concrete's clack, with the fine sand from the joints under the sole. (It used to have tuned tones and an extra
+  // clink in it: it sounded like walking on a xylophone. tools/stepring.mjs checks for that)
+  brick:    { knock: [600, 0.8, 5, 1.2], click: [1500, 0.8, 1.4, 0.14], thud: [190, 8, 0.8], scuff: [5000, 60, 0.12, 0.002], grains: [[4500, 9000], 0.004, 0.08, 50, 0.75, 0.02], air: 9500, toe: 0.42, vol: 1.1 },
   // rough grass on firm ground: a padded thud, the blades giving with a short, soft swish
   grass:    { knock: [300, 0.7, 20, 0.45], thud: [115, 24, 0.5], scuff: [900, 60, 0.03, 0], rustle: [0.66, 3000, 0.4], air: 6500, toe: 0.5, vol: 1.1, len: 0.42 },
   // a flower bed. Bare soil: it packs down under you, soft and low, with crumbs breaking up in it
@@ -151,13 +151,6 @@ export function renderStep(sr, surface, { v = 1, run = 0, foot = 0, soft = 0 } =
       for (let k = 0; k < tau * 6; k++) add(j + k, bp.run(Math.random() * 2 - 1) * Math.min(1, k / at) * Math.exp(-k / tau) * g);
     }
   }
-  // a small hard block taking weight: a tick with a clink in it
-  const clink = (j, g) => {
-    const bp = new Biquad('bp', rnd(2600, 3900), 1.1, sr), tau = 0.0013 * sr; for (let k = 0; k < tau * 7; k++) add(j + k, bp.run((Math.random() * 2 - 1) * Math.exp(-k / tau)) * g * 1.3);
-    for (const m of S.modes) { const w = TAU * m[0] * rnd(0.93, 1.09) / sr, d = m[1] / 1000 * sr; for (let k = 0; k < d * 5; k++) add(j + k, Math.sin(w * k) * Math.exp(-k / d) * Math.min(1, k / 12) * m[2] * g); }
-  };
-  if (S.joint && soft < 0.9) clink(Math.floor((gap + rnd(0.004, 0.03)) * sr), S.joint * rnd(0.3, 0.75));
-  if (S.rocks && soft < 0.9 && Math.random() < S.rocks) clink(Math.floor((gap + rnd(0.05, 0.09)) * sr), rnd(0.45, 0.8));
   // dry stems: brushed on the way in (a hiss that comes and goes), pressed down, and a few that snap
   if (S.rustle) {
     const [rl, rf, snaps] = S.rustle, q = rl * lerp(1, 1.35, run) * lerp(1, 0.4, soft), n = Math.floor(rnd(0.24, 0.32) * sr), b1 = new Biquad('bp', rf * rnd(0.86, 1.14), 0.7, sr), b2 = new Biquad('hp', rf * 0.45, 0.7, sr);

@@ -22,7 +22,7 @@ const MS = {
   conc:     { crack: [1800, 0.9, 2.4, 0.85], body: [780, 7, 0.75], weight: [110, 1.1], grit: 0.007, air: 7500 },
   pavement: { crack: [1700, 0.9, 2.6, 0.8], body: [720, 7, 0.75], weight: [110, 1.1], grit: 0.01, air: 7000 },
   asphalt:  { crack: [1500, 0.9, 2.8, 0.7], body: [640, 8, 0.75], weight: [105, 1.1], grit: 0.012, air: 6500 },
-  brick:    { crack: [2500, 1.0, 2.2, 0.95], body: [1100, 6, 0.65], weight: [120, 1.0], grit: 0.004, rattle: 0.12, air: 9000 },
+  brick:    { crack: [1550, 0.9, 2.4, 0.7], body: [600, 7, 0.8], weight: [115, 1.1], grit: 0.014, air: 7500 },
   soil:     { body: [300, 14, 0.6], weight: [85, 1.15], grit: 0.006, air: 2200, swish: 700 },
   grass:    { body: [340, 12, 0.6], weight: [90, 1.1], grit: 0.006, air: 4200, swish: 2400 },
   crop:     { body: [300, 14, 0.5], weight: [85, 1.05], grit: 0.02, air: 6500, swish: 3200 },

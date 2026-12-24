@@ -534,7 +534,7 @@ const SOUNDS = {
     const pools = this.stepPools || (this.stepPools = new Map());
     let p = pools.get(key); if (!p) pools.set(key, p = { bufs: [], last: -1 });
     let i;
-    if (p.bufs.length < 6) {
+    if (p.bufs.length < 8) {
       const sr = this.ctx.sampleRate, x = renderStep(sr, o.surface, { v: 1, run: [0, 0.5, 1, 0][lvl], soft: lvl === 3 ? 1 : 0, foot: p.bufs.length & 1 });
       const b = this.ctx.createBuffer(1, x.length, sr); b.copyToChannel(x, 0);
       i = p.bufs.push(b) - 1;
