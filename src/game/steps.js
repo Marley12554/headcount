@@ -30,13 +30,27 @@ export class Biquad {
 //  modes: what rings afterwards                         [[Hz, decay ms, level], ...]
 //  scuff: the sole sliding                              [band Hz, length ms, level, grit density]
 //  air: the top end rolls off above this (shoe, distance, ears)
+//  grains: loose bits crushed under the sole            [[Hz from, to], first s, last s, how many, level, softness]
+//  joint: a second tick, crossing onto the next brick; rocks: how often one is loose and clacks back down
+//  rustle: stems and blades brushed and trodden on       [level, Hz, how many snap]
 //  wet: a damp film (a soft tack as the sole lifts), water: depth of standing water 0..1
 const SURF = {
   stone:    { knock: [1150, 1.0, 7, 1.0], click: [3000, 1.2, 1.3, 0.55], thud: [170, 12, 0.5], modes: [[2450, 6, 0.06], [1520, 8, 0.05]], scuff: [2300, 40, 0.04, 0], air: 9000, toe: 0.5, vol: 1.0 },
   tile:     { knock: [950, 1.0, 7, 0.95], click: [2400, 1.1, 1.5, 0.4], thud: [170, 13, 0.55], modes: [[1700, 6, 0.04]], scuff: [2100, 50, 0.06, 0.0012], air: 7500, toe: 0.45, vol: 1.0 },
   conc:     { knock: [800, 0.9, 8, 0.95], click: [2000, 1.0, 1.6, 0.32], thud: [150, 15, 0.65], scuff: [2300, 65, 0.09, 0.005], air: 7000, toe: 0.45, vol: 1.15 },
-  pavement: { knock: [720, 0.9, 8, 0.9], click: [1800, 1.0, 1.8, 0.26], thud: [140, 16, 0.65], scuff: [2400, 70, 0.11, 0.008], wet: 0.1, air: 6500, toe: 0.45, vol: 1.2 },
-  asphalt:  { knock: [620, 0.8, 9, 0.85], click: [1600, 0.9, 2.0, 0.2], thud: [130, 18, 0.7], scuff: [2300, 75, 0.11, 0.011], wet: 0.11, air: 6000, toe: 0.4, vol: 1.15 },
+  // outside. Concrete slabs: a clean, hard clack and next to no grit
+  pavement: { knock: [820, 1.0, 8, 1.05], click: [2200, 1.0, 1.7, 0.5], thud: [160, 13, 0.65], scuff: [2300, 35, 0.025, 0.001], air: 7000, toe: 0.45, vol: 1.1 },
+  // asphalt: tar and stones. It gives, so there's no clack at all: a dull, heavy pat, and loose grit ground under the sole
+  asphalt:  { knock: [400, 0.8, 11, 0.8], thud: [125, 17, 0.6], scuff: [1500, 95, 0.09, 0], grains: [[2400, 5200], 0.012, 0.15, 20, 1.15, 0.1], air: 6200, toe: 0.4, vol: 1.15 },
+  // brick, laid loose on sand: small fired blocks. A bright tick with a short clink to it, another as the ball of the foot
+  // crosses a joint, and now and then one that rocks
+  brick:    { knock: [1300, 1.1, 5, 0.6], click: [3800, 1.3, 1.6, 0.9], thud: [185, 10, 0.35], modes: [[1870, 20, 0.24], [2790, 15, 0.19], [4150, 10, 0.12]], scuff: [2500, 45, 0.05, 0.003], joint: 1.0, rocks: 0.35, air: 11000, toe: 0.55, vol: 1.15 },
+  // rough grass on firm ground: a padded thud, the blades giving with a short, soft swish
+  grass:    { knock: [300, 0.7, 20, 0.45], thud: [115, 24, 0.5], scuff: [900, 60, 0.03, 0], rustle: [0.66, 3000, 0.4], air: 6500, toe: 0.5, vol: 1.1, len: 0.42 },
+  // a flower bed. Bare soil: it packs down under you, soft and low, with crumbs breaking up in it
+  soil:     { knock: [300, 0.7, 22, 0.8], thud: [100, 28, 0.6], scuff: [620, 150, 0.12, 0], grains: [[450, 1500], 0.02, 0.17, 14, 0.7, 0.35], air: 2600, toe: 0.6, vol: 1.2, len: 0.42 },
+  // the same with dry plants standing in it: stems and leaves brushed aside, then trodden down, a few snapping
+  crop:     { knock: [300, 0.7, 22, 0.5], thud: [100, 26, 0.45], scuff: [620, 140, 0.06, 0], grains: [[500, 1600], 0.03, 0.17, 7, 0.45, 0.35], rustle: [1, 5400, 4], air: 11000, toe: 0.55, vol: 1.2, len: 0.5 },
   roof:     { knock: [760, 0.9, 8, 0.9], click: [1900, 1.0, 1.7, 0.28], thud: [145, 15, 0.65], scuff: [2400, 65, 0.09, 0.006], wet: 0.2, air: 6500, toe: 0.45, vol: 1.15 },
   wet:      { knock: [760, 0.9, 8, 0.9], click: [1900, 1.0, 1.7, 0.25], thud: [145, 15, 0.65], scuff: [2200, 50, 0.05, 0.002], wet: 0.32, water: 0.1, air: 6500, toe: 0.45, vol: 1.15 },
   carpet:   { knock: [420, 0.8, 12, 0.75], thud: [190, 20, 0.7], scuff: [1100, 60, 0.07, 0], air: 2600, toe: 0.35, vol: 0.85 },
@@ -45,7 +59,7 @@ const SURF = {
   raised:   { knock: [600, 1.0, 8, 0.75], click: [2000, 1.0, 1.6, 0.3], thud: [180, 16, 0.55], modes: [[245, 38, 0.2], [540, 22, 0.1], [1120, 11, 0.04]], scuff: [2200, 45, 0.04, 0.0015], rattle: 0.15, air: 6500, toe: 0.5, vol: 1.1 },
   plenum:   { knock: [380, 0.8, 12, 0.6], thud: [180, 22, 0.6], modes: [[160, 28, 0.16], [335, 18, 0.08]], scuff: [1500, 110, 0.1, 0.003], air: 3000, toe: 0.3, vol: 0.75 },
   glass:    { knock: [800, 0.9, 8, 0.85], click: [2000, 1.0, 1.6, 0.3], thud: [150, 15, 0.6], scuff: [3800, 70, 0.1, 0.03], shards: 1, air: 9000, toe: 0.45, vol: 1.0 },
-  gravel:   { knock: [600, 0.8, 9, 0.6], click: [1500, 0.9, 2.5, 0.12], thud: [150, 18, 0.65], scuff: [2200, 110, 0.22, 0.03], air: 6500, toe: 0.4, vol: 1.0 },
+  gravel:   { knock: [600, 0.8, 9, 0.35], thud: [150, 16, 0.4], scuff: [2600, 130, 0.12, 0.03], grains: [[800, 2900], 0.004, 0.2, 46, 0.9, 0.22], air: 6500, toe: 0.4, vol: 1.0, len: 0.4 },
   water:    { knock: [480, 0.8, 10, 0.4], thud: [160, 22, 0.65], scuff: [1300, 40, 0.015, 0], water: 1, air: 5000, toe: 0.3, vol: 2.6, len: 0.5 },
   puddle:   { knock: [700, 0.9, 8, 0.6], click: [1800, 1.0, 1.8, 0.15], thud: [145, 16, 0.6], scuff: [2200, 40, 0.03, 0.003], wet: 0.25, water: 0.45, air: 6000, toe: 0.4, vol: 1.6, len: 0.42 },
 };
@@ -126,6 +140,29 @@ export function renderStep(sr, surface, { v = 1, run = 0, foot = 0, soft = 0 } =
       if (grit) x += gb.run(Math.random() < grit ? (Math.random() * 2 - 1) * 3 : 0) * 2.2;
       add(i0 + k, x * env * g * 2);
     }
+  }
+  // loose bits: each one a short, separate burst, most of them early, as the weight goes on. Soft ones (crumbs of earth) come
+  // in and die away more slowly than hard ones (grit)
+  if (S.grains) {
+    const [[fa, fb], ta, tb, many, gl, mush] = S.grains, n = Math.round(many * rnd(0.75, 1.25) * lerp(1, 1.35, run) * lerp(1, 0.6, soft));
+    for (let q = 0; q < n; q++) {
+      const j = Math.floor((ta + (tb - ta) * Math.random() ** 1.5) * sr), f = fa * (fb / fa) ** Math.random(), bp = new Biquad('bp', f * lerp(1, 0.75, soft), 1.1, sr);
+      const tau = lerp(rnd(0.0006, 0.0018), rnd(0.004, 0.009), mush) * sr, at = lerp(0.0002, 0.003, mush) * sr, g = gl * (0.25 + 0.75 * Math.random() ** 2) * lerp(1, 1.4, run) * lerp(1, 0.35, soft);
+      for (let k = 0; k < tau * 6; k++) add(j + k, bp.run(Math.random() * 2 - 1) * Math.min(1, k / at) * Math.exp(-k / tau) * g);
+    }
+  }
+  // a small hard block taking weight: a tick with a clink in it
+  const clink = (j, g) => {
+    const bp = new Biquad('bp', rnd(2600, 3900), 1.1, sr), tau = 0.0013 * sr; for (let k = 0; k < tau * 7; k++) add(j + k, bp.run((Math.random() * 2 - 1) * Math.exp(-k / tau)) * g * 1.3);
+    for (const m of S.modes) { const w = TAU * m[0] * rnd(0.93, 1.09) / sr, d = m[1] / 1000 * sr; for (let k = 0; k < d * 5; k++) add(j + k, Math.sin(w * k) * Math.exp(-k / d) * Math.min(1, k / 12) * m[2] * g); }
+  };
+  if (S.joint && soft < 0.9) clink(Math.floor((gap + rnd(0.004, 0.03)) * sr), S.joint * rnd(0.3, 0.75));
+  if (S.rocks && soft < 0.9 && Math.random() < S.rocks) clink(Math.floor((gap + rnd(0.05, 0.09)) * sr), rnd(0.45, 0.8));
+  // dry stems: brushed on the way in (a hiss that comes and goes), pressed down, and a few that snap
+  if (S.rustle) {
+    const [rl, rf, snaps] = S.rustle, q = rl * lerp(1, 1.35, run) * lerp(1, 0.4, soft), n = Math.floor(rnd(0.24, 0.32) * sr), b1 = new Biquad('bp', rf * rnd(0.86, 1.14), 0.7, sr), b2 = new Biquad('hp', rf * 0.45, 0.7, sr);
+    let e = 0, to = 0; for (let k = 0; k < n; k++) { if (k % 260 === 0) to = Math.random() ** 1.6; e += (to - e) * 0.012; const u = k / n; add(k, b2.run(b1.run(Math.random() * 2 - 1)) * e * Math.sin(Math.PI * Math.min(1, u * 1.3)) * (1 - u) ** 0.6 * 1.0 * q); }
+    for (let c = Math.round(snaps * rnd(0.5, 1.3)); c > 0; c--) { const j = Math.floor(rnd(0.01, 0.16) * sr), bp = new Biquad('bp', rnd(3200, 6500), 1.6, sr), tau = rnd(0.0008, 0.002) * sr, g = rnd(0.3, 0.9) * q; for (let k = 0; k < tau * 7; k++) add(j + k, bp.run((Math.random() * 2 - 1) * Math.exp(-k / tau)) * g); }
   }
   // broken glass underfoot: grains of crunch and a few tiny tinkles
   if (S.shards) {

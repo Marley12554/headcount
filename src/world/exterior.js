@@ -35,6 +35,11 @@ defineMat('hydrant_cap', () => new THREE.MeshStandardMaterial({ color: 0x6e6a62,
 defineMat('hivis', () => new THREE.MeshStandardMaterial({ color: 0xb8c21c, roughness: 0.8 }));
 defineMat('brick', () => { const t = brickTex(); t.repeat.set(1, 1); return new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 }); });
 defineMat('granite', () => new THREE.MeshStandardMaterial({ color: 0x2c2b2a, roughness: 0.3, metalness: 0.1 }));
+// flagpoles: brushed aluminium gone dull, a gilt ball, white rope gone grey. Little metalness: out here there's nothing bright
+// for a metal to reflect, and it would only go black
+defineMat('flagpole', () => new THREE.MeshStandardMaterial({ color: 0x6b6f72, roughness: 0.55, metalness: 0.25 }));
+defineMat('flagpole_ball', () => new THREE.MeshStandardMaterial({ color: 0xb8892c, roughness: 0.35, metalness: 0.35 }));
+defineMat('halyard', () => new THREE.MeshStandardMaterial({ color: 0x8a8475, roughness: 1 }));
 defineMat('lamp_pole', () => new THREE.MeshStandardMaterial({ color: 0x222426, roughness: 0.6, metalness: 0.6 }));
 defineMat('em_amber', () => new THREE.MeshStandardMaterial({ color: 0x221100, emissive: 0xffa020, emissiveIntensity: 0, roughness: 0.4 }));
 defineMat('em_head', () => new THREE.MeshStandardMaterial({ color: 0x333333, emissive: 0xfff6e0, emissiveIntensity: 1.6, roughness: 0.3 }));
@@ -400,6 +405,34 @@ export class Exterior {
       if (x > x0 && x < x1 && z > z0 && z < z1) g.add('lawn', x, 0, z, 0.2 + r() * 0.4, r() * 6.28, 0.7 + r() * 0.4);
     }
   }
+  // three flagpoles in a row by the drive, the middle one taller, their flags long gone: a tapered pole out of a flared collar on
+  // a round footing, a pulley and a gilt ball at the top, and the rope still on each, down one side and tied off on its cleat
+  flagpoles(B) {
+    for (const [i, x] of [27, 30, 33].entries()) {
+      const z = -13, H = i === 1 ? 10.6 : 9.6, r0 = 0.085, r1 = 0.042, R = (y) => r0 + (r1 - r0) * Math.max(0, (y - 3) / (H - 3)), side = i === 1 ? -1 : 1; // (it tapers above 3 m, as they do)
+      B.cyl('ce_conc', x, 0.06, z, 0.36, 0.38, 0.12, 24);
+      B.cyl('flagpole', x, 0.135, z, 0.2, 0.225, 0.03, 24); B.cyl('flagpole', x, 0.2, z, 0.098, 0.19, 0.1, 24); B.cyl('flagpole', x, 0.27, z, 0.098, 0.098, 0.04, 20);
+      for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2; B.cyl('steel_dark', x + Math.cos(a) * 0.285, 0.13, z + Math.sin(a) * 0.285, 0.017, 0.017, 0.03, 6); }
+      B.cyl('flagpole', x, 1.6, z, r0, r0, 2.96, 16); B.cyl('flagpole', x, (3 + H) / 2, z, r1, r0, H - 3, 16);
+      // the head: a cap, the pulley's arm and wheel out over the rope, a short neck and the ball
+      B.cyl('flagpole', x, H + 0.03, z, 0.062, 0.062, 0.08, 16); B.cyl('flagpole', x, H + 0.1, z, 0.022, 0.03, 0.07, 10); B.sphere('flagpole_ball', x, H + 0.24, z, 0.125);
+      const out = 0.13; B.box('flagpole', x + side * 0.09, H + 0.0, z, 0.12, 0.035, 0.05); B.cyl('steel_dark', x + side * out, H - 0.035, z, 0.045, 0.045, 0.022, 14, Math.PI / 2);
+      // the cleat, at chest height: a stem and two horns
+      const cy = 1.32, cx = x + side * (r0 + 0.045); B.box('flagpole', x + side * (r0 + 0.018), cy - 0.02, z, 0.05, 0.04, 0.03); B.cyl('flagpole', cx, cy, z, 0.011, 0.011, 0.19, 8);
+      // the rope: over the wheel and down, both falls a hand apart where they leave it and together at the cleat, a little slack in them
+      const top = H - 0.035, N = 14, rope = 0.0085;
+      for (const s of [-1, 1]) {
+        let p = [x + side * out + s * 0.045, top, z];
+        for (let k = 1; k <= N; k++) { const t = k / N, y = top + (cy - top) * t, sag = Math.sin(Math.PI * t) * (s > 0 ? 0.07 : 0.03); const q = [x + side * (out + (r0 + 0.045 - out) * t + sag) + s * 0.045 * (1 - t), y, z + s * 0.012 * t + (s > 0 ? 0.03 : -0.02) * Math.sin(Math.PI * t)]; B.pipe('halyard', p, q, rope, 5); p = q; }
+        // the snap hooks a flag would clip to, brought down and left there
+        const hy = s > 0 ? 2.05 : 2.6, t = (hy - top) / (cy - top), hx = x + side * (out + (r0 + 0.045 - out) * t + Math.sin(Math.PI * t) * (s > 0 ? 0.07 : 0.03)) + s * 0.045 * (1 - t); B.cyl('flagpole_ball', hx, hy, z + (s > 0 ? 0.03 : -0.02) * Math.sin(Math.PI * t) + s * 0.012 * t, 0.014, 0.014, 0.07, 8);
+      }
+      // figure-eights round the horns, and the tail left hanging
+      for (let k = 0; k < 4; k++) { const d = 0.012 + k * 0.012, e = k % 2 ? 1 : -1; B.pipe('halyard', [cx + side * d, cy + 0.075, z - e * 0.018], [cx + side * d, cy - 0.075, z + e * 0.018], rope, 5); }
+      B.pipe('halyard', [cx + side * 0.02, cy - 0.07, z + 0.02], [cx + side * 0.035, cy - 0.52, z + 0.035], rope, 5); B.pipe('halyard', [cx + side * 0.035, cy - 0.52, z + 0.035], [cx + side * 0.03, cy - 0.68, z + 0.01], rope, 5);
+      this.circles.push({ x, z, r: 0.38 });
+    }
+  }
   // ---------- build ----------
   build() {
     const B = new Builder(); B.zstep = 0.0012; B.zsteps = 4;
@@ -449,8 +482,7 @@ export class Exterior {
       B.box('soil_bed', x, 0, z, w - 0.2, BED_H - 0.012, d - 0.2);
       for (const e of [-1, 1]) { B.box('granite', x, 0, z + e * (d / 2 - 0.06), w, BED_H, 0.12); B.box('granite', x + e * (w / 2 - 0.06), 0, z, 0.12, BED_H, d - 0.24); }
     }
-    // flagpoles (no flags), halyards slapping
-    for (const x of [27, 30, 33]) { B.cyl('lamp_pole', x, 5, -13, 0.06, 0.09, 10, 8); this.circles.push({ x, z: -13, r: 0.15 }); }
+    this.flagpoles(B);
     // monument sign
     B.box('granite', 42, 0, -13, 7, 1.1, 0.7);
     const sign = canvasTex(512, 96, (c, w, h) => { c.fillStyle = '#2c2b2a'; c.fillRect(0, 0, w, h); c.fillStyle = '#9b9384'; c.font = '300 50px Helvetica Neue, Arial'; c.textAlign = 'center'; c.fillText('HAVERLY MUTUAL', w / 2, 58); c.font = '16px Arial'; c.fillText('4400  CAPSTAN  AVENUE', w / 2, 84); });
