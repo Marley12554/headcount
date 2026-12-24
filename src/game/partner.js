@@ -57,13 +57,13 @@ const LINES = {
   clear: ['Nothing in there.', 'Empty.', 'It\'s clear. Just old furniture.', 'Nobody in there.'],
   noWay: ['I couldn\'t get over there.', 'No way through to it from here.', 'Can\'t reach it. Something\'s in the way.'],
   goodFind: ['Good find.', 'That\'ll be useful.', 'Hang on to that.', 'Nice. What is it?'],
-  // about a door you've just tried, by what kind of shut it is (doorlines.js): he agrees with you, he doesn't guess again
+  // about a door you tried just now, by what kind of shut it is (doorlines.js): he agrees with you, no second guess
   lockedHint: ['There\'s got to be a key for that somewhere.', 'Somebody had a key for that.', 'Let\'s keep an eye out for a key.'],
   lockedBadge: ['Someone\'s badge would open that.', 'We need somebody\'s badge.'],
   lockedFar: ['We could look for a way round.', 'So we go round.', 'Maybe we can get at it from the other side.'],
   lockedPry: ['We\'d need a tool for that.', 'Not with our hands, no.'],
   lockedSealed: ['Leave it.', 'Not that one, then.', 'Yeah, forget that one.'],
-  // the first time you're both at a map on the wall
+  // the first time you both stand at a map on the wall
   board: ['Oh, good. A map.', 'Hey, a map. That helps.', 'A map. Finally. Take your time.'],
   relief: ['I think it\'s gone.', 'Okay. Okay. Let\'s keep moving.', 'That was close.'],
   suggest: ['We\'ve been all over this floor. Stairs?', 'I don\'t think there\'s more here.', 'Want to try another floor?'],

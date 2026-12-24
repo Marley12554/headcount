@@ -8,9 +8,10 @@ import fs from 'fs';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 // every line either of you can say, read from the source, so a new long one is tested without touching this file
-const src = fs.readFileSync('src/game/partner.js', 'utf8');
-const strings = (name) => { const i = src.indexOf('const ' + name), j = src.indexOf('\n};', i); return [...src.slice(i, j).matchAll(/'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"/g)].map((m) => (m[1] || m[2] || '').replace(/\\(.)/g, '$1')).filter((t) => /[ .?!]/.test(t)); };
-const CLYDE = strings('LINES'), YOU = strings('YOU_SAY');
+const partnerSrc = fs.readFileSync('src/game/partner.js', 'utf8');
+const doorSrc = fs.readFileSync('src/game/doorlines.js', 'utf8');
+const strings = (name, src = partnerSrc) => { const i = src.indexOf('const ' + name), j = src.indexOf('\n};', i); return [...src.slice(i, j).matchAll(/'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"/g)].map((m) => (m[1] || m[2] || '').replace(/\\(.)/g, '$1')).filter((t) => /[ .?!]/.test(t)); };
+const CLYDE = strings('LINES'), YOU = [...strings('YOU_SAY'), ...strings('DOOR_LINES', doorSrc)];
 const OPEN = [...fs.readFileSync('src/game/game.js', 'utf8').matchAll(/youSay\('((?:[^'\\]|\\.)*)'/g)].map((m) => m[1].replace(/\\(.)/g, '$1'));
 const byLen = (a) => [...new Set(a)].sort((x, y) => y.length - x.length);
 const { NOTES } = await import(path.resolve('src/game/notes.js'));
