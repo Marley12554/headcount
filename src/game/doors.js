@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { label } from '../render/textures.js';
 import { KEYS, keyMat, keyPlate, plateMat } from './keycolors.js';
 import { G } from './state.js';
+import { sayShut } from './doorlines.js';
 import { M } from '../render/materials.js';
 import { Builder } from '../world/builder.js';
 import { damp, easeOut, clamp } from '../util.js';
@@ -13,9 +13,6 @@ const OPEN_A = 1.52;
 export const JAMB = 0.045, GAP = 0.004, H_LEAF = 2.13, HEAD = 2.2, LEAF_T = 0.045;
 // The window in a door that has one: its centre along the leaf (as a share of its width, from the hinge), its sill,
 // width and height. The sill is above your eyes when you crouch
-// the notice on the shut side of a door that has no key: it opens from the other side
-let notice = null;
-const noticeMat = () => notice || (notice = new THREE.MeshStandardMaterial({ map: label('', { w: 312, h: 240, bg: '#26292b', fg: '#efece2', lines: ['NO KEY', 'OPENS FROM', 'OTHER SIDE'], font: 'bold 42px Arial, sans-serif', grime: 0.1, border: '#efece2' }), color: 0x8a8a8a, roughness: 1 }));
 const LITE = { at: 0.68, y: 1.35, w: 0.18, h: 0.5 };
 const _m4 = new THREE.Matrix4(), _o = new THREE.Vector3(), _d = new THREE.Vector3();
 
@@ -183,8 +180,8 @@ export class Door {
     F.finish(this.root);
     this.updateArm();
   }
-  // what the lock takes, on the door itself. A key's colour and shape, big at eye height and again round the lock; a door
-  // that only opens from the other side gets a plain dark notice there and no colour. (The stair doors that never open
+  // what the lock takes, on the door itself. A key's colour and shape, big at eye height and again round the lock. A door
+  // with no key has nothing on it: you find out by trying it, and say so (doorlines.js). (The stair doors that never open
   // show why they don't: boards, a chain, a weld)
   lockPlates(B, w, ht) {
     const l = this.lock, k = this.kind; if (!l) return;
@@ -198,9 +195,6 @@ export class Door {
     } else if (l.type === 'card' && KEYS[l.card]) {
       const s = this.localSide(l.side || 1);
       keyPlate(B, l.card, w * 0.27, 1.5, s * ht, 0.26, 0.3, s, KEYS[l.card].color.toUpperCase() + ' BADGE');
-    } else if (l.type === 'oneway' || l.type === 'thumb') {
-      const s = this.localSide(-l.side), g = k === 'glass', x = this.win ? w * 0.27 : w * 0.46;
-      B.box(noticeMat(), x, 1.4, s * ((g ? 0.005 : ht) + 0.002), 0.26, 0.2, 0.004);
     }
   }
   // the leaf with a real opening through it, a pane of wired safety glass in the middle of its thickness, and a
@@ -337,7 +331,7 @@ export class Door {
   open(fromX, fromZ, speed = 1, quiet = false) {
     const s = this.swingSide ? -this.swingSide : this.sideOf(fromX, fromZ);
     this.target = this.angleAway(s);
-    this.speed = speed;
+    this.speed = speed; this.everOpen = true;
     const pos = { x: this.mid.x, y: this.y + 1, z: this.mid.z };
     if (G.audio) G.audio.play('doorOpen', { pos, heavy: this.kind === 'fire' || this.kind === 'steel', dur: 0.9 / speed, quiet, occl: 0 });
     G.noise(pos.x, this.y, pos.z, quiet ? 3 : 7, 'door');
@@ -482,9 +476,12 @@ export function doorInteract(door, hooks = {}) {
 }
 
 export function checkLock(door, lock, side) {
+  const ok = tryLock(door, lock, side); if (ok !== true) sayShut(door, lock, side); return ok;
+}
+function tryLock(door, lock, side) {
   const A = G.audio, ui = G.ui;
   const pos = { x: door.mid.x, y: door.y + 1, z: door.mid.z };
-  door.tried = true; // (from now on the words by the crosshair can say what's wrong with it)
+  door.tried = true; // (from now on the words by the crosshair say it's locked)
   const rattle = () => { door.jiggle = 0.25; A && A.play('locked', { pos }); };
   switch (lock.type) {
     case 'key':
@@ -494,7 +491,7 @@ export function checkLock(door, lock, side) {
         if (!lock.keepKey) G.take(lock.id);
         return true;
       }
-      rattle(); if (lock.hint) ui.caption(lock.hint); return false;
+      rattle(); return false;
     case 'card':
       // from the free side it opens without a card, and stays unlocked after: you let yourself through it,
       // so it isn't locked again behind you when it shuts
@@ -511,26 +508,25 @@ export function checkLock(door, lock, side) {
       return false;
     case 'oneway':
       if (side === lock.side) { door.lock = lock.persist ? lock : null; return true; }
-      rattle(); if (lock.hint) ui.caption(lock.hint); return false;
+      rattle(); return false;
     case 'blocked':
       door.jiggle = 0; door.theta = 0; door.target = 0.0;
       door.chainGap = 0; A && A.play('blocked', { pos });
       door.bump = 0.3;
-      if (lock.hint) ui.caption(lock.hint);
       return false;
     case 'chain':
-      A && A.play('chain', { pos }); door.jiggle = 0.3; if (lock.hint) ui.caption(lock.hint); return false;
+      A && A.play('chain', { pos }); door.jiggle = 0.3; return false;
     case 'thumb':
       if (side === lock.side) { A && A.play('unlock', { pos }); door.lock = null; return true; }
       rattle(); return false;
     case 'flag':
       if (G.flag(lock.flag)) { door.lock = null; A && A.play('unlock', { pos }); return true; }
-      rattle(); if (lock.hint) ui.caption(lock.hint); return false;
+      rattle(); return false;
     case 'jammed':
       if (G.has('crowbar') && lock.crowbar) { lock.crowbar(); return false; }
-      door.jiggle = 0.15; A && A.play('rattle', { pos }); if (lock.hint) ui.caption(lock.hint); return false;
+      door.jiggle = 0.15; A && A.play('rattle', { pos }); return false;
     case 'never':
     default:
-      rattle(); if (lock.hint) ui.caption(lock.hint); return false;
+      rattle(); return false;
   }
 }

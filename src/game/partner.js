@@ -12,6 +12,7 @@ import { inFoot } from '../world/world.js';
 import { STAIRS, nearestStair } from '../world/mapdraw.js';
 import { outsideFollow, startOutsideLook, doOutsideLook } from './clydeoutside.js';
 import { stairLeadWanted, startStairLead, doStairLead } from './clydestairs.js';
+import { shutKind } from './doorlines.js';
 import { youReach, clydeReach, youSay, styleCaption, garble } from './earshot.js';
 
 // The AI partner: an optional second body for a single player. It is you, but an AI: it walks, sprints,
@@ -23,7 +24,7 @@ const SS = 0.2;
 const tv = new THREE.Vector3(), tv2 = new THREE.Vector3(), tq = new THREE.Quaternion();
 
 // lines it keeps to itself while the thing is right there, and warnings it says out loud anyway
-const CHATTER = new Set(['what', 'peekStairs', 'peekBad', 'peekDied', 'avoidRoute', 'seekYou', 'seekCareful', 'backAlive', 'scoutGo', 'clear', 'clearAuto', 'clearOut', 'goodFind', 'lockedHint', 'suggest', 'newFloor', 'doorTip', 'breath', 'stairs', 'chat', 'still', 'outside', 'early', 'mid', 'late', 'item', 'itemGone', 'reunion', 'relief', 'calm', 'closeEnd', 'separated']);
+const CHATTER = new Set(['what', 'peekStairs', 'peekBad', 'peekDied', 'avoidRoute', 'seekYou', 'seekCareful', 'backAlive', 'scoutGo', 'clear', 'clearAuto', 'clearOut', 'goodFind', 'lockedHint', 'lockedBadge', 'lockedFar', 'lockedPry', 'lockedSealed', 'board', 'suggest', 'newFloor', 'doorTip', 'breath', 'stairs', 'chat', 'still', 'outside', 'early', 'mid', 'late', 'item', 'itemGone', 'reunion', 'relief', 'calm', 'closeEnd', 'separated']);
 const LOUD = new Set(['spotted', 'behind', 'thing']);
 // what it says. Plain lines, picked at random, never the same one twice running
 const LINES = {
@@ -52,18 +53,25 @@ const LINES = {
   checkNo: ['Check where?', 'Point me at it.'],
   checkFar: ['Not from here.', 'Get me on the same floor first.'],
   outFar: ['Let\'s get inside first.', 'Inside first. Then I\'ll do it.'],
-  clearOut: ['Nothing out here.', 'Clear out here.', 'Just the wind out here.'],
+  clearOut: ['Nothing out here.', 'Clear out here.', 'Just the crickets out here.'],
   clear: ['Nothing in there.', 'Empty.', 'It\'s clear. Just old furniture.', 'Nobody in there.'],
   noWay: ['I couldn\'t get over there.', 'No way through to it from here.', 'Can\'t reach it. Something\'s in the way.'],
   goodFind: ['Good find.', 'That\'ll be useful.', 'Hang on to that.', 'Nice. What is it?'],
-  lockedHint: ['Locked. There\'s probably a key somewhere on this floor.', 'Won\'t budge. We could look for a way round.', 'Locked from this side.'],
+  // about a door you've just tried, by what kind of shut it is (doorlines.js): he agrees with you, he doesn't guess again
+  lockedHint: ['There\'s got to be a key for that somewhere.', 'Somebody had a key for that.', 'Let\'s keep an eye out for a key.'],
+  lockedBadge: ['Someone\'s badge would open that.', 'We need somebody\'s badge.'],
+  lockedFar: ['We could look for a way round.', 'So we go round.', 'Maybe we can get at it from the other side.'],
+  lockedPry: ['We\'d need a tool for that.', 'Not with our hands, no.'],
+  lockedSealed: ['Leave it.', 'Not that one, then.', 'Yeah, forget that one.'],
+  // the first time you're both at a map on the wall
+  board: ['Oh, good. A map.', 'Hey, a map. That helps.', 'A map. Finally. Take your time.'],
   relief: ['I think it\'s gone.', 'Okay. Okay. Let\'s keep moving.', 'That was close.'],
   suggest: ['We\'ve been all over this floor. Stairs?', 'I don\'t think there\'s more here.', 'Want to try another floor?'],
   newFloor: ['New floor. Stay where I can see you.', 'This one feels different.', 'I\'ll take this side, you take that one.', 'Smells like dust and old carpet up here.'],
   doorTip: ['We haven\'t tried that door yet.', 'What about that door?', 'That one, there. Want to look?'],
-  breath: ['Catch your breath. I\'ll watch the corridor.', 'Slow down a second. I\'ve got your back.'],
+  breath: ['Catch your breath. I\'ll keep watch.', 'Slow down a second. I\'ve got your back.'],
   stairs: ['Up or down?', 'I hate these stairs.', 'Keep a hand on the rail.'],
-  chat: ['Do you think whoever worked here knew?', 'I keep thinking I hear the lift.', 'If you find a map, I\'d love to see it.', 'You\'re doing fine.', 'I wonder how long the power\'s been out.', 'We should stick together on the next floor.'],
+  chat: ['Do you think whoever worked here knew?', 'I keep thinking I hear the elevator.', 'If you find a map, I\'d love to see it.', 'You\'re doing fine.', 'I wonder how long the power\'s been out.', 'We should stick together on the next floor.'],
   locked: ['Locked.', 'It\'s locked.', 'Won\'t open. Locked.'],
   stillLocked: ['Still locked.', 'That one\'s locked. We tried it.', 'Locked, remember?', 'Same door. Still locked.'],
   clearAuto: ['Nothing over there.', 'Checked that side. Nothing.', 'Just desks.', 'Nothing useful back there.'],
@@ -99,10 +107,38 @@ const LINES = {
   leadNoHeard: ['I heard something ahead. You sure?', 'Something\'s up there. I\'ll stay with you.', 'I\'m not walking into that noise first.'],
   leadBalk: ['Not past that. You marked it.', 'That\'s the spot you said to avoid.'],
   still: ['Still with me?', 'We should keep moving.', 'You okay?'],
-  outside: ['Not one light on up there.', 'Long way back to the road.', 'Whose idea was this?', 'No signal out here either.', 'It\'s bigger up close.'],
+  outside: ['Not one light on up there.', 'Long way back to the road.', 'Whose idea was this?', 'No signal out here.', 'It\'s bigger up close.'],
   early: ['It\'s colder in here than it was outside.', 'Nobody\'s been in here for a while.', 'The lot lights were still on. Odd.', 'Whose idea was this?', 'Listen to it. The whole place is holding its breath.'],
   mid: ['Every floor smells the same.', 'Do you think anyone still works here?', 'I keep counting the doors. I lose track.', 'My battery\'s fine. Don\'t worry about me.', 'It\'s strange, how tidy some of the desks still are.'],
   late: ['We\'re higher up than I thought.', 'If we get split up, keep going.', 'I don\'t like how quiet it is.', 'Whatever happens, it\'s been good company.', 'Not much further. I think.'],
+};
+
+// lines that are only true some of the time: said only when they fit where you both are and what has happened by then.
+// w: him. A line that isn't here fits anywhere its kind is said
+const lvl = (w) => (w.zone && w.zone.kind === 'floor' ? w.zone.level : w.pos ? Math.round(w.pos.y / 4) : 0);
+const nearTower = (w) => Math.hypot(Math.max(0, -w.pos.x, w.pos.x - 48), Math.max(0, -w.pos.z, w.pos.z - 36)) < 28;
+const powered = () => G.flag('power');
+const roomToGo = (w) => { const st = w.zone && w.zone.stair || G.world.stair, L = Math.round(w.pos.y / 4); return L > st.min && L < st.max; };
+const FITS = {
+  // small talk
+  'If you find a map, I\'d love to see it.': (w) => !G.flag('seenMap') && !w.boardNear(30),
+  'I keep thinking I hear the elevator.': (w) => { const e = G.world.elev; return !!w.zone && w.zone.kind === 'floor' && !(e && e.moving) && Math.hypot(w.pos.x - 25, w.pos.z - 13) > 7; },
+  'I wonder how long the power\'s been out.': () => !powered(),
+  'We should stick together on the next floor.': (w) => !!w.zone && w.zone.kind === 'floor' && w.zone.level < 18,
+  // a floor you've been on for a while
+  'We\'ve been all over this floor. Stairs?': (w) => w.walkedOver() > 0.55, 'I don\'t think there\'s more here.': (w) => w.walkedOver() > 0.55,
+  'Smells like dust and old carpet up here.': (w) => lvl(w) > 0,
+  'I\'ll take this side, you take that one.': (w) => !(w.closeUntil > G.t) && w.mode === 'follow',
+  'Up or down?': roomToGo,
+  'Just desks.': (w) => lvl(w) > 0, 'It\'s clear. Just old furniture.': (w) => lvl(w) >= 0,
+  // outside
+  'Not one light on up there.': () => !powered(), 'Long way back to the road.': nearTower, 'It\'s bigger up close.': nearTower,
+  // the building, early on and later
+  'It\'s colder in here than it was outside.': (w) => !!w.zone && w.zone.kind === 'floor' && !powered(),
+  'Listen to it. The whole place is holding its breath.': () => !powered(),
+  'Every floor smells the same.': (w) => !!w.been && [...w.been].filter((k) => k[0] === 'f').length >= 3,
+  'It\'s strange, how tidy some of the desks still are.': (w) => lvl(w) > 0,
+  'We\'re higher up than I thought.': (w) => lvl(w) >= 7, 'Not much further. I think.': (w) => lvl(w) >= 14,
 };
 
 // T: orders that don't need a place
@@ -428,12 +464,30 @@ export class Partner {
     // the small talk and the "this is where it found us" lines wait, and anything it does say comes as a whisper
     const live = this.threatNow();
     if (live && CHATTER.has(kind)) return;
-    const list = LINES[kind]; if (!list) return;
+    const all = LINES[kind]; if (!all) return;
+    const list = all.filter((t) => !FITS[t] || FITS[t](this)); if (!list.length) return;
     let i = Math.floor(Math.random() * list.length);
-    if (list.length > 1 && i === this.lastLine[kind]) i = (i + 1) % list.length;
-    this.lastLine[kind] = i;
+    if (list.length > 1 && list[i] === this.lastLine[kind]) i = (i + 1) % list.length;
+    this.lastLine[kind] = list[i];
     const line = { text: list[i], whisper: this.tense > 0.5 || (live && !LOUD.has(kind)), fast: this.tense > 0.85 };
     if (now) { this.talkQ = [line]; this.cur = null; } else if (this.talkQ.length < 2) this.talkQ.push(line);
+  }
+  // the nearest map on the wall of the floor you're on, within r of you (at: looking at it, close enough to read)
+  boardNear(r, at = false) {
+    const p = G.player, z = p && p.zone, f = z && z.kind === 'floor' && G.world.floors.get(z.level), list = f && f.signs && f.signs.at; if (!list) return null;
+    for (const b of list) {
+      const dx = b.x - p.pos.x, dz = b.z - p.pos.z, d = Math.hypot(dx, dz); if (d > r) continue;
+      if (!at) return b;
+      const fw = Math.hypot(p.fwd.x, p.fwd.z) || 1;
+      if ((dx * p.fwd.x + dz * p.fwd.z) / (fw * Math.max(d, 0.01)) > 0.8 && -(dx * Math.sin(b.ry) + dz * Math.cos(b.ry)) > 0.15) return b;
+    }
+    return null;
+  }
+  // how much of the floor you're on you've walked, 0 to 1, in blocks of 4 m
+  walkedOver() {
+    const z = G.player && G.player.zone, f = z && z.kind === 'floor' && G.world.floors.get(z.level); if (!f) return 0;
+    if (!f.blocks) { const g = f.grid, s = new Map(); for (let sz = g.sz0; sz < g.sz1; sz++) for (let sx = g.sx0; sx < g.sx1; sx++) if (g.walk[g.si(sx, sz)]) { const k = Math.floor(sx / 20) + ',' + Math.floor(sz / 20); s.set(k, (s.get(k) || 0) + 1); } f.blocks = [...s.values()].filter((n) => n > 60).length; }
+    return this.trod && this.trodL === z.level ? this.trod.size / Math.max(1, f.blocks) : 0;
   }
   // the thing, now: seen in the last few seconds, or close on its floor
   threatNow() {
@@ -1191,6 +1245,11 @@ export class Partner {
     d.jiggle = 0.25; if (G.audio) G.audio.play('locked', { pos: { x: d.mid.x, y: this.pos.y + 1, z: d.mid.z } });
     (this.lockedDoors = this.lockedDoors || new Set()).add(d);
     this.say('locked', { now: true }); this.endCheck(); this.backT = 0.55;
+  }
+  // what he adds after you've tried a door and said what's wrong with it
+  sayLocked(d) {
+    const p = G.player.pos, kind = { key: 'lockedHint', badge: 'lockedBadge', far: 'lockedFar', pry: 'lockedPry', chain: 'lockedPry', sealed: 'lockedSealed' }[shutKind(d.lock, d.sideOf(p.x, p.z))];
+    if (kind) { this.replyAfter = Math.max(this.replyAfter || 0, G.t + 1.6); this.say(kind); }
   }
   // a locked door straight ahead of it, close (what it's pressed against when a path runs through one)
   lockedAhead() {
@@ -2207,8 +2266,15 @@ export class Partner {
     // you tried a door and it was locked
     this.hintT = (this.hintT || 0) - 0.15;
     if (f && this.hintT <= 0 && this.tense < 0.5) for (const d of this.doors()) {
-      if (d.jiggle > 0.1 && d !== this.triedDoor && Math.hypot(d.mid.x - p.pos.x, d.mid.z - p.pos.z) < 2) { (this.triedDoors = this.triedDoors || new Set()).add(d); if (d.lock) (this.lockedDoors = this.lockedDoors || new Set()).add(d); this.say('lockedHint'); this.hintT = 45; break; }
+      if (d.jiggle > 0.1 && d !== this.triedDoor && Math.hypot(d.mid.x - p.pos.x, d.mid.z - p.pos.z) < 2) { (this.triedDoors = this.triedDoors || new Set()).add(d); if (d.lock) (this.lockedDoors = this.lockedDoors || new Set()).add(d); this.sayLocked(d); this.hintT = 45; break; }
     }
+    // a map on the wall: you've looked at one, and the first time he's there with you he says so
+    const bd = this.boardNear(2.6, true);
+    if (bd) {
+      if (!G.flag('seenMap')) G.setFlag('seenMap');
+      if (!G.flag('clydeMap') && this.tense < 0.4 && !this.cur && !this.talkQ.length && this.zone && this.zone.kind === 'floor' && this.zone.level === p.zone.level && Math.hypot(bd.x - this.pos.x, bd.z - this.pos.z) < 6) { G.setFlag('clydeMap'); this.say('board'); }
+    }
+    if (p.zone && p.zone.kind === 'floor') { if (this.trodL !== p.zone.level) { this.trodL = p.zone.level; this.trod = new Set(); } this.trod.add(Math.floor(p.pos.x / 4) + ',' + Math.floor(p.pos.z / 4)); }
     // it was close and now it's gone
     if (this.tense > 0.7) this.wasScared = true;
     else if (this.wasScared && this.tense < 0.2) { this.wasScared = false; this.say('relief'); }
@@ -2244,7 +2310,7 @@ export class Partner {
       if (this.proT <= 0 && f && Math.random() < 0.3) {
         this.triedDoors = this.triedDoors || new Set();
         for (const d of f.doors) {
-          if (d.isOpen || this.triedDoors.has(d)) continue;
+          if (d.isOpen || d.everOpen || d.tried || d.lock && d.lock.type === 'never' || this.triedDoors.has(d)) continue;
           const dd = Math.hypot(d.mid.x - p.pos.x, d.mid.z - p.pos.z);
           if (dd > 3 && dd < 8 && !f.grid.losBlocked(h.x, h.y - f.y, h.z, d.mid.x, 1.2, d.mid.z)) { this.triedDoors.add(d); this.say('doorTip'); this.proT = 50; break; }
         }

@@ -56,15 +56,15 @@ export function keySvg(id) {
   const d = { circle: '<circle cx="12" cy="12" r="8.6"/>', square: '<rect x="4" y="4" width="16" height="16" rx="1"/>', triangle: '<path d="M12 2.8L21.6 20H2.4z"/>', diamond: '<path d="M12 1.8L22.2 12 12 22.2 1.8 12z"/>' }[K.shape];
   return `<svg class="kc" viewBox="0 0 24 24" style="fill:${K.css}">${d}</svg>`;
 }
-// what stands between you and the other side of a door, from where you are: a key, or no key at all
+// what the words by the crosshair can say about a shut door: the key it takes, or that you've found it locked. Why it won't
+// open, you say yourself when you try it (doorlines.js)
 export function doorNeeds(door) {
   const l = door.lock; if (!l || door.isOpen) return null;
   const p = G.player && G.player.pos, side = p ? door.sideOf(p.x, p.z) : 0;
   if (l.type === 'key') return { key: l.id };
-  if (l.type === 'card') return l.side && side !== l.side ? null : l.card ? { key: l.card } : door.tried ? { text: 'Locked. No key opens it' } : null;
-  if (l.type === 'oneway' || l.type === 'thumb') return side !== l.side ? { text: 'Opens from the other side' } : null;
-  if (l.type === 'never' || l.type === 'blocked') return { text: 'Sealed shut' };
-  if ((l.type === 'jammed' || l.type === 'chain') && door.tried && !G.has('crowbar')) return { text: l.type === 'chain' ? 'Chained shut' : 'Jammed shut' };
-  return null;
+  if (l.type === 'card' && (l.side && side !== l.side)) return null;
+  if (l.type === 'card' && l.card) return { key: l.card };
+  if ((l.type === 'oneway' || l.type === 'thumb') && side === l.side) return null;
+  return door.tried ? { text: 'Locked' } : null;
 }
 export const keyWords = (id) => (G.has(id) ? `Use the ${KEYS[id].color} ${KEYS[id].noun}` : `Needs the ${KEYS[id].color} ${KEYS[id].noun}`);

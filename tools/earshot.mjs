@@ -23,7 +23,7 @@ const r = await ev(() => {
   };
   const sd = (L) => G.world.stair.door(L);
   hear('beside you', 30, 0, 4, 31.5, 0, 4.5, { shown: true, far: false, muffled: false, echo: false });
-  hear('across the lobby, 12 m', 30, 0, 4, 42, 0, 4.5, { shown: true, far: true });
+  hear('across the lobby, 12 m', 30, 0, 8, 42, 0, 8.5, { shown: true, far: true });
   hear('far across the lobby, 32 m', 6, 0, 4, 38, 0, 4.5, { shown: false });
   hear('on the B1 landing, you just out of the shut stair door', 16.2, -4, 20.6, 20.4, -4, 20.6, { shown: true, muffled: true }, () => sd(-1).close && sd(-1).close(1, false));
   hear('the same with the door open', 16.2, -4, 20.6, 20.4, -4, 20.6, { shown: true, muffled: false }, () => sd(-1).open(17, 20.6, 1, false));
