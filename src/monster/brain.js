@@ -551,10 +551,19 @@ export class Brain {
   // stairs: { via, cost } says which stairwell to take, or how much it would rather not take each (see planRoute)
   go(dest, { speed = 1.2, sneak = false, stopAt = 0.45, stairs = null } = {}) {
     this.goOpts = { speed, sneak, stopAt, stairs };
-    this.legs = this.planLegs(dest);
+    this.legs = this.shutOut(dest) ? null : this.planLegs(dest);
     this.li = 0; this.legPath = null; this.dest = dest;
     this.mo.path = null;
     return !!this.legs;
+  }
+  // is that place behind a locked door, from here (it can't be got to: no use setting off)
+  shutOut(dest) {
+    const mo = this.mo, on = this.where === 'floor' && G.world.floors.get(mo.level); let mine = 0;
+    if (on) { const P = on.parts(); mine = P.cut && on.partAt(mo.pos.x, mo.pos.z) || P.main; on.penned = mine !== P.main; } // (shut in by a lock, wherever it's off to: it gets itself out)
+    const f = dest.where === 'floor' && G.world.floors.get(dest.level); if (!f) return false;
+    const P = f.parts(); if (!P.cut) return false;
+    const to = f.partAt(dest.x, dest.z);
+    return !!to && to !== (f === on ? mine : P.main) && !(f === on && f.penned);
   }
   arrived() { return this.legs && this.li >= this.legs.length; }
   planLegs(dest) {
@@ -817,7 +826,7 @@ export class Brain {
   stairDoor(loud) {
     const mo = this.mo, L = Math.round(mo.pos.y / 4), d = this.stair.door(L);
     if (!d || d.isOpen || d.monsterOk === false) return;
-    if (Math.hypot(d.mid.x - mo.pos.x, d.mid.z - mo.pos.z) < 1.7 && Math.abs(mo.pos.y - L * 4) < 0.6) { G.noiseSrc = 'monster'; d.open(mo.pos.x, mo.pos.z, loud ? 1.5 : 0.5, !loud); G.noiseSrc = null; this.k.opened.add(d); this.k.openedT.set(d, G.t); if (this.where === 'floor') mo.doorWait = d; }
+    if (Math.hypot(d.mid.x - mo.pos.x, d.mid.z - mo.pos.z) < 1.7 && Math.abs(mo.pos.y - L * 4) < 0.6) { G.noiseSrc = 'monster'; d.open(mo.pos.x, mo.pos.z, loud ? 1.5 : 0.5, !loud); G.noiseSrc = null; mo.holdOpen(d, !loud); this.k.opened.add(d); this.k.openedT.set(d, G.t); if (this.where === 'floor') mo.doorWait = d; }
   }
   pry(L, amt) {
     const el = G.world.elev, ld = el && el.landing.get(L);

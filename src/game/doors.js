@@ -466,7 +466,8 @@ export function doorInteract(door, hooks = {}) {
     hint: 'door',
     use() {
       const p = G.player.pos;
-      if (door.isOpen) { door.close(1, G.player.crouching); return; }
+      // a key door that stands open is open: it doesn't lock itself again when you push it to, and no key is used up on it
+      if (door.isOpen) { if (door.lock && door.lock.type === 'key') door.lock = null; door.close(1, G.player.crouching); return; }
       if (hooks.before && hooks.before() === false) return;
       const lock = door.lock;
       if (lock) {

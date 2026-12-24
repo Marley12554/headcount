@@ -194,21 +194,44 @@ export class Floor {
     g.buildNav(0.3);
     yield;
     if (def.afterBuild) def.afterBuild(this);
-    // monster can't pass locked doors that are flagged as such
+    // the thing in the building has no keys either: a room's locked door is a wall to it (stair doors are its own business,
+    // see monster.js). Unless a lock has it shut in: then it gets out, and the door locks behind it
     g.navBlock = (sx, sz) => {
       const cx = Math.floor(sx / SUB), cz = Math.floor(sz / SUB);
       const d = this.doorAt(cx, cz);
-      if (!d) return false;
-      return !d.monsterOk;
+      return !!d && this.shutTo(d);
     };
     // the same, as a per-cell table the path search rebuilds before each search (a handful of doors)
     g.navPrep = () => {
       const a = g.navCell || (g.navCell = new Uint8Array(g.W * g.Hc));
       a.fill(0);
-      if (this._doorMap) for (const [k, d] of this._doorMap) if (!d.monsterOk) { const c = k.indexOf(','); a[g.ci(+k.slice(0, c), +k.slice(c + 1))] = 1; }
+      if (this._doorMap) for (const [k, d] of this._doorMap) if (this.shutTo(d)) { const c = k.indexOf(','); a[g.ci(+k.slice(0, c), +k.slice(c + 1))] = 1; }
     };
     this.peeks = null;
     return this;
+  }
+  shutTo(d) { return !d.monsterOk || !!d.lock && !d.isOpen && !this.penned; }
+  // the floor as its locked doors divide it: a number for each part, and which part is the main one (the biggest)
+  parts() {
+    const g = this.grid; let sig = g.navN + ':'; for (const d of this.doors) sig += d.lock ? 1 : 0;
+    if (this._parts && this._parts.sig === sig) return this._parts;
+    const W = g.SW, N = W * g.SH, id = new Int16Array(N), shut = new Set(), q = new Int32Array(N), size = [0]; let n = 0;
+    if (this._doorMap) for (const [k, d] of this._doorMap) if (d.lock) { const c = k.indexOf(','); shut.add(g.ci(+k.slice(0, c), +k.slice(c + 1))); }
+    const X = g.sx0, Z = g.sz0, ok = (i, sx, sz) => g.walk[i] && !id[i] && !(shut.size && shut.has(g.ci(Math.floor(sx / SUB), Math.floor(sz / SUB))));
+    for (let i = 0; i < N; i++) {
+      if (!ok(i, i % W + X, ((i / W) | 0) + Z)) continue;
+      let a = 0, b = 0; id[i] = ++n; q[b++] = i;
+      while (a < b) { const c = q[a++], x = c % W, z = (c / W) | 0; for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + u, nz = z + v; if (nx < 0 || nz < 0 || nx >= W || nz >= g.SH) continue; const j = nz * W + nx; if (ok(j, nx + X, nz + Z)) { id[j] = n; q[b++] = j; } } }
+      size[n] = b;
+    }
+    let main = 0; for (let k = 1; k <= n; k++) if (size[k] > (size[main] || 0)) main = k;
+    return (this._parts = { sig, id, main, cut: shut.size > 0 });
+  }
+  // which part a place is in (0: nowhere to stand near it)
+  partAt(x, z) {
+    const g = this.grid, P = this.parts(), sx = Math.floor(x * SUB), sz = Math.floor(z * SUB);
+    for (let r = 0; r <= 8; r++) for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dz)) !== r || !g.in(sx + dx, sz + dz)) continue; const v = P.id[g.si(sx + dx, sz + dz)]; if (v) return v; }
+    return 0;
   }
   doorAt(cx, cz) {
     if (!this._doorMap) { this._doorMap = new Map(); }

@@ -379,6 +379,7 @@ export class FloorGrid {
 
   // ---------- navigation ----------
   buildNav(radius = 0.3) {
+    this.navN = (this.navN || 0) + 1;
     const N = this.SW * this.SH;
     const INF = 1e9;
     const d = new Float32Array(N).fill(INF);

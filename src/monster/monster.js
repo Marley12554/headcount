@@ -162,8 +162,13 @@ export class Monster {
   // ================= candidate spots =================
   // subcells near walls, where something could stand and lean out
   candidates(level) {
-    if (this.cands.has(level)) return this.cands.get(level);
-    const f = G.world.floors.get(level), g = f.grid, out = [];
+    const f = G.world.floors.get(level), g = f.grid, P = f.parts(), out = [];
+    if (this.cands.has(level)) {
+      // not the ones behind a locked door, for as long as it's locked
+      const r = this.cands.get(level); if (!P.cut) return r;
+      if (r.sig !== P.sig) { const inIt = (c) => P.id[g.si(Math.floor(c[0] / SS), Math.floor(c[1] / SS))] === P.main; r.sig = P.sig; r.open = { wall: r.wall.filter(inIt), all: r.all.filter(inIt) }; }
+      return r.open;
+    }
     for (let sz = g.sz0 + 1; sz < g.sz1 - 1; sz += 2) for (let sx = g.sx0 + 1; sx < g.sx1 - 1; sx += 2) {
       const i = g.si(sx, sz);
       if (!g.walk[i]) continue;
@@ -176,7 +181,7 @@ export class Monster {
     for (let sz = g.sz0 + 1; sz < g.sz1 - 1; sz += 3) for (let sx = g.sx0 + 1; sx < g.sx1 - 1; sx += 3) { const i = g.si(sx, sz); if (g.walk[i] && g.clear[i] >= 2.3) all.push([(sx + 0.5) * SS, (sz + 0.5) * SS]); }
     const r = { wall: out, all };
     this.cands.set(level, r);
-    return r;
+    return P.cut ? this.candidates(level) : r;
   }
   hiddenFrom(E, x, y0, z, heights, level) {
     for (const h of heights) { tv2.set(x, y0 + h, z); if (this.clear(E, tv2, level)) return false; }
@@ -453,6 +458,7 @@ export class Monster {
     this.headOff.update(dt);
     if (!this.spawned && G.world && G.world.floors.size && !this.finale) this.spawn();
     if (this.finale) { this.updateFinale(dt); this.updateAudio(dt, null); return; }
+    this.shutBehind(dt);
     if (!this.active) { this.updateAudio(dt, null); return; }
     this.t += dt;
     const b = this.body, B = this.brain;
@@ -834,7 +840,7 @@ export class Monster {
       // eased open when it's being quiet; in a rush it slams into the door first and then rips it open, so a door
       // you shut behind you buys you a second, and you hear it hit
       if (!quietDoors && G.audio) G.audio.play('bang', { pos: { x: door.mid.x, y: (door.y ?? this.pos.y) + 1, z: door.mid.z }, vol: 1 });
-      G.noiseSrc = 'monster'; door.open(this.pos.x, this.pos.z, quietDoors ? 0.45 : 1.15, quietDoors); G.noiseSrc = null;
+      G.noiseSrc = 'monster'; door.open(this.pos.x, this.pos.z, quietDoors ? 0.45 : 1.15, quietDoors); G.noiseSrc = null; this.holdOpen(door, quietDoors);
       this.brain.k.opened.add(door); this.brain.k.openedT.set(door, G.t);
       this.waitT = quietDoors ? 0.9 : 0.85;
       this.doorWait = door;
@@ -882,7 +888,7 @@ export class Monster {
   doorAhead(nx, nz) {
     for (const d of this.doors()) {
       if (d.isOpen) continue;
-      if (d.lock && d.monsterOk === false) continue;
+      if (d.lock && (d.monsterOk === false || !d.stairDoor && !(this.floor && this.floor.penned))) continue;
       const ox = d.mid.x - this.pos.x, oz = d.mid.z - this.pos.z;
       const dist = Math.hypot(ox, oz);
       if (dist > 1.05) continue;
@@ -890,6 +896,20 @@ export class Monster {
       return d;
     }
     return null;
+  }
+  // a locked door it has got open (a stair door, or one that had it shut in) doesn't stay open: once it's through, the closer
+  // swings the leaf to behind it and the lock catches again. Never on anyone standing in the way of it
+  holdOpen(d, quiet = true) { if (d.lock) (this.held || (this.held = new Map())).set(d, { t: 0, side: d.sideOf(this.pos.x, this.pos.z), quiet }); }
+  shutBehind(dt) {
+    if (!this.held || !this.held.size) return;
+    const pa = G.partner, near = (q, r) => q && Math.abs(q.y - d.y) < 1.5 && Math.hypot(q.x - d.mid.x, q.z - d.mid.z) < r; let d;
+    for (const [k, h] of this.held) {
+      d = k; h.t += dt;
+      if (!d.lock || !d.isOpen) { this.held.delete(d); continue; }
+      const gone = !near(this.pos, 1.3) && (d.sideOf(this.pos.x, this.pos.z) !== h.side || Math.abs(this.pos.y - d.y) > 1.5);
+      if (!gone && h.t < 5 || near(this.pos, 0.8) || near(G.player && G.player.pos, 0.8) || pa && pa.enabled && near(pa.pos, 0.8)) continue;
+      G.noiseSrc = 'monster'; d.close(1.1, h.quiet); G.noiseSrc = null; this.brain.k.openedT.set(d, G.t); this.held.delete(d); if (this.floor) this.floor.penned = false;
+    }
   }
   // too close to a wall or a frame to stand there without its shoulders in it
   tight() {
