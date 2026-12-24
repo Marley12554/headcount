@@ -78,25 +78,29 @@ const LAY = {
   float brX = length(dFdx(atP)), brY = length(dFdy(atP)); brF = sqrt(brX * brY) * 0.6 + max(brX, brY) * 0.3;
   vec3 brV = vAtW - cameraPosition; float brDist = length(brV); vec2 brP = atP;
   float brNear = 1.0 - smoothstep(4.0, 7.0, brDist);
-  if (brNear > 0.0 && atUp > 0.5) {
-    vec2 brS = brV.xz / max(-brV.y, 0.001); brS *= min(1.0, 3.0 / max(length(brS), 0.001)) * BR_D * brNear;
+  vec2 brS = brV.xz / max(-brV.y, 0.001); brS *= min(1.0, 3.0 / max(length(brS), 0.001)) * BR_D * brNear;
+  float brH0 = brH(brP, brId, brE);
+  // (in the middle of a brick, further from its edge than the line of sight can slide, there's nothing to look past)
+  if (brNear > 0.0 && atUp > 0.5 && (brE < length(brS) * 0.45 + 0.004 || brH0 < -0.008)) {
     float brA = 0.0, brPd = 0.0;
-    for (int i = 0; i <= 6; i++) {
+    brPd = -brH0 / BR_D; if (brPd > 0.0)
+    for (int i = 1; i <= 6; i++) {
       float t = float(i) / 6.0, d = -brH(atP + brS * t, brId, brE) / BR_D - t;
-      if (d <= 0.0) { brA = i == 0 ? 0.0 : t - (d / (d - brPd)) / 6.0; break; }
+      if (d <= 0.0) { brA = t - (d / (d - brPd)) / 6.0; break; }
       brPd = d; brA = t;
     }
-    brP += brS * brA;
+    brP += brS * brA; brH0 = brH(brP, brId, brE);
   }
-  float brH0 = brH(brP, brId, brE); brSlope = vec2(0.0);
+  brSlope = vec2(0.0);
   float brFine = 1.0 - smoothstep(0.0025, 0.013, brF);
-  if (brFine > 0.0) {
+  vec4 atCell = atHash(brId + 57.0);
+  if (brFine > 0.0 && brE > 0.0085 + brF && brH0 > -0.012) brSlope = (atCell.zw - 0.5) * 0.06 * brFine; // flat on top: only the brick's own tilt
+  else if (brFine > 0.0) {
     vec2 a; float b, d = max(0.0016, brF * 0.5);
     brSlope = vec2(brH(brP + vec2(d, 0.0), a, b) - brH0, brH(brP + vec2(0.0, d), a, b) - brH0) / d;
     brSlope *= min(1.0, 0.85 / max(length(brSlope), 0.001)) * brFine; // (steeper, and a joint a pixel wide went dead black here and there)
   }
-  atUv = brP / vec2(${f(o.size[0])}, ${f(o.size[1])});
-  vec4 atCell = atHash(brId + 57.0);`,
+  atUv = brP / vec2(${f(o.size[0])}, ${f(o.size[1])});`,
   // the sheet laid in world metres
   world: (o) => `
   atTuv = atP / vec2(${f(o.size[0])}, ${f(o.size[1])});
@@ -218,8 +222,11 @@ function overlay(o) {
     vec2 e = (0.5 - abs(fr - 0.5)) * sz;
     float jx = atLine(e.x, 0.014), jz = atLine(e.y, 0.014), jt = max(jx, jz);
     atCol *= 0.86 + 0.26 * k.z; atCol *= 1.0 + vec3(0.05, 0.0, -0.06) * (k.y - 0.5);
-    float v = texture(atNoise, atP * 0.13 + k.xy * 3.0).r, vw = fwidth(v);
-    float cr = (1.0 - smoothstep(0.003, 0.004 + vw * 1.5, abs(v - 0.5))) * min(1.0, 0.012 / max(vw, 1e-4)) * step(k.x, 0.42) * smoothstep(0.35, 0.55, atB.g + 0.1);
+    float cr = 0.0, vw = max(fwidth(atP.x), fwidth(atP.y)) * 0.9;
+    if (k.x < 0.42) {
+      float v = textureLod(atNoise, atP * 0.13 + k.xy * 3.0, clamp(log2(vw * 74.0), 0.0, 6.0)).r;
+      cr = (1.0 - smoothstep(0.003, 0.004 + vw * 1.5, abs(v - 0.5))) * min(1.0, 0.012 / max(vw, 1e-4)) * smoothstep(0.35, 0.55, atB.g + 0.1);
+    }
     float moss = smoothstep(0.46, 0.64, atA.g * 0.6 + atB.r * 0.4);
     atCol = mix(atCol, mix(vec3(0.3, 0.26, 0.21), vec3(0.2, 0.22, 0.11), moss), clamp(jt * 0.8 + cr * 0.75, 0.0, 1.0));
     // dirt lying along the joints, wider in the damp places
@@ -232,8 +239,8 @@ function overlay(o) {
   if (o.turf) s += `
   {
     float g = smoothstep(0.38, 0.62, atA.r * 0.5 + atB.g * 0.5);
-    float st = texture(atNoise, mat2(0.6, 0.8, -0.8, 0.6) * atP * vec2(6.0, 0.9)).g + texture(atNoise, mat2(0.9, -0.44, 0.44, 0.9) * atP * vec2(0.8, 5.0)).g;
-    atCol *= mix(vec3(0.62, 0.56, 0.5), mix(vec3(0.62, 0.66, 0.4), vec3(1.0, 0.92, 0.62), atB.r) * (0.35 + 0.75 * st), g * ${f(o.turf)});
+    float st = texture(atNoise, mat2(0.6, 0.8, -0.8, 0.6) * atP * vec2(6.0, 0.9)).g;
+    atCol *= mix(vec3(0.62, 0.56, 0.5), mix(vec3(0.62, 0.66, 0.4), vec3(1.0, 0.92, 0.62), atB.r) * (0.35 + 1.5 * st), g * ${f(o.turf)});
   }`;
   if (o.slab || o.plank) s += `
   atCol *= 1.0 - atJoint * ${f(o.plank ? 0.62 : 0.6)}; atRough += atJoint * 0.6;`;

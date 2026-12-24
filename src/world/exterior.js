@@ -8,6 +8,7 @@ import { M, defineMat } from '../render/materials.js';
 import { canvasTex, tex, cnv, fbm, whiteNoise, label } from '../render/textures.js';
 import { Forest, fbm2, floorTex } from './forest.js';
 import { antiTile } from '../render/antitile.js';
+import { chainlink } from '../render/chainlink.js';
 import { Grass } from './grass.js';
 import { G } from '../game/state.js';
 import { clamp, mulberry32, rr, smooth } from '../util.js';
@@ -47,17 +48,7 @@ defineMat('em_bulb', () => new THREE.MeshStandardMaterial({ color: 0x333333, emi
 defineMat('paint_line', () => new THREE.MeshStandardMaterial({ color: 0x9a9890, roughness: 0.7 }));
 defineMat('paint_yellow', () => new THREE.MeshStandardMaterial({ color: 0x8f7420, roughness: 0.7 }));
 defineMat('puddle', () => new THREE.MeshStandardMaterial({ color: 0x020202, roughness: 0.06, metalness: 0.0, transparent: true, opacity: 0.9 }));
-// one diamond of chain-link per texture tile; wires drawn thick enough that the fence still reads a few
-// metres off (thin ones vanish into the mipmaps)
-defineMat('chainlink', () => {
-  const t = canvasTex(64, 64, (c, w, h) => {
-    c.clearRect(0, 0, w, h);
-    c.strokeStyle = 'rgba(150,156,160,1)'; c.lineWidth = 5; c.lineCap = 'round';
-    for (const ox of [-w, 0, w]) { c.beginPath(); c.moveTo(ox, 0); c.lineTo(ox + w, h); c.moveTo(ox + w, 0); c.lineTo(ox, h); c.stroke(); }
-  }, { wrap: true });
-  t.repeat.set(1, 1);
-  return new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.32, transparent: false, side: THREE.DoubleSide, roughness: 0.45, metalness: 0.6 });
-});
+defineMat('chainlink', () => chainlink());
 // what the grounds have gone back to where nobody mows: thatch, dead grass and bare dirt
 defineMat('turf', () => antiTile(new THREE.MeshStandardMaterial({ map: floorTex(), color: 0xd8d2c2, roughness: 1 }), { size: 2.6, world: true, dirt: 0.45, turf: 1 }));
 // the clearing: everything inside the fence. R1 is the campus, R2 the road in up to its gate
