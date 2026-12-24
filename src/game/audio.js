@@ -111,10 +111,23 @@ export class Audio {
     // out of sight (switched away, phone locked), the game is paused and the audio lets go entirely; it comes
     // back when the game is in view again. A phone also takes the sound away by itself (a call, Siri, an alarm):
     // it's asked for again as soon as that ends, and by your next touch in case the phone wants one
+    // Cut off mid-sound, an iPhone plays the last scrap of it over as a buzz. So a gate after everything else shuts first,
+    // at the earliest sign of leaving (on a phone the swipe up takes the focus before the page is hidden), and the sound
+    // stops in silence. Nothing gets past the gate, whatever starts meanwhile
+    this.gate = ctx.createGain(); this.gate.connect(ctx.destination);
+    const phone = !!(window.matchMedia && matchMedia('(hover: none) and (pointer: coarse)').matches);
     document.addEventListener('visibilitychange', () => this.hidden(document.hidden));
-    window.addEventListener('pageshow', () => this.wake());
-    ctx.addEventListener('statechange', () => this.wake());
-    for (const e of ['touchend', 'click', 'keydown']) window.addEventListener(e, () => this.wake(), { capture: true, passive: true });
+    window.addEventListener('pagehide', () => this.hidden(true));
+    document.addEventListener('freeze', () => this.hidden(true));
+    window.addEventListener('pageshow', () => this.back());
+    if (phone) {
+      window.addEventListener('blur', () => { if (!document.hidden) this.shut(); });
+      window.addEventListener('focus', () => this.back());
+      // (looked away and back with no word of it: the control centre, a banner)
+      setInterval(() => { if (this.away && !document.hidden && document.hasFocus()) this.back(); }, 400);
+    }
+    ctx.addEventListener('statechange', () => { if (ctx.state === 'running') { if (!this.away) this.openGate(); } else { this.gateTo(0, 0); this.wake(); } });
+    for (const e of ['touchend', 'click', 'keydown']) window.addEventListener(e, () => this.back(), { capture: true, passive: true });
     // the turnstile's recorded pieces and the kill's blare, decoded once
     this.tsBufs = {};
     for (const [k, url] of Object.entries({ ...TURNSTILE_CLIPS, blare: BLARE })) {
@@ -134,7 +147,7 @@ export class Audio {
     this.master = ctx.createGain(); this.master.gain.value = this.vol;
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = 0.005; comp.release.value = 0.2;
-    this.master.connect(comp); comp.connect(ctx.destination);
+    this.master.connect(comp); comp.connect(this.gate);
     this.duck = ctx.createGain(); this.duck.connect(this.master); // death/silence duck for everything but the kill's blare
     // ambience bus with presence filter
     this.ambF = ctx.createBiquadFilter(); this.ambF.type = 'lowpass'; this.ambF.frequency.value = 18000;
@@ -161,8 +174,26 @@ export class Audio {
     this.startAmbience();
   }
   // the sound running again, if it isn't and the game is in view
-  wake() { if (this.ok && !document.hidden && this.ctx.state !== 'running' && this.ctx.state !== 'closed') this.ctx.resume().catch(() => {}); }
-  hidden(h) { if (!this.ok) return; if (h) this.ctx.suspend().catch(() => {}); else this.wake(); }
+  wake() { if (this.ok && !this.away && !document.hidden && this.ctx.state !== 'running' && this.ctx.state !== 'closed') this.ctx.resume().catch(() => {}); }
+  hidden(h) {
+    if (!this.ok) return;
+    if (!h) { this.back(); return; }
+    this.shut();
+    // (if the phone stops the page before this, it was silent already)
+    clearTimeout(this.sleepT); this.sleepT = setTimeout(() => { if (this.away) this.ctx.suspend().catch(() => {}); }, 60);
+  }
+  gateTo(v, sec) {
+    const g = this.gate.gain, t = this.ctx.currentTime, now = g.value;
+    g.cancelScheduledValues(t);
+    if (sec) { g.setValueAtTime(now, t); g.linearRampToValueAtTime(v, t + sec); } else g.setValueAtTime(v, t);
+  }
+  shut() { if (this.away) return; this.away = true; this.gateTo(0, 0.02); }
+  openGate() { this.gateTo(1, 0.25); }
+  back() {
+    if (!this.ok || document.hidden) return;
+    const was = this.away; this.away = false; clearTimeout(this.sleepT);
+    if (this.ctx.state === 'running') { if (was) this.openGate(); } else this.wake();
+  }
   // iPhone: heard in silent mode or not (pwa.js). A change while it's playing stops and starts the sound, so the phone
   // looks at the page again
   setInSilent(on) {
