@@ -2,7 +2,7 @@
 // background, throws it away, loads it again and presses Continue, then checks that everything is as it was and goes
 // on from there, to the ending. usage: node tools/saves.mjs [from] [to]   (steps by number; Clyde comes along)
 import { createRequire } from 'module';
-const { chromium } = createRequire(import.meta.url)(process.env.PW || 'playwright');
+const { chromium } = createRequire(import.meta.url)('playwright');
 import fs from 'fs';
 const FILE = 'file://' + process.cwd() + '/index.html?debug&save', FROM = +(process.argv[2] || 0), TO = +(process.argv[3] || 99), KEEP = process.env.KEEP || '/tmp/saves-run.json';
 const b = await chromium.launch({ executablePath: process.env.CHROME_PATH, args: ['--no-sandbox', '--in-process-gpu', '--no-zygote', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -51,7 +51,7 @@ const S = [
   ['the rest of the swing, the gate, step on', () => { go(20, 37, 3); useAt(38.08, 81.05, 3.33, { r: 0.3, hold: 6 }); useAt(40, 80.95, 0.69, { r: 0.7 }); G.game.sim(2); go(20, 39.5, 1.2); useAt(39.5, 80.7, -0.25, { r: 0.4 }); G.game.sim(3.5); }, () => G.player.zone.kind === 'gondola'],
   ['half way down', () => { G.roofST.dir = -1; G.game.sim(16); G.roofST.dir = 0; G.game.sim(0.5); }, () => G.player.pos.y < 60 && G.player.pos.y > 10],
   ['to the bottom', () => { G.roofST.dir = -1; G.game.sim(45); }, () => G.roofST.landed],
-  ['step off', () => { const p = G.player.pos; useAt(p.x, 1.07, p.z + 0.7, { r: 0.8, pred: (q) => q.radius === 0.55 }); G.game.sim(3); }, () => G.roofST.steppedOff && G.player.pos.y < 0.2],
+  ['step off', () => { const p = G.player.pos; useAt(p.x, 1.6, p.z + 0.7, { r: 3, pred: (q) => q.radius === 0.55 }); G.game.sim(3); }, () => G.roofST.steppedOff && G.player.pos.y < 0.2],
 ];
 const src = (f) => `(() => { const G = __G; return (${f})(); })()`;
 await load();

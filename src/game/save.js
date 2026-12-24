@@ -55,7 +55,7 @@ function take() {
   for (const [k, d] of all) {
     // (one it's holding open and about to let shut behind it, locked as before, is as good as shut)
     const f = first.get(k) || [0, false], free = f[1] && !d.lock ? 1 : 0, open = d.lock && G.monster && G.monster.held && G.monster.held.has(d) ? f[0] : r2(d.target);
-    if (free || open !== f[0] || d.tried) D[k] = [open, free, d.tried ? 1 : 0];
+    if (free || open !== f[0] || d.tried || d.everOpen) D[k] = [open, free, d.tried ? 1 : 0, d.everOpen ? 1 : 0];
   }
   for (const [id, q] of parts) { const v = q.save(); if (v !== undefined && v !== null) P[id] = v; }
   const sp = w.special ? w.special.kind : null, e = w.elev, z = p.zone;
@@ -177,7 +177,7 @@ export function apply(s) {
       const l = d.lock, spent = l && l.type === 'key' && G.used.includes(l.id);
       if (l && ((q && q[1]) || spent)) { d.lock = null; d.setLed(true); }
       if (!q) continue;
-      d.tried = !!q[2];
+      d.tried = !!q[2]; d.everOpen = !!q[3];
       const max = q[0] > 0 ? d.maxPos : d.maxNeg;
       d.setAngle(Math.sign(q[0]) * Math.min(Math.abs(q[0]), max ?? 9));
     }

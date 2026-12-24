@@ -435,6 +435,7 @@ function buildBMU(floor, B, g) {
       ST.gateMesh.rotation.y = v.gate ? -Math.PI + 0.06 : 0;
       pose();
       if (v.landed) { ST.landed = true; ST.py = BOTTOM; plat.position.y = ST.py - Y - PIV_Y; placeRopes(); if (G.world.ext) G.world.ext.box(BX - 1.25, -0.7, BX + 1.25, 0.2, 1.3); }
+      piv.updateWorldMatrix(true, true); // (what you can use on it is placed by it, before it's first drawn)
     },
   });
   // ---- interactions on the panel ----

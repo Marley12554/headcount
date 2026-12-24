@@ -369,7 +369,7 @@ body.touch #updNote { font-size: 14px; }
 body.touch #title .premise { font-size: 15px; opacity: .85; }
 body.touch #title .sub { opacity: .7; }
 body.touch #title .btn:not(.small) { margin-top: 20px; }
-body.touch #title .ctl { margin-top: 26px; }
+body.touch #title .ctl { margin-top: 14px; }
 body.touch #ver { max-width: 175px; text-align: right; line-height: 1.35; font-size: 11px; opacity: 1; color: rgba(207,200,182,.55); }
 body.touch .ctl { font-size: 13px; letter-spacing: .06em; opacity: .65; }
 body.touch .btn { font-size: 15px; letter-spacing: .22em; }
@@ -402,5 +402,6 @@ body.touch.reading #lines > .show { background: rgba(8,7,6,.82); padding: 1px 9p
 /* the way in, on a phone */
 body.touch #contInfo { font-size: 13px; margin-top: 7px; }
 body.touch #saveNote { font-size: 14px; }
+body.touch #title:has(#saveNote.show) .ctl, body.touch #title:has(#saveNote.show) .sub, body.touch #title:has(#updNote.show) .sub { display: none; }
 body.touch #newAsk .pt { font-size: 17px; }
 body.touch #newAsk p { font-size: 16px; margin-top: 12px; }
