@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { keyMat, plateMat } from './keycolors.js';
 import { G } from './state.js';
 import { M } from '../render/materials.js';
+import { buildHand, GRIP } from './hands.js';
 import { damp, clamp } from '../util.js';
 
 // the world copies of things you can carry, by id, so the one in your hand looks exactly like the one you took
@@ -18,9 +19,9 @@ const R90 = Math.PI / 2;
 // "item" places the thing in that fist (position, rotation, scale), "hand" moves and turns the whole hand
 // from where it rests at the bottom right of the view
 const POSE = {
-  _flashlight: { item: { p: [0, 0, 0.01] }, hand: { p: [0, 0, 0], r: [0.02, 0.04, 0] } },
-  genkey: { item: { p: [-0.004, 0.03, -0.022], r: [0, R90 - 0.25, Math.PI + 0.1], s: 1.0 }, hand: { p: [-0.025, 0.012, 0.0], r: [-0.25, 0.1, 0] } },
-  bmukey: { item: { p: [-0.004, 0.036, -0.02], r: [-R90 + 0.25, 0.2, 0.2], s: 1.3 }, hand: { p: [-0.025, 0.012, 0.0], r: [-0.25, 0.1, 0] } },
+  _flashlight: { item: { p: [0, 0, 0] }, hand: { p: [0, 0, 0], r: [0.02, 0.04, 0] } },
+  genkey: { item: { p: [-0.004, 0.036, -0.031], r: [0, R90 - 0.25, Math.PI + 0.1], s: 1.0 }, hand: { p: [-0.025, 0.012, 0.0], r: [-0.25, 0.1, 0] } },
+  bmukey: { item: { p: [-0.004, 0.036, -0.031], r: [-R90 + 0.25, 0.2, 0.2], s: 1.3 }, hand: { p: [-0.025, 0.012, 0.0], r: [-0.25, 0.1, 0] } },
   card2: { item: { p: [-0.006, 0.046, -0.02], r: [-0.35, -0.3, 0.12], s: 0.8 }, hand: { p: [-0.025, 0.012, 0.0], r: [-0.25, 0.1, 0] } },
   badge3: { item: { p: [-0.006, 0.042, -0.02], r: [-R90 - 0.3, 0.1, -0.15], s: 0.8 }, hand: { p: [-0.025, 0.012, 0.0], r: [-0.25, 0.1, 0] } },
   crowbar: { item: { p: [0, 0, -0.16], r: [0, -R90, 0] }, hand: { p: [0.03, -0.03, 0.02], r: [0.42, -0.15, -0.55] } },
@@ -36,51 +37,16 @@ const THUMB = {
   extinguisher: [0.1, 0.6, 0],
   crowbar: [0.2, 0.25, 0.8],
 };
-// what the fist is round, for each: a 'pinch' holds a small thing up between thumb and finger
-const PINCH = new Set(['genkey', 'bmukey', 'card2', 'badge3']);
+// what the hand does with each: closes round a bar, or (anything else) holds a small thing up between thumb and fingers
+const BAR = new Set(['crowbar', 'extinguisher']);
 
 // right hand at rest: bottom right of the view, a little in front of the shoulder
 const REST_R = new THREE.Vector3(0.2, -0.2, -0.42), REST_L = new THREE.Vector3(-0.21, -0.22, -0.4);
 
-let gloveMat, sleeveMat, lensMat;
-function mats() {
-  if (gloveMat) return;
-  // dark work gloves and a jacket sleeve. DoubleSide so the mirrored left hand draws the right way out
-  gloveMat = new THREE.MeshStandardMaterial({ color: 0x2b2724, roughness: 0.9, metalness: 0, side: THREE.DoubleSide });
-  sleeveMat = new THREE.MeshStandardMaterial({ color: 0x15171b, roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
-  lensMat = new THREE.MeshStandardMaterial({ color: 0x9a9890, roughness: 0.2, metalness: 0.1, emissive: 0xfff1dc, emissiveIntensity: 0 });
-}
-const cap = (r, len) => new THREE.CapsuleGeometry(r, len, 3, 8);
-// a gloved fist round the z axis, thumb on top, back of the hand to the outside (+x), the sleeve going
-// back and down out of the view
-function buildHand(pinch) {
-  mats();
-  const g = new THREE.Group();
-  const add = (geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); g.add(o); return o; };
-  // back of the hand / palm, a rounded slab on the outside of what's held
-  add(new THREE.BoxGeometry(0.028, 0.078, 0.088), gloveMat, 0.03, -0.004, 0.012, 0, 0, -0.18);
-  add(cap(0.02, 0.05), gloveMat, 0.028, -0.004, 0.012, R90, 0, 0);
-  // four fingers wrapped under and round the left side, index at the front
-  for (let i = 0; i < 4; i++) {
-    const z = -0.026 + i * 0.021, s = 1 - i * 0.06;
-    add(cap(0.0105 * s, 0.026), gloveMat, 0.012, -0.026, z, 0, 0, 1.15);
-    add(cap(0.0098 * s, 0.018), gloveMat, -0.018, -0.02, z, 0, 0, -0.55);
-    add(cap(0.009 * s, 0.01), gloveMat, -0.025, 0.003, z, 0, 0, 0.25);
-  }
-  // thumb: over the top, along the grip (pinch: up against what's held, pressing it to the index)
-  if (pinch) add(cap(0.0105, 0.04), gloveMat, -0.004, 0.024, -0.012, -0.5, 0, 0.35);
-  else add(cap(0.0105, 0.042), gloveMat, -0.002, 0.021, -0.01, R90 - 0.25, 0, 0.5);
-  // wrist and cuff, then the sleeve, back and down out of the view
-  add(new THREE.CylinderGeometry(0.03, 0.033, 0.07, 10), gloveMat, 0.02, -0.012, 0.085, R90, 0, 0);
-  // forearm in its sleeve: from the cuff back and steeply down, out of the bottom of the view
-  const a = new THREE.Vector3(0.022, -0.02, 0.115), b = new THREE.Vector3(0.1, -0.34, 0.36), dir = b.clone().sub(a), len = dir.length();
-  const sl = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.046, len, 10), sleeveMat);
-  sl.position.copy(a).add(b).multiplyScalar(0.5); sl.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()); g.add(sl);
-  g.traverse((o) => { o.frustumCulled = false; });
-  return g;
-}
+let lensMat;
 // the flashlight, pointing down local -z, the fist round its body
 function buildFlashlight() {
+  if (!lensMat) lensMat = new THREE.MeshStandardMaterial({ color: 0x9a9890, roughness: 0.2, metalness: 0.1, emissive: 0xfff1dc, emissiveIntensity: 0 });
   const g = new THREE.Group();
   const body = M('steel_dark');
   const add = (geo, m, z) => { const o = new THREE.Mesh(geo, m); o.rotation.x = R90; o.position.z = z; g.add(o); return o; };
@@ -114,13 +80,15 @@ export class Viewmodel {
     for (let i = 0; i < 8; i++) { const l = new THREE.PointLight(0xffffff, 0, 10, 1.8); s.add(l); this.pts.push(l); }
     // light off what the beam is lighting, back onto the hands
     this.fill = new THREE.PointLight(0xffe8d0, 0, 3, 1.2); this.fill.position.set(0.05, 0.1, -0.9); s.add(this.fill);
+    // and off the ceiling and walls round you, on to the side of them you see (without it they're cut-outs against the lit room)
+    this.room = new THREE.DirectionalLight(0xfff0de, 0); this.room.position.set(-0.55, 1, 0.75); s.add(this.room);
     this.spots = [];
     for (let i = 0; i < 2; i++) { const l = new THREE.SpotLight(0xffffff, 0, 30, 0.6, 0.6, 1.3); s.add(l); s.add(l.target); this.spots.push(l); }
     // right and left hands
     this.R = new THREE.Group(); this.L = new THREE.Group(); s.add(this.R); s.add(this.L);
-    this.handR = { fist: buildHand(false), pinch: buildHand(true) };
-    this.R.add(this.handR.fist); this.R.add(this.handR.pinch);
-    this.handL = buildHand(false); this.handL.scale.x = -1; this.L.add(this.handL);
+    this.handR = { torch: buildHand(GRIP.torch), bar: buildHand(GRIP.bar), pinch: buildHand(GRIP.pinch) };
+    for (const h of Object.values(this.handR)) this.R.add(h);
+    this.handL = buildHand(GRIP.torch); this.handL.scale.x = -1; this.L.add(this.handL);
     this.flashL = buildFlashlight(); this.L.add(this.flashL);
     this.itemR = new THREE.Group(); this.R.add(this.itemR);
     this.cache = {}; this.thumbs = {};
@@ -172,8 +140,8 @@ export class Viewmodel {
       o.position.set(...(ip.p || [0, 0, 0])); o.rotation.set(...(ip.r || [0, 0, 0])); o.scale.setScalar(ip.s || 1);
       this.itemR.add(o);
     }
-    const pinch = PINCH.has(id) || (!!id && !POSE[id] && id !== '_flashlight');
-    this.handR.fist.visible = !pinch; this.handR.pinch.visible = pinch;
+    const grip = !id || id === '_flashlight' ? 'torch' : BAR.has(id) ? 'bar' : 'pinch';
+    for (const k in this.handR) this.handR[k].visible = k === grip;
     this.poseR = pose.hand || {};
     this.shownR = id;
   }
@@ -242,6 +210,7 @@ export class Viewmodel {
       // what the beam lights bounces back onto your hands: more off a near wall than into a long room
       const bk = clamp(1.2 / ((fl.hitDist || 10) ** 2 + 0.8), 0.04, 0.9);
       this.fill.intensity = (fl.level || 0) * (fl.power ?? 1) * (0.35 + bk * 1.6);
+      this.room.intensity = (fl.level || 0) * (fl.power ?? 1) * (0.32 + bk * 0.5);
     }
   }
   // a small picture of a thing, for its hotbar slot and its card in the bag: the same model as in the hand,

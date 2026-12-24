@@ -26,6 +26,7 @@ import { Director } from './monster/director.js';
 import { Heart } from './game/heart.js';
 import { Partner } from './game/partner.js';
 import { Viewmodel } from './game/viewmodel.js';
+import { warmHands } from './game/hands.js';
 import { Highlight } from './game/highlight.js';
 import { setupPWA } from './game/pwa.js';
 import { setupWheelTouch } from './game/wheeltouch.js';
@@ -113,6 +114,7 @@ async function boot() {
   G.heart = new Heart();
   game.init(); await breathe();
   // the hands and what's in them, and the outline and E on what you look at
+  await warmHands(breathe);
   G.viewmodel = new Viewmodel();
   G.highlight = new Highlight();
   setupWheelTouch();
