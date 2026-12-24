@@ -1,3 +1,4 @@
+import { catchShadows } from './render/shadows.js';
 import * as THREE from 'three';
 import { G, floorName } from './game/state.js';
 import { input } from './game/input.js';
@@ -124,6 +125,7 @@ async function boot() {
   // when a stair door opened onto a floor you hadn't seen yet): draw one frame with every floor, the
   // stairwell, the elevator and the outside shown and nothing culled. That compiles every shader the way
   // the game will use it, uploads every texture and builds the shadow casters. Then put it all back.
+  catchShadows(scene);
   await warmUp(renderer, scene, cam);
   $('loading').classList.add('hidden');
   // installed on a phone: it updates itself from the site; say so once when it just did

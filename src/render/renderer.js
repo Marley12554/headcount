@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { softShadows } from './shadows.js';
 
 const VS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 
@@ -103,8 +104,7 @@ export class Renderer {
     const phone = !!(window.matchMedia && matchMedia('(hover: none) and (pointer: coarse)').matches);
     this.density = phone ? Math.min(3, window.devicePixelRatio || 1) : 1;
     r.setPixelRatio(Math.min(phone ? 3 : 2, window.devicePixelRatio || 1));
-    r.shadowMap.enabled = true;
-    r.shadowMap.type = THREE.PCFShadowMap;
+    softShadows(r);
     r.toneMapping = THREE.NoToneMapping;
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.autoClear = true;

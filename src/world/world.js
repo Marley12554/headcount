@@ -1,5 +1,6 @@
 // World: owns floors, stairwell, elevator, exterior. Picks the zone the player is in,
 // decides what gets drawn, and answers raycasts / sight checks in world coordinates.
+import { catchShadows } from '../render/shadows.js';
 import * as THREE from 'three';
 import { G } from '../game/state.js';
 import { STAIR, STAIRS, ELEV, FOOT, stairAt } from './mapdraw.js';
@@ -41,7 +42,7 @@ export class World {
   }
   addFloor(f) {
     this.floors.set(f.level, f);
-    this.scene.add(f.group);
+    catchShadows(f.group); this.scene.add(f.group);
     this.zones.set(f.level, this.floorZone(f));
   }
   floorZone(f) {

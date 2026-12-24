@@ -4,6 +4,7 @@
 // fingers and toes with claws. Every hand and foot is planted on a wall, the floor or the ceiling; as the body
 // moves, a limb that has been left too far behind lets go and steps to a new hold ahead (inverse kinematics,
 // FABRIK, on each limb).
+import { G } from '../game/state.js';
 import * as THREE from 'three';
 import faceURL from './sprawler_face.png';
 import eyeURL from './sprawler_eye.png';
@@ -294,6 +295,9 @@ export class Sprawler {
   setHolds(holds) { for (const L of this.limbs) if (holds[L.name]) { const [p, n, via] = holds[L.name]; L.plant = { p: V().copy(p), n: V().copy(n) }; L.via = via ? V().copy(via) : null; L.step = null; L.init = false; L.initA = false; L.initB = false; } }
   // move: the body goes where it's told; limbs left behind step ahead, never more than two at once
   update(dt, camPos) {
+    // it throws a shadow like anything else; not while it has hold of you, when its own arms are up against your light
+    const cast = !(G.monster && G.monster.state === 'kill');
+    if (cast !== this.casting) { this.casting = cast; this.root.traverse((o) => { if (o.isMesh && (o.material === BLACK || o.material === BLACK_HEAD)) o.castShadow = cast; }); }
     this.t += dt;
     // never thinner on screen than about a pixel and a half: a far limb stays one dark line, not dashes
     this.minR = camPos && this.pxK ? camPos.distanceTo(this.pos) * this.pxK * 0.8 : 0;

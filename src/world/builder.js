@@ -236,7 +236,7 @@ export class Builder {
       const mesh = new THREE.Mesh(merged, material);
       const isEm = typeof mat === 'string' && (mat.startsWith('em_') || mat.startsWith('led') || mat === 'glass' || mat === 'glass_int' || mat === 'plastic');
       mesh.castShadow = shadow && !isEm && !material.transparent;
-      mesh.receiveShadow = !isEm;
+      mesh.receiveShadow = true;
       mesh.matrixAutoUpdate = false; mesh.updateMatrix();
       group.add(mesh);
       if (this.pieceMap) mesh.userData.pieces = this.pieceMap.get(mat) || [];

@@ -3,19 +3,21 @@ import { G } from './state.js';
 import { flashlightCookie } from '../render/textures.js';
 import { damp, clamp } from '../util.js';
 import { input } from './input.js';
+import { SHADOW_NEAR, SHADOW_FAR } from '../render/shadows.js';
 
 // ---------------- Flashlight ----------------
-const FLASH_OFF = [0.1, -0.12, -0.12];
+const FLASH_OFF = [0.05, -0.06, -0.1];
+const LENS = 0.03; // the lens, centre to edge, m: how fast shadows soften behind what casts them
 export class Flashlight {
   constructor(scene) {
     // a strong torch: it has to beat the dim light everywhere by a lot, and reach down a long corridor
-    const s = this.spot = new THREE.SpotLight(0xfff1dc, 0, 70, 0.74, 0.55, 1.12);
+    const s = this.spot = new THREE.SpotLight(0xfff1dc, 0, SHADOW_FAR, 0.74, 0.55, 1.12);
     s.map = flashlightCookie();
     s.castShadow = true;
     s.shadow.mapSize.set(1024, 1024);
-    s.shadow.camera.near = 0.08; s.shadow.camera.far = 45;
-    s.shadow.bias = -0.0006; s.shadow.normalBias = 0.025;
-    s.shadow.radius = 3;
+    s.shadow.camera.near = SHADOW_NEAR; s.shadow.camera.far = SHADOW_FAR;
+    s.shadow.bias = 0.006; s.shadow.normalBias = 0.01; // m (see shadows.js)
+    s.shadow.radius = LENS / (2 * Math.tan(s.angle));
     // light bouncing off the lit floor and walls fills a torch's shadow a little; it is never pure black
     s.shadow.intensity = 0.82;
     scene.add(s); scene.add(s.target);
