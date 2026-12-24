@@ -53,7 +53,8 @@ const dying = () => { const s = G.monster && G.monster.state; return s === 'kill
 function take() {
   const p = G.player, w = G.world, all = doors(), D = {}, P = {};
   for (const [k, d] of all) {
-    const f = first.get(k) || [0, false], free = f[1] && !d.lock ? 1 : 0, open = r2(d.target);
+    // (one it's holding open and about to let shut behind it, locked as before, is as good as shut)
+    const f = first.get(k) || [0, false], free = f[1] && !d.lock ? 1 : 0, open = d.lock && G.monster && G.monster.held && G.monster.held.has(d) ? f[0] : r2(d.target);
     if (free || open !== f[0] || d.tried) D[k] = [open, free, d.tried ? 1 : 0];
   }
   for (const [id, q] of parts) { const v = q.save(); if (v !== undefined && v !== null) P[id] = v; }
