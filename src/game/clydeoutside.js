@@ -84,7 +84,10 @@ export function outRoute(pa, tx, tz, dt, { run = false, crouch = false, stop = 0
   if (d < stop) { pa.outR = null; return null; }
   pa.outRT = (pa.outRT || 0) - dt;
   const R = pa.outR;
-  const stale = !R || R.tx !== tx || R.tz !== tz || pa.outRT <= 0 && (pa.outStuck || 0) > 0.8;
+  // (you moving is a point that moves: the way round is only looked for again once it has moved a step or two, or
+  // when it's on the last leg, not every frame)
+  const moved = R ? Math.hypot(R.tx - tx, R.tz - tz) : 0;
+  const stale = !R || moved > 1 || moved > 0 && R.i >= R.pts.length - 1 && !(R.none && pa.outRT > 0) || pa.outRT <= 0 && (pa.outStuck || 0) > 0.8;
   if (stale) {
     pa.outRT = 1.2;
     if (outLine(pa, pa.pos.x, pa.pos.z, tx, tz)) pa.outR = { tx, tz, pts: [[tx, tz]], i: 0 };
@@ -189,6 +192,15 @@ export function outsideFollow(pa, dt, crouch, gap) {
   }
   pa.inBest = undefined;
   // both out here
+  // it's meant to be coming to you, not walking every step you took: once your trail is a good deal longer than the
+  // way to you (you went round in loops, or it picked your trail up at an old step), or it's away from you and getting
+  // nowhere, it leaves the trail and comes straight to you, round whatever is between
+  const dP = Math.hypot(p.pos.x - pa.pos.x, p.pos.z - pa.pos.z);
+  if (dP < 4 || !pa.outAt || Math.hypot(pa.pos.x - pa.outAt.x, pa.pos.z - pa.outAt.z) > 1.8) pa.outAt = { x: pa.pos.x, z: pa.pos.z, t: G.t };
+  const nowhere = G.t - pa.outAt.t > 3;
+  if (!pa.outBack && !(pa.noCut > G.t) && (nowhere || c && behind > dP + 4)) { pa.outBack = true; pa.outR = null; pa.outAt.t = G.t; }
+  // (no way there that it can find: your steps are the better bet)
+  if (pa.outBack && c && !pa.offTrail && pa.outR && pa.outR.none) { pa.outBack = false; pa.outR = null; pa.noCut = G.t + 5; }
   if (pa.outBack || pa.offTrail || !c) { const b = backToYou(pa, dt, crouch); if (b) return b; pa.outBack = false; pa.rejoin(); return null; }
   if (behind < gap) return null;
   return followOutside(pa, dt, crouch, gap);

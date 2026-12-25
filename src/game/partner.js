@@ -10,7 +10,7 @@ import { planRoute } from './route.js';
 import { nearLow } from '../world/shutter.js';
 import { inFoot } from '../world/world.js';
 import { STAIRS, nearestStair } from '../world/mapdraw.js';
-import { outsideFollow, startOutsideLook, doOutsideLook } from './clydeoutside.js';
+import { outLine, outsideFollow, startOutsideLook, doOutsideLook } from './clydeoutside.js';
 import { stairLeadWanted, startStairLead, doStairLead } from './clydestairs.js';
 import { shutKind } from './doorlines.js';
 import { youReach, clydeReach, youSay, styleCaption, garble } from './earshot.js';
@@ -69,7 +69,8 @@ const LINES = {
   suggest: ['We\'ve been all over this floor. Stairs?', 'I don\'t think there\'s more here.', 'Want to try another floor?'],
   newFloor: ['New floor. Stay where I can see you.', 'This one feels different.', 'I\'ll take this side, you take that one.', 'Smells like dust and old carpet up here.'],
   doorTip: ['We haven\'t tried that door yet.', 'What about that door?', 'That one, there. Want to look?'],
-  breath: ['Catch your breath. I\'ll keep watch.', 'Slow down a second. I\'ve got your back.'],
+  breath: ['Catch your breath. I\'ll keep watch.', 'Take a second. I\'ve got your back.'],
+  slowUp: ['Slow down a second. I\'m coming.', 'Hey, wait up.'],
   stairs: ['Up or down?', 'I hate these stairs.', 'Keep a hand on the rail.'],
   chat: ['Do you think whoever worked here knew?', 'I keep thinking I hear the elevator.', 'If you find a map, I\'d love to see it.', 'You\'re doing fine.', 'I wonder how long the power\'s been out.', 'We should stick together on the next floor.'],
   locked: ['Locked.', 'It\'s locked.', 'Won\'t open. Locked.'],
@@ -1052,6 +1053,14 @@ export class Partner {
   // put it back on the line where it can pick it up: the crumb nearest to it on its own floor
   rejoin() {
     const cr = this.crumbs; let bi = -1, bd = 1.6;
+    // outside, your newest step near it, not the nearest: after you've gone round in loops the nearest can be from
+    // minutes ago, and it would walk all the loops since (a playtest: circling a street light, not coming)
+    if (this.zone && this.zone.kind === 'outside') {
+      for (let i = cr.length - 1; i >= Math.max(0, cr.length - 300); i--) {
+        const c = cr[i];
+        if (c.kind === 'outside' && Math.hypot(c.x - this.pos.x, c.z - this.pos.z) < bd && outLine(this, this.pos.x, this.pos.z, c.x, c.z)) { this.ci = i; this.offTrail = false; return; }
+      }
+    }
     for (let i = cr.length - 1; i >= Math.max(0, cr.length - 300); i--) {
       const c = cr[i], d = Math.hypot(c.x - this.pos.x, c.z - this.pos.z) + Math.abs(c.y - this.pos.y) * 3;
       if (d < bd) { bd = d; bi = i; }
@@ -2305,7 +2314,12 @@ export class Partner {
       const withYou = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z, p.pos.y - this.pos.y) < 6 && this.zone && this.zone.kind === p.zone.kind && Math.abs(this.pos.y - p.pos.y) < 1.5;
       if (withYou && !this.been.has(key) && this.proT < 15) { this.been.add(key); if (p.zone.kind === 'floor' && this.been.size > 2) { this.say('newFloor'); this.proT = 25; } else if (p.zone.kind === 'stair') { this.say('stairs'); this.proT = 25; } }
       // you're out of breath
-      if (p.stamina !== undefined && p.stamina < 0.15 && this.proT < 10) { this.say('breath'); this.proT = 40; }
+      // (next to you it's about your breath; "slow down" is only for when it really is coming after you and dropping back)
+      if (p.stamina !== undefined && p.stamina < 0.15 && this.proT < 10) {
+        const d = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
+        if (withYou && d < 5) { this.say('breath'); this.proT = 40; }
+        else if (this.mode === 'follow' && d > 5 && d < 16 && this.speed > 1.5 && p.speed > 2.6 && this.zone && this.zone.kind === p.zone.kind && Math.abs(this.pos.y - p.pos.y) < 1.5) { this.say('slowUp'); this.proT = 40; }
+      }
       // a shut door near you that nobody's tried
       if (this.proT <= 0 && f && Math.random() < 0.3) {
         this.triedDoors = this.triedDoors || new Set();

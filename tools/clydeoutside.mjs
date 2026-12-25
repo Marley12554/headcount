@@ -6,6 +6,7 @@
 //   3. an order outside: you're beside him out there; Search somewhere out there is done, not refused, and Stay close
 //      brings him off the wall to you
 //   4. your walk: you go up the walk to its end and back out and in through the side door; he follows you in
+//   5. you go round and round the thin things out there (lights, flagpoles, the car, a fence end), double back and leave
 // usage: npm run dev && CHROME_PATH=... node tools/clydeoutside.mjs [only=1,2,...]
 import { open } from './harness.mjs';
 const only = (process.argv.find((a) => a.startsWith('only=')) || '').slice(5).split(',').filter(Boolean);
@@ -115,5 +116,30 @@ if (want(4)) verdict('up the walk and in', await ev(() => {
 }));
 
 log(failed ? `${failed} FAILED` : 'all ok');
+if (want(5)) verdict('loops round thin things', await ev(() => {
+  const G = __G, P = __P, pa = G.partner, p = G.player, ext = G.world.ext, rows = [], fails = [];
+  let seed = 11; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  // you go round and round something thin, double back, run or walk, tell him to stay close now and then, and leave
+  const spots = [['light by the booth', 16.6, -38.5], ['light by the car', 31.4, -33], ['light on the verge', 33, -16.6], ['flagpoles', 30, -13], ['car', 25.8, -42.2], ['booth', 16.6, -44], ['fence end', 13.9, -31], ['garden bed edge', 23, -15.4]];
+  for (const [name, x, z] of spots) for (const run of [false, true]) {
+    P.reset(); const s = x > 31 && z < -30 ? -1 : 1; /* (the fence is right behind that one) */ P.place(x + 3.2 * s, ext.ground(x + 3.2 * s, z + 1) + 0.05, z + 1); pa.place(x + 3.5 * s, ext.ground(x + 3.5 * s, z + 3), z + 3, 0); pa.setMode('follow');
+    const go = (tx, tz, sec) => { let t = 0; while (t < sec) { const dx = tx - p.pos.x, dz = tz - p.pos.z; if (Math.hypot(dx, dz) < 0.5) return; p.yaw = Math.atan2(-dx, -dz); P.frame(run ? { KeyW: true, ShiftLeft: true } : { KeyW: true }); t += 1 / 30; note(); } };
+    let away = 0, worst = 0, T = 0; const ring = [];
+    const note = () => { T++; const d = Math.hypot(p.pos.x - pa.pos.x, p.pos.z - pa.pos.z);
+      ring.push([pa.pos.x, pa.pos.z]); if (ring.length > 120) ring.shift();
+      const still = ring.length === 120 && ring.every((q) => Math.hypot(q[0] - pa.pos.x, q[1] - pa.pos.z) < 2);
+      away = d > 6 && still ? away + 1 / 30 : 0; worst = Math.max(worst, away); };
+    for (let k = 0; k < 22; k++) { const a = k * 0.9 * (k > 11 ? -1 : 1), r = 1.2 + R() * 2.2; go(x + Math.cos(a) * r, z + Math.sin(a) * r, 2.5); if (k % 7 === 6) { pa.setMode('follow'); for (let i = 0; i < 40; i++) { P.frame({}); note(); } } }
+    pa.setMode('follow'); // Stay close, right before you go
+    go(24, -30, 12); go(40, -23, 12); go(52, -4, 14);
+    let t = 0; for (; t < 14; t += 1 / 30) { P.frame({}); note(); if (Math.hypot(p.pos.x - pa.pos.x, p.pos.z - pa.pos.z) < 3.2) break; }
+    const d = Math.hypot(p.pos.x - pa.pos.x, p.pos.z - pa.pos.z);
+    rows.push(`${name}, ${run ? 'running' : 'walking'}: with you ${t.toFixed(1)} s after you stop, ${d.toFixed(1)} m; longest hanging back ${worst.toFixed(1)} s`);
+    if (d > 3.3) fails.push(`${name} ${run ? 'running' : 'walking'}: never came, ${d.toFixed(1)} m off at ${P.pa()}`);
+    if (worst > 2) fails.push(`${name} ${run ? 'running' : 'walking'}: went nowhere for ${worst.toFixed(1)} s while you were away`);
+    if (P.W.teleports) fails.push(name + ': he jumped');
+  }
+  return { rows, fails };
+}));
 await close();
 process.exit(failed ? 1 : 0);
