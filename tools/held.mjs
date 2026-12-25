@@ -84,7 +84,7 @@ for (const [name, set] of looks) {
 await page.keyboard.press('Digit2'); await frames(4);
 const wall = await ev(() => { const G = __G; G.game.tp(10.1, 0, 16.2, -Math.PI / 2, 0); return G.world.raycast(G.cam.position, G.player.fwd, 3); });
 await frames(16);
-const w = await ev(() => { const G = __G, hit = G.world.raycast(G.cam.position, G.player.fwd, 3), vm = G.viewmodel; return { wallAt: hit ? +hit.t.toFixed(2) : null, push: +vm.push.toFixed(2), lightZ: +G.flashlight._offv[2].toFixed(2), hidden: vm.hideK, R: vm.R.visible }; });
+const w = await ev(() => { const G = __G, hit = G.world.raycast(G.cam.position, G.player.fwd, 3), vm = G.viewmodel; return { wallAt: hit ? +hit.t.toFixed(2) : null, push: +vm.push.toFixed(2), lightZ: -(+G.flashlight.pos.clone().sub(G.cam.position).dot(G.player.fwd).toFixed(2)), hidden: vm.hideK, R: vm.R.visible }; });
 console.log('at a wall', JSON.stringify(w));
 await page.screenshot({ path: 'shots/held-at-wall.png', timeout: 300000 });
 if (w.wallAt === null || w.wallAt > 0.6) fails.push('test stand is not up against a wall: ' + JSON.stringify(wall));
