@@ -60,13 +60,23 @@ export function youAsKnown(pa) {
 
 // ---------------- lost you ----------------
 const start = (pa) => { pa.find = { t: 0, at: false, look: 0, n: 0, stair: false, goal: null }; };
+// a spot just clear of the doorway he's standing in: through it the way he was going, else back the way he came
+function offDoorway(pa) {
+  const d = [...pa.doors()].find((q) => Math.hypot(q.mid.x - pa.pos.x, q.mid.z - pa.pos.z) < 1.1); if (!d) return null;
+  const x = d.axis === 'x', fx = -Math.sin(pa.yaw), fz = -Math.cos(pa.yaw), on = Math.sign(x ? fz : fx) || 1, g = pa.kg;
+  for (const s of [on, -on]) for (const along of [0.9, -0.9, 0]) for (const r of [1.6, 2.1]) {
+    const w = g.nearestWalkable(d.mid.x + (x ? along : s * r), d.mid.z + (x ? s * r : along), 0.4); if (!w) continue;
+    const q = { x: (w[0] + 0.5) * 0.2, z: (w[1] + 0.5) * 0.2 }; if (!pa.nearLeaf(q.x, q.z, 0.4) && Math.hypot(q.x - d.mid.x, q.z - d.mid.z) > 1.3 && g.findPath(pa.pos.x, pa.pos.z, q.x, q.z, 6000)) return q;
+  }
+  return null;
+}
 export function findYou(pa, dt, crouch) {
   const u = pa.u, mz = pa.zone, calm = pa.tense < 0.4; if (!u || !mz) return null;
   if (!pa.find) start(pa);
   const F = pa.find; F.t += dt; pa.lookSweep = 0;
   // long enough: it stays put a while, where you might come back to
   if (F.t > 80) { pa.find = null; pa.setMode('wait'); pa.waitingForYou = true; pa.waitT = 0; if (!pa.apartSaid) { pa.apartSaid = true; pa.say('separated'); } return null; }
-  const guess = (x, y, z, zone) => { Object.assign(u, { x, y, z, zone, vx: 0, vz: 0, how: 'guess' }); F.at = false; F.look = 0; F.goal = null; };
+  const guess = (x, y, z, zone) => { Object.assign(u, { x, y, z, zone, vx: 0, vz: 0, how: 'guess' }); F.at = false; F.look = 0; F.goal = null; F.step = null; F.stepT = 0; };
   const same = u.zone && zkey(u.zone) === zkey(mz);
   if (!F.at) {
     // to where it last had you, and a step or two on the way you were going
@@ -80,6 +90,11 @@ export function findYou(pa, dt, crouch) {
     return null;
   }
   // there, and you're not: a look round
+  // (not from the doorway, where he'd be in the way: a step on into the room first, or back out of it)
+  if (mz.kind === 'floor' && F.look < 2.2 && !(F.stepT > 4)) {
+    if (!F.step) F.step = offDoorway(pa);
+    if (F.step) { F.stepT = (F.stepT || 0) + dt; const s = F.step; if (Math.hypot(s.x - pa.pos.x, s.z - pa.pos.z) > 0.4) return pa.pathTo(s.x, s.z, dt, { crouch, stop: 0.35, exact: true, onArrive: () => { F.stepT = 9; } }); F.stepT = 9; }
+  }
   F.look += dt;
   if (F.look < 2.2) { pa.lookSweep = Math.sin(F.look * 2.6) * 1.2; return null; }
   if (mz.kind === 'floor') {
@@ -93,7 +108,7 @@ export function findYou(pa, dt, crouch) {
       else { const g = pa.kg; for (let k = 0; k < 12 && !F.goal; k++) { const a = Math.random() * 6.283, r = 3 + Math.random() * (5 + F.t * 0.2), w = g.nearestWalkable(u.x + Math.cos(a) * r, u.z + Math.sin(a) * r, 1); if (w) F.goal = { x: (w[0] + 0.5) * 0.2, z: (w[1] + 0.5) * 0.2 }; } }
       F.n++; pa.path = null; if (!F.goal) { F.look = 0; return null; }
     }
-    return pa.pathTo(F.goal.x, F.goal.z, dt, { crouch, stop: 0.6, run: calm && F.n < 4, onArrive: () => { F.goal = null; F.look = 0.9; } });
+    return pa.pathTo(F.goal.x, F.goal.z, dt, { crouch, stop: 0.6, run: calm && F.n < 4, onArrive: () => { F.goal = null; F.look = 0.9; F.step = null; F.stepT = 0; } });
   }
   if (mz.kind === 'stair') {
     // it listens on the stairs, then looks out onto the floor by the nearest door it can go through
