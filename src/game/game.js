@@ -205,6 +205,7 @@ export class Game {
     const onFs = () => {
       $('sFull').checked = !!fsEl();
       G.renderer.resize();
+      if (fsEl()) input.lockKeys();
       // entering from the keyboard mid-game: the browser may drop the mouse lock on the way in, and a page
       // in fullscreen may take it back without another click
       if (fsEl() && G.state === 'play' && !this.paused && !input.locked && !input.touchMode) input.lock();
@@ -241,6 +242,9 @@ export class Game {
       if (this.controlsOpen) return;
       if (G.state === 'play' || G.state === 'cut') this.pause();
     };
+    input.playing = () => (G.state === 'play' || G.state === 'cut') && !this.paused && this.started;
+    // Ctrl+W: the run is kept whatever they answer, and the game waits behind the question
+    input.onLeaveAsked = () => { Save.saveNow(); this.pause(); };
     input.onPauseButton = () => { if ((G.state === 'play' || G.state === 'cut') && !this.paused) this.pause(); };
     // the page going out of sight may be the last it hears: keep the run first
     document.addEventListener('visibilitychange', () => { if (document.hidden) Save.saveNow(); });

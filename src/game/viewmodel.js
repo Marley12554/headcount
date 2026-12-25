@@ -201,9 +201,8 @@ export class Viewmodel {
         this.scene.updateMatrixWorld();
         torch.localToWorld(lp.set(0, 0, -0.12));
       } else lp.set(0.1, -0.12, -0.3);
-      // never past a wall you're standing at (the light would be on its far side)
-      lp.z = Math.max(lp.z, -Math.max(0.06, near - 0.12));
-      o[0] = damp(o[0], lp.x, 14, dt); o[1] = damp(o[1], lp.y, 14, dt); o[2] = damp(o[2], lp.z, 14, dt); o[2] = Math.max(o[2], -Math.max(0.06, near - 0.12));
+      // (kept out of walls where it's used: see lights.js)
+      o[0] = damp(o[0], lp.x, 14, dt); o[1] = damp(o[1], lp.y, 14, dt); o[2] = damp(o[2], lp.z, 14, dt);
       fl._offv = o;
       // the lens glows while it's on
       lensMat.emissiveIntensity = (fl.level || 0) * 3;
@@ -278,6 +277,8 @@ export class Viewmodel {
       const d = this.pts[i], s = src[i];
       if (!s || s.intensity <= 0) { d.intensity = 0; continue; }
       d.position.copy(s.position).applyMatrix4(inv);
+      // the light coming back off a wall right in front of you comes from all of it, not from a point at your knuckles
+      if (G.flashlight && s === G.flashlight.bounce && d.position.length() < 1) d.position.setLength(1);
       d.color.copy(s.color); d.distance = s.distance; d.decay = s.decay; d.intensity = s.intensity;
     }
     const fl = G.flashlight;
@@ -285,7 +286,8 @@ export class Viewmodel {
     for (let i = 0; i < this.spots.length; i++) {
       const d = this.spots[i], s = ss[i];
       if (!s || s.intensity <= 0) { d.intensity = 0; continue; }
-      d.position.copy(s.position).applyMatrix4(inv);
+      // from the lens as you see it, not from where a wall has pushed the light back to: that can be inside the fist
+      d.position.set(this.flashOff[0], this.flashOff[1], this.flashOff[2]);
       d.target.position.copy(s.target.position).applyMatrix4(inv); d.target.updateMatrixWorld();
       d.color.copy(s.color); d.distance = s.distance; d.decay = s.decay; d.angle = s.angle; d.penumbra = s.penumbra;
       // the hands are right beside the lamp: the hot spot would blow them out; its edge light is plenty

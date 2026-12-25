@@ -7,6 +7,7 @@ import { SHADOW_NEAR, SHADOW_FAR } from '../render/shadows.js';
 
 // ---------------- Flashlight ----------------
 const FLASH_OFF = [0.05, -0.06, -0.1];
+const LIGHT_GAP = 0.14; // the closest the light comes to a wall, m
 const LENS = 0.03; // the lens, centre to edge, m: how fast shadows soften behind what casts them
 export class Flashlight {
   constructor(scene) {
@@ -17,6 +18,7 @@ export class Flashlight {
     s.shadow.mapSize.set(1024, 1024);
     s.shadow.camera.near = SHADOW_NEAR; s.shadow.camera.far = SHADOW_FAR;
     s.shadow.bias = 0.006; s.shadow.normalBias = 0.01; // m (see shadows.js)
+    s.shadow.focus = 1.04; // (the shadow map a touch wider than the beam: its edge showed as faint lines on a wall in your face)
     s.shadow.radius = LENS / (2 * Math.tan(s.angle));
     // light bouncing off the lit floor and walls fills a torch's shadow a little; it is never pure black
     s.shadow.intensity = 0.82;
@@ -52,7 +54,15 @@ export class Flashlight {
     // instead of off to one side, where a raised object's shadow reads as a second black object floating beside it
     const ov = this._offv || FLASH_OFF;
     const off = (this._off || (this._off = new THREE.Vector3())).set(ov[0], ov[1], ov[2]).applyQuaternion(this.q);
-    this.pos.copy(cam.position).add(off);
+    // never into or through what's beside you: the hand hangs out ahead and to the right, further than your shoulder is from
+    // a wall you're walking along, and from inside the wall the beam lit nothing at all. So it slides in toward the eye
+    // until it's clear, at once, and eases back out
+    const len = off.length(), od = (this._od || (this._od = new THREE.Vector3())).copy(off).divideScalar(len || 1);
+    let k = 1; const wall = G.world && len > 0.01 ? G.world.raycast(cam.position, od, len + 0.7) : null;
+    this.beside = null;
+    if (wall) { const sq = Math.max(0.15, Math.abs(od.dot(wall.n))); k = clamp((wall.t - LIGHT_GAP / sq) / len, 0, 1); if (k < 1) this.beside = (this._bs || (this._bs = new THREE.Vector3())).copy(wall.n); }
+    this.inK = Math.min(k, damp(this.inK ?? 1, k, 8, dt));
+    this.pos.copy(cam.position).addScaledVector(off, this.inK);
     // a hand-held light is pointed at whatever you are looking at, so the beam converges on it
     const fwd = (this._fw || (this._fw = new THREE.Vector3())).set(0, 0, -1).applyQuaternion(this.q);
     let gaze = this.gazeDist === undefined ? 6 : this.gazeDist;
@@ -86,7 +96,8 @@ export class Flashlight {
       const f = mo.face, dx = f.x - this.pos.x, dy = f.y - 0.6 - this.pos.y, dz = f.z - this.pos.z, dd = Math.hypot(dx, dy, dz);
       if (dd > 0.01 && (dx * this.dir.x + dy * this.dir.y + dz * this.dir.z) / dd > 0.9) near = Math.min(near, dd);
     }
-    const adapt = 0.14 + 0.86 * Math.min(1, Math.max(0, (near - 0.3) / 2.7));
+    let adapt = 0.14 + 0.86 * Math.min(1, Math.max(0, (near - 0.3) / 2.7));
+    if (near < 0.3) adapt *= Math.pow(Math.max(near, 0.1) / 0.3, 1.12); // (right up against it, no brighter than at 0.3 m)
     this.adapt = this.adapt === undefined ? adapt : this.adapt + (adapt - this.adapt) * (1 - Math.exp(-6 * dt));
     this.spot.intensity = this.baseInt * lv * this.adapt;
     this.spill.position.copy(this.pos);
@@ -105,7 +116,8 @@ export class Flashlight {
     if (hit) {
       // reflected light fills the space between you and what you're lighting. kept well off the surface,
       // or it paints its own bright spot that slides around with the beam
-      const p = this.pos.clone().addScaledVector(this.dir, Math.min(d * 0.45, 2.5));
+      const p = this.pos.clone().addScaledVector(this.dir, Math.min(d * 0.45, 2.5, d - 0.6)); // (with a wall in your face, behind you)
+      if (this.beside) p.addScaledVector(this.beside, 0.45); // (and off the wall at your shoulder)
       p.y += 0.3;
       this.bounce.position.lerp(p, 1 - Math.exp(-20 * dt));
       // close surfaces bounce more, but it never becomes a fill light

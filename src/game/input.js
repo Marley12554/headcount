@@ -25,6 +25,15 @@ export const input = {
     for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
     window.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && ['Equal', 'Minus', 'Digit0', 'NumpadAdd', 'NumpadSubtract', 'Numpad0'].includes(e.code)) e.preventDefault(); }, { capture: true });
     window.addEventListener('blur', () => { this.keys = {}; });
+    // C is the crouch key. Ctrl crouches too, for anyone used to it, but Ctrl and W together is the browser's own shortcut for
+    // closing the tab, and no page may stop that. What a page can do is have the browser ask first: only while Ctrl is
+    // down in play, so closing the game any other way asks nothing. (In fullscreen the shortcut can be kept from the
+    // browser altogether: see lockKeys)
+    window.addEventListener('beforeunload', (e) => {
+      if (!this.playing || !this.playing() || !(this.keys.ControlLeft || this.keys.ControlRight)) return;
+      this.keys = {}; e.preventDefault(); e.returnValue = 'x';
+      if (this.onLeaveAsked) this.onLeaveAsked();
+    });
     window.addEventListener('mousemove', (e) => {
       if (!this.locked) return;
       const mx = e.movementX || 0, my = e.movementY || 0;
@@ -50,6 +59,11 @@ export const input = {
       const p = this.el.requestPointerLock({ unadjustedMovement: false });
       if (p && p.catch) p.catch(() => { try { this.el.requestPointerLock(); } catch (e) {} });
     } catch (e) { /* ignore */ }
+  },
+  // fullscreen in Chrome or Edge: Ctrl with W, T or N comes to the
+  // game instead of closing the tab or opening another. The browser lets go of them itself on leaving fullscreen
+  lockKeys() {
+    try { const k = navigator.keyboard; if (k && k.lock) k.lock(['KeyW', 'KeyT', 'KeyN']).catch(() => {}); } catch (e) { /* not in this browser */ }
   },
   down(c) { return !!this.keys[c]; },
   hit(c) { return !!this.pressed[c]; },
