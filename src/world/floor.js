@@ -211,12 +211,13 @@ export class Floor {
     return this;
   }
   shutTo(d) { return !d.monsterOk || !!d.lock && !d.isOpen && !this.penned; }
-  // the floor as its locked doors divide it: a number for each part, and which part is the main one (the biggest)
+  // the floor as its locked doors (and one that's shut to the thing for its own reasons) divide it: a number for each part,
+  // and which part is the main one (the biggest). split: there's more than one, if only a pocket behind a wall
   parts() {
-    const g = this.grid; let sig = g.navN + ':'; for (const d of this.doors) sig += d.lock ? 1 : 0;
+    const g = this.grid; let sig = g.navN + ':'; for (const d of this.doors) sig += d.lock ? 1 : d.monsterOk ? 0 : 2;
     if (this._parts && this._parts.sig === sig) return this._parts;
     const W = g.SW, N = W * g.SH, id = new Int16Array(N), shut = new Set(), q = new Int32Array(N), size = [0]; let n = 0;
-    if (this._doorMap) for (const [k, d] of this._doorMap) if (d.lock) { const c = k.indexOf(','); shut.add(g.ci(+k.slice(0, c), +k.slice(c + 1))); }
+    if (this._doorMap) for (const [k, d] of this._doorMap) if (d.lock || !d.monsterOk) { const c = k.indexOf(','); shut.add(g.ci(+k.slice(0, c), +k.slice(c + 1))); }
     const X = g.sx0, Z = g.sz0, ok = (i, sx, sz) => g.walk[i] && !id[i] && !(shut.size && shut.has(g.ci(Math.floor(sx / SUB), Math.floor(sz / SUB))));
     for (let i = 0; i < N; i++) {
       if (!ok(i, i % W + X, ((i / W) | 0) + Z)) continue;
@@ -225,7 +226,7 @@ export class Floor {
       size[n] = b;
     }
     let main = 0; for (let k = 1; k <= n; k++) if (size[k] > (size[main] || 0)) main = k;
-    return (this._parts = { sig, id, main, cut: shut.size > 0 });
+    return (this._parts = { sig, id, main, cut: shut.size > 0, split: n > 1 });
   }
   // which part a place is in (0: nowhere to stand near it)
   partAt(x, z) {

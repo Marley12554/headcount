@@ -165,7 +165,7 @@ export class Monster {
     const f = G.world.floors.get(level), g = f.grid, P = f.parts(), out = [];
     if (this.cands.has(level)) {
       // not the ones behind a locked door, for as long as it's locked
-      const r = this.cands.get(level); if (!P.cut) return r;
+      const r = this.cands.get(level); if (!P.split) return r;
       if (r.sig !== P.sig) { const inIt = (c) => P.id[g.si(Math.floor(c[0] / SS), Math.floor(c[1] / SS))] === P.main; r.sig = P.sig; r.open = { wall: r.wall.filter(inIt), all: r.all.filter(inIt) }; }
       return r.open;
     }
@@ -181,7 +181,7 @@ export class Monster {
     for (let sz = g.sz0 + 1; sz < g.sz1 - 1; sz += 3) for (let sx = g.sx0 + 1; sx < g.sx1 - 1; sx += 3) { const i = g.si(sx, sz); if (g.walk[i] && g.clear[i] >= 2.3) all.push([(sx + 0.5) * SS, (sz + 0.5) * SS]); }
     const r = { wall: out, all };
     this.cands.set(level, r);
-    return P.cut ? this.candidates(level) : r;
+    return P.split ? this.candidates(level) : r;
   }
   hiddenFrom(E, x, y0, z, heights, level) {
     for (const h of heights) { tv2.set(x, y0 + h, z); if (this.clear(E, tv2, level)) return false; }
@@ -1151,5 +1151,15 @@ export class Monster {
     for (let k = 0; k < 5; k++) b.update(0.1, true);
   }
   finaleOff() { /* it stays where it is. it doesn't follow you out. */ }
+  // the ride's off (see Director.update): it's in the building again, nowhere near you and out of your sight, and walks from there
+  comeBack() {
+    if (this.active || this.finale) return;
+    const PL = Math.round(G.player.pos.y / 4), levels = [...G.world.floors.keys()].filter((L) => L <= 18 && L !== PL).sort((a, b) => Math.abs(b - PL) - Math.abs(a - PL));
+    const L = levels[levels.length - 1]; let best = null, bd = -1;
+    for (const c of this.candidates(L).all) { const d = nearestStair(c[0], c[1], L).toDoor(c[0], c[1]); if (d > bd) { bd = d; best = c; } }
+    if (!best) { this.spawned = false; return; }
+    this.brain.where = 'floor'; this.appear(L, best[0], best[1], 0);
+    this.brain.k.belief = null; this.brain.setPlan('roam', 'back in the building', { force: true });
+  }
   finaleCancel() { if (this.finale) { this.vanish(); this.finale = null; this.body.setVariant('grin'); } }
 }

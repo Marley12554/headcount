@@ -30,7 +30,14 @@ export class Director {
   // keeps time: how long you've been inside, which floors, and story beats waiting to land
   update(dt) {
     const mo = G.monster, p = G.player;
-    if (!mo || G.state !== 'play' || this.finale) return;
+    if (!mo || G.state !== 'play') return;
+    // you got on to the way down and thought better of it: it isn't over after all, and it's still in the building
+    const R = G.roofST;
+    if (this.finale && !mo.finale && R && !R.riding && !R.stepping && !R.landed && !R.steppedOff) {
+      this.finale = false; mo.comeBack();
+      if (R.on) this.arm('roof', rand(9, 14));
+    }
+    if (this.finale) return;
     const z = p.zone, k = z ? z.kind : 'outside';
     if (k !== 'outside' && k !== 'gondola') this.insideT += dt;
     if (k === 'floor') this.visited.add(z.level);

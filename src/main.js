@@ -140,8 +140,8 @@ async function boot() {
     // the first frame's timestamp can be older than the moment the loop was set up (a long load), and a
     // negative step would run every smoothing backwards (lights fading to minus millions, then glare)
     const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
+    requestAnimationFrame(loop); // (before the frame, not after: something going wrong in one frame then costs that frame, not the game)
     game.frame(dt);
-    requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
   window.__G = G;

@@ -1413,7 +1413,8 @@ export class Brain {
     }
     if (this.legs.length && !this.arrived()) this.walk(dt);
     else mo.body.speed = damp(mo.body.speed, 0, 6, dt);
-    if (G.t >= this.fedUntil && (this.arrived() || !this.legs.length)) this.setPlan('roam', 'done there');
+    // (walk drops the way it had when there turns out to be none)
+    if (G.t >= this.fedUntil && (!this.legs || this.arrived() || !this.legs.length)) this.setPlan('roam', 'done there');
   }
   awayFrom(at, also) {
     const mo = this.mo, L = mo.level;
