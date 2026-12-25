@@ -1,0 +1,124 @@
+// Where Clyde thinks you are. He knows it only while he can see you or hear you; after that it's the last place he saw or
+// heard you and the way you were going. Following (partner.js, clydefollow.js) works from that, never from where you
+// really are. Lost, he goes there, has a look round, tries the places nearby he hasn't seen, and in the end waits, then
+// goes and looks again. He isn't told: no walls seen through, no floor plan (clydemap.js).
+import * as THREE from 'three';
+import { G } from './state.js';
+import { earshot, youReach } from './earshot.js';
+import { stairWalk, along, followYou, zkey } from './clydefollow.js';
+import { outRoute, wayIn } from './clydeoutside.js';
+import { canPass } from './route.js';
+
+const ev = new THREE.Vector3(), dv = new THREE.Vector3(), hv = new THREE.Vector3();
+const ang = (a, b) => Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a)));
+
+function sees(pa) {
+  const p = G.player, pz = p.zone, mz = pa.zone; if (!pz || !mz || !p.pos) return false;
+  const h = pa.headPos(hv), e = p.eyePos(ev), d = Math.hypot(e.x - h.x, e.z - h.z), dy = Math.abs(p.pos.y - pa.pos.y), off = ang(pa.yaw + (pa.headYaw || 0), Math.atan2(-(e.x - h.x), -(e.z - h.z)));
+  if (pz.kind === 'floor' && mz.kind === 'floor') return pz.level === mz.level && d < 30 && (off < 1.75 || d < 3) && !mz.floor.grid.losBlocked(h.x, h.y - mz.floor.y, h.z, e.x, Math.max(0.7, e.y - 0.15 - mz.floor.y), e.z);
+  if (pz.kind === 'outside' && mz.kind === 'outside') {
+    if (d > 45 || (off > 1.75 && d > 3)) return false;
+    dv.set(e.x - h.x, e.y - h.y, e.z - h.z); const l = dv.length() || 1; dv.multiplyScalar(1 / l); const q = G.world.ext.raycast(h, dv, l); return !q || q.t > l - 0.5;
+  }
+  if (pz.kind === 'stair' && mz.kind === 'stair') return pz.stair === mz.stair && dy < 2.4;
+  if (pz.kind === 'stair' && mz.kind === 'floor') return dy < 1 && d < 14 && (off < 1.75 || d < 3) && pa.throughStairDoor(e);
+  if (pz.kind === 'floor' && mz.kind === 'stair') { const D = mz.stair.door(pz.level); return dy < 1 && (!D || D.openAmt > 0.3) && mz.stair.toDoor(p.pos.x, p.pos.z) < 6 && mz.stair.toDoor(pa.pos.x, pa.pos.z) < 2.4; }
+  if (pz.kind === 'elev' || mz.kind === 'elev') return dy < 0.8 && d < 4 && (pz.kind === mz.kind || (G.world.elev && G.world.elev.doorT > 0.3 && Math.abs((pz.kind === 'elev' ? pa : p).pos.x - 24.5) < 1.6));
+  // in at the side door, or out of it
+  const sd = G.world.ext && G.world.ext.sideDoor;
+  return !!(sd && !sd.shut && sd.door.openAmt > 0.5) && Math.hypot(p.pos.x - 47.6, p.pos.z - 8.5) < 9 && Math.hypot(pa.pos.x - 47.6, pa.pos.z - 8.5) < 9 && ang(Math.atan2(p.pos.z - 8.5, p.pos.x - 47.6), Math.atan2(pa.pos.z - 8.5, pa.pos.x - 47.6)) > 2.2;
+}
+function put(pa, how, err = 0) {
+  const p = G.player, u = pa.u || (pa.u = {});
+  // (heard: roughly there. How far out the guess is changes now and then, not every step)
+  if (err && !(u.errT > G.t)) { u.errT = G.t + 1; const a = Math.random() * 6.283; u.ex = Math.cos(a); u.ez = Math.sin(a); }
+  u.x = p.pos.x + (err ? u.ex * err : 0); u.z = p.pos.z + (err ? u.ez * err : 0); u.y = p.pos.y; u.zone = p.zone; u.vx = p.vel.x; u.vz = p.vel.y; u.speed = p.speed; u.t = G.t; u.how = how;
+  if (how === 'seen') u.seenT = G.t;
+}
+// a few times a second
+export function noticeYou(pa) {
+  const p = G.player; if (!p.zone || !pa.zone) return;
+  if (sees(pa)) { put(pa, 'seen'); return; }
+  // your steps: a walk carries round a corner, a run further, creeping hardly at all, standing still not
+  const r = p.speed < 0.4 ? 0 : p.crouching ? 4 : p.speed > 2.6 ? 26 : 14; if (!r) return;
+  const e = earshot(p.eyePos(ev), p.zone, pa.headPos(hv), pa.zone, r);
+  if (e.a > 0.05) put(pa, 'heard', Math.min(4, Math.hypot(p.pos.x - pa.pos.x, p.pos.z - pa.pos.z) * (e.muffled ? 0.16 : 0.08)));
+}
+// you spoke to him, and he heard you: he knows where that came from
+export function heardYouSpeak(pa) { if (youReach(pa).a > 0.04) put(pa, 'heard', 0.4); }
+// told where you are, outright (tests; not used in play)
+export const told = (pa) => put(pa, 'heard');
+export const withYou = (pa) => !!pa.u && G.t - pa.u.t < 0.9;
+
+// you, as far as he knows: the real thing while he's looking at you, else someone standing where he thinks you are
+export function youAsKnown(pa) {
+  const p = G.player, u = pa.u; if (!u || (u.how === 'seen' && G.t - u.t < 0.5)) return p;
+  let q = pa.guess; if (!q) { q = pa.guess = Object.create(p); q.pos = new THREE.Vector3(); q.vel = new THREE.Vector2(); for (const k of ['zone', 'speed']) Object.defineProperty(q, k, { value: null, writable: true }); }
+  const on = G.t - u.t < 0.9 ? 1 : 0;
+  q.pos.set(u.x, u.y, u.z); q.vel.set(u.vx * on, u.vz * on); q.speed = u.speed * on; q.zone = u.zone; return q;
+}
+
+// ---------------- lost you ----------------
+const start = (pa) => { pa.find = { t: 0, at: false, look: 0, n: 0, stair: false, goal: null }; };
+export function findYou(pa, dt, crouch) {
+  const u = pa.u, mz = pa.zone, calm = pa.tense < 0.4; if (!u || !mz) return null;
+  if (!pa.find) start(pa);
+  const F = pa.find; F.t += dt; pa.lookSweep = 0;
+  // long enough: it stays put a while, where you might come back to
+  if (F.t > 80) { pa.find = null; pa.setMode('wait'); pa.waitingForYou = true; pa.waitT = 0; if (!pa.apartSaid) { pa.apartSaid = true; pa.say('separated'); } return null; }
+  const guess = (x, y, z, zone) => { Object.assign(u, { x, y, z, zone, vx: 0, vz: 0, how: 'guess' }); F.at = false; F.look = 0; F.goal = null; };
+  const same = u.zone && zkey(u.zone) === zkey(mz);
+  if (!F.at) {
+    // to where it last had you, and a step or two on the way you were going
+    const lead = u.how === 'guess' ? 0 : 1.1, x = u.x + u.vx * lead, z = u.z + u.vz * lead, d = Math.hypot(x - pa.pos.x, z - pa.pos.z), there = () => { F.at = true; F.look = 0; };
+    if (same && mz.kind === 'floor') return pa.pathTo(x, z, dt, { run: calm && d > 3, crouch, stop: 0.9, onArrive: there });
+    if (same && mz.kind === 'outside') { if (d < 1.2 || F.t > 40) { there(); return null; } return outRoute(pa, x, z, dt, { run: calm && d > 3, crouch, stop: 1 }); }
+    if (same && mz.kind === 'stair') { const st = mz.stair, me = along(st, pa.pos.x, pa.pos.y, pa.pos.z), to = along(st, u.x, u.y, u.z); if (Math.abs(me - to) < 0.6) { there(); return null; } return stairWalk(pa, st, to, dt, { run: calm, crouch }); }
+    const o = followYou(pa, dt, crouch); if (o) { F.idle = 0; return o; }
+    if (pa.mode !== 'follow') return null;
+    if ((F.idle = (F.idle || 0) + dt) > 4) { F.idle = 0; there(); }
+    return null;
+  }
+  // there, and you're not: a look round
+  F.look += dt;
+  if (F.look < 2.2) { pa.lookSweep = Math.sin(F.look * 2.6) * 1.2; return null; }
+  if (mz.kind === 'floor') {
+    const f = mz.floor;
+    if (!F.goal) {
+      // round about, places it hasn't seen first; the stairs, if that's where it lost you; then just round about
+      const e = pa.map.edge(f, u.x, u.z);
+      const st = !F.stair && F.n > 0 && G.world.stairs.map((s) => s.place).find((s) => s.has(f.level) && pa.map.knowsStair(f.level, s) && s.toDoor(u.x, u.z) < 9 && canPass(s.door(f.level), ...s.floorPt));
+      if (st) { F.stair = true; F.n++; guess(st.landPt[0], f.level * 4, st.landPt[1], st.well.zone); return null; }
+      if (e && Math.hypot(e.x - u.x, e.z - u.z) < 14 + F.t * 0.3) { F.goal = { x: e.x, z: e.z }; pa.map.give(e.key); }
+      else { const g = pa.kg; for (let k = 0; k < 12 && !F.goal; k++) { const a = Math.random() * 6.283, r = 3 + Math.random() * (5 + F.t * 0.2), w = g.nearestWalkable(u.x + Math.cos(a) * r, u.z + Math.sin(a) * r, 1); if (w) F.goal = { x: (w[0] + 0.5) * 0.2, z: (w[1] + 0.5) * 0.2 }; } }
+      F.n++; pa.path = null; if (!F.goal) { F.look = 0; return null; }
+    }
+    return pa.pathTo(F.goal.x, F.goal.z, dt, { crouch, stop: 0.6, run: calm && F.n < 4, onArrive: () => { F.goal = null; F.look = 0.9; } });
+  }
+  if (mz.kind === 'stair') {
+    // it listens on the stairs, then looks out onto the floor by the nearest door it can go through
+    if (F.look < 4.5) { pa.lookSweep = Math.sin(F.look * 1.4) * 1; return null; }
+    const st = mz.stair, y = pa.pos.y / 4, L = [...G.world.floors.keys()].filter((q) => st.has(q) && st.door(q) && Math.abs(q - y) < 2.2 && canPass(st.door(q), ...st.landPt)).sort((a, b) => Math.abs(a - y) - Math.abs(b - y))[0];
+    if (L !== undefined) { F.stair = true; guess(st.floorPt[0] + st.out * 2, L * 4, st.floorPt[1], G.world.zones.get(L)); } else F.look = 0;
+    return null;
+  }
+  if (mz.kind === 'outside') {
+    // in, if it knows the way in; otherwise round about
+    if (wayIn(pa)) { guess(45.4, 0, 8.5, G.world.zones.get(0)); return null; }
+    if (!F.goal) { const a = Math.random() * 6.283, r = 4 + Math.random() * 9; F.goal = { x: u.x + Math.cos(a) * r, z: u.z + Math.sin(a) * r, t: G.t }; pa.outR = null; }
+    const o = outRoute(pa, F.goal.x, F.goal.z, dt, { crouch, stop: 1 }); if (!o || G.t - F.goal.t > 7) { F.goal = null; F.look = 0.6; } return o;
+  }
+  return null;
+}
+// waiting because it lost you: after a while it goes and tries another floor it has been on, or the next one, and back
+export function lookAgain(pa, dt) {
+  pa.waitT = (pa.waitT || 0) + dt; if (pa.waitT < 40 || pa.tense > 0.2 || !pa.zone) return false;
+  pa.waitT = 0; const L = Math.round(pa.pos.y / 4), all = [...G.world.floors.keys()].sort((a, b) => a - b), i = all.indexOf(L);
+  const C = all.filter((q, k) => pa.map.floors.has(q) || Math.abs(k - i) === 1);
+  pa.beenLooking = pa.beenLooking || {}; C.sort((a, b) => (pa.beenLooking[a] || 0) - (pa.beenLooking[b] || 0) || Math.abs(a - L) - Math.abs(b - L));
+  for (const q of C) {
+    pa.beenLooking[q] = G.t;
+    for (const s of G.world.stairs) { const st = s.place, d = st.has(q) && st.door(q); if (q !== L && !(d && canPass(d, ...st.landPt))) continue; const z = G.world.zones.get(q); pa.u = { x: st.floorPt[0] + st.out * 3, y: q * 4, z: st.floorPt[1], zone: z, vx: 0, vz: 0, speed: 0, t: G.t - 5, how: 'guess' }; pa.find = null; pa.waitingForYou = false; pa.hideHere = false; pa.setMode('follow'); return true; }
+  }
+  return false;
+}

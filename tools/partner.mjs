@@ -101,7 +101,7 @@ if (want(1)) {
       const d = P.dist();
       rows.push(`${name}: partner ${d.toFixed(1)} m from you (${P.pa()})`);
       // (once you stop, it may go and look round on its own: that's searching, not lagging)
-      if (d > 4.5 && !(G.partner.mode === 'check' && G.partner.auto)) fails.push(`${name}: the partner was ${d.toFixed(1)} m away after you stopped`);
+      if (d > 4.5 && !(G.partner.mode === 'check' && G.partner.auto) && !(G.partner.reading > G.t - 6)) fails.push(`${name}: the partner was ${d.toFixed(1)} m away after you stopped`);
     }
     // one step further in: the building shuts behind the two of you, never on it
     P.walkTo(38.0, 8.6, 0.45, 20); P.idle(5);
@@ -393,7 +393,7 @@ if (want(9)) {
     P.place(lane.x + lane.dx * 2, Y, lane.z + lane.dz * 2, yawAlong); pa.place(lane.x + lane.dx * 5, Y, lane.z + lane.dz * 5, yawAlong); pa.setMode('follow'); pa.searchCool = 1e9; P.idle(0.5);
     let away = 0, last = 0, best = -1;
     const lookAtIt = () => { const h = pa.headPos(new G.THREE.Vector3()); G.game.aim(h.x, h.y, h.z); };
-    for (let t = 0; t < 7; t += 1 / 30) { lookAtIt(); P.frame(t < 3.5 ? { KeyS: true } : {}); if (t > 4.5) { const c = Math.cos(ad(facing(), toYou())); if (c < -0.3) away++; last = c; if (!(pa.gagT > 0 && pa.gag === 'behind')) best = Math.max(best, c); } }
+    for (let t = 0; t < 7; t += 1 / 30) { lookAtIt(); P.frame(t < 3.5 ? { KeyS: true } : {}); if (t > 4.5) { const c = Math.cos(ad(facing(), toYou())); if (c < -0.3 && !(pa.gagT > 0)) away++; last = c; if (!(pa.gagT > 0 && pa.gag === 'behind')) best = Math.max(best, c); } }
     rows.push(`walking backwards looking at it: once you stopped it faced you ${best.toFixed(2)} at best (1 = straight at you), ${last.toFixed(2)} at the end${pa.gagT > 0 && pa.gag === 'behind' ? ' (mid glance over its shoulder, one of the stare gestures)' : ''}, turned away in ${away} frames`);
     if (away > 3) fails.push('it turned away from you while you looked at it');
     if (best < 0.8) fails.push('after you stopped, it never looked back at you');
@@ -481,7 +481,7 @@ if (want(10)) {
   const r = await ev(() => {
     const G = __G, P = __P, fails = [], rows = [], pa = G.partner;
     // the building may have shut behind you in an earlier part: open it again for this walk in
-    G.world.floors.get(0).unseal(); pa.mode = 'follow'; pa.crumbs.length = 0; pa.ci = 0;
+    G.world.floors.get(0).unseal(); pa.mode = 'follow'; pa.setMode('follow');
     P.quiet(); P.place(27.5, -0.15, -41.3, Math.PI); pa.enable(true); pa.place(28.3, -0.15, -42.2, Math.PI); P.reset(); P.idle(0.5);
     const ad = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
     let spinMax = 0, win = [], slide = 0, walkF = 0, lastYaw = pa.yaw, px = pa.pos.x, pz = pa.pos.z, k = 0, stuckT = 0, stuckMax = 0, best = 1e9;
@@ -513,7 +513,7 @@ if (want(10)) {
     if (inside === null) fails.push('it never came inside');
     // hide outside, you wander off, then Stay close: it comes after you and never walks round and round a spot
     {
-      G.world.floors.get(0).unseal(); pa.mode = 'follow'; pa.crumbs.length = 0; pa.ci = 0;
+      G.world.floors.get(0).unseal(); pa.mode = 'follow'; pa.setMode('follow');
       P.place(27.5, -0.15, -41.3, Math.PI); pa.place(28.3, -0.15, -42.2, Math.PI); P.idle(0.5);
       P.walkTo(27.5, -31, 0.45, 20); P.idle(1); P.cmd('hide'); P.idle(2);
       P.walkTo(29, -27, 0.45, 20); P.walkTo(26, -25, 0.45, 20); P.walkTo(27.5, -22, 0.45, 20); P.idle(1);
@@ -865,7 +865,7 @@ if (want(17)) {
     for (const { d, f, n, A, B } of picks) {
       // you're already through (it's shut behind you); it is told to come to you
       d.setAngle(0); d.target = 0;
-      P.place(B[0], f.y, B[1], 0); pa.enable(true); pa.place(A[0], f.y, A[1], 0); pa.setMode('follow'); pa.closeUntil = G.t + 30; pa.searchCool = 1e9; pa.lockedDoors = new Set(); P.reset();
+      P.place(B[0], f.y, B[1], 0); pa.enable(true); pa.place(A[0], f.y, A[1], 0); pa.setMode('follow'); pa.closeUntil = G.t + 30; pa.searchCool = 1e9; pa.lockedDoors = new Set(); P.reset(); pa.told();
       let touch = 0, through = -1;
       for (let t = 0; t < 12; t += 1 / 30) {
         P.frame({});

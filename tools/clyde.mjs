@@ -123,16 +123,16 @@ if (want(4)) verdict('seek another floor', await ev(() => {
     const s = f0.grid.nearestWalkable(30, 12, 6), e = f1.grid.nearestWalkable(36, 20, 6);
     const sx = (s[0] + 0.5) * 0.2, sz = (s[1] + 0.5) * 0.2, ex = (e[0] + 0.5) * 0.2, ez = (e[1] + 0.5) * 0.2;
     P.place(ex - 30, l1 * 4, ez, 0); // you, out of sight
-    G.player.pos.set(2, -50, 2); // (not anywhere he can see)
+    { const q = G.world.floors.get(18).grid.nearestWalkable(40, 5, 6); G.game.tp((q[0] + 0.5) * 0.2, 72, (q[1] + 0.5) * 0.2, 0, 0); } // (not anywhere he can see)
     pa.place(sx, l0 * 4, sz, 0); pa.startSeek({ level: l1, x: ex, z: ez }, null); pa.lastSawP = null;
     let t = 0, maxStill = 0, still = 0, jumps = 0, last = pa.pos.clone();
-    for (; t < 90; t += 1 / 30) {
+    for (; t < 150; t += 1 / 30) {
       P.frame({});
       const mv = pa.pos.distanceTo(last); if (mv > 0.6) jumps++; last.copy(pa.pos);
       still = pa.speed < 0.2 ? still + 1 / 30 : 0; maxStill = Math.max(maxStill, still);
       if (pa.zone && pa.zone.kind === 'floor' && pa.zone.level === l1 && Math.hypot(pa.pos.x - ex, pa.pos.z - ez) < 1.2) break;
     }
-    const ok = t < 90;
+    const ok = t < 150; // (he has never been on any of these floors: he has to find the stairs first)
     out.push(`${l0} to ${l1}: ${ok ? 'arrived in ' + t.toFixed(0) + ' s' : 'did not arrive (' + pa.pos.x.toFixed(1) + ',' + pa.pos.y.toFixed(1) + ',' + pa.pos.z.toFixed(1) + ' ' + (pa.zone ? pa.zone.kind : '-') + ' ' + pa.mode + ')'}, longest standing still ${maxStill.toFixed(1)} s, jumps ${jumps}`);
     if (!ok) fails.push(`he could not get from floor ${l0} to floor ${l1}`);
     if (jumps) fails.push(`he jumped (${l0} to ${l1})`);

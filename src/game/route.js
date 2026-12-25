@@ -57,15 +57,15 @@ const FLIGHT = 10;    // walking one storey, in metres
 const CROSS = 1.25;   // a floor is never crossed in a straight line
 // from {level, x, z, inStair} to {level, x, z}, or to a landing: {level, stair}. null if there's no way (no floor there,
 // no grid, stair doors it can't get through).
-// via: only by this stairwell. cost(st): how many metres longer it would rather walk than take that one; Infinity: not that one
-export function planRoute(from, to, { pass = canPass, via = null, cost = null } = {}) {
+// knows(st, L): does it know where that stairwell's door is on that floor. via: only by this stairwell. cost(st): how many metres longer it would rather walk than take that one; Infinity: not that one
+export function planRoute(from, to, { pass = canPass, via = null, cost = null, knows = null } = {}) {
   if (from.level === to.level && !from.inStair && !to.stair) return [{ kind: 'floor', level: to.level, x: to.x, z: to.z }];
   const mine = from.inStair ? nearestStair(from.x, from.z) : null;
   const extra = (s) => (cost ? cost(s) || 0 : 0);
   const S = STAIRS.filter((s) => s.well && (s === mine || ((!via || s === via) && extra(s) < 1e6)));
   // can it get in off that floor, and out onto it
   const inOK = new Map(), outOK = new Map(), key = (s, L) => s.id + L;
-  const canIn = (s, L) => { const k = key(s, L); if (!inOK.has(k)) { const p = stairDoorSpot(L, s); inOK.set(k, !!p && pass(s.door(L), p.x, p.z)); } return inOK.get(k); };
+  const canIn = (s, L) => { const k = key(s, L); if (!inOK.has(k)) { const p = stairDoorSpot(L, s); inOK.set(k, !!p && (!knows || knows(s, L)) && pass(s.door(L), p.x, p.z)); } return inOK.get(k); };
   const canOut = (s, L) => { const k = key(s, L); if (!outOK.has(k)) outOK.set(k, !!stairDoorSpot(L, s) && pass(s.door(L), s.landPt[0], s.landPt[1])); return outOK.get(k); };
   // landings, by how far they are to walk to (there are a few dozen: a plain search)
   const best = new Map(), open = [];

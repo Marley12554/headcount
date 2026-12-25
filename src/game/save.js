@@ -94,6 +94,7 @@ function clyde(all) {
   for (const k of CLYDE) if (['number', 'boolean', 'string'].includes(typeof c[k]) && c[k] === c[k]) num[k] = c[k];
   return {
     x: r2(c.pos.x), y: r2(c.pos.y), z: r2(c.pos.z), yaw: r2(c.yaw), dead: !!c.dead, wait: c.mode === 'wait' && !c.hideHere, num, line: { ...c.lastLine },
+    map: c.map.save(), you: c.u && Number.isFinite(c.u.x) ? { x: r2(c.u.x), y: r2(c.u.y), z: r2(c.u.z) } : null, // what he has found of the place, and where he thinks you are
     ev: c.memory.ev.slice(-80), been: c.been ? [...c.been] : [], locked: set(c.lockedDoors), tried: set(c.triedDoors), diedAt: c.diedAt || null, lastSawP: c.lastSawP || null,
     marks: (c.marks || []).filter((m) => m.kind === 'danger').map((m) => ({ x: r2(m.x), y: r2(m.y), z: r2(m.z), level: m.level, t: m.t })),
   };
@@ -269,9 +270,10 @@ function putClyde(c, all) {
   pa.memory.ev = c.ev || []; pa.been = new Set(c.been); pa.lockedDoors = set(c.locked); pa.triedDoors = set(c.tried); pa.diedAt = c.diedAt; pa.lastSawP = c.lastSawP;
   for (const m of c.marks || []) Object.assign(pa.newMark('danger', m.x, m.z), m);
   if ([c.x, c.y, c.z].every(Number.isFinite) && c.y > -20) pa.place(c.x, c.y, c.z, c.yaw);
+  // (a run saved before he kept a map of his own: he starts one from here, and knows where you are to begin with)
+  pa.map.load(c.map); const y = c.you && [c.you.x, c.you.y, c.you.z].every(Number.isFinite) ? c.you : c.map ? null : p.pos;
+  pa.u = y ? { x: y.x, y: y.y, z: y.z, zone: c.map ? G.world.zoneFor({ x: y.x, y: y.y, z: y.z }, G.world.ext.zone) : p.zone, vx: 0, vz: 0, speed: 0, t: G.t - 5, how: 'guess' } : null; pa.find = null;
   if (c.dead) { pa.lightsOut(); pa.alive = false; pa.dead = true; pa.mode = 'gone'; pa.dropV = 0; pa.lift = 0; pa.fallT = 0.98; pa.deadT = c.num.deadT || 0; return; }
-  const apart = Math.abs(pa.pos.y - p.pos.y) > 2.2 || Math.hypot(pa.pos.x - p.pos.x, pa.pos.z - p.pos.z) > 20;
   if (c.wait) pa.setMode('wait');
-  else if (apart && p.zone && p.zone.kind === 'floor' && !G.world.special) pa.startSeek({ level: p.zone.level, x: p.pos.x, z: p.pos.z });
   else pa.setMode('follow');
 }

@@ -110,5 +110,5 @@ function plantLines(w) {
 export function putSigns(floor, B, g) {
   const L = floor.level, put = PUT[L]; if (!put) return;
   const w = new Wayfinding({ code: floorName(L), name: NAMES[L], map: { rows: g.rows, x0: g.X0, z0: g.Z0 }, foot: floor.foot, rooms: ROOMS[L], seed: 3 + L });
-  put(w); w.seat(B.mount); floor.signs = w.finish(B); floor.signs.loose = w.loose || []; floor.signs.lines = w.lines; floor.signs.at = w.boards.map((b) => ({ x: b.x, z: b.z, ry: b.ry }));
+  put(w); w.seat(B.mount); floor.signs = w.finish(B); floor.signs.way = w; floor.signs.loose = w.loose || []; floor.signs.lines = w.lines; floor.signs.at = w.boards.map((b) => ({ x: b.x, z: b.z, ry: b.ry }));
 }

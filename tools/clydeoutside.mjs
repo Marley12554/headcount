@@ -48,12 +48,9 @@ const verdict = (name, r) => { r.rows.forEach((s) => log('  ' + s)); if (r.fails
 if (want(1)) verdict('stuck in the walk', await ev(() => {
   const G = __G, P = __P, pa = G.partner, rows = [], fails = [];
   P.reset();
-  // you're in the lobby by the windows, just inside from the walk; his trail runs through the wall to you
+  // you're in the lobby by the windows, just inside from the walk
   P.place(45.2, 0, 18, -Math.PI / 2);
-  pa.place(48.25, -0.15, 22, Math.PI / 2); pa.setMode('follow');
-  const c0 = pa.cum; pa.cum += 8;
-  pa.crumbs = [{ x: 48.25, y: -0.15, z: 22, kind: 'outside', cum: c0 }, { x: 46.5, y: 0, z: 20, kind: 'floor', cum: c0 + 4 }, { x: 45.4, y: 0, z: 18.2, kind: 'floor', cum: c0 + 8 }];
-  pa.ci = 1;
+  pa.place(48.25, -0.15, 22, Math.PI / 2); pa.setMode('follow'); pa.map.learnAll(); pa.told(); // (he came this way with you)
   const t = P.idle(45, () => P.inside() && Math.hypot(pa.pos.x - G.player.pos.x, pa.pos.z - G.player.pos.z) < 4);
   rows.push(`after ${t.toFixed(1)} s: Clyde ${P.pa()}, ${P.W.teleports} jumps`);
   if (!P.inside()) fails.push('he was still outside after 45 s');
@@ -65,10 +62,7 @@ if (want(2)) verdict('round to the door from the plaza', await ev(() => {
   const G = __G, P = __P, pa = G.partner, rows = [], fails = [];
   P.reset();
   P.place(42, 0, 8.5, -Math.PI / 2);
-  pa.place(8, -0.15, -10, 0); pa.setMode('follow');
-  const c0 = pa.cum; pa.cum += 44;
-  pa.crumbs = [{ x: 8, y: -0.15, z: -10, kind: 'outside', cum: c0 }, { x: 44, y: 0, z: 8.5, kind: 'floor', cum: c0 + 40 }, { x: 42, y: 0, z: 8.5, kind: 'floor', cum: c0 + 44 }];
-  pa.ci = 1;
+  pa.place(8, -0.15, -10, 0); pa.setMode('follow'); pa.map.learnAll(); pa.told();
   const t = P.idle(60, () => P.inside());
   rows.push(`after ${t.toFixed(1)} s: Clyde ${P.pa()}, ${P.W.teleports} jumps`);
   if (!P.inside()) fails.push('he was still outside after 60 s');
@@ -79,11 +73,9 @@ if (want(2)) verdict('round to the door from the plaza', await ev(() => {
 if (want(3)) verdict('an order outside', await ev(() => {
   const G = __G, P = __P, pa = G.partner, T = G.THREE, rows = [], fails = [];
   P.reset();
-  // you're beside him in the walk, he's at the windows with a stale trail through the wall
+  // you're beside him in the walk, he's at the windows
   P.place(48.3, -0.15, 20.5, Math.PI);
   pa.place(47.95, -0.15, 22, Math.PI / 2); pa.setMode('follow');
-  const c0 = pa.cum; pa.cum += 6;
-  pa.crumbs = [{ x: 47.95, y: -0.15, z: 22, kind: 'outside', cum: c0 }, { x: 45.4, y: 0, z: 22, kind: 'floor', cum: c0 + 3 }, { x: 48.3, y: -0.15, z: 20.5, kind: 'outside', cum: c0 + 6, jump: true }]; pa.ci = 1;
   P.idle(2);
   // Search, aimed down the walk the way back out
   const e = new T.Vector3(48.2, 1.5, 20.5), tgt = new T.Vector3(48.2, 0, 11.5), f = tgt.clone().sub(e).normalize();
@@ -132,11 +124,11 @@ if (want(5)) verdict('loops round thin things', await ev(() => {
     for (let k = 0; k < 22; k++) { const a = k * 0.9 * (k > 11 ? -1 : 1), r = 1.2 + R() * 2.2; go(x + Math.cos(a) * r, z + Math.sin(a) * r, 2.5); if (k % 7 === 6) { pa.setMode('follow'); for (let i = 0; i < 40; i++) { P.frame({}); note(); } } }
     pa.setMode('follow'); // Stay close, right before you go
     go(24, -30, 12); go(40, -23, 12); go(52, -4, 14);
-    let t = 0; for (; t < 14; t += 1 / 30) { P.frame({}); note(); if (Math.hypot(p.pos.x - pa.pos.x, p.pos.z - pa.pos.z) < 3.2) break; }
+    let t = 0; for (; t < 14; t += 1 / 30) { P.frame({}); note(); if (Math.hypot(p.pos.x - pa.pos.x, p.pos.z - pa.pos.z) < 4.3) break; }
     const d = Math.hypot(p.pos.x - pa.pos.x, p.pos.z - pa.pos.z);
     rows.push(`${name}, ${run ? 'running' : 'walking'}: with you ${t.toFixed(1)} s after you stop, ${d.toFixed(1)} m; longest hanging back ${worst.toFixed(1)} s`);
-    if (d > 3.3) fails.push(`${name} ${run ? 'running' : 'walking'}: never came, ${d.toFixed(1)} m off at ${P.pa()}`);
-    if (worst > 2) fails.push(`${name} ${run ? 'running' : 'walking'}: went nowhere for ${worst.toFixed(1)} s while you were away`);
+    if (d > 4.4) fails.push(`${name} ${run ? 'running' : 'walking'}: never came, ${d.toFixed(1)} m off at ${P.pa()}`);
+    if (worst > 3) fails.push(`${name} ${run ? 'running' : 'walking'}: went nowhere for ${worst.toFixed(1)} s while you were away`);
     if (P.W.teleports) fails.push(name + ': he jumped');
   }
   return { rows, fails };

@@ -18,7 +18,7 @@ const setup = () => ev(() => {
   P.quiet();
   P.trace = [];
   P.frame = (keys = {}) => { G.input.keys = keys; G.input.mdx = 0; G.input.mdy = 0; G.game.sim(1 / 30, () => G.world.updateVisibility()); G.input.pressed = {}; G.player.stamina = 1; G.player.exhausted = false;
-    const a = G.partner; if ((P.f = (P.f || 0) + 1) % 15 === 0) P.trace.push(`${a.pos.x.toFixed(1)},${a.pos.z.toFixed(1)} ${a.zone ? a.zone.kind[0] : '-'} ${a.mode}${a.goalName ? '/' + a.goalName : ''} ci${a.ci}/${a.crumbs.length}`); };
+    const a = G.partner; if ((P.f = (P.f || 0) + 1) % 15 === 0) P.trace.push(`${a.pos.x.toFixed(1)},${a.pos.z.toFixed(1)} ${a.zone ? a.zone.kind[0] : '-'} ${a.mode}${a.goalName ? '/' + a.goalName : ''}`); };
   P.run = (x, z, maxSec = 30) => {
     const p = G.player; let t = 0, best = 1e9, st = 0;
     while (t < maxSec) {

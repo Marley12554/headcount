@@ -183,7 +183,7 @@ await part(8, 'it slips off by the other one', () => {
 
 await part(9, 'Clyde keeps off the stairs it was on', () => {
   const G = __G, { A, B, place } = __P, rows = [], fails = [], pa = G.partner; __P.quiet(); pa.enable(true); place(9, -4, 26.5);
-  const by = (seen, x, z, to) => { pa.memory.clear(); if (seen) pa.memory.sighting(0, ...seen.floorPt, 'roam'); pa.place(x, 0, z, 0); pa.lastSawP = null; pa.startSeek(to, null); pa.doSeek(1 / 30); const w = (pa.route || []).find((q) => q.kind === 'stair'); pa.setMode('wait'); return w ? (B.inside(w.x, w.z, 0.1) ? 'B' : 'A') : 'none'; };
+  const by = (seen, x, z, to) => { pa.memory.clear(); pa.map.learnAll(); if (seen) pa.memory.sighting(0, ...seen.floorPt, 'roam'); pa.place(x, 0, z, 0); pa.lastSawP = null; pa.startSeek(to, null); pa.doSeek(1 / 30); const w = (pa.route || []).find((q) => q.kind === 'stair'); pa.setMode('wait'); return w ? (B.inside(w.x, w.z, 0.1) ? 'B' : 'A') : 'none'; };
   const near = { level: -1, x: 9, z: 26.5 }, far = { level: -1, x: 20, z: 8 };
   for (const [n, got, exp] of [['nothing seen, by the hall', by(null, 8, 31, near), 'B'], ['seen at B', by(B, 8, 31, near), 'A'], ['nothing seen, by the lifts', by(null, 20, 10.5, far), 'A'], ['seen at A', by(A, 20, 10.5, far), 'B']]) { rows.push(`${n}: goes by ${got}`); if (got !== exp) fails.push(`${n}: went by ${got}, should be ${exp}`); }
   pa.memory.clear(); pa.enable(false); return { rows, fails };
