@@ -7,10 +7,10 @@
 //
 // It is only ever written from a moment you could have been stood still in: never half way through a climb, a door
 // being forced or a catch. While one of those is going on, the last such moment (under a second old) is what's kept.
-import { CLAIMS, TOP, ROOF, ROOF_Y, STACK_ID } from '../world/tower.js';
+import { BASEMENT, CLAIMS, TOP, ROOF, ROOF_Y, STACK_ID } from '../world/tower.js';
 import { G, floorName } from './state.js';
 import { BUILD } from './pwa.js';
-import { nearestStair } from '../world/mapdraw.js';
+import { nearestStair, STAIRS } from '../world/mapdraw.js';
 
 // FORMAT 2: the building without its sealed storeys. A run from the 20-storey one, or from any other stack of floors than
 // tower.js has now, doesn't fit (floors, doors and heights have all moved), so it's cleared, not read (the user's call, Dec 2026)
@@ -24,6 +24,31 @@ export function takes(id, fn) { things.set(id, [...(things.get(id) || []), fn]);
 
 const r2 = (v) => Math.round(v * 100) / 100;
 const plain = (o, skip = []) => { const out = {}; for (const k in o) { const v = o[k]; if (!skip.includes(k) && (typeof v === 'boolean' || typeof v === 'string' || (typeof v === 'number' && Number.isFinite(v)))) out[k] = v; } return out; };
+
+// what the thing has in its head, as plain data and back: numbers, words, lists, maps, and which stairwell. Anything else
+// in there (doors, working scratch) is left out
+const isObj = (o) => { const q = Object.getPrototypeOf(o); return q === Object.prototype || q === null; };
+function pack(o, depth = 0) {
+  if (typeof o === 'number') return Number.isFinite(o) ? Math.round(o * 1000) / 1000 : undefined;
+  if (typeof o === 'boolean' || typeof o === 'string') return o;
+  if (!o || typeof o !== 'object' || depth > 5) return o === null ? null : undefined;
+  if (STAIRS.includes(o)) return { $st: o.id };
+  if (o instanceof Map) return { $m: [...o].map(([k, v]) => [pack(k, 9), pack(v, depth + 1)]).filter(([k, v]) => k !== undefined && k !== null && v !== undefined) };
+  if (o instanceof Set) return { $s: [...o].map((v) => pack(v, 9)).filter((v) => v !== undefined && v !== null) };
+  if (Array.isArray(o)) return o.slice(-40).map((v) => pack(v, depth + 1) ?? null);
+  if (!isObj(o)) return undefined;
+  const out = {}; for (const k in o) { const v = pack(o[k], depth + 1); if (v !== undefined) out[k] = v; }
+  return out;
+}
+function unpack(o) {
+  if (!o || typeof o !== 'object') return o;
+  if (Array.isArray(o)) return o.map(unpack);
+  if (o.$st) return STAIRS.find((q) => q.id === o.$st) || null;
+  if (o.$m) return new Map(o.$m.map(([k, v]) => [k, unpack(v)]));
+  if (o.$s) return new Set(o.$s);
+  const out = {}; for (const k in o) out[k] = unpack(o[k]);
+  return out;
+}
 
 // every door in the building by a name that survives a new build: its floor and where it stands
 function doors() {
@@ -47,7 +72,7 @@ export function progress() {
 function settled() {
   const p = G.player, mo = G.monster;
   if (G.state !== 'play' || p.camAnim || p.lockMove || p.lockLook) return false;
-  if (mo && (mo.state === 'kill' || mo.state === 'carry' || mo.state === 'take')) return false;
+  if (mo && (mo.state === 'kill' || mo.state === 'carry')) return false; // (having Clyde is: see clyde)
   for (const q of parts.values()) if (q.busy && q.busy()) return false;
   return true;
 }
@@ -67,10 +92,10 @@ function take() {
     place: !z || z.kind === 'outside' ? 'Outside' : z.kind === 'elev' ? 'Elevator' : z.kind === 'stair' ? `Stairs, ${name(Math.round(p.pos.y / 4))}` : name(z.level),
     flags: plain(G.flags), secrets: Object.keys(G.secrets).filter((k) => G.secrets[k]),
     inv: G.invOrder.map((id) => [id, G.inv[id].name, G.inv[id].desc]), held: G.held || null, got: G.got.slice(), used: G.used.slice(),
-    p: { x: r2(p.pos.x), y: r2(p.pos.y), z: r2(p.pos.z), yaw: r2(p.yaw), pitch: r2(p.pitch), eye: r2(p.eye), forced: p.forced ?? null, sp, stamina: r2(p.stamina) },
+    p: { x: r2(p.pos.x), y: r2(p.pos.y), z: r2(p.pos.z), yaw: r2(p.yaw), pitch: r2(p.pitch), eye: r2(p.eye), forced: p.forced ?? null, sp, stamina: r2(p.stamina), out: !!p.exhausted, vx: r2(p.vel.x), vz: r2(p.vel.y) },
     light: !!G.flashlight.on, doors: D, parts: P,
-    lift: e ? { L: e.moving && e.target !== null ? e.target : e.level, open: e.state === 'open' || e.state === 'opening', in: !!(z && z.kind === 'elev') } : null,
-    dir: director(), mo: monster(), pa: clyde(all),
+    lift: e ? { L: e.moving && e.target !== null ? e.target : e.level, open: e.state === 'open' || e.state === 'opening', in: !!(z && z.kind === 'elev'), now: { ...plain({ state: e.state, y: e.y, level: e.level, target: e.target, moving: !!e.moving, from: e.from, to: e.to, dur: e.dur, mt: e.mt, doorT: e.doorT, openTimer: e.openTimer }) } } : null,
+    dir: director(), mo: monster(all), pa: clyde(all),
   };
 }
 const name = (L) => (L === 0 ? 'Lobby' : L >= ROOF ? 'Roof' : L < 0 ? floorName(L) : 'Floor ' + floorName(L));
@@ -80,13 +105,21 @@ function director() {
   const D = G.director; if (!D) return null;
   return { ...plain(D), visited: [...D.visited], pending: D.pending ? { what: D.pending.what, t: r2(D.pending.t), L: D.pending.L } : null };
 }
-function monster() {
+// nothing of it is lost by closing the game: where it is, what it's doing, what it knows and what it's on its way to
+const HEAD = ['mo', 'k', 'log', 'legs', 'legPath', 'goOpts', 'stuck', 'stuckLog', 'lunge', 'openM', 'where', 'carWait'], MIND = ['opened', 'openedT', 'doors', 'patrol', 'belief', 'pin', 'near', 'hides', 'react', 'kills'];
+const without = (o, l) => { const q = {}; for (const k in o) if (!l.includes(k)) q[k] = o[k]; return q; };
+function monster(all = doors()) {
   const mo = G.monster, B = mo && mo.brain; if (!mo || !mo.spawned) return null;
   const F = mo.finale, K = B.k;
   return {
     where: B.where, L: mo.level ?? Math.round(mo.pos.y / 4), x: r2(mo.pos.x), y: r2(mo.pos.y), z: r2(mo.pos.z), yaw: r2(mo.yaw), active: mo.active,
     plan: B.plan, hot: B.plan === 'hunt' || B.plan === 'approach' || B.plan === 'stare' || mo.state === 'take' || !!B.seeP,
-    k: plain(K, ['pin']), hides: K.hides.map((h) => ({ ...h })), react: { ...K.react }, kills: K.kills.slice(-10), nextGlimpse: Number.isFinite(B.nextGlimpse) ? r2(B.nextGlimpse) : 0,
+    k: pack(without(K, MIND)), belief: pack(K.belief), pin: pack(K.pin), hides: pack(K.hides), react: { ...K.react }, kills: K.kills.slice(-10),
+    b: pack(without(B, HEAD)), go: B.legs ? { there: !!B.arrived(), speed: B.goOpts && r2(B.goOpts.speed), sneak: B.goOpts && B.goOpts.sneak, stopAt: B.goOpts && B.goOpts.stopAt, via: B.goOpts && B.goOpts.stairs && pack(B.goOpts.stairs.via) } : null,
+    took: mo.state === 'take' || undefined, v: r2(mo.body.speed), wait: r2(mo.waitT || 0), at: mo.doorWait ? nameOf(all, mo.doorWait) : null,
+    rush: B.lunge ? { t: r2(B.lunge.t), him: B.lunge.prey !== G.player, x0: r2(B.lunge.x0), z0: r2(B.lunge.z0) } : null, // (half way through a rush at you)
+   
+    opened: K.opened.size ? [...all].filter(([, d]) => K.opened.has(d)).map(([k]) => k) : [], held: mo.held ? [...mo.held].map(([d, h]) => [nameOf(all, d), r2(d.target), h.side, r2(h.t), !!h.quiet]) : [],
     finale: F ? { variant: F.variant, i: F.i, cur: F.cur, lobbyOn: !!F.lobbyOn, done: !!F.done, real: F.real || null } : null,
   };
 }
@@ -96,7 +129,8 @@ function clyde(all) {
   const set = (s) => (s ? [...s].map((d) => nameOf(all, d)).filter(Boolean) : []), num = {};
   for (const k of CLYDE) if (['number', 'boolean', 'string'].includes(typeof c[k]) && c[k] === c[k]) num[k] = c[k];
   return {
-    x: r2(c.pos.x), y: r2(c.pos.y), z: r2(c.pos.z), yaw: r2(c.yaw), dead: !!c.dead, wait: c.mode === 'wait' && !c.hideHere, num, line: { ...c.lastLine },
+    x: r2(c.pos.x), y: r2(c.pos.y), z: r2(c.pos.z), yaw: r2(c.yaw), dead: !!c.dead || !!c.seizedBy, // (in its hands: that's him gone)
+    wait: c.mode === 'wait' && !c.hideHere, num, line: { ...c.lastLine },
     map: c.map.save(), you: c.u && Number.isFinite(c.u.x) ? { x: r2(c.u.x), y: r2(c.u.y), z: r2(c.u.z) } : null, // what he has found of the place, and where he thinks you are
     ev: c.memory.ev.slice(-80), been: c.been ? [...c.been] : [], locked: set(c.lockedDoors), tried: set(c.triedDoors), diedAt: c.diedAt || null, lastSawP: c.lastSawP || null,
     marks: (c.marks || []).filter((m) => m.kind === 'danger').map((m) => ({ x: r2(m.x), y: r2(m.y), z: r2(m.z), level: m.level, t: m.t })),
@@ -104,7 +138,7 @@ function clyde(all) {
 }
 
 // ---------------- writing it ----------------
-let last = null, sinceSnap = 0, sinceWrite = 0, lastKey = '', off = false;
+let caught = false, last = null, sinceSnap = 0, sinceWrite = 0, lastKey = '', off = false;
 const wanted = () => !off && G.saves !== false && G.game && G.game.started && first && (G.state === 'play' || G.state === 'cut') && progress();
 function write(s) {
   if (!s) return false;
@@ -113,6 +147,8 @@ function write(s) {
 }
 // called every frame of play
 export function tick(dt) {
+  // (it has you: that's kept at once, so there's no closing the game in time)
+  if (dying() !== caught) { caught = !caught; if (caught) saveNow(); }
   sinceSnap += dt; sinceWrite += dt;
   if (sinceSnap < 0.8) return;
   sinceSnap = 0;
@@ -128,7 +164,11 @@ export function saveNow() {
   if (settled()) last = take();
   let s = last;
   // caught, and gone before you came round: you come round in the safe room, as you would have
-  if (s && dying()) { const c = G.checkpoint; s = { ...s, deaths: G.deaths + (G.monster.state === 'kill' ? 1 : 0), place: name(c.L), p: { ...s.p, x: c.x, y: c.y, z: c.z, yaw: c.yaw, pitch: 0, eye: 1.62, forced: null, sp: null, stamina: 1 }, lift: s.lift && { ...s.lift, in: false }, mo: monster() && { ...monster(), hot: false, plan: 'fed' } }; }
+  if (s && dying()) {
+    const c = G.checkpoint, R = s.parts.roof;
+    s = { ...s, deaths: G.deaths + (G.monster.state === 'kill' ? 1 : 0), place: name(c.L), p: { ...s.p, x: c.x, y: c.y, z: c.z, yaw: c.yaw, pitch: 0, eye: 1.62, forced: null, sp: null, stamina: 1, out: false, vx: 0, vz: 0 }, lift: s.lift && { ...s.lift, in: false }, mo: { ...monster(), fed: true } };
+    if (R && R.riding) s.parts = { ...s.parts, roof: { ...R, riding: false, py: ROOF_Y } };
+  }
   return write(s);
 }
 export function clearSave() { last = null; lastKey = ''; try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ } }
@@ -196,13 +236,17 @@ export function apply(s) {
     const e = w.elev, U = s.lift;
     if (e && U && e.landing.has(U.L)) {
       e.level = U.L; e.y = U.L * 4; e.target = null; e.moving = false; e.state = 'idle'; e.doorT = 0; e.shownLevel = U.L;
-      if (U.in || U.open) e.openDoors();
+      if (U.now) {
+        Object.assign(e, U.now); if (U.now.target === undefined) e.target = null;
+        if (e.moving) { const m = U.now.mt; e.startMove(); Object.assign(e, U.now, { mt: m }); e.shownLevel = Math.round(e.y / 4); }
+        for (const b of e.buttons) b.lit = b.L === e.target ? 1 : 0;
+      } else if (U.in || U.open) e.openDoors();
     }
-    if (e && e.drawInd) { e.drawInd(floorName(e.level)); e.recall(); }
+    if (e && e.drawInd) { e.drawInd(floorName(e.shownLevel ?? e.level)); e.recall(); }
     G.flashlight.on = !!s.light;
     putPlayer(s, U);
     G.noises.length = 0;
-    try { putDirector(s.dir); putMonster(s.mo, s); } catch (q) { odd('monster', q); }
+    try { putDirector(s.dir); putMonster(s.mo, s, all); } catch (q) { odd('monster', q); }
     try { putClyde(s.pa, all); } catch (q) { odd('clyde', q); }
     G.noises.length = 0;
   } finally { A.play = play; }
@@ -212,7 +256,7 @@ function putPlayer(s, U) {
   w.special = q.sp && zones[q.sp] ? zones[q.sp] : null;
   let { x, y, z } = q;
   if (U && U.in) y = w.elev.y;
-  p.setPose(x, y, z, q.yaw, q.pitch); p.forced = q.forced; p.eye = q.eye || 1.62; p.stamina = q.stamina ?? 1;
+  p.setPose(x, y, z, q.yaw, q.pitch); p.forced = q.forced; p.eye = q.eye || 1.62; p.stamina = q.stamina ?? 1; p.exhausted = !!q.out; p.vel.set(q.vx || 0, q.vz || 0);
   p.zone = null; p.zone = w.zoneFor(p.pos, null);
   // somewhere you can stand: if the building has changed under you, the nearest place on that floor, or its stairs
   const Z = p.zone;
@@ -232,48 +276,62 @@ function putDirector(d) {
   for (const k of ['boldness', 'cool', 'insideT', 'encounters', 'stairT', 'wellDone', 'finale', 'hunts']) if (d[k] !== undefined) D[k] = d[k];
   const R = G.roofST; D.finale = !!(R && (R.away || R.landed || R.steppedOff)); // (runs saved when only getting on counted as leaving)
   D.visited = new Set(d.visited || []);
-  if (d.pending && d.pending.what) D.arm(d.pending.what, Math.max(d.pending.t, 12), d.pending.L);
+  if (d.pending && d.pending.what) D.arm(d.pending.what, d.pending.t, d.pending.L);
 }
-// It is where it was if that's well away from you. If it was onto you, or near, you come back to it having lost you:
-// it's on another floor, walking off. (You were looking at a title screen: nobody sees it get there)
-const CLEAR = 20;
-function putMonster(m, s) {
+// It's exactly where it was, doing exactly what it was doing: closing the game never shakes it off. You get a few seconds
+// to see where you are first, in which nothing moves at all (see Game.step), so there's nothing to be had by doing it again
+function putMonster(m, s, all) {
   const mo = G.monster, p = G.player; if (!mo || !m) return;
-  const B = mo.brain, K = B.k, w = G.world, ST = G.roofST;
+  const B = mo.brain, K = B.k, w = G.world;
   mo.spawned = true;
-  Object.assign(K, m.k); K.hides = m.hides || []; Object.assign(K.react, m.react); K.kills = m.kills || []; B.nextGlimpse = m.nextGlimpse;
+  Object.assign(K, unpack(m.k)); K.hides = m.hides || []; Object.assign(K.react, m.react); K.kills = m.kills || [];
   if (m.finale && G.director.finale) {
     const F = m.finale; mo.finaleStart(F.variant); Object.assign(mo.finale, { i: F.i, cur: F.cur, done: F.done, py: p.pos.y, real: F.real || null });
     if (F.lobbyOn) mo.finaleLand(); else if (F.cur !== null && F.cur !== undefined && !F.done) mo.placeBeat(F.cur, F.i - 1);
     return;
   }
-  if (ST && ST.riding && m.active && !m.finale) {
-    // on the way down, or stood ready to go: it's exactly where it was, the roof and the stairs too, and as much after you.
-    // It takes a moment to start, so that you can see where you are
-    if (m.where === 'floor') { const n = w.floors.has(m.L) && w.floors.get(m.L).grid.nearestWalkable(m.x, m.z, 2); if (n && Math.hypot((n[0] + 0.5) / 5 - m.x, (n[1] + 0.5) / 5 - m.z) > 0.3) { m.x = (n[0] + 0.5) / 5; m.z = (n[1] + 0.5) / 5; } }
-    mo.putBack(m);
-    if (m.hot) { B.told({ where: 'floor', level: ROOF, x: p.pos.x, y: ROOF_Y, z: 1.25 }, 'hunt', 'it was after you'); B.pd.stare = 1.6; B.pd.stared = true; B.pd.wait = true; }
+  const at = spot(m); if (!at) { mo.spawned = false; return; }
+  mo.putBack(at); mo.body.speed = m.v || 0; // (at a run, if it was)
+  const b = unpack(m.b) || {}, { plan, why, pd, planT, dest } = b;
+  for (const k of ['plan', 'why', 'pd', 'planT', 'dest']) delete b[k];
+  Object.assign(B, b); K.belief = unpack(m.belief) || null; if (m.pin) K.pin = m.pin;
+  for (const k of m.opened || []) if (all.has(k)) K.opened.add(all.get(k));
+  for (const [k, a, side, t, quiet] of m.held || []) { const d = all.get(k); if (d && d.lock && a) { d.setAngle(a); (mo.held || (mo.held = new Map())).set(d, { t, side, quiet }); } }
+  if (m.fed) {
+    // it had just had you. It's done there, and it isn't stood waiting where you come round: it has walked off by then
+    B.lastAt = { level: at.L, x: at.x, z: at.z }; B.afterRespawn({ L: G.checkpoint.L, x: p.pos.x, z: p.pos.z });
+    if (at.where === 'floor' && at.L === (G.checkpoint.L ?? 0) && Math.hypot(at.x - p.pos.x, at.z - p.pos.z) < 24) { const to = mo.farFrom(p.pos); if (to && B.go(to, { speed: 2.4 })) for (let i = 0; i < 1200 && B.walk(1 / 30); i++); }
     return;
   }
-  const lost = !m.active || m.finale; // (a run from when it could be nowhere at all: it's found a place)
-  const pz = p.zone, inside = pz && pz.kind !== 'outside' && pz.kind !== 'gondola', PL = Math.round(p.pos.y / 4);
-  const dorm = m.plan === 'dormant', levels = [...w.floors.keys()].filter((L) => (dorm ? L < 0 : L <= TOP));
-  const near = (a, b) => Math.abs(a - b);
-  let L = m.where === 'floor' && w.floors.has(m.L) ? m.L : levels.slice().sort((a, b) => near(a * 4, m.y) - near(b * 4, m.y))[0], at = null;
-  const same = inside && L === PL, d = Math.hypot(m.x - p.pos.x, m.z - p.pos.z);
-  if (!lost && m.where === 'floor' && L !== ROOF && !(same && (m.hot || d < CLEAR)) && !(m.hot && near(L, PL) <= 1)) {
-    const n = w.floors.get(L).grid.nearestWalkable(m.x, m.z, 4); if (n) at = [(n[0] + 0.5) / 5, (n[1] + 0.5) / 5];
+  if (!plan || mo.moved || !PLANS.has(plan)) { if (K.belief) B.setPlan('search', 'where it was', { force: true, from: K.belief.t }); return; }
+  const q = pd || {}; delete q.gl; delete q.lastTgt;
+  B.setPlan(plan, why, { ...q, force: true }); B.planT = planT || 0;
+  if (m.go && dest) {
+    if (m.go.there) { B.legs = []; B.li = 0; B.dest = dest; } else B.go(dest, { speed: m.go.speed ?? 1.2, sneak: m.go.sneak || false, stopAt: m.go.stopAt ?? 0.45, stairs: m.go.via ? { via: unpack(m.go.via) } : null });
   }
-  if (!at) {
-    const far = levels.filter((q) => q !== PL || !inside).sort((a, b) => near(a, m.L ?? 0) - near(b, m.L ?? 0)); L = far[0] ?? levels[0];
-    const c = mo.candidates(L).all, st = nearestStair(p.pos.x, p.pos.z, L); let best = -1;
-    for (let i = 0; i < 60; i++) { const q = c[(Math.random() * c.length) | 0]; if (!q) continue; const k = st ? st.toDoor(q[0], q[1]) : 0; if (k > best) { best = k; at = q; } }
+  if (m.rush && plan === 'hunt') B.lunge = { t: m.rush.t, prey: m.rush.him && G.partner ? G.partner : p, x0: m.rush.x0, z0: m.rush.z0 };
+  mo.waitT = m.wait || 0; if (m.at && all.has(m.at)) mo.doorWait = all.get(m.at);
+  if (m.took) B.tookHim();
+}
+const PLANS = new Set(['dormant', 'roam', 'avoid', 'investigate', 'search', 'ambush', 'stalk', 'approach', 'retreat', 'watch', 'hunt', 'stare', 'fed']);
+// where it was, to the step. Only if nobody could stand there (the building has changed under it) the nearest place on that
+// floor where it could, and it's noted
+function spot(m) {
+  const mo = G.monster, w = G.world, q = { where: m.where, L: m.L, x: m.x, y: m.y, z: m.z, yaw: m.yaw }, ok = [m.x, m.y, m.z].every(Number.isFinite) && m.active && !m.finale;
+  const off = (why, to) => { console.info('save: it was moved, ' + why, JSON.stringify([m.where, m.L, m.x, m.y, m.z]), '->', JSON.stringify([to.L, to.x, to.z])); mo.moved = true; return to; };
+  mo.moved = false;
+  if (ok && m.where === 'stair') { const st = nearestStair(m.x, m.z); if (st.inside(m.x, m.z, 3.4) && m.y > st.min * 4 - 1 && m.y < st.max * 4 + 1) return q; }
+  if (ok && m.where === 'shaft' && Math.hypot(m.x - 24.5, m.z - 14.6) < 4.5) return q;
+  const f = m.where === 'floor' && w.floors.get(m.L);
+  if (ok && f) {
+    q.y = f.y; const n = f.grid.nearestWalkable(m.x, m.z, 0.7); if (n) return q;
+    let best = null, bd = 1e9; for (const c of mo.candidates(m.L).all) { const d = Math.hypot(c[0] - m.x, c[1] - m.z); if (d < bd) { bd = d; best = c; } }
+    if (best) return off('nobody can stand there', { ...q, x: best[0], z: best[1] });
   }
-  if (!at) { mo.spawned = false; return; }
-  B.where = 'floor'; mo.appear(L, at[0], at[1], m.yaw);
-  if (dorm) B.setPlan('dormant', 'waiting below', { force: true }); else { B.lastAt = null; B.afterRespawn({ L: PL, x: p.pos.x, z: p.pos.z }); }
-  // it was on its way to the roof, or up there: the alarm's still going, and it still comes, after a breath
-  if (ST && ST.on && PL === ROOF && !ST.riding && !G.director.finale && !G.director.pending) G.director.arm('roof', 14);
+  // nowhere at all: the nearest floor there is, away from its stairs
+  const y = Number.isFinite(m.y) ? m.y : BASEMENT * 4, PL = Math.round(G.player.pos.y / 4), L = [...w.floors.keys()].filter((l) => l <= TOP && l !== PL).sort((a, b) => Math.abs(a * 4 - y) - Math.abs(b * 4 - y))[0];
+  let best = null, bd = -1; if (L !== undefined) for (const c of mo.candidates(L).all) { const d = nearestStair(c[0], c[1], L).toDoor(c[0], c[1]); if (d > bd) { bd = d; best = c; } }
+  return best && off('it was nowhere', { where: 'floor', L, x: best[0], y: L * 4, z: best[1], yaw: 0 });
 }
 function putClyde(c, all) {
   const pa = G.partner; if (!pa) return;

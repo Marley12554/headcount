@@ -164,6 +164,7 @@ export async function warmUp(renderer, scene, cam) {
     // (drawing with one that isn't ready stops everything until it is). One thing per material and kind of mesh is enough
     const seen = new Set(), kinds = [];
     for (const o of draw) { const k = [].concat(o.material).map((m) => m.uuid).join() + o.type + !!o.isInstancedMesh + !!o.instanceColor + !!o.receiveShadow + Object.keys(o.geometry.attributes); if (!seen.has(k)) { seen.add(k); kinds.push(o); } }
+    renderer.pass(renderer.finalMat, null); renderer.pass(renderer.tape.mat, null); // (the countdown's, so that it doesn't hitch as it starts)
     r.setRenderTarget(renderer.rt); // (what's drawn to is part of what a shader is made for)
     for (const o of kinds) { r.compile(o, cam, scene); await breathe(); }
     const until = async (f) => { const t = performance.now(); while (!f() && performance.now() - t < 20000) await breathe(true); };

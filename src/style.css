@@ -297,6 +297,7 @@ body.touch #paper.item { width: min(calc(360px * var(--ui)), 52vw); }
 body:not(.partnerOn) #controls .ckeys .pq { display: none; }
 /* the one hint on a first play: plain text, no box, fades away */
 #hintH { position: fixed; left: 0; right: 0; top: 17%; text-align: center; pointer-events: none; z-index: 6; font-size: calc(15px * var(--ui)); letter-spacing: .08em; color: rgba(226,220,206,.9); text-shadow: 0 calc(1px * var(--ui)) calc(4px * var(--ui)) rgba(0,0,0,.9); opacity: 0; transition: opacity 4s ease; }
+body.tape #hud { opacity: 0; }
 #hintH.show { opacity: 1; transition: opacity .6s ease; }
 
 #pmarks { position: fixed; inset: 0; pointer-events: none; z-index: 4; }

@@ -35,9 +35,9 @@ const cont = async (closes = 1) => {
     was = await ev(() => { window.dispatchEvent(new Event('pagehide')); const s = localStorage.getItem('headcount.run'), mo = __G.monster; return { saved: !!s, mo: s && JSON.parse(s).mo, state: mo.state, plan: mo.brain.plan, where: mo.brain.where, L: mo.level }; });
     if (!was.saved) { fail('nothing was saved'); return null; }
     await page.reload(); await ready();
-    r = await ev(() => { window.requestAnimationFrame = () => 0; document.getElementById('contBtn').click(); const G = __G, mo = G.monster, B = mo.brain, p = G.player; G.game.sim(0.5); return { active: mo.active, spawned: mo.spawned, where: B.where, L: mo.level, plan: B.plan, d: mo.pos.distanceTo(p.pos), dy: Math.abs(mo.pos.y - p.pos.y), you: p.zone && p.zone.kind + ' ' + (p.zone.level ?? ''), finale: !!mo.finale || !!G.director.finale, st: G.state }; });
+    r = await ev(() => { window.requestAnimationFrame = () => 0; document.getElementById('contBtn').click(); const G = __G, mo = G.monster, B = mo.brain, p = G.player; G.game.sim(5); return { active: mo.active, spawned: mo.spawned, where: B.where, L: mo.level, plan: B.plan, d: mo.pos.distanceTo(p.pos), dy: Math.abs(mo.pos.y - p.pos.y), you: p.zone && p.zone.kind + ' ' + (p.zone.level ?? ''), finale: !!mo.finale || !!G.director.finale, st: G.state }; });
     tot.conts++; contd = true;
-    if (!r.active && !r.finale) fail(`after Continue it isn't there (saved while ${was.plan}, ${was.where} ${was.L})`); if (r.active && r.d < 12 && r.dy < 2) fail(`after Continue it's ${r.d.toFixed(1)} m from you`);
+    if (!r.active && !r.finale) fail(`after Continue it isn't there (saved while ${was.plan}, ${was.where} ${was.L})`);
   }
   console.log(`  Continue${closes > 1 ? ' x' + closes : ''}: was ${was.plan}/${was.state} on ${was.where} ${was.L ?? ''}, now ${r.plan} on ${r.where} ${r.L}, ${r.d.toFixed(0)} m from you (${r.you})`);
   return r;
@@ -57,7 +57,7 @@ const reach = async () => {
   else { tot.reach++; console.log(`  told where you are (${r.you}), it walked there from ${r.from} in ${r.t.toFixed(0)} s`); }
   // back to the run as it was saved
   await ev(() => { if (window.__raw) localStorage.setItem('headcount.run', window.__raw); }); await page.reload(); await ready();
-  const ok = await ev(() => { window.requestAnimationFrame = () => 0; if (!localStorage.getItem('headcount.run')) return false; document.getElementById('contBtn').click(); __G.game.sim(0.5); return true; }); contd = true; tot.conts++;
+  const ok = await ev(() => { window.requestAnimationFrame = () => 0; if (!localStorage.getItem('headcount.run')) return false; document.getElementById('contBtn').click(); __G.game.sim(5); return true; }); contd = true; tot.conts++;
   return ok;
 };
 const fresh = async () => { await ev(() => localStorage.clear()); await ev(() => { __G.saves = false; }); await page.reload(); await ready(); await ev(() => localStorage.clear()); contd = false; };

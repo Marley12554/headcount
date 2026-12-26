@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { softShadows } from './shadows.js';
+import { Tape } from './tape.js';
 
 const VS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 
@@ -137,6 +138,7 @@ export class Renderer {
     this.qScene = new THREE.Scene();
     this.qScene.add(this.quad);
     this.bloom = true;
+    this.tape = new Tape();
     this.resize();
     window.addEventListener('resize', () => this.resize());
     // a phone that leaves the game and comes back (or turns while it's away) doesn't always say so with a
@@ -194,6 +196,6 @@ export class Renderer {
     } else this.uniforms.bloomAmt.value = 0;
     this.uniforms.time.value = t;
     this.uniforms.frame.value = (this.uniforms.frame.value + 1) % 16777216;
-    this.pass(this.finalMat, null);
+    if (this.tape.on) this.tape.draw(this, performance.now() / 1000); else { this.tape.done(); this.pass(this.finalMat, null); }
   }
 }
