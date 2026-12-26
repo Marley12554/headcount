@@ -253,7 +253,7 @@ if (want(5)) {
     G.director.canHunt = () => true; G.director.cool = 0;
     // (close: it's quick enough now to get away from one that starts across the room, which isn't what's tested)
     const sp = g.nearestWalkable(X + 2.2, Z, 1.5) || g.nearestWalkable(X - 2.2, Z, 1.5);
-    mo.startHunt(3, { x: (sp[0] + 0.5) * 0.2, y: f.y, z: (sp[1] + 0.5) * 0.2 });
+    mo.startHunt(1, { x: (sp[0] + 0.5) * 0.2, y: f.y, z: (sp[1] + 0.5) * 0.2 });
     mo.enc.windup = 0;
     // it makes a sound: a few steps
     pa.footstep(); pa.footstep();
@@ -481,7 +481,7 @@ if (want(10)) {
   const r = await ev(() => {
     const G = __G, P = __P, fails = [], rows = [], pa = G.partner;
     // the building may have shut behind you in an earlier part: open it again for this walk in
-    G.world.floors.get(0).unseal(); pa.mode = 'follow'; pa.setMode('follow');
+    G.world.floors.get(-1).unseal(); G.world.ext.way.set(1, false); pa.mode = 'follow'; pa.setMode('follow');
     P.quiet(); P.place(27.5, -0.15, -41.3, Math.PI); pa.enable(true); pa.place(28.3, -0.15, -42.2, Math.PI); P.reset(); P.idle(0.5);
     const ad = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
     let spinMax = 0, win = [], slide = 0, walkF = 0, lastYaw = pa.yaw, px = pa.pos.x, pz = pa.pos.z, k = 0, stuckT = 0, stuckMax = 0, best = 1e9;
@@ -497,7 +497,7 @@ if (want(10)) {
       // Stay close, asked again and again
       if (++k % 90 === 0) P.cmd('follow');
     };
-    const pts = [[27.5, -22], [27.5, -16], [35, -7], [39.6, -7], [40.5, -1.4], [46, -1.4], [48.7, 1.5], [48.7, 6.2], [46.4, 8.5], [43, 8.5], [38, 8.6]];
+    const pts = [[27.5, -22], [27.5, -16], [35, -7], [39.6, -7], [40.5, -1.4], [46, -1.4], [48.9, 1.5], [49.6, 9], [51, 12], [51, 27], [49.6, 31], [45.8, 31], [41, 31.6]];
     let inT = null, tt = 0;
     for (const [x, z] of pts) {
       const p = G.player; let t = 0;
@@ -513,7 +513,7 @@ if (want(10)) {
     if (inside === null) fails.push('it never came inside');
     // hide outside, you wander off, then Stay close: it comes after you and never walks round and round a spot
     {
-      G.world.floors.get(0).unseal(); pa.mode = 'follow'; pa.setMode('follow');
+      G.world.floors.get(-1).unseal(); G.world.ext.way.set(1, false); pa.mode = 'follow'; pa.setMode('follow');
       P.place(27.5, -0.15, -41.3, Math.PI); pa.place(28.3, -0.15, -42.2, Math.PI); P.idle(0.5);
       P.walkTo(27.5, -31, 0.45, 20); P.idle(1); P.cmd('hide'); P.idle(2);
       P.walkTo(29, -27, 0.45, 20); P.walkTo(26, -25, 0.45, 20); P.walkTo(27.5, -22, 0.45, 20); P.idle(1);
@@ -789,18 +789,17 @@ if (want(14)) {
   r.rows.forEach((s) => log('  ' + s)); verdict('keeping up', r.fails);
 }
 
-// ---- 15. the side entrance shuts only with both of you well inside; Clyde is never moved in after it ----
+// ---- 15. the service bay shuts only with both of you well inside; Clyde is never moved in after it ----
 if (want(15)) {
   const r = await ev(() => {
-    const G = __G, P = __P, fails = [], rows = [], pa = G.partner, lobby = G.world.floors.get(0);
-    if (lobby.unseal) lobby.unseal();
-    // Clyde told to wait outside; you go in and well along the lobby
-    P.place(52, 0, 8.5, Math.PI / 2); pa.enable(true); pa.place(53, 0, 9.2, Math.PI / 2); pa.setMode('wait'); P.reset(); P.idle(0.5);
-    const side = G.world.ext && G.world.ext.sideDoor; if (side && side.open) side.open(52, 8.5, 4);
-    for (const [x, z] of [[47.2, 8.5], [43, 8.5], [36, 8.5]]) P.walkTo(x, z, 0.4, 12);
+    const G = __G, P = __P, fails = [], rows = [], pa = G.partner, Y = -4;
+    G.world.floors.get(-1).unseal(); G.world.ext.way.set(1, false);
+    // Clyde told to wait outside; you go in and well into the bay
+    P.place(50.4, Y, 30.4, Math.PI / 2); pa.enable(true); pa.place(51, Y, 32, Math.PI / 2); pa.setMode('wait'); P.reset(); P.idle(0.5);
+    for (const [x, z] of [[47.2, 31], [43, 31], [38, 30.6]]) P.walkTo(x, z, 0.4, 12);
     P.idle(3);
     const sealed1 = G.flag('sealed'), where1 = pa.zone ? pa.zone.kind : '-';
-    rows.push(`Clyde waiting outside, you ${G.player.pos.x.toFixed(1)} m along the lobby: shut ${sealed1}; Clyde ${where1} (${P.pa()}); teleports ${P.watch.teleports}`);
+    rows.push(`Clyde waiting outside, you ${G.player.pos.x.toFixed(1)} m in: shut ${sealed1}; Clyde ${where1} (${P.pa()}); teleports ${P.watch.teleports}`);
     if (sealed1) fails.push('the entrance shut with Clyde still outside');
     if (where1 !== 'outside' || P.watch.teleports) fails.push('Clyde was moved inside');
     // now he's told to come: he walks in, and once he's well in, it shuts
@@ -812,7 +811,7 @@ if (want(15)) {
     if (P.watch.teleports) fails.push('Clyde jumped');
     return { rows, fails };
   });
-  r.rows.forEach((s) => log('  ' + s)); verdict('side entrance', r.fails);
+  r.rows.forEach((s) => log('  ' + s)); verdict('the way in', r.fails);
 }
 
 // ---- 16. something it saw that you've since picked up: it doesn't send you for it ----

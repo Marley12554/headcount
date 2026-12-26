@@ -1056,7 +1056,11 @@ export class Partner {
     const f = this.onFloor ? this.zone.floor : null;
     if (f && f.turnstiles) for (const L of f.turnstiles) if (Math.hypot(L.wx - this.pos.x, L.wz - this.pos.z) < 2.6) return true;
     for (const d of this.doors()) if (Math.hypot(d.mid.x - this.pos.x, d.mid.z - this.pos.z) < 1.6) return true;
-    return false;
+    return !!this.inGap(1.1);
+  }
+  inGap(reach = 0.7) {
+    const f = this.zone && this.zone.floor; if (!f || !f.lows) return null;
+    return f.lows.find((q) => { if (!q.hole) return false; const X = q.axis === 'x', a = X ? this.pos.x : this.pos.z, c = X ? this.pos.z : this.pos.x; return a > q.a0 - 0.1 && a < q.a1 + 0.1 && Math.abs(c - q.c) < reach; }) || null;
   }
   steer(tx, tz, dt, { run = false, crouch = false, slow = false, loose = false } = {}) {
     if (run && this.tight()) run = false;
@@ -1066,6 +1070,14 @@ export class Partner {
     const dx = tx - this.pos.x, dz = tz - this.pos.z, d = Math.hypot(dx, dz);
     if (d < 0.05) return { mx: 0, mz: 0, crouch, run: false };
     const want = Math.atan2(-dx, -dz);
+    // in one of the low gaps in a wall, bent right over: there's no room to turn. On through it the way it's facing, or, if
+    // where it's going is behind it, backwards out of it
+    const gap = this.inGap();
+    if (gap) {
+      const X = gap.axis === 'x', ahead = X ? (Math.cos(this.yaw) >= 0 ? 0 : Math.PI) : (Math.sin(this.yaw) >= 0 ? Math.PI / 2 : -Math.PI / 2);
+      this.yaw = dampAngle(this.yaw, ahead, 9, dt);
+      return { mx: 0, mz: Math.cos(angDiff(ahead, want)) < -0.25 ? 0.6 : -0.8, crouch: true, run: false };
+    }
     // a loose spot beside you that has ended up just behind it isn't worth turning round for: it stops instead
     // of spinning on the spot. (A step of a route is: it turns and walks it)
     if (loose && d < 1.2 && Math.abs(angDiff(this.yaw, want)) > 1.6) { this.moving = false; return { mx: 0, mz: 0, crouch, run: false }; }
@@ -1488,7 +1500,7 @@ export class Partner {
   idle(dt, crouch) {
     // standing, it keeps facing the way it was. Its body only comes round, slowly, when what it's looking at is
     // further round than its neck goes (you, staring at it from behind; a sound). It never copies where you face.
-    if (this.lookWant !== undefined) {
+    if (this.lookWant !== undefined && !this.inGap()) {
       const off = angDiff(this.yaw, this.lookWant);
       if (Math.abs(off) > 0.95) this.turnT = (this.turnT || 0) + dt; else this.turnT = 0;
       if (this.turnT > 0.35 || (this.turning && Math.abs(off) > 0.25)) { this.turning = true; this.yaw += clamp(off * 2.2, -1.3, 1.3) * dt; } else this.turning = false;

@@ -262,7 +262,7 @@ await sec(8, 'after a catch', `
   // black, a short beat, and you're back at your checkpoint; it goes on about the building from where it was (caught
   // near where you come back, it has walked off from there first)
   G.director.canHunt = () => true; G.state = 'play'; G.ui.fadeBlack(0, 0);
-  G.checkpoint = { L: 0, x: 20.6, y: 0, z: 20.1, yaw: Math.PI / 2 };
+  G.checkpoint = { L: -1, x: 32.4, y: -4, z: 34, yaw: 0 };
   const [px, pz] = W(0, 12, 20.7); P.place(px, 0, pz, 0); G.flashlight.on = true;
   const [mx, mz] = W(0, 13.5, 20.7); P.put(0, mx, mz, 'hunt'); mo.yaw = Math.atan2(px - mx, pz - mz);
   let killedAt = null, blackT = 0, jumps = 0, last = mo.pos.clone();
@@ -277,7 +277,7 @@ await sec(8, 'after a catch', `
   const p = G.player, dist = mo.pos.distanceTo(p.pos);
   rows.push('caught in the lobby at ' + (killedAt ? fmt(killedAt) : '-') + '; ' + blackT.toFixed(1) + ' s of black; you are back at ' + fmt(p.pos) + '; it is at ' + fmt(mo.pos) + ' (' + B.where + ' ' + mo.level + ', ' + B.plan + ')');
   if (!mo.active) fails.push('it was reset/removed when you came back');
-  if (p.pos.distanceTo(new G.THREE.Vector3(20.6, 0, 20.1)) > 0.6) fails.push('you were not back at your checkpoint');
+  if (p.pos.distanceTo(new G.THREE.Vector3(32.4, -4, 34)) > 0.6) fails.push('you were not back at your checkpoint');
   if (dist < 12) fails.push('it was waiting where you came back (' + dist.toFixed(1) + ' m)');
   if (blackT < 1 || blackT > 4) fails.push('the black lasted the wrong time (' + blackT.toFixed(1) + ' s)');
   if (jumps) fails.push(jumps + ' jumps outside the blackout');
@@ -334,7 +334,7 @@ await sec(10, 'glimpses', `
 // ---- 11. once it has you it keeps after you: through the stair door, up or down the stairs, and out onto another floor ----
 await sec(11, 'chase through the stairwell', `
   G.director.canHunt = () => true; G.state = 'play'; G.ui.fadeBlack(0, 0);
-  G.checkpoint = { L: 0, x: 20.6, y: 0, z: 20.1, yaw: Math.PI / 2 };
+  G.checkpoint = { L: -1, x: 32.4, y: -4, z: 34, yaw: 0 };
   const runRoute = (way, sec, L1) => {
     let wi = 0, caught = null, stairAt = null, top = 0, lastHunt = 0, t = 0, outAt = null;
     for (; t < sec; t += 1 / 30) {
@@ -369,7 +369,7 @@ await sec(11, 'chase through the stairwell', `
 // ---- 12. noise somewhere: it doesn't walk at it, it waits where you'll come through (here, the landing below) ----
 await sec(12, 'waits where you will come through', `
   G.director.canHunt = () => true; G.state = 'play'; G.ui.fadeBlack(0, 0);
-  G.checkpoint = { L: 0, x: 20.6, y: 0, z: 20.1, yaw: Math.PI / 2 };
+  G.checkpoint = { L: -1, x: 32.4, y: -4, z: 34, yaw: 0 };
   G.world.stair.door(-1).open(16, 20.7, 3, true); G.world.stair.door(0).open(16, 20.7, 3, true);
   P.place(19.6, 4, 20.6, Math.PI);
   const [mx, mz] = W(0, 10, 20.7); P.put(0, mx, mz, 'roam'); B.pd.pause = 99; P.run(0.5);

@@ -1,7 +1,7 @@
 // The service bay at the foot of the outside ramp, and the dispatch office beside it. This is where a run starts: the
 // roller shutter lifts by hand (the power's out), and comes down for good with the lockdown once you're in.
-// The office is the safe room. Its door is welded and its counter shutter is jammed, so the only ways in are two low
-// gaps you crouch through, into two different rooms. The thing doesn't fit, and its arms don't reach (grid.js, 'L'). You come
+// The office is the safe room. Its door is welded and its counter is shuttered, so the only ways in are two low gaps (an
+// access hatch in the wall with its panel off, and the hole where the door's louver was). You crouch through, into two different rooms. The thing doesn't fit, and its arms don't reach (grid.js, 'L'). You come
 // back here after a catch, in the corner behind the partition, where nothing outside can see you.
 import * as THREE from 'three';
 import { G } from '../game/state.js';
@@ -21,7 +21,7 @@ export function drawBay(m) {
   m.rect(29, 28, 47, 35); m.set(38, 28, 'm');
   m.vline(35, 28, 35); m.hline(32, 35, 32);         // the office, and the partition in it
   m.vline(47, 29, 32, '.');                         // the shutter's opening
-  m.vline(35, 29, 30, 'L'); m.set(29, 29, 'L');     // the two low ways
+  m.set(35, 29, 'L'); m.set(29, 29, 'L');           // the two low ways
 }
 
 // the roller shutter: one curtain, drawn from both sides (this floor's, and the grounds'), and what stops you when it's down
@@ -93,7 +93,7 @@ export function buildBay(floor, B, g) {
   B.box('wall_conc', 47.5, WAY.top, WAY.z, 0.2, H - WAY.top, WAY.z1 - WAY.z0);
   for (const s of [-1, 1]) B.box('steel_dark', 47.44, 0, WAY.z + s * 1.96, 0.12, WAY.top, 0.08);
   B.box('painted_metal', 47.12, WAY.top - 0.42, WAY.z, 0.5, 0.42, WAY.z1 - WAY.z0 + 0.3);
-  B.box('yellow_metal', 46.9, 0, 28.86, 0.16, 1.0, 0.16); B.box('yellow_metal', 46.9, 0, 33.24, 0.16, 1.0, 0.16); // bollards
+  for (const z of [28.86, 33.24]) { B.cyl('yellow_metal', 46.9, 0.5, z, 0.08, 0.08, 1.0, 16); B.cyl('yellow_metal', 46.9, 1.0, z, 0.05, 0.08, 0.03, 16); } // bollards
   g.rasterBox(46.8, 28.76, 47.0, 28.96, 1.0); g.rasterBox(46.8, 33.14, 47.0, 33.34, 1.0);
   P.exitSign(B, 47.375, 3.0, 34.2, EE);
   const way = () => G.world && G.world.ext && G.world.ext.way;
@@ -104,8 +104,7 @@ export function buildBay(floor, B, g) {
   });
   // ---- the bay: where a truck backed up to, with what it brought still standing about
   for (const z of [29.2, 32.8]) B.box('paint_yellow', 43.2, 0.001, z, 7.6, 0.003, 0.1);
-  for (let x = 40; x < 47; x += 1.1) B.box('paint_yellow', x, 0.0012, 31, 0.5, 0.003, 0.08, 0.6);
-  B.box('rubber', 39.6, 0, 31, 0.16, 0.12, 3.0); g.rasterBox(39.5, 29.5, 39.7, 32.5, 0.12, { mv: 0, occ: false }); // wheel stop
+  B.box('rubber', 39.6, 0, 31, 0.15, 0.12, 1.83); g.rasterBox(39.5, 30.08, 39.7, 31.92, 0.12, { mv: 0, occ: false }); // wheel stop
   P.pallet(B, g, 44.6, 34.5, 0.04); P.pallet(B, g, 44.62, 34.52, 0.1, { y: 0.13 }); P.boxes(B, g, 42.6, 34.5, { n: 4, seed: 31, spread: 0.6 });
   for (const [x, z] of [[40.9, 34.8], [40.2, 34.75], [40.55, 34.2]]) { B.cyl('door_fire', x, 0.44, z, 0.29, 0.29, 0.88, 20); B.cyl('steel_dark', x, 0.89, z, 0.27, 0.27, 0.02, 20); g.rasterBox(x - 0.28, z - 0.28, x + 0.28, z + 0.28, 0.9); }
   sign(B, 'DIESEL', 40.55, 0.5, 33.905, N, 0.3, 0.1, { bg: '#e6e0cc', fg: '#8a1a10' });
@@ -117,36 +116,58 @@ export function buildBay(floor, B, g) {
   P.extinguisher(B, 39.2, 1.0, 28.62, 0);
   P.bucket(B, g, 46.4, 34.4);
 
+  // ---- the dispatch window: a counter in a solid wall, and its roller shutter shut, on both faces
+  for (const q of [1, -1]) {
+    const f = 35.5 + q * 0.1, X = (d) => f + q * d, z = 31.42, w = 1.5, sill = 1.07, top = 2.2;
+    B.box('steel_dark', X(0.012), sill + 0.05, z, 0.02, top - sill, w); // (behind the slats)
+    B.box('painted_metal', X(0.03), sill + 0.05, z, 0.02, top - sill - 0.05, w - 0.08);
+    for (let yy = sill + 0.12; yy < top - 0.02; yy += 0.075) B.box('steel_dark', X(0.044), yy, z, 0.01, 0.012, w - 0.08);
+    B.box('steel', X(0.035), sill + 0.04, z, 0.04, 0.05, w - 0.08);
+    for (const e of [-1, 1]) B.box('steel_dark', X(0.035), sill, z + e * (w / 2), 0.07, top - sill, 0.07);
+    B.box('painted_metal', X(0.11), top, z, 0.22, 0.24, w + 0.14);
+    B.box(q > 0 ? 'steel' : 'desk', X(0.15), sill - 0.04, z, 0.3, 0.04, w + 0.2); // the counter
+    for (const e of [-0.5, 0.5]) B.box('steel_dark', X(0.1), sill - 0.22, z + e, 0.2, 0.18, 0.025);
+    g.rasterBox(Math.min(f, X(0.3)), z - w / 2 - 0.1, Math.max(f, X(0.3)), z + w / 2 + 0.1, sill);
+  }
+  sign(B, 'DISPATCH', 35.835, 2.32, 31.42, EE, 0.8, 0.15, { bg: '#1c2a38', fg: '#e8e2d2' });
+  sign(B, 'DRIVERS: SIGN IN HERE', 35.603, 0.72, 31.42, EE, 0.7, 0.1, { bg: '#e6e0cc', fg: '#1c1c1c' });
+
   // ---- the two low ways
   lowWays(floor, B, g, (r, B2, len) => {
-    const top = 2.3;
-    if (len > 1.5) { // the counter: its shutter came down and jammed
-      B2.wbox('wall_conc', 0, top, 0, len, H - top, 0.2);
-      for (const e of [-1, 1]) B2.box('steel_dark', e * (len / 2 - 0.04), 0, 0, 0.08, top, 0.16);
-      B2.box('painted_metal', 0, HOLE + 0.08, 0, len - 0.1, top - HOLE - 0.08, 0.024);
-      for (let yy = HOLE + 0.16; yy < top - 0.03; yy += 0.105) B2.box('steel_dark', 0, yy, 0, len - 0.1, 0.014, 0.036);
-      B2.box('steel_dark', 0, HOLE, 0, len - 0.1, 0.09, 0.07);
-      for (let i = 0; i < 6; i += 2) B2.box('yellow_metal', -len / 2 + 0.05 + (i + 0.5) * (len - 0.1) / 6, HOLE + 0.012, 0, (len - 0.1) / 6, 0.065, 0.078);
-      // a jack stand wedged under each end, holding it there
-      for (const e of [-1, 1]) { B2.box('door_fire', e * (len / 2 - 0.14), 0, 0, 0.1, HOLE, 0.1); B2.box('steel_dark', e * (len / 2 - 0.14), 0, 0, 0.18, 0.03, 0.2); }
-      for (const q of [-1, 1]) sign(B2, 'DISPATCH', 0, 1.85, q * 0.026, q > 0 ? 0 : N, 0.8, 0.16, { bg: '#1c2a38', fg: '#e8e2d2' });
-    } else { // the door: welded into its frame with a strap across, and its lower panel gone
-      B2.wbox('wall_conc', 0, 2.16, 0, len, H - 2.16, 0.2);
-      for (const e of [-1, 1]) B2.box('steel_dark', e * (len / 2 - 0.035), 0, 0, 0.07, 2.16, 0.22);
-      B2.box('steel_dark', 0, 2.09, 0, len, 0.07, 0.22);
-      B2.box('door_steel', 0, HOLE, 0, len - 0.14, 2.09 - HOLE, 0.045);
-      for (const e of [-1, 1]) B2.box('door_steel', e * (len / 2 - 0.1), 0, 0, 0.06, HOLE, 0.045); // the stiles left either side of the hole
+    if (r.c > 32) { // an access hatch, about 3 ft by 3 ft 8: a steel frame set in the wall, its panel off (local -z is the bay)
+      B2.wbox('wall_conc', 0, HOLE, 0, len, H - HOLE, 0.2);
+      for (const e of [-1, 1]) B2.box('steel', e * (len / 2 - 0.02), 0, 0, 0.04, HOLE, 0.215);
+      B2.box('steel', 0, HOLE, 0, len, 0.03, 0.215);
       for (const q of [-1, 1]) {
-        B2.box('rust', 0, 1.42, q * 0.045, len + 0.24, 0.11, 0.014); B2.box('rust', 0, 1.86, q * 0.045, len + 0.24, 0.11, 0.014);
-        for (const e of [-1, 1]) for (const yy of [1.42, 1.86]) for (const d of [0.02, 0.09]) B2.cyl('steel_dark', e * (len / 2 + 0.07), yy + d, q * 0.055, 0.012, 0.012, 0.012, 8, Math.PI / 2);
-        for (let i = 0; i < 7; i++) B2.box('steel_dark', (i % 2 ? 1 : -1) * (len / 2 - 0.072), 1.2 + i * 0.13, q * 0.028, 0.016, 0.07, 0.01, 0, 0, 0.2); // weld beads
+        for (const e of [-1, 1]) B2.box('steel', e * (len / 2 + 0.015), 0, q * 0.106, 0.07, HOLE + 0.05, 0.012);
+        B2.box('steel', 0, HOLE, q * 0.106, len + 0.1, 0.05, 0.012);
       }
-      B2.box('door_steel', 0.2, 0.012, -0.95, 0.72, 0.02, 0.9, 0.35); // the panel, on the floor
+      for (const e of [-1, 1]) for (const yy of [0.1, 0.42, 0.74, 1.05]) B2.cyl('steel_dark', e * (len / 2 + 0.02), yy, -0.114, 0.011, 0.011, 0.01, 8, Math.PI / 2); // the holes its screws were in
+      sign(B2, 'ACCESS HATCH  ·  KEEP CLEAR', 0, HOLE + 0.14, -0.103, N, 0.7, 0.09, { bg: '#c9a227', fg: '#141414' });
+    } else { // the office door, 3 ft by 7: welded into its frame with straps across, and the louver in its lower half knocked out
+      const T = 2.13, L = len - 0.1;
+      B2.wbox('wall_conc', 0, T + 0.05, 0, len, H - T - 0.05, 0.2);
+      for (const e of [-1, 1]) B2.box('steel_dark', e * (len / 2 - 0.025), 0, 0, 0.05, T + 0.05, 0.22);
+      B2.box('steel_dark', 0, T, 0, len, 0.05, 0.22);
+      B2.box('door_steel', 0, HOLE, 0, L, T - HOLE, 0.045);
+      for (const e of [-1, 1]) B2.box('door_steel', e * (L / 2 - 0.045), 0, 0, 0.09, HOLE, 0.045); // the stiles
+      for (const q of [-1, 1]) {
+        // the louver's own frame, still round the hole, and the stubs of its blades
+        for (const e of [-1, 1]) B2.box('steel', e * (L / 2 - 0.085), 0.02, q * 0.027, 0.03, HOLE - 0.02, 0.01); B2.box('steel', 0, HOLE, q * 0.027, L - 0.14, 0.03, 0.01);
+        for (const yy of [1.36, 1.86]) { B2.box('rust', 0, yy, q * 0.045, len + 0.24, 0.1, 0.014); for (const e of [-1, 1]) for (const d of [0.02, 0.08]) B2.cyl('steel_dark', e * (len / 2 + 0.07), yy + d, q * 0.055, 0.012, 0.012, 0.012, 8, Math.PI / 2); }
+        for (let i = 0; i < 7; i++) B2.box('steel_dark', (i % 2 ? 1 : -1) * (len / 2 - 0.052), 1.2 + i * 0.13, q * 0.028, 0.016, 0.07, 0.01, 0, 0, 0.2); // weld beads
+        sign(B2, 'DISPATCH OFFICE', 0, 1.68, q * 0.0245, q > 0 ? 0 : N, 0.42, 0.08, { bg: '#1c2a38', fg: '#e8e2d2' });
+      }
+      B2.box('steel', -L / 2 + 0.12, 0.93, 0.02, 0.07, 0.012, 0.05, 0, 0.5, 0.35); B2.box('steel', L / 2 - 0.12, 0.31, 0.02, 0.06, 0.012, 0.05, 0, -0.4, -0.3);
+      // the louver, bent, on the floor of the room outside
+      B2.push(0.3, 0.02, 1.25, 0.5); for (const e of [-1, 1]) { B2.box('steel', e * 0.35, 0, 0, 0.03, 0.025, 1.06); B2.box('steel', 0, 0, e * 0.52, 0.73, 0.025, 0.03); } for (let i = 0; i < 11; i++) if (i !== 4 && i !== 7) B2.box('steel', 0, 0.004, -0.45 + i * 0.09, 0.68, 0.006, 0.06, 0, 0.5); B2.pop();
     }
   });
+  // the hatch's panel, on the bay's floor where it was dropped
+  B.push(37.0, 0, 30.5, 0.35); B.box('painted_metal', 0, 0, 0, 1.0, 0.018, 1.18); for (const e of [-1, 1]) { B.box('steel', e * 0.485, 0.018, 0, 0.03, 0.006, 1.18); B.box('steel', 0, 0.018, e * 0.575, 1.0, 0.006, 0.03); B.box('steel_dark', e * 0.28, 0.018, 0, 0.03, 0.03, 0.16); } B.pop();
 
   // ---- the office
-  P.desk(B, g, 34.72, 30.0 + 1.35, W, { seed: 12, w: 1.1, monitor: false }); // under the counter's end
+  P.desk(B, g, 34.6, 31.42, W, { seed: 12, w: 1.1, monitor: false }); // under the counter
   P.filing(B, g, 31.0, 28.9, N, { h: 1.3 }); P.filing(B, g, 31.45, 28.9, N, { h: 1.3 });
   P.poster(B, 'safety', 33.4, 1.6, 28.602, 0.5, 0.7, 0);
   // behind the partition: somebody has been sleeping here
@@ -174,4 +195,6 @@ export function buildBay(floor, B, g) {
     const L = G.world.floors.get(0), p = G.player;
     if (p.zone && p.zone.kind === 'floor' && p.zone.level === 0) L.lockdown(); else { L.sealInstant(); for (let i = 0; i < 4; i++) wait(0.7 + i * 0.35, () => G.audio.play('shutter', { pos: { x: 14 + i * 8, y: 2, z: 2 }, dur: 1.4, vol: 0.5, occl: 0.8 })); }
   };
+  // the tests: open the building again for a fresh walk in
+  floor.unseal = () => { delete G.flags.sealed; way().set(WAY.ajar, false); G.world.floors.get(0).unseal(); };
 }

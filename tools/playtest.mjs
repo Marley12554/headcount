@@ -108,20 +108,17 @@ ts.forEach(log);
 const outside = await ev(() => {
   const G = __G, P = __P, res = [];
   P.place(27.5, -0.15, -41.3, Math.PI);
-  // the earlier sections walk through the lobby, which seals the side door behind you (the story does
-  // that once you're inside); this section starts a fresh arrival, so the side door is open again
-  if (G.flag('sealed')) {
-    delete G.flags.sealed; G.world.ext.sideDoor.shut = false;
-    const sh = G.world.floors.get(0).shutterDoor; if (sh) { sh.k = sh.target = 0; sh.mesh.scale.y = 0.0001; }
-  }
+  // the earlier sections were inside, which shuts the building behind you; this one starts a fresh arrival, with the bay's
+  // shutter already lifted (lifting it is in start.mjs)
+  G.world.floors.get(-1).unseal(); G.world.ext.way.set(1, false);
   const legs = [
     ['up the road in', [[27.5, -31], [27.5, -22]]],
     ['onto the plaza', [[27.5, -16], [24, -1.2]]],
     ['to where the gondola lands', [[39.5, -1.6]]],
-    ['round to the side door', [[50, 2], [49.4, 8.5, 0.1]]],
-    ['in through the side door', [[46.4, 8.5]], 'floor'],
-    ['back out', [[49.4, 8.5]], 'outside'],
-    ['down the garage ramp', [[51, 11.5], [51, 27], [50.4, 31.5]]],
+    ['past the side door', [[50, 2], [49.4, 8.5]]],
+    ['down the ramp', [[51, 11.5], [51, 27], [50.4, 31.5]]],
+    ['into the service bay', [[46.2, 31]], 'floor'],
+    ['back out', [[50.4, 31.5]], 'outside'],
     ['back up the ramp to the service drive', [[51, 12.5], [58, 10], [58, 41]]],
     ['to the loading dock', [[46, 40.2], [31, 40.2]]],
     ['through to the parking lot', [[30.6, 43.3], [-2, 43.3], [-13, 38], [-13, 6]]],

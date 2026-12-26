@@ -29,11 +29,13 @@ const verdict = (name, r) => { r.rows.forEach((s) => log('  ' + s)); log(`== ${n
 if (want(1)) verdict('memory', await ev(() => {
   const G = __G, P = __P, pa = G.partner, mo = G.monster, rows = [], fails = [];
   const f = G.world.floors.get(1), g = f.grid; P.reset();
-  // you and Clyde at one end of the floor 3 corridor; it walks across the far end
-  P.place(16, 4, 25.25, -Math.PI / 2); pa.place(16.8, 4, 25.6, -Math.PI / 2); pa.setMode('wait'); P.idle(0.5);
-  mo.appear(1, 28, 25.25, 0); mo.setState('stand', { kind: 'stand', noticedT: 0, reaction: { kind: 'stare', t: 0, watched: -1e9, away: -1e9, dur: 1e9 }, unseenT: 0, holdT: 1e9, gasped: false });
+  // you and Clyde at one end of a long open run on that floor; it walks across the far end
+  let ln = null; for (let z = g.Z0 + 2; z < g.Z1 - 2 && !ln; z += 0.5) for (let x = g.X0 + 2; x < g.X1 - 18 && !ln; x += 0.5) if ([0, 0.5].every((o) => g.walkLine(x, z + o, x + 15, z + o)) && !g.losBlocked(x + 0.8, 1.6, z + 0.35, x + 12, 1.6, z) && !g.losBlocked(x + 0.8, 1.6, z + 0.35, x + 14.4, 1.6, z)) ln = { x, z };
+  if (!ln) return { rows, fails: ['no long open run on floor 1 to test on'] };
+  P.place(ln.x, 4, ln.z, -Math.PI / 2); pa.place(ln.x + 0.8, 4, ln.z + 0.35, -Math.PI / 2); pa.setMode('wait'); P.idle(0.5);
+  mo.appear(1, ln.x + 12, ln.z, 0); mo.setState('stand', { kind: 'stand', noticedT: 0, reaction: { kind: 'stare', t: 0, watched: -1e9, away: -1e9, dur: 1e9 }, unseenT: 0, holdT: 1e9, gasped: false });
   pa.yaw = -Math.PI / 2; pa.headYaw = 0;
-  for (let t = 0; t < 2; t += 1 / 30) { mo.pos.x = 28 + t * 1.2; if (mo.state !== 'stand') mo.state = 'stand'; P.frame({}); }
+  for (let t = 0; t < 2; t += 1 / 30) { mo.pos.x = ln.x + 12 + t * 1.2; if (mo.state !== 'stand') mo.state = 'stand'; P.frame({}); }
   mo.active = false; mo.pos.set(0, -100, 0);
   const e = pa.memory.lastOf('seen', 1);
   rows.push(`seen: ${e ? `from ${e.x0.toFixed(1)},${e.z0.toFixed(1)} to ${e.x1.toFixed(1)},${e.z1.toFixed(1)}, going ${e.hx.toFixed(2)},${e.hz.toFixed(2)}` : 'nothing'}`);
@@ -61,7 +63,7 @@ if (want(2)) verdict('route round it', await ev(() => {
     if (!round || len(round) > len(p0) * 1.5) continue;
     best = { ax, az, bx, bz, mx: mid[0], mz: mid[1], p0 };
   }
-  if (!best) return { rows: ['(no open place found)'], fails: [] };
+  if (!best) return { rows, fails: ['no open place found to test it in'] };
   pa.place(best.ax, 0, best.az, 0);
   pa.memory.add({ kind: 'seen', level: 0, x0: best.mx, z0: best.mz, x1: best.mx, z1: best.mz, tLast: G.t, hx: 0, hz: 0, t: G.t });
   const p1 = g.findPath(best.ax, best.az, best.bx, best.bz, 25000, pa.avoidCost(best.bx, best.bz));
@@ -113,17 +115,17 @@ if (want(4)) verdict('seek another floor', await ev(() => {
   const G = __G, P = __P, pa = G.partner, rows = [], fails = [];
   P.reset();
   const out = [];
-  const L = [...G.world.floors.keys()].filter((k) => k >= 0).sort((a, b) => a - b); rows.push('floors: ' + L.join(','));
+  const L = [...G.world.floors.keys()].filter((k) => k >= -1).sort((a, b) => a - b); rows.push('floors: ' + L.join(','));
   // the stair doors as the game has them shut most of these floors off; for the walking test, every door is passable
   const st = G.world.stair, saved = new Map(); for (const [k, d] of st.doors) { saved.set(d, d.lock); d.lock = null; if (d.barricade) d.barricade = false; }
   const cfgB = new Map(); for (const k in st.cfg.doors) { cfgB.set(k, st.cfg.doors[k].barricade); st.cfg.doors[k].barricade = false; }
-  const legs = [[3, 10], [10, 7], [7, 0], [0, 14]];
+  const legs = [[-1, 1], [1, 0], [0, 2], [2, -1]];
   for (const [l0, l1] of legs) {
     const f0 = G.world.floors.get(l0), f1 = G.world.floors.get(l1);
     const s = f0.grid.nearestWalkable(30, 12, 6), e = f1.grid.nearestWalkable(36, 20, 6);
     const sx = (s[0] + 0.5) * 0.2, sz = (s[1] + 0.5) * 0.2, ex = (e[0] + 0.5) * 0.2, ez = (e[1] + 0.5) * 0.2;
     P.place(ex - 30, l1 * 4, ez, 0); // you, out of sight
-    { const q = G.world.floors.get(2).grid.nearestWalkable(40, 5, 6); G.game.tp((q[0] + 0.5) * 0.2, 8, (q[1] + 0.5) * 0.2, 0, 0); } // (not anywhere he can see)
+    { const q = G.world.floors.get([-1, 0, 1, 2].find((k) => k !== l0 && k !== l1)).grid.nearestWalkable(40, 5, 6); G.game.tp((q[0] + 0.5) * 0.2, [-1, 0, 1, 2].find((k) => k !== l0 && k !== l1) * 4, (q[1] + 0.5) * 0.2, 0, 0); } // (not anywhere he can see)
     pa.place(sx, l0 * 4, sz, 0); pa.startSeek({ level: l1, x: ex, z: ez }, null); pa.lastSawP = null;
     let t = 0, maxStill = 0, still = 0, jumps = 0, last = pa.pos.clone();
     for (; t < 150; t += 1 / 30) {

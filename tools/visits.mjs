@@ -13,7 +13,7 @@ for (const lvl of levels) for (const when of whens) {
     let a = seed * 1009 + lvl * 31 + 7; Math.random = () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
     const G = __G, mo = G.monster, B = mo.brain, p = G.player; G.game.startHeadless(); if (G.partner) G.partner.enable(false); G.flashlight.on = true;
     if (when === 'later') { G.tune = { ...G.tune, shy: false }; G.setFlag('power'); }
-    G.game.tp(24, lvl * 4, 11.5, 0.5); G.checkpoint = { x: 45.4, y: 0, z: 8.5, yaw: Math.PI / 2 };
+    G.game.tp(24, lvl * 4, 11.5, 0.5); G.checkpoint = { L: -1, x: 32.4, y: -4, z: 34, yaw: 0 };
     let backAt = 0; const M = { visits: 0, walked: 0, seen: 0, near: 0, caught: 0, jumps: 0, floors: {}, still: 0, stillAt: '' }; let on = false, last = mo.pos.clone(), hold = mo.pos.clone(), held = 0, was = false, away = 1e9;
     for (let k = 0; k < mins * 60 * 30; k++) {
       const t = k / 30; G.input.keys = (t % 40) < 3 ? { KeyW: true } : {}; p.yaw += 0.7 / 30;
