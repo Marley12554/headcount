@@ -138,7 +138,9 @@ export function doWork(B, dt) {
     return;
   }
   // any look round at all, the wrong way too, holds it off for a while: it can't tell what you'll see next
-  if (P && Math.abs(P.peek) > 0.35) { S.lastLook = G.t; S.warn = 0; }
+  if (P && Math.abs(P.peek) > 0.35) { S.lastLook = G.t; S.warn = 0; S.slack = 0; }
+  // reading the notepad there, you've your nose in it: it gives you longer, not for ever. The same signs come, further apart
+  const busy = !!P && !!P.reading; if (busy && S.t0 !== undefined) S.slack = (S.slack || 0) + dt * 0.6;
   const saw = !!P && B.noticed;
   if (saw) { if (!d.saw) { d.saw = true; d.look = 0; d.did = null; } d.look += dt; d.unseen = 0; }
   else if (d.saw && (d.unseen = (d.unseen || 0) + dt) > 0.25) { d.saw = false; d.unseen = 0; d.turned = true; }
@@ -168,10 +170,11 @@ export function doWork(B, dt) {
     if (d.i >= 1) { S.signs++; if (S.t0 === undefined) S.t0 = G.t; if (d.i === 1 || Math.random() < 0.6) say('mjaw', d.i === 1 ? 2.8 : 2.5, { dur: rand(0.6, 1.1) }); else say('mbreath', 4); }
   }
   // at your back, and you've not looked round for all that: one last thing to hear, a moment to do something about it, and then
-  if (S.warn > 0) { S.warn -= dt; if (S.warn <= 0) { S.had = true; over(B, S, 'they would not look round'); B.believe({ who: 'player', where: 'floor', level: W.L, x: p.pos.x, y: p.pos.y, z: p.pos.z, kind: 'seen', vx: 0, vz: 0 }); B.setPlan('hunt', 'they had every warning'); } return; }
-  if (!now || (d.dwell -= dt) > 0) return;
+  if (S.warn > 0) { S.warn -= busy ? dt * 0.6 : dt; if (S.warn <= 0) { S.had = true; over(B, S, 'they would not look round'); B.believe({ who: 'player', where: 'floor', level: W.L, x: p.pos.x, y: p.pos.y, z: p.pos.z, kind: 'seen', vx: 0, vz: 0 }); B.setPlan('hunt', 'they had every warning'); } return; }
+  if (!now || (d.dwell -= busy ? dt * 0.4 : dt) > 0) return;
   if (d.i < last) { d.i++; const far = d.i ? flat(d.way[d.i], [mo.pos.x, mo.pos.z]) : 99; if (!to(d.way[d.i], d.i === 0 || far > 9 ? W.quick[0] : W.quick[1] * (far > 6 ? 1.5 : 1))) leave('no way in', false); return; }
-  if (S.mood !== 'far' && S.bold && S.signs >= 2 && G.t - S.t0 > 5 && G.t - (S.lastLook ?? -1e9) > 6) { S.warn = rand(2.4, 3.4); say('mjaw', 3.2); say('mbreath', 4); say('mjaw', 3.2, { delay: 1.3, dur: 0.8 }); S.signs++; return; }
-  if (S.mood !== 'far' && S.bold && G.t - (S.lastLook ?? -1e9) <= 6 && !(S.stood > 2)) { S.stood = (S.stood || 0) + 1; d.dwell = 2; return; } // (looked round a moment ago: it waits a bit)
+  if (busy && S.mood !== 'far' && S.bold && S.signs === 2) { S.signs++; say('mbreath', 4.5); d.dwell = rand(1.6, 2.6); return; } // (they're reading: one more thing to hear first)
+  if (S.mood !== 'far' && S.bold && S.signs >= (busy ? 3 : 2) && G.t - S.t0 - (S.slack || 0) > 5 && G.t - (S.lastLook ?? -1e9) - (S.slack || 0) > 6) { S.warn = rand(2.4, 3.4); say('mjaw', 3.2); say('mbreath', 4); say('mjaw', 3.2, { delay: 1.3, dur: 0.8 }); S.signs++; return; }
+  if (S.mood !== 'far' && S.bold && G.t - (S.lastLook ?? -1e9) - (S.slack || 0) <= 6 && !(S.stood > 2)) { S.stood = (S.stood || 0) + 1; d.dwell = 2; return; } // (looked round a moment ago: it waits a bit)
   leave('long enough', false);
 }
