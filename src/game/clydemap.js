@@ -14,7 +14,7 @@ const RAYS = 9, RAYS_OUT = 4; // looks per frame
 
 export class ClydeMap {
   constructor(pa) { this.pa = pa; this.forget(); }
-  forget() { this.floors = new Map(); this.out = null; this.read = new Set(); this.k = 0; this.tried = new Map(); this.boardT = 0; this.n = 0; this.again = 0; }
+  forget() { this.floors = new Map(); this.out = null; this.read = new Set(); this.k = 0; this.tried = new Map(); this.boardT = 0; this.n = 0; this.again = 0; this.wait = 0; }
   bits(L) { let b = this.floors.get(L); if (!b) { const f = G.world.floors.get(L); if (!f || !f.grid) return null; b = new Uint8Array(f.grid.W * f.grid.Hc); this.floors.set(L, b); } return b; }
   mark(L, g, b, cx, cz) { if (!g.inC(cx, cz)) return; const i = g.ci(cx, cz); if (!b[i]) { b[i] = 1; this.n++; } }
   knows(L, x, z) { const b = this.floors.get(L), f = G.world.floors.get(L); if (!b || !f) return false; const cx = Math.floor(x), cz = Math.floor(z); return f.grid.inC(cx, cz) && !!b[f.grid.ci(cx, cz)]; }
@@ -160,7 +160,7 @@ export class ClydeMap {
     if (f && f._doorMap && f.level === L) for (const [k, d] of f._doorMap) {
       const c = k.indexOf(','); if (f.grid.ci(+k.slice(0, c), +k.slice(c + 1)) !== i || !d.monsterOk) continue;
       if (Math.hypot(d.mid.x - pa.pos.x, d.mid.z - pa.pos.z) > 1.5) break;
-      if (!d.isOpen && (!d.lock || pa.opensHere(d))) { G.noiseSrc = 'partner'; d.open(pa.pos.x, pa.pos.z, 1, pa.tense > 0.5); G.noiseSrc = null; this.tried.set(key, G.t + 1.6); return; }
+      if (!d.isOpen && (!d.lock || pa.opensHere(d))) { G.noiseSrc = 'partner'; d.open(pa.pos.x, pa.pos.z, 1, pa.tense > 0.5); G.noiseSrc = null; this.tried.set(key, G.t + 0.9); this.wait = G.t + 1; return; } // (and waits while it swings, rather than set off somewhere else and come back)
       if (!d.isOpen && d.lock) (pa.lockedDoors || (pa.lockedDoors = new Set())).add(d);
       break;
     }

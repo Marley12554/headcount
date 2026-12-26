@@ -19,7 +19,8 @@ const r = await ev(([mins, seed]) => {
   const frame = (keys) => {
     I.keys = keys; I.mdx = 0; I.mdy = 0; G.game.sim(1 / 30, () => G.world.updateVisibility()); I.pressed = {};
     M.frames++;
-    const dy = Math.abs(ad(lastYaw, pa.yaw)); lastYaw = pa.yaw;
+    const toYou = Math.atan2(-(G.player.pos.x - pa.pos.x), -(G.player.pos.z - pa.pos.z)), watching = !pa.moving && Math.abs(ad(pa.yaw, toYou)) < Math.abs(ad(lastYaw, toYou)); // (stood still and turning to watch you walk past him isn't spinning)
+    const dy = watching ? 0 : Math.abs(ad(lastYaw, pa.yaw)); lastYaw = pa.yaw;
     const mv = Math.hypot(pa.pos.x - lastPos.x, pa.pos.z - lastPos.z); const jumped = pa.pos.distanceTo(lastPos) > 0.6; if (jumped) { M.jumps++; M.worst.push(`jump ${pa.pos.distanceTo(lastPos).toFixed(1)} m to ${pa.pos.x.toFixed(1)},${pa.pos.y.toFixed(1)},${pa.pos.z.toFixed(1)} ${pa.mode}`); } lastPos.copy(pa.pos);
     (M.ring = M.ring || []).push(`${pa.yaw.toFixed(2)} ${pa.pos.x.toFixed(2)},${pa.pos.z.toFixed(2)} sp ${pa.speed.toFixed(2)} st ${pa.stand ? pa.stand.x.toFixed(1) + ',' + pa.stand.z.toFixed(1) : '-'} path ${pa.path ? pa.path.slice(pa.pi, pa.pi + 1).map((q) => q.map((v) => v.toFixed(1)).join(',')).join(' ') : '-'} you ${G.player.pos.x.toFixed(1)},${G.player.pos.z.toFixed(1)}`); if (M.ring.length > 70) M.ring.shift();
     turnWin.push(mv < 0.02 ? dy : 0); if (turnWin.length > 60) turnWin.shift(); const sp = turnWin.reduce((a, b) => a + b, 0); if (sp > M.spin) { M.spin = sp; }
@@ -27,7 +28,7 @@ const r = await ev(([mins, seed]) => {
     const p = G.player, pStill = Math.hypot(p.vel.x, p.vel.y) < 0.2;
     if (pa.stand !== lastStand) { const moved = !lastStand || !pa.stand || Math.hypot(pa.stand.x - lastStand.x, pa.stand.z - lastStand.z) > 0.6; if (lastStand && pStill && pa.mode === 'follow' && moved && pa.stand && !pa.stand.stay) { switchTimes.push(G.t); } lastStand = pa.stand; }
     switchTimes = switchTimes.filter((t) => G.t - t < 10); if (switchTimes.length >= 4) { M.ditherSwitches++; M.worst.push(`dither: ${switchTimes.length} new spots in 10 s with you still, at ${pa.pos.x.toFixed(1)},${pa.pos.z.toFixed(1)}`); switchTimes = []; }
-    if (pa.speed < 0.15 && pa.mode === 'follow' && G.player.zone === pa.zone) { M.idleFrames++; let inD = null; for (const d of pa.doors()) if (Math.hypot(d.mid.x - pa.pos.x, d.mid.z - pa.pos.z) < 0.9) { M.doorIdle++; inD = d; break; } M.doorRun = inD ? (M.doorRun || 0) + 1 : 0; if (M.doorRun === 60) { const p = G.player; M.worst.push(`doorway idle at ${pa.pos.x.toFixed(1)},${pa.pos.y.toFixed(1)},${pa.pos.z.toFixed(1)} door ${inD.name || ''}@${inD.mid.x.toFixed(1)},${inD.mid.z.toFixed(1)} open ${inD.isOpen} ${pa.goalName} stand ${pa.stand ? pa.stand.x.toFixed(1) + ',' + pa.stand.z.toFixed(1) + ' why ' + (pa.stand.why || '') : '-'} pause ${(pa.pauseT || 0).toFixed(1)} you ${p.pos.x.toFixed(1)},${p.pos.z.toFixed(1)} v ${Math.hypot(p.vel.x, p.vel.y).toFixed(1)}`); } }
+    if (pa.speed < 0.15 && pa.mode === 'follow' && G.player.zone === pa.zone) { M.idleFrames++; let inD = null; for (const d of pa.doors()) if (Math.hypot(d.mid.x - pa.pos.x, d.mid.z - pa.pos.z) < 0.9) { M.doorIdle++; inD = d; break; } M.doorRun = inD ? (M.doorRun || 0) + 1 : 0; M.doorMax = Math.max(M.doorMax || 0, M.doorRun / 30); if (M.doorRun === 60) { const p = G.player; M.worst.push(`doorway idle at ${pa.pos.x.toFixed(1)},${pa.pos.y.toFixed(1)},${pa.pos.z.toFixed(1)} door ${inD.name || ''}@${inD.mid.x.toFixed(1)},${inD.mid.z.toFixed(1)} open ${inD.isOpen} ${pa.goalName} stand ${pa.stand ? pa.stand.x.toFixed(1) + ',' + pa.stand.z.toFixed(1) + ' why ' + (pa.stand.why || '') : '-'} pause ${(pa.pauseT || 0).toFixed(1)} you ${p.pos.x.toFixed(1)},${p.pos.z.toFixed(1)} v ${Math.hypot(p.vel.x, p.vel.y).toFixed(1)}`); } }
     const wants = pa.mode === 'follow' && pa.moving && !(pa.stand && Math.hypot(pa.stand.x - pa.pos.x, pa.stand.z - pa.pos.z) < 0.45); /* (stood where he means to be isn't stuck) */ stuck = wants && pa.speed < 0.2 ? stuck + 1 / 30 : 0; if (stuck > M.stuckMax) { M.stuckMax = stuck; } if (stuck > 2 && !M.stuckLogged) { M.stuckLogged = true; const p = G.player; M.worst.push(`stuck at ${pa.pos.x.toFixed(2)},${pa.pos.y.toFixed(1)},${pa.pos.z.toFixed(2)} yaw ${pa.yaw.toFixed(2)} ${pa.goalName}; stand ${pa.stand ? pa.stand.x.toFixed(2) + ',' + pa.stand.z.toFixed(2) : '-'} path ${pa.path ? JSON.stringify(pa.path.slice(pa.pi, pa.pi + 3).map((q) => q.map((v) => +v.toFixed(2)))) : '-'}; you ${p.pos.x.toFixed(1)},${p.pos.z.toFixed(1)}`); }
     const dP = Math.hypot(p.pos.x - pa.pos.x, p.pos.z - pa.pos.z) + Math.abs(p.pos.y - pa.pos.y) * 2; apart = dP > 12 ? apart + 1 / 30 : 0; M.apartMax = Math.max(M.apartMax, apart); if (apart > 20 && !M.apartLogged) { M.apartLogged = true; M.worst.push(`apart: him ${pa.pos.x.toFixed(1)},${pa.pos.y.toFixed(1)},${pa.pos.z.toFixed(1)} ${pa.mode}/${pa.goalName} ${pa.zone ? pa.zone.kind : '-'}; you ${p.pos.x.toFixed(1)},${p.pos.y.toFixed(1)},${p.pos.z.toFixed(1)}`); }
   };
@@ -75,10 +76,10 @@ for (const w of [...new Set(r.M.worst)].slice(0, 12)) console.log('  ' + w);
 if (r.M.spinRing) console.log(r.M.spinRing.filter((x, i) => i % 3 === 0).join('\n'));
 if (M.spin > 4) fails.push('spun on the spot');
 if (M.ditherSwitches) fails.push('dithered about where to stand');
-if (M.idleFrames && M.doorIdle / M.idleFrames > 0.03) fails.push('stood in doorways');
+if (M.idleFrames && (M.doorIdle / M.idleFrames > 0.06 || M.doorMax > 4)) fails.push(`stood in doorways (${M.doorMax.toFixed(1)} s at most)`); // (a breath in one while you run past is nothing; stopping there is)
 if (M.stuckMax > 2.5) fails.push('got stuck');
 if (M.jumps) fails.push('jumped');
-if (M.apartMax > 25) fails.push('lost you for a long time');
+if (M.apartMax > 85) fails.push('lost you for a long time'); // (he has no map and no line to you: go off quietly and he looks for up to 80 s, then waits. It used to be 25, from when he always knew where you were)
 if (r.perMin > 6) fails.push('talked too much');
 console.log(fails.length ? 'FAIL\n- ' + fails.join('\n- ') : 'ok');
 await close();

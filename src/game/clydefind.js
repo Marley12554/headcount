@@ -71,6 +71,22 @@ function offDoorway(pa) {
   }
   return null;
 }
+// the nearest place he knows how to get to with a clear look at the spot (null: he can see it from here)
+function vantage(pa, u) {
+  const g = pa.kg, F = pa.zone.floor.grid, hy = pa.headPos(hv).y - pa.zone.floor.y, blocked = (x, z) => F.losBlocked(x, hy, z, u.x, 1.45, u.z) || F.losBlocked(x, hy, z, u.x, 0.95, u.z); // (stood or crouched)
+  if (!blocked(pa.pos.x, pa.pos.z)) return null;
+  const C = [];
+  for (const r of [0.8, 1.4, 2.1, 3, 4]) for (let k = 0; k < 12; k++) {
+    const a = k * Math.PI / 6 + r, w = g.nearestWalkable(u.x + Math.cos(a) * r, u.z + Math.sin(a) * r, 0.3); if (!w) continue;
+    const x = (w[0] + 0.5) * 0.2, z = (w[1] + 0.5) * 0.2; if (Math.hypot(x - pa.pos.x, z - pa.pos.z) > 0.6 && !blocked(x, z) && !blocked(x + 0.3, z) && !blocked(x - 0.3, z) && !blocked(x, z + 0.3) && !blocked(x, z - 0.3)) C.push({ x, z, s: Math.hypot(x - pa.pos.x, z - pa.pos.z) + r * 0.5 });
+  }
+  C.sort((a, b) => a.s - b.s); let best = null, bl = 11; // (a few steps round, not a walk through three rooms)
+  for (const c of C.slice(0, 6)) {
+    const p = g.findPath(pa.pos.x, pa.pos.z, c.x, c.z, 12000); if (!p || Math.hypot(p[p.length - 1][0] - c.x, p[p.length - 1][1] - c.z) > 0.6) continue;
+    let n = 0; for (let k = 1; k < p.length; k++) n += Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1]); if (n < bl) { bl = n; best = c; }
+  }
+  return best;
+}
 export function findYou(pa, dt, crouch) {
   const u = pa.u, mz = pa.zone, calm = pa.tense < 0.4; if (!u || !mz) return null;
   if (!pa.find) start(pa);
@@ -82,7 +98,17 @@ export function findYou(pa, dt, crouch) {
   if (!F.at) {
     // to where it last had you, and a step or two on the way you were going
     const lead = u.how === 'guess' ? 0 : 1.1, x = u.x + u.vx * lead, z = u.z + u.vz * lead, d = Math.hypot(x - pa.pos.x, z - pa.pos.z), there = (ok) => { F.at = true; F.look = 0; F.miss = ok === false ? (F.miss || 0) + 1 : 0; }; // (miss: no way through to there that he could make out)
-    if (same && mz.kind === 'floor') return pa.pathTo(x, z, dt, { run: calm && d > 3, crouch, stop: 0.9, onArrive: there });
+    // as near as he could get, but there's a machine, a shelf or the end of a wall between him and the very spot: he looks behind it
+    // before he looks anywhere else. (You could stand still two steps from him while he searched the whole floor)
+    const look = () => {
+      if (u.how !== 'guess' && (F.vanned || 0) < 3 && Math.hypot(u.x - pa.pos.x, u.z - pa.pos.z) > 0.9) { F.vanned = (F.vanned || 0) + 1; const v = vantage(pa, u); if (v) { F.van = v; F.vanT = 0; pa.path = null; return; } }
+      there(true);
+    };
+    if (same && mz.kind === 'floor' && F.van) { // (round to where he can see the spot)
+      const v = F.van; if (Math.hypot(v.x - pa.pos.x, v.z - pa.pos.z) < 0.45 || (F.vanT += dt) > 9) { F.van = null; look(); return null; }
+      return pa.pathTo(v.x, v.z, dt, { crouch, stop: 0.35, exact: true, onArrive: () => { F.van = null; look(); } });
+    }
+    if (same && mz.kind === 'floor') return pa.pathTo(x, z, dt, { run: calm && d > 3, crouch, stop: 0.9, onArrive: (ok) => (ok === false ? there(false) : look()) });
     if (same && mz.kind === 'outside') { if (d < 1.2 || F.t > 40) { there(); return null; } return outRoute(pa, x, z, dt, { run: calm && d > 3, crouch, stop: 1 }); }
     if (same && mz.kind === 'stair') { const st = mz.stair, me = along(st, pa.pos.x, pa.pos.y, pa.pos.z), to = along(st, u.x, u.y, u.z); if (Math.abs(me - to) < 0.6) { there(); return null; } return stairWalk(pa, st, to, dt, { run: calm, crouch }); }
     const o = followYou(pa, dt, crouch); if (o) { F.idle = 0; return o; }

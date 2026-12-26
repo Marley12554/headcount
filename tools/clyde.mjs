@@ -52,7 +52,7 @@ if (want(2)) verdict('route round it', await ev(() => {
   const f = G.world.floors.get(0), g = f.grid; P.reset();
   // somewhere open in the lobby with a straight path through the middle
   let best = null;
-  for (let tries = 0; tries < 600 && !best; tries++) {
+  for (let tries = 0; tries < 8000 && !best; tries++) {
     const ax = 12 + Math.random() * 34, az = 1 + Math.random() * 12, bx = ax + (Math.random() - 0.5) * 18, bz = az + (Math.random() - 0.5) * 18;
     const p0 = g.findPath(ax, az, bx, bz, 25000); if (!p0 || p0.length < 2 || Math.hypot(bx - ax, bz - az) < 10) continue;
     const mid = p0[Math.floor(p0.length / 2)];

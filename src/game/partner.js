@@ -1125,6 +1125,7 @@ export class Partner {
   // on from the edge of what it knows, the nearest to (x, z), or (none given: it's after the stairs, wherever they are)
   // the best for seeing more. null: nowhere left to look
   explore(x, z, dt, { run = false, crouch = false } = {}) {
+    if (this.map.wait > G.t) return { mx: 0, mz: 0, crouch, run: false }; // (a door he has just opened)
     const E = this.edgeAt; this.edgeT = (this.edgeT || 0) - dt;
     if (!E || this.edgeT <= 0 || !this.path) { this.edgeT = 1; const e = this.map.edge(this.zone.floor, x, z, E && E.key); this.edgeAt = e; if (!e) return this.map.soon() ? { mx: 0, mz: 0, crouch, run: false } : null; if (!E || e.key !== E.key || !this.path) { this.path = e.path; this.pi = 1; } }
     if (Math.hypot(this.edgeAt.x - this.pos.x, this.edgeAt.z - this.pos.z) < 0.45) { this.map.give(this.edgeAt.key); this.edgeAt = null; this.path = null; return { mx: 0, mz: 0, crouch, run: false }; }
@@ -1132,7 +1133,7 @@ export class Partner {
   }
   doFollow(dt) {
     // out of sight and hearing: it doesn't know where you are, it goes and looks
-    if (!withYou(this)) { const c = this.wantCrouch(dt, this.you()); const o = findYou(this, dt, c) || this.idle(dt, c); this.moving = Math.abs(o.mx) + Math.abs(o.mz) > 0.05; return o; } // (stopped to look about isn't being stuck)
+    if (!withYou(this)) { this.stand = null; /* (the spot it had by you is old news: it doubled back to it) */ const c = this.wantCrouch(dt, this.you()); const o = findYou(this, dt, c) || this.idle(dt, c); this.moving = Math.abs(o.mx) + Math.abs(o.mz) > 0.05; return o; } // (stopped to look about isn't being stuck)
     this.find = null;
     const p = this.you(), crouch = this.wantCrouch(dt, p), pz = p.zone, mine = this.zone;
     // on your floor: a spot of its own near you, beside or a little ahead, by its own way
@@ -1602,14 +1603,15 @@ export class Partner {
   pathTo(x, z, dt, { run = false, crouch = false, stop = 0.4, onArrive = null, exact = false } = {}) {
     const g = this.kg, still = { mx: 0, mz: 0, crouch, run: false };
     this.repathT -= dt;
-    if (!this.path && this.soonT > G.t) return still; // (a door just opened, still swinging)
+    if (!this.path && (this.soonT > G.t || this.map.wait > G.t)) return still; // (a door just opened, still swinging)
     if (!this.path || this.repathT <= 0) {
       this.repathT = 0.8;
       const ac = this.avoidCost(x, z), seen = this.map.knows(this.level, x, z);
       // (no way with what it avoids, an open door's leaf round it included: tucked behind a leaf against the wall,
       // say. The plain way out first, round the leaf's free end). Only by what it has seen of the floor
       const np = seen ? g.findPath(this.pos.x, this.pos.z, x, z, ac ? 60000 : 25000, ac) || (ac ? g.findPath(this.pos.x, this.pos.z, x, z, 25000) : null) : null;
-      if (np) { this.path = np; this.pi = 1; this.edgeAt = null; this.blindT = 0; }
+      if (np && this.keepWay(np, x, z)) { this.edgeAt = null; this.blindT = 0; }
+      else if (np) { this.path = np; this.pi = 1; this.edgeAt = null; this.blindT = 0; }
       else {
         // somewhere it hasn't seen, or no way it knows of: on from the edge of what it knows, towards it, for so long
         this.blindT = (this.blindT || 0) + 0.8;
@@ -1625,6 +1627,17 @@ export class Partner {
     // shuffle the last few inches (that's how it ended up circling a point)
     if (!this.edgeAt && (dGoal < stop || (!exact && dGoal < Math.max(stop, 0.4) + 0.6 && Math.abs(angDiff(this.yaw, Math.atan2(-(x - this.pos.x), -(z - this.pos.z)))) > 1.3))) { this.path = null; if (onArrive) onArrive(true); return still; }
     return this.walkPath(dt, run, crouch, onArrive);
+  }
+  // two ways round something, much the same length: it keeps to the one it's on. (It turned about in the middle, and back again)
+  keepWay(np, x, z) {
+    const P = this.path, i = this.pi; if (!P || this.edgeAt || i >= P.length || this.speed < 0.3) return false;
+    const e = P[P.length - 1]; if (Math.hypot(e[0] - np[np.length - 1][0], e[1] - np[np.length - 1][1]) > 0.8) return false;
+    const a = P[i], b = np[Math.min(1, np.length - 1)], ax = a[0] - this.pos.x, az = a[1] - this.pos.z, bx = b[0] - this.pos.x, bz = b[1] - this.pos.z;
+    if (ax * bx + az * bz > 0.3 * Math.hypot(ax, az) * Math.hypot(bx, bz)) return false; // (the same way on: the fresh one)
+    const len = (Q, k) => { let n = Math.hypot(Q[k][0] - this.pos.x, Q[k][1] - this.pos.z); for (let q = k + 1; q < Q.length; q++) n += Math.hypot(Q[q][0] - Q[q - 1][0], Q[q][1] - Q[q - 1][1]); return n; };
+    if (len(P, i) > len(np, Math.min(1, np.length - 1)) * 1.3 + 1) return false;
+    let px = this.pos.x, pz = this.pos.z; for (let q = i; q < P.length; q++) { if (!this.kg.walkLine(px, pz, P[q][0], P[q][1])) return false; px = P[q][0]; pz = P[q][1]; }
+    return true;
   }
   walkPath(dt, run, crouch, onArrive) {
     // making for the edge of what it knows and getting nowhere (something in the way it can't make out): another edge
