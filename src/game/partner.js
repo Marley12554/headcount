@@ -2000,6 +2000,13 @@ export class Partner {
       if (this.saw === 'thing') { this.mode = 'return'; this.path = null; }
       else if (!this.at) {
         const cf = this.careful;
+        // no way he knows of to the very spot (tucked in behind something, say): having it in plain sight from close by is a
+        // look at it, and he doesn't go all over the floor for a way there. (He'd be gone for a minute.)
+        if (this.edgeAt && !this.goalDoor && this.blindT > 2 && (this.speed < 0.6 || this.map.knows(this.level, this.goal.x, this.goal.z))) {
+          const h = this.headPos(tv), F = this.zone.floor;
+          if (Math.hypot(this.goal.x - this.pos.x, this.goal.z - this.pos.z) < 5 && !F.grid.losBlocked(h.x, h.y - F.y, h.z, this.goal.x, 1.2, this.goal.z)) { this.edgeAt = null; this.path = null; this.blindT = 0; this.at = true; this.lookT = 0; return { mx: 0, mz: 0, crouch: cf, run: false }; }
+        }
+        if (this.edgeAt && (this.blindT || 0) > 20) { this.edgeAt = null; this.path = null; this.blindT = 0; this.mode = 'return'; this.at = false; this.noWay = true; return { mx: 0, mz: 0, crouch: cf, run: false }; }
         return this.pathTo(this.goal.x, this.goal.z, dt, { stop: cf ? 2.0 : 0.5, crouch: cf, run: !cf && this.tense < 0.4 && Math.hypot(this.goal.x - this.pos.x, this.goal.z - this.pos.z) > 3, onArrive: (ok) => {
           if (ok === false) { this.mode = 'return'; this.at = false; this.noWay = true; return; }
           // uneasy: it looks from where it is, from the doorway, and doesn't go in
@@ -2097,7 +2104,7 @@ export class Partner {
   perceive() {
     const mo = G.monster, f = this.onFloor ? this.zone.floor : null;
     const same = mo && mo.active && mo.level !== null && mo.level === this.level && f;
-    const was = this.seeing;
+    const was = this.seeing; if (was) this.sawTill = G.t; // (the last moment he had it in sight)
     this.seeing = false;
     if (!same) {
       // out on the landing, seen through the stair door: it's at the door, as far as he's concerned
@@ -2140,7 +2147,8 @@ export class Partner {
   // unless it starts coming
   onSighting(escalate = false) {
     const p = G.player, mo = G.monster, enc = mo && mo.enc;
-    if (enc !== this.warnEnc) { this.warnEnc = enc; this.warnedCalm = false; this.warnedRun = false; }
+    // (out of his sight for a good while is a new encounter too, though it's still about the same thing it was)
+    if (enc !== this.warnEnc || G.t - (this.sawTill ?? -99) > 25) { this.warnEnc = enc; this.warnedCalm = false; this.warnedRun = false; }
     const dMo = mo ? Math.hypot(mo.pos.x - this.pos.x, mo.pos.z - this.pos.z) : 99;
     const dPMo = mo ? Math.hypot(mo.pos.x - p.pos.x, mo.pos.z - p.pos.z) : 99;
     // coming for someone, or right on top of one of you; or it has gone on ahead alone and the thing is there in
