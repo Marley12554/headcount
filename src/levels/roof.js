@@ -113,8 +113,9 @@ function buildParapet(floor, B, g) {
   ST.gateMesh = gate;
   const latch = new THREE.Vector3(40.0, floor.y + 0.95, 0.5);
   floor.interact({
-    pos: () => { const a = gate.rotation.y; return latch.set(38.9 + Math.cos(a) * 1.1, floor.y + 0.95, 0.69 - Math.sin(a) * 1.1); },
-    radius: 0.22, reach: 1.9, looseAim: true,
+    pos: () => { const a = gate.rotation.y; return latch.set(38.9 + Math.cos(a) * 0.75, floor.y + 0.8, 0.69 - Math.sin(a) * 0.75); },
+    radius: 0.36, noOcclusion: true, // (the whole of the gate, from right up against it too)
+    reach: 1.9, looseAim: true,
     enabled: () => !ST.gateBusy && !ST.riding, verb: () => (ST.gateOpen ? 'Close' : 'Open'),
     use: () => {
       ST.gateBusy = true;

@@ -8,6 +8,7 @@ import { M, defineMat } from '../render/materials.js';
 import { canvasTex, label } from '../render/textures.js';
 import { G } from '../game/state.js';
 import { keep, takes } from '../game/save.js';
+import { youSay } from '../game/earshot.js';
 import { note, sign, plate, tween, wait, readNote, takeIntoHand } from '../game/things.js';
 import { heldModel } from '../game/viewmodel.js';
 import { coreDressing, emergency, screen, camPath } from './common.js';
@@ -173,7 +174,7 @@ function haverlyDoorBefore() {
 
 function releaseDoor() {
   if (ST.released) return;
-  ST.released = true;
+  ST.released = true; youSay('That did something.', 2.6);
   const d = ST.door;
   const pos = { x: d.mid.x, y: d.y + 1.6, z: d.mid.z };
   G.audio.play('maglock', { pos, vol: 0.9 });
@@ -543,7 +544,7 @@ function drawerSetup(floor, B, dx, dz) {
   });
   const _w = new THREE.Vector3();
   floor.interact({
-    pos: () => { front.getWorldPosition(_w); return _w.clone(); }, radius: 0.2, reach: 1.7, looseAim: true,
+    pos: () => { front.getWorldPosition(_w); return _w.clone(); }, verb: () => (ST.drawerOpen ? 'Close' : 'Open'), radius: 0.2, reach: 1.7, looseAim: true,
     enabled: () => !ST.busy,
     use() {
       ST.busy = true;
