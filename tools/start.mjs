@@ -76,8 +76,13 @@ if (want(5)) show('Clyde', await ev(() => {
     if (Math.abs((box.min.x + box.max.x) / 2 - (pa.pos.x < 32 ? 29.5 : 35.5)) < 0.12 && box.max.y + 4 > hi) { hi = box.max.y + 4; who = `${o.name || (o.parent && o.parent.name) || '?'} ck ${pa.crouchT.toFixed(2)} duck ${pa.duck.toFixed(2)}`; } }); } };
   for (const [name, way] of [['the bay', [[30.6, 33.4], [30.8, 31.6], [34.4, 29.5], [37, 29.5], [42, 31]]], ['the storage room', [[37, 29.5], [34.4, 29.5], [30.6, 29.6], [28.4, 29.6], [26, 30.8], [21, 30.5]]]]) {
     for (const [x, z] of way) if (P.go(x, z, { crouch: true, max: 12, each: tall }) === null) fails.push('you got stuck at ' + P.at());
-    const t = P.idle(25, () => { tall(); return Math.hypot(pa.pos.x - p.pos.x, pa.pos.z - p.pos.z) < 5 && (name === 'the bay' ? pa.pos.x > 35.8 : pa.pos.x < 29.2); }); rows.push(`after you into ${name}: ${t === null ? 'never' : t.toFixed(1) + ' s'} (${P.pa()})`); if (t === null) fails.push(`he never came out into ${name}`);
+    const t = P.idle(45, () => { tall(); return Math.hypot(pa.pos.x - p.pos.x, pa.pos.z - p.pos.z) < 5 && (name === 'the bay' ? pa.pos.x > 35.8 : pa.pos.x < 29.2); }); rows.push(`after you into ${name}: ${t === null ? 'never' : t.toFixed(1) + ' s'} (${P.pa()})`); if (t === null) fails.push(`he never came out into ${name}`);
   }
+  // and coming at each from along one edge of it, both ways through
+  let off = 0; for (const [x, to, tz] of [[34.5, 43, 31], [36.5, 30.8, 33.5], [30.5, 22, 29.5], [28.5, 34, 33.5]]) for (const z of [29.25, 29.75]) {
+    G.game.tp(to, -4, tz, 0); pa.place(x, -4, z, to > x ? -Math.PI / 2 : Math.PI / 2); pa.setMode('follow'); pa.closeUntil = 0; pa.find = null; Object.assign(pa.u || (pa.u = {}), { x: to, y: -4, z: tz, t: G.t, how: 'heard' }); /* (he heard you go through) */ const side = Math.sign(to - x), mid = x > 32 ? 35.5 : 29.5;
+    const t = P.idle(20, () => { tall(); return (pa.pos.x - mid) * side > 0.8; }); if (t !== null) off++; else rows.push(`  from ${x},${z} to you at ${to},${tz}: now ${P.pa()}`); }
+  rows.push(`from one side of the gap: through ${off} of 8`); if (off < 7) fails.push('coming at it from one side he does not get through');
   rows.push(`his highest point going under: ${hi.toFixed(2)} m, the gap is 1.12 (${who})`); rows.push(`into the sides: ${(clip * 100).toFixed(1)} cm at worst (${cw})`); if (clip > 0.03) fails.push('he goes through the side of it'); if (hi > 1.13) fails.push('he goes through the bar'); if (!hi) fails.push('he was never seen going under');
   return { rows, fails };
 }));

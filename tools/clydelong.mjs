@@ -34,7 +34,7 @@ const r = await ev(([mins, seed]) => {
   const floors = [-1, 0, 1, 2];
   const out = [];
   for (const L of floors) {
-    const f = G.world.floors.get(L), g = f.grid, Y = L * 4;
+    const f = G.world.floors.get(L), g = f.grid, Y = L * 4; for (const d of f.doors) d.lock = null; // (this walker goes through locked doors, which he can't)
     // random walkable spots, reachable from the start
     const s = g.nearestWalkable(30, 12, 8); G.game.tp((s[0] + 0.5) * 0.2, Y, (s[1] + 0.5) * 0.2, 0, 0); pa.place(G.player.pos.x + 1.5, Y, G.player.pos.z + 0.5, 0); pa.setMode('follow'); pa.closeUntil = 0; lastPos.copy(pa.pos); lastYaw = pa.yaw;
     const until = G.t + mins * 60 / floors.length;
@@ -64,7 +64,7 @@ const r = await ev(([mins, seed]) => {
   return { M, perMin, kinds, out, minutes: M.frames / 30 / 60 };
 }, [mins, seed]);
 const M = r.M, fails = [];
-console.log(`${r.minutes.toFixed(1)} minutes on floors 0, 3, 7`);
+console.log(`${r.minutes.toFixed(1)} minutes on floors ${r.out.map((o) => o.split(' ')[1].slice(0, -1)).join(', ')}`);
 console.log(`spinning on the spot: worst ${M.spin.toFixed(1)} rad in 2 s`);
 console.log(`dithering (4+ new spots in 10 s while you stood still): ${M.ditherSwitches}`);
 console.log(`standing idle in a doorway: ${M.idleFrames ? (100 * M.doorIdle / M.idleFrames).toFixed(1) : 0}% of idle time`);

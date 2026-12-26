@@ -771,10 +771,14 @@ export class Partner {
       if (spot) { this.setMode('hide'); this.goal = spot; } else { this.setMode('wait'); this.hideHere = true; }
       this.pendingSeek = { t: G.t + 12 };
       this.say('stayHid', { now: true });
+      this.lostYou(this.youAt);
       return;
     }
     this.startSeek(this.youAt, 'seekYou');
+    this.lostYou(this.youAt);
   }
+  // you've woken up somewhere else: having seen you here a moment ago doesn't mean you're here. You'll be back at the start
+  lostYou(at) { this.find = null; this.lastSawP = null; this.u = { x: at.x, y: at.level * 4, z: at.z, zone: G.player.zone, t: G.t - 5, how: 'guess', vx: 0, vz: 0, speed: 0 }; }
   // up again where you both start, in the office by the bay
   revive() {
     this.alive = true; this.dead = false; this.fallT = undefined; this.deadT = 0; this.lift = 0;
@@ -798,7 +802,7 @@ export class Partner {
   // the flights. It drops it the moment it sees you
   doSeek(dt) {
     const p = G.player, here = this.zone;
-    if (this.lastSawP && G.t - this.lastSawP.t < 0.5 && Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) < 18) { this.seekAfter = 0; this.setMode('follow'); this.sayReunion(); return this.idle(dt, false); }
+    if (this.lastSawP && G.t - this.lastSawP.t < 0.5 && Math.abs(p.pos.y - this.pos.y) < 2.5 && Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) < 18) { this.seekAfter = 0; this.setMode('follow'); this.sayReunion(); return this.idle(dt, false); }
     if (!here) return this.idle(dt, false);
     const lvl = here.kind === 'floor' ? here.level : here.kind === 'stair' ? Math.round(this.pos.y / 4) : null;
     if (lvl === null) { this.setMode('follow'); return this.idle(dt, false); }
@@ -1076,7 +1080,15 @@ export class Partner {
     if (gap) {
       const X = gap.axis === 'x', ahead = X ? (Math.cos(this.yaw) >= 0 ? 0 : Math.PI) : (Math.sin(this.yaw) >= 0 ? Math.PI / 2 : -Math.PI / 2);
       this.yaw = dampAngle(this.yaw, ahead, 9, dt);
-      return { mx: 0, mz: Math.cos(angDiff(ahead, want)) < -0.25 ? 0.6 : -0.8, crouch: true, run: false };
+      // and down the middle of it: come in along one edge, he sidesteps in front of it first, then goes. (Sidestepping in the
+      // gap itself would put a foot through the frame)
+      const err = (gap.a0 + gap.a1) / 2 - (X ? this.pos.x : this.pos.z), c = gap.c - (X ? this.pos.z : this.pos.x), on = Math.cos(angDiff(ahead, want)) < -0.25 ? 0.6 : -0.8;
+      if (Math.abs(c) > 0.32 && c * (X ? -Math.cos(want) : -Math.sin(want)) > 0) {
+        if (Math.abs(err) > 0.06) { this.gapT = 0; return { mx: clamp(err * (X ? Math.cos(this.yaw) : -Math.sin(this.yaw)) * 4, -0.5, 0.5), mz: Math.abs(c) < 0.5 ? -0.25 * Math.sign(on) : 0, crouch: true, run: false }; }
+        // (and a moment there, bending down, for his feet to come together)
+        if ((this.gapT = (this.gapT || 0) + dt) < 0.4) return { mx: 0, mz: 0, crouch: true, run: false };
+      } else this.gapT = 0;
+      return { mx: 0, mz: on, crouch: true, run: false };
     }
     // a loose spot beside you that has ended up just behind it isn't worth turning round for: it stops instead
     // of spinning on the spot. (A step of a route is: it turns and walks it)
@@ -1251,6 +1263,11 @@ export class Partner {
       this.thinkT = 0.5;
       const U = {};
       U.regroup = (!los && dP > 3) || dP > 9 ? 0.6 + Math.min(1, Math.max(0, dP - 6) / 8) + (los ? 0 : 0.4) : 0;
+      // in view but a way off, through a doorway or a window, and no nearer for a while: it found nowhere to stand by you
+      // on the floor it knows. So it comes to you, and sees the rest as it goes
+      this.farT = dP > (close ? 3.6 : 4.8) && dP > (this.farD ?? 99) - 0.7 && p.speed < 1 ? (this.farT || 0) + 0.5 : 0;
+      if (!this.farT) this.farD = dP;
+      if (this.farT > 1.4) U.regroup = Math.max(U.regroup, 2.2);
       U.accompany = 0.7 + (close ? 0.5 : 0) + this.tense * 0.6;
       U.scout = this.scoutWorth(close, dP);
       if (this.goalName && U[this.goalName] !== undefined) U[this.goalName] += 0.25;

@@ -7,7 +7,7 @@
 //
 // It is only ever written from a moment you could have been stood still in: never half way through a climb, a door
 // being forced or a catch. While one of those is going on, the last such moment (under a second old) is what's kept.
-import { BOTTOM_FLOOR, CLAIMS, TOP, ROOF, ROOF_Y, STACK_ID } from '../world/tower.js';
+import { BASEMENT, CLAIMS, TOP, ROOF, ROOF_Y, STACK_ID } from '../world/tower.js';
 import { G, floorName } from './state.js';
 import { BUILD } from './pwa.js';
 import { nearestStair, STAIRS } from '../world/mapdraw.js';
@@ -300,7 +300,7 @@ function putMonster(m, s, all) {
   if (m.fed) {
     // it had just had you. It's done there, and it isn't stood waiting where you come round: it has walked off by then
     B.lastAt = { level: at.L, x: at.x, z: at.z }; B.afterRespawn({ L: G.checkpoint.L, x: p.pos.x, z: p.pos.z });
-    if (at.where === 'floor' && at.L === G.checkpoint.L && Math.hypot(at.x - p.pos.x, at.z - p.pos.z) < 24) { const to = mo.farFrom(p.pos); if (to && B.go(to, { speed: 2.4 })) for (let i = 0; i < 1200 && B.walk(1 / 30); i++); }
+    if (at.where === 'floor' && at.L === (G.checkpoint.L ?? 0) && Math.hypot(at.x - p.pos.x, at.z - p.pos.z) < 24) { const to = mo.farFrom(p.pos); if (to && B.go(to, { speed: 2.4 })) for (let i = 0; i < 1200 && B.walk(1 / 30); i++); }
     return;
   }
   if (!plan || mo.moved || !PLANS.has(plan)) { if (K.belief) B.setPlan('search', 'where it was', { force: true, from: K.belief.t }); return; }
@@ -329,7 +329,7 @@ function spot(m) {
     if (best) return off('nobody can stand there', { ...q, x: best[0], z: best[1] });
   }
   // nowhere at all: the nearest floor there is, away from its stairs
-  const y = Number.isFinite(m.y) ? m.y : BOTTOM_FLOOR * 4, PL = Math.round(G.player.pos.y / 4), L = [...w.floors.keys()].filter((l) => l <= TOP && l !== PL).sort((a, b) => Math.abs(a * 4 - y) - Math.abs(b * 4 - y))[0];
+  const y = Number.isFinite(m.y) ? m.y : BASEMENT * 4, PL = Math.round(G.player.pos.y / 4), L = [...w.floors.keys()].filter((l) => l <= TOP && l !== PL).sort((a, b) => Math.abs(a * 4 - y) - Math.abs(b * 4 - y))[0];
   let best = null, bd = -1; if (L !== undefined) for (const c of mo.candidates(L).all) { const d = nearestStair(c[0], c[1], L).toDoor(c[0], c[1]); if (d > bd) { bd = d; best = c; } }
   return best && off('it was nowhere', { where: 'floor', L, x: best[0], y: L * 4, z: best[1], yaw: 0 });
 }

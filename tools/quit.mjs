@@ -87,7 +87,7 @@ if (want('caught')) for (const [name, when] of mine([['as it takes hold', 'mo.t 
   // (gone without a word to the page, as a phone does it: what was already written counts)
   const b = name === 'as it takes hold' ? await (async () => { await ev(() => { __G.saves = false; }); await page.reload(); await ready(); return ev(() => { document.getElementById('contBtn').click(); __G.game.sim(1 / 30); return L(); }); })() : await cont();
   if (cl) must(b.clyde === 'dead' && b.st === 'play' && Math.hypot(a.x - b.x, a.z - b.z) < 0.1, `he's gone (${b.clyde}), and it's still there, ${b.plan}`);
-  else must(b.deaths === 1 && b.me[1] < 1 && b.st === 'play' && b.active && b.plan === 'fed' && b.L === a.L, `it counted: ${b.deaths} death, you're in the safe room, it's ${b.plan} on ${b.L}`);
+  else must(b.deaths === 1 && Math.abs(b.me[1] + 4) < 1 && b.st === 'play' && b.active && b.plan === 'fed' && b.L === a.L, `it counted: ${b.deaths} death, you're in the safe room, it's ${b.plan} on ${b.L}`);
   const q = await ev(walk, ['walk', seed0 + 900, 1, false, 9, false, false, false, true, true, null, false]); must(q.W.off < 0.1 && q.W.badT < 1 && !q.jumps, `and goes on from there, walked ${q.W.walked.toFixed(0)} m`);
 }
 console.log(fails ? `${fails} FAILED` : 'PASS'); await close(); process.exit(fails ? 1 : 0);
