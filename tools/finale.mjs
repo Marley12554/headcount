@@ -79,7 +79,19 @@ const boardI = await ev(() => __G.itemNear(3, 39.5, 12.7, -0.25));
 console.log('roof items', ksI, slI, gateI, boardI);
 await use('key switch', 3, ksI);
 await gwait(1.5);
-await use('slew', 3, slI, 'hold', 8.6);
+// swinging it out is worked by hand (levels/bmuctl.js): hold to lift, let go, hold to swing it, let it settle, hold to lower.
+// Real presses of the space bar, going by what the thing itself is doing
+must(!(await ev(() => { const g = __G.interact.items.find((q) => q.platform); return __G.roofST.deployed || !g; })), 'still in when you come to it');
+await use('slew', 3, slI); await gwait(0.6);
+must(await ev(() => !!__G.atWork), 'at the controls');
+{ let on = 0, was = 0; const t9 = await ev(() => __G.t);
+  for (let i = 0; i < 9000; i++) {
+    const [s, w, a, dep, trip, t] = await ev(() => { const R = __G.roofST; return [R.s, R.w, Math.hypot(R.q, R.qv / 2.4), R.deployed, R.trip, __G.t]; }); if (dep || t - t9 > 90) break;
+    const k = trip ? 0 : s < 1.5 ? 1 : s < 6.5 ? (s < 4.5 || w < 0.12 ? 2 : 0) : a < 0.08 || s > 6.6 ? 3 : 0; was = on; on = k;
+    if (on !== was) { await page.keyboard.up('Space'); if (on) { await gwait(0.1); await page.keyboard.down('Space'); } } await new Promise((q) => setTimeout(q, 12));
+  }
+  await page.keyboard.up('Space'); must(await ev(() => __G.roofST.deployed), `swung out by hand, ${(await ev(() => __G.t) - t9).toFixed(0)} s`); await gwait(1.6); must(await ev(() => !__G.atWork), 'and off the controls again');
+}
 await shot('e_slewed');
 await use('gate', 3, gateI); await gwait(2); // it takes 1.5 s to swing round, and only then can you board
 const tKey = await ev(() => __G.t);
