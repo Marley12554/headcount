@@ -29,7 +29,7 @@ const r = await ev(([mins, seed, dbg]) => { window.__dbgLog = dbg;
     if (mo.state === 'kill' && !M._k) { M._k = true; M.kills++; }
     if (mo.state !== 'kill') M._k = false;
   };
-  const floors = [0, -1, -2];
+  const floors = [0, -1, 1];
   // you on foot from floor to floor: out of the stair door, the flights, in at the other door
   const walkTo = (L1) => {
     const p = G.player, L0 = p.zone.level, f0 = G.world.floors.get(L0);
