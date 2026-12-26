@@ -15,7 +15,7 @@ const r = await ev((mode, noDoors) => {
   G.checkpoint = { x: 45.6, y: 0, z: 8.5, yaw: Math.PI / 2 };
   let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const trials = [];
-  for (const L of [0, 3, -1, -2]) for (let k = 0; k < 4; k++) trials.push(L);
+  for (const L of [0, ...G.tower.UPPER.slice(0, 2), -1]) for (let k = 0; k < 4; k++) trials.push(L);
   let esc = 0, missed = 0, n = 0, rows = [];
   for (const L of trials) {
     const f = G.world.floors.get(L), g = f.grid, C = mo.candidates(L).all;
