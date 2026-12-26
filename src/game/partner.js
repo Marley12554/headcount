@@ -1127,7 +1127,7 @@ export class Partner {
   explore(x, z, dt, { run = false, crouch = false } = {}) {
     if (this.map.wait > G.t) return { mx: 0, mz: 0, crouch, run: false }; // (a door he has just opened)
     const E = this.edgeAt; this.edgeT = (this.edgeT || 0) - dt;
-    if (!E || this.edgeT <= 0 || !this.path) { this.edgeT = 1; const e = this.map.edge(this.zone.floor, x, z, E && E.key); this.edgeAt = e; if (!e) return this.map.soon() ? { mx: 0, mz: 0, crouch, run: false } : null; if (!E || e.key !== E.key || !this.path) { this.path = e.path; this.pi = 1; } }
+    if (!E || this.edgeT <= 0 || !this.path) { this.edgeT = 1; const e = this.map.edge(this.zone.floor, x, z, E && E.key); this.edgeAt = e; if (!e) return this.map.soon() ? { mx: 0, mz: 0, crouch, run: false } : null; if (!E || e.key !== E.key || !this.path || this.offPath()) { this.path = e.path; this.pi = 1; } }
     if (Math.hypot(this.edgeAt.x - this.pos.x, this.edgeAt.z - this.pos.z) < 0.45) { this.map.give(this.edgeAt.key); this.edgeAt = null; this.path = null; return { mx: 0, mz: 0, crouch, run: false }; }
     return this.walkPath(dt, run, crouch, null);
   }
@@ -1625,7 +1625,7 @@ export class Partner {
         // somewhere it hasn't seen, or no way it knows of: on from the edge of what it knows, towards it, for so long
         this.blindT = (this.blindT || 0) + 0.8;
         const e = this.blindT < 70 ? this.map.edge(this.zone.floor, x, z, this.edgeAt && this.edgeAt.key) : null;
-        if (e) { if (!this.edgeAt || !this.path || this.edgeAt.key !== e.key) { this.path = e.path; this.pi = 1; } this.edgeAt = e; }
+        if (e) { if (!this.edgeAt || !this.path || this.edgeAt.key !== e.key || this.offPath()) { this.path = e.path; this.pi = 1; } this.edgeAt = e; }
         else if (this.map.soon()) { this.edgeAt = null; this.path = null; this.soonT = G.t + 0.3; return still; }
         else { this.edgeAt = null; this.path = null; this.blindT = 0; if (onArrive) onArrive(false); return still; }
       }
@@ -1638,6 +1638,9 @@ export class Partner {
     return this.walkPath(dt, run, crouch, onArrive);
   }
   // two ways round something, much the same length: it keeps to the one it's on. (It turned about in the middle, and back again)
+  // slid off his way round the wrong side of something: the next point of it isn't a straight walk from here any more. (He held
+  // on to it as long as he was making for the same place, and pushed at the desk between)
+  offPath() { const P = this.path; if (!P || !P.length) return true; const w = P[Math.min(this.pi, P.length - 1)]; return this.speed < 0.6 && !this.kg.walkLine(this.pos.x, this.pos.z, w[0], w[1]); }
   keepWay(np, x, z) {
     const P = this.path, i = this.pi; if (!P || this.edgeAt || i >= P.length || this.speed < 0.3) return false;
     const e = P[P.length - 1]; if (Math.hypot(e[0] - np[np.length - 1][0], e[1] - np[np.length - 1][1]) > 0.8) return false;
