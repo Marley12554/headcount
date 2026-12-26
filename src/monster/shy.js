@@ -172,6 +172,12 @@ export function nook(B, level, tries = 26) {
   }
   return best && { where: 'floor', level, x: best[0], z: best[1] };
 }
+// on the stairs, with someone there: off them by the nearest door that isn't past them, to somewhere quiet on that floor
+export function offTheStairs(B, at) {
+  const st = B.stair, y = B.mo.pos.y, up = y - at.y > 0.3 ? 1 : y - at.y < -0.3 ? -1 : 0, ok = (l) => { const d = st.has(l) && st.door(l); return d && d.monsterOk !== false && !(Math.abs(at.y - l * 4) < 1.5 && toDoor(st, at.x, at.z) < 5); };
+  const near = [...G.world.floors.keys()].filter(ok).sort((a, b) => Math.abs(a * 4 - y) - Math.abs(b * 4 - y)), L = near.find((l) => !up || (l * 4 - y) * up > -0.5) ?? near[0];
+  return L === undefined ? null : nook(B, L, 14);
+}
 // which other floor to go off to (st: by that stairwell, so one that it goes to)
 function otherFloor(B, L, st = null) {
   const me = B.myPlace().level, K = B.k; let best = null, bs = -1e9;

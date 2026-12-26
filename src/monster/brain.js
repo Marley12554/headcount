@@ -354,12 +354,15 @@ export class Brain {
     // biding its time, and you're coming its way without knowing: it hears that, and is gone from there before you round the
     // corner (there's nothing to earn in being tripped over)
     const near = G.state === 'play' && this.where === 'floor' && p.zone && p.zone.kind === 'floor' && p.zone.level === mo.level ? Math.hypot(p.pos.x - mo.pos.x, p.pos.z - mo.pos.z) : 99, coming = this.pApproach || 0;
-    if (!this.shy && !due && near < (coming > 0.8 ? 7.5 : 3.5) && !['hunt', 'fed', 'stare'].includes(this.plan) && G.t - Math.max(K.noticedEnd ?? -1e9, this.noticed ? G.t : -1e9) > 3 && (this.plan !== 'retreat' || this.planT > 1.5) && G.t > (this.giveT || 0) && (this.seeP || (b && b.who === 'player' && age < 1.5) || (near < 4 && !mo.blockedTo(p.pos)))) {
+    if (!this.shy && !due && near < (coming > 0.8 ? 7.5 : 3.5) && !['hunt', 'fed', 'stare'].includes(this.plan) && (coming < 0.5 || G.t - Math.max(K.noticedEnd ?? -1e9, this.noticed ? G.t : -1e9) > 3) && (this.plan !== 'retreat' || this.planT > (near < 2.6 ? 0.5 : 1.5)) && G.t > (this.giveT || 0) && (this.seeP || (b && b.who === 'player' && age < 1.5) || (near < 4 && !mo.blockedTo(p.pos)))) {
       const c = this.giveWay(p); if (c) { this.giveT = G.t + 1.5; this.setPlan('retreat', 'they are coming this way: gone before they get here', { force: true, spot: c, quick: near < 5 }); return; }
+    }
+    if (!this.shy && !due && this.where === 'stair' && !['hunt', 'fed', 'stare'].includes(this.plan) && (this.plan !== 'retreat' || this.planT > 2) && mo.pos.distanceTo(p.pos) < 5 && placeOf(p.pos, p.zone).where === 'stair' && nearestStair(p.pos.x, p.pos.z) === this.stair) {
+      const c = Shy.offTheStairs(this, p.pos); if (c) return this.setPlan('retreat', 'on the stairs, and they are too: off by the next door', { force: true, spot: c, quick: true });
     }
     // you've walked right up to it (seen or not, it knows you're there at arm's length): nothing lets its prey
     // bump into it. It takes you
-    if (G.state === 'play' && this.where === 'floor' && p.zone && p.zone.kind === 'floor' && p.zone.level === mo.level && this.plan !== 'hunt' && this.plan !== 'fed' && Math.hypot(p.pos.x - mo.pos.x, p.pos.z - mo.pos.z) < 1.8 && Math.abs(p.pos.y - mo.pos.y) < 1.2 && !mo.blockedTo(p.pos) && !(this.shy && Shy.slipsBy(this))) {
+    if (G.state === 'play' && (due || coming > 0.3 || this.shy) && this.where === 'floor' && p.zone && p.zone.kind === 'floor' && p.zone.level === mo.level && this.plan !== 'hunt' && this.plan !== 'fed' && Math.hypot(p.pos.x - mo.pos.x, p.pos.z - mo.pos.z) < 1.8 && Math.abs(p.pos.y - mo.pos.y) < 1.2 && !mo.blockedTo(p.pos) && !(this.shy && Shy.slipsBy(this))) {
       this.believe({ who: 'player', where: 'floor', level: mo.level, x: p.pos.x, y: p.pos.y, z: p.pos.z, kind: 'seen', vx: 0, vz: 0 });
       return this.setPlan('hunt', 'they walked right up to it');
     }
@@ -1286,7 +1289,7 @@ export class Brain {
       this.nextGlimpse = Math.max(this.nextGlimpse, G.t + 25);
     }
     // (nearly on it: it doesn't dawdle)
-    if (this.goOpts && !this.due && this.where === 'floor' && Math.hypot(G.player.pos.x - mo.pos.x, G.player.pos.z - mo.pos.z) < 5) this.goOpts.speed = 4.2;
+    if (this.goOpts && !this.due && Math.abs(G.player.pos.y - mo.pos.y) < 4.5 && Math.hypot(G.player.pos.x - mo.pos.x, G.player.pos.z - mo.pos.z) < 5) this.goOpts.speed = 4.2;
     if (!this.walk(dt) || this.arrived()) {
       if (!this.due && G.t < (this.backoffUntil || 0)) { this.setPlan('roam', 'out of sight; it leaves them be'); this.legs = null; return; }
       this.setPlan('stalk', 'out of sight again', { hold: rand(8, 14) }); this.legs = []; this.li = 0;
@@ -1310,6 +1313,7 @@ export class Brain {
     return best && { where: 'floor', level: mo.level, x: best[0], z: best[1] };
   }
   coverSpot() {
+    if (this.where === 'stair') return Shy.offTheStairs(this, G.player.pos);
     const mo = this.mo, f = mo.floor; if (!f || this.where !== 'floor') return null;
     const E = G.player.eyePos(new THREE.Vector3()), cands = mo.candidates(mo.level).all, P = G.player.pos;
     let best = null, bs = -1e9;

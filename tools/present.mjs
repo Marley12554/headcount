@@ -47,6 +47,7 @@ const reach = async () => {
   const r = await ev(() => {
     const G = __G, mo = G.monster, B = mo.brain, p = G.player; for (let k = 0; k < 1200 && G.state !== 'play'; k++) G.game.sim(1 / 30); if (G.state !== 'play') return { skip: 'state ' + G.state };
     window.dispatchEvent(new Event('pagehide')); window.__raw = localStorage.getItem('headcount.run'); G.saves = false; const z = p.zone; if (!z || (z.kind !== 'floor' && z.kind !== 'stair')) return { skip: z ? z.kind : 'nowhere' };
+    { const q = z.floor && z.floor.safe; if (q && p.pos.x > q[0] && p.pos.x < q[2] && p.pos.z > q[1] && p.pos.z < q[3]) { G.game.tp(37.6, -4, 29.6, 0); G.game.sim(0.1); } } // (in the safe room it can't, ever: so from just outside it)
     if (G.partner) G.partner.enable(false); G.player.collideOff = false; const from = `${B.where} ${mo.level ?? (mo.pos.y / 4).toFixed(1)}`, L = Math.round(p.pos.y / 4); p.vel.set(0, 0); G.input.keys = {};
     if (B.plan === 'dormant') G.director.insideT = 1e4; B.backoffUntil = 0; B.fedUntil = 0; let t = 0, best = 1e9; const at = () => ({ where: z.kind, level: z.kind === 'floor' ? z.level : L, x: p.pos.x, y: p.pos.y, z: p.pos.z });
     while (t < 420) { if (t % 8 < 1 / 30 && mo.state !== 'kill') B.told(at(), 'hunt', 'test'); G.game.sim(1 / 30); t += 1 / 30; const d = mo.pos.distanceTo(p.pos); best = Math.min(best, d); if (mo.state === 'kill' || d < 1.6) return { t, from, you: `${z.kind} ${L}` }; }
