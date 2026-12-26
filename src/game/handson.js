@@ -3,7 +3,7 @@
 // middle of the screen), held and let go. The building goes on round you the whole time. Q and E (or a thumb on either side
 // of the screen) look back over that shoulder for as long as they're held: your hand can't work while you look, but looking
 // never costs you the job. A click or a tap on the notepad there holds it up in front of you, and that's the same: no work
-// gets done till it's back. The red X at its top right corner takes you off, facing whichever way you were looking (the user:
+// gets done till it's back. The red X at the top right corner of the work, in the same place whatever's up, takes you off, facing whichever way you were looking (the user:
 // a button you click or tap, not a key, and walking keys do nothing). With a mouse there's a cursor for it, drawn by the game:
 // the page keeps hold of the mouse, so there's nothing to win back afterwards.
 import * as THREE from 'three';
@@ -38,6 +38,9 @@ export function peekPose(k, base, out, { left = 1.45, right = 1.8, front = base.
   return out;
 }
 
+// how far to either side you can see, from the middle (radians)
+export const halfW = () => Math.atan(Math.tan(G.cam.fov * Math.PI / 360) * G.cam.aspect);
+
 // ---------------- standing at it ----------------
 // o.stand [x, z]     where your feet are (world)
 // o.off [x0, x1, z0, z1]  how far from there you can be when you step off it
@@ -45,6 +48,7 @@ export function peekPose(k, base, out, { left = 1.45, right = 1.8, front = base.
 // o.dim, o.dimTo     how far your light is turned down for it, so its hot spot doesn't bleach what you're working on,
 //                    and out to what distance
 // o.corner [x, y, z]  the top right corner of it, for the X (world), which sits just inside it (inside: 0, astride it)
+// o.high              on a touch screen that corner's in the middle of things: the X goes to the top of the view instead
 // o.keep [x, y, z]   something on it the X may never cover
 // o.look             { left, right, w }: how far round each look goes, and how briskly (6.2; less is slower)
 // o.work(dt, press, away)  press: the button's held. away: you're looking round
@@ -79,8 +83,8 @@ export function handsOn(o) {
     if (G.state !== 'play') { close(); return false; }
     // the red X takes you off it, at once, and nothing else you can press does: walking keys do nothing here. It sits at the
     // top right corner of the thing, where that is when you're facing the work, and stays there while you look round
-    o.eye(0, base); lens.fov = c.fov; lens.aspect = c.aspect; lens.updateProjectionMatrix(); lens.position.set(base.x, base.y, base.z); lens.rotation.set(base.pitch, base.yaw, 0, 'YXZ'); lens.updateMatrixWorld(); if (at.reading) o.pad.corner(corner).project(c); else corner.set(...o.corner).project(lens); // (with the pad up, at its corner)
-    const onX = G.ui.workX(dt, corner.x, corner.y, at.reading ? 0 : o.inside ?? 1, o.keep && !at.reading ? keep.set(...o.keep).project(lens) : null); if (onX && input.clicked) input.workBack = true;
+    o.eye(0, base); lens.fov = c.fov; lens.aspect = c.aspect; lens.updateProjectionMatrix(); lens.position.set(base.x, base.y, base.z); lens.rotation.set(base.pitch, base.yaw, 0, 'YXZ'); lens.updateMatrixWorld(); corner.set(...o.corner).project(lens);
+    const onX = G.ui.workX(dt, corner.x, corner.y, o.inside ?? 1, o.keep ? keep.set(...o.keep).project(lens) : null, !!o.high && input.touchMode); if (onX && input.clicked) input.workBack = true;
     if (input.workBack) { input.workBack = false; input.clicked = false; leave(); return false; }
     if (!input.down('KeyE')) eHeld = false;
     const I = input.workTouch || {}, L = input.down('KeyQ') || I.L, R = (input.down('KeyE') && !eHeld) || I.R;

@@ -104,14 +104,14 @@ export class UI {
   // near to it as keeps clear of the edges, the task and, on a phone, the two sides you look round with. True with the cursor on it
   // inn: 1 to sit fully on the thing, inside the corner; 0 to sit astride it
   // keep: something on it that has to stay in sight (-1 to 1 too)
-  workX(dt, nx, ny, inn = 1, keep = null) {
+  workX(dt, nx, ny, inn = 1, keep = null, high = false) {
     const el = this.xEl || (this.xEl = $('workX')), W = window.innerWidth, H = window.innerHeight; let q = this.xs;
     if (!q || (q.t -= dt) <= 0 || q.W !== W || q.H !== H) { // (measured now and then: it's the same for seconds on end)
       const t = $('task'), b = { left: t.offsetLeft, right: t.offsetLeft + t.offsetWidth, bottom: t.offsetTop + t.offsetHeight }, cs = getComputedStyle(el), n = q || {};
       this.xs = q = Object.assign(n, { t: 0.25, W, H, s: el.offsetWidth || 48, top: parseFloat(cs.scrollMarginTop) || 0, b: t.classList.contains('show') && !t.classList.contains('none') ? b : null }); // (where it's laid out: not where it's still sliding in from)
     }
     const h = q.s / 2, u = q.s / 46, gap = input.touchMode ? 12 : 40 * u, side = input.touchMode ? PEEK_W * W : 0, on = (v, a, z) => Math.min(z, Math.max(a, v));
-    const x0 = side + h + 8, x1 = W - side - h - 12, y0 = q.top + h + (input.touchMode ? 12 : 20 * u), y1 = H * 0.6, k0 = inn * (h + (input.touchMode ? 0 : 8 * u)); let x = on((nx + 1) / 2 * W - k0, x0, x1), y = on((1 - ny) / 2 * H + k0, y0, y1);
+    const x0 = side + h + 8, x1 = W - side - h - 12, y0 = q.top + h + (input.touchMode ? 12 : 20 * u), y1 = H * 0.6, k0 = inn * (h + (input.touchMode ? 0 : 8 * u)); let x = on((nx + 1) / 2 * W - k0, x0, x1), y = on((1 - ny) / 2 * H + k0, y0, y1); if (high) { x = Math.max(x0, q.b ? Math.min(x1, q.b.left - gap - h) : x1); y = y0; }
     if (q.b && x + h + gap > q.b.left && x - h - gap < q.b.right && y - h - Math.min(gap, 30 * u) < q.b.bottom) { const l = q.b.left - gap - h, d = q.b.bottom + Math.min(gap, 30 * u) + h; const hides = keep && Math.abs((keep.x + 1) / 2 * W - l) < h + 14 && Math.abs((1 - keep.y) / 2 * H - y) < h + 14; if (l >= x0 && x - l < d - y && !hides) x = l; else y = Math.min(d, y1); }
     if (q.x === undefined) { q.x = x; q.y = y; } else { const k = 1 - Math.exp(-9 * dt); q.x += (x - q.x) * k; q.y += (y - q.y) * k; }
     el.style.transform = `translate(${(q.x - h).toFixed(1)}px, ${(q.y - h).toFixed(1)}px)`;
@@ -119,6 +119,13 @@ export class UI {
     this.moveCursor(1 / 2.4); const over = this.onX(this.vcx * W, this.vcy * H); if (over !== q.over) { q.over = over; el.classList.toggle('on', over); } return over;
   }
   onX(x, y) { const q = this.xs; return !!q && q.x !== undefined && Math.abs(x - q.x) < q.s / 2 + 8 && Math.abs(y - q.y) < q.s / 2 + 8; }
+  // the parts of the screen a page held up can have [left, top, right, bottom], px: beside or under the red X and the task
+  padRoom() {
+    const W = window.innerWidth, H = window.innerHeight, q = this.xs, m = input.touchMode ? PEEK_W * W * 0.5 : W * 0.03, g = Math.max(8, H * 0.014), all = [m, g, W - m, H - g]; if (!q || q.x === undefined) return [all];
+    const h = q.s / 2 + g + 2, a = [q.x - h, q.y - h, q.x + h, q.y + h], b = q.b ? [q.b.left - g, 0, W, q.b.bottom + g] : a, l = Math.min(a[0], b[0]), d = Math.max(a[3], b[3]), out = [[m, g, l, H - g], [m, d, W - m, H - g]];
+    if (a[0] > b[0]) out.push([m, a[3], b[0], H - g]); else out.push([a[2], b[3], W - m, H - g], [m, a[3], b[0], H - g], [m, g, b[0], a[1]]);
+    const ok = out.filter((f) => f[2] - f[0] > 40 && f[3] - f[1] > 40); return ok.length ? ok : [all];
+  }
   peeked() { if (this.didPeek) return; this.didPeek = true; try { localStorage.setItem('hc_peek', '1'); } catch (e) { /* private mode */ } }
   vcOn(on) { if (on !== this.vcHot) { this.vcHot = on; this.vc.classList.toggle('on', on); } }
   // the look-behind keys, out of the way while you're using them
@@ -236,7 +243,7 @@ export class UI {
     document.body.classList.add('reading'); // on a phone the buttons and hotbar clear off the page (style.css)
     this.readPos = G.player ? { x: G.player.pos.x, z: G.player.pos.z } : null;
     this.paper.className = '';
-    if (n.style) this.paper.classList.add(n.style);
+    if (n.style) this.paper.classList.add(n.style); if (n.by) this.paper.classList.add(n.by);
     this.paperBody.innerHTML = n.html;
     const rf = this.paperBody.querySelector('#refface');
     if (rf) { if (!refURL) refURL = refFaceURL(); rf.innerHTML = `<img src="${refURL}" style="width:56%">`; }

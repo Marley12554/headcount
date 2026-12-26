@@ -2,10 +2,10 @@
 // brings it up big enough to read, and while it's up nothing gets done and nothing's paused; a click, letting go after
 // holding on to it, or looking round puts it back; the X still takes you off; everything fits on the page; no instructions on the
 // screen anywhere. At a computer's size and a small phone's.
-// usage: npm run dev && CHROME_PATH=... NO_DRAW=1 node tools/jotter.mjs     (about a minute)
+// usage: npm run dev && CHROME_PATH=... NO_DRAW=1 node tools/jotter.mjs [sizes]     (about a minute; sizes: a dozen more screens)
 import { open } from './harness.mjs';
 let bad = 0;
-for (const [w, h, phone] of [[1280, 720], [667, 375, true]]) {
+const all = process.argv.includes('sizes'); for (const [w, h, phone] of all ? [[1600, 900], [2560, 1440], [3440, 1440], [1366, 768], [1024, 768], [900, 900], [1280, 600], [956, 440, true], [874, 402, true], [844, 390, true], [812, 375, true], [1024, 768, true]] : [[1280, 720], [667, 375, true]]) {
   const { ev, page, close } = await open({ w, h }); await page.evaluate(() => document.fonts.load('40px Hand'));
   const r = await ev((phone) => {
     const G = __G, T = G.tower, I = G.input, out = [], fails = [], sim = (s) => { for (let i = 0; i < Math.round(s * 30); i++) { G.game.sim(1 / 30, null, 1 / 30); I.clicked = false; } }, must = (ok, what, got) => { (ok ? out : fails).push(what + (ok || got === undefined ? '' : ' ' + JSON.stringify(got))); return ok; };
@@ -23,8 +23,13 @@ for (const [w, h, phone] of [[1280, 720], [667, 375, true]]) {
       const P = A.pad, q = P.rect(G.cam), cx = (q[0] + q[2]) / 2, cy = (q[1] + q[3]) / 2, y0 = 0;
       must(q[0] > -30 && q[2] < W && q[1] > 0 && q[3] < H && cx > 8, `${name}: the pad's on the screen (${q.map(Math.round)})`); must(q[2] - q[0] >= 46 && q[3] - q[1] >= 46, `${name}: and big enough to hit`);
       must(!document.getElementById('work').querySelector('b') && !/hold|pull|let go/i.test(document.getElementById('hud').innerText), `${name}: nothing on the screen says how`, document.getElementById('hud').innerText);
+      const box = (id) => { const b = document.getElementById(id).getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; }, xw = box('workX');
       down(Math.max(4, cx), cy); sim(0.1); up(Math.max(4, cx), cy); sim(0.8); must(P.up && P.k > 0.97, `${name}: a ${phone ? 'tap' : 'click'} brings it up`, [P.up, P.k]);
-      { const c = P.corner(G.cam.position.clone()).project(G.cam), o = P.corner.length, tl = c.clone(), hh = (c.y + 1) / 2; void o; void tl; must(hh > 0.72 && hh < 1, `${name}: most of the screen's height (its top at ${(hh * 100).toFixed(0)}%)`); }
+      // where it is on the screen, held up, with what holds it: clear of the X and the task, and the X hasn't stirred
+      const now = () => { const [a, b] = P.size, r = [1e9, 1e9, -1e9, -1e9]; for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const v = P.group.localToWorld(G.cam.position.clone().set(x * (a / 2 + P.out[0]), y * b / 2 + (y > 0 ? P.out[1] : 0), 0)).project(G.cam), sx = (v.x + 1) / 2 * W, sy = (1 - v.y) / 2 * H; r[0] = Math.min(r[0], sx); r[1] = Math.min(r[1], sy); r[2] = Math.max(r[2], sx); r[3] = Math.max(r[3], sy); } return r.map(Math.round); };
+      { const r = now(), xb = box('workX'), tk = document.getElementById('task'), t = [tk.offsetLeft, tk.offsetTop, tk.offsetLeft + tk.offsetWidth, tk.offsetTop + tk.offsetHeight], apart = (a, b) => Math.max(b[0] - a[2], a[0] - b[2], b[1] - a[3], a[1] - b[3]);
+        must(Math.hypot(xb[0] - xw[0], xb[1] - xw[1]) < 2, `${name}: the X is where it was`, [xw, xb]); must(apart(r, xb) >= 5, `${name}: the page doesn't touch the X (${apart(r, xb).toFixed(0)} px)`, [r, xb]); must(apart(r, t) >= 4, `${name}: nor the task (${apart(r, t).toFixed(0)} px)`, [r, t]);
+        must(r[0] >= 0 && r[1] >= 0 && r[2] <= W && r[3] <= H, `${name}: all of it on the screen (${r})`); must((r[2] - r[0]) / W > 0.36 || (r[3] - r[1]) / H > 0.6, `${name}: and big enough to read: ${r[2] - r[0]} by ${r[3] - r[1]} px`); }
       const v0 = J.left(); if (phone) I.workTouch.act = true; else I.keys.Space = false; sim(0.6); if (phone) I.workTouch.act = false; must(J.left() <= v0 || name === 'wall', `${name}: nothing gets done with it up`, [v0, J.left()]); if (P.up !== true) { down(cx, cy); sim(0.1); up(cx, cy); sim(0.6); }
       if (!P.up) { must(false, `${name}: it stayed up`); continue; }
       const mid = [W * 0.45, H * 0.6]; down(...mid); sim(0.1); up(...mid); sim(0.7); must(!P.up && P.k < 0.02 && G.atWork === A, `${name}: another puts it back, and you're still at it`, [P.up, P.k]);

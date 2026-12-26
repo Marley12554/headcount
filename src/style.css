@@ -37,6 +37,9 @@ body.invOpen #hotbar, body.invOpen #hotName { opacity: 0; }
    ticked, the pen through every line of it, and faded; then it goes and the next is written */
 :root { --rui: var(--ui, 1); } /* (the buttons' scale: #hud has a smaller one of its own on a phone) */
 @font-face { font-family: 'Hand'; src: url(fonts/nanum-pen-script-latin-400-normal.woff2) format('woff2'); font-display: block; }
+/* the people who worked here (jotter.js): whoever kept the machines, and the crew who closed the rooms up. Not your hand */
+@font-face { font-family: 'Hand Plant'; src: url(fonts/kalam-latin-400-normal.woff2) format('woff2'); font-display: block; }
+@font-face { font-family: 'Hand Crew'; src: url(fonts/covered-by-your-grace-latin-400-normal.woff2) format('woff2'); font-display: block; }
 #task { --t: calc(36px * var(--ui)); --lh: calc(31px * var(--ui)); --s: calc(1px * var(--ui)); position: absolute; right: calc(calc(28px * var(--ui)) + env(safe-area-inset-right)); top: calc(calc(20px * var(--ui)) + env(safe-area-inset-top)); width: max-content; max-width: min(calc(360px * var(--ui)), 34vw); visibility: hidden; opacity: 0; transition: opacity .25s, visibility 0s .25s; font: 400 var(--t)/var(--lh) 'Hand', 'Bradley Hand', 'Segoe Print', cursive; color: #f3ecd8; text-shadow: 0 0 calc(2 * var(--s)) #000, 0 0 calc(3 * var(--s)) rgba(0,0,0,.9), 0 var(--s) calc(7 * var(--s)) rgba(0,0,0,.75); pointer-events: none; }
 #task.show { visibility: visible; opacity: 1; transition: opacity .25s; }
 #task h4 { position: relative; display: inline-block; margin: 0 0 calc(var(--t) * .3); font: inherit; font-size: 1.14em; line-height: .9; }
@@ -112,7 +115,8 @@ body.touch #hotbar { pointer-events: auto; }
 #paper.email { font-family: Arial, sans-serif; font-size: calc(14.5px * var(--ui)); }
 #paper.log { background: #cfcab8; }
 /* a page of somebody's notepad (jotter.js), in their hand */
-#paper.pad { --l: calc(32px * var(--ui)); width: min(calc(520px * var(--ui)), 74vw); padding: calc(34px * var(--ui)) calc(30px * var(--ui)) calc(16px * var(--ui)); font: 400 calc(var(--l) * .92)/var(--l) 'Hand', 'Bradley Hand', cursive; color: #23293c; background: radial-gradient(circle at 50% 11px, #14120e 3px, transparent 3.7px) 0 0 / 16px 22px repeat-x, repeating-linear-gradient(transparent 0 calc(var(--l) - 1px), rgba(66,92,130,.3) calc(var(--l) - 1px) var(--l)) 0 calc(var(--l) * .95), #cfc6aa; }
+#paper.pad { --l: calc(32px * var(--ui)); width: min(calc(520px * var(--ui)), 74vw); padding: calc(34px * var(--ui)) calc(30px * var(--ui)) calc(16px * var(--ui)); font: 400 calc(var(--l) * .92)/var(--l) var(--hand, 'Hand Plant'), 'Bradley Hand', cursive; color: #23293c; background: radial-gradient(circle at 50% 11px, #14120e 3px, transparent 3.7px) 0 0 / 16px 22px repeat-x, repeating-linear-gradient(transparent 0 calc(var(--l) - 1px), rgba(66,92,130,.3) calc(var(--l) - 1px) var(--l)) 0 calc(var(--l) * .95), #cfc6aa; }
+#paper.pad.crew { --hand: 'Hand Crew'; }
 #paper.pad h1 { font: inherit; font-size: 1.16em; letter-spacing: 0; text-transform: none; margin: 0; text-decoration: underline; text-decoration-thickness: .06em; text-underline-offset: .16em; }
 #paper.pad p { margin: 0; padding-left: calc(20px * var(--ui)); } #paper.pad p.it::before { content: '-'; position: absolute; margin-left: calc(-19px * var(--ui)); }
 #paper.print { background: #e6e4dc; }

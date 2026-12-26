@@ -2,7 +2,7 @@ import { CLAIMS, PEOPLE, EXEC, TOP, LIFT_TOP, BASEMENT, floorName } from '../wor
 const [B, C, P, X] = [BASEMENT, CLAIMS, PEOPLE, EXEC].map(floorName), R = 'Records', D = 'the data center'; // (C, R, D: only in notes that aren't in the building now) // the floors' numbers
 
 // a page out of somebody's notepad: a heading, and what they jotted under it
-const jot = (...pad) => ({ style: 'pad', pad, html: pad.map((l, i) => (i ? `<p class="it">${l}</p>` : `<h1>${l}</h1>`)).join('') });
+const jot = (by, ...pad) => ({ style: 'pad', by, hand: by === 'crew' ? 'Hand Crew' : 'Hand Plant', pad, html: pad.map((l, i) => (i ? `<p class="it">${l}</p>` : `<h1>${l}</h1>`)).join('') });
 // Every document in the building. html is rendered on the paper overlay.
 export const NOTES = {
   // ---------------- LOBBY ----------------
@@ -58,8 +58,8 @@ export const NOTES = {
   },
   // ---------------- B2 ----------------
   // (kept at the work: jotter.js hangs them, handson.js holds them up)
-  b2_panel: jot('Starting her by hand', 'LOW FUEL lit = somebody shut the valve again. Fuel Storage', 'prime till FUEL is in the green. Half pulls do nothing', 'hold START till she catches. Few secs if she\'s cold', 'rough at first. Work SPEED, keep HERTZ in the green till RUN stops flashing. Low she dies, high she trips', 'THEN the breaker, not before'),
-  f11_patch: jot('WC 1 to 3, closing up', '1/2 in. board, no studs behind it, just the edges', 'if they ever want one opened: whole middle first. Big swings, taps take all night', 'then hook the edges and lean. 3 good pulls', 'do it when the floor\'s empty. It carries'),
+  b2_panel: jot('plant', 'Starting her by hand', 'LOW FUEL lit = somebody shut the valve again. Fuel Storage', 'prime till FUEL is in the green. Half pulls do nothing', 'hold START till she catches. Few secs if she\'s cold', 'rough at first. Work SPEED, keep HERTZ in the green till RUN stops flashing. Low she dies, high she trips', 'THEN the breaker, not before'),
+  f11_patch: jot('crew', 'WC 1 to 3, closing up', '1/2 in. board, no studs behind it, just the edges', 'if they ever want one opened: whole middle first. Big swings, taps take all night', 'then hook the edges and lean. 3 good pulls', 'do it when the floor\'s empty. It carries'),
   b2_memo: {
     style: 'email',
     html: `<div class="hdr"><b>From:</b> R. Haverly<br><b>To:</b> Facilities<br><b>Subject:</b> Fuel storage</div>
@@ -228,5 +228,5 @@ export const NOTES = {
     secret: 'haverly',
   },
   // ---------------- ROOF ----------------
-  r_bmu: jot('Window platform', `green key's kept in the exec office, floor ${X}`, 'up off the rests, then out, then down level with the roof gate', 'out in ONE go. Let go once she\'s clear of the post, she coasts the rest', 'stop and start gets her swinging. SWING lamp on = hands off till the lamp quits', 'on board: hold DOWN, let go to stop', '2 people, 500 lb. Not in a wind'),
+  r_bmu: jot('plant', 'Window platform', `green key's kept in the exec office, floor ${X}`, 'up off the rests, then out, then down level with the roof gate', 'out in ONE go. Let go once she\'s clear of the post, she coasts the rest', 'stop and start gets her swinging. SWING lamp on = hands off till the lamp quits', 'on board: hold DOWN, let go to stop', '2 people, 500 lb. Not in a wind'),
 };
