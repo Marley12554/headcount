@@ -88,7 +88,10 @@ function vantage(pa, u) {
   return best;
 }
 export function findYou(pa, dt, crouch) {
-  const u = pa.u, mz = pa.zone, calm = pa.tense < 0.4; if (!u || !mz) return null;
+  const mz = pa.zone, calm = pa.tense < 0.4; if (!mz) return null;
+  // not a sign of you yet since he was put here: you can't be far. He looks round about where he is. (He stood there till you came by)
+  if (!pa.u) pa.u = { x: pa.pos.x, y: pa.pos.y, z: pa.pos.z, zone: mz, vx: 0, vz: 0, speed: 0, t: G.t - 5, how: 'guess' };
+  const u = pa.u;
   if (!pa.find) start(pa);
   const F = pa.find; F.t += dt; pa.lookSweep = 0;
   // long enough: it stays put a while, where you might come back to
