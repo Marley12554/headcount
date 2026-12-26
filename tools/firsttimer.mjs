@@ -30,7 +30,7 @@ await ev(() => {
     } else { let stage = 0;
       while (!over() && !ST.deployed) { glanceBack(); const s2 = ST.s < 1.5 ? 0 : ST.s < 6.5 ? 1 : 2; if (s2 !== stage) { stage = s2; read(rr(2, 4)); hist.length = 0; } if (ST.trip && !was) trips++; was = ST.trip;
         const wide = Math.hypot(ST.q, ST.qv / 2.4), lamp = see(ST.trip || (stage === 2 && wide > 0.085));
-        if (lamp && reads) { A.hand = false; sim(0.2); continue; } if (stage === 1) { A.hand = true; sim(reads ? rr(0.7, 1.5) : rr(0.8, 2.6)); A.hand = false; sim(reads ? rr(1, 2.2) : rr(0.2, 0.8)); } else { if (stage === 2 && reads) sim(rr(0.3, 1)); A.hand = true; sim(rr(0.6, 1.8), () => see(ST.s) === 1e9); A.hand = false; sim(rr(0.3, 0.6)); } }
+        if (lamp && reads) { A.hand = false; sim(0.2); continue; } if (stage === 1 && reads && ST.s < 3.6) { const off = rr(3.9, 5); A.hand = true; sim(9, () => see(ST.s) > off || G.atWork !== A || ST.trip); A.hand = false; sim(rr(1.5, 3)); } else if (stage === 1) { A.hand = true; sim(reads ? rr(0.7, 1.5) : rr(0.8, 2.6)); A.hand = false; sim(reads ? rr(1, 2.2) : rr(0.2, 0.8)); } else { if (stage === 2 && reads) sim(rr(0.3, 1)); A.hand = true; sim(rr(0.6, 1.8), () => see(ST.s) === 1e9); A.hand = false; sim(rr(0.3, 0.6)); } }
     }
     const done = job === 'generator' ? gen.st === 4 : job === 'wall' ? t < 240 : ST.deployed; A.hand = false; sim(2); if (G.atWork) G.atWork.leave(); sim(0.5); G.noise = n0; return { done, t, looks, glances, trips, noise };
   };

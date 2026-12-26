@@ -228,5 +228,5 @@ export const NOTES = {
     secret: 'haverly',
   },
   // ---------------- ROOF ----------------
-  r_bmu: jot('Window platform', `green key's kept in the exec office, floor ${X}`, 'up off the rests, then out, then down to the gate', 'she coasts. Let go early or she hits the end', 'SWING lamp on = hands off till it\'s out. Never let her down swinging', 'on board: hold DOWN, let go to stop', '2 people, 500 lb. Not in a wind'),
+  r_bmu: jot('Window platform', `green key's kept in the exec office, floor ${X}`, 'up off the rests, then out, then down to the gate', 'out in ONE go. Let go past halfway, she coasts the rest', 'stop and start gets her swinging. SWING lamp on = hands off till it\'s out', 'on board: hold DOWN, let go to stop', '2 people, 500 lb. Not in a wind'),
 };
