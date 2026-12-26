@@ -2,8 +2,9 @@
 // there, do the job with your back to the room, looking over your shoulder now and then, and go on. How often does a look
 // show it, how much warning is there, how often does it end badly, and does it ever get anywhere but on foot?
 // (the generator has its own: sneakup.mjs)
-// usage: npm run dev && NO_DRAW=1 CHROME_PATH=... node tools/workup.mjs wall|roof [seeds=1-8] [peek=some|ears|often|never] (ears: some, and looks round when they hear it, mostly the right way) [quick|green] [clyde] [log] [mood=right] [bold=0|1]   or: workup.mjs wall|roof close
+// usage: npm run dev && NO_DRAW=1 CHROME_PATH=... node tools/workup.mjs wall|roof [seeds=1-8] [peek=some|ears|often|never] (ears: some, and looks round when they hear it, mostly the right way) [quick|green] [clyde] [escape] (off it by the red X, and away, the moment they see it or hear it) [log] [mood=right] [bold=0|1]   or: workup.mjs wall|roof close
 import { open } from './harness.mjs';
+import { getOut, escLine, escSum } from './getout.mjs';
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(k + '=')) || `${k}=${d}`).slice(k.length + 1), has = (k) => process.argv.includes(k), site = has('roof') ? 'roof' : 'wall';
 const [s0, s1] = arg('seeds', '1-8').split('-').map(Number), kind = arg('peek', 'some'), LOG = has('log'), close_ = has('close');
 const { ev, page, close } = await open({ w: 874, h: 402 }); const rows = []; let bad = 0;
@@ -45,8 +46,8 @@ if (close_) {
   console.log(bad ? 'FAIL' : 'PASS'); await Promise.race([close(), new Promise((q) => setTimeout(q, 1500))]); process.exit(bad ? 1 : 0);
 }
 for (let seed = s0; seed <= (s1 || s0); seed++) {
-  if (seed > s0) await fresh(); await ev(lib);
-  const r = await ev(([seed, site, kind, clyde, quick, LOG, mood, bold, green]) => {
+  if (seed > s0) await fresh(); await ev(lib); await ev(getOut);
+  const r = await ev(([seed, site, kind, clyde, quick, LOG, mood, bold, green, escape]) => {
     const G = __G, T = G.tower, mo = G.monster, B = mo.brain, p = G.player, I = G.input, R = (x, y) => x + Math.random() * (y - x), roof = site === 'roof'; W.seed(seed); W.night(site, clyde);
     const f = W.f, S = G.roofST, n = Math.random() < 0.35 ? 1 : 2, at = roof ? [37.3, 3.1] : [n === 1 ? 10.5 : 14.5, 25.2];
     const out = { seed, jumps: 0, looks: 0, shown: 0, seenAt: [], sign: null, work: 0, front: 0, mood: '-', caught: null, near: 99, arrive: null, plans: {} }; let last = null, working = false, t0 = 0, K = null, phase = 'on the way';
@@ -78,6 +79,7 @@ for (let seed = s0; seed <= (s1 || s0); seed++) {
         if (side) { a.side = side; a.hand = false; if (mo._s && mo._s.noticed && !shown && Math.abs(a.peek) > 0.3) { shown = true; out.shown++; out.seenAt.push([+(G.t - t0).toFixed(0), side > 0 ? 'R' : 'L', +mo.pos.distanceTo(p.pos).toFixed(1), B.plan]); until = Math.max(until, G.t + R(0.5, 1.6)); }
           if (LOG && G.t > until) { const q = mo._s || {}; (out.pk || (out.pk = [])).push(`${(G.t - t0).toFixed(0)}s ${side > 0 ? 'R' : 'L'} it ${B.where} ${mo.level} ${mo.pos.x.toFixed(1)},${mo.pos.z.toFixed(1)} ${B.plan} ${B.pd.phase || ''}${B.pd.i ?? ''} on ${q.onScreen} face ${q.faceVis} body ${q.bodyVis} lit ${q.lit} noticed ${q.noticed}`); }
           if (G.t > until) { side = 0; next = G.t + gap() * (shown ? 0.4 : 1); a.side = 0; } } else { a.side = 0; a.hand = hand(1 / 30, wc); }
+        if (escape && ((side && shown) || (K && K.signs > (out.sg2 || 0)))) { const saw = side && shown; working = false; window.getOut({ tick, a, f, R, out, how: saw ? 'saw' : 'heard' }); return; }
         if (!tick()) return;
       }
       out.done = done(); a.side = undefined; a.hand = undefined; working = false; phase = 'after'; if (!wait(1.6 + (roof ? R(0, 3) : 0))) return; if (a.open) a.leave();
@@ -86,11 +88,11 @@ for (let seed = s0; seed <= (s1 || s0); seed++) {
       } else { if (!wait(0.6)) return; walk(at[0], 28.4); wait(22); }
     };
     go(); const s = B.k.work; if (s) Object.assign(out, { site: s.site, mood: s.mood, bold: s.bold, times: s.times, signs: s.signs }); out.work = +out.work.toFixed(0); out.front = +out.front.toFixed(1); out.near = +out.near.toFixed(1); if (out.caught !== null) { out.warn = out.sign === null ? 0 : +(out.caught - out.sign).toFixed(0); out.caughtAt = t0 ? +(out.caught - t0).toFixed(0) : -1; out.during = working; } if (LOG) out.log = B.log.slice(-40); return out;
-  }, [seed, site, kind, has('clyde'), has('quick'), LOG, arg('mood', ''), arg('bold', ''), has('green')]);
+  }, [seed, site, kind, has('clyde'), has('quick'), LOG, arg('mood', ''), arg('bold', ''), has('green'), has('escape')]);
   rows.push(r); if (r.jumps || r.broke) bad++;
-  console.log(`seed ${r.seed} from ${r.from}: ${r.mood}${r.bold ? ' bold' : ''}, ${r.work} s at it${r.done ? '' : ' (not done)'}, ${r.looks} looks, ${r.shown} showed it ${JSON.stringify(r.seenAt)}, nearest ${r.near} m (there after ${r.arrive} s), seen without looking round ${r.front} s, signs ${r.signs}${r.away ? ', got away' : ''}${r.caught !== null ? `, CAUGHT ${r.how} at ${r.caughtAt} s, ${r.warn} s after the first sign` : ''}${r.jumps ? `, JUMPS ${r.jumps}` : ''}${r.broke ? ' BROKE: ' + r.broke : ''} ${JSON.stringify(r.plans)}`);
+  console.log(`seed ${r.seed} from ${r.from}: ${r.mood}${r.bold ? ' bold' : ''}, ${r.work} s at it${r.done ? '' : ' (not done)'}, ${r.looks} looks, ${r.shown} showed it ${JSON.stringify(r.seenAt)}, nearest ${r.near} m (there after ${r.arrive} s), seen without looking round ${r.front} s, signs ${r.signs}${r.away ? ', got away' : ''}${has('escape') ? escLine(r.esc) : ''}${r.caught !== null ? `, CAUGHT ${r.how} at ${r.caughtAt} s, ${r.warn} s after the first sign` : ''}${r.jumps ? `, JUMPS ${r.jumps}` : ''}${r.broke ? ' BROKE: ' + r.broke : ''} ${JSON.stringify(r.plans)}`);
   if (r.pk) console.log('   looks: ' + r.pk.join('\n          ')); if (r.log) console.log('   ' + r.log.join('\n   '));
 }
 const n = rows.length, A = (k) => rows.reduce((q, r) => q + (typeof k === 'string' ? +r[k] || 0 : +k(r)), 0);
 console.log(`== ${site}, ${n} goes, ${kind}: it showed in ${A((r) => r.shown > 0)}; ${A('shown')} of ${A('looks')} looks; within 9 m unseen in ${A((r) => !r.shown && r.near < 9)}; caught ${A((r) => r.caught !== null)} (at it ${A((r) => !!r.during)}); ${(A('work') / n).toFixed(0)} s at it; away ${A((r) => !!r.away)}; jumps ${A('jumps')}`);
-console.log('JSON ' + JSON.stringify(rows.map(({ log, pk, ...r }) => r))); console.log(bad ? 'FAIL' : 'PASS'); await Promise.race([close(), new Promise((q) => setTimeout(q, 1500))]); process.exit(bad ? 1 : 0);
+if (has('escape')) console.log(escSum(rows)); console.log('JSON ' + JSON.stringify(rows.map(({ log, pk, ...r }) => r))); console.log(bad ? 'FAIL' : 'PASS'); await Promise.race([close(), new Promise((q) => setTimeout(q, 1500))]); process.exit(bad ? 1 : 0);

@@ -6,8 +6,8 @@
 // round is taken. Some nights it only listens from round a corner. The generator, before the power, is the same idea with
 // its own places: shy.js.
 //
-// It's about the work, not a safe spot: step away from it and you're anybody in the building. On the roof there's no more
-// waiting: the alarm has told it where you are, and once you leave the controls it comes.
+// It's about the work, not a safe spot: step away from it and you're anybody in the building. On the roof, once the platform's
+// out, there's no more waiting: it knows where you are, and when you leave the controls it comes.
 import { PEOPLE, ROOF, ROOF_Y } from '../world/tower.js';
 import { G } from '../game/state.js';
 import { nearestStair } from '../world/mapdraw.js';
@@ -115,7 +115,12 @@ export function doWork(B, dt) {
   // you've stepped away from it, or finished
   if (!now && !held) {
     d.away = (d.away || 0) + dt;
-    if (roof) {
+    if (roof && !G.roofST.deployed) {
+      // off it with the job half done (they saw it, or heard it, and thought better of it): that's what it wanted. It draws
+      // back, and it's about up there as it is anywhere; they'll have to come back to it
+      if (d.away > (S.arrived ? 0.5 : 12) && d.phase !== 'out') {
+        B.rest(60, 100); if (in_ && dist < 16) leave('they have got off it', true); else { S.over = true; B.setPlan('roam', 'nobody at it', { force: true }); return; } }
+    } else if (roof) {
       // it isn't stood right at your shoulder when you turn round: it's gone from there first, and then it comes
       const R = G.roofST; if (d.away > (S.arrived || R.deployed ? 0.5 : 5) && in_ && d.phase !== 'out') { leave('they are leaving it', dist < 14); d.go = G.t + rand(...W.then); }
       if (d.go !== undefined && G.t > d.go && (dist > 9 || G.t > d.go + 2.5)) { S.over = true; after(B, 'they have left the controls: it comes for them'); return; }
@@ -129,7 +134,7 @@ export function doWork(B, dt) {
   if (d.phase === 'out') {
     if (!d.set) { d.set = true; let c = null; for (let i = 0; i < 5 && !c; i++) { const q = corner(B, id); if (!in_ || clear(B, [mo.pos.x, mo.pos.z], q, id, Math.min(3.6, dist - 0.3)) !== null) c = q; } c = c || (d.way && d.way[0]) || W.back; if (!to(c, d.quick ? 3.8 : 2)) { if (now) d.phase = 'hold'; else B.setPlan('roam', 'no corner to go to', { force: true }); return; } }
     if (walk()) return;
-    if (now) { d.phase = 'hold'; d.set = true; d.there = true; } else if (!roof) { if (d.off) B.leaveFloor(rand(50, 80)); B.setPlan('roam', 'back to its own business', { force: true }); } else still();
+    if (now) { d.phase = 'hold'; d.set = true; d.there = true; } else if (!roof || !G.roofST.deployed) { if (d.off) B.leaveFloor(rand(50, 80)); B.setPlan('roam', 'back to its own business', { force: true }); } else still();
     return;
   }
   // any look round at all, the wrong way too, holds it off for a while: it can't tell what you'll see next

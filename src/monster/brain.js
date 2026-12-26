@@ -103,7 +103,7 @@ export class Brain {
   // (longer when that ended with it having you), and it has been about you, near, for long enough since that you'll have had
   // some sign of it. Noise brings that on sooner. Walking up to it is another matter: that's never safe
   get due() {
-    if (!this.canHunt) return false; if (G.roofST && G.roofST.on && !(this.k.work && this.k.work.had)) return true; // (you've set off the alarm on the roof: no more waiting, until it's had you for it)
+    if (!this.canHunt) return false; if (G.roofST && G.roofST.on && G.roofST.deployed && !(this.k.work && this.k.work.had)) return true; // (your way off the roof is there to take: no more waiting, until it's had you for it. Till then: atwork.js)
     if (G.tune && G.tune.due !== undefined) return G.tune.due;
     const K = this.k; if (K.dueAt === undefined) this.rest(150, 230);
     return G.t > K.dueAt && K.about > 35;
