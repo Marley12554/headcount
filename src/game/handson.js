@@ -20,9 +20,9 @@ export class Peek {
 // where the eyes are for that much of a turn: the head goes round furthest, the shoulders part of the way after it, and your
 // weight comes back off the work and over to that side, so the eye travels round and back in an arc.
 // base: where they are when you're not looking round. left, right: how far round each look goes, from `front` (the way your
-// feet point; base.yaw if it isn't given)
-export function peekPose(k, base, out, { left = 1.45, right = 1.8, front = base.yaw } = {}) {
-  const s = Math.abs(k), end = k > 0 ? front - right : front + left, a = -clamp(end - base.yaw, -2.6, 2.6) * s, body = a * 0.42, side = Math.sign(k) * ease(s);
+// feet point; base.yaw if it isn't given). most: the furthest the head goes round from the work itself
+export function peekPose(k, base, out, { left = 1.45, right = 1.8, front = base.yaw, most = 2.6 } = {}) {
+  const s = Math.abs(k), end = k > 0 ? front - right : front + left, a = -clamp(end - base.yaw, -most, most) * s, body = a * 0.42, side = Math.sign(k) * ease(s);
   const yaw = base.yaw - a, y0 = base.yaw;
   const fx = -Math.sin(y0), fz = -Math.cos(y0), rx = Math.cos(y0), rz = -Math.sin(y0); // ahead (the work) and right
   // spine to neck, neck to eyes: 0.07 and 0.09 m
