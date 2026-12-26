@@ -9,42 +9,18 @@
 // but looking never costs you the job. Any step moves you off, facing whichever way you were looking.
 import * as THREE from 'three';
 import { G } from '../game/state.js';
-import { input } from '../game/input.js';
 import { M } from '../render/materials.js';
 import { canvasTex } from '../render/textures.js';
 import { keep } from '../game/save.js';
 import { note, sign, wait } from '../game/things.js';
 import { buildHand, GRIP } from '../game/hands.js';
+import { handsOn, ease as smooth } from '../game/handson.js';
 import { pipeRun } from './common.js';
-import { clamp, damp, lerp, angDiff } from '../util.js';
+import { clamp, damp } from '../util.js';
 
 const HZ = [57, 63], NEED = 6, PULLS = 6; // the green, how long it has to be held there (s), and full pulls to prime it
-const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
-
-// ---------------- looking over your shoulder ----------------
-// one number, -1 (left) to 1 (right), that goes after where it's asked to be like a weight on a damped spring, worked out
-// exactly for any length of frame: it starts and stops softly, turns back half way without a jolt, and moves the same at
-// 20 frames a second as at 120
-export class Peek {
-  constructor() { this.x = 0; this.v = 0; }
-  to(target, dt, w = 6.2) { const a = this.x - target, b = this.v + w * a, e = Math.exp(-w * dt); this.x = target + (a + b * dt) * e; this.v = (b - w * (a + b * dt)) * e; if (!target && Math.abs(this.x) < 5e-4 && Math.abs(this.v) < 5e-3) this.x = this.v = 0; return this.x; }
-}
-// where the eyes are for that much of a turn: the head goes round furthest, the shoulders part of the way after it, and your
-// weight comes back off the panel and over to that side, so the eye travels round and back in an arc
-// (as far as each side needs: the doors are behind you on the right, the way round the back of the generator is on your left)
-const LEFT = 1.45, RIGHT = 1.8;
-export function peekPose(k, base, out) {
-  const s = Math.abs(k), a = k > 0 ? k * RIGHT : k * LEFT, body = a * 0.42, side = Math.sign(k) * smooth(s);
-  const yaw = base.yaw - a, y0 = base.yaw;
-  const fx = -Math.sin(y0), fz = -Math.cos(y0), rx = Math.cos(y0), rz = -Math.sin(y0); // ahead (the panel) and right
-  // spine to neck, neck to eyes: 0.07 and 0.09 m
-  const bx = -Math.sin(y0 - body), bz = -Math.cos(y0 - body), hx = -Math.sin(yaw), hz = -Math.cos(yaw);
-  const nx = base.x - fx * 0.16, nz = base.z - fz * 0.16;
-  out.x = nx + bx * 0.07 + hx * 0.09 - fx * 0.12 * smooth(s) + rx * 0.05 * side; out.z = nz + bz * 0.07 + hz * 0.09 - fz * 0.12 * smooth(s) + rz * 0.05 * side;
-  out.y = base.y + 0.22 * smooth(s) - 0.018 * Math.sin(Math.PI * Math.min(1, s)); // straightening up from the panel as you turn
-  out.yaw = yaw; out.pitch = lerp(base.pitch, -0.05, smooth(s * 1.15)); out.roll = -0.045 * Math.sin(Math.PI * Math.min(1, s)) * Math.sign(k) - 0.02 * side;
-  return out;
-}
+// (as far as each look needs to go: the doors are behind you on the right, the way round the back of the generator is on your left)
+const LOOK = { left: 1.45, right: 1.8 };
 
 export function controlCabinet(floor, B, g, needle) {
   const FX = 32.15; // its face; you stand to the west of it
@@ -222,59 +198,27 @@ export function controlCabinet(floor, B, g, needle) {
     const jig = gen.running ? 1 : 0; gen.gk = damp(gen.gk || 0, jig, 1.6, dt); gen.pk = damp(gen.pk || 0, gen.p, 9, dt);
     setNeedle(0, gen.pk * 38 + (jig ? Math.sin(G.t * 23) * 0.3 : 0)); setNeedle(1, gen.running || gen.cranking ? gen.hz + Math.sin(G.t * 31) * 0.12 : damp(45 + 30 * needles[1].k, 44, 5, dt));
     setNeedle(2, 480 * gen.gk * (gen.running ? gen.hz / 60 : 1)); setNeedle(3, 58 * gen.gk + jig * Math.sin(G.t * 9) * 0.6);
-    faces.forEach((m, i) => { m.emissiveIntensity = damp(m.emissiveIntensity, anim && i === (gen.st === 0 ? 0 : gen.st < 3 ? 1 : -1) ? 0.3 : 0.05, 6, dt); });
+    faces.forEach((m, i) => { m.emissiveIntensity = damp(m.emissiveIntensity, panel.open && i === (gen.st === 0 ? 0 : gen.st < 3 ? 1 : -1) ? 0.3 : 0.05, 6, dt); });
     if (floor.genLoop && floor.genLoop.param && !pw) floor.genLoop.param('hz', gen.hz);
   };
 
   // ---------------- standing at it ----------------
-  const STAND = [31.40, 5.0], view = { x: 31.37, y: floor.y + 1.31, z: 5.0, yaw: -Math.PI / 2, pitch: -0.19 }, pose = {}, look = new Peek();
   // the face leans a little towards whatever your hand is on
   const LEAN = [[-0.03, 0.01, -0.18], [0.0, 0.01, -0.18], [0.0, 0.0, -0.18], [0.03, 0.0, -0.19], [0.03, 0.0, -0.19]], lean = [0, 0, -0.2];
-  let anim = null, inK = 0, from = null, eHeld = false;
-  const panel = gen.panel = { get open() { return !!anim; }, look, hand: undefined, side: undefined, leave, view, get peek() { return look.x; } };
-  function enter() {
-    const p = G.player, c = G.cam; hands();
-    from = { x: c.position.x, y: c.position.y, z: c.position.z, yaw: p.yaw, pitch: p.pitch, px: p.pos.x, pz: p.pos.z }; inK = 0; look.x = look.v = 0; eHeld = true; letGo = true; hv.at = -1; hv.k = 0;
-    lean[0] = LEAN[gen.st][0]; lean[1] = LEAN[gen.st][1]; lean[2] = LEAN[gen.st][2];
-    if (G.flashlight) G.flashlight.q.copy(c.quaternion);
-    input.setWork(true); input.runLatch = false; input.crouchLatch = false; p.vel.set(0, 0);
-    p.camAnim = anim = frame; anim.keeps = true; anim.hands = 'left';
-    G.ui.work(true, panel);
-  }
-  function close() { anim = null; hand.visible = false; hv.at = -1; input.setWork(false); G.ui.work(false); if (gen.st === 2 && gen.running) gen.left = 0; }
-  // off the panel at once, facing the way you were looking
-  function leave() {
-    const p = G.player, c = G.cam; if (!anim) return; if (p.camAnim === anim) p.camAnim = null;
-    p.setPose(clamp(c.position.x, 31.1, 31.6), p.pos.y, clamp(c.position.z, 4.7, 5.3), pose.yaw ?? view.yaw, clamp(pose.pitch ?? 0, -1.4, 1.4)); p.eye = c.position.y - p.pos.y; p.roll = pose.roll || 0; close();
-  }
-  function frame(dt) {
-    const p = G.player, c = G.cam;
-    // any step takes you off it
-    if (G.state !== 'play') { close(); return false; }
-    if (inK >= 0.5 && (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some((k) => input.hit(k)) || input.workBack || G.ui.invOpen)) { input.workBack = false; leave(); return false; }
-    if (!input.down('KeyE')) eHeld = false;
-    const I = input.workTouch || {}, L = input.down('KeyQ') || I.L, R = (input.down('KeyE') && !eHeld) || I.R;
-    const side = panel.side !== undefined ? panel.side : (R ? 1 : 0) - (L ? 1 : 0), press = panel.hand !== undefined ? panel.hand : input.down('Space') || input.mouseDown || I.act;
-    inK = Math.min(1, inK + dt / 0.42); const e = smooth(inK), k = look.to(inK < 1 ? 0 : side, dt), away = Math.abs(k) > 0.06 || side !== 0;
-    if (side) G.ui.peeked();
-    if (gen.st < 4) work(dt, inK >= 1 && press && !away, away); else { gen.doneT = (gen.doneT || 0) + dt; work(dt, false, away); if (gen.doneT > 1.7 && Math.abs(k) < 0.01) { leave(); return false; } }
-    moveHand(dt, gen.st < 4 ? gen.st : 3);
-    const q = LEAN[gen.st]; for (let i = 0; i < 3; i++) lean[i] = damp(lean[i], q[i], 5, dt);
-    peekPose(k, { x: view.x, y: view.y + lean[1], z: view.z + lean[0], yaw: view.yaw - lean[0] * 0.6, pitch: lean[2] }, pose);
-    // stepping up to it from where you stood
-    const x = lerp(from.x, pose.x, e), y = lerp(from.y, pose.y, e), z = lerp(from.z, pose.z, e); pose.yaw = from.yaw + angDiff(from.yaw, pose.yaw) * e; pose.pitch = lerp(from.pitch, pose.pitch, e); pose.roll *= e;
-    p.pos.x = lerp(from.px, STAND[0], e); p.pos.z = lerp(from.pz, STAND[1], e); p.stillT += dt;
-    shake = damp(shake, 0, 7, dt); const s = shake + (p.encShake || 0); p.flinch = damp(p.flinch || 0, 0, 5, dt);
-    c.position.set(x, y, z); c.rotation.order = 'YXZ'; c.rotation.set(pose.pitch + (Math.random() - 0.5) * s + (p.flinch ** 2) * 0.035, pose.yaw + (Math.random() - 0.5) * s, pose.roll); c.updateMatrixWorld();
-    p.yaw = pose.yaw; p.pitch = pose.pitch; p.fwd.set(0, 0, -1).applyQuaternion(c.quaternion);
-    G.ui.workState(gen.st, gen.st === 0 ? gen.p : gen.st === 2 ? gen.good / NEED : gen.st >= 3 ? 1 : 0, letGo && press && gen.st !== 0, Math.abs(k) > 0.12, look.x);
-    return true;
-  }
-  floor.interact({ pos: new THREE.Vector3(FX - 0.02, floor.y + 1.25, 5), radius: 0.42, reach: 1.9, verb: 'Start the generator', enabled: () => !G.flag('power') && gen.st < 4 && !anim, use: enter });
+  const SAY = ['Pull the lever all the way down, let it up, repeat', 'Hold to crank it until it catches', 'Hold for more, let go for less. Keep it in the green', 'Hold to throw the breaker', ''];
+  const panel = gen.panel = handsOn({
+    stand: [31.40, 5.0], off: [31.1, 31.6, 4.7, 5.3], look: LOOK,
+    eye(dt, out) { const q = LEAN[gen.st]; for (let i = 0; i < 3; i++) lean[i] = damp(lean[i], q[i], 5, dt); out.x = 31.37; out.y = floor.y + 1.31 + lean[1]; out.z = 5.0 + lean[0]; out.yaw = -Math.PI / 2 - lean[0] * 0.6; out.pitch = lean[2]; return out; },
+    enter() { hands(); letGo = true; hv.at = -1; hv.k = 0; for (let i = 0; i < 3; i++) lean[i] = LEAN[gen.st][i]; },
+    close() { hand.visible = false; hv.at = -1; if (gen.st === 2 && gen.running) gen.left = 0; },
+    over: () => gen.st >= 4,
+    work(dt, press, away) { if (gen.st >= 4) gen.doneT = (gen.doneT || 0) + dt; work(dt, press, away); moveHand(dt, gen.st < 4 ? gen.st : 3); panel.shake = Math.max(panel.shake, shake); shake = 0; },
+    done: () => gen.st >= 4 && gen.doneT > 1.7,
+    show: (press) => { const let_ = letGo && press && gen.st !== 0; return { text: let_ ? 'Let go' : SAY[gen.st], warn: let_, bar: gen.st === 0 ? gen.p : gen.st === 2 ? gen.good / NEED : null }; },
+  });
+  floor.interact({ pos: new THREE.Vector3(FX - 0.02, floor.y + 1.25, 5), radius: 0.42, reach: 1.9, verb: 'Start the generator', enabled: () => !G.flag('power') && gen.st < 4 && !panel.open, use: panel.enter });
   floor.updaters.push((dt) => {
-    // taken off it by something else (caught, woken up in the safe room)
-    if (anim && G.player.camAnim !== anim) close();
-    if (!anim) {
+    if (!panel.tick()) {
       work(dt, false, true); moveHand(dt, -1);
       if (gen.st === 2) { gen.left = (gen.left || 0) + dt; if (gen.left > 4) stall(false); } // nobody at it: it dies
       if (gen.st === 3) loopOn(1.6);

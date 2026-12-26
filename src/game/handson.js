@@ -1,0 +1,91 @@
+// Work done by hand, standing at it: the generator's panel (levels/genpanel.js), a boarded-up doorway (levels/patch.js), the
+// platform's controls (levels/roof.js). Use steps you up to it; from there it's one button (mouse, Space, or a thumb on the
+// middle of the screen), held and let go. The building goes on round you the whole time. Q and E (or a thumb on either side
+// of the screen) look back over that shoulder for as long as they're held: your hand can't work while you look, but looking
+// never costs you the job. Any step moves you off, facing whichever way you were looking.
+import { G } from './state.js';
+import { input } from './input.js';
+import { clamp, damp, lerp, angDiff } from '../util.js';
+
+export const ease = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+
+// ---------------- looking over your shoulder ----------------
+// one number, -1 (left) to 1 (right), that goes after where it's asked to be like a weight on a damped spring, worked out
+// exactly for any length of frame: it starts and stops softly, turns back half way without a jolt, and moves the same at
+// 20 frames a second as at 120
+export class Peek {
+  constructor() { this.x = 0; this.v = 0; }
+  to(target, dt, w = 6.2) { const a = this.x - target, b = this.v + w * a, e = Math.exp(-w * dt); this.x = target + (a + b * dt) * e; this.v = (b - w * (a + b * dt)) * e; if (!target && Math.abs(this.x) < 5e-4 && Math.abs(this.v) < 5e-3) this.x = this.v = 0; return this.x; }
+}
+// where the eyes are for that much of a turn: the head goes round furthest, the shoulders part of the way after it, and your
+// weight comes back off the work and over to that side, so the eye travels round and back in an arc.
+// base: where they are when you're not looking round. left, right: how far round each look goes, from `front` (the way your
+// feet point; base.yaw if it isn't given)
+export function peekPose(k, base, out, { left = 1.45, right = 1.8, front = base.yaw } = {}) {
+  const s = Math.abs(k), end = k > 0 ? front - right : front + left, a = -(end - base.yaw) * s, body = a * 0.42, side = Math.sign(k) * ease(s);
+  const yaw = base.yaw - a, y0 = base.yaw;
+  const fx = -Math.sin(y0), fz = -Math.cos(y0), rx = Math.cos(y0), rz = -Math.sin(y0); // ahead (the work) and right
+  // spine to neck, neck to eyes: 0.07 and 0.09 m
+  const bx = -Math.sin(y0 - body), bz = -Math.cos(y0 - body), hx = -Math.sin(yaw), hz = -Math.cos(yaw);
+  const nx = base.x - fx * 0.16, nz = base.z - fz * 0.16;
+  out.x = nx + bx * 0.07 + hx * 0.09 - fx * 0.12 * ease(s) + rx * 0.05 * side; out.z = nz + bz * 0.07 + hz * 0.09 - fz * 0.12 * ease(s) + rz * 0.05 * side;
+  out.y = base.y + (base.rise ?? 0.22) * ease(s) - 0.018 * Math.sin(Math.PI * Math.min(1, s)); // straightening up from the work as you turn
+  out.yaw = yaw; out.pitch = lerp(base.pitch, -0.05, ease(s * 1.15)); out.roll = -0.045 * Math.sin(Math.PI * Math.min(1, s)) * Math.sign(k) - 0.02 * side;
+  return out;
+}
+
+// ---------------- standing at it ----------------
+// o.stand [x, z]     where your feet are (world)
+// o.off [x0, x1, z0, z1]  how far from there you can be when you step off it
+// o.eye(dt, out)     where your eyes are, not looking round: x, y, z, yaw, pitch (and front, rise: see peekPose)
+// o.look             { left, right }: how far round each look goes
+// o.work(dt, press, away)  press: the button's held. away: you're looking round
+// o.show()           what the foot of the screen says: { text, bar (0 to 1, or null for none), warn }
+// o.done()           true once it's finished and you can be let go
+// o.enter(), o.close()   it's begun, it's over (for whatever reason)
+// The thing it gives back: open, peek, look, view; hand and side drive it from a test; enter, leave
+export function handsOn(o) {
+  const look = new Peek(), base = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, pose = {};
+  let anim = null, inK = 0, from = null, eHeld = false;
+  const at = { get open() { return !!anim; }, look, hand: undefined, side: undefined, shake: 0, enter, leave, tick, get peek() { return look.x; }, get view() { return o.eye(0, base); } };
+  function enter() {
+    const p = G.player, c = G.cam;
+    from = { x: c.position.x, y: c.position.y, z: c.position.z, yaw: p.yaw, pitch: p.pitch, px: p.pos.x, pz: p.pos.z }; inK = 0; look.x = look.v = 0; eHeld = true; at.shake = 0;
+    if (o.enter) o.enter(); o.eye(0, base);
+    if (G.flashlight) G.flashlight.q.copy(c.quaternion);
+    input.setWork(true); input.runLatch = false; input.crouchLatch = false; p.vel.set(0, 0);
+    p.camAnim = anim = frame; anim.keeps = true; anim.hands = 'left';
+    G.atWork = at; G.ui.work(true);
+  }
+  function close() { anim = null; if (G.atWork === at) G.atWork = null; input.setWork(false); G.ui.work(false); if (o.close) o.close(); }
+  // off it at once, facing the way you were looking
+  function leave() {
+    const p = G.player, c = G.cam, [x0, x1, z0, z1] = o.off; if (!anim) return; if (p.camAnim === anim) p.camAnim = null;
+    p.setPose(clamp(c.position.x, x0, x1), p.pos.y, clamp(c.position.z, z0, z1), pose.yaw ?? base.yaw, clamp(pose.pitch ?? 0, -1.4, 1.4)); p.eye = c.position.y - p.pos.y; p.roll = pose.roll || 0; close();
+  }
+  function frame(dt) {
+    const p = G.player, c = G.cam;
+    // any step takes you off it
+    if (G.state !== 'play') { close(); return false; }
+    if (inK >= 0.5 && (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some((k) => input.hit(k)) || input.workBack || G.ui.invOpen)) { input.workBack = false; leave(); return false; }
+    if (!input.down('KeyE')) eHeld = false;
+    const I = input.workTouch || {}, L = input.down('KeyQ') || I.L, R = (input.down('KeyE') && !eHeld) || I.R;
+    const side = at.side !== undefined ? at.side : (R ? 1 : 0) - (L ? 1 : 0), press = !!(at.hand !== undefined ? at.hand : input.down('Space') || input.mouseDown || I.act);
+    inK = Math.min(1, inK + dt / 0.42); const e = ease(inK), k = look.to(inK < 1 ? 0 : side, dt), away = Math.abs(k) > 0.06 || side !== 0;
+    if (side) G.ui.peeked();
+    const over = o.over && o.over(); o.work(dt, inK >= 1 && press && !away && !over, away);
+    if (o.done(dt) && Math.abs(k) < 0.01) { leave(); return false; }
+    peekPose(k, o.eye(dt, base), pose, { ...o.look, front: base.front });
+    // stepping up to it from where you stood
+    const x = lerp(from.x, pose.x, e), y = lerp(from.y, pose.y, e), z = lerp(from.z, pose.z, e); pose.yaw = from.yaw + angDiff(from.yaw, pose.yaw) * e; pose.pitch = lerp(from.pitch, pose.pitch, e); pose.roll *= e;
+    p.pos.x = lerp(from.px, o.stand[0], e); p.pos.z = lerp(from.pz, o.stand[1], e); p.stillT += dt;
+    at.shake = damp(at.shake, 0, 7, dt); const s = at.shake + (p.encShake || 0); p.flinch = damp(p.flinch || 0, 0, 5, dt);
+    c.position.set(x, y, z); c.rotation.order = 'YXZ'; c.rotation.set(pose.pitch + (Math.random() - 0.5) * s + (p.flinch ** 2) * 0.035, pose.yaw + (Math.random() - 0.5) * s, pose.roll); c.updateMatrixWorld();
+    p.yaw = pose.yaw; p.pitch = pose.pitch; p.fwd.set(0, 0, -1).applyQuaternion(c.quaternion);
+    G.ui.workState(o.show(press), Math.abs(k) > 0.12);
+    return true;
+  }
+  // every frame, whether you're at it or not: taken off it by something else (caught, woken up in the safe room)?
+  function tick() { if (anim && G.player.camAnim !== anim) close(); return !!anim; }
+  return at;
+}
