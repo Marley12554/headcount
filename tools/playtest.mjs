@@ -147,18 +147,12 @@ const shots = [
   ['stairwell_ground_flight', 0, 21.6, 19.8, 21.6, 1.6, 15.5],
   ['stairwell_door_closer_B1', -1, 19.8, 20.6, 18.5, 2.15, 20.6],
   ['door_handles_close', -1, 19.3, 20.2, 18.5, 1.0, 20.9],
-  ['B1_parking_core', -1, 26, 26, 25, 1.5, 22],
-  ['B1_service_rooms', -1, 24, 25.5, 24, 1.3, 20],
-  ['B2_corridor_doors', -2, 15, 12, 15, 1.4, 16],
-  ['floor4_office_door', 3, 12, 25, 12.5, 1.2, 27.5],
-  ['floor8_doorway', 7, 16, 18.5, 18.5, 1.2, 20.6],
-  ['floor15_datacenter_door', 14, 27.5, 10.5, 29.4, 1.6, 10.5],
-  ['floor19_exec_offices', 18, 14, 8.5, 14, 1.4, 5.6],
+  ['floor3_exec_offices', 2, 14, 8.5, 14, 1.4, 5.6],
 ];
 for (const [name, L, x, z, tx, ty, tz] of shots) {
   await ev(([L, x, z, tx, ty, tz]) => { const G = __G; G.game.tp(x, L * 4, z); G.game.aim(tx, L * 4 + ty, tz); }, [L, x, z, tx, ty, tz]);
   await page.waitForTimeout(400);
-  await page.screenshot({ path: `shots/${name}.png` });
+  if (process.env.NO_DRAW) break; await page.screenshot({ path: `shots/${name}.png`, timeout: 300000 });
   log('shot shots/' + name + '.png');
 }
 fs.writeFileSync('shots/playtest.txt', out.join('\n') + '\n');

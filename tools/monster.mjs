@@ -282,8 +282,8 @@ await sec(8, 'after a catch', `
   if (blackT < 1 || blackT > 4) fails.push('the black lasted the wrong time (' + blackT.toFixed(1) + ' s)');
   if (jumps) fails.push(jumps + ' jumps outside the blackout');
   let minD = 99;
-  P.run(25, {}, () => { minD = Math.min(minD, mo.pos.distanceTo(G.player.pos)); });
-  rows.push('in the 25 s after, it came no closer than ' + minD.toFixed(1) + ' m to you; plan ' + B.plan);
+  P.run(25, {}, () => { if (Math.abs(mo.pos.y - G.player.pos.y) < 2.5) minD = Math.min(minD, mo.pos.distanceTo(G.player.pos)); }); // (on the floor above, through the slab, isn't close)
+  rows.push('in the 25 s after, on your floor: ' + (minD < 99 ? 'no closer than ' + minD.toFixed(1) + ' m to you' : 'never') + '; plan ' + B.plan);
   if (minD < 8) fails.push('it came for you straight after you came back');
   return { rows, fails };
 `);

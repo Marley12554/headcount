@@ -12,15 +12,15 @@ await ev(() => { __G.give('genkey', 'Generator room key'); }); await step();
 let s = await st(); console.log('genkey taken', JSON.stringify(s));
 if (s.held !== 'genkey') fails.push('the key just taken should be in hand');
 await ev(() => {
-  const G = __G, f = G.world.floors.get(-2);
+  const G = __G, f = G.world.floors.get(-1);
   const d = f.doors.find((x) => x.lock && x.lock.type === 'key' && x.lock.id === 'genkey');
   const it = f.items.find((i) => i.door === d);
-  G.game.tp(d.mid.x + 0.7, -8, d.mid.z + 0.7, 0);
+  G.game.tp(d.mid.x + 0.7, -4, d.mid.z + 0.7, 0);
   it.use();
 });
 await step();
 s = await st(); console.log('after the door', JSON.stringify(s));
-const unlocked = await ev(() => { const f = __G.world.floors.get(-2); return !f.doors.some((x) => x.lock && x.lock.id === 'genkey'); });
+const unlocked = await ev(() => { const f = __G.world.floors.get(-1); return !f.doors.some((x) => x.lock && x.lock.id === 'genkey'); });
 if (!unlocked) fails.push('the generator room door should be unlocked');
 if (s.inv.includes('genkey')) fails.push('the generator room key should be gone from the bag');
 if (s.slots !== s.inv.length) fails.push('the hotbar should match the bag');

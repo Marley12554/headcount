@@ -1,10 +1,10 @@
 // It never stalls: you stay on one basement floor for 10 minutes, looking about, walking a little. Before the power it keeps
 // moving about the building, out of your way; later in the night it keeps coming back to where you are. It must never stand
 // in one place for good, jump, or lose the way to your floor.
-//   node tools/visits.mjs [level=-1,-2] [when=early,later] [seed=1] [minutes=10]
+//   node tools/visits.mjs [level=-1] [when=early,later] [seed=1] [minutes=10]
 import { open } from './harness.mjs';
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(k + '=')) || `${k}=${d}`).slice(k.length + 1);
-const levels = arg('level', '-1,-2').split(',').map(Number), whens = arg('when', 'early,later').split(','), seed = +arg('seed', 1), mins = +arg('minutes', 10);
+const levels = arg('level', '-1').split(',').map(Number), whens = arg('when', 'early,later').split(','), seed = +arg('seed', 1), mins = +arg('minutes', 10);
 let bad = 0; const later = []; const { ev, page, close } = await open({ w: 320, h: 180 }); let first = true;
 for (const lvl of levels) for (const when of whens) {
   if (!first) { await page.reload(); await page.waitForFunction(() => window.__G && document.getElementById('loading').classList.contains('hidden'), null, { timeout: 280000 }); } first = false;
