@@ -1,6 +1,6 @@
 // The campus around the tower, in the woods at the end of a private road: the road in and its gate and
-// gatehouse, the plaza, the parking lot, the service drive and garage ramp, the loading dock, a chain-link
-// fence round the clearing with the forest behind it, rain, lightning, and the tower's facade shell above
+// gatehouse, the plaza, the parking lot (carpark.js), the service drive and garage ramp, the loading dock, a
+// chain-link fence round the clearing with the forest behind it, rain, lightning, and the tower's facade shell above
 // the lobby.
 import { BMU, EXEC, ROOF, ROOF_Y } from './tower.js';
 import * as THREE from 'three';
@@ -16,6 +16,7 @@ import { clamp, mulberry32, rr, smooth } from '../util.js';
 import { pushBox } from './stair.js';
 import * as P from './props.js';
 import { makePuddle } from './puddle.js';
+import { RAMP_X, RAMPS, buildLot, islandRects, ISLANDS, LOT_E, LOT_W, onIsland, onRampUp, rampY } from './carpark.js';
 
 // ---------- textures ----------
 function brickTex() {
@@ -53,23 +54,24 @@ defineMat('chainlink', () => chainlink());
 // what the grounds have gone back to where nobody mows: thatch, dead grass and bare dirt
 defineMat('turf', () => antiTile(new THREE.MeshStandardMaterial({ map: floorTex(), color: 0xd8d2c2, roughness: 1 }), { size: 2.6, world: true, dirt: 0.45, turf: 1 }));
 // the clearing: everything inside the fence. R1 is the campus, R2 the road in up to its gate
-const R1 = [-27, -31, 66, 44], R2 = [14, -47, 32, -31];
+const R1 = [LOT_W - 1, -31, 66, 44], R2 = [14, -47, 32, -31];
 // rough grass inside the fence, at the plaza's height
 // the back wing's outline, one storey (levels/lobbywing.js)
 const WING = [0.4, 35.0, 29.6, 42.6];
-const VERGES = [[-27, -31, 19, -29], [29, -31, 66, -29], [-27, -29, -26, 43], [-27, 43, -4, 44], [54, 43, 66, 44], [65, -29, 66, 43], [14, -47, 19, -31], [29, -47, 32, -31]];
+const VERGES = [[R1[0], -31, 19, -29], [29, -31, 66, -29], [R1[0], -29, LOT_W, 43], [R1[0], 43, -4, 44], [54, 43, 66, 44], [65, -29, 66, 43], [14, -47, 19, -31], [29, -47, 32, -31]];
 // the rest of the ground at that height. LAWN: grass and dirt (the strip between the plaza and the road, the ground along
 // the tower's blind west side and behind the lobby's back wing, where nobody ever had to walk). WALKS: poured concrete, only
 // where the site needs a way: car park to plaza (with a spur to Stair B's exit), plaza to the side door, round the garage
-// ramp and the service lane at the back. The plaza is brick, and runs out to the road in front of the entrance
+// ramp and the service lane at the back. The plaza is brick, and runs out to the road in front of the entrance; the car park's
+// two ramps come up through its west edge
 const LAWN = [[-4, -17, 18, -14], [30, -17, 54, -14], [-2.2, 0.4, 0.4, 27.5], [-2.2, 29.5, 0.4, 35.6], [-4, 35.6, 0.4, 42.6], [-4, 42.6, 29.6, 44]];
 const WALKS = [[-4, 0.4, -2.2, 35.6], [-2.2, 27.5, 0.4, 29.5], [47.6, 0.4, 54, 12], [47.6, 12, 49, 28], [53.3, 12, 54, 34.3], [47.6, 34.3, 54, 35.6], [29.6, 35.6, 54, 44]];
-const PLAZA = [[-4, -14, 54, 0.4], [18, -17, 30, -14]];
+const PLAZA = [[RAMP_X[1], -14, 54, 0.4], [18, -17, 30, -14], ...[-14, ...RAMPS.flat(), 0.4].reduce((o, z, i, a) => (i % 2 ? [...o, [LOT_E, a[i - 1], RAMP_X[1], z]] : o), [])];
 // the garden beds, [middle x, z, width, depth]: a low granite edge you step up over, and soil
 const BEDS = [[3.56, -3, 4, 1.6], [39.5, -3, 4, 1.6], [44.94, -7, 1.6, 5], [3.56, -11, 4, 1.6], [39.5, -11, 4, 1.6]], BED_H = 0.15;
 const inBed = (x, z, m = 0) => BEDS.some(([bx, bz, w, d]) => Math.abs(x - bx) < w / 2 - m && Math.abs(z - bz) < d / 2 - m);
 // forest floor at the same height just outside it, before the ground starts to roll
-const OUTSTRIPS = [[-29.5, -33.5, -27, 46.5], [-27, 44, 68.5, 46.5], [66, -33.5, 68.5, 44], [-27, -33.5, 11.5, -31], [11.5, -49.5, 14, -31], [34.5, -33.5, 66, -31], [32, -49.5, 34.5, -31], [14, -49.5, 19.5, -47], [28.5, -49.5, 32, -47]];
+const OUTSTRIPS = [[R1[0] - 2.5, -33.5, R1[0], 46.5], [R1[0], 44, 68.5, 46.5], [66, -33.5, 68.5, 44], [R1[0], -33.5, 11.5, -31], [11.5, -49.5, 14, -31], [34.5, -33.5, 66, -31], [32, -49.5, 34.5, -31], [14, -49.5, 19.5, -47], [28.5, -49.5, 32, -47]];
 // the road out, past the gate, away through the trees
 const ROAD = [[24, -47], [24, -78], [27.5, -112], [38, -150], [56, -198], [82, -252], [112, -310]];
 const rectDist = (R, x, z) => {
@@ -244,7 +246,7 @@ export class Exterior {
       // the rolling floor mesh: sunk under the clearing and the road, flush under the strips by the fence
       floorY: (x, z) => {
         const d = ext.site.dist(x, z);
-        if (d < 0.5) return -9; // below the garage ramp's apron, and below B2 (at -6 it cut through the B2 stairwell's mid landing)
+        if (d < 0.5) return -9; // below the garage ramp's apron, and below B2 (at -6 it cut through the bottom stairwell's mid landing)
         if (z < -46 && ext.roadDist(x, z) < 5.6) return -0.35;
         if (d < 3.2) return -0.08;
         return ext.terrain(x, z);
@@ -274,7 +276,7 @@ export class Exterior {
   onApron(x, z) { return x > 47.6 && x < 53 && z > 28 && z < 34; }
   // the strip of rough grass inside the fence (and the road's shoulders up to the gate)
   onVerge(x, z) {
-    if (inRect(R1, x, z)) return !(x > -26 && x < 65 && z > -29 && z < 43) && !(x > 19 && x < 29 && z < -29) && !(x > -4 && x < 54 && z > 35.6);
+    if (inRect(R1, x, z)) return !(x > LOT_W && x < 65 && z > -29 && z < 43) && !(x > 19 && x < 29 && z < -29) && !(x > -4 && x < 54 && z > 35.6);
     if (inRect(R2, x, z)) return x < 19 || x > 29;
     return false;
   }
@@ -305,6 +307,8 @@ export class Exterior {
     if (!inside) return this.terrain(x, z);
     if (this.onVerge(x, z)) return 0;
     if (inBed(x, z)) return BED_H;
+    if (onRampUp(x, z)) return rampY(x);
+    if (onIsland(x, z)) return 0;
     if (x > -4 && x < 54 && z > -17 && z < 44) return 0; // plaza, walks, service lane
     return -0.15; // drives, lot, the road in
   }
@@ -315,6 +319,8 @@ export class Exterior {
     if (this.onVerge(x, z) || LAWN.some((R) => inRect(R, x, z))) return 'grass';
     if (!this.inClearing(x, z)) return 'grass';
     if (inBed(x, z)) return !inBed(x, z, 0.14) ? 'pavement' : this.grass && this.grass.thick(x, z) ? 'crop' : 'soil';
+    if (onIsland(x, z)) return 'grass';
+    if (onRampUp(x, z)) return 'pavement';
     if (PLAZA.some((R) => inRect(R, x, z))) return 'brick';
     return this.ground(x, z) < -0.07 ? 'asphalt' : 'pavement';
   }
@@ -366,8 +372,9 @@ export class Exterior {
   // with gaps of soil between; weeds along the curbs and where the walls meet the ground, and a few up between the bricks
   plantGrass() {
     const g = this.grass = new Grass(this.group), r = mulberry32(4471);
-    for (const [x0, z0, x1, z1] of [...LAWN, ...VERGES]) {
-      const n = Math.round((x1 - x0) * (z1 - z0) * 17);
+    const thin = islandRects();
+    for (const R of [...LAWN, ...VERGES, ...thin]) {
+      const [x0, z0, x1, z1] = R, n = Math.round((x1 - x0) * (z1 - z0) * (thin.includes(R) ? 9 : 17));
       for (let k = 0; k < n; k++) {
         const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0), f = fbm2(x / 2.3, z / 2.3, 21, 2);
         if (r() > clamp((f - 0.3) * 4.5, 0.1, 1)) continue;
@@ -385,10 +392,10 @@ export class Exterior {
     }
     // in the cracks: [from x, z, to x, z, how many]
     for (const [x0, z0, x1, z1, n] of [[-3.9, -13.9, -3.9, 35, 46], [53.88, -13.9, 53.88, 34, 34], [0.6, 0.3, 18, 0.3, 26], [30, 0.3, 47, 0.3, 24], [47.7, 1, 47.7, 7.4, 8], [47.7, 9.6, 47.7, 27, 14], [30, 35.75, 53, 35.75, 20], [18, -14, 18, -16.8, 5], [30, -14, 30, -16.8, 5]])
-      for (let k = 0; k < n; k++) { const t = r(); g.add('lawn', x0 + (x1 - x0) * t + (r() - 0.5) * 0.06, 0, z0 + (z1 - z0) * t + (r() - 0.5) * 0.06, 0.3 + r() * 0.6, r() * 6.28, 0.7 + r() * 0.5); }
+      for (let k = 0; k < n; k++) { const t = r(), x = x0 + (x1 - x0) * t + (r() - 0.5) * 0.06, z = z0 + (z1 - z0) * t + (r() - 0.5) * 0.06; if (onRampUp(Math.max(x, LOT_E + 0.01), z)) continue; g.add('lawn', x, 0, z, 0.3 + r() * 0.6, r() * 6.28, 0.7 + r() * 0.5); }
     for (let k = 0; k < 90; k++) {
       const x = -3.5 + r() * 57, z = Math.round((-13.8 + r() * 13.8) * 10) / 10;
-      if (Math.abs(x - 24) < 3 || Math.hypot(x - 11, z + 7) < 3.4 || inBed(x, z, -0.1)) continue;
+      if (onRampUp(x, z) || Math.abs(x - 24) < 3 || Math.hypot(x - 11, z + 7) < 3.4 || inBed(x, z, -0.1)) continue;
       g.add('lawn', x, 0, z, 0.22 + r() * 0.35, r() * 6.28, 0.7 + r() * 0.4);
     }
     // up through the joints of the concrete (they're 1.5 m apart, from 0)
@@ -429,34 +436,29 @@ export class Exterior {
   build() {
     const B = new Builder(); B.zstep = 0.0012; B.zsteps = 4;
     // ground: asphalt under the whole clearing (it stops at the tower's footprint and at the garage ramp cut,
-    // so it never runs through the stair shaft, the lobby or over the ramp), paving and gravel verges on top
+    // so it never runs through the stair shaft, the lobby or over the ramp), paving and grass on top
     for (const [x0, z0, x1, z1] of [
-      [-27, -31, 66, 0.4], [14, -47, 32, -31],
-      [-27, 0.4, 0.4, 35.6], [47.6, 0.4, 66, 12],
-      [47.6, 12, 48.9, 34.3], [53.3, 12, 66, 34.3],
-      [47.6, 34.3, 66, 35.6], [-27, 35.6, 66, 44],
+      [R1[0], -31, 66, 0.4], [14, -47, 32, -31],
+      [R1[0], 0.4, 0.4, 35.6], [47.6, 0.4, 66, 12],
+      [47.6, 12, 48.9, 34.3], [53.3, 12, 66, 34.3], [47.6, 34.3, 66, 35.6], [R1[0], 35.6, 66, 44],
     ]) B.flat('asphalt', x0, z0, x1, z1, -0.15);
-    // paint: the front drive's centre line, the road in, the lot's bays
-    B.box('paint_yellow', 30.5, -0.149, -22.88, 69, 0.002, 0.1); B.box('paint_yellow', 30.5, -0.149, -23.12, 69, 0.002, 0.1);
+    // paint: the front drive's centre line, the road in
+    { const x0 = LOT_W + 1, x1 = 65; for (const z of [-22.88, -23.12]) B.box('paint_yellow', (x0 + x1) / 2, -0.149, z, x1 - x0, 0.002, 0.1); }
     for (let z = -46; z < -30; z += 6) B.box('paint_yellow', 24, -0.149, z + 1.5, 0.1, 0.002, 3);
-    for (let x = -18; x < -4; x += 2.8) B.box('paint_line', x, -0.149, 4, 0.1, 0.002, 5);
-    for (let x = -18; x < -4; x += 2.8) B.box('paint_line', x, -0.149, 20, 0.1, 0.002, 5);
-    for (let x = -18; x < -4; x += 2.8) B.box('paint_line', x, -0.149, 30.5, 0.1, 0.002, 5); // a third row, where the old car stands
-    // (the parking check reads these: [x0, z0, x1, z1])
-    this.stallLines = []; for (const z of [4, 20, 30.5]) for (let x = -18; x < -4; x += 2.8) this.stallLines.push([x - 0.05, z - 2.5, x + 0.05, z + 2.5]);
     // plaza (pavers) in front of the tower and around the east side. The paving lies 3 mm proud of the tower's
     // floor slab, which runs out under the wall to the facade line: at 0 they flickered against each other at
     // every column base and doorway. The curbs stand 3 mm proud of the paving for the same reason
     for (const v of PLAZA) B.flat('pavers', ...v, 0.003);
     for (const v of WALKS) B.flat('sidewalk', ...v, 0.003);
-    for (const v of [...LAWN, ...VERGES]) B.flat('turf', ...v, 0.003);
+    for (const v of [...LAWN, ...VERGES, ...ISLANDS]) B.flat('turf', ...v, 0.003);
     this.plantGrass();
     // each curb sits on the raised side of the step, its face exactly where the asphalt drops
-    B.box('curb', -3.96, -0.17, 13, 0.08, 0.176, 60); B.box('curb', 53.96, -0.17, 13, 0.08, 0.176, 60);
+    { const e = [-17, ...RAMPS.flat(), 43]; for (let i = 0; i < e.length; i += 2) B.box('curb', LOT_E + 0.04, -0.17, (e[i] + e[i + 1]) / 2, 0.08, 0.176, e[i + 1] - e[i]); } // (open at the car park's ramps)
+    B.box('curb', 53.96, -0.17, 13, 0.08, 0.176, 60);
     B.box('curb', 25, -0.17, -16.96, 58, 0.176, 0.08);
-    B.box('curb', -3.5, -0.17, -29.04, 45, 0.176, 0.08); B.box('curb', 47, -0.17, -29.04, 36, 0.176, 0.08);
-    B.box('curb', -26.04, -0.17, 7, 0.08, 0.176, 72); B.box('curb', 65.04, -0.17, 7, 0.08, 0.176, 72);
-    B.box('curb', -15, -0.17, 43.04, 22, 0.176, 0.08); B.box('curb', 59.5, -0.17, 43.04, 11, 0.176, 0.08);
+    B.box('curb', (LOT_W + 19) / 2, -0.17, -29.04, 19 - LOT_W, 0.176, 0.08); B.box('curb', 47, -0.17, -29.04, 36, 0.176, 0.08);
+    B.box('curb', LOT_W - 0.04, -0.17, 7, 0.08, 0.176, 72); B.box('curb', 65.04, -0.17, 7, 0.08, 0.176, 72);
+    B.box('curb', (LOT_W + LOT_E) / 2, -0.17, 43.04, LOT_E - LOT_W, 0.176, 0.08); B.box('curb', 59.5, -0.17, 43.04, 11, 0.176, 0.08);
     B.box('curb', 18.96, -0.17, -38, 0.08, 0.176, 18); B.box('curb', 29.04, -0.17, -38, 0.08, 0.176, 18);
     // -------- the plaza --------
     // fountain (dry) west of the entry
@@ -539,7 +541,7 @@ export class Exterior {
       for (const [x0, z0, x1, z1] of [[X0, hz0, X1, hz0 + 0.1], [X0, hz1 - 0.1, X1, hz1], [X0, hz0, X0 + 0.1, hz1], [X1 - 0.1, hz0, X1, hz1]]) B.box('paint_yellow', (x0 + x1) / 2, Y + 0.001, (z0 + z1) / 2, x1 - x0, 0.002, z1 - z0);
       for (let x = X0 + 0.8; x < X1 - 0.3; x += 1.0) B.box('paint_yellow', x, Y + 0.001, (hz0 + hz1) / 2, 0.1, 0.002, (hz1 - hz0) * 1.12, 0.7);
     }
-    // -------- sodium lights: along the drives, the lot and the road in --------
+    // -------- sodium lights: along the drives and the road in (the car park has its own) --------
     // axis: the arm reaches along z (face +-1) or along x
     const lamp = (x, z, face, on, flick, axis = 'z') => {
       // stands on whatever is under it (the drives are a curb below the verges and the plaza)
@@ -558,7 +560,7 @@ export class Exterior {
     };
     lamp(9, -16.6, -1, true, 'buzz'); lamp(33, -16.6, -1, true); lamp(50.5, -16.6, -1, false);
     lamp(12, -29.8, 1, false); lamp(44, -29.8, 1, true, 'dying'); lamp(-4, -29.8, 1, false);
-    lamp(-15, 12, 0, true, 'slowpulse'); lamp(-15, 32, 0, false); lamp(64.6, 10, -1, false); lamp(64.6, 34, -1, true, 'buzz');
+    lamp(-28, -29.8, 1, false); lamp(64.6, 10, -1, false); lamp(64.6, 34, -1, true, 'buzz');
     lamp(16.6, -38.5, 1, true, 'steady', 'x'); lamp(31.4, -33, -1, false, null, 'x');
     // a hydrant and a bin at the plaza's edge
     // (the hydrant used to be a plain box in the fire door paint, which the flashlight washed out to pink)
@@ -582,13 +584,8 @@ export class Exterior {
       this.circles.push({ x: hx, z: hz, r: 0.2 });
     }
     B.cyl('plastic_dark', 23, 0.45, -15.4, 0.3, 0.28, 0.9, 12); this.circles.push({ x: 23, z: -15.4, r: 0.32 });
-    // -------- west: the tower's parking lot --------
-    B.push(0, -0.15, 0);
-    // each in the middle of a space (they used to sit on the lines)
-    P.car(B, null, -8.2, 4.2, 0, { paint: 'car_paint3' }); this.box(-9.1, 1.9, -7.3, 6.5, 1.4);
-    P.car(B, null, -13.8, 20.3, Math.PI, { paint: 'car_paint2' }); this.box(-14.7, 18.0, -12.9, 22.6, 1.4);
-    P.car(B, null, -11.0, 30.5, 0.025); this.box(-12.0, 28.2, -10.0, 32.8, 1.4);
-    B.pop();
+    // -------- west: the parking lot --------
+    buildLot(this, B);
     // -------- chain-link fence round the clearing, the forest right behind it --------
     // a mesh panel the length of the run (texture in diamonds, the same everywhere), line posts at most 3 m
     // apart, heavier terminal posts at the ends and a top rail; all of it
@@ -619,7 +616,6 @@ export class Exterior {
       // you can't walk through chain-link, but you see (and shine a light) straight through it
       this.box(Math.min(x0, x1) - 0.05, Math.min(z0, z1) - 0.05, Math.max(x0, x1) + 0.05, Math.max(z0, z1) + 0.05, FH).see = true;
     };
-    const [R1, R2] = [this.R1, this.R2];
     fence(R1[0], R1[1], R1[0], R1[3]);   // west
     fence(R1[0], R1[3], R1[2], R1[3]);   // north
     fence(R1[2], R1[3], R1[2], R1[1]);   // east

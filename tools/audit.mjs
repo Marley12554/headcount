@@ -782,7 +782,7 @@ if (run('outdoor')) {
     }
     if (leak > 5) fail.push(`... ${leak} reachable spots outside the fence in all`);
     // the places the game needs outside
-    const need = { 'the front entrance': [24, -0.9], 'the side door (propped open)': [48.7, 8.5], 'the side door canopy': [49.6, 8.5], 'the bottom of the garage ramp': [50.4, 31.5], 'the loading dock lane': [30, 41.5], 'the parking lot': [-15, 12], 'where the gondola lands': [39.5, -1.6], 'the plaza by the monument': [38, -15.5], 'the gatehouse': [19.6, -44] };
+    const need = { 'the front entrance': [24, -0.9], 'the side door (propped open)': [48.7, 8.5], 'the side door canopy': [49.6, 8.5], 'the bottom of the garage ramp': [50.4, 31.5], 'the loading dock lane': [30, 41.5], 'the parking lot': [-15, 12], 'the far lane of the lot': [-35, 20], 'a ramp up to the plaza': [-3, -2.3], 'where the gondola lands': [39.5, -1.6], 'the plaza by the monument': [38, -15.5], 'the gatehouse': [19.6, -44] };
     const near = (x, z) => { for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) { const k = (iz(z) + dj) * nx + ix(x) + di; if (seen[k]) return true; } return false; };
     for (const [name, [x, z]] of Object.entries(need)) if (!near(x, z)) fail.push(`${name} (${x},${z}) can't be reached on foot from the start`);
     // free spots nobody can get to (a pocket walled off by the props): just counted, a big one is a fault

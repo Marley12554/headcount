@@ -124,8 +124,10 @@ const outside = await ev(() => {
     ['down the garage ramp', [[51, 11.5], [51, 27], [50.4, 31.5]]],
     ['back up the ramp to the service drive', [[51, 12.5], [58, 10], [58, 41]]],
     ['to the loading dock', [[46, 40.2], [31, 40.2]]],
-    ['through to the parking lot', [[30.6, 43.3], [-2, 43.3], [-19, 30], [-19, 10]]],
-    ['round the drive back to the car', [[-19, -22], [24, -24], [27.5, -38]]],
+    ['through to the parking lot', [[30.6, 43.3], [-2, 43.3], [-13, 38], [-13, 6]]],
+    ['across the lot by the crossing, and up a ramp to the plaza', [[-13, -2.1], [-35, -2.1], [-35, 38], [-13, 38], [-13, -2.3], [-7, -2.3], [-1, -2.3]]],
+    ['down the other ramp and out by the drive', [[-1, -10.1], [-7, -10.1], [-13, -13]]],
+    ['round the drive back to the car', [[-13, -22], [24, -24], [27.5, -38]]],
   ];
   let ok = 0, t = 0;
   for (const [name, pts, zone] of legs) {
