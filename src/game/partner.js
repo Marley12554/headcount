@@ -30,7 +30,7 @@ const STOP = 0.52; // m between the middle of you and the middle of him, at the 
 const tv = new THREE.Vector3(), tv2 = new THREE.Vector3(), tq = new THREE.Quaternion();
 
 // lines it keeps to itself while the thing is right there, and warnings it says out loud anyway
-const CHATTER = new Set(['what', 'peekStairs', 'peekBad', 'peekDied', 'avoidRoute', 'seekYou', 'seekCareful', 'backAlive', 'scoutGo', 'clear', 'clearAuto', 'clearOut', 'goodFind', 'lockedHint', 'lockedBadge', 'lockedFar', 'lockedPry', 'lockedSealed', 'board', 'suggest', 'newFloor', 'doorTip', 'breath', 'stairs', 'chat', 'still', 'outside', 'early', 'mid', 'late', 'item', 'itemGone', 'reunion', 'relief', 'calm', 'closeEnd', 'separated']);
+const CHATTER = new Set(['what', 'peekStairs', 'peekBad', 'peekDied', 'avoidRoute', 'seekYou', 'seekCareful', 'backAlive', 'scoutGo', 'clear', 'clearAuto', 'clearOut', 'goodFind', 'lockedHint', 'lockedBadge', 'lockedFar', 'lockedPry', 'lockedSealed', 'board', 'suggest', 'newFloor', 'breath', 'stairs', 'chat', 'still', 'outside', 'early', 'mid', 'late', 'item', 'itemGone', 'reunion', 'relief', 'calm', 'closeEnd', 'separated']);
 const LOUD = new Set(['spotted', 'behind', 'thing']);
 // what it says. Plain lines, picked at random, never the same one twice running
 const LINES = {
@@ -63,18 +63,17 @@ const LINES = {
   clear: ['Nothing in there.', 'Empty.', 'It\'s clear. Just old furniture.', 'Nobody in there.'],
   noWay: ['I couldn\'t get over there.', 'No way through to it from here.', 'Can\'t reach it. Something\'s in the way.'],
   goodFind: ['Good find.', 'That\'ll be useful.', 'Hang on to that.', 'Nice. What is it?'],
-  // about a door you tried just now, by what kind of shut it is (doorlines.js): he agrees with you, no second guess
-  lockedHint: ['There\'s got to be a key for that somewhere.', 'Somebody had a key for that.', 'Let\'s keep an eye out for a key.'],
-  lockedBadge: ['Someone\'s badge would open that.', 'We need somebody\'s badge.'],
-  lockedFar: ['We could look for a way round.', 'So we go round.', 'Maybe we can get at it from the other side.'],
-  lockedPry: ['We\'d need a tool for that.', 'Not with our hands, no.'],
+  // about a door you tried just now, by what kind of shut it is (doorlines.js): he's with you, not ahead of you. No what to fetch
+  lockedHint: ['Figures.', 'Not yet, then.', 'Okay. Not that one yet.'],
+  lockedBadge: ['It doesn\'t like us.', 'Not yet, then.'],
+  lockedFar: ['Somebody wanted that shut.', 'From in there? Who was in there?'],
+  lockedPry: ['Stuck fast.', 'I felt it move. A bit.'],
   lockedSealed: ['Leave it.', 'Not that one, then.', 'Yeah, forget that one.'],
   // the first time you both stand at a map on the wall
   board: ['Oh, good. A map.', 'Hey, a map. That helps.', 'A map. Finally. Take your time.'],
   relief: ['I think it\'s gone.', 'Okay. Okay. Let\'s keep moving.', 'That was close.'],
-  suggest: ['We\'ve been all over this floor. Stairs?', 'I don\'t think there\'s more here.', 'Want to try another floor?'],
+  suggest: ['I feel like we\'ve walked past something.', 'Have we been round here twice? I think we\'ve been round here twice.'],
   newFloor: ['New floor. Stay where I can see you.', 'This one feels different.', 'I\'ll take this side, you take that one.', 'Smells like dust and old carpet up here.'],
-  doorTip: ['We haven\'t tried that door yet.', 'What about that door?', 'That one, there. Want to look?'],
   breath: ['Catch your breath. I\'ll keep watch.', 'Take a second. I\'ve got your back.'],
   slowUp: ['Slow down a second. I\'m coming.', 'Hey, wait up.'],
   stairs: ['Up or down?', 'I hate these stairs.', 'Keep a hand on the rail.'],
@@ -2390,11 +2389,12 @@ export class Partner {
     this.apartT = apart && this.mode !== 'wait' && this.mode !== 'hide' ? (this.apartT || 0) + 0.15 : 0;
     if (this.apartT > 9 && !this.apartSaid && this.tense < 0.4) { this.apartSaid = true; this.say('separated'); }
     if (this.apartSaid && !apart && Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) < 5 && this.tense < 0.4) { this.apartSaid = false; this.sayReunion(); }
-    // a long time on one floor
+    // a very long time on one floor with nothing new found, done or opened: only that you're going round, never where or what
     if (p.zone && p.zone.kind === 'floor') {
-      if (this.floorL !== p.zone.level) { this.floorL = p.zone.level; this.floorT = 0; this.suggested = false; }
+      const got = Object.keys(G.flags || {}).length + n * 100;
+      if (this.floorL !== p.zone.level || got !== this.gotN) { this.floorL = p.zone.level; this.gotN = got; this.floorT = 0; this.suggested = false; }
       this.floorT += 0.15;
-      if (this.floorT > 240 && !this.suggested && this.tense < 0.3 && !this.cur) { this.suggested = true; this.say('suggest'); }
+      if (this.floorT > 480 && !this.suggested && this.tense < 0.3 && !this.cur) { this.suggested = true; this.say('suggest'); }
     }
     // proactive: it brings things up on its own, never when the thing in the building is close (then it keeps
     // quiet, and whispers if it has to speak)
@@ -2413,15 +2413,6 @@ export class Partner {
         const d = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
         if (withYou && d < 5) { this.say('breath'); this.proT = 40; }
         else if (this.mode === 'follow' && d > 5 && d < 16 && this.speed > 1.5 && p.speed > 2.6 && this.zone && this.zone.kind === p.zone.kind && Math.abs(this.pos.y - p.pos.y) < 1.5) { this.say('slowUp'); this.proT = 40; }
-      }
-      // a shut door near you that nobody's tried
-      if (this.proT <= 0 && f && Math.random() < 0.3) {
-        this.triedDoors = this.triedDoors || new Set();
-        for (const d of f.doors) {
-          if (d.isOpen || d.everOpen || d.tried || d.lock && d.lock.type === 'never' || this.triedDoors.has(d)) continue;
-          const dd = Math.hypot(d.mid.x - p.pos.x, d.mid.z - p.pos.z);
-          if (dd > 3 && dd < 8 && !f.grid.losBlocked(h.x, h.y - f.y, h.z, d.mid.x, 1.2, d.mid.z)) { this.triedDoors.add(d); this.say('doorTip'); this.proT = 50; break; }
-        }
       }
       // and now and then, just talk
       if (this.proT <= -40) { this.say(this.zone && this.zone.kind === 'outside' ? 'outside' : 'chat'); this.proT = 60 + Math.random() * 60; }

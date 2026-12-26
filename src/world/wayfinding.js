@@ -233,7 +233,7 @@ export class Wayfinding {
   // text: one line, or several. cap: how high its capitals are, in metres (0.12 can be read from about 10 m). arrow: 'left', 'right', 'up' or
   // 'down', as you look at it. flag: it hangs out from the wall instead, read from both sides; ry is then the way the
   // wall faces, and left and right swap over on the back
-  sign({ text, x, y = 2.35, z, ry, cap = 0.12, bg = DARK, fg = PALE, arrow: arr = null, icon = null, flag = false, wide = 0 }) {
+  sign({ text, x, y = 2.35, z, ry, cap = 0.12, bg = DARK, fg = PALE, arrow: arr = null, icon = null, flag = false, wide = 0, heavy = 0, worn = 0.8 }) {
     const lines = [].concat(text), px = Math.round(cap / 0.716 * 620), pad = px * 0.55, gap = px * 0.35, ih = px * (lines.length > 1 ? 1.5 : 1.05);
     const tw = Math.max(...lines.map((l) => measure(l, px, 0.02))), CH = Math.round(lines.length * px * 1.12 + px * 0.55), extra = (arr ? ih + gap : 0) + (icon ? ih + gap : 0), CW = Math.max(Math.round(wide * 620), Math.round(tw + pad * 2 + extra));
     const draw = (dir) => {
@@ -241,8 +241,8 @@ export class Wayfinding {
       let l = (CW - tw - extra) / 2, r = CW - l; const my = CH / 2;
       if (dir) { const a = { up: 0, right: Math.PI / 2, down: Math.PI, left: -Math.PI / 2 }[dir]; if (dir === 'right') { arrow(c, r - ih / 2, my, ih, a, fg); r -= ih + gap; } else { arrow(c, l + ih / 2, my, ih, a, fg); l += ih + gap; } }
       if (icon) { (icon === 'lift' ? liftIcon : stairIcon)(c, l + ih / 2, my, ih * 0.8, fg); l += ih + gap; }
-      lines.forEach((s, i) => put(c, s, (l + r) / 2, my + (i - (lines.length - 1) / 2) * px * 1.12, px, { fill: fg, track: 0.02 }));
-      age(c, 0, 0, CW, CH, this.seed * 97 + this.prints.length * 13 + 5, 0.8); return cv;
+      lines.forEach((s, i) => { const ty = my + (i - (lines.length - 1) / 2) * px * 1.12; put(c, s, (l + r) / 2, ty, px, { fill: fg, track: 0.02 }); for (const d of heavy ? [-1, 1] : []) for (const [u, v] of [[d, 0], [0, d]]) put(c, s, (l + r) / 2 + u * heavy * px, ty + v * heavy * px, px, { fill: fg, track: 0.02 }); }); // (heavy: thicker strokes)
+      age(c, 0, 0, CW, CH, this.seed * 97 + this.prints.length * 13 + 5, worn); return cv;
     };
     const w = CW / 620, h = CH / 620, nx = Math.sin(ry), nz = Math.cos(ry), other = { left: 'right', right: 'left' };
     if (flag) {
@@ -369,7 +369,7 @@ export class Wayfinding {
     const info = { boards: this.boards.map((b) => b.labels), sheets: [] };
     for (const f of this.frames) B.box('steel', f.x, f.y - f.h / 2, f.z, f.w, f.h, f.d, f.ry);
     if (this.prints.length) {
-      const s = this.sheet(this.prints, 2048), m = new THREE.MeshStandardMaterial({ map: tex(s.cv, { wrap: false }), roughness: 0.8 }); m.name = 'signs'; info.sheets.push([s.W, s.H]);
+      const s = this.sheet(this.prints, 2048), m = new THREE.MeshLambertMaterial({ map: tex(s.cv, { wrap: false }) }); m.name = 'signs'; // (no shine: a flashlight straight on it greyed the print out) info.sheets.push([s.W, s.H]);
       for (const p of this.prints) B.add(m, this.quad(p));
     }
     const paint = { transparent: true, depthWrite: false, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4 }; // (no slope factor: seen along the floor it pulled the paint out through the foot of a wall in front of it)

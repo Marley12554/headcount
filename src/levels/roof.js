@@ -9,7 +9,7 @@ import { Builder } from '../world/builder.js';
 import { canvasTex, label } from '../render/textures.js';
 import { G } from '../game/state.js';
 import { keep } from '../game/save.js';
-import { note, sign, tween, wait } from '../game/things.js';
+import { note, plate, sign, tween, wait } from '../game/things.js';
 import { emergency, camPath } from './common.js';
 import { mulberry32, clamp, damp, lerp, smooth } from '../util.js';
 import { makePuddle } from '../world/puddle.js';
@@ -257,6 +257,10 @@ function buildBulkhead(floor, B, g) {
   B.box('black', 17.9, 2.92, 23.3, 0.06, 0.06, 0.03, 0.5);
   B.box('led_red', 17.88, 2.97, 23.31, 0.008, 0.008, 0.008);
   sign(B, 'ROOF  ·  STAIR A', 18.395, 2.62, 20.5, FE, 0.6, 0.1, { bg: '#d8d3c2', fg: '#1a1a1a', font: 'bold 26px Arial', grime: 0.4 });
+  // the window cleaners' notice, on a weighted post where the crew comes out of the stair
+  B.box('wall_conc', 14.9, 0, 19.0, 0.4, 0.12, 0.4); B.box('steel', 14.9, 0.12, 19.0, 0.05, 1.5, 0.05); B.box('steel', 14.93, 1.12, 19.0, 0.012, 0.5, 0.92);
+  plate(B, ['WINDOW', 'PLATFORM'], 14.938, 1.37, 19.0, FW, 0.9, 0.48, { bg: '#94700c', fg: '#000', cap: 0.125, arrow: 'right' });
+  g.rasterBox(14.7, 18.55, 15.1, 19.45, 1.6, { occ: false });
   // machine room door on the east face (dead, chained from inside)
   B.box('steel_dark', 29.615, 0, 15.5, 0.03, 2.18, 1.03);
   B.box('door_steel', 29.635, 0, 15.5, 0.05, 2.1, 0.95);

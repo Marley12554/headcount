@@ -1,5 +1,5 @@
 // What you say when the next thing to do changes (src/game/goals.js): walks a run's states in order and checks each line
-// comes, once, after what sets it off; that a line whose moment has passed is dropped; and that a note open holds it back.
+// comes, once, after what sets it off (none says how a thing's done, or where it is: 'null' is a step where nothing's said); that a line whose moment has passed is dropped; and that a note open holds it back.
 // usage: npm run dev && CHROME_PATH=... node tools/goals.mjs      (about 40 s)
 import { open } from './harness.mjs';
 const { ev, close } = await open({ w: 320, h: 180 });
@@ -12,21 +12,21 @@ const r = await ev(() => {
   const at = (L, x, z) => G.game.tp(x, L * 4, z);
   const B = T.BASEMENT, P = T.PEOPLE, X = T.EXEC, R = T.ROOF;
   run(3);
-  step('shut in', () => { at(B, 40, 31); G.setFlag('sealed'); }, 'anything in the dark');
+  step('shut in', () => { at(B, 40, 31); G.setFlag('sealed'); }, 'shut in');
   step('no fuel', () => G.setFlag('noFuel'), 'coming through');
-  G.setFlag('fuelValve'); // (that she wants priming is on the pad and the dial, not in your mouth)
+  step('not primed', () => { G.setFlag('fuelValve'); G.setFlag('noPrime'); }, null /* (the card on the panel says how) */);
   step('power', () => G.game.powerOn(), 'took people up');
   step('lift', () => G.setFlag('liftReset'), 'There it goes');
   step('people floor', () => at(P, 24, 10.5), 'what they called it', 8);
   step('the walled rooms', () => at(P, 14.5, 25), 'walled the rooms up', 6);
-  step('crowbar', () => G.give('crowbar', 'Crowbar', ''), 'drywall', 6);
-  step('blue card', () => G.give('card2', 'Blue access card', ''), 'record');
+  step('crowbar', () => G.give('crowbar', 'Crowbar', ''), null, 6);
+  step('blue card', () => G.give('card2', 'Blue access card', ''), 'badge');
   G.ui.openNote({ style: 'print', html: 'x' }); step('proof, still reading', () => G.setFlag('proof'), null, 3); G.ui.closeNote();
   step('proof', () => {}, 'That\'s the proof', 4);
-  step('up', () => {}, 'kept himself a way out', 9);
-  step('exec floor', () => at(X, 24, 10.5), 'corner', 8);
-  step('knock', () => G.setFlag('execKnock'), 'assistant', 6);
-  step('green key', () => G.give('bmukey', 'Green BMU key', ''), 'all the way down', 6);
+  step('up', () => {}, 'another way out', 9);
+  step('exec floor', () => at(X, 24, 10.5), null, 8);
+  step('knock', () => G.setFlag('execKnock'), 'not answering', 6);
+  step('green key', () => G.give('bmukey', 'Green BMU key', ''), 'Not a door key', 6);
   step('roof, with everything', () => at(R, 34, 20), null, 8);
   const once = Object.keys(G.flags).filter((k) => k.startsWith('say.')).length; out.push(once + ' lines used up');
   // a second time round nothing's said again

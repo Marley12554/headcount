@@ -11,7 +11,7 @@ export const ROOMS = {
     { at: [20, 18], text: 'STAIR A', short: 'A', kind: 'stair' }, { at: [2, 30], text: 'STAIR B', short: 'B', kind: 'stair' }, { at: [24, 15], text: '', kind: 'lift' },
   ],
   [BASEMENT]: [
-    { at: [35, 5], text: 'GENERATOR', big: true }, { at: [6, 5], text: 'ELECTRICAL' }, { at: [5, 20], text: 'BOILER ROOM' }, { at: [22, 10], text: 'CORRIDOR', kind: 'hall' }, { at: [35, 20], text: '', kind: 'hall' },
+    { at: [35, 5], text: 'GENERATOR', big: true }, { at: [6, 5], text: 'ELECTRICAL' }, { at: [22, 5], text: 'FACILITIES' }, { at: [5, 20], text: 'BOILER ROOM' }, { at: [22, 10], text: 'CORRIDOR', kind: 'hall' }, { at: [35, 20], text: '', kind: 'hall' },
     { at: [3, -10], text: 'COOLING PLANT' }, { at: [4, -2], text: 'WEST TUNNEL', kind: 'tunnel', box: [1, -3, 12, -1] }, { at: [20, -8], text: 'MIDDLE TUNNEL', kind: 'tunnel', box: [14, -9, 23, -1] }, { at: [40, -2], text: 'EAST TUNNEL', kind: 'tunnel', box: [30, -9, 46, -1] },
     { at: [18, -13], text: 'PIPE STORE' }, { at: [28, -13], text: 'WATER AND POWER IN' }, { at: [23, -3], text: 'WATER TANKS' }, { at: [36, -10], text: 'OLD STORAGE' }, { at: [41, 31], text: 'SERVICE BAY' }, { at: [31, 30], text: 'DISPATCH' }, { at: [8, 30], text: '', kind: 'hall' },
     { at: [20, 18], text: 'STAIR A', short: 'A', kind: 'stair' }, { at: [2, 30], text: 'STAIR B', short: 'B', kind: 'stair' }, { at: [24, 15], text: '', kind: 'lift' },
@@ -44,8 +44,9 @@ const PUT = {
     w.sign({ text: 'STAIR A', icon: 'stair', x: 18.4, y: 2.32, z: 19.7, ry: W, bg: GREEN, flag: true });
     w.sign({ text: 'STAIR B', icon: 'stair', x: 4.6, y: 2.32, z: 29.45, ry: E, bg: GREEN, flag: true });
     w.sign({ text: 'GENERATOR', x: 29.4, y: 2.42, z: 10.5, ry: W, cap: 0.15, bg: SIGN_RED });
+    w.sign({ text: ['FACILITIES', 'OFFICE'], x: 20.5, y: 2.45, z: 8.6, ry: S, cap: 0.11 }); // (the key board's in there)
     w.sign({ text: 'GENERATOR', arrow: 'right', x: 18.4, y: 2.32, z: 14.0, ry: W, bg: SIGN_RED, flag: true });
-    w.sign({ text: 'FUEL STORAGE', x: 40.4, y: 2.42, z: 15.5, ry: W, bg: '#c9a227', fg: '#141414' }); // the pipe's yellow
+    w.sign({ text: ['FUEL', 'STORAGE'], x: 40.4, y: 2.5, z: 15.5, ry: W, cap: 0.16, bg: '#94700c', fg: '#000', heavy: 0.018, worn: 0.35 }); // the pipe's yellow; big and black, it's how you know the room
     w.sign({ text: 'ELECTRICAL', x: 12.6, y: 2.42, z: 10.5, ry: E });
     w.sign({ text: ['BOILER ROOM', 'STAIR B'], icon: 'stair', x: 11.6, y: 2.48, z: 18.5, ry: E, cap: 0.09 });
     w.sign({ text: 'STAIR B', icon: 'stair', x: 8.5, y: 2.42, z: 26.4, ry: N, bg: GREEN });

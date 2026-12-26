@@ -87,7 +87,7 @@ function plateTex(L, line2, T) {
     c.font = 'bold 24px Arial'; c.fillText(T.name, w / 2, 40);
     c.font = 'bold 64px Arial'; c.fillText(floorName(L), w / 2, 108);
     c.font = '15px Arial'; c.fillText(line2, w / 2, 152);
-    c.font = '11px Arial'; c.fillText(L === ROOF ? '' : T.max === ROOF ? 'ROOF ACCESS ▲' : 'NO ROOF ACCESS', w / 2, 174);
+    c.font = '11px Arial'; c.fillText(L === ROOF ? '' : T.max === ROOF ? 'ROOF ACCESS · BMU ▲' : 'NO ROOF ACCESS', w / 2, 174);
   });
 }
 

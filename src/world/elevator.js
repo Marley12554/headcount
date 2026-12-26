@@ -7,6 +7,7 @@ import { ELEV as E } from './mapdraw.js';
 import { M } from '../render/materials.js';
 import { canvasTex } from '../render/textures.js';
 import { G, floorName } from '../game/state.js';
+import { plate } from '../game/things.js';
 import { clamp, damp, easeInOut } from '../util.js';
 import { pushBox } from './stair.js';
 
@@ -138,6 +139,8 @@ export class Elevator {
     B.box('steel', 24.5, y, 13.39, 1.14, 0.006, 0.16); B.box('black', 24.5, y + 0.0005, 13.425, 1.06, 0.006, 0.008);
     // call panel: a plate with the button set in a bezel
     B.box('steel', 25.56, y + 0.94, 13.385, 0.12, 0.32, 0.03); B.cyl('steel_dark', 25.56, y + 1.1, 13.368, 0.032, 0.032, 0.006, 18, Math.PI / 2);
+    // what the HOLD on the sign over the doors means, engraved, over the call button (the switch is by the security desk: recall.js)
+    B.box('steel', 25.56, y + 1.36, 13.39, 0.4, 0.27, 0.02); plate(B, ['ON HOLD:', 'RELEASE AT', 'LOBBY SECURITY'], 25.56, y + 1.495, 13.378, Math.PI, 0.38, 0.25, { bg: '#5a1510', fg: '#f2ead8', cap: 0.045 });
     B.finish(grp);
     const panels = [];
     for (const s of [-1, 1]) {

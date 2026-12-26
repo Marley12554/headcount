@@ -4,7 +4,7 @@
 // you were at once, with no sound. How a task gets done step by step is never said here: that's for the place itself to
 // show, and for you to say (goals.js).
 import { G } from './state.js';
-import { PEOPLE, EXEC, floorName } from '../world/tower.js';
+import { PEOPLE, EXEC } from '../world/tower.js';
 import * as Hand from './penned.js';
 
 const on = (L) => { const z = G.player.zone; return !!z && z.kind === 'floor' && z.level === L; };
@@ -12,10 +12,10 @@ const on = (L) => { const z = G.player.zone; return !!z && z.kind === 'floor' &&
 export const TASKS = [
   ['in', 'Find a way into the building', () => G.flag('sealed')],
   ['gen', 'Find and start the generator', () => G.flag('power')],
-  ['lift', `Take the elevator to floor ${floorName(PEOPLE)}`, () => on(PEOPLE) || on(EXEC)],
-  ['proof', 'Get into the interview rooms and find the proof', () => G.flag('proof')],
-  ['office', `Get into Haverly's office on floor ${floorName(EXEC)} and find a way out`, () => G.got.includes('bmukey')],
-  ['roof', 'Escape from the roof', () => !!(G.roofST && G.roofST.landed)],
+  ['lift', 'Find a way upstairs', () => on(PEOPLE) || on(EXEC)],
+  ['proof', 'Find the proof', () => G.flag('proof')],
+  ['office', 'Find another way out', () => G.got.includes('bmukey')],
+  ['roof', 'Get out of the building', () => !!(G.roofST && G.roofST.landed)],
 ];
 const flag = (id) => G.flag('obj.' + id);
 export const task = () => TASKS.find(([id]) => !flag(id)) || null;

@@ -22,10 +22,10 @@ export function hlObject(it) {
   if (it.group && it.group.isObject3D) return it.group;
   return null;
 }
-// the key it takes, if it takes one: that key's colour and shape go in front of the words
+// the key it takes, once you have it: that key's colour and shape go in front of the words
 export function hlKey(it) {
   if (it.door) { const n = doorNeeds(it.door); return n && n.key && KEYS[n.key] ? n.key : null; }
-  return it.keyFor ? it.keyFor() : null;
+  const k = it.keyFor ? it.keyFor() : null; return k && G.has(k) ? k : null;
 }
 // what pressing E does, in a word or two
 export function hlVerb(it) {

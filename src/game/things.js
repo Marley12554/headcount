@@ -132,9 +132,23 @@ export function pickup(floor, { id, name, desc = '', x, y, z, build, radius = 0.
 export function sign(B, text, x, y, z, ry, w = 0.5, h = 0.14, opts = {}) {
   const pxw = Math.round(256 * Math.max(1, w / h / 4));
   const t = label(text, { w: Math.min(1024, pxw), h: 64, font: opts.font || 'bold 30px Arial, sans-serif', bg: opts.bg ?? '#1c1d1e', fg: opts.fg || '#d9d4c6', lines: opts.lines || null, grime: opts.grime ?? 0.2, seed: text.length, border: opts.border || null });
-  const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.6, transparent: !opts.bg && opts.bg !== undefined, emissive: opts.glow ? 0xffffff : 0x000000, emissiveMap: opts.glow ? t : null, emissiveIntensity: opts.glow || 0 });
+  const m = new THREE.MeshLambertMaterial({ map: t, transparent: !opts.bg && opts.bg !== undefined, // (no shine: a flashlight straight on it greyed the print out)
+    emissive: opts.glow ? 0xffffff : 0x000000, emissiveMap: opts.glow ? t : null, emissiveIntensity: opts.glow || 0 });
   B.plane(m, x, y, z, w, h, ry);
   return m;
+}
+
+// a printed plate of a few lines, sharp enough to read close to. cap: the capitals' height, m (less where a line wouldn't fit).
+// arrow: 'left' or 'right', drawn fat beside the last line
+export function plate(B, lines, x, y, z, ry, w, h, { bg = '#1b2a3a', fg = '#f4eeda', cap = 0.06, arrow = null } = {}) {
+  const S = Math.min(1100, 1024 / w), t = canvasTex(Math.round(w * S), Math.round(h * S), (c, W, H) => {
+    c.fillStyle = bg; c.fillRect(0, 0, W, H); c.strokeStyle = fg; c.lineWidth = W * 0.008; c.strokeRect(W * 0.018, W * 0.018, W * 0.964, H - W * 0.036);
+    let px = cap / 0.716 * S; c.font = `bold ${px}px Arial`; const aw = arrow ? px * 1.5 : 0, wide = Math.max(...lines.map((l, i) => c.measureText(l).width + (i === lines.length - 1 ? aw : 0))); px *= Math.min(1, W * 0.88 / wide);
+    c.font = `bold ${px}px Arial`; c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; const lh = Math.min(px * 1.25, H * 0.9 / lines.length);
+    lines.forEach((l, i) => { const last = arrow && i === lines.length - 1, a = last ? px * 1.5 : 0, cy = H / 2 + (i - (lines.length - 1) / 2) * lh, cx = W / 2 + (arrow === 'left' ? a : -a) / 2; c.fillText(l, cx, cy + px * 0.358);
+      if (last) { const d = arrow === 'left' ? -1 : 1, ex = cx + d * (c.measureText(l).width / 2 + px * 0.35), k = px * 0.36; c.beginPath(); c.moveTo(ex + d * px * 1.1, cy); c.lineTo(ex + d * px * 0.6, cy - k); c.lineTo(ex + d * px * 0.6, cy - k * 0.36); c.lineTo(ex, cy - k * 0.36); c.lineTo(ex, cy + k * 0.36); c.lineTo(ex + d * px * 0.6, cy + k * 0.36); c.lineTo(ex + d * px * 0.6, cy + k); c.fill(); } });
+  });
+  B.plane(new THREE.MeshLambertMaterial({ map: t }), x, y, z, w, h, ry);
 }
 
 // pipe label band with flow arrow

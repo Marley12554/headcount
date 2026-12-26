@@ -8,7 +8,7 @@ import { M, defineMat } from '../render/materials.js';
 import { canvasTex, label } from '../render/textures.js';
 import { G } from '../game/state.js';
 import { keep } from '../game/save.js';
-import { note, pickup, sign, pipeLabel, tween } from '../game/things.js';
+import { note, pickup, plate, sign, pipeLabel, tween } from '../game/things.js';
 import { coreDressing, serviceRooms, emergency, powerTroffers, exitFixture, screen, pipeRun, pipeCap, pipeCollar, pipeFlange, pipeValve, pipeHangers, pipeTrapeze, pipeHelpCyl, sprinklerHead } from './common.js';
 import { mulberry32, clamp } from '../util.js';
 import { keyMat, plateMat } from '../game/keycolors.js';
@@ -258,6 +258,8 @@ export const b2 = {
         for (const d of [-1, 1]) { const f = new THREE.Mesh(new THREE.PlaneGeometry(0.038, 0.07), plateMat('genkey', 0.038, 0.07, 'GEN RM')); f.rotation.y = d * Math.PI / 2; f.position.set(-0.002 + d * 0.0024, -0.056, 0.023); f.userData.flipHeld = true; grp.add(f); }
       },
     });
+    // by the generator room's door: where its key is kept, as plant rooms say
+    B.box('steel', 29.39, 1.36, 11.45, 0.012, 0.28, 0.46); plate(B, ['KEY HELD IN', 'FACILITIES OFFICE'], 29.382, 1.5, 11.45, -Math.PI / 2, 0.44, 0.26, { bg: '#5a1510', fg: '#f2ead8', cap: 0.045 });
     P.bin(B, g, 21.5, 6.8);
     P.poster(B, 'safety', 29.395, 1.6, 9.45, 0.5, 0.7, -Math.PI / 2);
     P.whiteboard(B, 18.2, 1.1, 8.38, 0, 2.2, 1.0);

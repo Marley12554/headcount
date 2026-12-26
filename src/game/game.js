@@ -63,7 +63,7 @@ export class Game {
     const bay = world.floors.get(BASEMENT), way = makeWay(ext);
     way.curtain(ext.group, way.y, 47.62); way.curtain(bay.group, 0, 47.4);
     keep('bay.way', { save: () => (!way.shut && way.target > way.ajar ? 1 : undefined), load: () => way.set(1, false), reset: () => way.set(way.ajar, false) });
-    world.elev.onHeld = () => { if (this.heldT === undefined || G.t - this.heldT > 25) { this.heldT = G.t; youSay(['It\'s being held in the lobby. The security desk should have a switch.', 'Still on hold. Security desk, in the lobby.'][this.heldN = ((this.heldN ?? -1) + 1) % 2], 4); } };
+    world.elev.onHeld = () => { if (this.heldT === undefined || G.t - this.heldT > 25) { this.heldT = G.t; youSay(['It\'s on hold.', 'Still on hold.'][this.heldN = ((this.heldN ?? -1) + 1) % 2], 4); } };
     for (const s of world.stairs) { roofChain(s); if (s.place.id === 'B') westExit(s); }
     this.setupPry();
     // exit signs run on battery
@@ -289,7 +289,7 @@ export class Game {
     // your own first words, in the same caption as anything else you say, once the view has come up
     wait(2.2, () => { if (G.state === 'play') youSay('Okay. In, get the proof, get out.', 4.2); });
   }
-  frontLine() { if (G.flag('saidFront')) return; G.setFlag('saidFront'); youSay('Yeah, front\'s chained. Service entrance it is. Should be to the left.', 4.6); }
+  frontLine() { if (G.flag('saidFront')) return; G.setFlag('saidFront'); youSay('Yeah, front\'s chained.', 3); }
   // debug: teleport
   tp(x, y, z, yaw = G.player.yaw, pitch = 0) {
     const p = G.player;

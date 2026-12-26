@@ -13,7 +13,7 @@ if (!process.env.LAYOUT) {
     const el = document.getElementById('task'), now = () => [el.classList.contains('show') && !el.classList.contains('none') ? el.querySelector('b span').textContent.trim() : '', el.classList.contains('done') && !el.classList.contains('none') ? 'done' : ''].join('|');
     const expect = (what, want, snd) => { const n = now(), h = heard.splice(0).join(); out.push(`${what}: ${n} [${h}]`); if (n !== want || h !== snd) fails.push(`${what}: wanted ${want} [${snd}], got ${n} [${h}]`); };
     const quiet = () => { G.monster.reset(); G.monster.active = false; G.monster.update = () => {}; G.director.canHunt = () => false; };
-    const W = { in: 'Find a way into the building', gen: 'Find and start the generator', lift: 'Take the elevator to floor 2', proof: 'Get into the interview rooms and find the proof', office: "Get into Haverly's office on floor 3 and find a way out", roof: 'Escape from the roof' };
+    const W = { in: 'Find a way into the building', gen: 'Find and start the generator', lift: 'Find a way upstairs', proof: 'Find the proof', office: 'Find another way out', roof: 'Get out of the building' };
     if (again) { document.getElementById('contBtn').click(); while (G.game.holdT > 0) G.game.sim(1 / 30); quiet(); G.game.sim(0.2); expect('put back', W.proof + '|', ''); G.game.sim(6); expect('and later', W.proof + '|', ''); }
     else {
       document.getElementById('startBtn').click(); quiet(); G.game.settings.partner = false;
