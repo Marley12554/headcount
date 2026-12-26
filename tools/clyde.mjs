@@ -172,12 +172,11 @@ if (want(6)) verdict('your death', await ev(() => {
   const LV = 2, Y = LV * 4, f = G.world.floors.get(LV), w = f.grid.nearestWalkable(30, 20, 6), x = (w[0] + 0.5) * 0.2, z = (w[1] + 0.5) * 0.2;
   P.place(x + 2, Y, z, 0); pa.place(x, Y, z, 0); P.idle(1);
   const before = pa.pos.clone();
-  G.state = 'dead'; P.frame({}); G.game.respawn(true);
-  for (let i = 0; i < 30; i++) P.frame({});
-  G.state = 'play';
+  G.state = 'dead'; P.frame({}); G.game.respawn(false); if (Math.abs(G.player.pos.y - G.checkpoint.y) > 0.5) fails.push('you never woke up in the safe room: nothing was tested');
   const moved = pa.pos.distanceTo(before);
-  rows.push(`you respawned; he moved ${moved.toFixed(2)} m with you (should be 0), mode ${pa.mode}`);
-  if (moved > 1.5) fails.push('he was moved with you');
+  G.state = 'play'; P.said.length = 0; for (let i = 0; i < 90; i++) P.frame({}); if (P.said.includes('reunion')) fails.push('he greeted you with you two floors away');
+  rows.push(`you respawned at ${G.player.pos.x.toFixed(0)},${G.player.pos.y.toFixed(0)},${G.player.pos.z.toFixed(0)}, he's at y ${pa.pos.y.toFixed(1)}; he moved ${moved.toFixed(2)} m with you (should be 0), mode ${pa.mode}`);
+  if (moved > 0.2) fails.push('he was moved with you');
   let t = 0; for (; t < 120; t += 1 / 30) { P.frame({}); if (pa.mode === 'follow' && Math.abs(pa.pos.y - G.player.pos.y) < 1 && Math.hypot(pa.pos.x - G.player.pos.x, pa.pos.z - G.player.pos.z) < 18) break; }
   rows.push(`he came to you on foot in ${t.toFixed(0)} s; said ${P.said.join(',')}`);
   if (t >= 120) fails.push('he never came to you');

@@ -258,7 +258,7 @@ export const b2 = {
       },
     });
     P.bin(B, g, 21.5, 6.8);
-    P.poster(B, 'safety', 29.395, 1.6, 2.2, 0.5, 0.7, -Math.PI / 2);
+    P.poster(B, 'safety', 29.395, 1.6, 9.45, 0.5, 0.7, -Math.PI / 2);
     P.whiteboard(B, 18.2, 1.1, 8.38, 0, 2.2, 1.0);
 
     // ---------------- generator room ----------------
