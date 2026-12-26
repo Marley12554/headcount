@@ -20,7 +20,7 @@ await page.evaluate(() => __G.game.sim(9)); await hide(); must(!(await T()).run,
 const at = (js) => page.evaluate(js);
 await at(() => { const G = __G; G.game.tp(40, 0, 8.5, 1.57); G.game.sim(9); G.game.powerOn(); }); await hide(); const good = (await T()).run; must(!!good, 'inside the building, it is');
 // caught: gone in the middle of it
-await at(() => { const G = __G, p = G.player; G.game.tp(24, 16, 20, 0); G.game.sim(1); G.monster.appear(4, 24, 18, 0); G.monster.setState('kill'); window.kst = G.monster.state; G.game.sim(0.2); });
+await at(() => { const G = __G, p = G.player; G.game.tp(24, 4, 20, 0); G.game.sim(1); G.monster.appear(1, 24, 18, 0); G.monster.setState('kill'); window.kst = G.monster.state; G.game.sim(0.2); });
 const dying = await at(() => __G.monster.state); await hide(); const dead = (await T()).run, D = dead && JSON.parse(dead); console.log('   while', dying, D && [D.place, D.p.x, D.p.z, D.deaths]);
 must(D && D.place === 'Lobby', 'closed while being caught: kept as if you had come round at the side door');
 await load(); t = await T(); must(!t.off && /Lobby/.test(t.info), 'after a reload Continue is lit: ' + t.info);
@@ -29,7 +29,7 @@ await click('newNo'); t = await T(); must(!t.ask && !!t.run && t.st === 'title',
 await click('contBtn'); t = await T(); const q = await at(() => ({ x: __G.player.pos.x, z: __G.player.pos.z, d: __G.deaths, st: __G.monster.state })); must(t.st === 'play' && Math.hypot(q.x - D.p.x, q.z - D.p.z) < 1, 'and Continue goes on from the side door ' + JSON.stringify(q));
 await at(() => { __G.game.sim(30); });
 // chased, on a floor: come back to it having lost you
-await at(() => { const G = __G; G.game.settings.godmode = 1; G.game.tp(24, 16, 20, 0); G.game.sim(0.5); G.monster.vanish(); G.monster.appear(4, 24, 24, 3.1); G.monster.brain.setPlan('hunt', 'test', { force: true }); });
+await at(() => { const G = __G; G.game.settings.godmode = 1; G.game.tp(24, 4, 20, 0); G.game.sim(0.5); G.monster.vanish(); G.monster.appear(1, 24, 24, 3.1); G.monster.brain.setPlan('hunt', 'test', { force: true }); });
 const hot = await at(() => { const m = __G.Save.now().mo; return m; }); console.log('   chased:', hot.plan, hot.L, hot.x, hot.z); await hide(); const chased = (await T()).run;
 await load(); await click('contBtn');
 const c = await at(() => { const G = __G, r = []; for (let i = 0; i < 20; i++) { G.game.sim(1); const m = G.monster, p = G.player; r.push(m.active && Math.abs(m.pos.y - p.pos.y) < 2 ? +Math.hypot(m.pos.x - p.pos.x, m.pos.z - p.pos.z).toFixed(1) : 99); } return { r, st: G.state, m: G.monster.state, plan: G.monster.brain.plan, L: G.monster.level }; });

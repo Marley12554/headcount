@@ -162,7 +162,6 @@ export const lobby = {
     // the elevator hall: a long planter along the glass at its west end, benches in front, facing the lifts
     P.planterBox(B, g, 11.0, 10.4, R90, { w: 3.2, d: 0.6, seed: 145, plants: 'sws.ws' });
     P.slatBench(B, g, 11.6, 9.5, R90, { w: 1.4 }); P.slatBench(B, g, 11.6, 11.25, R90, { w: 1.4 });
-    B.box('paper', 11.62, 0.4485, 9.25, 0.21, 0.002, 0.297, 0.4); B.box('paper', 12.35, 0.002, 10.5, 0.21, 0.002, 0.297, 2.1);
     P.fallenLeaves(B, 12.1, 10.3, { n: 7, seed: 31, w: 0.5, d: 1.8 });
     // the front windows west of the doors: a planter under the glass and a bench looking in
     P.planterBox(B, g, 14.6, 1.5, 0, { w: 3.4, d: 0.6, seed: 146, plants: 'w.swsw' });
@@ -171,15 +170,10 @@ export const lobby = {
     // east of them, the same again the other way about
     P.planterBox(B, g, 33.4, 1.5, 0, { w: 3.4, d: 0.6, seed: 148, plants: 'sw.wss' });
     P.slatBench(B, g, 34.0, 2.15, 0, { w: 1.8 });
-    B.box('paper', 33.5, 0.4485, 2.12, 0.21, 0.002, 0.297, 1.2);
     P.fallenLeaves(B, 32.5, 2.2, { n: 5, seed: 33, w: 0.9, d: 0.5 });
     // the corner by the east couch: three pots together
     P.lobbyPot(B, g, 46.0, 1.7, { r0: 0.28, h: 0.62, seed: 51, kind: 's' }); P.lobbyPot(B, g, 45.35, 1.55, { r0: 0.23, h: 0.42, seed: 52, kind: 'w' }); P.lobbyPot(B, g, 46.15, 2.4, { r0: 0.22, h: 0.36, seed: 53, kind: 'w' });
     P.fallenLeaves(B, 45.5, 2.3, { n: 6, seed: 34, w: 0.7, d: 0.6 });
-    // wet floor sign and scattered papers
-    B.push(35, 0, 6.2, 0.6); B.box('yellow_metal', 0, 0, 0.12, 0.3, 0.62, 0.02, 0, -0.2); B.box('yellow_metal', 0, 0, -0.12, 0.3, 0.62, 0.02, 0, 0.2); B.pop();
-    P.papers(B, 30, 6, { n: 10, seed: 9, spread: 6 });
-    P.papers(B, 12, 6, { n: 6, seed: 10, spread: 4 });
     // directory board on the core
     B.box('desk_dark', 20.2, 1.1, 13.38, 1.2, 1.2, 0.04);
     note(floor, 'g_directory', 20.2, 1.7, 13.33, { flat: false, ry: Math.PI, w: 1.0, h: 1.0, kind: 'typed' });

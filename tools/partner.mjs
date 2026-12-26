@@ -93,8 +93,9 @@ if (want(1)) {
   const r = await ev(() => {
     const G = __G, P = __P, fails = [], rows = [];
     P.place(27.5, -0.15, -41.3, Math.PI);
+    G.world.ext.way.set(1, false); // (lifting it by hand: start.mjs)
     G.partner.enable(true); P.reset(); P.idle(0.5);
-    const legs = [['up the road', [[27.5, -31], [27.5, -22]]], ['onto the plaza', [[27.5, -16], [24, -1.2]]], ['round to the side door', [[39.5, -1.6], [50, 2], [49.4, 8.5]]], ['in through the side door', [[46.4, 8.5], [42, 8.5]]]];
+    const legs = [['up the road', [[27.5, -31], [27.5, -22]]], ['onto the plaza', [[27.5, -16], [24, -1.2]]], ['round to the ramp', [[39.5, -1.6], [50, 2], [51, 12]]], ['down it', [[51, 27], [50.2, 31]]], ['into the bay', [[46.4, 31], [43, 31]]]];
     for (const [name, pts] of legs) {
       for (const [x, z] of pts) { const w = P.walkTo(x, z, 0.45, 40); if (!w.ok) { fails.push(`you got stuck ${name}, at ${w.at}`); break; } }
       P.idle(4);
@@ -104,7 +105,7 @@ if (want(1)) {
       if (d > 4.5 && !(G.partner.mode === 'check' && G.partner.auto) && !(G.partner.reading > G.t - 6)) fails.push(`${name}: the partner was ${d.toFixed(1)} m away after you stopped`);
     }
     // one step further in: the building shuts behind the two of you, never on it
-    P.walkTo(38.0, 8.6, 0.45, 20); P.idle(5);
+    P.walkTo(39.0, 30.4, 0.45, 20); P.idle(5);
     rows.push(`shut in: sealed=${!!G.flag('sealed')}, partner in ${G.partner.zone ? G.partner.zone.kind : '-'}`);
     if (!G.flag('sealed')) fails.push('the building never shut behind you');
     if (!G.partner.zone || G.partner.zone.kind !== 'floor') fails.push('the partner was left outside');
@@ -324,14 +325,15 @@ if (want(8)) {
     for (let k = 0; k < 30 * 25; k++) { P.frame({}); if (pa.mode === 'check' && pa.auto) searched++; far = Math.max(far, P.dist()); if (pa.cur) said.add(pa.cur.text); }
     rows.push(`searching: ${(searched / 30).toFixed(1)} s of its own looking in 25 s of you standing still, as far as ${far.toFixed(1)} m; said: ${[...said].join(' / ') || '(nothing)'}`);
     if (searched < 30) fails.push('it never went looking on its own while you lingered');
-    // the locked office door on floor 4: sent to check it, it tries it and says it's locked, never "empty"
-    const door = f.doors.find((d) => d.lock); P.idle(0.1);
+    // a locked door: sent to check it, it tries it and says it's locked, never "empty"
+    const dl = [0, 1, 2, -1].map((L) => G.world.floors.get(L)).find((q) => q.doors.some((d) => d.lock && ['key', 'card', 'thumb', 'oneway'].includes(d.lock.type))), door = dl && dl.doors.find((d) => d.lock && ['key', 'card', 'thumb', 'oneway'].includes(d.lock.type)); P.idle(0.1);
     if (door) {
       // (it has already pointed out what's on show in there: through the glass it would rightly tell you about that first)
-      for (const it of G.interact.items) if (it.isPickup && it.level === 1) pa.pointed.add(it);
-      const ww = g.nearestWalkable(door.mid.x + 1.6, door.mid.z, 1.5) || g.nearestWalkable(door.mid.x - 1.6, door.mid.z, 1.5);
+      for (const it of G.interact.items) if (it.isPickup && it.level === dl.level) pa.pointed.add(it);
+      const gl = dl.grid, wl = [1.6, -1.6].map((o) => (door.axis === 'x' ? gl.nearestWalkable(door.mid.x, door.mid.z + o, 1) : gl.nearestWalkable(door.mid.x + o, door.mid.z, 1))), ww = wl.find((q) => q && (!(door.lock.type === 'oneway' || door.lock.type === 'thumb') || door.sideOf((q[0] + 0.5) * 0.2, (q[1] + 0.5) * 0.2) !== door.lock.side));
+      if (!ww) return { rows, fails: [...fails, 'nowhere to stand by the locked door'] };
       const sx = (ww[0] + 0.5) * 0.2, sz = (ww[1] + 0.5) * 0.2;
-      P.place(sx + 1.2, f.y, sz + 0.8, 0); pa.place(sx, f.y, sz + 0.4, 0); pa.setMode('wait');
+      P.place(sx + 1.2, dl.y, sz + 0.8, 0); pa.place(sx, dl.y, sz + 0.4, 0); pa.setMode('wait');
       pa.goal = { x: sx, z: sz }; pa.mode = 'check'; pa.auto = false; pa.at = false; pa.saw = null; pa.path = null; pa.triedDoor = null; pa.goalDoor = null;
       const lines = new Set();
       for (let k = 0; k < 30 * 8; k++) { P.frame({}); if (pa.cur) lines.add(pa.cur.text); }
@@ -339,7 +341,7 @@ if (want(8)) {
       rows.push(`locked door: still locked=${!!door.lock}, said: ${all || '(nothing)'}`);
       if (!/lock/i.test(all)) fails.push('it didn\'t say the door was locked');
       if (/empty|nothing in there|nobody in there|clear/i.test(all)) fails.push('it said the room was clear without getting in');
-    } else fails.push('no locked door on floor 4 to try');
+    } else fails.push('no locked door anywhere to try');
     // where it talks: outside it never says "in here"
     pa.place(27.5, -0.15, -30, 0); pa.zone = pa.zoneAt(); const bad = [];
     for (let k = 0; k < 40; k++) { pa.talkQ = []; pa.cur = null; pa.smallTalk(); const t = pa.talkQ[0] && pa.talkQ[0].text; if (t && /in here|this floor|floors|desks/i.test(t)) bad.push(t); }
@@ -367,7 +369,7 @@ if (want(9)) {
     const toYou = () => Math.atan2(-(G.player.pos.x - pa.pos.x), -(G.player.pos.z - pa.pos.z));
     // a long open run of floor: start, direction, the length that's clear with a metre and a half either side
     let lane = null;
-    const levels = [3, 0, -1, 7]; // the first of these with such a run (floor 4's bays may be too short for one)
+    const levels = [0, -1, 1, 2]; // (the first of these with such a run)
     for (const lv of levels) { if (lane) break; f = G.world.floors.get(lv); g = f.grid; Y = f.y;
     // (scanned over the whole floor, half a metre apart, the longest such run wins)
     for (let x = g.X0 + 2; x < g.X1 - 2 && !lane; x += 0.5) for (let z = g.Z0 + 2; z < g.Z1 - 2 && !lane; z += 0.5) {
@@ -532,12 +534,13 @@ if (want(10)) {
     const w0 = g.nearestWalkable(38, 12.5, 3), X = (w0[0] + 0.5) * 0.2, Z = (w0[1] + 0.5) * 0.2;
     P.place(X, f.y, Z, Math.PI); pa.place(X + 1.2, f.y, Z - 0.6, Math.PI); P.cmd('follow'); P.idle(0.5); px = pa.pos.x; pz = pa.pos.z; lastYaw = pa.yaw;
     for (const [x, z] of [[X, Z + 9], [X - 6, Z + 9], [X - 6, Z + 3], [X, Z]]) {
-      const tgt = g.nearestWalkable(x, z, 2); if (!tgt) continue;
+      const tgt = g.nearestWalkable(x, z, 2); if (!tgt) { fails.push(`indoors: nowhere to walk to at ${x.toFixed(1)},${z.toFixed(1)}`); continue; }
       const tx = (tgt[0] + 0.5) * 0.2, tz = (tgt[1] + 0.5) * 0.2, p = G.player; let t = 0;
       while (t < 12) { const dx = tx - p.pos.x, dz = tz - p.pos.z; if (Math.hypot(dx, dz) < 0.45) break; p.yaw = Math.atan2(-dx, -dz); P.frame({ KeyW: true }); watch(); t += 1 / 30; }
       for (let i = 0; i < 45; i++) { P.frame({}); watch(); }
     }
     rows.push(`indoors: turned on the spot at most ${spinMax.toFixed(1)} rad in 2 s; slid along something in ${walkF ? (100 * slide / walkF).toFixed(0) : 0}% of walking frames`);
+    if (walkF < 90) fails.push(`indoors it hardly walked (${walkF} frames): nothing was tested`);
     if (spinMax > 4) fails.push(`indoors it spun on the spot (${spinMax.toFixed(1)} rad in 2 s)`);
     if (walkF && slide / walkF > 0.1) fails.push(`indoors it pressed along walls (${(100 * slide / walkF).toFixed(0)}% of walking frames)`);
     return { rows, fails };
@@ -711,7 +714,7 @@ if (want(11)) {
   r.rows.forEach((s) => log('  ' + s)); verdict('orders and locked doors', r.fails);
 }
 
-// ---- 13. through the stair doors with you: B1 corridor, down a flight, out onto B2 and back up ----
+// ---- 13. through the stair doors with you: the lobby corridor, down a flight, out onto the basement and back up ----
 if (want(13)) {
   const r = await ev(() => {
     const G = __G, P = __P, fails = [], rows = [], pa = G.partner;
@@ -724,34 +727,34 @@ if (want(13)) {
       return true;
     };
     for (const [shut, fromStairs, far] of [[false, false], [true, false], [false, true], [false, false, true], [false, true, true]]) {
-      // you on B1, Clyde beside you; you go through the stair door, down a flight and out onto B2
-      P.place(14.5, -4, 20.6, -Math.PI / 2); pa.enable(true); pa.place(far ? 6 : 13.3, -4, far ? 20.6 : 20.9, -Math.PI / 2); pa.setMode('follow'); pa.closeUntil = 0; pa.pending = null; P.reset(); said.length = 0;
-      for (const L of [-1, -2]) { const d = stairDoor(L); d.setAngle(0); d.target = 0; if (fromStairs) { d.open(19.6, 20.6, 99, true); } }
+      // you on the lobby, Clyde beside you; you go through the stair door, down a flight and out onto the basement
+      P.place(14.5, 0, 20.6, -Math.PI / 2); pa.enable(true); pa.place(far ? 10 : 13.3, 0, far ? 20.6 : 20.9, -Math.PI / 2); pa.setMode('follow'); pa.closeUntil = 0; pa.pending = null; P.reset(); said.length = 0;
+      for (const L of [0, -1]) { const d = stairDoor(L); d.setAngle(0); d.target = 0; if (fromStairs) { d.open(19.6, 20.6, 99, true); } }
       P.idle(1);
-      if (!through(-1, [[17.4, 20.6], ...down.slice(0, 5)])) break;
-      // the B2 door: open it, step out onto the floor and walk on
-      const d2 = stairDoor(-2); d2.open(G.player.pos.x, G.player.pos.z, 4); P.idle(0.5);
+      if (!through(0, [[17.4, 20.6], ...down.slice(0, 5)])) break;
+      // the the basement door: open it, step out onto the floor and walk on
+      const d2 = stairDoor(-1); d2.open(G.player.pos.x, G.player.pos.z, 4); P.idle(0.5);
       for (const [x, z] of [[19.6, 20.6], [17.4, 20.6], [14.5, 20.6], [12.5, 20.6]]) P.walkTo(x, z, 0.3, 10);
-      if (shut) { stairDoor(-1).setAngle(0); stairDoor(-1).target = 0; }
-      // how long until Clyde is with you on B2, and was he ever pressed against a door or stood on its hinge side
+      if (shut) { stairDoor(0).setAngle(0); stairDoor(0).target = 0; }
+      // how long until Clyde is with you on the basement, and was he ever pressed against a door or stood on its hinge side
       let t = 0, there = -1, pressing = 0, last = pa.pos.clone(), still = 0;
       for (; t < 20; t += 1 / 30) {
         P.frame({});
-        const onB2 = pa.zone && pa.zone.kind === 'floor' && Math.round(pa.pos.y / 4) === -2;
-        if (there < 0 && onB2 && P.dist() < 5) there = t;
+        const onBase = pa.zone && pa.zone.kind === 'floor' && Math.round(pa.pos.y / 4) === -1;
+        if (there < 0 && onBase && P.dist() < 5) there = t;
         const moved = pa.pos.distanceTo(last); last.copy(pa.pos);
-        const nearDoor = [-1, -2].some((L) => { const d = stairDoor(L); return Math.hypot(pa.pos.x - d.mid.x, pa.pos.z - d.mid.z) < 1.3 && Math.abs(pa.pos.y - L * 4) < 0.5; });
+        const nearDoor = [0, -1].some((L) => { const d = stairDoor(L); return Math.hypot(pa.pos.x - d.mid.x, pa.pos.z - d.mid.z) < 1.3 && Math.abs(pa.pos.y - L * 4) < 0.5; });
         if (nearDoor && moved < 0.004 && pa.speed > 0.4) pressing++;
         if (there >= 0 && t > there + 3) break;
       }
-      rows.push(`${far ? 'Clyde well behind, ' : ''}${shut ? 'B1 door shut behind you' : fromStairs ? 'doors open into the corridors' : 'doors left open'}: Clyde with you on B2 after ${there < 0 ? 'never' : there.toFixed(1) + ' s'}; ${pressing} frames pushing at a door; now ${P.pa()}; said ${said.join(', ') || 'nothing'}`);
-      if (there < 0) fails.push(`${shut ? 'shut' : 'open'}: Clyde never joined you on B2`);
+      rows.push(`${far ? 'Clyde well behind, ' : ''}${shut ? 'the lobby door shut behind you' : fromStairs ? 'doors open into the corridors' : 'doors left open'}: Clyde with you on the basement after ${there < 0 ? 'never' : there.toFixed(1) + ' s'}; ${pressing} frames pushing at a door; now ${P.pa()}; said ${said.join(', ') || 'nothing'}`);
+      if (there < 0) fails.push(`${shut ? 'shut' : 'open'}: Clyde never joined you on the basement`);
       if (pressing > 20) fails.push(`${shut ? 'shut' : 'open'}: Clyde pushed at a door for ${pressing} frames`);
       if (said.some((q) => q.endsWith('!away'))) fails.push('he talked about where you are from somewhere else');
       // and an order there: he's on your floor (or its landing), so he doesn't ask to be on the same floor
       said.length = 0; pa.place(19.6, -4, 20.6, Math.PI / 2); P.idle(0.2);
       G.player.yaw = Math.PI / 2; P.frame({}); pa.qAim = null; pa.command('check'); P.idle(0.1);
-      rows.push(`  an order with him on the B2 landing: said ${said.join(', ') || 'nothing'}`);
+      rows.push(`  an order with him on the the basement landing: said ${said.join(', ') || 'nothing'}`);
       if (said.some((q) => q.startsWith('checkFar'))) fails.push('on the landing of your floor, he said to get him on the same floor');
     }
     return { rows, fails };

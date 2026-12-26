@@ -18,7 +18,7 @@ const r = await ev((mins) => {
       away(); mo.reset(); mo.active = true; mo.appear(f.level, p[0], p[1], 0); B.where = 'floor'; B.plan = 'goto';
       for (let t = 0; t < 14; t += 1 / 30) { if (t === 0 || !B.legs && t < 6) B.go({ where: 'floor', level: f.level, x: q[0], z: q[1] }, { speed: 2.2 }); if (B.legs) B.walk(1 / 30); if (mo.shutBehind) mo.shutBehind(1 / 30); G.t += 1 / 30; d.update(1 / 30); if (d.openAmt > .1) opened = 1; }
       const shutNow = !d.isOpen && d.openAmt < .02, okd = inside ? shutNow : !opened; if (!okd) bad1 = 1; did.push(inside ? `from inside ${opened ? 'it gets out' : 'it stays in'}, door ${shutNow ? 'shut and locked again' : 'LEFT OPEN, lock still on it'}` : `from outside ${opened ? 'IT OPENED IT' + (shutNow ? '' : ' AND LEFT IT OPEN, lock still on it') : 'stays shut to it'}`); d.setAngle(0); }
-    say(!bad1 && d.lock === L0, `${w}: ${did.join('; ')}`); d.lock = L0; }
+    say(did.length > 0 && !bad1 && d.lock === L0, `${w}: ${did.join('; ') || 'NOT TRIED from either side'}`); d.lock = L0; }
   // 2. left to itself, with you in the lobby and then downstairs: is a locked door ever found standing open?
   mo.reset(); const seen = {}; let left = 0; const all = () => { const o = []; for (const f of G.world.floors.values()) o.push(...f.doors); for (const s of G.world.stairs) for (const d of s.doors.values()) o.push(d); return o; }, D = all(), since = new Map();
   for (const [L, x, z] of [[0, 12, 20.7], [-1, 14, 20], [-1, 30, 25]]) { const w = G.world.floors.get(L).grid.nearestWalkable(x, z, 2); if (!w) { say(false, `nowhere to stand on ${L} at ${x},${z}`); continue; } G.game.tp((w[0] + .5) * .2, L * 4, (w[1] + .5) * .2, 0, 0); G.state = 'play';

@@ -31,7 +31,7 @@ const r = await ev(([mins, seed]) => {
     const wants = pa.mode === 'follow' && pa.moving && !(pa.stand && Math.hypot(pa.stand.x - pa.pos.x, pa.stand.z - pa.pos.z) < 0.45); /* (stood where he means to be isn't stuck) */ stuck = wants && pa.speed < 0.2 ? stuck + 1 / 30 : 0; if (stuck > M.stuckMax) { M.stuckMax = stuck; } if (stuck > 2 && !M.stuckLogged) { M.stuckLogged = true; const p = G.player; M.worst.push(`stuck at ${pa.pos.x.toFixed(2)},${pa.pos.y.toFixed(1)},${pa.pos.z.toFixed(2)} yaw ${pa.yaw.toFixed(2)} ${pa.goalName}; stand ${pa.stand ? pa.stand.x.toFixed(2) + ',' + pa.stand.z.toFixed(2) : '-'} path ${pa.path ? JSON.stringify(pa.path.slice(pa.pi, pa.pi + 3).map((q) => q.map((v) => +v.toFixed(2)))) : '-'}; you ${p.pos.x.toFixed(1)},${p.pos.z.toFixed(1)}`); }
     const dP = Math.hypot(p.pos.x - pa.pos.x, p.pos.z - pa.pos.z) + Math.abs(p.pos.y - pa.pos.y) * 2; apart = dP > 12 ? apart + 1 / 30 : 0; M.apartMax = Math.max(M.apartMax, apart); if (apart > 20 && !M.apartLogged) { M.apartLogged = true; M.worst.push(`apart: him ${pa.pos.x.toFixed(1)},${pa.pos.y.toFixed(1)},${pa.pos.z.toFixed(1)} ${pa.mode}/${pa.goalName} ${pa.zone ? pa.zone.kind : '-'}; you ${p.pos.x.toFixed(1)},${p.pos.y.toFixed(1)},${p.pos.z.toFixed(1)}`); }
   };
-  const floors = [0, 3, 7];
+  const floors = [-1, 0, 1, 2];
   const out = [];
   for (const L of floors) {
     const f = G.world.floors.get(L), g = f.grid, Y = L * 4;

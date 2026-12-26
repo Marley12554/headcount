@@ -106,15 +106,12 @@ export function buildBay(floor, B, g) {
   for (const z of [29.2, 32.8]) B.box('paint_yellow', 43.2, 0.001, z, 7.6, 0.003, 0.1);
   B.box('rubber', 39.6, 0, 31, 0.15, 0.12, 1.83); g.rasterBox(39.5, 30.08, 39.7, 31.92, 0.12, { mv: 0, occ: false }); // wheel stop
   P.pallet(B, g, 44.6, 34.5, 0.04); P.pallet(B, g, 44.62, 34.52, 0.1, { y: 0.13 }); P.boxes(B, g, 42.6, 34.5, { n: 4, seed: 31, spread: 0.6 });
-  for (const [x, z] of [[40.9, 34.8], [40.2, 34.75], [40.55, 34.2]]) { B.cyl('door_fire', x, 0.44, z, 0.29, 0.29, 0.88, 20); B.cyl('steel_dark', x, 0.89, z, 0.27, 0.27, 0.02, 20); g.rasterBox(x - 0.28, z - 0.28, x + 0.28, z + 0.28, 0.9); }
-  sign(B, 'DIESEL', 40.55, 0.5, 33.905, N, 0.3, 0.1, { bg: '#e6e0cc', fg: '#8a1a10' });
   P.stackShelf(B, g, 44.0, 28.98, 0, { len: 4, h: 2.0, d: 0.6, seed: 77 });
-  // the hose they filled the tank with: a reel on the wall, and the line it feeds
-  B.cyl('steel_dark', 36.9, 1.35, 35.2, 0.42, 0.42, 0.24, 24, Math.PI / 2); B.cyl('rubber', 36.9, 1.35, 35.18, 0.36, 0.36, 0.26, 24, Math.PI / 2); B.cyl('steel', 36.9, 1.35, 35.03, 0.05, 0.05, 0.05, 12, Math.PI / 2);
-  sign(B, 'FUEL DELIVERIES', 36.9, 2.05, 35.37, N, 0.9, 0.13, { bg: '#8a1f17', fg: '#e8e2d2' });
+  // the diesel tank's fill point, by the shutter: a capped coupling on the end of the line that runs to it (b2.js)
+  B.cyl('steel_dark', 46.4, 1.02, 28.95, 0.06, 0.06, 0.1, 16); B.cyl('steel', 46.4, 1.0, 29.03, 0.055, 0.055, 0.14, 16, Math.PI / 2); B.cyl('door_fire', 46.4, 1.0, 29.12, 0.065, 0.065, 0.05, 16, Math.PI / 2);
+  sign(B, 'DIESEL FILL · TANK 1', 46.4, 1.55, 28.61, 0, 0.42, 0.12, { bg: '#c9a227', fg: '#141414' });
   sign(B, 'CHOCK WHEELS  ·  ENGINE OFF', 42.4, 2.05, 35.37, N, 1.3, 0.13, { bg: '#c9a227', fg: '#141414' });
   P.extinguisher(B, 39.2, 1.0, 28.62, 0);
-  P.bucket(B, g, 46.4, 34.4);
 
   // ---- the dispatch window: a counter in a solid wall, and its roller shutter shut, on both faces
   for (const q of [1, -1]) {
@@ -174,7 +171,6 @@ export function buildBay(floor, B, g) {
   B.box('steel_dark', 33.9, 0.3, 34.98, 1.95, 0.04, 0.72); for (const [x, z] of [[33.0, 34.68], [34.8, 34.68], [33.0, 35.28], [34.8, 35.28]]) B.box('steel_dark', x, 0, z, 0.04, 0.3, 0.04);
   B.box('fabric_blue', 33.9, 0.34, 34.98, 1.9, 0.09, 0.7); B.box('fabric_blue', 34.55, 0.43, 34.98, 0.4, 0.09, 0.5, 0.05); g.rasterBox(32.92, 34.62, 34.88, 35.38, 0.55);
   B.box('desk_dark', 35.05, 0, 33.3, 0.5, 0.5, 0.5); g.rasterBox(34.8, 33.05, 35.3, 33.55, 0.5); // a crate for a table
-  P.boxes(B, g, 30.1, 35.0, { n: 3, seed: 21, spread: 0.3 });
   // a battery lantern on the crate, and a battery light on the wall by the ways out. Neither needs the building
   B.cyl('plastic_dark', 35.05, 0.53, 33.3, 0.09, 0.1, 0.06, 16); B.cyl('em_lamp', 35.05, 0.64, 33.3, 0.06, 0.06, 0.16, 16); B.cyl('plastic_dark', 35.05, 0.74, 33.3, 0.08, 0.06, 0.05, 16);
   floor.fixture({ x: 34.85, y: 0.95, z: 33.35, color: 0xffd9a0, intensity: 7, dist: 7, on: true, flicker: 'steady' });

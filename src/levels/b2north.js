@@ -63,12 +63,11 @@ export function b2North(floor, B, g) {
   pipeRun(B, 'rust', [[1.35, H - 0.5, -5.2], [1.35, H - 0.5, -14.2], [1.35, H, -14.2]], 0.13);
   pipeCap(B, 'rust', [1.35, H - 0.5, -5.2], [1.35, H - 0.5, -14.2], 0.13); pipeCollar(B, 'rust', [1.35, H, -14.2], [1.35, H - 0.5, -14.2], 0.13);
   pipeHangers(B, [1.35, H - 0.5, -5.2], [1.35, H - 0.5, -14.2], 0.13, H, { step: 2.4, from: 0.5 });
-  P.toolChest(B, g, 12.0, -15.14, R180); P.ladder(B, g, 3.6, -15.0, R90);
-  P.boxes(B, g, 12.6, -4.6, { n: 4, seed: 221, spread: 0.6 }); P.bucket(B, g, 11.2, -15.0);
+  P.ladder(B, g, 3.6, -15.0, R90);
   P.extinguisher(B, 13.39, 0.9, -9.4, [-1, 0]);
 
   // ---------------- west tunnel (z -3.4 to 0.4) ----------------
-  // a cable tray along its north side, heavy cables sagging in it, and what got left at the dead end
+  // a cable tray along its north side, heavy cables sagging in it. Otherwise bare: it's a way through
   const tray = (x0, x1, z) => {
     for (const dz of [-0.18, 0.18]) B.box('steel_dark', (x0 + x1) / 2, H - 0.62, z + dz, x1 - x0, 0.07, 0.015);
     for (let x = x0 + 0.15; x < x1; x += 0.45) B.box('steel_dark', x, H - 0.62, z, 0.03, 0.012, 0.35);
@@ -76,10 +75,6 @@ export function b2North(floor, B, g) {
     for (let x = x0 + 0.6; x < x1 - 0.2; x += 2.4) for (const dz of [-0.2, 0.2]) B.box('steel_dark', x, H - 0.63, z + dz, 0.012, 0.63, 0.012);
   };
   tray(0.6, 9.3, -2.95); tray(29.6 + 0.02, 47.38, -2.95);
-  P.pallet(B, g, 1.6, -2.4, 0.05); P.boxes(B, g, 1.6, -2.4, { n: 5, seed: 222, spread: 0.8, y: 0.13, ry: 0.05 });
-  B.box('yellow_metal', 1.2, 0, -0.5, 0.6, 0.9, 0.5); g.rasterBox(0.9, -0.75, 1.5, -0.25, 0.9, { occ: false });
-  P.papers(B, 7.5, -1.4, { n: 4, seed: 223, spread: 1.4 });
-  P.stackShelf(B, g, 5.6, 0.08, R0, { len: 4, h: 1.9, d: 0.6, seed: 224 });
 
   // ---------------- middle tunnel (z -9.4 to -5.6, and its two legs) ----------------
   // the cold water main from the street, through the fire wall, round the tanks and up into the tower
@@ -93,10 +88,7 @@ export function b2North(floor, B, g) {
   // branch down to the tanks, through their wall
   pipeRun(B, 'pipe_blue', [[21.6, MY, -8.8], [21.6, MY, -5.6]], 0.08); pipeCollar(B, 'pipe_blue', [21.6, MY, -5.6], [21.6, MY, -8.8], 0.08);
   B.sphere('pipe_blue', 21.6, MY, -8.8, 0.135);
-  B.box('cardboard', 14.2, 0, -8.7, 0.7, 0.5, 0.6, 0.12); g.rasterBox(13.8, -9.05, 14.6, -8.35, 0.5, { occ: false });
-  P.sawhorse(B, g, 30.6, -8.7, 0.5); P.papers(B, 19, -7, { n: 3, seed: 225, spread: 1.6 });
   P.extinguisher(B, 17.39, 0.9, -5.2, [-1, 0]);
-  P.pallet(B, g, 30.4, -4.6, R90 + 0.04); B.box('wall_conc', 30.4, 0.13, -4.6, 0.9, 0.45, 0.9, 0.04); g.rasterBox(29.8, -5.2, 31.0, -4.0, 0.6, { occ: false });
 
   // ---------------- water tanks (x 17.6 to 29.4, z -5.4 to 0.4) ----------------
   // three upright steel tanks against the back wall, with gaps you can stand in; the pipe between them at the top
@@ -117,7 +109,6 @@ export function b2North(floor, B, g) {
   pipeRun(B, 'pipe_blue', [[21.6, MY, -5.4], [21.6, MY, TZ], [TX[2], MY, TZ]], 0.08); pipeCollar(B, 'pipe_blue', [21.6, MY, -5.4], [21.6, MY, TZ], 0.08);
   pipeRun(B, 'pipe_blue', [[21.6, MY, TZ], [TX[0], MY, TZ]], 0.08);
   pipeHangers(B, [21.6, MY, -5.2], [21.6, MY, TZ], 0.08, H, { step: 2.4, from: 0.7 }); pipeHangers(B, [22.2, MY, TZ], [TX[2], MY, TZ], 0.08, H, { step: 2.6, from: 0.6 });
-  P.bucket(B, g, 28.9, -4.9);
 
   // ---------------- pipe store (x 13.6 to 24.4, z -15.4 to -9.6) ----------------
   // two cantilever racks of long pipe, one on the wall and one standing free, fittings in crates
@@ -169,13 +160,9 @@ export function b2North(floor, B, g) {
   P.desk(B, g, 40.6, -14.6, R180, { seed: 235, w: 1.6, clutter: false, monitor: false });
   for (const [x, z, a] of [[39.0, -14.4, 0.7], [42.3, -14.7, 2.4], [45.3, -5.2, 1.2], [46.2, -4.7, 4.0], [45.6, -6.2, 5.3]]) P.chair(B, g, x, z, a);
   P.boxes(B, g, 34.6, -5.0, { n: 7, seed: 236, spread: 1.1 }); P.boxes(B, g, 41.6, -9.0, { n: 4, seed: 237, spread: 0.7 });
-  P.boxes(B, g, 44.4, -8.4, { n: 5, seed: 238, spread: 0.9 }); P.papers(B, 40.4, -6.4, { n: 6, seed: 239, spread: 2.2 });
-  P.poster(B, 'smile', 47.395, 1.5, -5.6, 0.5, 0.7, -Math.PI / 2);
+  P.boxes(B, g, 44.4, -8.4, { n: 5, seed: 238, spread: 0.9 });
 
   // ---------------- east tunnel (z -3.4 to 0.4) ----------------
-  P.pallet(B, g, 46.3, -2.3, 0.08); P.boxes(B, g, 46.3, -2.3, { n: 6, seed: 241, spread: 0.8, y: 0.13, ry: 0.08 });
-  P.stackShelf(B, g, 35.0, 0.08, R0, { len: 4, h: 1.9, d: 0.6, seed: 242 });
-  P.boxes(B, g, 44.6, -0.1, { n: 3, seed: 243, spread: 0.5 }); P.papers(B, 38, -1.5, { n: 4, seed: 244, spread: 1.6 });
   P.extinguisher(B, 42.0, 0.9, 0.39, [0, -1]);
   // the generator room's back way out: no handle on this side
   sign(B, 'NO ENTRY · EXIT ONLY', 40.5, 2.42, 0.385, Math.PI, 0.9, 0.12, { bg: '#5a1510', fg: '#eee' });
