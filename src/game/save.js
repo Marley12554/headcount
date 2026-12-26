@@ -71,7 +71,7 @@ export function progress() {
 // is this a moment to keep?
 function settled() {
   const p = G.player, mo = G.monster;
-  if (G.state !== 'play' || p.camAnim || p.lockMove || p.lockLook) return false;
+  if (G.state !== 'play' || (p.camAnim && !p.camAnim.keeps) || p.lockMove || p.lockLook) return false;
   if (mo && (mo.state === 'kill' || mo.state === 'carry')) return false; // (having Clyde is: see clyde)
   for (const q of parts.values()) if (q.busy && q.busy()) return false;
   return true;

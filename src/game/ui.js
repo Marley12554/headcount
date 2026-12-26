@@ -92,6 +92,23 @@ export class UI {
     const u = G.viewmodel && G.viewmodel.thumb(it.id);
     return u ? `<img src="${u}" alt="">` : itemIcon(it);
   }
+  // at the generator's controls (genpanel.js): what to do and how far along it is, at the foot of the screen, and how to look
+  // behind you. On a phone that's the two sides of the screen, lit for a couple of seconds the first times, until you've used them
+  work(on) {
+    document.body.classList.toggle('working', on); this.wk = {};
+    const seen = () => { try { return +localStorage.getItem('hc_peek') || 0; } catch (e) { return 0; } };
+    clearTimeout(this.peekTm); document.body.classList.remove('peekHint'); if (!on) return;
+    if (!seen()) { requestAnimationFrame(() => document.body.classList.add('peekHint')); this.peekTm = setTimeout(() => document.body.classList.remove('peekHint'), 2100); }
+  }
+  peeked() { if (this.didPeek) return; this.didPeek = true; try { localStorage.setItem('hc_peek', '1'); } catch (e) { /* private mode */ } }
+  workState(st, k, letGo, away) {
+    const w = this.wk || (this.wk = {}), el = this.workEl || (this.workEl = $('work')); if (!el) return;
+    const what = away ? '' : letGo ? 'Let go' : ['Pull the lever all the way down, let it up, repeat', 'Hold to crank it until it catches', 'Hold for more, let go for less. Keep it in the green', 'Hold to throw the breaker', ''][st] || '';
+    if (what !== w.what) { w.what = what; el.querySelector('b').textContent = what; el.classList.toggle('none', !what); el.classList.toggle('drop', letGo); }
+    const h = input.touchMode ? '' : 'Hold click'; if (h !== w.how) { w.how = h; el.querySelector('.how').textContent = h; }
+    const bar = st === 0 || st === 2; if (bar !== w.bar) { w.bar = bar; el.querySelector('i').style.visibility = bar ? '' : 'hidden'; }
+    const q = Math.round(k * 200) / 200; if (q !== w.q) { w.q = q; el.querySelector('u').style.width = q * 100 + '%'; }
+  }
   updateHotbar(dt) {
     const hb = this.hotbar || (this.hotbar = $('hotbar'));
     if (!hb) return;

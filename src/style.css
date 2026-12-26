@@ -261,6 +261,32 @@ body.touch .pwheel.show { z-index: 9; touch-action: none; }
 @media (orientation: portrait) { body.touch #rotate { display: flex; } }
 body.touch #paper { width: min(calc(560px * var(--ui)), 86vw); padding: calc(26px * var(--ui)) calc(30px * var(--ui)); font-size: calc(13.5px * var(--ui)); max-height: 88vh; overflow-y: auto; }
 
+/* ---------- at the generator's controls (genpanel.js) ---------- */
+#work { position: absolute; left: 50%; bottom: calc(calc(26px * var(--ui)) + env(safe-area-inset-bottom)); transform: translateX(-50%); display: none; flex-direction: column; align-items: center; gap: calc(12px * var(--ui)); color: #f1ead6; text-shadow: 0 0 calc(5px * var(--ui)) rgba(0,0,0,.95), 0 0 calc(2px * var(--ui)) #000; white-space: nowrap; }
+body.working #work { display: flex; }
+#work .ask { display: flex; flex-direction: column; align-items: center; gap: calc(9px * var(--ui)); transition: opacity .15s; }
+#work .ask div { display: flex; align-items: center; gap: calc(10px * var(--ui)); }
+#work.none .ask { opacity: 0; }
+#work b { font: 500 calc(18px * var(--ui))/1.25 'Helvetica Neue', Arial, sans-serif; }
+#work.drop b { color: #ffd98a; }
+#work .how, #work kbd { font: 700 calc(12.5px * var(--ui))/1 'Helvetica Neue', Arial, sans-serif; border: calc(1.6px * var(--ui)) solid #f3e5ab; color: #fbf1c8; border-radius: calc(5px * var(--ui)); padding: calc(5px * var(--ui)) calc(7px * var(--ui)); background: rgba(12,10,8,.75); }
+#work .how:empty { display: none; }
+#work .ask i { width: calc(250px * var(--ui)); height: calc(4px * var(--ui)); border-radius: 9px; background: rgba(243,229,171,.22); overflow: hidden; }
+#work .ask u { display: block; height: 100%; width: 0; background: #f3e5ab; border-radius: 9px; }
+#work .keys { display: flex; gap: calc(22px * var(--ui)); font: 400 calc(13.5px * var(--ui))/1 'Helvetica Neue', Arial, sans-serif; color: rgba(236,229,210,.8); }
+#work .keys kbd { font-size: calc(11.5px * var(--ui)); padding: calc(3px * var(--ui)) calc(6px * var(--ui)); margin-right: calc(4px * var(--ui)); border-color: rgba(243,229,171,.6); }
+body.working #hotbar, body.working #hotName, body.working #stam, body.working #stamIcon, body.working #usePrompt, body.working #useFrame, body.working #reticle, body.working #crouchInd { opacity: 0 !important; pointer-events: none !important; }
+body.working #joy, body.working .tb:not(#tbPause):not(#tbBack) { display: none !important; }
+#tbBack { display: none; }
+body.working #tbBack { display: flex; left: 50%; right: auto; bottom: calc(10px + env(safe-area-inset-bottom)); width: auto; height: 36px; margin: 0; transform: translateX(-50%); padding: 0 18px; border-radius: 18px; font: 500 14.5px/1 'Helvetica Neue', Arial, sans-serif; color: rgba(240,232,215,.9); background: rgba(10,10,10,.5); border: 1px solid rgba(230,222,205,.35); }
+/* the two sides of the screen, to look over your shoulder (input.js, PEEK_W): white at the edge, thinning out to nothing */
+.peekz { position: absolute; top: 0; bottom: 0; width: 24%; display: flex; align-items: center; pointer-events: none; opacity: 0; transition: opacity .7s ease; }
+#peekL { left: 0; justify-content: flex-start; background: linear-gradient(to right, rgba(255,255,255,.34), rgba(255,255,255,.17) 38%, rgba(255,255,255,.05) 74%, transparent); }
+#peekR { right: 0; justify-content: flex-end; background: linear-gradient(to left, rgba(255,255,255,.34), rgba(255,255,255,.17) 38%, rgba(255,255,255,.05) 74%, transparent); }
+.peekz svg { height: 46%; max-height: 190px; margin: 0 7%; fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 3px rgba(0,0,0,.55)); }
+#peekL svg { margin-left: calc(12% + env(safe-area-inset-left)); } #peekR svg { margin-right: calc(12% + env(safe-area-inset-right)); }
+body.working.peekHint .peekz { opacity: 1; transition: opacity .3s ease; }
+
 /* ---------- inventory: what you're carrying, a grid of cards; tap one to look at it ---------- */
 #invScreen { position: fixed; inset: 0; z-index: 7; box-sizing: border-box; display: flex; align-items: center; justify-content: center;
   padding: calc(calc(14px * var(--ui)) + env(safe-area-inset-top)) calc(calc(14px * var(--ui)) + env(safe-area-inset-right)) calc(calc(14px * var(--ui)) + env(safe-area-inset-bottom)) calc(calc(14px * var(--ui)) + env(safe-area-inset-left));
@@ -370,6 +396,10 @@ body.touch #lines > #caption { max-width: 78%; font-size: var(--say); letter-spa
 body.touch #hotName { font-size: 14px; white-space: nowrap; }
 /* on a phone the task sits under the row of small buttons, over the thumb's */
 body.touch #task { right: calc(20px + env(safe-area-inset-right)); top: calc(56px + env(safe-area-inset-top)); max-width: min(230px, 30vw); font-size: 14.5px; line-height: 1.25; gap: 7px; }
+body.touch #work { bottom: calc(56px + env(safe-area-inset-bottom)); }
+body.touch #work .keys { display: none; }
+body.touch #work b { font-size: 15.5px; } body.touch #work .ask i { width: 190px; height: 4px; }
+body.touch.working #lines { bottom: calc(96px + env(safe-area-inset-bottom)); }
 body.touch #task i { width: 13px; height: 13px; margin-top: 2.6px; border-width: 1.4px; border-radius: 3px; }
 body.touch #task.done span { background-size: 100% 1.4px; }
 body.touch #hotbar .hs b { font-size: 9px; left: 3px; top: 2px; }

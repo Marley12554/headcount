@@ -59,9 +59,10 @@ export const NOTES = {
     style: 'print', paper: 'card',
     html: `<h1>Emergency Generator — Manual Start</h1>
 <p>1. Confirm fuel supply valve OPEN <i>(Fuel Storage)</i>.</p>
-<p>2. Press PRIME 5 times to fill the fuel line.</p>
-<p>3. Hold START until the engine runs on its own. Max 10 seconds, then wait 30.</p>
-<p>4. Transfer switch goes to EMERGENCY by itself.</p>
+<p>2. PRIME: full pulls until fuel pressure is in the green.</p>
+<p>3. START: hold until it catches, then let go.</p>
+<p>4. SPEED: hold 57 to 63 hertz until it runs steady. Too slow, it dies. Too fast, it trips.</p>
+<p>5. BREAKER to ON.</p>
 <p style="font-size:12px">Emergency circuits only: stair lighting, elevator 1, security, data center, life safety.</p>`,
   },
   b2_memo: {
