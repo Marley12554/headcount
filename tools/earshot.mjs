@@ -27,7 +27,7 @@ const r = await ev(() => {
   hear('far across the lobby, 32 m', 6, 0, 4, 38, 0, 4.5, { shown: false });
   hear('on the B1 landing, you just out of the shut stair door', 16.2, -4, 20.6, 20.4, -4, 20.6, { shown: true, muffled: true }, () => sd(-1).close && sd(-1).close(1, false));
   hear('the same with the door open', 16.2, -4, 20.6, 20.4, -4, 20.6, { shown: true, muffled: false }, () => sd(-1).open(17, 20.6, 1, false));
-  hear('two flights down the stairwell', 20.4, 0, 20.6, 20.4, -8, 20.6, { shown: true, echo: true });
+  hear('two flights down the stairwell', 20.4, 4, 20.6, 20.4, -4, 20.6, { shown: true, echo: true });
   hear('three floors up, behind the stair door', 30, 0, 4, 20, 12, 20.6, { shown: false });
   // your orders
   const you = () => { const y = document.getElementById('youtalk'); return y && y.classList.contains('show') ? y.querySelector('span').textContent : ''; };
@@ -36,7 +36,7 @@ const r = await ev(() => {
   const y1 = you(); idle(1.5);
   rows.push(`Wait, beside him: you said "${y1}", he's ${pa.mode}`);
   if (!y1) fails.push('your words didn\'t show'); if (pa.mode !== 'wait') fails.push('beside you he didn\'t wait');
-  G.game.tp(30, 0, 4, 0, 0); pa.place(20.4, -8, 20.6, 0); pa.setMode('wait'); pa.talkQ = []; pa.cur = null; idle(0.5);
+  G.game.tp(30, 0, 4, 0, 0); pa.place(20.4, -4, 20.6, 0); pa.setMode('wait'); pa.talkQ = []; pa.cur = null; idle(0.5);
   pa.order('follow'); idle(0.2); const y2 = you(); idle(1.5);
   rows.push(`Stay close, him two floors down: you said "${y2}", he's ${pa.mode}, replied ${pa.cur ? pa.cur.text : 'nothing'}`);
   if (!y2) fails.push('your words didn\'t show');

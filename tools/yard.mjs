@@ -48,7 +48,7 @@ const out = await ev(() => {
   way('car park to the plaza', [[-9, 12], [-3, 12], [-3, 0], [6, -7.5]]);
   way("Stair B's exit to the car park", [[-0.4, 28.5], [-6, 28.5]]);
   way('round the back', [[-3, 36], [-3, 43.2], [28, 43.4], [50, 40]]);
-  way('along the fence', [[17, -32], [17, -30], [-20, -30], [-26.5, -26], [-26.5, 40], [-20, 43.5], [-6, 43.5]]);
+  way('along the fence', [[17, -32], [17, -30], [-40, -30], [-44.4, -24], [-44.4, 40], [-40, 43.5], [-6, 43.5]]);
   // nothing lets you out: pushing at the fence on foot, all the way round, and at the walls from the beds beside them
   let out = 0;
   for (const [x, z, dx, dz] of [[-10, -29, 0, -1], [45, -29, 0, -1], [-25, 5, -1, 0], [64, 20, 1, 0], [-15, 42, 0, 1], [60, 36, 1, 0], [3.5, -2, 0, 1], [39.5, -2, 0, 1], [-1, 10, 1, 0], [-1, 8.5, 1, 0], [10, 43.3, 0, -1]]) {

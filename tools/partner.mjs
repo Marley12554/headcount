@@ -76,10 +76,10 @@ const verdict = (name, fails) => log(`== ${name}: ${fails.length ? 'FAIL' : 'ok'
 if (want(8) && !want(1)) {
   const r = await ev(() => {
     const G = __G, P = __P, fails = [], rows = [], pa = G.partner;
-    // the entrance: you go in through the side door and turn into the lobby; the building shuts behind you.
+    // the entrance: you go down the ramp and into the bay; the building shuts behind you.
     // It must not shut on the partner
-    P.place(39.5, -0.15, -1.6, Math.PI); pa.enable(true); P.reset(); pa.place(38.5, -0.15, -2.4, 0); pa.setMode('follow'); P.idle(0.5);
-    for (const [x, z] of [[50, 2], [49.4, 8.5], [46.4, 8.5], [43.0, 8.5], [38.0, 8.6]]) { const w = P.walkTo(x, z, 0.45, 30); if (!w.ok) { fails.push('you got stuck at ' + w.at); break; } }
+    G.world.ext.way.set(1, false); P.place(39.5, -0.15, -1.6, Math.PI); pa.enable(true); P.reset(); pa.place(38.5, -0.15, -2.4, 0); pa.setMode('follow'); P.idle(0.5);
+    for (const [x, z] of [[50, 2], [51, 12], [51, 27], [50.2, 31], [46.4, 31], [43, 31], [39, 30.4]]) { const w = P.walkTo(x, z, 0.45, 30); if (!w.ok) { fails.push('you got stuck at ' + w.at); break; } }
     P.idle(5);
     rows.push(`entrance: sealed=${!!G.flag('sealed')}, partner in ${pa.zone ? pa.zone.kind : '-'} at ${P.pa()}`);
     if (!G.flag('sealed')) fails.push('the building never shut behind you');

@@ -12,10 +12,10 @@ const r = await ev((mode, noDoors) => {
   const G = __G, P = __P, mo = G.monster, B = mo.brain, out = [];
   G.tune = mode === 'old' ? { corner: false, stairCap: 99, regen: 'old', wind: false } : mode === 'slow' ? { huntSpeed: 4.9 } : {};
   G.director.insideT = 200; G.director.canHunt = () => true; G.state = 'play'; G.ui.fadeBlack(0, 0); G.flashlight.on = true;
-  G.checkpoint = { x: 45.6, y: 0, z: 8.5, yaw: Math.PI / 2 };
+  G.checkpoint = { L: -1, x: 32.4, y: -4, z: 34, yaw: 0 };
   let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const trials = [];
-  for (const L of [0, ...G.tower.UPPER.slice(0, 2), -1]) for (let k = 0; k < 4; k++) trials.push(L);
+  for (const L of [0, 1, -1, 2]) for (let k = 0; k < 4; k++) trials.push(L);
   let esc = 0, missed = 0, n = 0, rows = [];
   for (const L of trials) {
     const f = G.world.floors.get(L), g = f.grid, C = mo.candidates(L).all;

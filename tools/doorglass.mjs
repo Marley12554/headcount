@@ -32,7 +32,7 @@ const r = await ev(() => {
   want('a hand stops at the glass', !!hit && hit.t < 1.3, true);
   want('you still bump into it', !!d.collide(w.x - 0.1, w.z, 0.3), true);
   // doors inside a floor
-  for (const [L, name] of [[0, null], [14, null]]) for (const e of W.floors.get(L).doors.filter((q) => q.lite)) {
+  for (const [L, name] of [[0, null], [-1, null]]) for (const e of W.floors.get(L).doors.filter((q) => q.lite)) {
     e.setAngle(0); const q = e.windowPos(v(0, 0, 0)), y = W.floors.get(L).y, gr = W.floors.get(L).grid, n = e.axis === 'x' ? [0, 1] : [1, 0], see = (h, o) => !gr.losBlocked(q.x - n[0] * 1.2, h, q.z - n[1] * 1.2, q.x + n[0] * 1.2, h, q.z + n[1] * 1.2, o);
     if (!see(1.6) || see(1.1) || see(1.6, { doorGlass: false })) fails.push(`floor ${L} ${e.kind} door ${e.name} at ${e.mid.x},${e.mid.z}: eye height ${see(1.6)}, waist ${see(1.1)}, voice ${see(1.6, { doorGlass: false })}`); else rows.push(`floor ${L} ${e.kind} door ${e.name || ''}: seen through at eye height only, voice stopped`);
   }

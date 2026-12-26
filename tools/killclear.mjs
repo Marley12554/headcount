@@ -8,7 +8,7 @@ const r = await ev(() => {
   G.game.startHeadless(); G.director.cool = 1e9; if (G.partner) G.partner.enable(false); G.game.powerOn();
   const spots = [];
   // the middle of corridors and rooms, and right up against walls, on several floors; then the stairs
-  for (const L of [-1, 0, 3, 7]) { const g = G.world.floors.get(L).grid; let k = 0; for (let t = 0; t < 4000 && k < 5; t++) { const sx = 5 + ((t * 7919) % (g.SW - 10)), sz = 5 + ((t * 104729) % (g.SH - 10)), i = g.si(sx, sz); if (!g.walk[i]) continue; const c = g.clear[i]; if (k < 2 ? c < 4 : c > 2.6 || c < 1.6) continue; spots.push({ name: `floor ${L} ${k < 2 ? 'open' : 'by a wall'}`, L, x: (sx + .5) * .2, z: (sz + .5) * .2 }); k++; } }
+  for (const L of [-1, 0, 1, 2]) { const g = G.world.floors.get(L).grid; let k = 0; for (let t = 0; t < 4000 && k < 5; t++) { const sx = 5 + ((t * 7919) % (g.SW - 10)), sz = 5 + ((t * 104729) % (g.SH - 10)), i = g.si(sx, sz); if (!g.walk[i]) continue; const c = g.clear[i]; if (k < 2 ? c < 4 : c > 2.6 || c < 1.6) continue; spots.push({ name: `floor ${L} ${k < 2 ? 'open' : 'by a wall'}`, L, x: (sx + .5) * .2, z: (sz + .5) * .2 }); k++; } }
   spots.push({ name: 'stairs', stair: true, x: 21.65, y: 1, z: 16.5 });
   const a = new T.Vector3(), q0 = new T.Vector3(), q1 = new T.Vector3(), w = new T.Vector3(), ax = new T.Vector3();
   // does the line from c, d long along unit v, pass through a round piece of its body (a rod or a ball)?

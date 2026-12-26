@@ -3,7 +3,7 @@
 //   1. from the plaza, sprinting round to the side door, in, and on west through a turnstile: he's in with you
 //   2. the same with him starting further back, by the fountain
 //   3. sprinting the whole way from the car, past the front doors, round and in
-//   4. sprinting from the car across the plaza straight to the side door and in
+//   4. sprinting from the car across the plaza straight to the ramp and in
 //   5, 6. you well ahead of him when you sprint in, him a long way back across the plaza
 //   7. you ran round the plaza first, then in: he doesn't walk the whole of your loop again before coming in
 // usage: npm run dev && CHROME_PATH=... node tools/clydesprint.mjs [only=1,2]
@@ -37,14 +37,14 @@ let failed = 0;
 const verdict = (name, r) => { r.rows.forEach((s) => log('  ' + s)); if (r.fails.length) failed++; log(`== ${name}: ${r.fails.length ? 'FAIL' : 'ok'}` + (r.fails.length ? '\n  - ' + r.fails.join('\n  - ') : '')); };
 const leg = (start, from = [24, -2.5], via = []) => ev(([start, from, via]) => {
   const G = __G, P = __P, pa = G.partner, p = G.player, rows = [], fails = [];
-  P.quiet(); pa.enable(true); pa.searchCool = 1e9; P.trace.length = 0;
+  G.world.ext.way.set(1, false); P.quiet(); pa.enable(true); pa.searchCool = 1e9; P.trace.length = 0;
   G.game.tp(from[0], -0.15, from[1], Math.PI, 0); pa.place(start[0], -0.15, start[1], Math.PI); pa.setMode('follow'); P.idle(1);
-  for (const [x, z] of [...via, ...(via.length > 4 ? [] : [[39.5, -1.6]]), [50, 2], [49.6, 8.5], [48.6, 8.5], [46.4, 8.5], [42, 9.0], [33, 10.4], [26, 10.4], [20, 10.0]]) if (!P.run(x, z)) { fails.push(`you got stuck going to ${x},${z} at ${p.pos.x.toFixed(2)},${p.pos.z.toFixed(2)}; Clyde ${pa.pos.x.toFixed(2)},${pa.pos.z.toFixed(2)}`); break; }
-  const t = P.idle(25, () => pa.zone && pa.zone.kind === 'floor' && pa.pos.x < 29 && Math.hypot(pa.pos.x - p.pos.x, pa.pos.z - p.pos.z) < 5);
+  for (const [x, z] of [...via, ...(via.length > 4 ? [] : [[39.5, -1.6]]), [50, 2], [51, 12], [51, 27], [50.2, 31], [46.4, 31], [43, 31], [38.6, 30.6]]) if (!P.run(x, z)) { fails.push(`you got stuck going to ${x},${z} at ${p.pos.x.toFixed(2)},${p.pos.z.toFixed(2)}; Clyde ${pa.pos.x.toFixed(2)},${pa.pos.z.toFixed(2)}`); break; }
+  const t = P.idle(25, () => pa.zone && pa.zone.kind === 'floor' && Math.hypot(pa.pos.x - p.pos.x, pa.pos.z - p.pos.z) < 5);
   if (t > 15) fails.push(`he took ${t.toFixed(0)} s after you stopped to reach you`);
   rows.push(`${t.toFixed(1)} s after you stopped: Clyde at ${pa.pos.x.toFixed(1)},${pa.pos.z.toFixed(1)} in ${pa.zone ? pa.zone.kind : '-'} (${pa.mode}); sealed ${!!G.flag('sealed')}`);
   if (!pa.zone || pa.zone.kind !== 'floor') { fails.push('he was left outside'); rows.push('trace: ' + P.trace.slice(-40).join(' | ')); }
-  else if (pa.pos.x > 29) fails.push('he never came through the gates');
+  else if (Math.hypot(pa.pos.x - p.pos.x, pa.pos.z - p.pos.z) > 5) fails.push('he never came up to you');
   return { rows, fails };
 }, [start, from, via]);
 // each in a fresh game (the building shuts behind you once you're both in, and stays shut)
@@ -53,7 +53,7 @@ for (const [k, name, start, from, via] of [[1, 'sprinting in, Clyde beside you',
   [5, 'you well ahead, Clyde far back across the plaza', [1.5, -12], [40, -2.5], [[44, -1.5]]],
   [6, 'you well ahead, Clyde round the far side of the fountain', [8, -12.5], [44, -1.5], [[46, -1.2]]],
   [7, 'you ran round the plaza first, then sprinted in', [12, -3], [14, -3], [[17, -13.2], [7, -13.2], [7, -3], [16, -2], [24, -15.5], [36, -15.5], [36, -5], [33, -3]]],
-  [4, 'sprinting from the car straight to the side door', [26.5, -40.5], [27.5, -41.3], [[27.5, -22], [34, -15.5], [47, -15], [49, -6], [50, -1]]]]) {
+  [4, 'sprinting from the car straight to the ramp', [26.5, -40.5], [27.5, -41.3], [[27.5, -22], [34, -15.5], [47, -15], [49, -6], [50, -1]]]]) {
   if (!want(k)) continue;
   ({ ev, close } = await open({ w: 640, h: 360 })); await setup();
   verdict(name, await leg(start, from, via));

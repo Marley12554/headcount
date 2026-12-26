@@ -95,7 +95,7 @@ const r = await ev(() => {
   // a danger mark in an open room bends its path round it (when there's room to)
   const f0 = G.world.floors.get(0), g = f0.grid; // (the lobby: open floor)
   let best = null;
-  for (let tries = 0; tries < 3000 && !best; tries++) {
+  for (let tries = 0; tries < 30000 && !best; tries++) {
     const ax = 12 + Math.random() * 34, az = 1 + Math.random() * 12, bx = ax + (Math.random() - 0.5) * 16, bz = az + (Math.random() - 0.5) * 16;
     const p0 = g.findPath(ax, az, bx, bz, 25000); if (!p0 || p0.length < 3) continue;
     const mid = p0[Math.floor(p0.length / 2)];
@@ -115,16 +115,17 @@ const r = await ev(() => {
     rows.push(`  open floor: closest pass ${minD(best.p0).toFixed(1)} m without the mark, ${p1 ? minD(p1).toFixed(1) : '-'} m with it`);
     if (!p1 || minD(p1) < 2) fails.push('the path did not bend round the danger mark');
     pa.dropMark(dmk);
-  } else rows.push('  (no open spot found to test the bend)');
+  } else fails.push('NOT RUN: no open spot found to test the bend');
 
   // You go first: walking the corridor, it keeps ahead of you
   fresh(); pa.command('lead'); idle(1);
   let ahead = 0, n = 0, far = 0;
   for (let t = 0; t < 14; t += 1 / 30) {
     const p = G.player; p.yaw = E;
-    frame(p.pos.x < 30 ? { KeyW: true } : {});
-    if (t > 3 && p.pos.x < 30) { n++; const lead = pa.pos.x - p.pos.x; if (lead > 1) ahead++; if (lead > 7.5) far++; }
+    frame(p.pos.x < 27.5 ? { KeyW: true } : {}); // (the open run ends at the furniture at x 29 since the floor got its rooms)
+    if (t > 1.5 && p.pos.x < 27.5) { n++; const lead = pa.pos.x - p.pos.x; if (lead > 1) ahead++; if (lead > 7.5) far++; }
   }
+  if (n < 90) fails.push(`You go first: only ${n} frames of walking to judge by`);
   rows.push(`you go first: ahead of you ${(ahead / Math.max(1, n) * 100).toFixed(0)}% of the walk, too far ahead ${far} frames, said ${said.join(',')}`);
   if (ahead / Math.max(1, n) < 0.6) fails.push('You go first: it did not keep ahead');
   if (far > 10) fails.push('You go first: it ran off too far ahead');
