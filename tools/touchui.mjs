@@ -89,6 +89,8 @@ for (const S of shapes) {
   const rect = () => page.evaluate(() => { const r = document.getElementById('paper').getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; });
   let pr = await rect();
   for (let k = 0, still = 0; k < 40 && still < 3; k++) { await page.waitForTimeout(500); const q = await rect(); still = Math.abs(q.top - pr.top) + Math.abs(q.left - pr.left) < 0.5 ? still + 1 : 0; pr = q; }
+  // (frames can be seconds apart here: put the slide at its end rather than guess from how still it looks)
+  await page.evaluate(() => document.getAnimations().forEach((a) => { try { a.finish(); } catch (e) { /* a looping one */ } })); pr = await rect();
   safe(pr, 'item close-up');
   await page.screenshot({ path: `shots/ios_${S.name}_item.png`, timeout: 300000 });
   // tap outside closes the inventory

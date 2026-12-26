@@ -81,7 +81,7 @@ export function findYou(pa, dt, crouch) {
   const same = u.zone && zkey(u.zone) === zkey(mz);
   if (!F.at) {
     // to where it last had you, and a step or two on the way you were going
-    const lead = u.how === 'guess' ? 0 : 1.1, x = u.x + u.vx * lead, z = u.z + u.vz * lead, d = Math.hypot(x - pa.pos.x, z - pa.pos.z), there = () => { F.at = true; F.look = 0; };
+    const lead = u.how === 'guess' ? 0 : 1.1, x = u.x + u.vx * lead, z = u.z + u.vz * lead, d = Math.hypot(x - pa.pos.x, z - pa.pos.z), there = (ok) => { F.at = true; F.look = 0; F.miss = ok === false ? (F.miss || 0) + 1 : 0; }; // (miss: no way through to there that he could make out)
     if (same && mz.kind === 'floor') return pa.pathTo(x, z, dt, { run: calm && d > 3, crouch, stop: 0.9, onArrive: there });
     if (same && mz.kind === 'outside') { if (d < 1.2 || F.t > 40) { there(); return null; } return outRoute(pa, x, z, dt, { run: calm && d > 3, crouch, stop: 1 }); }
     if (same && mz.kind === 'stair') { const st = mz.stair, me = along(st, pa.pos.x, pa.pos.y, pa.pos.z), to = along(st, u.x, u.y, u.z); if (Math.abs(me - to) < 0.6) { there(); return null; } return stairWalk(pa, st, to, dt, { run: calm, crouch }); }
@@ -109,7 +109,9 @@ export function findYou(pa, dt, crouch) {
       else { const g = pa.kg; for (let k = 0; k < 12 && !F.goal; k++) { const a = Math.random() * 6.283, r = 3 + Math.random() * (5 + F.t * 0.2), w = g.nearestWalkable(u.x + Math.cos(a) * r, u.z + Math.sin(a) * r, 1); if (w) F.goal = { x: (w[0] + 0.5) * 0.2, z: (w[1] + 0.5) * 0.2 }; } }
       F.n++; pa.path = null; if (!F.goal) { F.look = 0; return null; }
     }
-    return pa.pathTo(F.goal.x, F.goal.z, dt, { crouch, stop: 0.6, run: calm && F.n < 4, onArrive: () => { F.goal = null; F.look = 0.9; F.step = null; F.stepT = 0; } });
+    return pa.pathTo(F.goal.x, F.goal.z, dt, { crouch, stop: 0.6, run: calm && F.n < 4, onArrive: () => { F.goal = null; F.look = 0.9; F.step = null; F.stepT = 0;
+      // he never got to where he last had you: he's found out a bit more of the way, so there again (he used to look everywhere but there)
+      if (F.miss && F.miss < 7) { F.at = false; F.look = 0; } } });
   }
   if (mz.kind === 'stair') {
     // it listens on the stairs, then looks out onto the floor by the nearest door it can go through
@@ -126,9 +128,9 @@ export function findYou(pa, dt, crouch) {
   }
   return null;
 }
-// waiting because it lost you: after a while it goes and tries another floor it has been on, or the next one, and back
+// waiting because it lost you: after a while (soon, on the stairs in front of a door that's locked: there's nothing to wait there for) it goes and tries another floor it has been on, or the next one, and back
 export function lookAgain(pa, dt) {
-  pa.waitT = (pa.waitT || 0) + dt; if (pa.waitT < 40 || pa.tense > 0.2 || !pa.zone) return false;
+  pa.waitT = (pa.waitT || 0) + dt; if (pa.waitT < (pa.zone && pa.zone.kind === 'stair' ? 6 : 40) || pa.tense > 0.2 || !pa.zone) return false;
   pa.waitT = 0; const L = Math.round(pa.pos.y / 4), all = [...G.world.floors.keys()].sort((a, b) => a - b), i = all.indexOf(L);
   const C = all.filter((q, k) => pa.map.floors.has(q) || Math.abs(k - i) === 1);
   pa.beenLooking = pa.beenLooking || {}; C.sort((a, b) => (pa.beenLooking[a] || 0) - (pa.beenLooking[b] || 0) || Math.abs(a - L) - Math.abs(b - L));

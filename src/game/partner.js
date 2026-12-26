@@ -814,7 +814,14 @@ export class Partner {
       this.lookSweep = 0; this.route = planRoute({ level: lvl, x: this.pos.x, z: this.pos.z, inStair: here.kind === 'stair' }, this.seekTo, wayOpts(this)); this.ri = 0;
       // it hasn't found the stairs here: it looks for them
       if (!this.route && here.kind === 'floor') { const o = this.explore(null, null, dt, { run: this.tense < 0.3 }); if (o) return o; }
-      this.replans = (this.replans || 0) + 1;
+      // (nothing it can make out from where it stands: another look round, from here and with the door open, before it gives up)
+      if (!this.route && here.kind === 'floor') {
+        const np = this.noPlan; if (!np || G.t - np.t > 6 || Math.hypot(np.x - this.pos.x, np.z - this.pos.z) > 2) this.noPlan = { t: G.t, n: 1, x: this.pos.x, z: this.pos.z }; else { np.t = G.t; np.n++; }
+        if (this.noPlan.n < 5) { this.replanT = G.t + 1.4; this.map.tried.clear(); return this.idle(dt, false); }
+        this.noPlan = null;
+      }
+      if (this.replanAt && Math.hypot(this.replanAt.x - this.pos.x, this.replanAt.z - this.pos.z) > 5) this.replans = 0; // (it has got somewhere since)
+      this.replanAt = { x: this.pos.x, z: this.pos.z }; this.replans = (this.replans || 0) + 1;
       // no way there (a door it can't open, nowhere to stand), or it has tried and failed a few times: it says so
       // and waits where it is for you to turn up
       if (!this.route || this.replans > 4) { this.route = null; this.replans = 0; this.say('noWay'); this.setMode('wait'); this.waitingForYou = true; return this.idle(dt, false); }
@@ -1097,7 +1104,9 @@ export class Partner {
       return { mx: 0, mz: on, crouch: true, run: false };
     }
     // a step past the spot, or beside it: a short step back or across, not all the way round to walk to it
-    if (d < 0.7 && Math.abs(angDiff(this.yaw, want)) > (d < 0.35 ? 0.7 : 1.3)) { const k = Math.min(0.5, d * 2.5) / d, cs = Math.cos(this.yaw), sn = Math.sin(this.yaw); return { mx: k * (dx * cs - dz * sn), mz: k * (dx * sn + dz * cs), crouch, run: false }; }
+    // (and with you right there, letting you by, he steps back and in again facing the way he was)
+    const by = (loose || slow) && Math.hypot(G.player.pos.x - this.pos.x, G.player.pos.z - this.pos.z) < 3.5 && Math.abs(G.player.pos.y - this.pos.y) < 1;
+    if (d < (by ? 1.4 : 0.7) && Math.abs(angDiff(this.yaw, want)) > (d < 0.35 ? 0.7 : 1.3)) { const k = Math.min(0.5, d * 2.5) / d, cs = Math.cos(this.yaw), sn = Math.sin(this.yaw); return { mx: k * (dx * cs - dz * sn), mz: k * (dx * sn + dz * cs), crouch, run: false }; }
     // a loose spot beside you that has ended up just behind it isn't worth turning round for: it stops instead
     // of spinning on the spot. (A step of a route is: it turns and walks it)
     if (loose && d < 1.2 && Math.abs(angDiff(this.yaw, want)) > 1.6) { this.moving = false; return { mx: 0, mz: 0, crouch, run: false }; }
