@@ -65,8 +65,8 @@ export const input = {
   letGo() { this.keys = {}; this.pressed = {}; this.mouseDown = this.clicked = this.rclicked = false; this.workBack = false; this.cuts++; if (this.releaseTouches) this.releaseTouches(); if (this.onLetGo) this.onLetGo(); },
   // at the generator's controls (genpanel.js) the whole screen is something else on a phone: hold either side to look over that
   // shoulder, hold the middle to work. Held by finger, so one thumb can do each. workTouch is null anywhere else
-  workTouch: null, workBack: false, workPad: false, padUp: false, padTap: null, workIds: new Map(),
-  setWork(on) { if (this.releaseTouches) this.releaseTouches(); this.workIds.clear(); this.workTouch = on ? { L: false, R: false, act: false } : null; this.workBack = this.workPad = this.padUp = false; this.padTap = null; this.mouseDown = false; },
+  workTouch: null, workBack: false, workPad: false, workFresh: false, padUp: false, padTap: null, workIds: new Map(),
+  setWork(on) { if (this.releaseTouches) this.releaseTouches(); this.workIds.clear(); this.workTouch = on ? { L: false, R: false, act: false } : null; this.workBack = this.workPad = this.padUp = this.workFresh = false; this.padTap = null; this.mouseDown = false; },
   workHeld() { const w = this.workTouch; if (!w) return; const v = [...this.workIds.values()]; for (const k of ['L', 'R', 'act']) w[k] = v.includes(k); },
   lock() {
     if (this.touchMode) {
@@ -144,7 +144,7 @@ export const input = {
         if (this.workTouch && this.onX && this.onX(t.clientX, t.clientY)) { this.workBack = true; continue; } // (whatever the other fingers are doing)
         if (this.workTouch && this.padUp) { this.workPad = true; continue; } // (anywhere puts it back)
         if (this.workTouch && this.onPad && this.onPad(t.clientX, t.clientY)) this.padTap = { id: t.identifier, t: performance.now() }; // a tap on it brings it up; held, it's whatever that part of the screen does
-        if (this.workTouch) { const u = t.clientX / window.innerWidth; this.workIds.set(t.identifier, u < PEEK_W ? 'L' : u > 1 - PEEK_W ? 'R' : 'act'); this.workHeld(); continue; }
+        if (this.workTouch) { const u = t.clientX / window.innerWidth; const part = u < PEEK_W ? 'L' : u > 1 - PEEK_W ? 'R' : 'act'; this.workIds.set(t.identifier, part); if (part === 'act') this.workFresh = true; this.workHeld(); continue; }
         // with a note up, a thumb on the paper scrolls or taps it whichever side it's on; off the paper the left side still walks
         const pr = this.scrollEl ? this.scrollEl.getBoundingClientRect() : null;
         const onPaper = !!pr && t.clientX > pr.left && t.clientX < pr.right && t.clientY > pr.top && t.clientY < pr.bottom;

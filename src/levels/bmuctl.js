@@ -31,7 +31,7 @@ export function platformControls(floor, B, ST, { BX, BZ, px, onOut }) {
   { const add = (geo, m, x) => { const o = new THREE.Mesh(geo, M(m)); o.rotation.z = Math.PI / 2; o.position.x = x; o.castShadow = true; lever.add(o); }; add(new THREE.CylinderGeometry(0.012, 0.034, 0.03, 18), 'rubber', -0.012); add(new THREE.CylinderGeometry(0.0075, 0.0075, 0.06, 10), 'steel', -0.04); add(new THREE.CylinderGeometry(0.0155, 0.0155, 0.11, 16), 'plastic_dark', -0.115); }
   const say = (t, y, z, w = 0.075) => sign(B, t, px - 0.177, y, z, FE, w, 0.025, { bg: null, fg: '#ddd', font: 'bold 30px Arial' });
   say('UP ▴', LY + 0.085, LZ); say('DOWN ▾', LY - 0.085, LZ, 0.1); say('◂ OUT', LY, LZ - 0.095); say('SWING', 1.35, BZ + 0.08, 0.09);
-  const lamp = M('lamp_off_red').clone(); lamp.emissiveIntensity = 0; B.cyl(lamp, px - 0.18, 1.3, BZ + 0.08, 0.022, 0.022, 0.02, 12, 0, 0, Math.PI / 2);
+  const lamp = M('lamp_off_red').clone(); lamp.emissiveIntensity = 0; lamp.color.setHex(0x1e0403); lamp.roughness = 0.85; /* (dull: your light on it mustn't look like it's lit) */ B.cyl(lamp, px - 0.18, 1.3, BZ + 0.08, 0.022, 0.022, 0.02, 12, 0, 0, Math.PI / 2);
 
   // ---------------- how it moves ----------------
   let motor = null, noiseT = 0, drive = false, letGo = false, doneT = 0, tilt = [0, 0], beepT = 0, gust = 0;

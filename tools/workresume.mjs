@@ -4,7 +4,7 @@
 // you stand E takes it up again. In the end it's finished. Real frames, and every press a real key or mouse button.
 // usage: npm run dev && CHROME_PATH=... NO_DRAW=1 node tools/workresume.mjs generator|wall|roof    (1 to 3 min each)
 import { open } from './harness.mjs';
-const JOB = process.argv[2], { page, ev, close } = await open({ w: 480, h: 270, query: 'save' }), K = page.keyboard, M = page.mouse, sleep = (ms) => page.waitForTimeout(ms);
+const JOB = process.argv[2], { page, ev, close } = await open({ w: 800, h: 450, query: 'save' }), K = page.keyboard, M = page.mouse, sleep = (ms) => page.waitForTimeout(ms);
 let bad = 0; const must = (ok, l, v) => { if (!ok) bad++; console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${l}${v === undefined ? '' : ' ' + JSON.stringify(v)}`); return ok; };
 const lib = (job) => {
   const G = __G, T = G.tower; G.input.lock = () => {}; /* (taking the mouse jolts the view here) */ G.renderer.render = (s, c) => { s.updateMatrixWorld(); c.updateMatrixWorld(); }; G.monster.update = () => {}; G.director.update = () => {}; G.director.onEvent = () => {};
@@ -20,7 +20,7 @@ const lib = (job) => {
   window.clear = () => ({ atWork: !!G.atWork, anim: !!G.player.camAnim, body: document.body.classList.contains('working'), keys: Object.keys(G.input.keys).filter((k) => G.input.keys[k]).length, mouse: G.input.mouseDown, st: G.state });
 };
 const ready = async () => { await page.waitForFunction(() => window.__G && document.getElementById('loading').classList.contains('hidden'), null, { timeout: 170000 }); await ev(lib, JOB); };
-await ready(); await M.move(240, 135); await sleep(100);
+await ready(); await M.move(400, 250); await sleep(100);
 await ev((job) => { const G = __G, T = G.tower; document.getElementById('startBtn').click(); G.game.holdT = 0; G.monster.reset(); G.partner.enable(false);
   const f = { generator: ['fuelValve', 'sealed', 'say.fuel', 'say.shut', 'obj.in'], wall: ['sealed', 'power', 'obj.in', 'obj.gen', 'obj.lift', 'say.walled', 'say.bar'], roof: ['power', 'sealed', 'proof', 'obj.in', 'obj.gen', 'obj.lift', 'obj.proof', 'obj.office'] }[job]; for (const k of f) G.setFlag(k);
   if (job === 'generator') { gen_().fuel = 1; } if (job === 'wall') G.give('crowbar', 'Crowbar', ''); if (job === 'roof') G.roofST.on = true; G.game.tp(...J.stand); }, JOB);
@@ -30,7 +30,7 @@ const enter = async () => { await up(); await ev(() => { const it = __G.interact
 // away in the middle, and back
 const cut = async (when) => {
   console.log(when);
-  const was = await ev(() => { window.dispatchEvent(new Event('pagehide')); __G.saves = false; return { d: J.done(), pos: __G.player.pos.toArray(), saved: !!localStorage.getItem('headcount.run'), at: !!__G.atWork }; }); must(was.saved, `it's kept, at ${JSON.stringify(was.d)}`);
+  const was = await ev(() => { window.dispatchEvent(new Event('pagehide')); __G.saves = false; return { d: J.done(), pos: __G.player.pos.toArray(), saved: !!localStorage.getItem('headcount.run'), at: !!__G.atWork }; }); must(was.saved, `it's kept, at ${JSON.stringify(was.d)}`); if (JOB === 'roof' && !/stepping/.test(when)) must(was.d.s > 0.1, 'and something had been done');
   await page.reload(); await up(); await ready();
   const now = await ev(() => { const el = document.getElementById('contBtn'); if (el.classList.contains('off')) return null; el.click(); return { d: J.done(), pos: __G.player.pos.toArray(), clear: clear() }; }); if (!must(!!now, 'Continue can be pressed')) return;
   const c = now.clear; must(!c.atWork && !c.anim && !c.body && !c.keys && !c.mouse && c.st === 'play', 'standing free, nothing held', c);

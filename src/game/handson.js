@@ -55,7 +55,7 @@ export function peekPose(k, base, out, { left = 1.45, right = 1.8, front = base.
 // The thing it gives back: open, peek, look, view; hand and side drive it from a test; enter, leave
 export function handsOn(o) {
   const look = new Peek(), base = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, pose = {};
-  let anim = null, inK = 0, from = null, eHeld = false, cuts = 0, hush = 0, grab = false, free = false, heldT = 0; const lens = new THREE.PerspectiveCamera(), corner = new THREE.Vector3(), keep = new THREE.Vector3();
+  let anim = null, inK = 0, from = null, eHeld = false, cuts = 0, hush = 0, grab = false, free = false, edged = false, heldT = 0; const lens = new THREE.PerspectiveCamera(), corner = new THREE.Vector3(), keep = new THREE.Vector3();
   const at = { get open() { return !!anim; }, look, pad: o.pad, get reading() { return !!(o.pad && o.pad.up); }, hand: undefined, side: undefined, shake: 0, enter, leave, tick, get peek() { return look.x; }, get view() { return o.eye(0, base); } };
   let spot = null; const padAt = (x, y) => !!spot && x > spot[0] && x < spot[2] && y > spot[1] && y < spot[3];
   function enter() {
@@ -85,10 +85,12 @@ export function handsOn(o) {
     if (!input.down('KeyE')) eHeld = false;
     const I = input.workTouch || {}, L = input.down('KeyQ') || I.L, R = (input.down('KeyE') && !eHeld) || I.R;
     const side = at.side !== undefined ? at.side : (R ? 1 : 0) - (L ? 1 : 0), held = !!(at.hand !== undefined ? at.hand : input.down('Space') || input.mouseDown || I.act); let press = held;
+    // let go and pressed again between two frames: that's still letting go, so there's one frame of it
+    const edge = !!(input.clicked || input.hit('Space') || input.workFresh), fresh = held && edge && !edged; edged = edge; input.workFresh = false; if (fresh) press = false;
     // the pad: up on a click or a tap on it, back on the next, or when you let go if you held on to it, or if you look round
     if (input.padTap && performance.now() - input.padTap.t > 320) input.padTap = null;
     if (o.pad && inK >= 1) {
-      const P = o.pad;
+      const P = o.pad; if (fresh && !P.up) grab = false;
       if (P.up) {
         if (!held) { if (!free && heldT > 0.35) P.set(false); free = true; } else if (!free) heldT += dt; // (free: you've let go since it came up)
         if (input.clicked || input.workPad || side || (held && free)) { P.set(false); grab = true; }

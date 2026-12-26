@@ -91,7 +91,7 @@ export function boarded(floor, wc, X, zc, { opened, knock }) {
   floor.group.add(whole, tape);
 
   // ---- the same board in pieces, made the first time it's hit ----
-  let pcs = null, rest = null, bits = null, crumbs = [];
+  let pcs = null, rest = null, bits = null, crumbs = [], holds = [];
   function smash() {
     if (pcs) return;
     whole.visible = false;
@@ -105,11 +105,16 @@ export function boarded(floor, wc, X, zc, { opened, knock }) {
       let cx = 0, cy = 0; for (const v of poly) { cx += v[0] / poly.length; cy += v[1] / poly.length; }
       const geo = new THREE.ExtrudeGeometry(new THREE.Shape(poly.map(([a, b]) => new THREE.Vector2(a, b))), { depth: T, bevelEnabled: false, curveSegments: 1 }); geo.translate(0, 0, -T / 2); flatUV(geo); geo.translate(-cx, -cy, 0); geo.scale(1.005, 1.005, 1); // (a hair over its size: no light through the joins till it's hit)
       const m = new THREE.Mesh(geo, [M('wall_reno'), M('gypsum')]); m.castShadow = m.receiveShadow = true; m.rotation.order = 'YXZ'; floor.group.add(m);
-      return { m, cx, cy, tilt: [(q() - 0.5) * 0.5, (q() - 0.5) * 0.5], spin: [(q() - 0.5) * 2, q() * 6], land: [(q() - 0.5) * 0.5, q()], push: 0, gone: -1 };
+      return { m, cx, cy, poly, tilt: [(q() - 0.5) * 0.5, (q() - 0.5) * 0.5], spin: [(q() - 0.5) * 2, q() * 6], land: [(q() - 0.5) * 0.5, q()], push: 0, gone: -1 };
     }).filter(Boolean);
     // the middle goes first, from the hits; the rest comes away in three pulls: this side, that side, and the top
     const mid = pcs.slice().sort((a, b) => Math.hypot(a.cx, (a.cy - 1.18) * 0.8) - Math.hypot(b.cx, (b.cy - 1.18) * 0.8));
     mid.forEach((c, i) => { c.at = i < HITS.length ? HITS[i] : 0; c.pull = i < HITS.length ? -1 : c.cy > 1.52 ? 2 : c.cx < 0 ? 0 : 1; });
+    // where the bar gets behind each of those three: over the edge of it nearest the hole
+    holds = [0, 1, 2].map((n) => {
+      let best = null, bd = 9; for (const c of pcs) if (c.pull === n) c.poly.forEach((a, i) => { const b = c.poly[(i + 1) % c.poly.length], dx = b[0] - a[0], dy = b[1] - a[1], k = clamp(-((a[0]) * dx + (a[1] - 1.12) * dy) / (dx * dx + dy * dy || 1), 0.15, 0.85), x = a[0] + dx * k, yy = a[1] + dy * k, d = Math.hypot(x, yy - 1.12); if (d < bd) { bd = d; const e = Math.hypot(c.cx - x, c.cy - yy) || 1; best = [-(x - (c.cx - x) / e * 0.022), yy - (c.cy - yy) / e * 0.022 - 1.52]; } });
+      return best || EDGES[n];
+    });
     // splinters off each blow: one mesh, thrown and gone to the floor
     bits = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), M('gypsum'), 36); bits.frustumCulled = false; bits.castShadow = false; bits.v = []; bits.count = 0; floor.group.add(bits);
   }
@@ -190,7 +195,7 @@ export function boarded(floor, wc, X, zc, { opened, knock }) {
     if (wc.d >= 1) letGo = true;
   }
   function rip() {
-    const [sx, sy] = EDGES[wc.p]; wc.p++; judge(false); letGo = true; lean = 0; ripT = 0.34; at.shake = 0.011; kick = -0.7; spray(X - sx, EYE[1] + sy, 9, -1);
+    const [sx, sy] = holds[wc.p]; wc.p++; judge(false); letGo = true; lean = 0; ripT = 0.34; at.shake = 0.011; kick = -0.7; spray(X - sx, EYE[1] + sy, 9, -1);
     G.audio.play('drywall', { pos: wp, vol: 0.75 }); G.audio.play('bang', { pos: wp, vol: 0.3 }); G.noise(wp.x, wp.y, wp.z, 18, 'drywall');
     if (wc.p >= PULLS) { G.player.fear = Math.min(1, (G.player.fear || 0) + 0.05); doneT = 0; wait(0.25, () => { if (!wc.isOpen) through(); }); }
   }
@@ -212,7 +217,7 @@ export function boarded(floor, wc, X, zc, { opened, knock }) {
     hid = damp(hid, away || wc.p >= PULLS ? 1 : 0, away ? 11 : 7, dt); const [sx, sy] = SPOTS[spot % SPOTS.length]; let q;
     if (sw >= 0) { const [hx, hy] = SPOTS[(spot + (sw < 1 ? 0 : SPOTS.length - 1)) % SPOTS.length], in_ = landed(hx, hy, 0.012 + pow * 0.03, 0.5), from = mix(READY, BACK, ease(pow)); q = sw < 1 ? mix(from, in_, sw * sw) : mix(in_, READY, ease(sw - 1)); if (sw < 1) q.p[1] += 0.10 * pow * Math.sin(Math.PI * sw); }
     else if (wc.d < 1) q = mix(READY, BACK, ease(w)); // (w > 0 only while it's held)
-    else { const [ex, ey] = EDGES[Math.min(wc.p, PULLS - 1)], hook = landed(ex, ey, 0.035, 0.24, 0.42), b = lean + (ripT > 0 ? 0 : 0); hook.p[2] += 0.085 * b; hook.p[1] -= 0.05 * b; hook.r[0] += 0.28 * b; q = ripT > 0 ? mix(READY, hook, 1 - ease(ripT / 0.34)) : hook; if (letGo && ripT <= 0 && lean === 0) q = hook; }
+    else { const [ex, ey] = holds[Math.min(wc.p, PULLS - 1)], hook = landed(ex, ey, 0.045, 0.24, 0.42), b = lean + (ripT > 0 ? 0 : 0); hook.p[2] += 0.085 * b; hook.p[1] -= 0.05 * b; hook.r[0] += 0.28 * b; q = ripT > 0 ? mix(READY, hook, 1 - ease(ripT / 0.34)) : hook; if (letGo && ripT <= 0 && lean === 0) q = hook; }
     held = { p: held.p.map((v, i) => (sw >= 0 ? q.p[i] : damp(v, q.p[i], 22, dt))), r: held.r.map((v, i) => (sw >= 0 ? q.r[i] : damp(v, q.r[i], 22, dt))) };
     setArm(hid > 0.002 ? mix(held, DOWN, ease(hid)) : held); rig.visible = hid < 0.985; void sx; void sy;
   }

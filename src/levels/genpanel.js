@@ -97,9 +97,9 @@ export function controlCabinet(floor, B, g, needle) {
   sign(B, 'STOP', FX - 0.002, 1.137, 5.35, -Math.PI / 2, 0.11, 0.03, { bg: '#25282a', font: 'bold 22px Arial' });
   // SPEED: a stick in an upright slot, sprung down
   const TZ = 5.05, TY = 0.94, slot = (z, y, h, name, up, dn, col) => {
-    plate(y, z, 0.15, h, (c, w, q) => { c.fillStyle = '#25282a'; c.fillRect(0, 0, w, q); c.fillStyle = '#0a0a0a'; c.fillRect(w * 0.5 - 7, q * 0.24, 14, q * 0.62); c.fillStyle = '#e4e0d0'; c.font = 'bold 22px Arial'; c.textAlign = 'center'; c.fillText(name, w / 2, q * 0.15); c.font = 'bold 15px Arial'; c.fillStyle = col; c.fillText(up, w * 0.2, q * 0.36); c.fillText(dn, w * 0.2, q * 0.84); });
+    plate(y, z, 0.15, h, (c, w, q) => { c.fillStyle = '#25282a'; c.fillRect(0, 0, w, q); c.fillStyle = '#0a0a0a'; c.fillRect(w * 0.5 - 7, q * 0.24, 14, q * 0.62); c.fillStyle = '#e4e0d0'; c.font = 'bold 22px Arial'; c.textAlign = 'center'; c.fillText(name, w / 2, q * 0.15); c.font = 'bold 19px Arial'; c.fillStyle = col; c.fillText(up, w * 0.2, q * 0.36); c.fillText(dn, w * 0.2, q * 0.84); });
   };
-  slot(TZ, TY, 0.2, 'SPEED', '+', '\u2212', '#e4e0d0');
+  slot(TZ, TY, 0.2, 'SPEED', 'FAST', 'SLOW', '#e4e0d0');
   const stick = new THREE.Group(); stick.position.set(FX, TY - 0.055, TZ); floor.group.add(stick);
   { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.03, 12), M('steel')); c.rotation.z = Math.PI / 2; c.position.x = -0.012; stick.add(c); bar(stick, 0, 0, 0.11); }
   // the breaker: a red bar in a bigger slot; up is ON
