@@ -36,6 +36,7 @@ const cut = async (when) => {
   const c = now.clear; must(!c.atWork && !c.anim && !c.body && !c.keys && !c.mouse && c.st === 'play', 'standing free, nothing held', c);
   const want = { ...was.d }; if (want.st === 2) { want.st = 1; } // (it isn't left running: you crank it again, primed as it was)
   if (want.st === 4 && !want.power) want.st = now.d.st >= 3 ? now.d.st : 3; // (the half second between the breaker and the lights is never what's kept)
+  if (want.pulls === 3) want.open = true; // (the last side is off: the way in is there when you come back)
   for (const k in want) must(typeof want[k] === 'number' ? Math.abs(want[k] - now.d[k]) < 0.011 : want[k] === now.d[k], `${k} is as it was`, [was.d[k], now.d[k]]);
   must(Math.hypot(...was.pos.map((v, i) => v - now.pos[i])) < 0.6, 'in the same place');
   await ev(() => { __G.game.holdT = 0; }); await sleep(900); const later = await ev(() => J.done()); for (const k in now.d) if (typeof now.d[k] === 'number') must(Math.abs(later[k] - now.d[k]) < 0.05, `${k} stays put with nobody at it`, [now.d[k], later[k]]);
