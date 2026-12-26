@@ -1,8 +1,9 @@
 // The title screen and the saved run, and everything that can go wrong with one: nothing done yet, New game asking first,
-// a caught, climbing or chased player, a save that can't be read, a device with no room. usage: node tools/savetitle.mjs [pics]
+// a caught, climbing or chased player, a save that can't be read, a device with no room. usage: node tools/savetitle.mjs [part=1|2] [pics]
+// part=1 is up to the chased player, part=2 the rest: side by side they take half as long
 import { createRequire } from 'module';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const FILE = 'file://' + process.cwd() + '/index.html?debug&save', PICS = process.argv[2];
+const FILE = 'file://' + process.cwd() + '/index.html?debug&save', ARGS = process.argv.slice(2), PART = +(ARGS.find((a) => /^part=/.test(a)) || '').slice(5) || 0, PICS = ARGS.find((a) => !/^part=/.test(a));
 const b = await chromium.launch({ executablePath: process.env.CHROME_PATH, args: ['--no-sandbox', '--in-process-gpu', '--no-zygote', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const ctx = await b.newContext({ viewport: { width: 874, height: 402 } }), page = await ctx.newPage(); page.setDefaultTimeout(110000);
 let bad = 0; const must = (ok, what) => { console.log((ok ? 'ok   ' : 'FAIL ') + what); if (!ok) bad++; };
@@ -19,6 +20,7 @@ await click('startBtn'); t = await T(); must(t.st === 'play' && !t.ask, 'New gam
 await page.evaluate(() => __G.game.sim(9)); await hide(); must(!(await T()).run, 'a run with nothing done in it is not kept');
 const at = (js) => page.evaluate(js);
 await at(() => { const G = __G; G.game.tp(40, 0, 8.5, 1.57); G.game.sim(9); G.game.powerOn(); }); await hide(); const good = (await T()).run; must(!!good, 'inside the building, it is');
+if (PART !== 2) {
 // caught: gone in the middle of it
 await at(() => { const G = __G, p = G.player; G.game.tp(24, 4, 20, 0); G.game.sim(1); G.monster.appear(1, 24, 18, 0); G.monster.setState('kill'); window.kst = G.monster.state; G.game.sim(0.2); });
 const dying = await at(() => __G.monster.state); await hide(); const dead = (await T()).run, D = dead && JSON.parse(dead); console.log('   while', dying, D && [D.place, D.p.x, D.p.z, D.deaths]);
@@ -34,6 +36,8 @@ const hot = await at(() => { const m = __G.Save.now().mo; return m; }); console.
 await load(); await click('contBtn');
 const c = await at(() => { const G = __G, r = []; for (let i = 0; i < 20; i++) { G.game.sim(1); const m = G.monster, p = G.player; r.push(m.active && Math.abs(m.pos.y - p.pos.y) < 2 ? +Math.hypot(m.pos.x - p.pos.x, m.pos.z - p.pos.z).toFixed(1) : 99); } return { r, st: G.state, m: G.monster.state, plan: G.monster.brain.plan, L: G.monster.level }; });
 must(c.st === 'play' && Math.abs(c.r[0] - Math.hypot(hot.x - 24, hot.z - 20)) < 0.6, `closed while chased: it goes on from where it was, ${Math.hypot(hot.x - 24, hot.z - 20).toFixed(1)} m off ` + JSON.stringify(c)); void chased;
+}
+if (PART !== 1) {
 // can't be read
 for (const [what, v, note] of [['half a file', good.slice(0, 200), true], ['from a later version', JSON.stringify({ ...JSON.parse(good), v: 99 }), true], ['not a run at all', '"hello"', true], ['numbers gone missing', JSON.stringify({ ...JSON.parse(good), p: null, doors: null }), true]]) {
   await load(); await set(v); await load(); let u = await T();
@@ -46,5 +50,6 @@ const nr = await at(() => { const G = __G; localStorage.clear(); Storage.prototy
 must(nr[0] === 'play' && !nr[1], 'no room on the device: the game plays on');
 // erase
 await load(); await set(good); await load(); await click('startBtn'); await click('newYes'); t = await T(); must(t.st === 'play' && !t.run, 'Erase and start: gone, and a fresh game');
+}
 const ms = await at(() => { const t0 = performance.now(); for (let i = 0; i < 50; i++) __G.Save.now(); return (performance.now() - t0) / 50; }); console.log(`   making a save takes ${ms.toFixed(2)} ms here`);
 console.log(bad ? `FAILED ${bad}` : 'PASS'); await b.close(); process.exit(bad ? 1 : 0);
