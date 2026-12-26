@@ -48,6 +48,7 @@ export class ClydeMap {
     }
   }
   // a few looks across what's in front of him each frame, a little of everything close by behind him too
+  // (every third one low down: a hatch at the foot of a wall is a way on too, and at eye level it's only wall)
   see(f, n, from = null) {
     const pa = this.pa, g = f.grid, b = this.bits(f.level); if (!b) return;
     const ox = from ? from.x : pa.pos.x, oz = from ? from.z : pa.pos.z, oy = pa.crouchT > 0.5 ? 0.95 : 1.5;
@@ -56,9 +57,14 @@ export class ClydeMap {
     for (let k = 0; k < n; k++) {
       this.k = (this.k + 0.618034) % 1;
       const back = !from && k === 0, a = back ? this.k * 6.2832 : a0 + (this.k - 0.5) * 2 * (from ? from.spread : 1.6), far = from ? from.far : back ? 3.5 : SEE;
-      const dx = -Math.sin(a), dz = -Math.cos(a), h = g.raycast(ox, oy, oz, dx, 0, dz, far), t1 = h ? h.t + 0.12 : far;
+      const dx = -Math.sin(a), dz = -Math.cos(a), h = g.raycast(ox, k % 3 === 1 ? 0.7 : oy, oz, dx, 0, dz, far), t1 = h ? h.t + 0.12 : far;
       for (let t = 0.4; t < t1; t += 0.45) this.mark(f.level, g, b, Math.floor(ox + dx * t), Math.floor(oz + dz * t));
       if (h) this.mark(f.level, g, b, Math.floor(ox + dx * t1), Math.floor(oz + dz * t1));
+      // through a hatch standing open, low down: what's behind it too (the floor's map stops every look there, for the thing's sake)
+      if (h && k % 3 === 1 && f.holes && f.holes.has(g.ci(Math.floor(ox + dx * t1), Math.floor(oz + dz * t1)))) {
+        let t2 = t1; while (t2 < t1 + 1.6 && f.holes.has(g.ci(Math.floor(ox + dx * t2), Math.floor(oz + dz * t2)))) t2 += 0.1;
+        const x2 = ox + dx * t2, z2 = oz + dz * t2; if (g.inC(Math.floor(x2), Math.floor(z2)) && !WALLS.includes(g.ch(Math.floor(x2), Math.floor(z2)))) { const h2 = g.raycast(x2, 0.7, z2, dx, 0, dz, 5), t3 = h2 ? h2.t + 0.1 : 5; for (let t = 0; t < t3; t += 0.45) this.mark(f.level, g, b, Math.floor(x2 + dx * t), Math.floor(z2 + dz * t)); }
+      }
     }
   }
   // outside: metre squares over the grounds
@@ -137,12 +143,15 @@ export class ClydeMap {
       const si = stand(c.i); if (si < 0) continue; const [sx, sz] = g.sOf(si), x = (sx + 0.5) * SS, z = (sz + 0.5) * SS;
       if (Math.hypot(x - pa.pos.x, z - pa.pos.z) < 0.5) { this.give(c.key); continue; } // (stood there and it's still dark to him: it's nothing he can see from here)
       const ac = pa.avoidCost(x, z), path = v.findPath(pa.pos.x, pa.pos.z, x, z, 60000, ac) || (ac ? v.findPath(pa.pos.x, pa.pos.z, x, z) : null); if (path) return { x, z, key: c.key, path };
-      this.tried.set(c.key, G.t + 15);
+      this.tried.set(c.key, G.t + 3);
     }
     // nowhere left it hasn't been to the edge of lately: round them once more before it gives up
     if (this.tried.size && !(this.again > G.t)) { this.again = G.t + 30; this.tried.clear(); return this.edge(f, gx, gz); }
     return null;
   }
+  // a door he has just put his hand to is still swinging: there's a way on in a moment. (He used to take the shut room for a
+  // dead end in that second, and sit down in it)
+  soon() { for (const t of this.tried.values()) if (t > G.t && t < G.t + 1.7) return true; return false; }
   // how much round a spot it hasn't seen
   dark(g, b, x, z) { let n = 0; for (let v = -3; v <= 3; v++) for (let u = -3; u <= 3; u++) { const cx = Math.floor(x) + u, cz = Math.floor(z) + v; if (g.inC(cx, cz) && !b[g.ci(cx, cz)] && g.ch(cx, cz) !== ' ') n++; } return n; }
   // (a shut door there is no dead end: he opens it, and looks. Only one he finds locked is)

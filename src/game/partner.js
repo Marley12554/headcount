@@ -807,8 +807,11 @@ export class Partner {
     if (!here) return this.idle(dt, false);
     const lvl = here.kind === 'floor' ? here.level : here.kind === 'stair' ? Math.round(this.pos.y / 4) : null;
     if (lvl === null) { this.setMode('follow'); return this.idle(dt, false); }
+    // no way on that it could make out just now: a look round first (only just in at a door, it has seen next to nothing of
+    // the room yet. It used to plan four times in four frames, and give up)
+    if (!this.route && this.replanT > G.t) { this.lookSweep = Math.sin((this.replanT - G.t) * 4.5) * 1.1; return this.idle(dt, false); }
     if (!this.route) {
-      this.route = planRoute({ level: lvl, x: this.pos.x, z: this.pos.z, inStair: here.kind === 'stair' }, this.seekTo, wayOpts(this)); this.ri = 0;
+      this.lookSweep = 0; this.route = planRoute({ level: lvl, x: this.pos.x, z: this.pos.z, inStair: here.kind === 'stair' }, this.seekTo, wayOpts(this)); this.ri = 0;
       // it hasn't found the stairs here: it looks for them
       if (!this.route && here.kind === 'floor') { const o = this.explore(null, null, dt, { run: this.tense < 0.3 }); if (o) return o; }
       this.replans = (this.replans || 0) + 1;
@@ -832,7 +835,7 @@ export class Partner {
     }
     const wary = !!this.memory.badNear(w.level, w.x, w.z, 8) || this.tense > 0.3;
     if (w.kind === 'floor' && here.kind === 'floor' && here.level === w.level && !w.straight && !w.enter) {
-      return this.pathTo(w.x, w.z, dt, { stop: 0.5, run: !wary && this.tense < 0.3, crouch: wary && this.tense > 0.2, onArrive: (ok) => { if (ok === false) { this.route = null; return; } this.ri++; } });
+      return this.pathTo(w.x, w.z, dt, { stop: 0.5, run: !wary && this.tense < 0.3, crouch: wary && this.tense > 0.2, onArrive: (ok) => { if (ok === false) { this.route = null; this.replanT = G.t + 1.4; return; } this.ri++; } });
     }
     // on the flights, or crossing a doorway between the stairs and a floor: straight to the next turning point
     const d = Math.hypot(w.x - this.pos.x, w.z - this.pos.z);
@@ -1093,6 +1096,8 @@ export class Partner {
       } else this.gapT = 0;
       return { mx: 0, mz: on, crouch: true, run: false };
     }
+    // a step past the spot, or beside it: a short step back or across, not all the way round to walk to it
+    if (d < 0.7 && Math.abs(angDiff(this.yaw, want)) > (d < 0.35 ? 0.7 : 1.3)) { const k = Math.min(0.5, d * 2.5) / d, cs = Math.cos(this.yaw), sn = Math.sin(this.yaw); return { mx: k * (dx * cs - dz * sn), mz: k * (dx * sn + dz * cs), crouch, run: false }; }
     // a loose spot beside you that has ended up just behind it isn't worth turning round for: it stops instead
     // of spinning on the spot. (A step of a route is: it turns and walks it)
     if (loose && d < 1.2 && Math.abs(angDiff(this.yaw, want)) > 1.6) { this.moving = false; return { mx: 0, mz: 0, crouch, run: false }; }
@@ -1112,7 +1117,7 @@ export class Partner {
   // the best for seeing more. null: nowhere left to look
   explore(x, z, dt, { run = false, crouch = false } = {}) {
     const E = this.edgeAt; this.edgeT = (this.edgeT || 0) - dt;
-    if (!E || this.edgeT <= 0 || !this.path) { this.edgeT = 1; const e = this.map.edge(this.zone.floor, x, z, E && E.key); this.edgeAt = e; if (!e) return null; if (!E || e.key !== E.key || !this.path) { this.path = e.path; this.pi = 1; } }
+    if (!E || this.edgeT <= 0 || !this.path) { this.edgeT = 1; const e = this.map.edge(this.zone.floor, x, z, E && E.key); this.edgeAt = e; if (!e) return this.map.soon() ? { mx: 0, mz: 0, crouch, run: false } : null; if (!E || e.key !== E.key || !this.path) { this.path = e.path; this.pi = 1; } }
     if (Math.hypot(this.edgeAt.x - this.pos.x, this.edgeAt.z - this.pos.z) < 0.45) { this.map.give(this.edgeAt.key); this.edgeAt = null; this.path = null; return { mx: 0, mz: 0, crouch, run: false }; }
     return this.walkPath(dt, run, crouch, null);
   }
@@ -1588,6 +1593,7 @@ export class Partner {
   pathTo(x, z, dt, { run = false, crouch = false, stop = 0.4, onArrive = null, exact = false } = {}) {
     const g = this.kg, still = { mx: 0, mz: 0, crouch, run: false };
     this.repathT -= dt;
+    if (!this.path && this.soonT > G.t) return still; // (a door just opened, still swinging)
     if (!this.path || this.repathT <= 0) {
       this.repathT = 0.8;
       const ac = this.avoidCost(x, z), seen = this.map.knows(this.level, x, z);
@@ -1600,6 +1606,7 @@ export class Partner {
         this.blindT = (this.blindT || 0) + 0.8;
         const e = this.blindT < 70 ? this.map.edge(this.zone.floor, x, z, this.edgeAt && this.edgeAt.key) : null;
         if (e) { if (!this.edgeAt || !this.path || this.edgeAt.key !== e.key) { this.path = e.path; this.pi = 1; } this.edgeAt = e; }
+        else if (this.map.soon()) { this.edgeAt = null; this.path = null; this.soonT = G.t + 0.3; return still; }
         else { this.edgeAt = null; this.path = null; this.blindT = 0; if (onArrive) onArrive(false); return still; }
       }
     }

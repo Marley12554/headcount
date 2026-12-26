@@ -52,7 +52,7 @@ for (const S of shapes) {
     const c = (r) => [(r.left + r.right) / 2, (r.top + r.bottom) / 2], [bx, by] = c(R.tbRun);
     const ang = ['tbCrouch', 'tbUse', 'tbLight'].map((k) => { const [x, y] = c(R[k]); return Math.atan2(by - y, x - bx) * 180 / Math.PI; });
     console.log(`landscape: sizes big ${R.tbRun.w}, small ${R.tbUse.w}, bag ${R.tbInv.w}; arc ${ang.map((a) => a.toFixed(0)).join(', ')} deg (spread ${(Math.max(...ang) - Math.min(...ang)).toFixed(0)})`);
-    await page.screenshot({ path: `shots/ios_${S.name}_hud.png` });
+    await page.screenshot({ path: `shots/ios_${S.name}_hud.png`, timeout: 300000 });
   }
   if (S.name === 'portrait') {
     // the game plays in landscape; portrait shows the turn-your-phone screen, which must be centred and clear
@@ -60,7 +60,7 @@ for (const S of shapes) {
     console.log('portrait: rotate screen', rot.shown ? 'shown' : 'NOT shown');
     if (!rot.shown) fails.push('portrait: no rotate screen');
     safe(rot, 'rotate icon');
-    await page.screenshot({ path: `shots/ios_${S.name}.png` });
+    await page.screenshot({ path: `shots/ios_${S.name}.png`, timeout: 300000 });
     await ctx.close();
     continue;
   }
@@ -69,7 +69,7 @@ for (const S of shapes) {
   const e0 = await page.evaluate(() => ({ open: !document.getElementById('invScreen').classList.contains('hidden'), cards: [...document.querySelectorAll('.invItem')].map((c) => c.textContent) }));
   if (!e0.open) fails.push(`${S.name}: the bag button didn't open the inventory`);
   console.log(`${S.name}: empty inventory`, JSON.stringify(e0));
-  await page.waitForTimeout(300); await page.screenshot({ path: `shots/ios_${S.name}_inv_empty.png` });
+  await page.waitForTimeout(300); await page.screenshot({ path: `shots/ios_${S.name}_inv_empty.png`, timeout: 300000 });
   await tapSel('#tbInv');
   if (await page.evaluate(() => !document.getElementById('invScreen').classList.contains('hidden'))) fails.push(`${S.name}: the bag button didn't close the inventory`);
   // with several things in hand
@@ -80,7 +80,7 @@ for (const S of shapes) {
   const panel = await page.evaluate(() => { const r = document.querySelector('.invPanel').getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; });
   safe(panel, 'inventory panel');
   console.log(`${S.name}: ${cards.length} cards: ${cards.map((c) => c.t).join(', ')}`);
-  await page.screenshot({ path: `shots/ios_${S.name}_inv_items.png` });
+  await page.screenshot({ path: `shots/ios_${S.name}_inv_items.png`, timeout: 300000 });
   // tap a card: it opens up close; then close it
   await tapSel('.invItem[data-id="t_key"]'); await page.waitForTimeout(1500); // let it finish opening
   const ins = await page.evaluate(() => ({ reading: !!__G.ui.reading, cls: document.getElementById('paper').className, text: document.getElementById('paperBody').textContent }));
@@ -90,7 +90,7 @@ for (const S of shapes) {
   let pr = await rect();
   for (let k = 0, still = 0; k < 40 && still < 3; k++) { await page.waitForTimeout(500); const q = await rect(); still = Math.abs(q.top - pr.top) + Math.abs(q.left - pr.left) < 0.5 ? still + 1 : 0; pr = q; }
   safe(pr, 'item close-up');
-  await page.screenshot({ path: `shots/ios_${S.name}_item.png` });
+  await page.screenshot({ path: `shots/ios_${S.name}_item.png`, timeout: 300000 });
   // tap outside closes the inventory
   await page.evaluate(() => __G.ui.closeNote());
   await tapSel('#tbInv');
@@ -108,7 +108,7 @@ for (const S of shapes) {
   pz.forEach((r, i) => { if (!scrolls || (r.bottom <= box.bottom && r.top >= box.top)) safe(r, 'pause menu row ' + i); });
   // and the first row (the title) must start on screen, inside the safe area
   if (pz.length) safe(pz[0], 'pause title');
-  await page.screenshot({ path: `shots/ios_${S.name}_pause.png` });
+  await page.screenshot({ path: `shots/ios_${S.name}_pause.png`, timeout: 300000 });
   if (errs.length) fails.push(`${S.name}: page errors: ${errs.join(' | ')}`);
   await ctx.close();
 }

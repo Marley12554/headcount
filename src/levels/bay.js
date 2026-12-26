@@ -116,7 +116,7 @@ export function buildBay(floor, B, g) {
   // ---- the dispatch window: a counter in a solid wall, and its roller shutter shut, on both faces
   for (const q of [1, -1]) {
     const f = 35.5 + q * 0.1, X = (d) => f + q * d, z = 31.42, w = 1.5, sill = 1.07, top = 2.2;
-    B.box('steel_dark', X(0.012), sill + 0.05, z, 0.02, top - sill, w); // (behind the slats)
+    B.box('steel_dark', X(0.012), sill + 0.05, z, 0.02, top - sill - 0.06, w); // (behind the slats)
     B.box('painted_metal', X(0.03), sill + 0.05, z, 0.02, top - sill - 0.05, w - 0.08);
     for (let yy = sill + 0.12; yy < top - 0.02; yy += 0.075) B.box('steel_dark', X(0.044), yy, z, 0.01, 0.012, w - 0.08);
     B.box('steel', X(0.035), sill + 0.04, z, 0.04, 0.05, w - 0.08);

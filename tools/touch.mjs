@@ -19,7 +19,7 @@ console.log('title', await page.evaluate(() => [document.body.classList.contains
 await page.tap('#startBtn');
 await page.waitForTimeout(1500);
 console.log('after start', await st());
-await page.screenshot({ path: 'shots/touch_hud.png' });
+await page.screenshot({ path: 'shots/touch_hud.png', timeout: 300000 });
 // 1) joystick forward (left side) and simultaneously drag look on the right
 await touch('touchStart', [[150, 280, 1]]);
 await touch('touchMove', [[150, 230, 1]]);
@@ -29,7 +29,7 @@ for (let i = 1; i <= 10; i++) { await touch('touchMove', [[150, 228, 1], [600 + 
 await page.waitForTimeout(1500);
 const s1 = await st();
 console.log('stick+look', { dx: +(s1.x - s0.x).toFixed(2), dz: +(s1.z - s0.z).toFixed(2), dyaw: +(s1.yaw - s0.yaw).toFixed(3), dpitch: +(s1.pitch - s0.pitch).toFixed(3) });
-await page.screenshot({ path: 'shots/touch_joy.png' });
+await page.screenshot({ path: 'shots/touch_joy.png', timeout: 300000 });
 // 2) third finger also looking (two look fingers at once)
 await touch('touchStart', [[150, 228, 1], [720, 220, 2], [500, 150, 3]]);
 const s2 = await st();
