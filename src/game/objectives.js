@@ -19,7 +19,7 @@ export const TASKS = [
 const flag = (id) => G.flag('obj.' + id);
 export const task = () => TASKS.find(([id]) => !flag(id)) || null;
 
-const FIRST = 4.6, HOLD = 1.9, OUT = 0.45, GAP = 0.35; // the first comes after your first words; a done one stays this long, goes, and the next
+const BEAT = 0.55, FIRST = 4.6, HOLD = 1.9, OUT = 0.45, GAP = 0.35; // a finished one is ticked off a moment after what finished it, so the chord isn't lost under that; the first comes after your first words; a done one stays this long, goes, and the next
 let el = null, words = null, st = { id: null, mode: 'none', t: 0 }, shown = null;
 const show = (v) => { if (v !== shown) { shown = v; el.classList.toggle('show', v); } };
 function put(id, quiet) {
@@ -43,7 +43,8 @@ export function objectives(dt) {
     if (st.fresh && st.t > FIRST) { put(task()[0]); show(true); G.audio.play('taskNew', { rev: 0 }); }
   } else if (st.mode === 'on') {
     // (an earlier one is only ever finished in its turn: whatever later ones are done by then are passed over, unsaid)
-    if (TASKS.find((q) => q[0] === st.id)[2]()) { G.setFlag('obj.' + st.id); el.classList.remove('in', 'quiet'); el.classList.add('done'); st.mode = 'done'; st.t = 0; G.audio.play('taskDone', { rev: 0 }); }
+    if (st.over === undefined ? TASKS.find((q) => q[0] === st.id)[2]() : false) st.over = st.t + BEAT;
+    if (st.t >= st.over) { G.setFlag('obj.' + st.id); el.classList.remove('in', 'quiet'); el.classList.add('done'); st.mode = 'done'; st.t = 0; G.audio.play('taskDone', { rev: 0 }); }
   } else if (st.mode === 'done') {
     if (st.t > HOLD) { el.classList.add('out'); st.mode = 'out'; st.t = 0; }
   } else if (st.mode === 'out' && st.t > OUT + GAP) {

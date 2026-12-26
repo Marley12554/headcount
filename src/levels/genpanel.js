@@ -32,7 +32,7 @@ export class Peek {
 // where the eyes are for that much of a turn: the head goes round furthest, the shoulders part of the way after it, and your
 // weight comes back off the panel and over to that side, so the eye travels round and back in an arc
 // (as far as each side needs: the doors are behind you on the right, the way round the back of the generator is on your left)
-const LEFT = 1.45, RIGHT = 1.98;
+const LEFT = 1.45, RIGHT = 1.8;
 export function peekPose(k, base, out) {
   const s = Math.abs(k), a = k > 0 ? k * RIGHT : k * LEFT, body = a * 0.42, side = Math.sign(k) * smooth(s);
   const yaw = base.yaw - a, y0 = base.yaw;
@@ -180,10 +180,10 @@ export function controlCabinet(floor, B, g, needle) {
     const crank = gen.st === 1 && press && !letGo; if (!press) letGo = false;
     knob.rotation.x = damp(knob.rotation.x, crank ? KSTART : KRUN, 16, dt); gen.cranking = crank;
     if (crank) {
-      crankT += dt; sndT -= dt; if (sndT <= 0) { sndT = 0.52; G.audio.play('crank', { pos: eng, n: 4, vol: 1.1 }); }
+      crankT += dt; sndT -= dt; if (sndT <= 0) { sndT = 0.52; G.audio.play('crank', { pos: eng, n: 4, vol: 2 }); }
       loud(17, dt); shake = 0.0022; gen.hz = 45 + 4 * Math.random();
       if (!coughed && crankT > catchAt * 0.52) { coughed = true; G.audio.play('sputter', { pos: eng, vol: 0.75 }); shake = 0.006; }
-      if (crankT > catchAt) { gen.st = 2; gen.running = true; gen.hz = 51; hzT = 5; gen.good = 0; letGo = true; wob = 0; G.audio.play('sputter', { pos: eng, vol: 1.1 }); loopOn(1.1); G.noise(38, floor.y, 5, 30, 'generator'); shake = 0.009; }
+      if (crankT > catchAt) { gen.st = 2; gen.running = true; gen.hz = 51; hzT = 5; gen.good = 0; letGo = true; wob = 0; G.audio.play('sputter', { pos: eng, vol: 1.1 }); loopOn(1.6); G.noise(38, floor.y, 5, 30, 'generator'); shake = 0.009; }
     } else if (gen.st === 1) { crankT = Math.max(0, crankT - dt * 1.4); sndT = Math.min(sndT, 0.05); }
     // --- running, and not yet steady: it wants to die, and it wants to race
     if (gen.st === 2) {
@@ -201,7 +201,7 @@ export function controlCabinet(floor, B, g, needle) {
     if (gen.st === 3) { gen.hz = damp(gen.hz, 60, 3, dt); loud(26, dt); shake = 0.0008;
       const go = press && !letGo && !away; if (go && bk === 0) G.audio.play('leverTick', { pos: at, vol: 0.6 });
       bk = clamp(bk + (go ? dt / 0.3 : -dt / 0.25), 0, 1);
-      if (bk >= 1) { gen.st = 4; G.audio.play('leverClunk', { pos: at, vol: 1.2 }); G.audio.play('clack', { pos: { x: 31, y: floor.y + 2, z: 0.9 }, vol: 1, delay: 0.12 }); G.noise(38, floor.y, 5, 40, 'generator'); gen.doneT = 0; wait(0.42, () => G.game.powerOn()); }
+      if (bk >= 1) { gen.st = 4; G.audio.play('leverClunk', { pos: at, vol: 0.8 }); G.audio.play('clack', { pos: { x: 31, y: floor.y + 2, z: 0.9 }, vol: 0.8, delay: 0.16 }); G.noise(38, floor.y, 5, 40, 'generator'); gen.doneT = 0; wait(0.42, () => G.game.powerOn()); }
     }
   }
   function stroke() {
@@ -251,7 +251,7 @@ export function controlCabinet(floor, B, g, needle) {
     const p = G.player, c = G.cam;
     // any step takes you off it
     if (G.state !== 'play') { close(); return false; }
-    if (inK >= 0.5 && (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some((k) => input.hit(k)) || input.workBack)) { input.workBack = false; leave(); return false; }
+    if (inK >= 0.5 && (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some((k) => input.hit(k)) || input.workBack || G.ui.invOpen)) { input.workBack = false; leave(); return false; }
     if (!input.down('KeyE')) eHeld = false;
     const I = input.workTouch || {}, L = input.down('KeyQ') || I.L, R = (input.down('KeyE') && !eHeld) || I.R;
     const side = panel.side !== undefined ? panel.side : (R ? 1 : 0) - (L ? 1 : 0), press = panel.hand !== undefined ? panel.hand : input.down('Space') || input.mouseDown || I.act;
@@ -277,7 +277,7 @@ export function controlCabinet(floor, B, g, needle) {
     if (!anim) {
       work(dt, false, true); moveHand(dt, -1);
       if (gen.st === 2) { gen.left = (gen.left || 0) + dt; if (gen.left > 4) stall(false); } // nobody at it: it dies
-      if (gen.st === 3) loopOn(1.1);
+      if (gen.st === 3) loopOn(1.6);
     } else gen.left = 0;
     draw(dt);
   });

@@ -18,7 +18,7 @@ if (!process.env.LAYOUT) {
     else {
       document.getElementById('startBtn').click(); quiet(); G.game.settings.partner = false;
       G.game.sim(3); expect('the first moments', '|', ''); G.game.sim(3); expect('first', W.in + '|', 'taskNew');
-      const step = (set, a, b) => { set(); G.game.sim(0.3); expect(a + ' done', W[a] + '|done', 'taskDone'); G.game.sim(3.2); if (b) expect(b, W[b] + '|', 'taskNew'); };
+      const step = (set, a, b) => { set(); G.game.sim(0.8); expect(a + ' done', W[a] + '|done', 'taskDone'); G.game.sim(3.2); if (b) expect(b, W[b] + '|', 'taskNew'); };
       step(() => { G.game.tp(40, T.BASEMENT * 4, 31); G.setFlag('sealed'); }, 'in', 'gen');
       step(() => G.game.powerOn(), 'gen', 'lift'); step(() => G.game.tp(24, T.PEOPLE * 4, 10.5), 'lift', 'proof');
       G.Save.write ? G.Save.write() : 0; G.game.sim(2);
@@ -26,7 +26,7 @@ if (!process.env.LAYOUT) {
       return { out, fails };
     }
     G.ui.openNote({ style: 'print', html: 'x' }); G.setFlag('proof'); G.game.sim(1); expect('proof, still reading', '|', ''); G.ui.closeNote();
-    const step = (set, a, b) => { set(); G.game.sim(0.3); expect(a + ' done', W[a] + '|done', 'taskDone'); G.game.sim(3.2); expect(b || 'nothing left', (b ? W[b] : '') + '|', b ? 'taskNew' : ''); };
+    const step = (set, a, b) => { set(); G.game.sim(0.8); expect(a + ' done', W[a] + '|done', 'taskDone'); G.game.sim(3.2); expect(b || 'nothing left', (b ? W[b] : '') + '|', b ? 'taskNew' : ''); };
     step(() => {}, 'proof', 'office'); step(() => G.give('bmukey', 'Green key', ''), 'office', 'roof'); G.take('bmukey'); G.game.sim(0.5); expect('the key used up', W.roof + '|', '');
     step(() => { G.roofST.landed = true; }, 'roof', null);
     return { out, fails };
