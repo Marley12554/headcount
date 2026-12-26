@@ -1,5 +1,6 @@
 // 4: Claims. Open office. Low cubicle walls you can see over, a glass manager's office, the copy room
 // with its tile off, a break room, and the town hall where the Smile Week party never got cleaned up.
+import { CLAIMS, CARD, CARD_SIGN, floorName } from '../world/tower.js';
 import * as THREE from 'three';
 import { keyMat, plateMat } from '../game/keycolors.js';
 import * as P from '../world/props.js';
@@ -77,7 +78,7 @@ function marker(c, text, x, y, size, color, rot = 0) {
 }
 
 export const f4 = {
-  level: 3, name: '4', H, reverb: 'office', wet: 0.3, lightningMul: 0.65,
+  level: CLAIMS, name: floorName(CLAIMS), H, reverb: 'office', wet: 0.3, lightningMul: 0.65,
   walls: ['wall_office', 'wall_office2', 'wall_white', 'wall_rest', 'wall_core'],
   floors: ['fl_carpet', 'fl_carpet2', 'fl_vinyl', 'fl_tile', 'fl_lino'],
   surf: ['carpet', 'carpet', 'tile', 'tile', 'tile'],
@@ -98,7 +99,7 @@ export const f4 = {
   amb: () => ({ room: 0.1 }),
   draw(m) {
     m.perimeter('W');
-    m.core(3);
+    m.core(CLAIMS);
     // elevator lobby
     m.vline(18, 8, 12); m.vline(29, 8, 12);
     m.hline(18, 21, 8); m.hline(26, 29, 8);
@@ -259,7 +260,7 @@ export const f4 = {
     P.whiteboard(B, 18.62, 0.95, 10.6, FE, 2.2, 1.1);
     const wb = canvasTex(1024, 512, (c, w, h) => {
       c.clearRect(0, 0, w, h);
-      marker(c, 'SMILE WEEK  ·  FLOOR 4', 40, 70, 54, '#1b3a8a', -0.01);
+      marker(c, 'SMILE WEEK  ·  FLOOR ' + floorName(CLAIMS), 40, 70, 54, '#1b3a8a', -0.01);
       const rows = [['1', 'Kayla M.', '97.2  ★'], ['2', 'Ben O.', '96.8'], ['3', 'Rachel T.', '96.1'], ['4', 'Marcus L.', '95.9']];
       rows.forEach((rw, i) => { marker(c, rw[0] + '.', 60, 140 + i * 52, 36, '#222', 0.01); marker(c, rw[1], 120, 140 + i * 52, 36, '#222', -0.005); marker(c, rw[2], 440, 140 + i * 52, 36, '#1b3a8a', 0.01); });
       marker(c, '...', 120, 345, 36, '#222');
@@ -322,11 +323,11 @@ export const f4 = {
     sign(B, 'G. PRUITT  ·  CLAIMS MANAGER', 8.602, 1.55, 15.6, FW, 0.5, 0.07, { bg: '#c9c4b4', fg: '#222', font: 'bold 24px Arial' });
     // the card
     pickup(floor, {
-      id: 'card2', name: 'Blue elevator card', desc: 'G. Pruitt · Claims · Floors 8, 11',
+      id: 'card2', name: 'Blue elevator card', desc: `G. Pruitt · Claims · Floors ${CARD.map(floorName).join(', ')}`,
       x: 4.6, y: 0.765, z: 15.85, radius: 0.14, reach: 1.7,
       build(grp) {
         const c = new THREE.Mesh(new THREE.BoxGeometry(0.054, 0.003, 0.086), keyMat('card2')); c.rotation.y = 0.35; grp.add(c);
-        const cf = new THREE.Mesh(new THREE.PlaneGeometry(0.052, 0.084), plateMat('card2', 0.052, 0.084, '8 · 11')); cf.rotation.order = 'YXZ'; cf.rotation.set(-Math.PI / 2, 0.35, 0); cf.position.y = 0.0019; grp.add(cf);
+        const cf = new THREE.Mesh(new THREE.PlaneGeometry(0.052, 0.084), plateMat('card2', 0.052, 0.084, CARD_SIGN)); cf.rotation.order = 'YXZ'; cf.rotation.set(-Math.PI / 2, 0.35, 0); cf.position.y = 0.0019; grp.add(cf);
         const st = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.004, 0.012), M('steel')); st.position.set(-0.012, 0.002, -0.05); grp.add(st);
         for (let i = 0; i < 10; i++) {
           const a = (i / 10) * Math.PI * 2;
@@ -406,7 +407,7 @@ export const f4 = {
     const kb = canvasTex(1024, 128, (c, w, h) => {
       c.fillStyle = '#efe6cc'; c.fillRect(0, 0, w, h);
       c.fillStyle = '#1f3f8a'; c.font = 'bold 62px Arial'; c.fillText('CONGRATULATIONS KAYLA!', 30, 70);
-      c.fillStyle = '#b8401c'; c.font = 'bold 34px Arial'; c.fillText('97.2  ·  #1 ON FLOOR 4  ·  :)', 220, 116);
+      c.fillStyle = '#b8401c'; c.font = 'bold 34px Arial'; c.fillText(`97.2  ·  #1 ON FLOOR ${floorName(CLAIMS)}  ·  :)`, 220, 116);
     });
     B.plane(new THREE.MeshStandardMaterial({ map: kb, roughness: 0.8 }), 24.6, 2.15, 26.612, 4.4, 0.55, 0, 0, -0.004);
     B.plane('paper', 24.6, 2.15, 26.388, 4.4, 0.55, Math.PI, 0, 0.004);
@@ -432,7 +433,7 @@ export const f4 = {
     const drawTV = () => tv.draw((c, w, h) => {
       c.fillStyle = '#071019'; c.fillRect(0, 0, w, h);
       c.fillStyle = '#0f2a44'; c.fillRect(0, 0, w, 46);
-      c.fillStyle = '#a8c8e8'; c.font = 'bold 24px Arial'; c.fillText('FLOOR 4  ·  LIVE INDEX', 20, 31);
+      c.fillStyle = '#a8c8e8'; c.font = 'bold 24px Arial'; c.fillText(`FLOOR ${floorName(CLAIMS)}  ·  LIVE INDEX`, 20, 31);
       c.fillStyle = '#ff5a4a'; c.beginPath(); c.arc(w - 30, 23, 8, 0, 7); c.fill();
       c.fillStyle = '#7fa6c0'; c.font = '20px Arial'; c.fillText('FACES DETECTED', 26, 100);
       c.fillStyle = '#e8eef2'; c.font = 'bold 64px Arial'; c.fillText('1', 26, 168);

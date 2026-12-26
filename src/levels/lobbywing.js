@@ -1,6 +1,7 @@
 // The lobby's back wing: a one-storey block behind the tower (z 36 to 42, x 0 to 29) and the rooms that open off it.
 // Service corridor along the front, kitchen and staff cafe in the middle, a back hall behind them, lockers in the
 // corner by Stair B, and a cross hall at each end, so there's always a second way round.
+import { FLOORS_WORD } from '../world/tower.js';
 import * as THREE from 'three';
 import * as P from '../world/props.js';
 import { R90, R180 } from '../world/props.js';
@@ -249,7 +250,7 @@ function displays(floor, B) {
     c.lineWidth = 3; c.beginPath(); c.moveTo(540, by + bh); c.lineTo(960, by + bh); c.stroke(); c.lineWidth = 1.5;
     for (const [tx, tr] of [[565, 22], [905, 28], [940, 18]]) { c.beginPath(); c.moveTo(tx, by + bh); c.lineTo(tx, by + bh - tr * 2); c.stroke(); c.beginPath(); c.arc(tx, by + bh - tr * 2.6, tr, 0, 7); c.stroke(); }
     c.font = '300 74px Helvetica Neue, Arial'; c.fillText('4400', 64, 150); c.fillText('CAPSTAN', 64, 226); c.fillRect(66, 252, 120, 3);
-    c.font = '24px Helvetica Neue, Arial'; ['Home of Haverly Mutual.', 'Twenty floors, one family.'].forEach((s, i) => c.fillText(s, 66, 304 + i * 36));
+    c.font = '24px Helvetica Neue, Arial'; ['Home of Haverly Mutual.', FLOORS_WORD + ' floors, one family.'].forEach((s, i) => c.fillText(s, 66, 304 + i * 36));
   });
   B.box('desk_dark', 9.62, 1.02, 5.5, 0.04, 1.76, 2.8); B.plane(new THREE.MeshStandardMaterial({ map: el, color: 0x7d7a72, roughness: 0.9 }), 9.642, 1.9, 5.5, 2.72, 1.68, R90);
   for (const [z, k] of [[4.3, 'art1'], [5.5, 'art2'], [6.7, 'art3']]) P.frame(B, 9.385, 1.75, z, R90, 0.62, 0.86, k);

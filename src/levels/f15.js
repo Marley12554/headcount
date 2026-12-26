@@ -1,6 +1,7 @@
 // 15: Data Center. No elevator. The NOC with its wall of feeds, the IT office, the UPS room, and the hall:
 // five rows of racks, two hot aisles closed in under frosted roofs, A-side power on the north wall,
 // B-side on the south. Rack D07 runs every card reader in the building and it has stopped answering.
+import { STACK, CLAIMS, RECORDS, PEOPLE, DATA, ROOF, floorName } from '../world/tower.js';
 import * as THREE from 'three';
 import * as P from '../world/props.js';
 import { M, defineMat } from '../render/materials.js';
@@ -10,7 +11,6 @@ import { keep } from '../game/save.js';
 import { note, sign, tween, wait } from '../game/things.js';
 import { coreDressing, emergency, screen, pipeRun } from './common.js';
 import { mulberry32, clamp, damp, easeInOut } from '../util.js';
-import { BUILT } from './stairdoors.js';
 import { STAIRS } from '../world/mapdraw.js';
 
 const FN = 0, FS = Math.PI, FE = -Math.PI / 2, FW = Math.PI / 2;
@@ -87,7 +87,7 @@ function pduMat(name, side) {
 }
 
 export const f15 = {
-  level: 14, name: '15', H, reverb: 'server', wet: 0.3, lightningMul: 0.35,
+  level: DATA, name: floorName(DATA), H, reverb: 'server', wet: 0.3, lightningMul: 0.35,
   walls: ['wall_server', 'wall_office', 'wall_core', 'wall_rest', 'wall_conc'],
   floors: ['fl_vinyl', 'fl_carpet', 'fl_raised', 'fl_tile', 'fl_conc'],
   surf: ['tile', 'carpet', 'raised', 'tile', 'conc'],
@@ -111,7 +111,7 @@ export const f15 = {
   },
   draw(m) {
     m.perimeter('W');
-    m.core(14);
+    m.core(DATA);
     // the hall has no windows
     m.hline(29, 47, 0); m.hline(29, 47, 35); m.vline(47, 0, 35);
     m.vline(29, 0, 12); m.vline(29, 24, 35);
@@ -136,7 +136,7 @@ export const f15 = {
     coreDressing(floor, B, g, { seed: 15 });
     // ---------------- corridor ----------------
     sign(B, 'DATA CENTER  ·  AUTHORIZED PERSONNEL ONLY', 29.398, 2.45, 10.5, -Math.PI / 2, 1.8, 0.14, { bg: '#26292c', fg: '#d8d2c2', font: 'bold 22px Arial' });
-    sign(B, '15', 19.4, 1.95, 13.398, Math.PI, 0.3, 0.26, { bg: '#26292c', fg: '#d8d2c2', font: 'bold 54px Arial' });
+    sign(B, floorName(DATA), 19.4, 1.95, 13.398, Math.PI, 0.3, 0.26, { bg: '#26292c', fg: '#d8d2c2', font: 'bold 54px Arial' });
     B.box('plastic_dark', 29.37, 1.2, 9.45, 0.06, 0.15, 0.1);
     P.cooler(B, g, 17.7, 11.95);
     const plate = { bg: '#26292c', fg: '#d8d2c2', font: 'bold 30px Arial' };
@@ -474,10 +474,10 @@ function finishBoot(floor, st, draw) {
     st.everMaint = true;
     G.setFlag('maint');
     // every stair door in the building lets go, one after another, up and down the shaft
-    const levels = [...BUILT].sort((a, b) => Math.abs(a - 14) - Math.abs(b - 14));
+    const levels = [...G.world.floors.keys()].sort((a, b) => Math.abs(a - DATA) - Math.abs(b - DATA));
     levels.forEach((L, i) => {
       const d = 1.2 + i * 0.55 + Math.random() * 0.2;
-      for (const s of STAIRS) if (s.has(L)) G.audio.play('unlock', { pos: { x: s.doorX, y: L * 4 + 1.1, z: s.doorZ }, vol: L === 14 ? 1 : 1.6, delay: d + (s.turn ? 0.07 : 0), rev: 1.4 });
+      for (const s of STAIRS) if (s.has(L)) G.audio.play('unlock', { pos: { x: s.doorX, y: L * 4 + 1.1, z: s.doorZ }, vol: L === DATA ? 1 : 1.6, delay: d + (s.turn ? 0.07 : 0), rev: 1.4 });
     });
     if (G.director && G.director.onEvent) G.director.onEvent('maint');
   }
@@ -491,8 +491,8 @@ function nocRoom(floor, B, g, r) {
   // video wall on the east wall
   B.box('black', 14.34, 0.95, 4.6, 0.12, 1.72, 4.5);
   const feeds = [
-    { name: 'L · LOBBY', z: 3.1, yy: 2.1 }, { name: '4 · CLAIMS', z: 4.6, yy: 2.1 }, { name: '8 · RECORDS', z: 6.1, yy: 2.1 },
-    { name: '11 · WC-2', z: 3.1, yy: 1.35 }, { name: 'STAIR A', z: 4.6, yy: 1.35 }, { name: 'ACX', z: 6.1, yy: 1.35 },
+    { name: 'L · LOBBY', z: 3.1, yy: 2.1 }, { name: floorName(CLAIMS) + ' · CLAIMS', z: 4.6, yy: 2.1 }, { name: floorName(RECORDS) + ' · RECORDS', z: 6.1, yy: 2.1 },
+    { name: floorName(PEOPLE) + ' · WC-2', wc: true, z: 3.1, yy: 1.35 }, { name: 'STAIR A', z: 4.6, yy: 1.35 }, { name: 'ACX', z: 6.1, yy: 1.35 },
   ];
   const scr = feeds.map((f) => screen(B, 1.42, 0.72, 14.278, f.yy, f.z, FE, null, { res: 128 }));
   floor.nocDraw = () => {
@@ -503,7 +503,7 @@ function nocRoom(floor, B, g, r) {
         const a = floor.acx;
         c.fillStyle = '#8fd8a0'; c.font = '10px Courier New';
         c.fillText('ACX-01  ' + (a ? ({ frozen: 'NO HEARTBEAT', off: 'OFFLINE', boot: 'STARTING', lockdown: 'LOCKDOWN', maint: 'MAINT' }[a.state]) : ''), 8, 18);
-        for (let k = 0; k < 9; k++) { const L = [-2, -1, 0, 3, 7, 10, 14, 18, 20][k]; c.fillStyle = a && a.state === 'maint' ? '#ffb040' : '#ff5040'; c.fillText((L === 20 ? 'STAIR A  ' : 'STAIR A/B ') + (L === 20 ? 'R' : L < 0 ? 'B' + -L : L === 0 ? 'L' : L + 1) + '  ' + (a && a.state === 'maint' ? 'OPEN' : 'SECURED'), 8, 34 + k * 9); }
+        for (let k = 0; k < STACK.length; k++) { const L = STACK[k].level; c.fillStyle = a && a.state === 'maint' ? '#ffb040' : '#ff5040'; c.fillText((L === ROOF ? 'STAIR A  ' : 'STAIR A/B ') + floorName(L) + '  ' + (a && a.state === 'maint' ? 'OPEN' : 'SECURED'), 8, 34 + k * 9); }
         return;
       }
       // a grainy camera view: floor lines to a vanishing point, a few boxes
@@ -512,7 +512,7 @@ function nocRoom(floor, B, g, r) {
       for (let k = -4; k <= 4; k++) { c.beginPath(); c.moveTo(vx, vy); c.lineTo(w / 2 + k * w * 0.3, h); c.stroke(); }
       c.fillStyle = '#1c1f1e'; c.fillRect(0, 0, w, vy);
       for (let k = 0; k < 4; k++) { c.fillStyle = `rgba(80,86,84,${0.3 + rr() * 0.3})`; const bw = 8 + rr() * 26, bh = 10 + rr() * 30; c.fillRect(rr() * w, vy + 4 - bh * 0.3, bw, bh); }
-      if (f.name === '11 · WC-2') { c.fillStyle = '#4a504c'; c.fillRect(w * 0.45, h * 0.5, 14, 18); c.fillRect(w * 0.45 + 1, h * 0.5 - 14, 12, 14); }
+      if (f.wc) { c.fillStyle = '#4a504c'; c.fillRect(w * 0.45, h * 0.5, 14, 18); c.fillRect(w * 0.45 + 1, h * 0.5 - 14, 12, 14); }
       const img = c.getImageData(0, 0, w, h); const d = img.data; for (let k = 0; k < d.length; k += 4) { const n = (rr() - 0.5) * 34; d[k] += n; d[k + 1] += n; d[k + 2] += n; } c.putImageData(img, 0, 0);
       c.fillStyle = '#d8d8d0'; c.font = '9px Courier New'; c.fillText(f.name, 5, 11);
       c.fillText('FACES 0', w - 50, 11);

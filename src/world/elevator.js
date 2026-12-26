@@ -1,3 +1,4 @@
+import { LIFT as LEVELS, CARD, LIFT_SIGN, CARD_SIGN } from './tower.js';
 import * as THREE from 'three';
 import { KEYS, plateMat } from '../game/keycolors.js';
 import { Builder } from './builder.js';
@@ -8,9 +9,9 @@ import { G, floorName } from '../game/state.js';
 import { clamp, damp, easeInOut } from '../util.js';
 import { pushBox } from './stair.js';
 
-const LEVELS = [-2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 
-const CARD = [7, 10]; // the floors the blue card is for
+const ROWS = Math.ceil(LEVELS.length / 2); // of buttons
+
 export class Elevator {
   constructor(scene, servedFloors) {
     this.scene = scene;
@@ -63,19 +64,19 @@ export class Elevator {
       c.fillStyle = '#2a2c2e'; c.fillRect(0, 0, w, h);
       c.strokeStyle = '#777'; c.lineWidth = 2; c.strokeRect(4, 4, w - 8, h - 8);
       c.fillStyle = '#ddd'; c.font = 'bold 15px Arial'; c.textAlign = 'center';
-      LEVELS.forEach((L, i) => { const col = i % 2, row = 6 - Math.floor(i / 2); if (CARD.includes(L)) { c.fillStyle = KEYS.card2.css; c.fillRect(34 + col * 60 - 27, 64 + row * 36 - 22, 57, 33); } c.fillStyle = '#fff'; c.fillText(floorName(L), 34 + col * 60, 64 + row * 36); });
-      c.font = '9px Arial'; c.fillText('HAVERLY MUTUAL', w / 2, 20); c.fillText('LOW RISE  B2–12', w / 2, 32);
+      LEVELS.forEach((L, i) => { const col = i % 2, row = ROWS - 1 - Math.floor(i / 2); if (CARD.includes(L)) { c.fillStyle = KEYS.card2.css; c.fillRect(34 + col * 60 - 27, 64 + row * 36 - 22, 57, 33); } c.fillStyle = '#fff'; c.fillText(floorName(L), 34 + col * 60, 64 + row * 36); });
+      c.font = '9px Arial'; c.fillText('HAVERLY MUTUAL', w / 2, 20); c.fillText(LIFT_SIGN, w / 2, 32);
       c.fillStyle = '#111'; c.fillRect(30, 296, 68, 12);
     });
     const pm = new THREE.MeshStandardMaterial({ map: pnl, roughness: 0.4, metalness: 0.4 });
     const px = 25.55, pz = z0 + 0.0;
     B.plane(pm, px, 1.25, pz + 0.002, 0.32, 0.8, 0);
     // the card's plate under its slot: the two floors that need it are on the same blue
-    B.plane(plateMat('card2', 0.16, 0.15, '8 · 11'), px, 0.755, pz + 0.004, 0.17, 0.16, 0);
+    B.plane(plateMat('card2', 0.16, 0.15, CARD_SIGN), px, 0.755, pz + 0.004, 0.17, 0.16, 0);
     B.finish(this.car);
     // buttons
     LEVELS.forEach((L, i) => {
-      const col = i % 2, row = 6 - Math.floor(i / 2);
+      const col = i % 2, row = ROWS - 1 - Math.floor(i / 2);
       const bx = px - 0.16 + (34 + col * 60) / 128 * 0.32 + 0.045, by = 1.25 + 0.4 - (64 + row * 36 - 5) / 320 * 0.8;
       const mat = new THREE.MeshStandardMaterial({ color: 0x8a8c8e, roughness: 0.3, metalness: 0.7, emissive: 0xffb050, emissiveIntensity: 0 });
       const m = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.012, 14), mat);
@@ -185,7 +186,7 @@ export class Elevator {
   }
   allowed(L) {
     if (!G.flag('power')) return false;
-    if ([-2, -1, 0, 3].includes(L)) return true;
+    if (LEVELS.includes(L) && !CARD.includes(L)) return true;
     if (CARD.includes(L) && G.has('card2')) return true;
     return false;
   }

@@ -6,6 +6,7 @@
 // When this ends: the power comes on, and about a minute later (Brain.shy). Being caught sight of before that doesn't
 // make it any bolder. After it, it follows you about and lets you have one look, from a distance; from the second one
 // on, or once you've been on two of the upper floors, it hunts.
+import { LIFT_TOP, TOP } from '../world/tower.js';
 import { G } from '../game/state.js';
 import { STAIRS, stairAt, nearestStair } from '../world/mapdraw.js';
 import { clamp, damp } from '../util.js';
@@ -173,7 +174,7 @@ export function nook(B, level, tries = 26) {
 function otherFloor(B, L, st = null) {
   const me = B.myPlace().level, K = B.k; let best = null, bs = -1e9;
   for (const q of G.world.floors.keys()) {
-    if (q === L || q > 14 || (q === me && B.where === 'floor') || (st && !st.has(q))) continue;
+    if (q === L || q >= TOP || (q === me && B.where === 'floor') || (st && !st.has(q))) continue;
     const d = Math.abs(q - me), s = K.floorSeen.get(q), sc = -d * 0.22 + (s !== undefined && G.t - s < 90 ? -1.5 : 0) + Math.random() * 1.6;
     if (sc > bs) { bs = sc; best = q; }
   }
@@ -223,7 +224,7 @@ function wayOut(B, Q, restless = false) {
   }
   const ml = at(f, mine, LAND[0], LAND[1]), tl = at(f, their, LAND[0], LAND[1]), el = G.world.elev;
   if (LIFT.has(mo.level) && !(el && Math.abs(el.y - mo.pos.y) < 5) && ok(ml + 8, tl)) {
-    const L3 = [...LIFT].filter((l) => l !== mo.level && l <= 7 && !Q.some((q) => q.level === l) && G.world.floors.has(l)).sort((a, b) => Math.abs(a - mo.level) - Math.abs(b - mo.level) + rand(-1, 1))[0];
+    const L3 = [...LIFT].filter((l) => l !== mo.level && l < LIFT_TOP && !Q.some((q) => q.level === l) && G.world.floors.has(l)).sort((a, b) => Math.abs(a - mo.level) - Math.abs(b - mo.level) + rand(-1, 1))[0];
     const up = L3 !== undefined && nook(B, L3, 14), legs = up && B.shaftLegs({ level: mo.level }, up, () => true);
     if (legs) tryIt(LAND[0], LAND[1], ml, Math.max(tl, 20), leave - 0.5, { dest: up, legs, why: 'off this floor, up the lift shaft' });
   }
@@ -335,7 +336,7 @@ export function roamDest(B, only) {
   if (!stay && (L0 === -2 || (B.pd.n || 0) >= 2 || (q && q.level === L0) || !G.world.floors.has(L0))) {
     let bs = -1e9;
     for (const L of only || G.world.floors.keys()) {
-      if (L > 14 || !G.world.floors.has(L) || (q && q.level === L && G.t - q.t < 150)) continue;
+      if (L >= TOP || !G.world.floors.has(L) || (q && q.level === L && G.t - q.t < 150)) continue;
       // near them, by a floor or two, rather than off at the other end of the building
       const sc = -Math.abs(L - (q ? q.level : L0)) * 0.12 - (L === L0 ? 0.5 : 0) - (L === -2 ? 0.45 : 0) + Math.random();
       if (sc > bs) { bs = sc; level = L; }

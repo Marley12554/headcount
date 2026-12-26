@@ -2,6 +2,7 @@
 // gatehouse, the plaza, the parking lot, the service drive and garage ramp, the loading dock, a chain-link
 // fence round the clearing with the forest behind it, rain, lightning, and the tower's facade shell above
 // the lobby.
+import { BMU, EXEC, ROOF, ROOF_Y } from './tower.js';
 import * as THREE from 'three';
 import { Builder } from './builder.js';
 import { M, defineMat } from '../render/materials.js';
@@ -354,7 +355,7 @@ export class Exterior {
       }
       if (nn && t0 > 1e-4 && t0 < best) { best = t0; n.set(0, 0, 0); n.setComponent(nn[0], nn[1]); }
     };
-    test(0.4, 0.4, 47.6, 35.6, 80);
+    test(0.4, 0.4, 47.6, 35.6, ROOF_Y);
     test(...WING, 4.42);
     for (const b of this.boxes) if (!b.see) test(b.x0, b.z0, b.x1, b.z1, b.h);
     if (best >= maxT) return null;
@@ -932,7 +933,7 @@ export class Exterior {
     // through the building to the sky)
     const plugs = new Map();
     const r = mulberry32(5150);
-    const built = new Set([3, 7, 10, 18]); // floors with real rooms behind the BMU drop (15 has a solid north wall)
+    const built = new Set(BMU); // the floors with a window behind the BMU drop (the data center has a solid north wall)
     const quad = (P, U, N, I, a, b, c, d, n, u0, u1, v0, v1) => {
       const base = P.length / 3;
       P.push(...a, ...b, ...c, ...d);
@@ -941,7 +942,7 @@ export class Exterior {
       I.push(base, base + 1, base + 2, base, base + 2, base + 3);
     };
     const side = (axis, fixed, normal, cells, flip) => {
-      for (let L = 1; L <= 19; L++) {
+      for (let L = 1; L < ROOF; L++) {
         const y0 = L === 1 ? 3.9 : L * 4, y1 = L * 4 + 4;
         const vy0 = L === 1 ? 0.1 / 4 : 0, vy1 = 1;
         for (const c of cells) {
@@ -949,7 +950,7 @@ export class Exterior {
           const variant0 = r(), variant1 = variant0 < 0.12 ? 0 : r(); // (drawn for every bay, so blanking some doesn't shuffle the rest)
           if (c.blank) continue;
           const variant = variant0 < 0.12 ? 1 : variant1 < 0.06 ? 2 : 0;
-          const lit = L === 18 && axis === 'z' && fixed < 1 && c.x >= 37 && c.x < 43;
+          const lit = L === EXEC && axis === 'z' && fixed < 1 && c.x >= 37 && c.x < 43;
           const gondola = axis === 'z' && fixed < 1 && c.x >= 37 && c.x < 42 && built.has(L);
           const u0 = ((lit ? 3 : variant) + 0.0) / 4, u1 = ((lit ? 3 : variant) + 1) / 4;
           const parts = gondola ? [[y0, L * 4 + 0.85, vy0, 0.85 / 4], [L * 4 + 2.55, y1, 2.55 / 4, vy1]] : [[y0, y1, vy0, vy1]];
@@ -992,23 +993,24 @@ export class Exterior {
     mk(pos2, uv2, nrm2, idx2, litMat);
     this.plugs = new Map();
     for (const g of plugs.values()) { mk(g.P, g.U, g.N, g.I, g.lit ? litMat : mat); this.plugs.set(this.shell.children[this.shell.children.length - 1], g.L); }
+    const up = ROOF_Y + 0.002 - 3.898; // from the lobby's top to the roof
     // structural columns (pilasters) and corners, full height above the lobby
     const B = new Builder(); B.zstep = 0.0012; B.zsteps = 4;
-    for (let x = 6; x < 47; x += 6) { B.box('facade', x + 0.5, 3.898, 0.3, 1.0, 76.104, 0.24); B.box('facade', x + 0.5, 3.898, 35.7, 1.0, 76.104, 0.24); }
-    for (let z = 6; z < 35; z += 6) { B.box('facade', 0.3, 3.898, z + 0.5, 0.24, 76.104, 1.0); B.box('facade', 47.7, 3.898, z + 0.5, 0.24, 76.104, 1.0); }
-    for (const [x, z] of [[0.5, 0.5], [47.5, 0.5], [0.5, 35.5], [47.5, 35.5]]) B.box('facade', x, 3.898, z, 1.24, 76.104, 1.24); // (2 mm past the lobby ceiling and the roof slab, which they used to meet exactly)
+    for (let x = 6; x < 47; x += 6) { B.box('facade', x + 0.5, 3.898, 0.3, 1.0, up, 0.24); B.box('facade', x + 0.5, 3.898, 35.7, 1.0, up, 0.24); }
+    for (let z = 6; z < 35; z += 6) { B.box('facade', 0.3, 3.898, z + 0.5, 0.24, up, 1.0); B.box('facade', 47.7, 3.898, z + 0.5, 0.24, up, 1.0); }
+    for (const [x, z] of [[0.5, 0.5], [47.5, 0.5], [0.5, 35.5], [47.5, 35.5]]) B.box('facade', x, 3.898, z, 1.24, up, 1.24); // (2 mm past the lobby ceiling and the roof slab, which they used to meet exactly)
     // Stair B's blank walls
-    for (const [z0, z1] of [[27, 30], [31, 34.9]]) B.box('facade', 0.44, 3.898, (z0 + z1) / 2, 0.2, 76.104, z1 - z0);
-    B.box('facade', 3.05, 3.898, 35.56, 3.9, 76.104, 0.2);
+    for (const [z0, z1] of [[27, 30], [31, 34.9]]) B.box('facade', 0.44, 3.898, (z0 + z1) / 2, 0.2, up, z1 - z0);
+    B.box('facade', 3.05, 3.898, 35.56, 3.9, up, 0.2);
     // slab edges every floor
-    for (let L = 1; L <= 19; L++) {
+    for (let L = 1; L < ROOF; L++) {
       const y = L * 4 - 0.12;
       B.box('facade', 24, y, 0.32, 47.2, 0.14, 0.16); B.box('facade', 24, y, 35.68, 47.2, 0.14, 0.16);
       B.box('facade', 0.32, y, 18, 0.16, 0.14, 35.2); B.box('facade', 47.68, y, 18, 0.16, 0.14, 35.2);
     }
     B.finish(this.shell, { shadow: false });
     // a warm glow spilling from the lit office, visible from outside
-    this.fx({ x: 39.5, y: 73.6, z: -0.6, color: 0xffa860, intensity: 3.0, dist: 9, on: () => !G.flag('lampOut'), flicker: 'steady' });
+    this.fx({ x: 39.5, y: EXEC * 4 + 1.6, z: -0.6, color: 0xffa860, intensity: 3.0, dist: 9, on: () => !G.flag('lampOut'), flicker: 'steady' });
   }
   buildRain() {
     const N = 4200;
@@ -1024,7 +1026,7 @@ export class Exterior {
     this.rainU = {
       time: { value: 0 }, cam: { value: new THREE.Vector3() }, box: { value: new THREE.Vector3(...box) },
       fpos: { value: new THREE.Vector3() }, fdir: { value: new THREE.Vector3(0, 0, -1) }, fon: { value: 0 }, flash: { value: 0 },
-      foot: { value: new THREE.Vector4(0.3, 0.3, 47.7, 35.7) }, roofY: { value: 80.02 },
+      foot: { value: new THREE.Vector4(0.3, 0.3, 47.7, 35.7) }, roofY: { value: ROOF_Y + 0.02 },
     };
     const mat = new THREE.ShaderMaterial({ vertexShader: RAIN_VS, fragmentShader: RAIN_FS, uniforms: this.rainU, transparent: true, depthWrite: false });
     this.rain = new THREE.LineSegments(geo, mat);

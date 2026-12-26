@@ -1,5 +1,6 @@
 // 19: Executive. Carpet, walnut and glass. Every office looks onto the corridor and the corridor looks into
 // every office. Haverly's corner office is the only room with solid walls, and the only one with a light on.
+import { EXEC, floorName } from '../world/tower.js';
 import * as THREE from 'three';
 import { keyMat, plateMat } from '../game/keycolors.js';
 import * as P from '../world/props.js';
@@ -40,7 +41,7 @@ defineMat('mold', () => new THREE.MeshStandardMaterial({ color: 0x3c4a2a, roughn
 const ST = { released: false, knocks: 0, drawerOpen: false, keyTaken: false, console: 'off', typing: 0 };
 
 export const f19 = {
-  level: 18, name: '19', H, reverb: 'office', wet: 0.26, lightningMul: 0.75,
+  level: EXEC, name: floorName(EXEC), H, reverb: 'office', wet: 0.26, lightningMul: 0.75,
   walls: ['wall_exec', 'wall_core', 'wall_rest', 'wall_white', 'wall_office2'],
   floors: ['fl_carpet_exec', 'fl_wood', 'fl_stone', 'fl_tile', 'fl_carpet_exec', 'fl_conc'],
   surf: ['carpet', 'wood', 'stone', 'tile', 'glass', 'conc'],
@@ -68,7 +69,7 @@ export const f19 = {
   breakable: (cx, cz) => cz === 5 && (cx === 10 || cx === 11),
   draw(m) {
     m.perimeter('W');
-    m.core(18);
+    m.core(EXEC);
     // north offices: glass fronts on z = 5, solid dividers on the facade columns
     m.hline(1, 35, 5, 'G'); m.set(0, 5, '#');
     for (const x of [6, 12, 18, 24, 30]) m.vline(x, 1, 5);
@@ -454,8 +455,8 @@ function meetingRoom(floor, B, g) {
   B.box('walnut', 7.0, 0, 24.15, 1.4, 0.8, 0.44); g.rasterBox(6.3, 23.93, 7.7, 24.4, 0.82);
   for (let i = 0; i < 4; i++) B.cyl('porcelain', 6.6 + i * 0.16, 0.835, 24.12, 0.04, 0.035, 0.07, 10);
   P.plant(B, g, 12.9, 18.1, { seed: 1961, h: 1.4 }); P.plant(B, g, 6.1, 18.1, { seed: 1962, h: 1.3 });
-  sign(B, '19B', 5.382, 1.6, 18.8, FW + Math.PI, 0.2, 0.08, { bg: '#d9d2c0', fg: '#2a2016', font: 'bold 30px Georgia', grime: 0.05 });
-  sign(B, '19B', 13.618, 1.6, 18.8, FW, 0.2, 0.08, { bg: '#d9d2c0', fg: '#2a2016', font: 'bold 30px Georgia', grime: 0.05 });
+  sign(B, floorName(EXEC) + 'B', 5.382, 1.6, 18.8, FW + Math.PI, 0.2, 0.08, { bg: '#d9d2c0', fg: '#2a2016', font: 'bold 30px Georgia', grime: 0.05 });
+  sign(B, floorName(EXEC) + 'B', 13.618, 1.6, 18.8, FW, 0.2, 0.08, { bg: '#d9d2c0', fg: '#2a2016', font: 'bold 30px Georgia', grime: 0.05 });
 }
 
 // ---------------- Haverly ----------------
@@ -593,7 +594,7 @@ function consoleSetup(floor, scr) {
     const mono = (s, x, yy, col = '#9ec8d8', sz = 15) => { c.fillStyle = col; c.font = sz + 'px Courier New'; c.fillText(s, x, yy); };
     if (ST.console === 'login' || ST.console === 'typing') {
       mono('POSITIVE AFFECT INDEX', 24, 40, '#c8dce4', 18);
-      mono('ADMIN CONSOLE · 19', 24, 62, '#6a8a98', 13);
+      mono('ADMIN CONSOLE · ' + floorName(EXEC), 24, 62, '#6a8a98', 13);
       mono('USER      wb-admin', 24, 120);
       const pw = ST.console === 'typing' ? '*'.repeat(ST.typing) : '';
       mono('PASSWORD  ' + pw + ((G.t * 2 | 0) % 2 ? '_' : ' '), 24, 148);

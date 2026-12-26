@@ -1,4 +1,5 @@
 // B1: parking. Pillars, a few cars nobody came back for, and the fuel fill room above Fuel Storage.
+import { EXEC, floorName as numberOf } from '../world/tower.js';
 import * as THREE from 'three';
 import * as P from '../world/props.js';
 import { R0, R90, R180, R270 } from '../world/props.js';
@@ -387,7 +388,7 @@ export const b1 = {
         const p = { x: 47.2, y: floor.y + 1.3, z: 34.4 };
         if (!G.flag('power')) { G.audio.play('clack', { pos: p, vol: 0.3 }); return; }
         G.audio.play('deny', { pos: p });
-        if (floor.boothScr) floor.boothScr.draw((c, w, h) => { c.fillStyle = '#100404'; c.fillRect(0, 0, w, h); c.fillStyle = '#ff5040'; c.font = 'bold 18px Courier New'; c.fillText('GATE 1', 10, 28); c.fillText('LOCKDOWN', 10, 54); c.font = '13px Courier New'; c.fillText('AUTH: EXEC 19', 10, 80); });
+        if (floor.boothScr) floor.boothScr.draw((c, w, h) => { c.fillStyle = '#100404'; c.fillRect(0, 0, w, h); c.fillStyle = '#ff5040'; c.font = 'bold 18px Courier New'; c.fillText('GATE 1', 10, 28); c.fillText('LOCKDOWN', 10, 54); c.font = '13px Courier New'; c.fillText('AUTH: EXEC ' + numberOf(EXEC), 10, 80); });
       },
     });
     // hung from the slab on two rods

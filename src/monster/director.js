@@ -1,9 +1,9 @@
 // Decides when the thing comes to look, how bold it is, and when it is allowed to stop looking.
 // Nothing here is a scripted scare: it only chooses a kind of visit and lets the monster find its own spot.
+import { UPPER, ROOF } from '../world/tower.js';
 import { G } from '../game/state.js';
 import { clamp } from '../util.js';
 
-const UPPER = [3, 7, 10, 14, 18];
 const rand = (a, b) => a + Math.random() * (b - a);
 
 export class Director {
@@ -100,7 +100,7 @@ export class Director {
     const mo = G.monster, p = G.player;
     if (this.finale) return;
     mo.brain.k.roofOpen = true;
-    mo.brain.told({ where: 'floor', level: 20, x: p.pos.x, y: p.pos.y, z: p.pos.z }, 'hunt', 'the alarm: it knows where that is');
+    mo.brain.told({ where: 'floor', level: ROOF, x: p.pos.x, y: p.pos.y, z: p.pos.z }, 'hunt', 'the alarm: it knows where that is');
     this.hunts++;
   }
 }

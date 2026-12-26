@@ -1,5 +1,6 @@
 // The thing that walks the building. It decides for itself where to stand so that only its face shows,
 // moves only while it isn't being watched, and keeps its distance until it decides not to.
+import { BOTTOM_FLOOR, BMU, TOP } from '../world/tower.js';
 import * as THREE from 'three';
 import { G } from '../game/state.js';
 import { HIP } from './body.js';
@@ -381,7 +382,7 @@ export class Monster {
   startWell() {
     const p = G.player, pl = Math.round(p.pos.y / 4);
     const opts = [];
-    for (const dL of [2, 3, -2, -3]) { const L = pl + dL; if (L >= -2 && L <= 19) opts.push(L); }
+    for (const dL of [2, 3, -2, -3]) { const L = pl + dL; if (L >= BOTTOM_FLOOR && L <= TOP) opts.push(L); }
     if (!opts.length) return false;
     const L = opts[(Math.random() * opts.length) | 0];
     const up = L > pl;
@@ -1089,7 +1090,7 @@ export class Monster {
   // ================= the way down =================
   finaleStart(variant) {
     this.vanish();
-    this.finale = { variant, beats: variant === 'gone' ? [18] : [18, 10, 7, 3], i: 0, cur: null, lobby: false };
+    this.finale = { variant, beats: variant === 'gone' ? BMU.slice(0, 1) : BMU.slice(), i: 0, cur: null, lobby: false };
     this.body.setVariant(variant === 'gone' ? 'slack' : 'grin');
   }
   finaleUpdate(dt, py) {
@@ -1104,7 +1105,9 @@ export class Monster {
     // next beat comes up as the platform nears its floor, provided the last one isn't in sight
     const next = F.beats[F.i];
     if (next !== undefined && py < next * 4 + 5.2 && py > next * 4 - 1) {
-      const curOn = F.cur !== null && this.view(b.headWorld(this.face)).on && py > F.cur * 4 - 3;
+      // (the floors are one above the other: from 2 m under the last one's floor its window sill hides it from the deck, and
+      // the next one's window is still down past the edge of the deck)
+      const curOn = F.cur !== null && this.view(b.headWorld(this.face)).on && py > F.cur * 4 - 2;
       if (!curOn) { this.placeBeat(next, F.i); F.cur = next; F.i++; }
     }
     if (F.lobbyOn) this.placeLobbyPose();
@@ -1154,7 +1157,7 @@ export class Monster {
   // the ride's off (see Director.update): it's in the building again, nowhere near you and out of your sight, and walks from there
   comeBack() {
     if (this.active || this.finale) return;
-    const PL = Math.round(G.player.pos.y / 4), levels = [...G.world.floors.keys()].filter((L) => L <= 18 && L !== PL).sort((a, b) => Math.abs(b - PL) - Math.abs(a - PL));
+    const PL = Math.round(G.player.pos.y / 4), levels = [...G.world.floors.keys()].filter((L) => L <= TOP && L !== PL).sort((a, b) => Math.abs(b - PL) - Math.abs(a - PL));
     const L = levels[levels.length - 1]; let best = null, bd = -1;
     for (const c of this.candidates(L).all) { const d = nearestStair(c[0], c[1], L).toDoor(c[0], c[1]); if (d > bd) { bd = d; best = c; } }
     if (!best) { this.spawned = false; return; }

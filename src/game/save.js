@@ -7,11 +7,14 @@
 //
 // It is only ever written from a moment you could have been stood still in: never half way through a climb, a door
 // being forced or a catch. While one of those is going on, the last such moment (under a second old) is what's kept.
+import { CLAIMS, TOP, ROOF, STACK_ID } from '../world/tower.js';
 import { G, floorName } from './state.js';
 import { BUILD } from './pwa.js';
 import { nearestStair } from '../world/mapdraw.js';
 
-const KEY = 'headcount.run', FORMAT = 1;
+// FORMAT 2: the building without its sealed storeys. A run from the 20-storey one, or from any other stack of floors than
+// tower.js has now, doesn't fit (floors, doors and heights have all moved), so it's cleared, not read (the user's call, Dec 2026)
+const KEY = 'headcount.run', FORMAT = 2;
 const parts = new Map(), things = new Map();
 // a piece of the world that keeps something: save() -> plain data, load(data) puts it there at once and silently,
 // busy(): it's in the middle of something that a save mustn't catch
@@ -60,7 +63,7 @@ function take() {
   for (const [id, q] of parts) { const v = q.save(); if (v !== undefined && v !== null) P[id] = v; }
   const sp = w.special ? w.special.kind : null, e = w.elev, z = p.zone;
   return {
-    v: FORMAT, build: BUILD, at: Date.now(), t: r2(G.t), playT: r2(G.game.playT || 0), deaths: G.deaths,
+    v: FORMAT, stack: STACK_ID, build: BUILD, at: Date.now(), t: r2(G.t), playT: r2(G.game.playT || 0), deaths: G.deaths,
     place: !z || z.kind === 'outside' ? 'Outside' : z.kind === 'elev' ? 'Elevator' : z.kind === 'stair' ? `Stairs, ${name(Math.round(p.pos.y / 4))}` : name(z.level),
     flags: plain(G.flags), secrets: Object.keys(G.secrets).filter((k) => G.secrets[k]),
     inv: G.invOrder.map((id) => [id, G.inv[id].name, G.inv[id].desc]), held: G.held || null, got: G.got.slice(), used: G.used.slice(),
@@ -70,7 +73,7 @@ function take() {
     dir: director(), mo: monster(), pa: clyde(all),
   };
 }
-const name = (L) => (L === 0 ? 'Lobby' : L >= 20 ? 'Roof' : L < 0 ? floorName(L) : 'Floor ' + floorName(L));
+const name = (L) => (L === 0 ? 'Lobby' : L >= ROOF ? 'Roof' : L < 0 ? floorName(L) : 'Floor ' + floorName(L));
 
 // ---------------- the ones who move ----------------
 function director() {
@@ -140,6 +143,7 @@ export function look() {
   if (!raw) return {};
   try {
     const s = JSON.parse(raw);
+    if (s && (s.v >= 1 && s.v < FORMAT || s.v === FORMAT && s.stack !== STACK_ID)) { localStorage.removeItem(KEY); return {}; }
     if (s.v > FORMAT || !s.v || !s.p || ![s.p.x, s.p.y, s.p.z].every(Number.isFinite) || !s.flags || !s.doors) throw new Error('not one of ours');
     return { save: s };
   } catch (e) { setAside(raw); return { bad: true }; }
@@ -204,7 +208,7 @@ export function apply(s) {
   } finally { A.play = play; }
 }
 function putPlayer(s, U) {
-  const w = G.world, p = G.player, q = s.p, zones = { plenum: w.floors.get(3) && w.floors.get(3).plenumZone, gondola: G.roofST && G.roofST.gz };
+  const w = G.world, p = G.player, q = s.p, zones = { plenum: (w.floors.get(CLAIMS) || {}).plenumZone, gondola: G.roofST && G.roofST.gz };
   w.special = q.sp && zones[q.sp] ? zones[q.sp] : null;
   let { x, y, z } = q;
   if (U && U.in) y = w.elev.y;
@@ -244,11 +248,11 @@ function putMonster(m, s) {
   }
   if (!m.active) { mo.vanish(); return; }
   const pz = p.zone, inside = pz && pz.kind !== 'outside' && pz.kind !== 'gondola', PL = Math.round(p.pos.y / 4);
-  const dorm = m.plan === 'dormant', levels = [...w.floors.keys()].filter((L) => (dorm ? L < 0 : L <= 18));
+  const dorm = m.plan === 'dormant', levels = [...w.floors.keys()].filter((L) => (dorm ? L < 0 : L <= TOP));
   const near = (a, b) => Math.abs(a - b);
   let L = m.where === 'floor' && w.floors.has(m.L) ? m.L : levels.slice().sort((a, b) => near(a * 4, m.y) - near(b * 4, m.y))[0], at = null;
   const same = inside && L === PL, d = Math.hypot(m.x - p.pos.x, m.z - p.pos.z);
-  if (m.where === 'floor' && L !== 20 && !(same && (m.hot || d < CLEAR)) && !(m.hot && near(L, PL) <= 1)) {
+  if (m.where === 'floor' && L !== ROOF && !(same && (m.hot || d < CLEAR)) && !(m.hot && near(L, PL) <= 1)) {
     const n = w.floors.get(L).grid.nearestWalkable(m.x, m.z, 4); if (n) at = [(n[0] + 0.5) / 5, (n[1] + 0.5) / 5];
   }
   if (!at) {
@@ -260,7 +264,7 @@ function putMonster(m, s) {
   B.where = 'floor'; mo.appear(L, at[0], at[1], m.yaw);
   if (dorm) B.setPlan('dormant', 'waiting below', { force: true }); else { B.lastAt = null; B.afterRespawn({ L: PL, x: p.pos.x, z: p.pos.z }); }
   // it was on its way to the roof, or up there: the alarm's still going, and it still comes, after a breath
-  if (ST && ST.on && PL === 20 && !ST.riding && !G.director.finale && !G.director.pending) G.director.arm('roof', 14);
+  if (ST && ST.on && PL === ROOF && !ST.riding && !G.director.finale && !G.director.pending) G.director.arm('roof', 14);
 }
 function putClyde(c, all) {
   const pa = G.partner; if (!pa) return;

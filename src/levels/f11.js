@@ -1,5 +1,6 @@
 // 11: People & Culture, gutted. Bare studs, poly sheeting with flaps, an abatement tent, the contractor's
 // site office in the old training room, and three Wellbeing Conversation rooms walled up along the south corridor.
+import { PEOPLE, floorName } from '../world/tower.js';
 import * as THREE from 'three';
 import * as P from '../world/props.js';
 import { M, defineMat } from '../render/materials.js';
@@ -51,7 +52,7 @@ function blindsMat() {
 }
 
 export const f11 = {
-  level: 10, name: '11', H, reverb: 'reno', wet: 0.38, lightningMul: 0.85,
+  level: PEOPLE, name: floorName(PEOPLE), H, reverb: 'reno', wet: 0.38, lightningMul: 0.85,
   walls: ['wall_reno', 'wall_office', 'wall_core', 'wall_rest', 'wall_reno_fin'],
   floors: ['fl_conc', 'fl_carpet', 'fl_vinyl', 'fl_tile', 'fl_carpet2'],
   surf: ['conc', 'carpet', 'tile', 'tile', 'carpet'],
@@ -72,7 +73,7 @@ export const f11 = {
   amb: () => ({ room: 0.18 }),
   draw(m) {
     m.perimeter('W');
-    m.core(10);
+    m.core(PEOPLE);
     // elevator lobby, its opening closed with poly and two flaps
     m.vline(18, 8, 12); m.vline(29, 8, 12);
     m.hline(18, 21, 8); m.hline(26, 29, 8);
@@ -115,13 +116,13 @@ export const f11 = {
     coreDressing(floor, B, g, { seed: 11 });
     // ---------------- elevator lobby ----------------
     sign(B, 'HAVERLY  ·  PEOPLE & CULTURE', 20.4, 1.95, 8.62, 0, 2.8, 0.2, { bg: '#26292c', fg: '#d8d2c2', font: 'bold 30px Arial' });
-    sign(B, '11', 27.6, 1.95, 8.62, 0, 0.36, 0.3, { bg: '#26292c', fg: '#d8d2c2', font: 'bold 54px Arial' });
+    sign(B, floorName(PEOPLE), 27.6, 1.95, 8.62, 0, 0.36, 0.3, { bg: '#26292c', fg: '#d8d2c2', font: 'bold 54px Arial' });
     // carpet protection, taped seams
     B.box('plywood', 23.5, 0.003, 10.5, 8.0, 0.006, 3.4);
     for (const x of [21.1, 23.5, 25.9]) B.box('yellow_metal', x, 0.007, 10.5, 0.05, 0.002, 3.4);
     // site board: permit, sign-in, the note about the stair door
     B.box('plywood', 18.613, 0.95, 10.4, 0.025, 1.15, 1.7);
-    sign(B, 'BUILDING PERMIT', 18.628, 1.75, 9.95, FW, 0.42, 0.56, { bg: '#e6e0cc', fg: '#222', lines: ['CITY OF —', 'BUILDING PERMIT', 'INTERIOR ALT.', 'FLOOR 11', 'KESSLER & DAUGHTERS', 'PERMIT # 23-0417'], font: 'bold 18px Arial' });
+    sign(B, 'BUILDING PERMIT', 18.628, 1.75, 9.95, FW, 0.42, 0.56, { bg: '#e6e0cc', fg: '#222', lines: ['CITY OF —', 'BUILDING PERMIT', 'INTERIOR ALT.', 'FLOOR ' + floorName(PEOPLE), 'KESSLER & DAUGHTERS', 'PERMIT # 23-0417'], font: 'bold 18px Arial' });
     sign(B, 'SIGN IN', 18.628, 1.35, 10.75, FW, 0.3, 0.4, { bg: '#ddd8ca', fg: '#333', lines: ['SITE SIGN-IN', 'R. OKAFOR   7:02', 'D. KESSLER  7:15', 'R. OKAFOR   7:01', 'R. OKAFOR   6:58', '—', '—'], font: '16px Courier New' });
     sign(B, 'HARD HAT AREA', 18.628, 1.25, 9.85, FW, 0.34, 0.22, { bg: '#c9a227', fg: '#111', lines: ['HARD HAT', 'AREA'], font: 'bold 26px Arial' });
     note(floor, 'f11_list', 18.632, 1.66, 10.95, { flat: false, ry: FW });
@@ -280,7 +281,7 @@ export const f11 = {
   },
   onDoorPried(floor, st = STAIRS[0]) {
     // the stairwell pulls the air: every sheet on the floor breathes in once
-    const f = floor || G.world.floors.get(10);
+    const f = floor || G.world.floors.get(PEOPLE);
     const wd = f.stairWedges && f.stairWedges[st.id];
     if (wd) {
       const parts = wd.children.slice();
@@ -613,7 +614,7 @@ function scheduleMat() {
   const t = canvasTex(512, 276, (c, w, h) => {
     c.clearRect(0, 0, w, h);
     const mk = (s, x, y, sz, col, rot = 0) => { c.save(); c.translate(x, y); c.rotate(rot); c.font = `${sz}px 'Segoe Print', 'Bradley Hand', 'Marker Felt', 'Comic Sans MS', cursive`; c.fillStyle = col; c.globalAlpha = 0.85; c.fillText(s, 0, 0); c.restore(); };
-    mk('FL 11 — LOOK AHEAD', 18, 36, 26, '#1a2a6a');
+    mk(`FL ${floorName(PEOPLE)} — LOOK AHEAD`, 18, 36, 26, '#1a2a6a');
     mk('MON  demo N side / studs', 20, 78, 20, '#222');
     mk('TUE  abatement (tent) — KEEP SEALED', 20, 108, 20, '#222');
     mk('WED  board + tape N offices', 20, 138, 20, '#222');

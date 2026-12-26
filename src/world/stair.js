@@ -1,3 +1,4 @@
+import { PEOPLE, RECORDS, ROOF } from './tower.js';
 import * as THREE from 'three';
 import { Builder } from './builder.js';
 import * as P from './props.js';
@@ -8,7 +9,6 @@ import { Door, doorInteract, HEAD, JAMB } from '../game/doors.js';
 import { G, floorName } from '../game/state.js';
 import { clamp } from '../util.js';
 
-export const STAIR_MIN = -2, STAIR_MAX = 20;
 // the stair door opening on every floor, along z in the west wall of the shaft (x = 18.5)
 export const SD = { a0: 20.0, a1: 21.2 };
 const NST = 12;
@@ -87,7 +87,7 @@ function plateTex(L, line2, T) {
     c.font = 'bold 24px Arial'; c.fillText(T.name, w / 2, 40);
     c.font = 'bold 64px Arial'; c.fillText(floorName(L), w / 2, 108);
     c.font = '15px Arial'; c.fillText(line2, w / 2, 152);
-    c.font = '11px Arial'; c.fillText(L === 20 ? '' : T.max === 20 ? 'ROOF ACCESS ▲' : 'NO ROOF ACCESS', w / 2, 174);
+    c.font = '11px Arial'; c.fillText(L === ROOF ? '' : T.max === ROOF ? 'ROOF ACCESS ▲' : 'NO ROOF ACCESS', w / 2, 174);
   });
 }
 
@@ -176,11 +176,11 @@ export class Stairwell {
       B.plane(nm, S.x1 - 0.005, y + 1.75, this.id === 'B' && L === 0 ? 19.2 : 19.9, 0.95, 0.95, -Math.PI / 2); // (beside the exit door, where there is one)
       // sign plate by the door (stair side)
       const cfg = this.cfg.doors[L] || {};
-      const pm = new THREE.MeshStandardMaterial({ map: plateTex(L, cfg.plate || 'NO RE-ENTRY', T), roughness: 0.5 });
+      const pm = new THREE.MeshStandardMaterial({ map: plateTex(L, cfg.plate, T), roughness: 0.5 });
       B.plane(pm, S.x0 + 0.005, y + 1.55, 19.55, 0.34, 0.255, Math.PI / 2);
       // emergency light at landing
       P.emergLight(B, S.x0 + 0.04, y + 2.45, SD.a0 + 0.6, -Math.PI / 2);
-      this.fixtures.push({ pos: new THREE.Vector3(T.X(S.x0 + 0.4), y + 2.4, T.Z(SD.a0 + 0.6)), color: 0xffe2b8, intensity: 10, dist: 9, stair: this, level: L, on: () => G.flag('power') && L !== 10, flicker: L === 7 ? 'dying' : L % 5 === 2 ? 'buzz' : 'steady' });
+      this.fixtures.push({ pos: new THREE.Vector3(T.X(S.x0 + 0.4), y + 2.4, T.Z(SD.a0 + 0.6)), color: 0xffe2b8, intensity: 10, dist: 9, stair: this, level: L, on: () => G.flag('power') && L !== PEOPLE, flicker: L === RECORDS ? 'dying' : L % 5 === 2 ? 'buzz' : 'steady' });
     }
     // shaft walls (inner faces) with door openings on west wall
     const wall = 'wall_stair';

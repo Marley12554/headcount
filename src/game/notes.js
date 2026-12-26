@@ -1,3 +1,6 @@
+import { CLAIMS, RECORDS, PEOPLE, DATA, EXEC, TOP, LIFT_TOP, floorName } from '../world/tower.js';
+const [C, R, P, D, X] = [CLAIMS, RECORDS, PEOPLE, DATA, EXEC].map(floorName); // the floors' numbers
+
 // Every document in the building. html is rendered on the paper overlay.
 export const NOTES = {
   // ---------------- LOBBY ----------------
@@ -8,8 +11,8 @@ export const NOTES = {
 <tr><td><b>Date</b></td><td><b>Name</b></td><td><b>Company</b></td><td><b>Host</b></td><td><b>In</b></td><td><b>Out</b></td></tr>
 <tr><td>10/14</td><td>D. Okafor</td><td>Brightline HVAC</td><td>Facilities</td><td>08:12</td><td>09:40</td></tr>
 <tr><td>10/14</td><td>M. Reyes</td><td>Speedy Courier</td><td>Mail room</td><td>10:03</td><td>10:05</td></tr>
-<tr><td>10/15</td><td>J. Whitlock</td><td>Kessler &amp; D.</td><td>P&amp;C, 11</td><td>07:55</td><td>18:20</td></tr>
-<tr><td>10/16</td><td>J. Whitlock</td><td>Kessler &amp; D.</td><td>P&amp;C, 11</td><td>07:50</td><td>12:05</td></tr>
+<tr><td>10/15</td><td>J. Whitlock</td><td>Kessler &amp; D.</td><td>P&amp;C, ${P}</td><td>07:55</td><td>18:20</td></tr>
+<tr><td>10/16</td><td>J. Whitlock</td><td>Kessler &amp; D.</td><td>P&amp;C, ${P}</td><td>07:50</td><td>12:05</td></tr>
 <tr><td>10/16</td><td>Carla Brandt</td><td>—</td><td>Wellbeing</td><td>13:30</td><td></td></tr>
 <tr><td>10/17</td><td>Tom Brandt</td><td>(husband)</td><td>"Carla"</td><td>09:15</td><td></td></tr>
 </table>
@@ -18,10 +21,10 @@ export const NOTES = {
   g_guard: {
     style: 'log', paper: 'clip',
     html: `<h1>Night Log — Desk 1</h1>
-<p>22:10 &nbsp;Rounds done. 4 still badged in on 11. Called up, no answer. Facilities says those rooms are "in session."</p>
+<p>22:10 &nbsp;Rounds done. Four people still badged in on ${P}. Called up, no answer. Facilities says those rooms are "in session."</p>
 <p>23:40 &nbsp;Badge 00000 through the garage gate. Nothing on camera. Ticket to IT.</p>
-<p>01:15 &nbsp;00000 again. Both stairs, every floor, 01:15:04 to 01:15:09. That's five seconds for twenty floors.</p>
-<p>02:02 &nbsp;Lockdown engaged from EXEC 19. Haverly's credentials. Shutters down. Tried his cell twice.</p>
+<p>01:15 &nbsp;00000 again. Both stairs, every floor, 01:15:04 to 01:15:06. That's two seconds, basement to roof.</p>
+<p>02:02 &nbsp;Lockdown engaged from EXEC ${X}. Haverly's credentials. Shutters down. Tried his cell twice.</p>
 <p>02:30 &nbsp;Power off at the main. Generator didn't start. Fuel's been shut off at the valve since the last test. Key's in the cabinet.</p>
 <p>02:31 &nbsp;Somebody standing on camera 6. Not moving. Going to look.</p>`,
   },
@@ -31,7 +34,7 @@ export const NOTES = {
 <p>Team,</p>
 <p>From Monday the Positive Affect Index updates every 30 seconds instead of every 10 minutes. Your desk camera does all the work, so there's nothing to change. Just be yourself!</p>
 <p>Reminder: the eye region is excluded from scoring. There's no need to look at your camera.</p>
-<p>Scores under 60 for three days in a row will be followed by a short Wellbeing Conversation on Floor 11. These are supportive, not disciplinary.</p>
+<p>Scores under 60 for three days in a row will be followed by a short Wellbeing Conversation on Floor ${P}. These are supportive, not disciplinary.</p>
 <p>Smile, it's contagious!</p>
 <p>— P&amp;C</p>`,
   },
@@ -40,27 +43,22 @@ export const NOTES = {
     html: `<h1>Building Directory</h1>
 <table>
 <tr><td>R</td><td>Roof · BMU · Mechanical</td></tr>
-<tr><td>19</td><td>Executive Offices</td></tr>
-<tr><td>16–18</td><td>Leased</td></tr>
-<tr><td>15</td><td>Data Center — Authorized Personnel</td></tr>
-<tr><td>12–14</td><td>Leased</td></tr>
-<tr><td>11</td><td>People &amp; Culture <i>(renovation)</i></td></tr>
-<tr><td>9–10</td><td>Leased</td></tr>
-<tr><td>8</td><td>Records &amp; Archive</td></tr>
-<tr><td>5–7</td><td>Leased</td></tr>
-<tr><td>4</td><td>Claims — Open Office</td></tr>
-<tr><td>2–3</td><td>Claims</td></tr>
+<tr><td>${X}</td><td>Executive Offices</td></tr>
+<tr><td>${D}</td><td>Data Center — Authorized Personnel</td></tr>
+<tr><td>${P}</td><td>People &amp; Culture <i>(renovation)</i></td></tr>
+<tr><td>${R}</td><td>Records &amp; Archive</td></tr>
+<tr><td>${C}</td><td>Claims — Open Office</td></tr>
 <tr><td>L</td><td>Lobby · Security</td></tr>
 <tr><td>B1</td><td>Parking</td></tr>
 <tr><td>B2</td><td>Mechanical · Emergency Generator</td></tr>
 </table>
-<p style="margin-top:12px;font-size:12px">Low Rise elevators serve B2–12. High Rise elevators out of service.<br>Stair A serves all floors and the roof. Stair B serves B2–19. Re-entry is from the floor side only except L, B1, B2.</p>`,
+<p style="margin-top:12px;font-size:12px">Elevator 1 serves B2–${floorName(LIFT_TOP)}. Elevator 2 out of service.<br>Stair A serves all floors and the roof. Stair B serves B2–${floorName(TOP)}. Re-entry is from the floor side only except L, B1, B2.</p>`,
   },
   g_mail: {
     style: 'email',
     html: `<div class="hdr"><b>From:</b> People &amp; Culture<br><b>To:</b> Mail Room<br><b>Subject:</b> Returned mail</div>
 <p>Hi Gary,</p>
-<p>Anything addressed to the people below should go back to sender marked NO LONGER AT THIS ADDRESS. Please don't forward it to 11 and please don't hand it to family members who come to the desk.</p>
+<p>Anything addressed to the people below should go back to sender marked NO LONGER AT THIS ADDRESS. Please don't forward it to ${P} and please don't hand it to family members who come to the desk.</p>
 <p>A. Kowalczyk · C. Brandt · D. Ferreira · H. Imbert · J. Oyelaran · L. Marsh · M. Szabo · P. Natarajan · R. Delacroix-Hume · S. Tran · T. Gill</p>
 <p>The list will get longer. I'll send updates.</p>
 <p>Thanks!</p>`,
@@ -86,7 +84,7 @@ export const NOTES = {
 <p>2. Press PRIME 5 times to fill the fuel line.</p>
 <p>3. Hold START until the engine runs on its own. Max 10 seconds, then wait 30.</p>
 <p>4. Transfer switch goes to EMERGENCY by itself.</p>
-<p style="font-size:12px">Emergency circuits only: stair lighting, low rise elevators, security, data center, life safety.</p>`,
+<p style="font-size:12px">Emergency circuits only: stair lighting, elevator 1, security, data center, life safety.</p>`,
   },
   b2_memo: {
     style: 'email',
@@ -120,10 +118,10 @@ export const NOTES = {
 <p>Access hatch to Fuel Storage in this room. Ladder is fixed. Lift with two hands.</p>
 <p style="font-size:12px">No smoking. Ground the truck before filling.</p>`,
   },
-  // ---------------- 4 ----------------
+  // ---------------- 2: CLAIMS ----------------
   f4_board: {
     style: 'print', selfLit: false,
-    html: `<h1>Smile Week · Floor 4</h1>
+    html: `<h1>Smile Week · Floor ${C}</h1>
 <table>
 <tr><td>1</td><td>Kayla M.</td><td>97.2</td></tr>
 <tr><td>2</td><td>Ben O.</td><td>96.8</td></tr>
@@ -133,7 +131,7 @@ export const NOTES = {
 <tr><td>41</td><td>Sunil T.</td><td class="strike">58.3</td></tr>
 <tr><td>42</td><td>Lena M.</td><td class="strike">55.0</td></tr>
 </table>
-<p class="hand" style="margin-top:12px">We're 0.4 behind 8. Come on people!!</p>`,
+<p class="hand" style="margin-top:12px">We're 0.4 behind Floor ${R}. Come on people!!</p>`,
   },
   f4_email: {
     style: 'email',
@@ -141,7 +139,7 @@ export const NOTES = {
 <p>Lena,</p>
 <p>I wanted to give you a heads up before it comes from P&amp;C. Your average is 55 this week. I know things are hard right now, and I'm not asking you to fake anything.</p>
 <p>But I am asking you to try. They're very serious about the three day thing now.</p>
-<p>Please. I'll put the card on my desk so you can badge into 8 and grab your old files before Thursday.</p>
+<p>Please. I'll put the card on my desk so you can badge into ${R} and grab your old files before Thursday.</p>
 <p>Gwen</p>`,
   },
   f4_sticky: {
@@ -170,7 +168,7 @@ export const NOTES = {
 <div class="ts">Friday 01:02</div>
 <p>battery 4%. if someone finds this dont make noise up here. it hears the grid creak</p>`,
   },
-  // ---------------- 8 ----------------
+  // ---------------- 3: RECORDS ----------------
   f8_log: {
     style: 'log', paper: 'clip',
     html: `<h1>Records Transfer Log</h1>
@@ -182,9 +180,9 @@ export const NOTES = {
 <tr><td>LG-0050</td><td>Litigation hold</td><td>Unit 5 · Bay B</td></tr>
 <tr><td><b>SS-114</b></td><td><b>Separated staff — badges / ID</b></td><td><b>Unit 8 · Bay B</b></td></tr>
 <tr><td>SS-115</td><td>Separated staff — personal effects</td><td>Unit 8 · Bay B</td></tr>
-<tr><td>SS-116</td><td>Separated staff — personal effects</td><td><i>see 11</i></td></tr>
+<tr><td>SS-116</td><td>Separated staff — personal effects</td><td><i>see ${P}</i></td></tr>
 </table>
-<p class="hand" style="margin-top:10px">SS boxes come down from 11 every Friday now. Why so many?</p>`,
+<p class="hand" style="margin-top:10px">SS boxes come down from ${P} every Friday now. Why so many?</p>`,
   },
   f8_plate: {
     style: 'print', paper: 'card',
@@ -209,10 +207,10 @@ export const NOTES = {
 <p class="hand">— S. Tran</p>`,
     secret: 'tran',
   },
-  // ---------------- 11 ----------------
+  // ---------------- 4: PEOPLE & CULTURE ----------------
   f11_evac: {
     style: 'print', paper: 'map',
-    html: `<h1>Floor 11 — Evacuation Plan</h1>
+    html: `<h1>Floor ${P} — Evacuation Plan</h1>
 <div style="position:relative;height:300px;border:2px solid #222;margin-top:8px;font-family:Arial;font-size:11px">
  <div style="position:absolute;left:38%;top:36%;width:24%;height:30%;border:2px solid #222;text-align:center;padding-top:30px">CORE<br>Stair A ◂</div>
  <div style="position:absolute;left:0;top:75%;width:10%;height:25%;border:2px solid #222;border-left:0;border-bottom:0;padding:4px">Stair B ▸</div>
@@ -229,7 +227,7 @@ export const NOTES = {
   },
   f11_clip: {
     style: 'log', paper: 'clip',
-    html: `<h1>Kessler &amp; Daughters — Change Order 11-07</h1>
+    html: `<h1>Kessler &amp; Daughters — Change Order ${P}-07</h1>
 <p>Per client (P&amp;C / R. Haverly): close in WC-1, WC-2, WC-3 along the south corridor. New partition, 5/8" board, NO DOOR, no access panel. Tape and finish to match.</p>
 <p>Client says rooms are "decommissioned, contents to remain."</p>
 <p class="hand">Rooms not empty. Chairs still there. Smell. Told Whitlock, he said do the job.</p>
@@ -237,7 +235,7 @@ export const NOTES = {
   },
   f11_cred: {
     style: 'sticky',
-    html: `<div class="hand">INDEX ADMIN<br>wb-admin<br>Sm1leAlways!<br><br>(console on 19 only)</div>`,
+    html: `<div class="hand">INDEX ADMIN<br>wb-admin<br>Sm1leAlways!<br><br>(console on ${X} only)</div>`,
     secret: 'cred',
   },
   f11_transcript: {
@@ -257,7 +255,7 @@ export const NOTES = {
     style: 'sticky',
     html: `<div class="hand">Ray's crowbar is on the scaffold by the stairs if you need the stair door, it's jammed again. Elevator's fine.</div>`,
   },
-  // ---------------- 15 ----------------
+  // ---------------- 5: DATA CENTER ----------------
   f15_noc: {
     style: 'print',
     html: `<h1>Data Center · Rack Map</h1>
@@ -293,7 +291,7 @@ export const NOTES = {
 </table>
 <p class="hand" style="margin-top:10px">This badge was never printed. — P.N.</p>`,
   },
-  // ---------------- 19 ----------------
+  // ---------------- 6: EXECUTIVE ----------------
   f19_assist: {
     style: 'sticky',
     html: `<div class="hand">If he won't answer, the release is under my desk. Don't knock. He doesn't like knocking anymore.<br>— M.</div>`,
@@ -306,7 +304,7 @@ export const NOTES = {
 <tr><td>10/17 11:05</td><td>Tom Brandt</td><td>Same.</td></tr>
 <tr><td>10/17 14:40</td><td>Tom Brandt</td><td>Says he is coming in.</td></tr>
 <tr><td>10/18 08:02</td><td>D. Ames</td><td>Urgent. Will come up.</td></tr>
-<tr><td>10/18 08:15</td><td>Security</td><td>Badge 00000 on 19.</td></tr>
+<tr><td>10/18 08:15</td><td>Security</td><td>Badge 00000 on ${X}.</td></tr>
 <tr><td>10/18 08:16</td><td>—</td><td>Your extension. No one on the line, only breathing.</td></tr>
 </table>`,
   },
@@ -315,7 +313,7 @@ export const NOTES = {
     html: `<div class="hdr"><b>From:</b> Dana Ames<br><b>To:</b> R. Haverly<br><b>Subject:</b> Re: turn it off</div>
 <p>Rob,</p>
 <p>I can't. Admin is on your console and nowhere else. You set it up that way.</p>
-<p>It was on 11 again last night. I watched the feed. It looked straight into the camera and the floor average went to 100.</p>
+<p>It was on ${P} again last night. I watched the feed. It looked straight into the camera and the floor average went to 100.</p>
 <p>Please open your door.</p>
 <p>D.</p>`,
   },

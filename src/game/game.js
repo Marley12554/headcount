@@ -1,10 +1,11 @@
 // Game flow: title, play, pause, power, checkpoints, ambience, death and respawn.
+import { PEOPLE, ROOF, ROOF_Y } from '../world/tower.js';
 import * as THREE from 'three';
 import { G, floorName } from './state.js';
 import { input } from './input.js';
 import { M } from '../render/materials.js';
 import { updateTweens, wait, tween } from './things.js';
-import { decorateSeals, westExit, BUILT } from '../levels/stairdoors.js';
+import { roofChain, westExit } from '../levels/stairdoors.js';
 import { STAIR as S } from '../world/mapdraw.js';
 import { pryable } from './pry.js';
 import { clamp, damp, lerp, smooth } from '../util.js';
@@ -71,7 +72,7 @@ export class Game {
       brick.castShadow = true; ext.group.add(brick);
       this.sideBrick = brick;
     }
-    for (const s of world.stairs) { decorateSeals(s); if (s.place.id === 'B') westExit(s); }
+    for (const s of world.stairs) { roofChain(s); if (s.place.id === 'B') westExit(s); }
     this.setupPry();
     // exit signs run on battery
     M('em_exit').emissiveIntensity = 1.5;
@@ -85,22 +86,22 @@ export class Game {
   }
   setupPry() {
     const st = G.world.stair;
-    // floor 11's stair doors: jammed shut from the floor side; a crowbar does it
+    // People & Culture's stair doors: jammed shut from the floor side; a crowbar does it
     for (const w of G.world.stairs) {
-      const d10 = w.door(10);
+      const d10 = w.door(PEOPLE);
       if (!d10) continue;
-      const pos = () => ({ x: w.place.doorX, y: 41, z: w.place.doorZ });
+      const pos = () => ({ x: w.place.doorX, y: PEOPLE * 4 + 1, z: w.place.doorZ });
       pryable(d10.interactable, {
         sec: 2.6, pos,
         can: () => G.has('crowbar') && d10.lock && d10.lock.type === 'jammed',
         onTick: (k) => { d10.theta = Math.sin(G.t * 40) * 0.006 * k; d10.pivot.rotation.y = d10.base + d10.theta; },
-        onDone: () => { d10.lock = null; d10.theta = 0; G.audio.play('pop', { pos: pos(), vol: 1 }); d10.open(G.player.pos.x, G.player.pos.z, 0.6); const f10 = G.world.floors.get(10); if (f10 && f10.def.onDoorPried) f10.def.onDoorPried(f10, w.place); },
+        onDone: () => { d10.lock = null; d10.theta = 0; G.audio.play('pop', { pos: pos(), vol: 1 }); d10.open(G.player.pos.x, G.player.pos.z, 0.6); const f10 = G.world.floors.get(PEOPLE); if (f10 && f10.def.onDoorPried) f10.def.onDoorPried(f10, w.place); },
       });
     }
     // roof door: padlocked chain through the push bar, stair side
-    const dR = st.door(20);
+    const dR = st.door(ROOF);
     if (dR) {
-      const pos = () => ({ x: 18.6, y: 81, z: 20.5 });
+      const pos = () => ({ x: 18.6, y: ROOF_Y + 1, z: 20.5 });
       pryable(dR.interactable, {
         sec: 2.2, pos,
         can: () => G.has('crowbar') && dR.lock && dR.lock.type === 'chain',
@@ -445,17 +446,17 @@ export class Game {
     else if (k === 'elev') v = { ...v, room: 0.18, hum: 0.025 };
     else if (k === 'floor' || k === 'plenum') {
       const f = z.floor, def = f ? f.def : {};
-      if (L >= 0) v = { ...v, rainIn: (0.16 + Math.min(L, 20) * 0.006) * 0.08, rainHi: 0.006, wind: 0.02 + L * 0.006, room: 0.12, hum: pw ? 0.012 : 0 };
+      if (L >= 0) v = { ...v, rainIn: (0.16 + Math.min(L, ROOF) * 0.006) * 0.08, rainHi: 0.006, wind: 0.02 + L * 0.006, room: 0.12, hum: pw ? 0.012 : 0 };
       else v = { ...v, room: 0.3, hum: pw ? 0.03 : 0 };
       if (def.amb) Object.assign(v, typeof def.amb === 'function' ? def.amb(p.pos) : def.amb);
     }
-    if (L >= 20 && k !== 'stair') { v.wind = 0.55; v.rainHi = 0.1; v.rainLo = 0.036; v.rainIn = 0; }
+    if (L >= ROOF && k !== 'stair') { v.wind = 0.55; v.rainHi = 0.1; v.rainLo = 0.036; v.rainIn = 0; }
     if (!G.rain) {
       // a clear, still night: no rain anywhere, no wind but a breath of it on the roof, and the crickets out
       // in the trees, loud outside, faint through the glass near the ground, gone higher up and below
-      const out = k === 'outside' || k === 'gondola' || L >= 20;
+      const out = k === 'outside' || k === 'gondola' || L >= ROOF;
       v.rainHi = 0; v.rainLo = 0; v.rainIn = 0;
-      v.wind = L >= 20 && k !== 'stair' ? 0.12 : k === 'gondola' ? 0.1 : 0;
+      v.wind = L >= ROOF && k !== 'stair' ? 0.12 : k === 'gondola' ? 0.1 : 0;
       // (the loop's own level is 0.12 rms: 0.065 puts them near -42 dB outside, under the footsteps at about -29)
       v.crickets = this.cricketBus(k === 'outside' ? 'outside' : out ? 'high' + L : k === 'floor' ? 'floor' + L : k === 'stair' ? 'stair' + L : 'none');
       // heard through the glass and the walls indoors: only the low part of them gets in
@@ -571,7 +572,7 @@ export class Game {
     const t = this.titleT;
     cam.position.set(30 + Math.sin(t * 0.05) * 1.5, 1.4 + Math.sin(t * 0.13) * 0.05, -27.5);
     cam.up.set(0, 1, 0);
-    cam.lookAt(26 + Math.sin(t * 0.04) * 2, 34 + Math.sin(t * 0.07) * 3, 10);
+    cam.lookAt(26 + Math.sin(t * 0.04) * 2, 11 + Math.sin(t * 0.07) * 3, 10);
     cam.updateMatrixWorld();
     G.player.fwd.set(0, 0, -1).applyQuaternion(cam.quaternion);
   }

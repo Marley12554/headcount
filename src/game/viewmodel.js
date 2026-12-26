@@ -3,6 +3,7 @@
 // world after it (renderer.overlay), with the depth cleared first, so it can never go into a wall. Lit by
 // copies of the lights that are lighting you in the world, moved into the camera's frame, so it is as dark
 // or as lit as where you stand.
+import { CARD_SIGN } from '../world/tower.js';
 import * as THREE from 'three';
 import { keyMat, plateMat } from './keycolors.js';
 import { G } from './state.js';
@@ -63,7 +64,7 @@ function buildFlashlight() {
 function buildCard() {
   const g = new THREE.Group();
   const c = new THREE.Mesh(new THREE.BoxGeometry(0.054, 0.086, 0.003), keyMat('card2')); g.add(c);
-  for (const d of [-1, 1]) { const f = new THREE.Mesh(new THREE.PlaneGeometry(0.052, 0.084), plateMat('card2', 0.052, 0.084, '8 · 11')); f.rotation.y = d > 0 ? 0 : Math.PI; f.position.z = d * 0.0019; g.add(f); }
+  for (const d of [-1, 1]) { const f = new THREE.Mesh(new THREE.PlaneGeometry(0.052, 0.084), plateMat('card2', 0.052, 0.084, CARD_SIGN)); f.rotation.y = d > 0 ? 0 : Math.PI; f.position.z = d * 0.0019; g.add(f); }
   const st = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.012, 0.004), M('steel')); st.position.set(0, 0.05, 0); g.add(st);
   const ly = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.09, 0.002), M('lanyard')); ly.position.set(0.004, -0.08, 0.004); ly.rotation.z = 0.15; g.add(ly);
   return g;

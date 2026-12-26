@@ -1,4 +1,5 @@
 // Ground floor: atrium, security office, mail room, café, service hall, loading.
+import { EXEC, floorName as numberOf } from '../world/tower.js';
 import * as THREE from 'three';
 import { keyMat, plateMat } from '../game/keycolors.js';
 import * as P from '../world/props.js';
@@ -420,7 +421,7 @@ export const lobby = {
         c.fillStyle = '#140404'; c.fillRect(0, 0, w, h);
         c.fillStyle = '#ff4a3a'; c.font = 'bold 30px Arial'; c.fillText('LOCKDOWN ACTIVE', 22, 48);
         c.font = '19px Courier New'; c.fillStyle = '#e8c8c0';
-        ['ENGAGED   02:02', 'AUTH      HAVERLY R.', 'SOURCE    EXEC 19', '', touched ? 'RELEASE AVAILABLE AT SOURCE ONLY' : 'ALL EXTERIOR OPENINGS SECURED'].forEach((l, i) => c.fillText(l, 22, 92 + i * 28));
+        ['ENGAGED   02:02', 'AUTH      HAVERLY R.', 'SOURCE    EXEC ' + numberOf(EXEC), '', touched ? 'RELEASE AVAILABLE AT SOURCE ONLY' : 'ALL EXTERIOR OPENINGS SECURED'].forEach((l, i) => c.fillText(l, 22, 92 + i * 28));
       });
     };
     let camT = 0, camGone = false, camSeen = 0;

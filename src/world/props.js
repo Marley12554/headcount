@@ -1,5 +1,6 @@
 // Prop factories. All add geometry to a Builder B and rasterize collision into grid g.
 // Coordinates are floor-local world meters. rot is in radians (multiples of PI/2 for colliders).
+import { PEOPLE, floorName } from './tower.js';
 import * as THREE from 'three';
 import { mulberry32 } from '../util.js';
 import { defineMat } from '../render/materials.js';
@@ -120,7 +121,7 @@ function drawPoster(c, w, h, kind) {
     c.fillStyle = '#ede8d8'; c.fillRect(0, 0, w, h);
     c.fillStyle = '#222'; c.font = 'bold 20px Arial'; c.textAlign = 'center'; c.fillText('NOTICE', w / 2, 40);
     c.font = '13px Arial'; c.textAlign = 'left';
-    const lines = ['Wellbeing Conversations are now', 'held on Floor 11 during the', 'renovation.', '', 'If your Index is below 60 for five', 'consecutive days, you will receive', 'a calendar invitation.', '', 'Please do not decline.', '', 'Attendance is part of your Index.'];
+    const lines = ['Wellbeing Conversations are now', `held on Floor ${floorName(PEOPLE)} during the`, 'renovation.', '', 'If your Index is below 60 for five', 'consecutive days, you will receive', 'a calendar invitation.', '', 'Please do not decline.', '', 'Attendance is part of your Index.'];
     lines.forEach((l, i) => c.fillText(l, 18, 80 + i * 22));
   } else {
     c.fillStyle = '#ddd'; c.fillRect(0, 0, w, h);

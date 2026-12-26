@@ -1,4 +1,5 @@
 // Shared dressing for the core (stair door side, elevator lobby face, restrooms) and small helpers.
+import { LIFT_TOP, LIFT_SIGN } from '../world/tower.js';
 import { STAIRS } from '../world/mapdraw.js';
 import * as THREE from 'three';
 import * as P from '../world/props.js';
@@ -31,7 +32,7 @@ export function coreDressing(floor, B, g, { restrooms = true, seed = 1, wall = '
   }
   // floor number + elevator signage on the core's north face
   sign(B, floorName(L), 23.2, 1.55, 13.385, Math.PI, 0.22, 0.22, { font: 'bold 44px Arial', bg: '#202224' });
-  if (L <= 11) sign(B, 'LOW RISE  B2 – 12', 24.5, 2.55, 13.385, Math.PI, 0.9, 0.11, { bg: '#202224', font: 'bold 22px Arial' });
+  if (L <= LIFT_TOP) sign(B, LIFT_SIGN, 24.5, 2.55, 13.385, Math.PI, 0.9, 0.11, { bg: '#202224', font: 'bold 22px Arial' });
   sign(B, 'OUT OF SERVICE', 27.95, 2.33, 13.385, Math.PI, 0.6, 0.12, { bg: '#e0d8c0', fg: '#8a1a10', font: 'bold 24px Arial', grime: 0.4 });
   // fire extinguisher cabinet beside the stair door
   B.box('door_fire', 18.36, 0.9, 22.3, 0.06, 0.7, 0.36);

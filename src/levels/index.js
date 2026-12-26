@@ -11,7 +11,9 @@ import { f15 } from './f15.js';
 import { f19 } from './f19.js';
 import { roof } from './roof.js';
 
-export const LEVEL_DEFS = [b2, b1, lobby, f4, f8, f11, f15, f19, roof];
+import { STACK } from '../world/tower.js';
+const DEFS = { b2, b1, lobby, f4, f8, f11, f15, f19, roof };
+export const LEVEL_DEFS = STACK.map((f) => DEFS[f.file]); // (what's stacked on what is in world/tower.js)
 
 // in pieces, with a breath between them (see game/inpieces.js)
 export async function makeFloor(def, breathe) {

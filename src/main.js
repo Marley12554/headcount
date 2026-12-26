@@ -16,6 +16,7 @@ import { Exterior } from './world/exterior.js';
 import { Stairwell } from './world/stair.js';
 import { STAIRS } from './world/mapdraw.js';
 import { Elevator } from './world/elevator.js';
+import * as tower from './world/tower.js';
 import { LEVEL_DEFS, makeFloor } from './levels/index.js';
 import { stairConfig } from './levels/stairdoors.js';
 import { updateTweens, wait, tween } from './game/things.js';
@@ -101,7 +102,7 @@ async function boot() {
   }
   await step('elevator', 0.82);
   const elev = new Elevator(scene);
-  for (const L of [-2, -1, 0, 3, 7, 10]) { const f = world.floors.get(L); if (f) elev.addLanding(L, f); }
+  for (const L of tower.LIFT) { const f = world.floors.get(L); if (f) elev.addLanding(L, f); }
   world.setElevator(elev);
   G.lights.add(elev.fixture);
   for (const it of elev.items) G.interact.add(it);
@@ -144,7 +145,7 @@ async function boot() {
     game.frame(dt);
   };
   requestAnimationFrame(loop);
-  window.__G = G;
+  window.__G = G; G.tower = tower; // (the list of floors: the tests go by it)
   window.__route = planRoute; // (for the test tools: a way on foot between floors)
 }
 

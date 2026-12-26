@@ -1,5 +1,6 @@
 // 8: Records. A windowless mobile storage room (ten units on rails, one aisle open at a time), tall static
 // stacks with blind ends, the records office, the reading room, and a cage of boxes nobody came back for.
+import { RECORDS, DATA, floorName } from '../world/tower.js';
 import * as THREE from 'three';
 import { keyMat, plateMat } from '../game/keycolors.js';
 import * as P from '../world/props.js';
@@ -33,7 +34,7 @@ function boxLabelMat(text, seed) {
 }
 
 export const f8 = {
-  level: 7, name: '8', H, reverb: 'office', wet: 0.32, lightningMul: 0.5,
+  level: RECORDS, name: floorName(RECORDS), H, reverb: 'office', wet: 0.32, lightningMul: 0.5,
   walls: ['wall_records', 'wall_office', 'wall_core', 'wall_rest', 'wall_base'],
   floors: ['fl_lino', 'fl_carpet', 'fl_vinyl', 'fl_tile', 'fl_conc'],
   surf: ['tile', 'carpet', 'tile', 'tile', 'conc'],
@@ -49,7 +50,7 @@ export const f8 = {
   amb: () => ({ room: 0.14 }),
   draw(m) {
     m.perimeter('W');
-    m.core(7);
+    m.core(RECORDS);
     m.vline(18, 8, 12); m.vline(29, 8, 12);
     m.hline(18, 21, 8); m.hline(26, 29, 8);
     // mobile storage, windows blocked
@@ -311,7 +312,7 @@ function buildMobile(floor, B, g) {
   // the one that still has the data center stripe
   const badge = new THREE.Group();
   const bc = new THREE.Mesh(new THREE.BoxGeometry(0.054, 0.003, 0.086), keyMat('badge3')); badge.add(bc);
-  const bface = new THREE.Mesh(new THREE.PlaneGeometry(0.052, 0.084), plateMat('badge3', 0.052, 0.084, 'IT · 15')); bface.rotation.x = -Math.PI / 2; bface.position.y = 0.0019; badge.add(bface);
+  const bface = new THREE.Mesh(new THREE.PlaneGeometry(0.052, 0.084), plateMat('badge3', 0.052, 0.084, 'IT · ' + floorName(DATA))); bface.rotation.x = -Math.PI / 2; bface.position.y = 0.0019; badge.add(bface);
   const bback = bface.clone(); bback.rotation.x = Math.PI / 2; bback.position.y = -0.0019; badge.add(bback);
   const bly = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.002, 0.2), M('lanyard')); bly.position.set(0, -0.002, -0.14); bly.rotation.y = 0.3; badge.add(bly);
   badge.position.set(0.09, 0.255, 0.03); badge.rotation.set(-0.08, 0.5, 0.05);
@@ -345,7 +346,7 @@ function buildMobile(floor, B, g) {
     use() {
       boxState.taken = true;
       floor.group.attach(badge);
-      takeIntoHand(badge, { id: 'badge3', name: 'Yellow IT access badge', desc: 'P. Natarajan · Data Center · 15' });
+      takeIntoHand(badge, { id: 'badge3', name: 'Yellow IT access badge', desc: 'P. Natarajan · Data Center · ' + floorName(DATA) });
     },
     hlObj: badge, itemName: 'Yellow IT access badge', keyId: 'badge3',
   });

@@ -1,5 +1,6 @@
 // World: owns floors, stairwell, elevator, exterior. Picks the zone the player is in,
 // decides what gets drawn, and answers raycasts / sight checks in world coordinates.
+import { ROOF } from './tower.js';
 import { catchShadows } from '../render/shadows.js';
 import * as THREE from 'three';
 import { G } from '../game/state.js';
@@ -144,31 +145,31 @@ export class World {
         if (q) { s.peek = q.k; s.group.userData.rect = q.rect; if (q.inView) s.vis = true; }
       }
       if (zone.level >= 0) extVis = true;
-      if (zone.level === 20) { shellVis = true; }
+      if (zone.level === ROOF) { shellVis = true; }
     } else if (k === 'stair') {
       const S = zone.stair.well; S.vis = true;
       if (this.floors.has(pl) && Math.abs(p.pos.y - pl * 4) < 2.2) {
         const d = S.door(pl);
-        if (d && d.openAmt > 0.003) { vis.add(pl); if (pl >= 0) extVis = true; if (pl === 20) shellVis = true; }
+        if (d && d.openAmt > 0.003) { vis.add(pl); if (pl >= 0) extVis = true; if (pl === ROOF) shellVis = true; }
       }
       // through the windows of the doors on the landings just above and below
       for (const L of new Set([Math.floor((p.pos.y + 1) / 4), Math.ceil((p.pos.y + 1) / 4)])) {
         const d = S.door(L); if (!d || !d.dark) continue;
         const open = vis.has(L), q = open || !this.floors.has(L) ? null : this.peek(d, zone);
         d.setPeek(open ? 1 : q ? q.k : 0);
-        if (q) { this.peekLevels.add(L); this.floors.get(L).group.userData.rect = q.rect; if (q.inView) { vis.add(L); if (L === 20) extVis = shellVis = true; } } // not the grounds outside: that's the far side of the floor's own windows
+        if (q) { this.peekLevels.add(L); this.floors.get(L).group.userData.rect = q.rect; if (q.inView) { vis.add(L); if (L === ROOF) extVis = shellVis = true; } } // not the grounds outside: that's the far side of the floor's own windows
       }
     } else if (k === 'elev') {
       carVis = true;
       const L = Math.round(this.elev.y / 4);
       if (!this.elev.moving && this.elev.doorT > 0.003 && this.floors.has(L)) { vis.add(L); if (L >= 0) extVis = true; }
     } else if (k === 'outside') {
-      extVis = true; shellVis = true; vis.add(0); vis.add(20);
+      extVis = true; shellVis = true; vis.add(0); vis.add(ROOF);
     } else if (k === 'plenum') {
       vis.add(zone.level);
     } else if (k === 'gondola') {
-      extVis = true; shellVis = true; vis.add(0); vis.add(20);
-      for (const L of this.floors.keys()) if (L > 0 && L < 20 && Math.abs(L * 4 - p.pos.y) < 9) vis.add(L);
+      extVis = true; shellVis = true; vis.add(0); vis.add(ROOF);
+      for (const L of this.floors.keys()) if (L > 0 && L < ROOF && Math.abs(L * 4 - p.pos.y) < 6) vis.add(L);
     }
     if (this.elev && !carVis) {
       for (const L of vis) if (Math.abs(this.elev.y - L * 4) < 3.9) carVis = true;

@@ -2,6 +2,7 @@
 // doors, up and down the stairs, and up the lift shaft to the floor the stairs don't reach. It knows only what it
 // has seen or heard itself, keeps a record of you (where you hid, how you leave a floor, what you do when you see
 // it), and picks what to do from that, for a reason it could give.
+import { BOTTOM_FLOOR, LIFT, LIFT_TOP, TOP, ROOF } from '../world/tower.js';
 import * as THREE from 'three';
 import { G } from '../game/state.js';
 import { planRoute, stairDoorSpot } from '../game/route.js';
@@ -13,7 +14,7 @@ import * as Trail from './trail.js';
 const SS = 0.2;
 const tv = new THREE.Vector3(), tv2 = new THREE.Vector3(), tv3 = new THREE.Vector3();
 const rand = (a, b) => a + Math.random() * (b - a);
-const SHAFT = new Set([-2, -1, 0, 3, 7, 10]);      // floors with a lift landing
+const SHAFT = new Set(LIFT);     // floors with a lift landing
 const LANDING = [24.5, 12.85], IN_SHAFT = [24.5, 15.5];
 // flat out after you: slower than your sprint, faster than anything you can keep up once your breath goes
 // can it see you through the window in a shut door (you and Clyde always can)
@@ -685,7 +686,7 @@ export class Brain {
       { kind: 'floor', level: to.level, x: LANDING[0], z: LANDING[1], unpry: to.level, enter: true },
       { kind: 'floor', level: to.level, x: to.x, z: to.z }];
   }
-  shaftLevel() { return clamp(Math.round(this.mo.pos.y / 4), -2, 10); }
+  shaftLevel() { return clamp(Math.round(this.mo.pos.y / 4), BOTTOM_FLOOR, LIFT_TOP); }
 
   // one step of whatever leg it is on. Returns true while moving
   walk(dt) {
@@ -901,7 +902,7 @@ export class Brain {
       this.pd.k = (this.pd.k || 0) + 1;
       const b0 = this.k.belief, idle = !b0 || G.t - b0.t > 75;
       if (!onlyLevels && !this.shy && this.pd.k % (idle ? 3 : 5) === 0) {
-        const L = this.myPlace().level, opts = [...G.world.floors.keys()].filter((q) => q >= -2 && q <= 18).sort((a, b) => Math.abs(a - L) - Math.abs(b - L)).slice(0, 4);
+        const L = this.myPlace().level, opts = [...G.world.floors.keys()].filter((q) => q >= BOTTOM_FLOOR && q <= TOP).sort((a, b) => Math.abs(a - L) - Math.abs(b - L)).slice(0, 4);
         const q = Trail.lead(this), ls = q && opts.includes(q.level) ? q.level : Trail.pick(this, opts, L, null) ?? L;
         const wells = STAIRS.filter((s) => s.well && s.has(ls) && s.has(L));
         if (this.go({ where: 'stair', level: ls, stair: wells[(Math.random() * wells.length) | 0] }, { speed: 1.2, sneak: true })) return;
@@ -1054,7 +1055,7 @@ export class Brain {
     if (n.where === 'stair') {
       const y = n.y ?? n.level * 4, below = myY < y;
       let L = below ? Math.floor((y - 0.3) / 4) : Math.ceil((y + 0.3) / 4);
-      L = clamp(L, -2, 20);
+      L = clamp(L, BOTTOM_FLOOR, ROOF);
       // a corner of that landing by its door, low down
       const st = nearestStair(n.x, n.z); L = clamp(L, st.min, st.max);
       return { spot: { where: 'stair', level: L, x: st.X(19.2), y: L * 4, z: st.Z(21.05) }, at: { x: st.X(below ? 21.65 : 19.35), z: st.Z(below ? 18 : 19.3) }, how: 'on the landing ' + (below ? 'below' : 'above') + ' them' };
@@ -1363,7 +1364,7 @@ export class Brain {
       this.pd.lastTgt = tgt;
       const fast = G.world.floors.get(tgt.level);
       if (seen) { this.pd.toStair = false; this.pd.stairWait = 0; }
-      if (!this.go(tgt, { speed: fast && tgt.level === 20 ? 4.6 : this.huntSpeed(), stopAt: 0.5 })) { this.setPlan('search', 'no way to where they went', { from: b.t }); return; }
+      if (!this.go(tgt, { speed: fast && tgt.level === ROOF ? 4.6 : this.huntSpeed(), stopAt: 0.5 })) { this.setPlan('search', 'no way to where they went', { from: b.t }); return; }
     }
     bd.gait = 'run';
     this.winding(dt);

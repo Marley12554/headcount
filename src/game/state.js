@@ -28,4 +28,4 @@ export const G = {
 };
 export const levelY = (L) => L * 4;
 export const levelOf = (y) => Math.round(y / 4);
-export const floorName = (L) => (L === -2 ? 'B2' : L === -1 ? 'B1' : L === 0 ? 'L' : L >= 20 ? 'R' : String(L + 1));
+export { floorName } from '../world/tower.js';

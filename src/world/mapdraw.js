@@ -1,4 +1,6 @@
 // Small helper to author floor maps with drawing commands instead of hand-aligned ASCII.
+import { BOTTOM_FLOOR, ROOF, TOP, LIFT_TOP } from './tower.js';
+
 export const MW = 48, MH = 36;
 // inside the tower's outer walls, on every floor that stops at them
 export const FOOT = { x0: 0.4, z0: 0.4, x1: 47.6, z1: 35.6 };
@@ -47,7 +49,7 @@ export class StairPlace {
   door(L) { return this.well ? this.well.door(L) : undefined; }
   toDoor(x, z) { return Math.hypot(x - this.doorX, z - this.doorZ); }
 }
-export const STAIRS = [new StairPlace('A', -2, 20), new StairPlace('B', -2, 18, [23, 49])];
+export const STAIRS = [new StairPlace('A', BOTTOM_FLOOR, ROOF), new StairPlace('B', BOTTOM_FLOOR, TOP, [23, 49])];
 export const stairAt = (x, z, pad = 0) => STAIRS.find((s) => s.inside(x, z, pad)) || null;
 // the stairwell whose door is nearest (on storey L, if given: only those that go there)
 export const nearestStair = (x, z, L = null) => { let b = null, bd = 1e9; for (const s of STAIRS) if (L === null || s.has(L)) { const d = s.toDoor(x, z); if (d < bd) { bd = d; b = s; } } return b || STAIRS[0]; };
@@ -78,11 +80,11 @@ export class MapDraw {
     CORE.forEach((row, j) => {
       for (let i = 0; i < row.length; i++) {
         let ch = row[i];
-        if (ch === 'E' && level > 11) ch = '#';
+        if (ch === 'E' && level > LIFT_TOP) ch = '#';
         if (ch === 'E' && level < -2) ch = '#';
         // on the office floors the east room on the south side is the public restroom: an open doorway, no door
         // (its bent entry is built in coreDressing). The west room is the janitor's closet and keeps its door
-        if (ch === 'D' && j === CORE.length - 1 && i === 9 && level >= 0 && level <= 18) ch = '.';
+        if (ch === 'D' && j === CORE.length - 1 && i === 9 && level >= 0 && level <= TOP) ch = '.';
         this.set(CORE_X + i, CORE_Z + j, ch);
       }
     });

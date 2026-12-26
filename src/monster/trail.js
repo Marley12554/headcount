@@ -3,13 +3,14 @@
 // exactly where you are: it gets a floor (off by one, from far away) and roughly which side, and has to walk there and
 // look like anyone would. When it has heard nothing, it goes through the floors in order from where it last knew of
 // you, and doesn't come back to one it has just been over.
+import { TOP } from '../world/tower.js';
 import { G } from '../game/state.js';
 import { stairAt, nearestStair } from '../world/mapdraw.js';
 import { faint } from './shy.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const LIFT = [24.5, 13.4];
-const floors = () => [...G.world.floors.keys()].filter((L) => L <= 18).sort((a, b) => a - b);
+const floors = () => [...G.world.floors.keys()].filter((L) => L <= TOP).sort((a, b) => a - b);
 const at = (F, y) => { let i = 0; for (let k = 1; k < F.length; k++) if (Math.abs(F[k] * 4 - y) < Math.abs(F[i] * 4 - y)) i = k; return i; };
 
 // a sound it can't place, but can tell the floor of: { y, far } or null
@@ -62,7 +63,7 @@ export function pick(B, levels, level, away) {
   let next = null; if (K.been) for (const L of K.been) { const i = idx(L) + 1; if (next === null || i > next) next = i; }
   let best = null, bs = -1e9;
   for (const L of levels) {
-    if (!G.world.floors.has(L) || L === away || L > 18) continue;
+    if (!G.world.floors.has(L) || L === away || L > TOP) continue;
     let sc = Math.random() * 0.8 - Math.abs(idx(L) - idx(level)) * 0.22 + (L === level ? 0.5 : 0);
     if (q && q.level === L) sc += 5 * Math.exp(-(G.t - q.t) / 120);
     if (last) sc += 1.8 * Math.exp(-Math.abs(idx(L) - idx(last.level)) / 1.5) * Math.exp(-(G.t - last.t) / 500);
@@ -76,6 +77,6 @@ export function pick(B, levels, level, away) {
 export function cleared(B, L) { (B.k.cleared || (B.k.cleared = new Map())).set(L, G.t); }
 // what it notices going about a floor: an open door that it didn't open
 export function look(B, d) {
-  const K = B.k, L = B.mo.level; if (B.shy || L < 3 || (K.been && K.been.has(L)) || !d.isOpen || K.opened.has(d)) return;
+  const K = B.k, L = B.mo.level; if (B.shy || L < 1 || (K.been && K.been.has(L)) || !d.isOpen || K.opened.has(d)) return;
   (K.been || (K.been = new Set())).add(L); B.note(`someone has been on ${L}: a door left open`);
 }

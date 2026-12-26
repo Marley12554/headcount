@@ -1,5 +1,6 @@
 // Roof. Wind, rain, plant equipment and the drop. The building maintenance unit (BMU) is parked over
 // Haverly's corner: key switch, slew the jib out over the parapet, open the gate, ride the cradle down the face.
+import { ROOF, ROOF_Y } from '../world/tower.js';
 import * as THREE from 'three';
 import { keyMat, plateMat } from '../game/keycolors.js';
 import * as P from '../world/props.js';
@@ -36,6 +37,7 @@ const BX = 39.5, BZ = 3.0, PIV_Y = 3.2;  // slew pivot
 const JIB = 3.25;                          // pivot to hoist beam
 const STOW_Y = 0.35, LIFT_Y = 2.05, DECK_Y = 0.0; // platform floor heights (roof local)
 const SLEW_T = 8.0;                        // seconds of SLEW held to get it out
+const DOWN = 0.8, UP = 0.5;                // the platform's speeds, m/s
 const BOTTOM = 0.12;                       // platform floor world y at the plaza
 
 // all moving state for the roof (rebuilt with the floor)
@@ -50,7 +52,7 @@ function resetST() {
 resetST();
 
 export const roof = {
-  level: 20, name: 'R', H, reverb: 'outside', wet: 0.22, lightningMul: 1, noCeiling: true,
+  level: ROOF, name: 'R', H, reverb: 'outside', wet: 0.22, lightningMul: 1, noCeiling: true,
   walls: ['wall_conc'], floors: ['fl_conc_wet'], surf: ['roof'], ceils: ['ce_conc'],
   facade: 'wall_conc', noiseMul: 0.85,
   amb: () => ({ room: 0, hum: 0 }),
@@ -60,7 +62,7 @@ export const roof = {
   },
   draw(m) {
     m.perimeter('=', '=');
-    m.core(20);
+    m.core(ROOF);
     // nothing on the roof opens into the core except the stair door
     for (const [x, z] of [[27, 13], [28, 13], [23, 23], [27, 23]]) m.set(x, z, '#');
     m.fill(23, 18, 24, 22, 'X'); m.fill(26, 18, 28, 22, 'X');
@@ -525,12 +527,12 @@ function buildBMU(floor, B, g) {
   const hoistPos = () => { plat.updateMatrixWorld(); return _w.set(0, 1.0, 0).applyMatrix4(plat.matrixWorld).clone(); };
   const press = (dir) => ({
     hold: 9999, radius: 0.045, reach: 1.4, looseAim: true, anyLevel: true, noOcclusion: true,
-    progress: () => clamp((80 - ST.py) / (80 - BOTTOM), 0, 1),
+    progress: () => clamp((ROOF_Y - ST.py) / (ROOF_Y - BOTTOM), 0, 1),
     enabled: () => ST.riding && !ST.landed && !ST.stepping,
     onHoldStart: () => {
       const at = hoistPos();
       if (dir < 0 && ST.py <= BOTTOM + 0.001) return;
-      if (dir > 0 && ST.py >= 80 - 0.001) { G.audio.play('clack', { pos: at, vol: 0.4 }); return; }
+      if (dir > 0 && ST.py >= ROOF_Y - 0.001) { G.audio.play('clack', { pos: at, vol: 0.4 }); return; }
       ST.dir = dir;
       G.audio.play('contactor', { pos: at, vol: 0.9 });
       if (!hoist) hoist = G.audio.loop('gondola', at, 0);
@@ -551,7 +553,7 @@ function buildBMU(floor, B, g) {
   // back onto the roof, if you lose your nerve at the top
   floor.interact({
     pos: new THREE.Vector3(BX, Y + 0.9, 0.55), radius: 0.5, reach: 1.6, anyLevel: true, noOcclusion: true,
-    enabled: () => ST.riding && ST.py > 80 - 0.02 && !ST.dir && !ST.stepping,
+    enabled: () => ST.riding && ST.py > ROOF_Y - 0.02 && !ST.dir && !ST.stepping,
     use: () => unboard(floor),
   });
   // step off at the bottom: over the street-side rail
@@ -573,12 +575,12 @@ function buildBMU(floor, B, g) {
     px: BX, pz: -0.25,
     pre: (dt) => {
       // drive
-      const want = ST.dir < 0 ? -2.2 : ST.dir > 0 ? 1.3 : 0;
+      const want = ST.dir < 0 ? -DOWN : ST.dir > 0 ? UP : 0;
       ST.vy = damp(ST.vy, want, want ? 3.2 : 14, dt);
       const before = ST.py;
-      ST.py = clamp(ST.py + ST.vy * dt, BOTTOM, 80);
+      ST.py = clamp(ST.py + ST.vy * dt, BOTTOM, ROOF_Y);
       if (ST.py <= BOTTOM && before > BOTTOM) land(floor);
-      if (ST.py >= 80 && before < 80) { ST.dir = 0; ST.vy = 0; if (hoist) hoist.set(0, 0.05); G.audio.play('contactor', { pos: hoistPos(), vol: 0.9 }); G.audio.play('clack', { pos: hoistPos(), vol: 0.6, delay: 0.1 }); }
+      if (ST.py >= ROOF_Y && before < ROOF_Y) { ST.dir = 0; ST.vy = 0; if (hoist) hoist.set(0, 0.05); G.audio.play('contactor', { pos: hoistPos(), vol: 0.9 }); G.audio.play('clack', { pos: hoistPos(), vol: 0.6, delay: 0.1 }); }
       if (hoist) hoist.move(hoistPos());
       // carry the player with the platform's sway
       const ox = gz.px, oz = gz.pz;

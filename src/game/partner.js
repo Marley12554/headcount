@@ -1,3 +1,4 @@
+import { LIFT_TOP, TOP } from '../world/tower.js';
 import * as THREE from 'three';
 import { G } from './state.js';
 import { input } from './input.js';
@@ -128,7 +129,7 @@ const FITS = {
   'If you find a map, I\'d love to see it.': (w) => !G.flag('seenMap') && !w.boardNear(30),
   'I keep thinking I hear the elevator.': (w) => { const e = G.world.elev; return !!w.zone && w.zone.kind === 'floor' && !(e && e.moving) && Math.hypot(w.pos.x - 25, w.pos.z - 13) > 7; },
   'I wonder how long the power\'s been out.': () => !powered(),
-  'We should stick together on the next floor.': (w) => !!w.zone && w.zone.kind === 'floor' && w.zone.level < 18,
+  'We should stick together on the next floor.': (w) => !!w.zone && w.zone.kind === 'floor' && w.zone.level < TOP,
   // a floor you've been on for a while
   'We\'ve been all over this floor. Stairs?': (w) => w.walkedOver() > 0.55, 'I don\'t think there\'s more here.': (w) => w.walkedOver() > 0.55,
   'Smells like dust and old carpet up here.': (w) => lvl(w) > 0,
@@ -554,7 +555,7 @@ export class Partner {
     // what it talks about depends on where it actually is: nothing about 'in here' while you're both outside
     const z = this.zone;
     if (!z || z.kind === 'outside') { this.say('outside'); return; }
-    this.say(t > 25 * 60 || L >= 10 ? 'late' : t > 8 * 60 || L >= 3 ? 'mid' : 'early');
+    this.say(t > 25 * 60 || L >= LIFT_TOP ? 'late' : t > 8 * 60 || L >= 1 ? 'mid' : 'early');
   }
 
   // ================= the talk wheel =================
