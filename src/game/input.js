@@ -4,6 +4,7 @@ export const input = {
   keys: {},
   pressed: {},
   mdx: 0, mdy: 0,
+  cx: undefined, cy: undefined, // where the pointer is, when the page hasn't got hold of it
   mouseDown: false, clicked: false, rclicked: false,
   locked: false,
   sens: 1,
@@ -43,13 +44,14 @@ export const input = {
       if (this.onLeaveAsked) this.onLeaveAsked();
     });
     window.addEventListener('mousemove', (e) => {
+      this.cx = e.clientX; this.cy = e.clientY;
       if (e.isTrusted) { if (!(e.buttons & 1)) this.mouseDown = false; heal(e); }
       if (!this.locked) return;
       const mx = e.movementX || 0, my = e.movementY || 0;
       if (Math.abs(mx) > 400 || Math.abs(my) > 400) return; // browser glitch spikes
       this.mdx += mx; this.mdy += my;
     });
-    window.addEventListener('mousedown', (e) => { if (e.button === 0) { this.mouseDown = true; this.clicked = true; } if (e.button === 2) this.rclicked = true; });
+    window.addEventListener('mousedown', (e) => { if (e.target && e.target.closest && e.target.closest('#clickcatch, #pause, #controls')) return; /* (a click on a menu, or to give the game the mouse back, does nothing in the building) */ if (e.button === 0) { this.mouseDown = true; this.clicked = true; } if (e.button === 2) this.rclicked = true; });
     window.addEventListener('mouseup', (e) => { if (e.button === 0) this.mouseDown = false; });
     window.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('pointerlockchange', () => {
@@ -132,7 +134,6 @@ export const input = {
       else if (act === 'inv') { if (this.onInvButton) this.onInvButton(); }
       else if (act === 'pause' && this.onPauseButton) this.onPauseButton();
       else if (act === 'talk' && this.onTalkButton) this.onTalkButton();
-      else if (act === 'back') this.workBack = true; // step back from the generator
       else if (act === 'close') this.clicked = true; // the X beside an open note: the same as a tap on it
     };
     root.addEventListener('touchstart', (e) => {
@@ -140,6 +141,7 @@ export const input = {
       for (const t of e.changedTouches) {
         const b = t.target && t.target.closest ? t.target.closest('.tb') : null;
         if (b) { btns.set(t.identifier, b); press(b, true); continue; }
+        if (this.workTouch && this.onX && this.onX(t.clientX, t.clientY)) { this.workBack = true; continue; } // (whatever the other fingers are doing)
         if (this.workTouch) { const u = t.clientX / window.innerWidth; this.workIds.set(t.identifier, u < PEEK_W ? 'L' : u > 1 - PEEK_W ? 'R' : 'act'); this.workHeld(); continue; }
         // with a note up, a thumb on the paper scrolls or taps it whichever side it's on; off the paper the left side still walks
         const pr = this.scrollEl ? this.scrollEl.getBoundingClientRect() : null;

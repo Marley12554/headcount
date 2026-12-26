@@ -207,7 +207,7 @@ export function controlCabinet(floor, B, g, needle) {
   const LEAN = [[-0.03, 0.01, -0.18], [0.0, 0.01, -0.18], [0.0, 0.0, -0.18], [0.03, 0.0, -0.19], [0.03, 0.0, -0.19]], lean = [0, 0, -0.2];
   const SAY = ['Pull the lever all the way down, let it up, repeat', 'Hold to crank it until it catches', 'Hold for more, let go for less. Keep it in the green', 'Hold to throw the breaker', ''];
   const panel = gen.panel = handsOn({
-    stand: [31.40, 5.0], off: [31.1, 31.6, 4.7, 5.3], look: LOOK,
+    stand: [31.40, 5.0], off: [31.1, 31.6, 4.7, 5.3], look: LOOK, corner: [FX - 0.03, floor.y + 1.7, 5.475],
     eye(dt, out) { const q = LEAN[gen.st]; for (let i = 0; i < 3; i++) lean[i] = damp(lean[i], q[i], 5, dt); out.x = 31.37; out.y = floor.y + 1.31 + lean[1]; out.z = 5.0 + lean[0]; out.yaw = -Math.PI / 2 - lean[0] * 0.6; out.pitch = lean[2]; return out; },
     enter() { hands(); letGo = true; hv.at = -1; hv.k = 0; for (let i = 0; i < 3; i++) lean[i] = LEAN[gen.st][i]; },
     close() { hand.visible = false; hv.at = -1; if (gen.st === 2 && gen.running) gen.left = 0; },

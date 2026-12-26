@@ -86,7 +86,7 @@ export function platformControls(floor, B, ST, { BX, BZ, px, onOut }) {
   // where the platform is from here, to keep an eye on it
   const aim = () => { const a = angleAt(ST.s), dx = BX + Math.sin(a) * R - S[0], dz = BZ + Math.cos(a) * R - S[1], y = ST.plat.position.y + 3.2 + 0.75 - 1.5; return [clamp(angDiff(FE, Math.atan2(-dx, -dz)), -1.1, 1.1) * 0.52, clamp(Math.atan2(y, Math.hypot(dx, dz)) * 0.55, -0.14, 0.12) - 0.09]; };
   const at = ST.ctl = handsOn({
-    stand: S, off: [S[0] - 0.35, S[0] + 0.12, S[1] - 0.35, S[1] + 0.35], look: { left: 2.75, right: 2.1, most: 3.1, w: 5.3 }, dim: 0.34, dimTo: 2.6,
+    stand: S, off: [S[0] - 0.35, S[0] + 0.12, S[1] - 0.35, S[1] + 0.35], look: { left: 2.75, right: 2.1, most: 3.1, w: 5.3 }, corner: [px - 0.18, Y + 1.41, BZ + 0.47], dim: 0.34, dimTo: 2.6,
     eye(dt, out) { const [a, b] = aim(); turn = damp(turn, a, 2.6, dt); nod = damp(nod, b, 2.6, dt); out.x = S[0]; out.y = Y + 1.5; out.z = S[1]; out.yaw = FE + turn; out.pitch = nod; out.front = FE; out.rise = 0.07; return out; },
     enter() { if (!fist) { fist = buildHand(GRIP.torch); fist.scale.setScalar(1.12); hand.add(fist); hand.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } }); } [turn, nod] = aim(); letGo = true; up = 0; },
     close() { hand.visible = false; if (drive) motorOn(false); },

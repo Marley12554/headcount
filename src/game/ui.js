@@ -1,5 +1,5 @@
 import { G } from './state.js';
-import { input } from './input.js';
+import { input, PEEK_W } from './input.js';
 import { KEYS, keySvg } from './keycolors.js';
 import { refFaceURL } from '../monster/face.js';
 let refURL = null;
@@ -43,7 +43,7 @@ export class UI {
     this.note = $('note'); this.paper = $('paper'); this.paperBody = $('paperBody');
     this.capT = 0; this.reading = null; this.readT = 0;
     this.vc = $('vcursor');
-    this.vcx = 0.5; this.vcy = 0.5;
+    this.vcx = 0.5; this.vcy = 0.5; input.onX = (x, y) => this.onX(x, y);
     this.invShow = false;
     this.black = $('black');
     this.stam = $('stam'); this.stamFill = this.stam ? this.stam.firstElementChild : null; this.stamW = -1; this.stamFullT = 9; this.stamShow = false; this.stamTired = false;
@@ -97,8 +97,26 @@ export class UI {
   work(on) {
     document.body.classList.toggle('working', on); this.wk = {};
     const seen = () => { try { return +localStorage.getItem('hc_peek') || 0; } catch (e) { return 0; } };
+    this.xs = null; if (!input.touchMode || !on) this.showCursor(on);
     this.peekT = on && !seen() ? 2.5 : 0; if (!on) document.body.classList.remove('peekHint');
   }
+  // the red X, off whatever you're working on: at its top right corner (nx, ny: where that is on the screen, -1 to 1), or as
+  // near to it as keeps clear of the edges, the task and, on a phone, the two sides you look round with. True with the cursor on it
+  workX(dt, nx, ny) {
+    const el = this.xEl || (this.xEl = $('workX')), W = window.innerWidth, H = window.innerHeight; let q = this.xs;
+    if (!q || (q.t -= dt) <= 0 || q.W !== W || q.H !== H) { // (measured now and then: it's the same for seconds on end)
+      const t = $('task'), b = t.getBoundingClientRect(), cs = getComputedStyle(el), n = q || {};
+      this.xs = q = Object.assign(n, { t: 0.25, W, H, s: el.offsetWidth || 48, top: parseFloat(cs.scrollMarginTop) || 0, b: t.classList.contains('show') && b.width ? b : null });
+    }
+    const h = q.s / 2, side = input.touchMode ? PEEK_W * W : 0, on = (v, a, z) => Math.min(z, Math.max(a, v));
+    const x0 = side + h + 8, x1 = W - side - h - 12, y0 = q.top + h + 12, y1 = H * 0.6; let x = on((nx + 1) / 2 * W, x0, x1), y = on((1 - ny) / 2 * H, y0, y1);
+    if (q.b && x + h + 12 > q.b.left && x - h - 12 < q.b.right && y - h - 10 < q.b.bottom) { const l = q.b.left - 12 - h, d = q.b.bottom + 10 + h; if (l >= x0 && x - l < d - y) x = l; else y = Math.min(d, y1); }
+    if (q.x === undefined) { q.x = x; q.y = y; } else { const k = 1 - Math.exp(-9 * dt); q.x += (x - q.x) * k; q.y += (y - q.y) * k; }
+    el.style.transform = `translate(${(q.x - h).toFixed(1)}px, ${(q.y - h).toFixed(1)}px)`;
+    if (input.touchMode) return false;
+    this.moveCursor(1 / 2.4); const over = this.onX(this.vcx * W, this.vcy * H); if (over !== q.over) { q.over = over; el.classList.toggle('on', over); } return over;
+  }
+  onX(x, y) { const q = this.xs; return !!q && q.x !== undefined && Math.abs(x - q.x) < q.s / 2 + 8 && Math.abs(y - q.y) < q.s / 2 + 8; }
   peeked() { if (this.didPeek) return; this.didPeek = true; try { localStorage.setItem('hc_peek', '1'); } catch (e) { /* private mode */ } }
   workState({ text, bar = null, warn = false }, away) {
     const w = this.wk || (this.wk = {}), el = this.workEl || (this.workEl = $('work')); if (!el) return;
@@ -167,7 +185,7 @@ export class UI {
       if (this.readT > 0.35 && (input.hit('KeyE') || input.clicked || input.hit('Escape') || moved)) this.closeNote();
     }
     // inventory: I (or the bag button) opens and closes it; the game keeps running behind it
-    if (input.hit('KeyI') && G.state === 'play') this.toggleInv();
+    if (input.hit('KeyI') && G.state === 'play' && !G.atWork) this.toggleInv();
     if (this.invOpen) {
       if (G.state !== 'play' || G.game.paused) this.toggleInv(false);
       else if (!input.touchMode) {
@@ -243,9 +261,10 @@ export class UI {
     if (G.audio) G.audio.play('paper', { vol: 0.5, rev: 0.1 });
   }
   showCursor(on) { this.vc.style.display = on ? 'block' : 'none'; if (on) { this.vcx = 0.5; this.vcy = 0.55; } }
-  moveCursor() {
-    this.vcx = Math.min(1, Math.max(0, this.vcx + input.mdx / window.innerWidth * (input.sens || 1)));
-    this.vcy = Math.min(1, Math.max(0, this.vcy + input.mdy / window.innerHeight * (input.sens || 1)));
+  moveCursor(k = 1) {
+    if (!input.locked && input.cx !== undefined) { this.vcx = input.cx / window.innerWidth; this.vcy = input.cy / window.innerHeight; } // (the page couldn't take the mouse)
+    else this.vcx = Math.min(1, Math.max(0, this.vcx + input.mdx / window.innerWidth * (input.sens || 1) * k));
+    if (input.locked || input.cx === undefined) this.vcy = Math.min(1, Math.max(0, this.vcy + input.mdy / window.innerHeight * (input.sens || 1) * k));
     this.vc.style.left = this.vcx * 100 + '%'; this.vc.style.top = this.vcy * 100 + '%';
   }
   fadeBlack(v, ms = 200) { this.black.style.transition = `opacity ${ms}ms`; this.black.style.opacity = v; }

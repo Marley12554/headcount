@@ -17,7 +17,9 @@ const r = await ev(() => {
   must(use(), 'Use steps you up to it'); must(Math.abs(P.peek) < 1e-6, 'and the E that did it is not a look behind');
   P.hand = true; sim(0.6); P.hand = false; sim(0.5); P.hand = true; sim(0.6); P.hand = false; sim(0.5);
   must(G.flag('noFuel') && gen.p < 0.05 && gen.st === 0, 'dry: no pressure, and you know there\'s no fuel');
-  I.pressed.KeyS = true; sim(1 / 30); I.pressed = {}; must(!P.open && !p.camAnim, 'a step takes you off it at once');
+  for (const k of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowDown', 'KeyX', 'KeyI']) { I.pressed[k] = I.keys[k] = true; sim(0.2); I.pressed = {}; sim(0.2); I.keys[k] = false; } must(P.open && !G.ui.invOpen, 'walking keys, and any other, do nothing');
+  const X = () => { const b = document.getElementById('workX').getBoundingClientRect(); return [(b.left + b.right) / 2, (b.top + b.bottom) / 2, b.width]; }, click = ([x, y]) => { G.ui.vcx = x / innerWidth; G.ui.vcy = y / innerHeight; I.locked = true; I.clicked = I.mouseDown = true; sim(1 / 30); I.clicked = I.mouseDown = false; };
+  { const [x, y] = X(); click([x - 90, y + 60]); must(P.open, 'a click beside the X is only work'); const n = gen.primes; click(X()); must(!P.open && !p.camAnim && gen.primes === n, 'the X takes you off it at once'); }
   G.setFlag('fuelValve'); sim(8); must(gen.fuel > 0.8, 'fuel\'s through');
   use(); let t0 = G.t; pump(3); const p3 = gen.p; must(p3 > 0.4 && gen.st === 0, `three pulls: ${p3.toFixed(2)}`);
   // the keys: Q and E look, held; Space and the mouse work it; your hand does nothing while you look
@@ -34,16 +36,17 @@ const r = await ev(() => {
   P.hand = false; sim(9); must(gen.st === 1 && !gen.running, 'left to it, it dies: crank it again'); const c2 = crank(); must(gen.st === 2 && c2 < c1, `quicker the second time (${c2.toFixed(1)} s)`);
   P.hand = true; sim(9); must(gen.st === 1, 'raced, it trips'); P.hand = false; sim(0.2); crank();
   const t1 = steer(); must(gen.st === 3, `held in the green: steady after ${t1.toFixed(1)} s`);
-  I.pressed.KeyA = true; sim(1 / 30); I.pressed = {}; sim(6); must(gen.st === 3 && gen.running && !P.open, 'steady, it runs on by itself when you step off');
+  sim(0.1); click(X()); sim(6); must(gen.st === 3 && gen.running && !P.open, 'steady, it runs on by itself when you step off');
   use(); P.hand = true; sim(0.5); P.hand = false; sim(1); must(G.flag('power'), 'the breaker: power'); sim(2); must(!P.open && !p.camAnim, 'and you\'re let go');
-  // thumbs: one on the middle works it, one on a side looks that way, both at once held apart; the button steps you back
+  // thumbs: one on the middle works it, one on a side looks that way, both at once held apart; the X takes you off
   G.flags.power = false; gen.st = 0; gen.p = 0; gen.running = false; I.setTouchMode(); document.body.classList.add('playing'); P.side = undefined; P.hand = undefined; use();
   const root = document.getElementById('touch'), W = innerWidth, H = innerHeight, touch = (type, id, x, y, target = root) => { const t = new Touch({ identifier: id, target, clientX: x * W, clientY: y * H }); target.dispatchEvent(new TouchEvent(type, { changedTouches: [t], touches: type === 'touchend' ? [] : [t], bubbles: true, cancelable: true })); };
   must(document.body.classList.contains('working') && getComputedStyle(document.getElementById('peekL')).display !== 'none', 'the sides are there to hold');
   const n0 = gen.primes; touch('touchstart', 1, 0.5, 0.6); sim(0.6); touch('touchend', 1, 0.5, 0.6); sim(0.4); must(gen.primes === n0 + 1, 'a thumb on the middle pulls the lever');
   touch('touchstart', 2, 0.95, 0.5); sim(1); must(P.peek > 0.95, 'held on the right: you look right'); touch('touchstart', 1, 0.5, 0.6); sim(0.6); must(gen.primes === n0 + 1, 'the other thumb does nothing meanwhile'); touch('touchend', 2, 0.95, 0.5); sim(1.3); must(Math.abs(P.peek) < 0.03 && gen.primes === n0 + 2, 'let go, and the other thumb is working again'); touch('touchend', 1, 0.5, 0.6);
   touch('touchstart', 3, 0.05, 0.05); sim(1); must(P.peek < -0.95, 'the left side, right up in the corner'); touch('touchend', 3, 0.05, 0.05); sim(1);
-  const back = document.getElementById('tbBack'), bb = back.getBoundingClientRect(); must(bb.width > 60 && bb.left > W * 0.24 && bb.right < W * 0.76, 'Step back is clear of both sides'); touch('touchstart', 4, 0.5, 0.95, back); touch('touchend', 4, 0.5, 0.95, back); sim(0.1); must(!P.open && !I.workTouch, 'and it steps you back');
+  const xr = document.getElementById('workX').getBoundingClientRect(); must(xr.width >= 44 && xr.left > W * 0.24 && xr.right < W * 0.76 && xr.top >= 8, `the X is big enough and clear of both sides (${xr.width} px)`);
+  touch('touchstart', 1, 0.5, 0.6); touch('touchstart', 2, 0.95, 0.5); sim(0.3); const n1 = gen.primes; touch('touchstart', 4, (xr.left + xr.right) / 2 / W, (xr.top + xr.bottom) / 2 / H); sim(1 / 30); must(!P.open && !I.workTouch && gen.primes === n1, 'with a finger on the work and one looking round, a tap on it takes you off'); for (const k of [1, 2, 4]) touch('touchend', k, 0.5, 0.5); sim(0.3); must(!P.open && !p.camAnim && !I.joyX && !I.joyY, '  and the fingers still down do nothing');
   must(!document.body.classList.contains('peekHint'), 'the lit sides are gone');
   use(); must(!document.body.classList.contains('peekHint'), 'and once you\'ve used them they don\'t light up again'); P.leave();
   out.push(`all of it, with the tests: ${(G.t - t0).toFixed(0)} s`);

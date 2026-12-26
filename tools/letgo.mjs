@@ -1,7 +1,6 @@
 // What's held when the game loses you: keys, a mouse button or a finger, as the window goes, the page is hidden, the game
 // pauses or the mouse is taken away. Nothing may go on by itself afterwards, and nothing may come of letting go that way.
-// And getting off a job you do by hand: a step pressed at any moment of stepping up to it takes you off, the one that
-// walked you there doesn't. Real frames and real key, mouse and touch events, at the generator (the others share its code).
+// And getting off a job you do by hand: the red X does it, at any moment, and no key does. Real frames and real key, mouse and touch events, at the generator (the others share its code).
 // usage: npm run dev && CHROME_PATH=... NO_DRAW=1 node tools/letgo.mjs    (about 1 min)
 import { open } from './harness.mjs';
 let bad = 0; const must = (ok, l, v) => { if (!ok) bad++; console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${l}${ok || v === undefined ? '' : ' ' + JSON.stringify(v)}`); };
@@ -12,10 +11,12 @@ await ev(() => { const G = __G, T = G.tower; G.input.lock = () => {}; G.monster.
   window.S = () => ({ at: !!G.atWork, x: +G.player.pos.x.toFixed(3), z: +G.player.pos.z.toFixed(3), keys: Object.keys(G.input.keys).filter((k) => G.input.keys[k]), mouse: G.input.mouseDown, paused: G.game.paused, w: G.input.workTouch && { ...G.input.workTouch }, joy: [G.input.joyX, G.input.joyY], p: gen.p }); put(); });
 await sleep(900); const S = () => ev(() => S());
 const atWork = (on = true) => page.waitForFunction((v) => !!__G.atWork === v, on, { timeout: 6000, polling: 20 }).then(() => true, () => false);
-console.log('getting off it');
-for (const ms of [0, 60, 160, 400]) for (const k of ['KeyW', 'ArrowDown']) { await ev(() => put()); await sleep(250); await K.down('KeyE'); await atWork(); await K.up('KeyE'); if (ms) await sleep(ms); await K.down(k); must(await atWork(false), `${k} ${ms} ms after stepping up, and held: off it`); await K.up(k); }
-await ev(() => put()); await sleep(250); await K.down('KeyW'); await sleep(120); await K.down('KeyE'); must(await atWork(), 'walking in on W, then E: at it'); await K.up('KeyE'); await sleep(1100); must((await S()).at, '  still holding W: still at it'); await K.down('KeyS'); must(await atWork(false), '  S as well: off it'); await K.up('KeyS'); await K.up('KeyW');
-await ev(() => put()); await sleep(250); await K.down('KeyW'); await K.down('KeyE'); await atWork(); await K.up('KeyE'); await sleep(700); await K.up('KeyW'); await sleep(80); await K.down('KeyW'); must(await atWork(false), '  W let go and pressed again: off it'); await K.up('KeyW');
+console.log('getting off it: the X, and only that');
+const step = async (w) => { await ev(() => put()); await sleep(250); if (w) { await K.down('KeyW'); await sleep(120); } await K.down('KeyE'); await atWork(); await K.up('KeyE'); }, X = () => ev(() => { const b = document.getElementById('workX').getBoundingClientRect(); return [(b.left + b.right) / 2, (b.top + b.bottom) / 2]; });
+await step(true); await sleep(700); must((await S()).at, 'walking in on W, and still holding it: at it'); for (const k of ['KeyA', 'KeyS', 'KeyD', 'ArrowUp']) { await K.down(k); await sleep(120); await K.up(k); } await K.up('KeyW'); await K.down('KeyW'); await sleep(200); must((await S()).at, '  every walking key, held or pressed: still at it');
+let q = await X(); await M.move(q[0], q[1]); await sleep(120); must(await ev(() => document.getElementById('workX').classList.contains('on')), '  the cursor on the X lights it'); const p0 = (await S()).p; await M.down(); must(await atWork(false), '  a click on it: off'); await sleep(350); let s0 = await S(); must(Math.hypot(s0.x - 30.9, s0.z - 5) > 0.1, '  and W, still held, walks'); await K.up('KeyW'); must(s0.p === p0, '  the click did no work', [p0, s0.p]); await M.up();
+for (const ms of [0, 60, 160]) { await M.move(430, 150); await step(); await sleep(40); q = await X(); await M.move(q[0], q[1]); if (ms) await sleep(ms); await M.click(q[0], q[1]); must(await atWork(false), `clicked ${ms} ms after it's up, while still stepping in: off`); }
+await M.move(430, 150);
 console.log('held, and cut off');
 const cuts = { 'the window goes': () => window.dispatchEvent(new Event('blur')), 'the page is hidden': () => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; }, 'the game pauses': () => __G.game.pause(), 'the mouse is taken away': () => document.dispatchEvent(new Event('pointerlockchange')) };
 for (const [n, f] of Object.entries(cuts)) {

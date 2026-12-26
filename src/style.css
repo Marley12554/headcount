@@ -278,9 +278,15 @@ body.working #work { display: flex; }
 #work .keys { display: flex; gap: calc(22px * var(--ui)); font: 400 calc(13.5px * var(--ui))/1 'Helvetica Neue', Arial, sans-serif; color: rgba(236,229,210,.8); }
 #work .keys kbd { font-size: calc(11.5px * var(--ui)); padding: calc(3px * var(--ui)) calc(6px * var(--ui)); margin-right: calc(4px * var(--ui)); border-color: rgba(243,229,171,.6); }
 body.working #hotbar, body.working #hotName, body.working #stam, body.working #stamIcon, body.working #usePrompt, body.working #useFrame, body.working #reticle, body.working #crouchInd { opacity: 0 !important; pointer-events: none !important; }
-body.working #joy, body.working .tb:not(#tbPause):not(#tbBack) { display: none !important; }
-#tbBack { display: none; }
-body.working #tbBack { display: flex; left: 50%; right: auto; bottom: calc(10px + env(safe-area-inset-bottom)); width: auto; height: 36px; margin: 0; transform: translateX(-50%); padding: 0 18px; border-radius: 18px; font: 500 14.5px/1 'Helvetica Neue', Arial, sans-serif; color: rgba(240,232,215,.9); background: rgba(10,10,10,.5); border: 1px solid rgba(230,222,205,.35); }
+body.working #joy, body.working .tb:not(#tbPause) { display: none !important; }
+/* off it: a red X at its top right corner, like any window's (placed by ui.js, workX) */
+#workX { position: absolute; left: 0; top: 0; width: calc(46px * var(--ui)); height: calc(46px * var(--ui)); box-sizing: border-box; border-radius: calc(9px * var(--ui)); background: #b51f1a; border: calc(1.6px * var(--ui)) solid rgba(255,225,215,.75); box-shadow: 0 0 0 1px rgba(0,0,0,.55), 0 calc(2px * var(--ui)) calc(10px * var(--ui)) rgba(0,0,0,.6); display: none; scroll-margin-top: env(safe-area-inset-top); }
+body.working #workX { display: block; }
+#workX svg { display: block; width: 100%; height: 100%; fill: none; stroke: #fff; stroke-width: 4.2; stroke-linecap: round; }
+#workX.on { background: #e2332b; border-color: #fff; }
+body.touch #workX { width: 52px; height: 52px; border-radius: 10px; border-width: 1.6px; }
+body.working { cursor: none; }
+body.working #vcursor { width: calc(15px * var(--ui)); height: calc(15px * var(--ui)); margin: calc(-7.5px * var(--ui)) 0 0 calc(-7.5px * var(--ui)); border: calc(2px * var(--ui)) solid #fff; background: rgba(255,255,255,.22); box-shadow: 0 0 0 calc(1.5px * var(--ui)) rgba(0,0,0,.75), inset 0 0 0 calc(1.2px * var(--ui)) rgba(0,0,0,.6); z-index: 2; }
 /* the two sides of the screen, to look over your shoulder (input.js, PEEK_W): white at the edge, thinning out to nothing */
 .peekz { position: absolute; top: 0; bottom: 0; width: 24%; display: flex; align-items: center; pointer-events: none; opacity: 0; transition: opacity .7s ease; }
 #peekL { left: 0; justify-content: flex-start; background: linear-gradient(to right, rgba(255,255,255,.34), rgba(255,255,255,.17) 38%, rgba(255,255,255,.05) 74%, transparent); }
@@ -398,10 +404,10 @@ body.touch #lines > #caption { max-width: 78%; font-size: var(--say); letter-spa
 body.touch #hotName { font-size: 14px; white-space: nowrap; }
 /* on a phone the task sits under the row of small buttons, over the thumb's */
 body.touch #task { right: calc(20px + env(safe-area-inset-right)); top: calc(56px + env(safe-area-inset-top)); max-width: min(230px, 30vw); font-size: 14.5px; line-height: 1.25; gap: 7px; }
-body.touch #work { bottom: calc(56px + env(safe-area-inset-bottom)); }
+body.touch #work { bottom: calc(18px + env(safe-area-inset-bottom)); }
 body.touch #work .keys { display: none; }
 body.touch #work b { font-size: 15.5px; } body.touch #work .ask i { width: 190px; height: 4px; }
-body.touch.working #lines { bottom: calc(96px + env(safe-area-inset-bottom)); }
+body.touch.working #lines { bottom: calc(58px + env(safe-area-inset-bottom)); }
 body.touch #task i { width: 13px; height: 13px; margin-top: 2.6px; border-width: 1.4px; border-radius: 3px; }
 body.touch #task.done span { background-size: 100% 1.4px; }
 body.touch #hotbar .hs b { font-size: 9px; left: 3px; top: 2px; }

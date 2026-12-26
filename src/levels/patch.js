@@ -216,7 +216,7 @@ export function boarded(floor, wc, X, zc, { opened, knock }) {
     setArm(hid > 0.002 ? mix(held, DOWN, ease(hid)) : held); rig.visible = hid < 0.985; void sx; void sy;
   }
   const at = wc.at = handsOn({
-    stand: [X, zc - 1.1], off: [X - 0.3, X + 0.3, zc - 1.45, zc - 0.75], look: { left: 1.62, right: 1.62 }, dim: 0.27,
+    stand: [X, zc - 1.1], off: [X - 0.3, X + 0.3, zc - 1.45, zc - 0.75], look: { left: 1.62, right: 1.62 }, corner: [X - 0.5, y + 1.95, FZ], dim: 0.27,
     eye(dt, out) { out.x = X; out.y = y + EYE[1] - 0.012 * Math.max(0, kick); out.z = EYE[2] + 0.03 * kick - 0.02 * w - 0.035 * lean; out.yaw = Math.PI; out.pitch = -0.17 + 0.03 * w - 0.025 * kick; out.rise = 0.08; return out; },
     enter() { hands(); letGo = true; w = lean = 0; sw = -1; ripT = 0; hid = 1; held = READY; setArm(DOWN); rig.visible = true; },
     close() { rig.visible = false; w = lean = 0; sw = -1; },

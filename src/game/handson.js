@@ -2,7 +2,10 @@
 // platform's controls (levels/roof.js). Use steps you up to it; from there it's one button (mouse, Space, or a thumb on the
 // middle of the screen), held and let go. The building goes on round you the whole time. Q and E (or a thumb on either side
 // of the screen) look back over that shoulder for as long as they're held: your hand can't work while you look, but looking
-// never costs you the job. Any step moves you off, facing whichever way you were looking.
+// never costs you the job. The red X at its top right corner takes you off, facing whichever way you were looking (the user:
+// a button you click or tap, not a key, and walking keys do nothing). With a mouse there's a cursor for it, drawn by the game:
+// the page keeps hold of the mouse, so there's nothing to win back afterwards.
+import * as THREE from 'three';
 import { G } from './state.js';
 import { input } from './input.js';
 import { clamp, damp, lerp, angDiff } from '../util.js';
@@ -35,12 +38,12 @@ export function peekPose(k, base, out, { left = 1.45, right = 1.8, front = base.
 }
 
 // ---------------- standing at it ----------------
-const STEP = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 // o.stand [x, z]     where your feet are (world)
 // o.off [x0, x1, z0, z1]  how far from there you can be when you step off it
 // o.eye(dt, out)     where your eyes are, not looking round: x, y, z, yaw, pitch (and front, rise: see peekPose)
 // o.dim, o.dimTo     how far your light is turned down for it, so its hot spot doesn't bleach what you're working on,
 //                    and out to what distance
+// o.corner [x, y, z]  the top right corner of it, for the X (world)
 // o.look             { left, right, w }: how far round each look goes, and how briskly (6.2; less is slower)
 // o.work(dt, press, away)  press: the button's held. away: you're looking round
 // o.show()           what the foot of the screen says: { text, bar (0 to 1, or null for none), warn }
@@ -49,12 +52,12 @@ const STEP = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft
 // The thing it gives back: open, peek, look, view; hand and side drive it from a test; enter, leave
 export function handsOn(o) {
   const look = new Peek(), base = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, pose = {};
-  let anim = null, inK = 0, from = null, eHeld = false, out = false, cuts = 0, hush = 0; const old = new Set();
+  let anim = null, inK = 0, from = null, eHeld = false, cuts = 0, hush = 0; const lens = new THREE.PerspectiveCamera(), corner = new THREE.Vector3();
   const at = { get open() { return !!anim; }, look, hand: undefined, side: undefined, shake: 0, enter, leave, tick, get peek() { return look.x; }, get view() { return o.eye(0, base); } };
   function enter() {
     const p = G.player, c = G.cam;
     from = { x: c.position.x, y: c.position.y, z: c.position.z, yaw: p.yaw, pitch: p.pitch, px: p.pos.x, pz: p.pos.z }; inK = 0; look.x = look.v = 0; eHeld = true; at.shake = 0;
-    out = false; old.clear(); for (const k of STEP) if (input.down(k)) old.add(k); cuts = input.cuts; hush = 0;
+    cuts = input.cuts; hush = 0;
     if (o.enter) o.enter(); o.eye(0, base);
     if (G.flashlight) G.flashlight.q.copy(c.quaternion);
     input.setWork(true); input.runLatch = false; input.crouchLatch = false; p.vel.set(0, 0);
@@ -70,10 +73,11 @@ export function handsOn(o) {
   function frame(dt) {
     const p = G.player, c = G.cam;
     if (G.state !== 'play') { close(); return false; }
-    // any step takes you off it, also one you press while you're still stepping up to it, held or not. The key that walked
-    // you here doesn't, until you've let go of it
-    for (const k of STEP) { if (!input.down(k)) old.delete(k); if (input.hit(k) || input.down(k) && !old.has(k)) out = true; }
-    if (inK >= 0.5 && (out || input.workBack || G.ui.invOpen)) { input.workBack = false; leave(); return false; }
+    // the red X takes you off it, at once, and nothing else you can press does: walking keys do nothing here. It sits at the
+    // top right corner of the thing, where that is when you're facing the work, and stays there while you look round
+    o.eye(0, base); lens.fov = c.fov; lens.aspect = c.aspect; lens.updateProjectionMatrix(); lens.position.set(base.x, base.y, base.z); lens.rotation.set(base.pitch, base.yaw, 0, 'YXZ'); lens.updateMatrixWorld(); corner.set(...o.corner).project(lens);
+    const onX = G.ui.workX(dt, corner.x, corner.y); if (onX && input.clicked) input.workBack = true;
+    if (input.workBack) { input.workBack = false; input.clicked = false; leave(); return false; }
     if (!input.down('KeyE')) eHeld = false;
     const I = input.workTouch || {}, L = input.down('KeyQ') || I.L, R = (input.down('KeyE') && !eHeld) || I.R;
     const side = at.side !== undefined ? at.side : (R ? 1 : 0) - (L ? 1 : 0), press = !!(at.hand !== undefined ? at.hand : input.down('Space') || input.mouseDown || I.act);
