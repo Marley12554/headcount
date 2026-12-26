@@ -38,7 +38,7 @@ export function strike() {
   if (pen) { pen.t = 1e9; tick(0); }
   const L = lines(), r = rng(letters.length * 977 + 5); let h = '', t = 0.3;
   for (const l of L) {
-    const y = l.y + l.h * 0.56, w = l.b - l.a, dur = 0.1 + w / 900, k = l.h * 0.1, j = () => (r() - 0.5) * 2 * k, a = l.a - 3 - r() * 3, b = l.b + 3 + r() * 5;
+    const y = l.y + l.h * 0.56, w = l.b - l.a, dur = 0.1 + w / 900, k = l.h * 0.17, j = () => (r() - 0.5) * 2 * k, a = l.a - 3 - r() * 3, b = l.b + 3 + r() * 5;
     h += `<path pathLength="1" style="animation-duration:${dur.toFixed(2)}s;animation-delay:${t.toFixed(2)}s" d="M${a.toFixed(1)} ${(y + j() * 0.7).toFixed(1)} C${(a + w * 0.3).toFixed(1)} ${(y + (j() - k) * 2).toFixed(1)} ${(a + w * 0.62).toFixed(1)} ${(y + (j() + k) * 2).toFixed(1)} ${b.toFixed(1)} ${(y + j() - k * 0.6).toFixed(1)}"/>`; t += dur + 0.09;
   }
   el.querySelector('.pen').innerHTML = h; return L.length;

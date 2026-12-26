@@ -13,8 +13,8 @@ const r = await ev(() => {
   const B = T.BASEMENT, P = T.PEOPLE, X = T.EXEC, R = T.ROOF;
   run(3);
   step('shut in', () => { at(B, 40, 31); G.setFlag('sealed'); }, 'anything in the dark');
-  step('no fuel', () => G.setFlag('noFuel'), 'Fuel Storage');
-  step('not primed', () => { G.setFlag('fuelValve'); G.setFlag('noPrime'); }, 'pumping up');
+  step('no fuel', () => G.setFlag('noFuel'), 'coming through');
+  G.setFlag('fuelValve'); // (that she wants priming is on the pad and the dial, not in your mouth)
   step('power', () => G.game.powerOn(), 'took people up');
   step('lift', () => G.setFlag('liftReset'), 'There it goes');
   step('people floor', () => at(P, 24, 10.5), 'what they called it', 8);

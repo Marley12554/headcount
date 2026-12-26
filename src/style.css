@@ -111,6 +111,10 @@ body.touch #hotbar { pointer-events: auto; }
 #paper.sticky { background: #e3d37a; width: min(calc(330px * var(--ui)), 70vw); padding: calc(34px * var(--ui)); }
 #paper.email { font-family: Arial, sans-serif; font-size: calc(14.5px * var(--ui)); }
 #paper.log { background: #cfcab8; }
+/* a page of somebody's notepad (jotter.js), in their hand */
+#paper.pad { --l: calc(32px * var(--ui)); width: min(calc(520px * var(--ui)), 74vw); padding: calc(34px * var(--ui)) calc(30px * var(--ui)) calc(16px * var(--ui)); font: 400 calc(var(--l) * .92)/var(--l) 'Hand', 'Bradley Hand', cursive; color: #23293c; background: radial-gradient(circle at 50% 11px, #14120e 3px, transparent 3.7px) 0 0 / 16px 22px repeat-x, repeating-linear-gradient(transparent 0 calc(var(--l) - 1px), rgba(66,92,130,.3) calc(var(--l) - 1px) var(--l)) 0 calc(var(--l) * .95), #cfc6aa; }
+#paper.pad h1 { font: inherit; font-size: 1.16em; letter-spacing: 0; text-transform: none; margin: 0; text-decoration: underline; text-decoration-thickness: .06em; text-underline-offset: .16em; }
+#paper.pad p { margin: 0; padding-left: calc(20px * var(--ui)); } #paper.pad p.it::before { content: '-'; position: absolute; margin-left: calc(-19px * var(--ui)); }
 #paper.print { background: #e6e4dc; }
 #paper .strike { text-decoration: line-through; opacity: .7; }
 #paper .stamp { display: inline-block; border: calc(3px * var(--ui)) solid rgba(150,30,25,.7); color: rgba(150,30,25,.75); font-family: Arial, sans-serif; font-weight: bold; padding: calc(4px * var(--ui)) calc(10px * var(--ui)); transform: rotate(-8deg); letter-spacing: .15em; margin-top: calc(8px * var(--ui)); }
@@ -274,17 +278,8 @@ body.touch #paper { width: min(calc(560px * var(--ui)), 86vw); padding: calc(26p
 /* ---------- at the generator's controls (genpanel.js) ---------- */
 #work { position: absolute; left: 50%; bottom: calc(calc(26px * var(--ui)) + env(safe-area-inset-bottom)); transform: translateX(-50%); display: none; flex-direction: column; align-items: center; gap: calc(12px * var(--ui)); color: #f1ead6; text-shadow: 0 0 calc(5px * var(--ui)) rgba(0,0,0,.95), 0 0 calc(2px * var(--ui)) #000; white-space: nowrap; }
 body.working #work { display: flex; }
-#work .ask { display: flex; flex-direction: column; align-items: center; gap: calc(9px * var(--ui)); transition: opacity .15s; }
-#work .ask div { display: flex; align-items: center; gap: calc(10px * var(--ui)); }
-#work .ask { position: relative; isolation: isolate; }
-#work .ask::before { content: ''; position: absolute; z-index: -1; inset: calc(-20px * var(--ui)) calc(-60px * var(--ui)); background: radial-gradient(closest-side, rgba(8,7,5,.72), rgba(8,7,5,.5) 55%, rgba(8,7,5,0)); } /* (readable on a pale wall under the flashlight) */
-#work.none .ask { opacity: 0; }
-#work b { font: 500 calc(18px * var(--ui))/1.25 'Helvetica Neue', Arial, sans-serif; }
-#work.drop b { color: #ffd98a; }
-#work .how, #work kbd { font: 700 calc(12.5px * var(--ui))/1 'Helvetica Neue', Arial, sans-serif; border: calc(1.6px * var(--ui)) solid #f3e5ab; color: #fbf1c8; border-radius: calc(5px * var(--ui)); padding: calc(5px * var(--ui)) calc(7px * var(--ui)); background: rgba(12,10,8,.75); }
-#work .how:empty { display: none; }
-#work .ask i { width: calc(250px * var(--ui)); height: calc(4px * var(--ui)); border-radius: 9px; background: rgba(243,229,171,.22); overflow: hidden; }
-#work .ask u { display: block; height: 100%; width: 0; background: #f3e5ab; border-radius: 9px; }
+#work.none { visibility: hidden; }
+#work kbd { font: 700 calc(12.5px * var(--ui))/1 'Helvetica Neue', Arial, sans-serif; border: calc(1.6px * var(--ui)) solid #f3e5ab; color: #fbf1c8; border-radius: calc(5px * var(--ui)); padding: calc(5px * var(--ui)) calc(7px * var(--ui)); background: rgba(12,10,8,.75); }
 #work .keys { display: flex; gap: calc(22px * var(--ui)); font: 400 calc(13.5px * var(--ui))/1 'Helvetica Neue', Arial, sans-serif; color: rgba(236,229,210,.8); }
 #work .keys kbd { font-size: calc(11.5px * var(--ui)); padding: calc(3px * var(--ui)) calc(6px * var(--ui)); margin-right: calc(4px * var(--ui)); border-color: rgba(243,229,171,.6); }
 body.working #hotbar, body.working #hotName, body.working #stam, body.working #stamIcon, body.working #usePrompt, body.working #useFrame, body.working #reticle, body.working #crouchInd { opacity: 0 !important; pointer-events: none !important; }
@@ -297,6 +292,7 @@ body.working #workX { display: block; }
 body.touch #workX { width: 52px; height: 52px; border-radius: 10px; border-width: 1.6px; }
 body.working { cursor: none; }
 body.working #vcursor { width: calc(15px * var(--ui)); height: calc(15px * var(--ui)); margin: calc(-7.5px * var(--ui)) 0 0 calc(-7.5px * var(--ui)); border: calc(2px * var(--ui)) solid #fff; background: rgba(255,255,255,.22); box-shadow: 0 0 0 calc(1.5px * var(--ui)) rgba(0,0,0,.75), inset 0 0 0 calc(1.2px * var(--ui)) rgba(0,0,0,.6); z-index: 2; }
+body.working #vcursor.on { transform: scale(1.35); background: rgba(255,255,255,.45); }
 /* the two sides of the screen, to look over your shoulder (input.js, PEEK_W): white at the edge, thinning out to nothing */
 .peekz { position: absolute; top: 0; bottom: 0; width: 24%; display: flex; align-items: center; pointer-events: none; opacity: 0; transition: opacity .7s ease; }
 #peekL { left: 0; justify-content: flex-start; background: linear-gradient(to right, rgba(255,255,255,.34), rgba(255,255,255,.17) 38%, rgba(255,255,255,.05) 74%, transparent); }
@@ -417,7 +413,6 @@ body.touch #task { --t: calc(25px * var(--rui)); --lh: calc(21.5px * var(--rui))
 body.touch.working #task { --t: calc(22px * var(--rui)); --lh: calc(19px * var(--rui)); top: calc(calc(14px * var(--rui)) + env(safe-area-inset-top)); right: calc(calc(66px * var(--rui)) + env(safe-area-inset-right)); max-width: min(calc(200px * var(--rui)), 30vw); } /* (up beside the settings, off the arrows you look round by) */
 body.touch #work { bottom: calc(18px + env(safe-area-inset-bottom)); }
 body.touch #work .keys { display: none; }
-body.touch #work b { font-size: 15.5px; } body.touch #work .ask i { width: 190px; height: 4px; }
 body.touch.working #lines { bottom: calc(58px + env(safe-area-inset-bottom)); }
 body.touch #hotbar .hs b { font-size: 9px; left: 3px; top: 2px; }
 body.touch #usePrompt .lbl { font-size: 15px; padding: 4px 9px; border-radius: 5px; }
@@ -428,6 +423,7 @@ body.touch #fps { font-size: 11px; }
 body.touch .pwheel .opt text { font-size: 10.4px; letter-spacing: .01em; }
 body.touch .pwheel .hubt { font-size: 8.4px; letter-spacing: .1em; }
 body.touch #paper { font-size: 16px; line-height: 1.5; }
+body.touch #paper.pad { --l: clamp(22px, 6.6vh, 30px); width: min(520px, 72vw); padding: 28px 22px 8px; font-size: calc(var(--l) * .96); line-height: var(--l); }
 body.touch #paper .hdr, body.touch #paper table { font-size: 14px; }
 /* small print set on the note itself */
 body.touch #paper [style*='font-size:11px'], body.touch #paper [style*='font-size:12px'] { font-size: 13px !important; }

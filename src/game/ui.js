@@ -103,7 +103,8 @@ export class UI {
   // the red X, off whatever you're working on: at its top right corner (nx, ny: where that is on the screen, -1 to 1), or as
   // near to it as keeps clear of the edges, the task and, on a phone, the two sides you look round with. True with the cursor on it
   // inn: 1 to sit fully on the thing, inside the corner; 0 to sit astride it
-  workX(dt, nx, ny, inn = 1) {
+  // keep: something on it that has to stay in sight (-1 to 1 too)
+  workX(dt, nx, ny, inn = 1, keep = null) {
     const el = this.xEl || (this.xEl = $('workX')), W = window.innerWidth, H = window.innerHeight; let q = this.xs;
     if (!q || (q.t -= dt) <= 0 || q.W !== W || q.H !== H) { // (measured now and then: it's the same for seconds on end)
       const t = $('task'), b = { left: t.offsetLeft, right: t.offsetLeft + t.offsetWidth, bottom: t.offsetTop + t.offsetHeight }, cs = getComputedStyle(el), n = q || {};
@@ -111,7 +112,7 @@ export class UI {
     }
     const h = q.s / 2, u = q.s / 46, gap = input.touchMode ? 12 : 40 * u, side = input.touchMode ? PEEK_W * W : 0, on = (v, a, z) => Math.min(z, Math.max(a, v));
     const x0 = side + h + 8, x1 = W - side - h - 12, y0 = q.top + h + (input.touchMode ? 12 : 20 * u), y1 = H * 0.6, k0 = inn * (h + (input.touchMode ? 0 : 8 * u)); let x = on((nx + 1) / 2 * W - k0, x0, x1), y = on((1 - ny) / 2 * H + k0, y0, y1);
-    if (q.b && x + h + gap > q.b.left && x - h - gap < q.b.right && y - h - Math.min(gap, 30 * u) < q.b.bottom) { const l = q.b.left - gap - h, d = q.b.bottom + Math.min(gap, 30 * u) + h; if (l >= x0 && x - l < d - y) x = l; else y = Math.min(d, y1); }
+    if (q.b && x + h + gap > q.b.left && x - h - gap < q.b.right && y - h - Math.min(gap, 30 * u) < q.b.bottom) { const l = q.b.left - gap - h, d = q.b.bottom + Math.min(gap, 30 * u) + h; const hides = keep && Math.abs((keep.x + 1) / 2 * W - l) < h + 14 && Math.abs((1 - keep.y) / 2 * H - y) < h + 14; if (l >= x0 && x - l < d - y && !hides) x = l; else y = Math.min(d, y1); }
     if (q.x === undefined) { q.x = x; q.y = y; } else { const k = 1 - Math.exp(-9 * dt); q.x += (x - q.x) * k; q.y += (y - q.y) * k; }
     el.style.transform = `translate(${(q.x - h).toFixed(1)}px, ${(q.y - h).toFixed(1)}px)`;
     if (input.touchMode) return false;
@@ -119,14 +120,9 @@ export class UI {
   }
   onX(x, y) { const q = this.xs; return !!q && q.x !== undefined && Math.abs(x - q.x) < q.s / 2 + 8 && Math.abs(y - q.y) < q.s / 2 + 8; }
   peeked() { if (this.didPeek) return; this.didPeek = true; try { localStorage.setItem('hc_peek', '1'); } catch (e) { /* private mode */ } }
-  workState({ text, bar = null, warn = false }, away) {
-    const w = this.wk || (this.wk = {}), el = this.workEl || (this.workEl = $('work')); if (!el) return;
-    const what = away ? '' : text || ''; warn = !!warn;
-    if (what !== w.what || warn !== w.warn) { w.what = what; w.warn = warn; if (what) el.querySelector('b').textContent = what; el.classList.toggle('none', !what); el.classList.toggle('drop', warn); }
-    const h = input.touchMode ? '' : 'Hold click'; if (h !== w.how) { w.how = h; el.querySelector('.how').textContent = h; }
-    const has = bar !== null; if (has !== w.bar) { w.bar = has; el.querySelector('i').style.visibility = has ? '' : 'hidden'; }
-    const q = Math.round((bar || 0) * 200) / 200; if (q !== w.q) { w.q = q; el.querySelector('u').style.width = q * 100 + '%'; }
-  }
+  vcOn(on) { if (on !== this.vcHot) { this.vcHot = on; this.vc.classList.toggle('on', on); } }
+  // the look-behind keys, out of the way while you're using them
+  workKeys(on) { if (on !== this.wkOn) { this.wkOn = on; (this.workEl || (this.workEl = $('work'))).classList.toggle('none', !on); } }
   updateHotbar(dt) {
     const hb = this.hotbar || (this.hotbar = $('hotbar'));
     if (!hb) return;

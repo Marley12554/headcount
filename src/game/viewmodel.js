@@ -147,7 +147,7 @@ export class Viewmodel {
   update(dt) {
     const p = G.player, ui = G.ui;
     if (!p) return;
-    const at = p.camAnim && p.camAnim.hands; // at the generator: the right hand's on the controls, out in the world; the left has the light
+    const at = p.camAnim && p.camAnim.hands && !(G.atWork && G.atWork.reading); // at the generator: the right hand's on the controls, out in the world; the left has the light
     const playing = G.state === 'play' && (!p.camAnim || at) && !(ui && (ui.reading || ui.invOpen)) && !(G.game && G.game.paused);
     this.hideK = damp(this.hideK, playing ? 1 : 0, playing ? 7 : 12, dt);
     const lightOK = !p.noLight;

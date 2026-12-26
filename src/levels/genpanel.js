@@ -12,11 +12,12 @@ import { G } from '../game/state.js';
 import { M } from '../render/materials.js';
 import { canvasTex } from '../render/textures.js';
 import { keep } from '../game/save.js';
-import { note, sign, wait } from '../game/things.js';
+import { sign, wait } from '../game/things.js';
+import { jotter } from '../game/jotter.js';
 import { buildHand, GRIP } from '../game/hands.js';
 import { handsOn, ease as smooth } from '../game/handson.js';
 import { pipeRun } from './common.js';
-import { clamp, damp } from '../util.js';
+import { clamp, damp, lerp } from '../util.js';
 
 const HZ = [57, 63], NEED = 6, PULLS = 6; // the green, how long it has to be held there (s), and full pulls to prime it
 // (as far as each look needs to go: the doors are behind you on the right, the way round the back of the generator is on your left)
@@ -106,8 +107,8 @@ export function controlCabinet(floor, B, g, needle) {
   slot(BZ, BY, 0.24, 'BREAKER', 'ON', 'OFF', '#e4e0d0');
   const brk = new THREE.Group(); brk.position.set(FX, BY - 0.068, BZ); floor.group.add(brk);
   { const c = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.022, 0.05), M('steel')); c.position.x = -0.014; brk.add(c); bar(brk, 0, 0, 0.12, 'door_fire'); }
-  // the instruction card and the warning, on the side you see as you come in
-  note(floor, 'b2_panel', 32.3, 1.35, 5.4785, { flat: false, ry: 0, kind: 'card', w: 0.13, h: 0.18 });
+  // how whoever looks after it does it, on a pad hung under the lever; and the warning, on the side you see as you come in
+  const pad = jotter(floor, 'b2_panel', FX - 0.004, 0.897, 4.655, { ry: -Math.PI / 2, w: 0.2, h: 0.142 });
   sign(B, 'WARNING · MAY START AUTOMATICALLY', 32.55, 1.38, 5.477, 0, 0.36, 0.09, { bg: '#c9a227', fg: '#111', font: 'bold 22px Arial' });
   // conduit from the cabinet's top over to the generator
   pipeRun(B, 'steel_dark', [[32.6, 1.7, 4.8], [32.6, 2.6, 4.8], [35.5, 2.6, 4.8], [35.5, 2.15, 4.8]], 0.022);
@@ -134,7 +135,7 @@ export function controlCabinet(floor, B, g, needle) {
 
   // ---------------- how it runs ----------------
   const eng = { x: 38, y: floor.y + 1, z: 5 }, at = { x: FX, y: floor.y + 1.15, z: 4.85 };
-  let leverV = 0, armed = true, tick = 0, crankT = 0, catchAt = 3.2, coughed = false, sndT = 0, bk = 0, noiseT = 0, thrV = 0, wob = 0, warm = false, shake = 0, letGo = false, tickLed = 0, hzT = 0;
+  let blink = 0, leverV = 0, armed = true, tick = 0, crankT = 0, catchAt = 3.2, coughed = false, sndT = 0, bk = 0, noiseT = 0, thrV = 0, wob = 0, warm = false, shake = 0, letGo = false, tickLed = 0, hzT = 0;
   const loud = (r, dt) => { noiseT -= dt; if (noiseT <= 0) { noiseT = 1.1; G.noise(38, floor.y, 5, r, 'generator'); } };
   const loopOn = (v) => { if (!floor.genLoop) floor.genLoop = G.audio.loop('generator', { x: 38, y: floor.y + 1.2, z: 5 }, v); };
   const loopOff = () => { if (floor.genLoop) { floor.genLoop.stop(0.25); floor.genLoop = null; } };
@@ -166,7 +167,7 @@ export function controlCabinet(floor, B, g, needle) {
       const on = press && !letGo; wob += dt;
       if (away) { hzT = damp(hzT, 0, 5, dt); gen.hz += (gen.hz > 55 ? -1.1 : 0) * dt; gen.good = Math.max(0, gen.good - dt * 0.12); } // (it drifts down a little, and no further)
       else {
-        const want = on ? 7.4 : -5.6, w = 2.1 * Math.sin(wob * 1.9) + 1.5 * Math.sin(wob * 3.3 + 1);
+        const want = on ? 7.4 : -5.6, w = (2.1 * Math.sin(wob * 1.9) + 1.5 * Math.sin(wob * 3.3 + 1)) * (1.1 - 0.5 * gen.good / NEED); // (it settles as it warms)
         hzT = damp(hzT, want + w * (warm ? 0.8 : 1), 4.2, dt); gen.hz += hzT * dt;
         const ok = gen.hz >= HZ[0] - 0.2 && gen.hz <= HZ[1] + 0.2; gen.good = Math.max(0, gen.good + (ok ? dt : -dt * 0.35));
       }
@@ -191,9 +192,10 @@ export function controlCabinet(floor, B, g, needle) {
     const pw = G.flag('power');
     gen.fuel = damp(gen.fuel, G.flag('fuelValve') ? 1 : 0, 0.25, dt);
     needle.rotation.z = 1.2 - gen.fuel * 2.3;
+    blink = (blink + dt * lerp(4.2, 0.9, clamp(gen.good / NEED, 0, 1))) % 1; // RUN flashes fast while it's rough, slower as it settles, and stays on once it has
     lamps.fuel.material.emissiveIntensity = gen.fuel < 0.6 ? 2.0 * (G.t % 1.2 < 0.6 ? 1 : 0.2) : 0;
     lamps.primed.material.emissiveIntensity = gen.st >= 1 ? 2.0 : 0;
-    lamps.run.material.emissiveIntensity = pw || gen.st >= 3 ? 2.2 : gen.st === 2 ? (G.t % 0.36 < 0.18 ? 1.8 : 0.25) : gen.cranking ? (Math.random() < 0.5 ? 1 : 0.2) : 0;
+    lamps.run.material.emissiveIntensity = pw || gen.st >= 3 ? 2.2 : gen.st === 2 ? (blink < 0.5 ? 1.9 : 0.15) : gen.cranking ? (Math.random() < 0.5 ? 1 : 0.2) : 0;
     stick.position.y = TY - 0.055 + 0.085 * gen.thr; brk.position.y = BY - 0.068 + 0.13 * smooth(bk);
     const jig = gen.running ? 1 : 0; gen.gk = damp(gen.gk || 0, jig, 1.6, dt); gen.pk = damp(gen.pk || 0, gen.p, 9, dt);
     setNeedle(0, gen.pk * 38 + (jig ? Math.sin(G.t * 23) * 0.3 : 0)); setNeedle(1, gen.running || gen.cranking ? gen.hz + Math.sin(G.t * 31) * 0.12 : damp(45 + 30 * needles[1].k, 44, 5, dt));
@@ -205,20 +207,18 @@ export function controlCabinet(floor, B, g, needle) {
   // ---------------- standing at it ----------------
   // the face leans a little towards whatever your hand is on
   const LEAN = [[-0.03, 0.01, -0.18], [0.0, 0.01, -0.18], [0.0, 0.0, -0.18], [0.03, 0.0, -0.19], [0.03, 0.0, -0.19]], lean = [0, 0, -0.2];
-  const SAY = ['Pull the lever all the way down, let it up, repeat', 'Hold to crank it until it catches', 'Hold for more, let go for less. Keep it in the green', 'Hold to throw the breaker', ''];
   const panel = gen.panel = handsOn({
-    stand: [31.40, 5.0], off: [31.1, 31.6, 4.7, 5.3], look: LOOK, corner: [FX - 0.03, floor.y + 1.7, 5.475],
+    stand: [31.40, 5.0], off: [31.1, 31.6, 4.7, 5.3], look: LOOK, corner: [FX - 0.03, floor.y + 1.7, 5.475], keep: [FX - 0.02, floor.y + 1.645, 5.25], pad,
     eye(dt, out) { const q = LEAN[gen.st]; for (let i = 0; i < 3; i++) lean[i] = damp(lean[i], q[i], 5, dt); out.x = 31.37; out.y = floor.y + 1.31 + lean[1]; out.z = 5.0 + lean[0]; out.yaw = -Math.PI / 2 - lean[0] * 0.6; out.pitch = lean[2]; return out; },
     enter() { hands(); letGo = true; hv.at = -1; hv.k = 0; for (let i = 0; i < 3; i++) lean[i] = LEAN[gen.st][i]; },
     close() { hand.visible = false; hv.at = -1; if (gen.st === 2 && gen.running) gen.left = 0; },
     over: () => gen.st >= 4,
     work(dt, press, away) { if (gen.st >= 4) gen.doneT = (gen.doneT || 0) + dt; work(dt, press, away); moveHand(dt, gen.st < 4 ? gen.st : 3); panel.shake = Math.max(panel.shake, shake); shake = 0; },
     done: () => gen.st >= 4 && gen.doneT > 1.7,
-    show: (press) => { const let_ = letGo && press && gen.st !== 0; return { text: let_ ? 'Let go' : SAY[gen.st], warn: let_, bar: gen.st === 0 ? gen.p : gen.st === 2 ? gen.good / NEED : null }; },
   });
   floor.interact({ pos: new THREE.Vector3(FX - 0.02, floor.y + 1.25, 5), radius: 0.42, reach: 1.9, verb: 'Start the generator', enabled: () => !G.flag('power') && gen.st < 4 && !panel.open, use: panel.enter });
   floor.updaters.push((dt) => {
-    if (!panel.tick()) {
+    if (!panel.tick(dt)) {
       work(dt, false, true); moveHand(dt, -1);
       if (gen.st === 2) { gen.left = (gen.left || 0) + dt; if (gen.left > 4) stall(false); } // nobody at it: it dies
       if (gen.st === 3) loopOn(1.6);

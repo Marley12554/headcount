@@ -13,8 +13,7 @@ const sheets = () => { const p = G.player.pos; return on(PEOPLE) && p.x > 7 && p
 // id, when it's true, what you say, how long after (s), and: true once it no longer needs saying (it's dropped unsaid)
 const GOALS = [
   ['shut', () => flag('sealed'), 'We\'re shut in. Okay. Can\'t do anything in the dark.', 2.2, () => flag('power')],
-  ['fuel', () => flag('noFuel'), 'No fuel. Somebody\'s shut the valve. Fuel Storage, it says.', 0.8, () => flag('fuelValve')],
-  ['prime', () => flag('noPrime'), 'The fuel\'s there. It needs pumping up first.', 0.8, () => flag('power')],
+  ['fuel', () => flag('noFuel'), 'Dry. Nothing\'s coming through.', 0.8, () => flag('fuelValve')],
   ['power', () => flag('power'), `They took people up to ${P}. That's where the proof will be.`, 3.5, () => on(PEOPLE)],
   ['lift', () => flag('liftReset'), 'There it goes.', 1.4, () => on(PEOPLE)],
   ['people', () => on(PEOPLE), 'Wellbeing Conversations. That\'s what they called it.', 4, () => flag('proof') || said('walled')],
@@ -26,7 +25,7 @@ const GOALS = [
   ['exec', () => on(EXEC), 'The corner office. That\'ll be his.', 4, () => flag('execKnock') || has('bmukey')],
   ['knock', () => flag('execKnock'), 'He\'s not answering. His assistant must have a way to let people in.', 1.8, () => has('bmukey')],
   ['key', () => has('bmukey'), 'That\'s for the platform on the roof, the one for the windows. It goes all the way down.', 1.2],
-  ['rig', () => flag('bmuTried') && !has('bmukey'), `A platform that goes down the outside. It wants the green key. Haverly's office, ${X}.`, 0.8, () => has('bmukey')],
+  ['rig', () => flag('bmuTried') && !has('bmukey'), 'A platform that goes down the outside. It wants a key.', 0.8, () => has('bmukey')],
   ['left', () => on(ROOF) && has('bmukey') && !flag('proof'), `We came for the proof. It's still on ${P}, in one of those rooms.`, 1.5, () => flag('proof')],
 ];
 

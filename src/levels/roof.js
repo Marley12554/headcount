@@ -330,7 +330,6 @@ function buildBMU(floor, B, g) {
   const panelLamp = M('em_panel').clone(); panelLamp.emissiveIntensity = 0;
   B.cyl(panelLamp, px - 0.18, 1.3, BZ - 0.05, 0.022, 0.022, 0.02, 12, 0, 0, Math.PI / 2);
   sign(B, 'POWER', px - 0.177, 1.35, BZ - 0.05, FE, 0.09, 0.025, { bg: null, fg: '#ddd', font: 'bold 30px Arial' });
-  note(floor, 'r_bmu', px - 0.176, 1.12, BZ - 0.12, { flat: false, ry: FE, w: 0.16, h: 0.11, reach: 1.6 });
   // key switch
   // the key's colour round the switch, and its shape over it
   B.box(keyMat('bmukey'), px - 0.176, 1.04, BZ + 0.12, 0.003, 0.12, 0.12);

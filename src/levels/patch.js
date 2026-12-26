@@ -11,6 +11,7 @@ import { Builder } from '../world/builder.js';
 import { buildHand, GRIP } from '../game/hands.js';
 import { handsOn, ease } from '../game/handson.js';
 import { wait } from '../game/things.js';
+import { jotter } from '../game/jotter.js';
 import { mulberry32, clamp, damp, lerp } from '../util.js';
 
 const T = 0.016, FRONT = -0.092; // the board's thickness, and where it hangs: flush with the corridor's wall
@@ -215,15 +216,16 @@ export function boarded(floor, wc, X, zc, { opened, knock }) {
     held = { p: held.p.map((v, i) => (sw >= 0 ? q.p[i] : damp(v, q.p[i], 22, dt))), r: held.r.map((v, i) => (sw >= 0 ? q.r[i] : damp(v, q.r[i], 22, dt))) };
     setArm(hid > 0.002 ? mix(held, DOWN, ease(hid)) : held); rig.visible = hid < 0.985; void sx; void sy;
   }
+  // the job sheet, left taped up beside it
+  const pad = jotter(floor, 'f11_patch', X + 0.69, 1.3, FZ - 0.004, { ry: Math.PI, w: 0.2, h: 0.142, tilt: wc.n % 2 ? -0.035 : 0.045, hang: 'tape', ink: '#2b2a2c' });
   const at = wc.at = handsOn({
-    stand: [X, zc - 1.1], off: [X - 0.3, X + 0.3, zc - 1.45, zc - 0.75], look: { left: 1.62, right: 1.62 }, corner: [X - 0.5, y + 1.95, FZ], dim: 0.27,
+    stand: [X, zc - 1.1], off: [X - 0.3, X + 0.3, zc - 1.45, zc - 0.75], look: { left: 1.62, right: 1.62 }, corner: [X - 0.5, y + 1.95, FZ], pad, dim: 0.27,
     eye(dt, out) { out.x = X; out.y = y + EYE[1] - 0.012 * Math.max(0, kick); out.z = EYE[2] + 0.03 * kick - 0.02 * w - 0.035 * lean; out.yaw = Math.PI; out.pitch = -0.17 + 0.03 * w - 0.025 * kick; out.rise = 0.08; return out; },
     enter() { hands(); letGo = true; w = lean = 0; sw = -1; ripT = 0; hid = 1; held = READY; setArm(DOWN); rig.visible = true; },
     close() { rig.visible = false; w = lean = 0; sw = -1; },
     over: () => wc.p >= PULLS, work, done: () => wc.p >= PULLS && doneT > 0.8,
-    show: (press) => (wc.p >= PULLS ? { text: '' } : wc.d < 1 ? { text: letGo && press ? 'Let go' : w > 0.97 ? 'Let go to hit it' : 'Hold to swing back, let go to hit. Harder is louder', bar: wc.d * 0.6 } : { text: letGo && press ? 'Let go' : 'Hold to pull it off the wall', bar: 0.6 + (wc.p + lean) / PULLS * 0.4 }),
   });
-  floor.updaters.push((dt) => { const on = at.tick(); if (!pcs) return; if (!on && lean) lean = 0; if (!on && !pcs.some((c) => c.gone >= 0 && c.gone < 9) && !bits.v.length) return; place(dt, ease(lean)); flyBits(dt); });
+  floor.updaters.push((dt) => { const on = at.tick(dt); if (!pcs) return; if (!on && lean) lean = 0; if (!on && !pcs.some((c) => c.gone >= 0 && c.gone < 9) && !bits.v.length) return; place(dt, ease(lean)); flyBits(dt); });
 
   wc.it = floor.interact({
     pos: new THREE.Vector3(X, y + 1.1, zc - 0.14), radius: 0.48, reach: 1.5, enabled: () => !wc.isOpen && !at.open, patch: wc.n,

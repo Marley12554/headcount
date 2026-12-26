@@ -1,6 +1,8 @@
 import { CLAIMS, PEOPLE, EXEC, TOP, LIFT_TOP, BASEMENT, floorName } from '../world/tower.js';
 const [B, C, P, X] = [BASEMENT, CLAIMS, PEOPLE, EXEC].map(floorName), R = 'Records', D = 'the data center'; // (C, R, D: only in notes that aren't in the building now) // the floors' numbers
 
+// a page out of somebody's notepad: a heading, and what they jotted under it
+const jot = (...pad) => ({ style: 'pad', pad, html: pad.map((l, i) => (i ? `<p class="it">${l}</p>` : `<h1>${l}</h1>`)).join('') });
 // Every document in the building. html is rendered on the paper overlay.
 export const NOTES = {
   // ---------------- LOBBY ----------------
@@ -55,16 +57,9 @@ export const NOTES = {
 <p>Thanks!</p>`,
   },
   // ---------------- B2 ----------------
-  b2_panel: {
-    style: 'print', paper: 'card',
-    html: `<h1>Emergency Generator — Manual Start</h1>
-<p>1. Confirm fuel supply valve OPEN <i>(Fuel Storage)</i>.</p>
-<p>2. PRIME: full pulls until fuel pressure is in the green.</p>
-<p>3. START: hold until it catches, then let go.</p>
-<p>4. SPEED: hold 57 to 63 hertz until it runs steady. Too slow, it dies. Too fast, it trips.</p>
-<p>5. BREAKER to ON.</p>
-<p style="font-size:12px">Emergency circuits only: stair lighting, elevator 1, security, data center, life safety.</p>`,
-  },
+  // (kept at the work: jotter.js hangs them, handson.js holds them up)
+  b2_panel: jot('Starting her by hand', 'LOW FUEL lit = somebody shut the valve again. Fuel Storage', 'prime till FUEL is in the green. Half pulls do nothing', 'crank. She takes a few secs cold', 'runs rough at first. Keep HERTZ in the green till RUN stops flashing. Low she dies, high she trips', 'THEN the breaker, not before'),
+  f11_patch: jot('WC 1 to 3, closing up', '1/2 in. board, no studs behind it, just the edges', 'if they ever want one opened: middle first. Proper swings, taps take all night', 'then hook the edges and lean. Comes off in 3', 'do it when the floor\'s empty. It carries'),
   b2_memo: {
     style: 'email',
     html: `<div class="hdr"><b>From:</b> R. Haverly<br><b>To:</b> Facilities<br><b>Subject:</b> Fuel storage</div>
@@ -233,12 +228,5 @@ export const NOTES = {
     secret: 'haverly',
   },
   // ---------------- ROOF ----------------
-  r_bmu: {
-    style: 'print', paper: 'card',
-    html: `<h1>BMU — Window Platform</h1>
-<p>Green key to ON. Lift, swing out, let it hang still, then lower to the gate.</p>
-<p>On board, hold DOWN to go down. Release to stop.</p>
-<p>Key is kept in the Executive Office, floor ${X}.</p>
-<p>2 persons / 500 lb. Do not operate in high wind.</p>`,
-  },
+  r_bmu: jot('Window platform', `green key's kept in the exec office, floor ${X}`, 'up off the rests, then out, then down to the gate', 'she coasts. Let go early or she hits the end', 'SWING lamp on = hands off till it\'s out. Never let her down swinging', 'on board: hold DOWN, let go to stop', '2 people, 500 lb. Not in a wind'),
 };
