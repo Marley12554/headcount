@@ -22,7 +22,7 @@ export class Peek {
 // base: where they are when you're not looking round. left, right: how far round each look goes, from `front` (the way your
 // feet point; base.yaw if it isn't given)
 export function peekPose(k, base, out, { left = 1.45, right = 1.8, front = base.yaw } = {}) {
-  const s = Math.abs(k), end = k > 0 ? front - right : front + left, a = -(end - base.yaw) * s, body = a * 0.42, side = Math.sign(k) * ease(s);
+  const s = Math.abs(k), end = k > 0 ? front - right : front + left, a = -clamp(end - base.yaw, -2.6, 2.6) * s, body = a * 0.42, side = Math.sign(k) * ease(s);
   const yaw = base.yaw - a, y0 = base.yaw;
   const fx = -Math.sin(y0), fz = -Math.cos(y0), rx = Math.cos(y0), rz = -Math.sin(y0); // ahead (the work) and right
   // spine to neck, neck to eyes: 0.07 and 0.09 m
@@ -38,7 +38,9 @@ export function peekPose(k, base, out, { left = 1.45, right = 1.8, front = base.
 // o.stand [x, z]     where your feet are (world)
 // o.off [x0, x1, z0, z1]  how far from there you can be when you step off it
 // o.eye(dt, out)     where your eyes are, not looking round: x, y, z, yaw, pitch (and front, rise: see peekPose)
-// o.look             { left, right }: how far round each look goes
+// o.dim, o.dimTo     how far your light is turned down for it, so its hot spot doesn't bleach what you're working on,
+//                    and out to what distance
+// o.look             { left, right, w }: how far round each look goes, and how briskly (6.2; less is slower)
 // o.work(dt, press, away)  press: the button's held. away: you're looking round
 // o.show()           what the foot of the screen says: { text, bar (0 to 1, or null for none), warn }
 // o.done()           true once it's finished and you can be let go
@@ -54,7 +56,7 @@ export function handsOn(o) {
     if (o.enter) o.enter(); o.eye(0, base);
     if (G.flashlight) G.flashlight.q.copy(c.quaternion);
     input.setWork(true); input.runLatch = false; input.crouchLatch = false; p.vel.set(0, 0);
-    p.camAnim = anim = frame; anim.keeps = true; anim.hands = 'left';
+    p.camAnim = anim = frame; anim.keeps = true; anim.hands = 'left'; anim.dim = o.dim ?? 0.6; anim.dimTo = o.dimTo ?? 1.4;
     G.atWork = at; G.ui.work(true);
   }
   function close() { anim = null; if (G.atWork === at) G.atWork = null; input.setWork(false); G.ui.work(false); if (o.close) o.close(); }
@@ -71,7 +73,7 @@ export function handsOn(o) {
     if (!input.down('KeyE')) eHeld = false;
     const I = input.workTouch || {}, L = input.down('KeyQ') || I.L, R = (input.down('KeyE') && !eHeld) || I.R;
     const side = at.side !== undefined ? at.side : (R ? 1 : 0) - (L ? 1 : 0), press = !!(at.hand !== undefined ? at.hand : input.down('Space') || input.mouseDown || I.act);
-    inK = Math.min(1, inK + dt / 0.42); const e = ease(inK), k = look.to(inK < 1 ? 0 : side, dt), away = Math.abs(k) > 0.06 || side !== 0;
+    inK = Math.min(1, inK + dt / 0.42); const e = ease(inK), k = look.to(inK < 1 ? 0 : side, dt, o.look.w), away = Math.abs(k) > 0.06 || side !== 0;
     if (side) G.ui.peeked();
     const over = o.over && o.over(); o.work(dt, inK >= 1 && press && !away && !over, away);
     if (o.done(dt) && Math.abs(k) < 0.01) { leave(); return false; }

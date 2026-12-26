@@ -13,6 +13,7 @@ import { note, sign, tween, wait } from '../game/things.js';
 import { emergency, camPath } from './common.js';
 import { mulberry32, clamp, damp, lerp, smooth } from '../util.js';
 import { makePuddle } from '../world/puddle.js';
+import { platformControls, angleAt, UP_T, OUT_T, ALL as SLEW_T } from './bmuctl.js';
 
 const FN = 0, FS = Math.PI, FE = -Math.PI / 2, FW = Math.PI / 2;
 const H = 3.4;
@@ -35,7 +36,6 @@ defineMat('louver', () => {
 const BX = 39.5, BZ = 3.0, PIV_Y = 3.2;  // slew pivot
 const JIB = 3.25;                          // pivot to hoist beam
 const STOW_Y = 0.35, LIFT_Y = 2.05, DECK_Y = 0.0; // platform floor heights (roof local)
-const SLEW_T = 8.0;                        // seconds of SLEW held to get it out
 const DOWN = 0.5, UP = 0.4;                // the platform's speeds, m/s
 const AWAY = ROOF_Y - 1.9;                           // below this it won't come back up past here: you've left
 const BOTTOM = 0.12;                       // platform floor world y at the plaza
@@ -329,10 +329,7 @@ function buildBMU(floor, B, g) {
   B.box('steel_dark', px - 0.172, 0.88, BZ + 0.15, 0.005, 0.49, 0.56);
   const panelLamp = M('em_panel').clone(); panelLamp.emissiveIntensity = 0;
   B.cyl(panelLamp, px - 0.18, 1.3, BZ - 0.05, 0.022, 0.022, 0.02, 12, 0, 0, Math.PI / 2);
-  B.cyl('led_off', px - 0.18, 1.3, BZ + 0.08, 0.022, 0.022, 0.02, 12, 0, 0, Math.PI / 2);
   sign(B, 'POWER', px - 0.177, 1.35, BZ - 0.05, FE, 0.09, 0.025, { bg: null, fg: '#ddd', font: 'bold 30px Arial' });
-  sign(B, 'SLEW', px - 0.177, 1.18, BZ + 0.33, FE, 0.08, 0.025, { bg: null, fg: '#ddd', font: 'bold 30px Arial' });
-  sign(B, 'OUT ▸', px - 0.177, 0.98, BZ + 0.33, FE, 0.09, 0.025, { bg: null, fg: '#ddd', font: 'bold 30px Arial' });
   note(floor, 'r_bmu', px - 0.176, 1.12, BZ - 0.12, { flat: false, ry: FE, w: 0.16, h: 0.11, reach: 1.6 });
   // key switch
   // the key's colour round the switch, and its shape over it
@@ -345,11 +342,6 @@ function buildBMU(floor, B, g) {
   keyMesh.visible = false; ksw.add(keyMesh);
   floor.group.add(ksw);
   ST.ksw = ksw;
-  // slew lever
-  const lever = new THREE.Group(); lever.position.set(px - 0.18, 1.05, BZ + 0.33);
-  { const lb = new Builder(); lb.cyl('steel_dark', 0, 0, 0, 0.035, 0.035, 0.02, 12, 0, 0, Math.PI / 2); lb.cyl('steel', -0.06, 0, 0, 0.008, 0.008, 0.12, 6, 0, 0, Math.PI / 2); lb.sphere('plastic_dark', -0.12, 0, 0, 0.022); lb.finish(lever); }
-  floor.group.add(lever);
-  ST.lever = lever;
   // beacon on the mast
   B.cyl('steel_dark', BX + 0.2, 2.4, BZ - 0.28, 0.05, 0.05, 0.06, 10);
   B.cyl('em_beacon', BX + 0.2, 2.5, BZ - 0.28, 0.05, 0.055, 0.14, 12);
@@ -402,20 +394,15 @@ function buildBMU(floor, B, g) {
     m.castShadow = false; m.userData.moving = true; piv.add(m); ropes.push({ m, x });
   }
   ST.piv = piv; ST.plat = plat; ST.ropes = ropes; ST.pend = pend;
-  const placeRopes = () => {
-    const top = -0.3, bot = plat.position.y + 1.8;
-    for (const r of ropes) { const len = Math.max(0.05, top - bot); r.m.scale.y = len; r.m.position.set(r.x, (top + bot) / 2, JIB); }
+  const placeRopes = () => { // from the beam to the tops of its hoist arms, however it's hanging
+    const q = plat.rotation.z, c = Math.cos(q), n = Math.sin(q);
+    for (const r of ropes) { const bx = plat.position.x + r.x * c - 1.8 * n, by = plat.position.y + r.x * n + 1.8 * c, dx = r.x - bx, dy = -0.3 - by, len = dy > 0.05 ? Math.hypot(dx, dy) : 0.05; r.m.scale.y = len; r.m.position.set((r.x + bx) / 2, dy > 0.05 ? by + dy / 2 : by, JIB); r.m.rotation.z = dy > 0.05 ? -Math.atan2(dx, dy) : 0; }
   };
-  // pose from slew progress s (0..SLEW_T): lift, swing out through east, lower to deck height
+  // pose from how much of it is done, s (0..SLEW_T): lift, swing out through east, lower to deck height; and how it's swinging
   const pose = () => {
-    const s = ST.s;
-    const t1 = 1.5, t2 = SLEW_T - 1.5;
-    let y, a;
-    if (s < t1) { y = lerp(STOW_Y, LIFT_Y, smooth(s / t1)); a = 0; }
-    else if (s < t2) { y = LIFT_Y; a = Math.PI * smooth((s - t1) / (t2 - t1)); }
-    else { y = lerp(LIFT_Y, DECK_Y, smooth((s - t2) / (SLEW_T - t2))); a = Math.PI; }
-    piv.rotation.y = a;
-    if (!ST.riding && !ST.landed) plat.position.y = y - PIV_Y + ST.bounce;
+    const s = ST.s, y = s < UP_T ? lerp(STOW_Y, LIFT_Y, smooth(s / UP_T)) : s < UP_T + OUT_T ? LIFT_Y : lerp(LIFT_Y, DECK_Y, smooth((s - UP_T - OUT_T) / (SLEW_T - UP_T - OUT_T)));
+    piv.rotation.y = angleAt(s);
+    if (!ST.riding && !ST.landed) { const q = ST.q || 0, h = -0.2 - (y - PIV_Y); plat.position.set(h * Math.sin(q), y - PIV_Y + ST.bounce + h * (1 - Math.cos(q)), JIB); plat.rotation.z = q + ST.sway * 0.4; }
     placeRopes();
   };
   pose();
@@ -463,40 +450,9 @@ function buildBMU(floor, B, g) {
     },
   });
   floor.updaters.push((dt) => { if (jig > 0) { jig = Math.max(0, jig - dt); ksw.rotation.x = Math.sin(jig * 60) * 0.06 * jig; } });
-  // SLEW: hold to swing the jib out. Progress stays if you let go; the brake catches it.
-  let motor = null, noiseT = 0;
-  const motorPos = { x: BX, y: Y + PIV_Y, z: BZ };
-  floor.interact({
-    pos: new THREE.Vector3(px - 0.22, Y + 1.05, BZ + 0.33), radius: 0.09, reach: 1.7, looseAim: true,
-    enabled: () => ST.on && !ST.deployed,
-    hold: 9999, progress: () => ST.s / SLEW_T,
-    onHoldStart: () => {
-      ST.slewing = true;
-      G.audio.play('contactor', { pos: motorPos, vol: 0.9 });
-      if (!motor) motor = G.audio.loop('motor', motorPos, 0);
-      motor.set(1.1, 0.15);
-    },
-    onHold: (prog, dt) => {
-      if (ST.deployed) return;
-      ST.s = Math.min(SLEW_T, ST.s + dt);
-      lever.rotation.y = damp(lever.rotation.y, 0.45, 14, dt);
-      noiseT -= dt;
-      if (noiseT <= 0) { noiseT = 0.5; G.noise(BX, Y + 2, BZ, 34, 'motor'); }
-      if (ST.s >= SLEW_T) finishSlew();
-    },
-    onHoldCancel: () => { if (!ST.slewing) return; stopSlew(); },
-    use: () => {},
-  });
-  const stopSlew = () => {
-    ST.slewing = false;
-    if (motor) motor.set(0, 0.08);
-    G.audio.play('contactor', { pos: motorPos, vol: 0.8 });
-    G.audio.play('creak', { pos: { x: BX, y: Y + 2, z: BZ }, vol: 0.4, dur: 0.6 });
-    ST.bounceV -= 0.25;
-  };
-  const finishSlew = () => { ST.deployed = true; stopSlew(); G.audio.play('clack', { pos: { x: BX, y: Y + 0.5, z: -0.2 }, vol: 0.7, delay: 0.2 }); };
+  // lift it, swing it out over the edge, lower it to the gate: by hand (bmuctl.js)
+  platformControls(floor, B, ST, { BX, BZ, px });
   floor.updaters.push((dt) => {
-    if (!ST.slewing) lever.rotation.y = damp(lever.rotation.y, 0, 10, dt);
     // platform hangs on ropes: a little bounce after every stop, a slow sway in the wind
     ST.bounceV += (-ST.bounce * 60 - ST.bounceV * 5) * dt; ST.bounce += ST.bounceV * dt;
     if (!ST.riding && !ST.landed) pose();
@@ -505,7 +461,7 @@ function buildBMU(floor, B, g) {
       const wind = (Math.sin(tw * 0.9) * 0.6 + Math.sin(tw * 2.3 + 1) * 0.25) * (ST.riding ? 1 : 0.5);
       ST.swayV += (-ST.sway * 4 - ST.swayV * 0.9 + wind * 0.05) * dt; ST.sway += ST.swayV * dt;
       ST.swayZV += (-ST.swayZ * 5 - ST.swayZV * 1.2 + Math.sin(tw * 1.3) * 0.02) * dt; ST.swayZ += ST.swayZV * dt;
-      plat.rotation.z = ST.sway * 0.4; plat.rotation.x = ST.swayZ * 0.3;
+      if (ST.riding) plat.rotation.z = ST.sway * 0.4; plat.rotation.x = ST.swayZ * 0.3;
     }
   });
   // board: step through the gate onto the platform
@@ -625,7 +581,7 @@ function board(floor) {
       { t: 0.78, fn: () => { G.audio.play('step', { surface: 'metal', v: 1.1, pos: { x: BX, y: Y, z: -0.25 } }); G.audio.play('creak', { pos: { x: BX, y: Y + 1, z: -0.25 }, vol: 0.6, dur: 0.9 }); ST.bounceV -= 0.6; ST.swayV += 0.05; } },
     ],
     end: { x: BX, y: Y + DECK_Y, z: -0.25, yaw: Math.PI, pitch: -0.05, special: ST.gz },
-    onDone: () => { ST.riding = true; ST.stepping = false; ST.py = Y + DECK_Y; },
+    onDone: () => { ST.riding = true; ST.stepping = false; ST.q = ST.qv = 0; ST.py = Y + DECK_Y; },
   });
 }
 

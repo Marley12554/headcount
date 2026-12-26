@@ -656,6 +656,10 @@ const SOUNDS = {
   drywall(d, t) { for (let i = 0; i < 6; i++) { this.thump(d, t + Math.random() * 0.3, { f: 70 + Math.random() * 40, vol: 0.6, dur: 0.15 }); this.noiseBurst(d, t + Math.random() * 0.4, { dur: 0.3, f: 1200, q: 0.5, vol: 0.4 }); } for (let i = 0; i < 12; i++) this.noiseBurst(d, t + 0.3 + Math.random() * 1.2, { dur: 0.03, f: 3000, q: 1, vol: 0.12 }); },
   valve(d, t, o) { this.creak(d, t, { dur: o.dur || 1, f: 300, vol: 0.2, jitter: 0.3, bp: 2200 }); },
   gurgle(d, t, o) { for (let i = 0; i < 30; i++) this.tone(d, t + Math.random() * (o.dur || 3), { f: 150 + Math.random() * 300, f2: 300 + Math.random() * 400, dur: 0.06, vol: 0.12 }); this.noiseBurst(d, t, { dur: o.dur || 3, f: 500, q: 1, vol: 0.12, a: 0.5, curve: 'lin', buf: this.pink }); },
+  // a limit switch's sounder: two low, soft notes
+  limit(d, t) { for (const [k, f] of [[0, 520], [0.2, 415]]) this.tone(d, t + k, { f, dur: 0.17, vol: 0.13, type: 'triangle' }); },
+  // something heavy swung through the air
+  swing(d, t) { this.noiseBurst(d, t, { dur: 0.16, f: 420, q: 0.8, vol: 0.35 }); },
   // the priming lever: a heavy steel handle hitting its stop (o.light: the softer knock back at REST)
   leverClunk(d, t, o) {
     const k = o.light ? 0.45 : 1;

@@ -10,7 +10,7 @@ await ev((variant) => {
   const near = (x, y, z) => its.find((it) => { if (it.level !== 3) return false; const P = typeof it.pos === 'function' ? it.pos() : it.pos; return Math.hypot(P.x - x, P.y - y, P.z - z) < 0.3; });
   g.tp(37.9, 12, 2.35, 0);
   near(38.1, 13.1, 3.1).use(); g.sim(2.5); G.director.pending = null;
-  const sl = its.find((it) => it.level === 3 && it.hold === 9999 && !it.anyLevel); sl.onHoldStart(); g.sim(9, (dt) => { sl.onHold(0, dt); }); sl.onHoldCancel && sl.onHoldCancel();
+  g.tp(37.3, 12, 3.1, -Math.PI / 2); g.sim(0.2); its.find((it) => it.platform).use(); g.sim(0.6); { const R = G.roofST; R.ctl.side = 0; for (let t = 0; t < 60 && !R.deployed; t += 1 / 30) { R.ctl.hand = t % 1.6 < 1.4; g.sim(1 / 30); } R.ctl.hand = R.ctl.side = undefined; g.sim(1.5); }
   g.sim(1); G.director.pending = null;
   g.tp(40, 12, 1.49, 0); near(40.0, 13, 0.7).use(); g.sim(1.5);
   g.tp(39.5, 12, 1.05, 0); near(39.5, 12.7, -0.25).use(); g.sim(3.2);

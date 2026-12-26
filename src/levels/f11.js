@@ -13,6 +13,7 @@ import { heldModel } from '../game/viewmodel.js';
 import { Builder } from '../world/builder.js';
 import { coreDressing, emergency, tileHole, camPath } from './common.js';
 import { mulberry32, clamp, easeInOut } from '../util.js';
+import { boarded, brokenOut } from './patch.js';
 import { STAIRS } from '../world/mapdraw.js';
 
 const FN = 0, FS = Math.PI, FE = -Math.PI / 2, FW = Math.PI / 2;
@@ -258,8 +259,8 @@ export const f11 = {
     for (const wc of WC) wc.seal && wc.seal();
     floor.grid.buildNav(0.3);
     keep('f11.rooms', {
-      save: () => ({ open: WC.filter((w) => w.isOpen && !w.broken).map((w) => w.n), knocked: !!floor.knockedBack }),
-      load(v) { floor.knockedBack = v.knocked; for (const w of WC) if (v.open.includes(w.n) && !w.isOpen) { breakVisual(floor, null, w, 1, false); w.open(); } floor.grid.buildNav(0.3); },
+      save: () => ({ open: WC.filter((w) => w.isOpen && !w.broken).map((w) => w.n), knocked: !!floor.knockedBack, hurt: Object.fromEntries(WC.filter((w) => w.hurt).map((w) => [w.n, w.hurt()])) }),
+      load(v) { floor.knockedBack = v.knocked; for (const w of WC) if (w.mend) w.mend(v.open.includes(w.n) ? [1, 3] : (v.hurt && v.hurt[w.n]) || [0, 0]); floor.grid.buildNav(0.3); }, // (runs saved before you did it by hand have no `hurt`)
       // the shims a forced stair door let go of, on the floor
       after() {
         for (const s of STAIRS) {
@@ -357,131 +358,26 @@ function buildWC(floor, B, g, wc, r) {
   }
   // the way out of here for one of them, left where they sat
   if (wc.n === 3) note(floor, 'f8_letter', X + 0.2, 0.745, tz - 0.12, { ry: 0.25 });
-  // ---------------- the patch ----------------
-  const patch = new THREE.Group();
-  patch.position.set(X, 0, zc);
-  const board = new THREE.Mesh(new THREE.BoxGeometry(1.0, dh, 0.2), M('wall_reno'));
-  board.position.y = dh / 2; board.receiveShadow = true; board.castShadow = true;
-  const uv = board.geometry.attributes.uv;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 0.5, uv.getY(i) * dh / 2.8);
-  patch.add(board);
-  // tape and mud along the seams, a touch lighter than the paint
-  const tapeM = new THREE.MeshStandardMaterial({ color: 0xd6d2c6, roughness: 1 });
-  for (const s of [-1, 1]) {
-    // a few mm inside the board's edges, so the tape never shares the board's end or top faces
-    const t1 = new THREE.Mesh(new THREE.BoxGeometry(0.06, dh - 0.008, 0.004), tapeM); t1.position.set(0.465, dh / 2 - 0.004, s * 0.101); patch.add(t1);
-    const t2 = t1.clone(); t2.position.x = -0.465; patch.add(t2);
-    const t3 = new THREE.Mesh(new THREE.BoxGeometry(0.99, 0.056, 0.0044), tapeM); t3.position.set(0, dh - 0.034, s * 0.1012); patch.add(t3);
-  }
-  floor.group.add(patch);
-  wc.patch = patch;
+  // ---------------- the way in, boarded over (patch.js) ----------------
   const subs = [];
   for (let i = 0; i < SUB; i++) subs.push(g.si(wc.cx * SUB + i, WCZ * SUB + 2));
   wc.seal = () => {
-    if (wc.broken) { breakVisual(floor, B, wc, -1, true); return; }
+    if (wc.broken) { wc.isOpen = true; brokenOut(floor, wc, X, zc); return; }
     for (const k of subs) { g.mv[k] = 1; g.lo0[k] = 0; g.hi0[k] = H; g.ol0[k] = 0; g.oh0[k] = H; }
   };
   wc.open = () => { for (const k of subs) { g.mv[k] = 0; g.lo0[k] = dh; g.hi0[k] = H; g.ol0[k] = dh; g.oh0[k] = H; } };
   if (wc.broken) { wc.open(); return; }
-  // knock, or with the crowbar, break through
-  const wp = { x: X, y: y + 1.1, z: WCZ + 0.3 };
-  let strikeT = 0, strikes = 0;
-  const it = floor.interact({
-    pos: new THREE.Vector3(X, y + 1.1, WCZ + 0.36), radius: 0.48, reach: 1.5,
-    enabled: () => !wc.isOpen,
-    get hold() { return G.has('crowbar') ? 1.7 : 0; },
-    onHoldStart() { strikeT = 0.0; strikes = 0; },
-    onHold(k, dt) {
-      strikeT -= dt;
-      if (strikeT <= 0) {
-        strikeT = 0.5;
-        strikes++;
-        G.audio.play('bang', { pos: wp, vol: 0.35 + strikes * 0.1 });
-        G.audio.play('drywall', { pos: wp, vol: 0.15 + strikes * 0.05 });
-        G.noise(wp.x, wp.y, wp.z, 16, 'drywall');
-        G.player.shake = Math.max(G.player.shake, 0.012);
-        // the board gives a little more each hit
-        board.position.z = -0.006 * strikes; board.rotation.x = -0.004 * strikes;
-      }
-    },
-    onHoldCancel() { board.position.z = 0; board.rotation.x = 0; },
-    use() {
-      if (!G.has('crowbar')) {
-        G.audio.play('knock', { pos: wp, vol: 0.5, rev: 0.6 });
-        G.noise(wp.x, wp.y, wp.z, 6, 'knock');
-        G.player.shake = Math.max(G.player.shake, 0.003);
-        if (!floor.knockedBack && wc.n !== 3) {
-          floor.knockedBack = true;
-          // something on the other side of WC-2 knocks back. Once.
-          wait(1.9, () => G.audio.play('knock', { pos: { x: 14.5, y: y + 0.9, z: WCZ + 3.2 }, vol: 0.32, rev: 1.2, occl: 0.5 }));
-        }
-        return;
-      }
-      wc.isOpen = true;
-      G.audio.play('drywall', { pos: wp, vol: 1.2 });
-      G.audio.play('bang', { pos: wp, vol: 0.8 });
-      G.noise(wp.x, wp.y, wp.z, 32, 'drywall');
-      G.player.shake = 0.03;
-      G.player.fear = Math.min(1, (G.player.fear || 0) + 0.05);
-      breakVisual(floor, null, wc, 1, false);
-      wc.open();
-      g.buildNav(0.3);
+  boarded(floor, wc, X, zc, {
+    knock(wp) {
+      G.audio.play('knock', { pos: wp, vol: 0.5, rev: 0.6 });
+      G.noise(wp.x, wp.y, wp.z, 6, 'knock');
+      G.player.shake = Math.max(G.player.shake, 0.003);
+      if (floor.knockedBack) return;
+      floor.knockedBack = true;
+      // something on the other side of WC-2 knocks back. Once.
+      wait(1.9, () => G.audio.play('knock', { pos: { x: 14.5, y: y + 0.9, z: WCZ + 3.2 }, vol: 0.32, rev: 1.2, occl: 0.5 }));
     },
   });
-  wc.it = it;
-}
-
-// rip the board out. dir: +1 = broken in from the corridor, -1 = broken out from inside the room
-function breakVisual(floor, Bstatic, wc, dir, fromInside) {
-  const g = floor.grid, dh = g.doorH;
-  const X = wc.cx + 0.5, zc = WCZ + 0.5;
-  floor.group.remove(wc.patch);
-  wc.isOpen = true;
-  const B = new Builder();
-  const r = mulberry32(wc.n * 31 + 7);
-  // what's left of the board: a sheet with a ragged hole torn through it
-  const shape = new THREE.Shape();
-  shape.moveTo(-0.5, 0); shape.lineTo(0.5, 0); shape.lineTo(0.5, dh); shape.lineTo(-0.5, dh); shape.lineTo(-0.5, 0);
-  const hole = new THREE.Path();
-  const N = 30;
-  for (let i = 0; i < N; i++) {
-    const a = (i / N) * Math.PI * 2;
-    // a squarish tear, so it stays wide all the way up to head height: you can actually walk through it
-    const jx = 0.43 + (r() - 0.5) * 0.06, jy = 0.94 + (r() - 0.5) * 0.1;
-    const ca = Math.cos(a), sa = Math.sin(a);
-    let hx = Math.sign(ca) * Math.abs(ca) ** 0.55 * jx, hy = 1.02 + Math.sign(sa) * Math.abs(sa) ** 0.55 * jy;
-    hx = Math.max(-0.46, Math.min(0.46, hx)); hy = Math.max(0.07 + r() * 0.04, Math.min(dh - 0.08, hy));
-    if (i === 0) hole.moveTo(hx, hy); else hole.lineTo(hx, hy);
-  }
-  shape.holes.push(hole);
-  const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.016, bevelEnabled: false, curveSegments: 1 });
-  geo.translate(0, 0, -0.008);
-  const uvs = geo.attributes.uv; for (let i = 0; i < uvs.count; i++) uvs.setXY(i, uvs.getX(i) * 0.5, uvs.getY(i) / 2.8);
-  B.geo('wall_reno', geo, X, 0, zc + dir * 0.04, 0);
-  // broken gypsum showing at the torn edge: the same hole, a hair larger, in bare core
-  const edge = new THREE.ExtrudeGeometry(shape, { depth: 0.004, bevelEnabled: false, curveSegments: 1 });
-  edge.scale(1.0, 1.0, 1.0); edge.translate(0, 0, dir > 0 ? 0.008 : -0.012);
-  B.geo('gypsum', edge, X, 0, zc + dir * 0.04, 0);
-  // debris: most of it lands on the side the blows were going
-  for (let i = 0; i < 36; i++) {
-    const far = r() < 0.78 ? dir : -dir;
-    const d = 0.15 + r() * (far === dir ? 1.6 : 0.5);
-    const q = r(), s = 0.025 + q * q * 0.2;
-    const th = s > 0.12 ? 0.013 : 0.012 + r() * 0.02;
-    B.box(r() < 0.35 ? 'wall_reno_fin' : 'gypsum', X + (r() - 0.5) * 1.3, 0.002, zc + far * d, s, th, s * (0.4 + r() * 0.8), r() * 6, (r() - 0.5) * 0.5, (r() - 0.5) * 0.5);
-  }
-  for (let i = 0; i < 4; i++) B.box('gypsum_dust', X + (r() - 0.5) * 1.2, 0.001, zc + dir * (0.3 + r() * 1.0), 0.5 + r() * 0.5, 0.001, 0.4 + r() * 0.4, r() * 3);
-  if (fromInside) {
-    // scratches on the room side of the board, low and high
-    const sc = new THREE.MeshStandardMaterial({ color: 0x7a746a, roughness: 1 });
-    for (let i = 0; i < 18; i++) {
-      const sx = (r() < 0.5 ? -1 : 1) * (0.53 + r() * 0.41), sy = 0.3 + r() * 1.9;
-      B.box(sc, X + sx, sy, zc + 0.1015, 0.006, 0.12 + r() * 0.3, 0.003, 0, 0, (r() - 0.5) * 0.5);
-    }
-  }
-  const grp = new THREE.Group();
-  B.finish(grp);
-  floor.group.add(grp);
 }
 
 // ---------------- the crowbar ----------------
