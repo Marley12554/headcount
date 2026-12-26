@@ -97,7 +97,7 @@ export const f19 = {
     m.vline(5, 19, 22, 'G'); m.vline(13, 19, 22, 'G');
     // short walls that end the long views down the halls
     m.vline(18, 6, 10); m.vline(18, 26, 28);
-    m.hline(29, 31, 24); m.vline(31, 24, 26);
+    m.vline(29, 24, 26); // (off the core's corner, like the one at its other end: it used to stand loose in the hall)
     m.hline(30, 35, 13); m.vline(36, 27, 28);
     m.stairB();
     // doors last: a wall drawn later would cover them
@@ -143,7 +143,7 @@ export const f19 = {
     emergency(floor, B, 26.0, 2.55, 23.9, FN, { dist: 8, flicker: 'buzz', intensity: 1.0 });
     emergency(floor, B, 18.1, 2.55, 15.0, FE, { dist: 7, flicker: 'buzz', intensity: 0.9 });
     // corridor dressing
-    for (const [x, z] of [[29.4, 6.4], [35.4, 12.4], [30.6, 28.1], [12.6, 28.1], [17.4, 6.4], [30.1, 25.0]]) P.plant(B, g, x, z, { seed: 1900 + x * 3 | 0, h: 1.4 });
+    P.plant(B, g, 29.4, 6.4, { seed: 1988, h: 1.4 }); // in reception's corner. (None out in the halls: they were only filling corners)
     P.frame(B, 29.625, 1.6, 19.5, FE, 1.2, 0.85, 'art2');
     P.frame(B, 25.9, 1.6, 23.625, FS, 1.3, 0.9, 'art1');
     P.frame(B, 21.0, 1.6, 23.625, FS, 0.9, 0.65, 'art3');
@@ -314,7 +314,7 @@ function execOffice(floor, B, g, o) {
 }
 
 function conference(floor, B, g, r) {
-  // 19A: round table, four chairs pushed out, a dead wall screen
+  // the small meeting room: round table, four chairs pushed out, a dead wall screen
   const cx = 15, cz = 2.6;
   B.cyl('walnut', cx, 0.715, cz, 0.75, 0.75, 0.04, 24);
   B.cyl('steel_dark', cx, 0.36, cz, 0.06, 0.06, 0.7, 10); B.cyl('steel_dark', cx, 0.01, cz, 0.4, 0.4, 0.02, 16);
@@ -322,7 +322,7 @@ function conference(floor, B, g, r) {
   for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.4 + r() * 0.3; execChair(B, g, cx + Math.cos(a) * 1.15, cz + Math.sin(a) * 1.15, Math.atan2(Math.cos(a), Math.sin(a)) + (r() - 0.5) * 0.4); }
   B.box('plastic_dark', 18.375, 1.0, 2.6, 0.05, 0.75, 1.3); B.plane('screen_off', 18.345, 1.375, 2.6, 1.26, 0.71, FE);
   P.whiteboard(B, 12.62, 1.0, 2.6, FE, 1.8, 1.0);
-  sign(B, '19A', 14.0, 1.58, 5.602, FN, 0.2, 0.08, { bg: '#d9d2c0', fg: '#2a2016', font: 'bold 30px Georgia', grime: 0.05 });
+  sign(B, floorName(EXEC) + 'A', 14.0, 1.58, 5.602, FN, 0.2, 0.08, { bg: '#d9d2c0', fg: '#2a2016', font: 'bold 30px Georgia', grime: 0.05 });
 }
 
 // ---------------- reception & lounge ----------------
@@ -372,7 +372,7 @@ function lounge(floor, B, g, r) {
   g.rasterBox(3.6, 8.7, 4.1, 13.1, 0.85, { occ: false });
   for (const [z, y] of [[9.6, 1.06], [12.0, 1.06]]) { B.cyl('bottle_c', 3.0, y + 0.06, z, 0.035, 0.03, 0.12, 10); }
   B.cyl('bottle_a', 3.05, 1.06 + 0.13, 10.6, 0.04, 0.045, 0.26, 10);
-  // the lounge: a sofa and chairs round a dead gas fireplace, backed on to the records room
+  // the lounge: a sofa and chairs, backed on to the records room
   rug(B, 9.3, 15.2, 5.6, 2.4);
   sofa(B, g, 9.1, 14.07, FS);
   armchair(B, g, 6.6, 14.7, FE - 0.35);
@@ -381,15 +381,7 @@ function lounge(floor, B, g, r) {
   B.cyl('glass_int', 9.4, 0.44, 15.15, 0.035, 0.03, 0.1, 10); B.cyl('glass_int', 8.75, 0.44, 15.35, 0.035, 0.03, 0.1, 10);
   floorLamp(B, 10.6, 13.85);
   P.frame(B, 7.0, 1.7, 13.625, FS, 0.9, 0.65, 'art3');
-  B.box('marble', 9.1, 0, 17.25, 3.0, 1.2, 0.3);
-  B.box('fireglass', 9.1, 0.32, 17.095, 2.2, 0.5, 0.01);
-  B.box('marble', 9.1, 0, 16.95, 3.2, 0.1, 0.4);
-  g.rasterBox(7.5, 16.7, 10.7, 17.4, 1.2);
-  P.frame(B, 9.1, 1.85, 17.375, FN, 1.5, 0.9, 'art2');
-  // the west hall: chairs by the windows, the piano in the corner by the stairs
-  armchair(B, g, 1.15, 19.9, FE + 0.3); armchair(B, g, 1.15, 21.7, FE - 0.25);
-  lowTable(B, g, 1.0, 20.8, 0.5, 0.5, { glass: true });
-  piano(B, g, 2.3, 24.7, 0.2);
+  P.frame(B, 9.1, 1.6, 17.375, FN, 1.5, 0.9, 'art2');
   // awards cabinet on the core wall
   B.box('walnut', 18.18, 0, 15.0, 0.4, 2.1, 2.2); B.box('glass_int', 17.97, 0.3, 15.0, 0.01, 1.7, 2.1);
   for (let k = 0; k < 3; k++) {
@@ -403,24 +395,6 @@ function lounge(floor, B, g, r) {
   }
   g.rasterBox(17.95, 13.85, 18.4, 16.15, 2.1);
   sign(B, 'HAPPIEST WORKPLACE · 2021 · 2022 · 2023', 18.398, 2.25, 15.0, FE, 1.6, 0.1, { bg: '#1a120c', fg: '#a08048', font: '24px Georgia', grime: 0 });
-  P.plant(B, g, 1.2, 7.0, { seed: 1931, h: 1.7 });
-  P.plant(B, g, 16.4, 27.4, { seed: 1932, h: 1.6 });
-  P.plant(B, g, 1.1, 18.6, { seed: 1933, h: 1.4 });
-}
-
-function piano(B, g, x, z, ry) {
-  B.push(x, 0, z, ry);
-  B.box('piano', 0, 0.62, 0.2, 1.5, 0.3, 1.6);
-  B.box('piano', 0, 0.62, -0.75, 1.5, 0.3, 0.3);
-  B.box('ivory', 0, 0.84, -0.88, 1.36, 0.02, 0.15);
-  for (let i = 0; i < 26; i++) if (i % 7 !== 2 && i % 7 !== 6) B.box('piano', -0.66 + i * 0.052, 0.86, -0.85, 0.024, 0.02, 0.09);
-  for (const [sx, sz] of [[-0.65, -0.7], [0.65, -0.7], [0, 0.85]]) B.box('piano', sx, 0, sz, 0.08, 0.62, 0.08);
-  // lid propped open on its stick
-  B.push(0.74, 0.93, 0.1, 0, 0, 0.6); B.box('piano', -0.74, 0, 0, 1.5, 0.025, 1.7); B.pop();
-  B.box('steel', 0.6, 0.92, 0.1, 0.015, 0.5, 0.015, 0, 0, -0.35);
-  B.box('piano', 0, 0, -1.45, 0.7, 0.48, 0.35);
-  B.pop();
-  g.rasterBox(x - 0.95, z - 1.7, x + 0.95, z + 1.15, 1.2, { occ: false });
 }
 
 // records: two runs of drawers with an aisle round them, and what they were part way through shredding
@@ -436,7 +410,7 @@ function records(floor, B, g) {
   sign(B, 'RECORDS', 13.618, 1.6, 11.35, FW, 0.4, 0.09, { bg: '#d9d2c0', fg: '#2a2016', font: 'bold 28px Georgia', grime: 0.05 });
 }
 
-// 19B: a table for eight and a dead screen
+// the big one: a table for eight and a dead screen
 function meetingRoom(floor, B, g) {
   const r = mulberry32(1960), tx = 9.5, tz = 21.0;
   rug(B, tx, tz, 6.2, 4.2, 'rug2');

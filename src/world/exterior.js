@@ -489,10 +489,9 @@ export class Exterior {
     // entrance canopy
     B.box('steel_dark', 24, 3.6, -1.4, 10, 0.25, 3.6);
     for (const x of [19.2, 28.8]) { B.cyl('steel_dark', x, 1.8, -2.9, 0.1, 0.1, 3.6, 10); this.circles.push({ x, z: -2.9, r: 0.14 }); }
-    // side door canopy and a bulb that still works
+    // side door canopy, its bulb long gone: it's an exit, and nothing about it should call you over
     B.box('steel_dark', 48.4, 2.6, 8.5, 1.6, 0.12, 2.0);
-    B.box('em_bulb', 48.1, 2.5, 8.5, 0.1, 0.1, 0.1);
-    this.fx({ x: 48.3, y: 2.4, z: 8.5, color: 0xcfdcff, intensity: 7, dist: 8, flicker: 'dying', on: true, mat: M('em_bulb'), matInt: 2 });
+    B.box('glass_int', 48.1, 2.5, 8.5, 0.1, 0.1, 0.1);
     // Stair B's exit on the west side: a flush steel door with no handle out here (it only opens from the stairs), a
     // small canopy and a sign
     for (const s of [-1, 1]) B.box('steel_dark', 0.36, 0, 28.5 + s * 0.56, 0.1, 2.18, 0.08);
@@ -798,7 +797,8 @@ export class Exterior {
     }
     // -------- east: service drive, garage ramp --------
     // ramp walls (retaining, with a pipe rail on top)
-    B.box('wall_conc', 48.9, -4, 19.9375, 0.25, 5.0, 16.075); // (stops at the cross wall instead of running into it: their tops flickered) B.pipe('steel', [48.9, 1.0, 12], [48.9, 1.0, 28.1], 0.03);
+    B.box('wall_conc', 48.9, -4, 19.9375, 0.25, 5.0, 16.075); // (stops at the cross wall instead of running into it: their tops flickered)
+    B.pipe('steel', [48.9, 1.0, 12], [48.9, 1.0, 28.1], 0.03);
     B.box('wall_conc', 48.3, -4, 28.1, 1.5, 5.0, 0.25); B.pipe('steel', [47.6, 1.0, 28.1], [49.0, 1.0, 28.1], 0.03);
     B.box('wall_conc', 53.15, -4, 23.15, 0.3, 5.0, 22.3); B.pipe('steel', [53.15, 1.0, 12], [53.15, 1.0, 34.3], 0.03);
     B.box('wall_conc', 50.3, -4, 34.15, 5.4, 5.0, 0.3); // (stops at the side wall)
@@ -830,12 +830,7 @@ export class Exterior {
     B.box('wall_conc', 36.8, 0, 37.4, 14.4, 1.2, 3.6);
     B.box('rubber', 33, 0.4, 39.25, 0.6, 0.7, 0.12); B.box('rubber', 41, 0.4, 39.25, 0.6, 0.7, 0.12);
     this.box(29.6, 35.6, 44, 39.2, 1.2);
-    // dumpster and pallets against the tower's back wall past the dock, the box truck across from the platform
-    B.box('car_paint', 46.6, 0, 36.75, 3.2, 1.4, 1.6); B.box('plastic_dark', 46.6, 1.4, 36.75, 3.3, 0.06, 1.7, 0, 0.1);
-    this.box(45.0, 35.95, 48.2, 37.55, 1.4);
-    // two pallets, one on the other
-    P.pallet(B, null, 50.3, 36.7, 0.3); P.pallet(B, null, 50.6, 36.8, 0.1, { y: 0.13 });
-    this.box(49.5, 35.9, 51.4, 37.7, 0.26);
+    // the box truck, across from the platform. (The bins and the pallets have their own place, the block enclosure)
     {
       const X = 28.2, Z = 42.35; // (from where it used to stand, at x 9, z 40.2)
       B.box('car_paint3', 9 + X, 0.4, Z, 7, 2.8, 2.4); B.box('car_paint3', 13.6 + X, 0.4, Z, 2.2, 2.0, 2.3); B.box('car_glass', 14.66 + X, 1.4, Z, 0.1, 0.8, 2.0);

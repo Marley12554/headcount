@@ -130,7 +130,6 @@ export const f11 = {
     P.workLight(B, 27.6, 9.6, 1.7);
     floor.fixture({ x: 27.6, y: 1.55, z: 9.45, color: 0xfff0d8, intensity: 5, dist: 7, on: () => G.flag('power'), flicker: 'buzz' });
     cord(B, [[27.62, 1.0, 9.6], [27.62, 0.02, 9.62], [28.4, 0.01, 10.6], [28.4, 0.01, 12.2]]); strip(B, 28.4, 12.33, 0);
-    P.bucket(B, g, 19.3, 9.3); P.bucket(B, g, 19.7, 9.5);
     // ---------------- north: framed offices ----------------
     for (const [x, z, ry] of [[0.64, 3.0, FW], [11.41, 3.4, FE], [16.36, 2.0, FE]]) leanBoards(B, x, z, ry);
     P.drywallStack(B, g, 8.6, 3.2, 0, { n: 9 });
@@ -141,12 +140,6 @@ export const f11 = {
     P.table(B, g, 13.6, 3.0, 0, { w: 1.8, d: 0.8, mat: 'plywood' });
     B.plane(M('blueprint'), 13.5, 0.75, 3.0, 0.9, 0.6, 0.1, -Math.PI / 2);
     for (let i = 0; i < 3; i++) B.cyl('blueprint', 14.1 + i * 0.03, 0.78, 2.8 + i * 0.1, 0.035, 0.035, 0.75, 8, 0, 0, Math.PI / 2);
-    // ---------------- north staging: scissor lift ----------------
-    scissorLift(B, g, 24.5, 3.4, 0.05);
-    P.pallet(B, g, 29.5, 2.0, 0.3); P.boxes(B, g, 29.5, 2.0, { n: 4, seed: 1102, spread: 0.7, y: 0.13 });
-    P.drywallStack(B, g, 20.5, 6.6, 0, { n: 14 });
-    P.sawhorse(B, g, 30.6, 6.0, 1.5);
-    for (let i = 0; i < 5; i++) bag(B, g, 17.0 + r() * 2.5, 1.0 + r() * 3.5, r);
     // ---------------- west: the old open office ----------------
     for (const [x, z, ry] of [[2.2, 10.6, FN], [5.6, 14.3, FE + 0.2]]) P.desk(B, g, x, z, ry, { seed: Math.round(x * 10), clutter: false, monitor: false });
     flippedDesk(B, g, 2.3, 15.0, 0.3);
@@ -169,7 +162,6 @@ export const f11 = {
     for (let i = 0; i < 7; i++) B.box('steel', 15.8 + r() * 0.8, 1.945, 21.6 + r() * 0.6, 0.006, 0.006, 0.04, r() * 3);
     P.bucket(B, g, 14.6, 20.2);
     leanBoards(B, 18.36, 15.2, FE);
-    P.drywallStack(B, g, 15.7, 12.0, Math.PI / 2, { n: 6 });
     // what keeps the stair doors shut from this side: shims driven into the latch gap, a wedge at the sill
     floor.stairWedges = {};
     for (const st of STAIRS) {
@@ -189,12 +181,10 @@ export const f11 = {
     note(floor, 'f11_evac', 19.2, 1.45, 24.02, { flat: false, ry: 0, w: 0.42, h: 0.3 });
     // the hall behind them, along the windows, and the landing outside Stair B: board and mud waiting for somebody
     leanBoards(B, 13.6, 33.64, FN); leanBoards(B, 14.9, 33.64, FN); leanBoards(B, 8.36, 30.4, FE);
-    P.bucket(B, g, 17.4, 34.0); P.bucket(B, g, 17.75, 34.1); P.sawhorse(B, g, 10.2, 34.95, 0.04);
-    for (let i = 0; i < 3; i++) bag(B, g, 5.1 + r() * 0.5, 32.4 + i * 0.75, r);
+    P.bucket(B, g, 17.4, 34.0); P.bucket(B, g, 17.75, 34.1);
     stringLights(floor, B, [[7.0, 34.6], [19.0, 34.6]], 3.0, r);
     // ---------------- south staging ----------------
     P.drywallStack(B, g, 24.0, 31.0, 0, { n: 16 }); P.drywallStack(B, g, 24.0, 32.8, 0.04, { n: 11 });
-    P.pallet(B, g, 26.6, 25.6, 0.2); P.boxes(B, g, 26.6, 25.6, { n: 5, seed: 1131, spread: 0.7, y: 0.13 });
     P.pallet(B, g, 26.9, 32.4, -0.3);
     for (let i = 0; i < 6; i++) B.box('ce_tile', 26.9, 0.13 + i * 0.016, 32.4, 0.6, 0.015, 1.2, -0.3 + (r() - 0.5) * 0.06);
     P.ladder(B, g, 26.0, 28.4, 1.1);
@@ -206,11 +196,10 @@ export const f11 = {
     floor.fixture({ x: 24.0, y: 1.6, z: 27.45, color: 0xfff0d8, intensity: 5, dist: 8, on: () => G.flag('power'), flicker: 'buzz' });
     cord(B, [[24.02, 1.05, 27.6], [24.02, 0.02, 27.62], [23.6, 0.01, 25.6], [19.0, 0.01, 25.5], [14.0, 0.01, 25.6], [13.6, 0.01, 23.9]]); strip(B, 13.58, 23.77, 0.1);
     // ---------------- east: demolished office ----------------
-    for (const [x, z] of [[31.2, 13.0], [31.65, 13.0], [32.1, 13.0]]) P.filing(B, g, x, z, FS, { h: 1.35 });
-    B.box('painted_metal', 32.1, 0.75, 12.62, 0.36, 0.14, 0.5); // a drawer left out
-    for (let i = 0; i < 5; i++) P.boxes(B, g, 35 + i * 2.2, 16.5 + r() * 4, { n: 2, seed: 1140 + i, spread: 0.4, coll: true });
+    for (const z of [14.2, 14.65, 15.1]) P.filing(B, g, 29.93, z, FE, { h: 1.35 }); // what was left when they cleared it, against the core
+    B.box('painted_metal', 30.31, 0.75, 14.65, 0.5, 0.14, 0.36); // a drawer left out
     tilePile(B, g, 42.6, 21.3, r);
-    for (let i = 0; i < 7; i++) bag(B, g, 30.6 + r() * 2, 20.5 + r() * 2.4, r);
+    for (let i = 0; i < 5; i++) bag(B, g, 41.0 - (i % 3) * 0.62 + r() * 0.08, 21.0 + Math.floor(i / 3) * 0.6 + r() * 0.08, r); // by the tiles they were filled from
     hepa(B, g, 33.0, 11.4);
     // cable bundles hanging out of the ceiling holes
     for (const [cx, cz] of [[31, 15], [36, 18], [41, 20]]) for (let i = 0; i < 4; i++) {
@@ -218,7 +207,7 @@ export const f11 = {
       B.pipe(i % 2 ? 'cord' : 'plastic_dark', [x, H + 0.1, z], [x + (r() - 0.5) * 0.4, H - 0.4 - r() * 0.9, z + (r() - 0.5) * 0.4], 0.006, 3);
     }
     // ---------------- abatement tent ----------------
-    for (let i = 0; i < 9; i++) bag(B, g, 35 + r() * 8, 1.2 + r() * 2.5, r, 'wastebag');
+    for (let i = 0; i < 9; i++) bag(B, g, 34.4 + (i % 5) * 0.66 + r() * 0.06, 1.2 + Math.floor(i / 5) * 0.64 + r() * 0.06, r, 'wastebag'); // lined up to go out
     sign(B, 'DANGER', 33.465, 1.55, 3.2, FE, 0.5, 0.5, { bg: '#e6e0cc', fg: '#8a1a10', lines: ['DANGER', 'ASBESTOS', 'CANCER AND LUNG', 'DISEASE HAZARD', 'AUTHORIZED', 'PERSONNEL ONLY'], font: 'bold 20px Arial' });
     sign(B, 'DANGER', 40.5, 1.6, 10.465, FS, 0.5, 0.5, { bg: '#e6e0cc', fg: '#8a1a10', lines: ['DANGER', 'ASBESTOS', 'CANCER AND LUNG', 'DISEASE HAZARD', 'AUTHORIZED', 'PERSONNEL ONLY'], font: 'bold 20px Arial' });
     P.ladder(B, g, 38.6, 5.4, 2.2);
@@ -609,23 +598,6 @@ function tyvek(B, g, x, z) {
   B.box('tyvek', -0.27, 1.05, 0, 0.1, 0.72, 0.09, 0, 0, 0.08); B.box('tyvek', 0.27, 1.05, 0, 0.1, 0.72, 0.09, 0, 0, -0.08);
   B.box('tyvek', 0, 1.78, -0.02, 0.24, 0.24, 0.1, 0, 0.3);
   B.pop();
-}
-function scissorLift(B, g, x, z, ry) {
-  B.push(x, 0, z, ry);
-  B.box('yellow_metal', 0, 0.12, 0, 2.3, 0.45, 0.8);
-  for (const sx of [-0.85, 0.85]) for (const sz of [-0.42, 0.42]) B.cyl('rubber', sx, 0.15, sz, 0.15, 0.15, 0.12, 12, Math.PI / 2);
-  for (const sz of [-0.36, 0.36]) for (let k = 0; k < 3; k++) {
-    const yb = 0.57 + k * 0.3;
-    B.push(0, yb + 0.15, sz, 0, 0, 0.25); B.box('steel_dark', 0, -0.03, 0, 2.0, 0.06, 0.05); B.pop();
-    B.push(0, yb + 0.15, sz, 0, 0, -0.25); B.box('steel_dark', 0, -0.03, 0, 2.0, 0.06, 0.05); B.pop();
-  }
-  B.box('yellow_metal', 0, 1.47, 0, 2.4, 0.08, 0.85);
-  for (const sz of [-0.4, 0.4]) { B.box('yellow_metal', 0, 2.503, sz, 2.4, 0.034, 0.034); B.box('yellow_metal', 0, 2.053, sz, 2.4, 0.034, 0.034); }
-  for (const sx of [-1.18, 0, 1.18]) for (const sz of [-0.4, 0.4]) B.box('yellow_metal', sx, 1.55, sz, 0.04, 0.99, 0.04);
-  for (const sx of [-1.18, 1.18]) B.box('yellow_metal', sx, 2.5, 0, 0.04, 0.04, 0.84);
-  B.box('plastic_dark', 1.0, 1.55, 0.3, 0.2, 0.3, 0.14);
-  B.pop();
-  P.foot(g, x, z, 2.4, 0.9, ry, 2.55, { occ: false });
 }
 function scheduleMat() {
   const t = canvasTex(512, 276, (c, w, h) => {

@@ -26,7 +26,6 @@ defineMat('em_beacon', () => new THREE.MeshStandardMaterial({ color: 0x3a2400, e
 defineMat('em_avia', () => new THREE.MeshStandardMaterial({ color: 0x300000, emissive: 0xff1a10, emissiveIntensity: 0, roughness: 0.3 }));
 defineMat('em_panel', () => new THREE.MeshStandardMaterial({ color: 0x2a1c00, emissive: 0xffb030, emissiveIntensity: 0, roughness: 0.4 }));
 defineMat('em_go', () => new THREE.MeshStandardMaterial({ color: 0x0b2a10, emissive: 0x30ff60, emissiveIntensity: 0, roughness: 0.4 }));
-defineMat('windsock', () => new THREE.MeshStandardMaterial({ color: 0xb4501c, roughness: 0.9, side: THREE.DoubleSide }));
 defineMat('louver', () => {
   const t = canvasTex(64, 128, (c, w, h) => { c.fillStyle = '#3b3e3f'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 8) { c.fillStyle = '#16191a'; c.fillRect(0, y, w, 4); c.fillStyle = '#5a5e5f'; c.fillRect(0, y + 4, w, 1); } }, { wrap: true });
   return new THREE.MeshStandardMaterial({ map: t, roughness: 0.55, metalness: 0.4 });
@@ -174,17 +173,18 @@ function buildPlant(floor, B, g) {
   B.box('duct', 6, 0.25, 14.0, 1.0, 0.8, 2.0); B.box('duct', 6, 0.0, 15.2, 1.1, 1.05, 0.5); B.box('steel_dark', 6, 0, 15.2, 1.3, 0.12, 0.7);
   g.rasterBox(5.4, 13, 6.6, 15.5, 1.05);
   // cooling tower, SW corner: slatted, a water drip inside
-  B.box('steel_dark', 5, 0, 30, 6.2, 0.3, 6.2);
-  B.box('louver', 5, 0.3, 30, 6, 2.2, 6);
-  B.box('unit_paint', 5, 2.5, 30, 6, 0.9, 6);
-  B.cyl('unit_paint', 5, 3.75, 30, 1.5, 1.6, 0.7, 24);
-  B.cyl('black', 5, 4.1, 30, 1.4, 1.4, 0.02, 24);
-  { const blades = new THREE.Group(); blades.position.set(5, 3.85, 30); const fb = new Builder(); for (let k = 0; k < 3; k++) fb.box('painted_metal', 0, 0, 0, 0.22, 0.02, 2.6, k * Math.PI / 3, 0, 0.2); fb.finish(blades); floor.group.add(blades); fans.push({ g: blades, w: 0.12, ph: 0 }); }
-  for (let k = 0; k < 6; k++) B.box('steel', 2.1 + k * 1.15, 0, 26.95, 0.06, 3.4, 0.06);
+  // (as big as three floors' cooling needs: it was the old tall tower's)
+  B.box('steel_dark', 5, 0, 30, 4.4, 0.3, 4.4);
+  B.box('louver', 5, 0.3, 30, 4.2, 1.6, 4.2);
+  B.box('unit_paint', 5, 1.9, 30, 4.2, 0.6, 4.2);
+  B.cyl('unit_paint', 5, 2.75, 30, 1.1, 1.2, 0.5, 24);
+  B.cyl('black', 5, 3.0, 30, 1.0, 1.0, 0.02, 24);
+  { const blades = new THREE.Group(); blades.position.set(5, 2.85, 30); const fb = new Builder(); for (let k = 0; k < 3; k++) fb.box('painted_metal', 0, 0, 0, 0.22, 0.02, 1.9, k * Math.PI / 3, 0, 0.2); fb.finish(blades); floor.group.add(blades); fans.push({ g: blades, w: 0.12, ph: 0 }); }
+  for (let k = 0; k < 6; k++) B.box('steel', 3.0 + k * 0.8, 0, 27.86, 0.06, 2.5, 0.06);
   // ladder on its east face (cage), going nowhere you can climb in the rain
-  for (let y = 0.3; y < 3.3; y += 0.3) B.box('steel', 8.08, y, 30, 0.034, 0.03, 0.45);
-  for (const z of [29.78, 30.22]) B.box('steel', 8.08, 0, z, 0.04, 3.4, 0.04);
-  g.rasterBox(1.8, 26.8, 8.3, 33.2, 3.4);
+  for (let y = 0.3; y < 2.5; y += 0.3) B.box('steel', 7.18, y, 30, 0.034, 0.03, 0.45);
+  for (const z of [29.78, 30.22]) B.box('steel', 7.18, 0, z, 0.04, 2.6, 0.04);
+  g.rasterBox(2.75, 27.75, 7.3, 32.25, 2.5);
   const drip = { x: 5, y: floor.y + 1.0, z: 30 };
   floor.updaters.push(() => {
     if (!G.audio.ok) return;
@@ -202,8 +202,8 @@ function buildPlant(floor, B, g) {
   }
   // vent stacks
   for (const [x, z] of [[17, 10], [17.4, 10.2], [30.6, 12], [3.4, 17], [42, 33]]) { B.cyl('steel_dark', x, 0.55, z, 0.07, 0.07, 1.1, 8); B.cyl('steel_dark', x, 1.12, z, 0.11, 0.08, 0.06, 8); }
-  // antenna mast with an obstruction light, guyed; a windsock
-  const mx = 44.5, mz = 30.5, mh = 13;
+  // antenna mast with an obstruction light, guyed
+  const mx = 44.5, mz = 30.5, mh = 8;
   B.box('wall_conc', mx, 0, mz, 1.4, 0.35, 1.4);
   for (const [dx, dz] of [[-0.25, -0.25], [0.25, -0.25], [0.25, 0.25], [-0.25, 0.25]]) B.pipe('steel', [mx + dx, 0.35, mz + dz], [mx + dx * 0.4, mh, mz + dz * 0.4], 0.025, 6);
   for (let y = 0.8; y < mh - 0.5; y += 0.9) {
@@ -217,13 +217,8 @@ function buildPlant(floor, B, g) {
   floor.fixture({ x: mx, y: mh + 1.9, z: mz, color: 0xff2010, intensity: 5, dist: 16, flicker: 'slowpulse', on: true, mat: M('em_avia'), matInt: 3 });
   for (const [ax, az] of [[38, 34.6], [46.8, 24], [46.8, 34.6]]) { B.pipe('steel', [mx, mh * 0.7, mz], [ax, 0.05, az], 0.006, 4); B.box('steel_dark', ax, 0, az, 0.2, 0.1, 0.2); g.rasterBox(ax - 0.15, az - 0.15, ax + 0.15, az + 0.15, 0.1, { occ: false }); }
   g.rasterBox(mx - 0.75, mz - 0.75, mx + 0.75, mz + 0.75, 2.5);
-  // windsock on a short arm
-  B.box('steel', mx + 0.2, mh * 0.55, mz, 1.0, 0.03, 0.03);
-  const sock = new THREE.Group(); sock.position.set(mx + 0.7, mh * 0.55, mz);
-  { const geo = new THREE.CylinderGeometry(0.16, 0.06, 1.1, 10, 4, true); geo.rotateZ(Math.PI / 2); geo.translate(0.55, 0, 0); sock.add(new THREE.Mesh(geo, M('windsock'))); }
-  floor.group.add(sock);
-  // satellite dishes on ballast frames, all pointed the same way
-  for (const [x, z, s] of [[14, 33, 1.1], [17.2, 33.4, 0.8]]) {
+  // a satellite dish on a ballast frame
+  for (const [x, z, s] of [[17.2, 33.4, 0.8]]) {
     B.box('steel_dark', x, 0, z, 1.4, 0.12, 1.4); for (const dx of [-0.5, 0.5]) B.box('wall_conc', x + dx, 0.12, z, 0.35, 0.18, 1.2);
     B.pipe('steel', [x, 0.12, z], [x, 1.32, z], 0.04, 8);
     const geo = new THREE.SphereGeometry(s, 18, 8, 0, Math.PI * 2, 0, 0.75); geo.rotateX(Math.PI / 2 - 0.5);
@@ -245,8 +240,6 @@ function buildPlant(floor, B, g) {
   floor.updaters.push((dt) => {
     const t = G.t, gust = 0.6 + 0.4 * Math.sin(t * 0.37) * Math.sin(t * 0.13 + 1);
     for (const f of fans) f.g.rotation.y += dt * f.w * (0.5 + gust) * 2.2;
-    sock.rotation.y = -0.6 + Math.sin(t * 0.7) * 0.25 + Math.sin(t * 2.3) * 0.06;
-    sock.rotation.z = -0.25 * (1 - gust) + Math.sin(t * 3.1) * 0.04;
   });
 }
 
