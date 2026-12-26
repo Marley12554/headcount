@@ -7,10 +7,12 @@ for (const fps of [30, 60, 144]) {
 const r = await ev((fps) => {
   const G = __G; G.game.startHeadless(); G.director.cool = 1e9; G.monster.active = false; G.monster.update = () => {};
   const L = G.world.floors.get(0).turnstiles[1];
-  G.game.tp(L.x, 0, 6.6, Math.PI, 0); G.player.vel.set(0, 0); G.game.sim(2);
+  // (in the lane's own frame, wherever in the lobby the gates stand: along it counted from 8.5 at its middle, and across)
+  const [ux, uz] = L.walk, yaw0 = Math.atan2(-ux, -uz), along = () => (G.player.pos.x - L.wx) * ux + (G.player.pos.z - L.wz) * uz + 8.5, across = () => (G.player.pos.x - L.wx) * -uz + (G.player.pos.z - L.wz) * ux;
+  G.game.tp(L.wx - ux * 1.9, 0, L.wz - uz * 1.9, yaw0, 0); G.player.vel.set(0, 0); G.game.sim(2);
   G.input.keys = { KeyW: true };
   const zs = [], xs = [], as = [];
-  for (let i = 0; i < fps * 7 && G.player.pos.z < 10.4; i++) { G.game.sim(1 / fps, null, 1 / fps); zs.push(G.player.pos.z); xs.push(G.player.pos.x); as.push(L.angle); }
+  for (let i = 0; i < fps * 7 && along() < 10.4; i++) { G.game.sim(1 / fps, null, 1 / fps); zs.push(along()); xs.push(across()); as.push(L.angle); }
   G.input.keys = {};
   let back = 0, maxBack = 0, lat = 0, wob = 0, stalls = 0, inLane = 0, jump = 0, minV = 9, tContact = 0;
   for (let i = 1; i < zs.length; i++) {
@@ -38,10 +40,10 @@ const mess = await ev(() => {
   let worst = 0, frames = 0, turns = 0;
   const keysets = [{ KeyW: true }, { KeyS: true }, { KeyW: true, KeyA: true }, { KeyW: true, KeyD: true }, {}, { KeyW: true, ShiftLeft: true }];
   for (let trial = 0; trial < 24; trial++) {
-    const L = lanes[trial % lanes.length], a0 = L.angle;
-    G.game.tp(L.x + (rnd() - 0.5) * 0.5, 0, L.z + (rnd() < 0.5 ? -1.2 : 1.2), rnd() * 6.28, 0); G.player.vel.set(0, 0); G.game.sim(0.2);
+    const L = lanes[trial % lanes.length], a0 = L.angle, [ux, uz] = L.walk, yaw0 = Math.atan2(-ux, -uz);
+    { const q = (rnd() - 0.5) * 0.5, e = rnd() < 0.5 ? -1.2 : 1.2; G.game.tp(L.wx - uz * q + ux * e, 0, L.wz + ux * q + uz * e, rnd() * 6.28, 0); } G.player.vel.set(0, 0); G.game.sim(0.2);
     for (let i = 0; i < 150; i++) {
-      if (i % 20 === 0) { G.input.keys = keysets[Math.floor(rnd() * keysets.length)]; G.player.yaw += (rnd() - 0.5) * 1.6; if (rnd() < 0.5) G.player.yaw = G.player.pos.z < L.z ? Math.PI : 0; }
+      if (i % 20 === 0) { G.input.keys = keysets[Math.floor(rnd() * keysets.length)]; G.player.yaw += (rnd() - 0.5) * 1.6; if (rnd() < 0.5) G.player.yaw = (G.player.pos.x - L.wx) * ux + (G.player.pos.z - L.wz) * uz < 0 ? yaw0 : yaw0 + Math.PI; }
       const px = G.player.pos.x, pz = G.player.pos.z;
       G.game.sim(1 / 60, null, 1 / 60); frames++;
       worst = Math.max(worst, Math.hypot(G.player.pos.x - px, G.player.pos.z - pz) * 60 / 6.0);

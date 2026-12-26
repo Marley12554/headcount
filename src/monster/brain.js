@@ -786,7 +786,7 @@ export class Brain {
           sk.t = 0; sk.r = 0; sk.x = mo.pos.x; sk.z = mo.pos.z;
         }
       }
-      if (!this.legPath || this.legPath.w !== w || (o.repath && (this.repT -= dt) <= 0)) {
+      if (!this.legPath || !mo.path || this.legPath.w !== w || (o.repath && (this.repT -= dt) <= 0)) {
         this.repT = o.repath || 99;
         const ex0 = o.sneak ? this.sneakCost(o.sneak === 2) : this.avoidCost(), bad = this.stuck ? this.stuck.bad.filter((q) => G.t - q[2] < 30) : [];
         const ex = bad.length ? (sx, sz) => { const x = (sx + 0.5) * SS, z = (sz + 0.5) * SS; let c = ex0 ? ex0(sx, sz) : 0; for (const q of bad) if (Math.hypot(x - q[0], z - q[1]) < 0.8) c += 25; return c; } : ex0;

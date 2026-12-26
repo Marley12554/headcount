@@ -1067,7 +1067,7 @@ export class Partner {
     return f.lows.find((q) => { if (!q.hole) return false; const X = q.axis === 'x', a = X ? this.pos.x : this.pos.z, c = X ? this.pos.z : this.pos.x; return a > q.a0 - 0.1 && a < q.a1 + 0.1 && Math.abs(c - q.c) < reach; }) || null;
   }
   steer(tx, tz, dt, { run = false, crouch = false, slow = false, loose = false } = {}) {
-    if (run && this.tight()) run = false;
+    if (run && (this.tight() || this.onFloor && nearLow(this.zone.floor, this.pos.x, this.pos.z, true) < 2.8)) run = false; // (and he doesn't come running at a hatch: too fast to line up with it)
     // keep its distance from walls and things: aim at a point pushed half a metre clear of them, so it walks a
     // line with room either side instead of pressing along a wall
     if (this.zone && this.zone.collide && !this.doors().some((d) => Math.hypot(d.mid.x - this.pos.x, d.mid.z - this.pos.z) < 2.6)) { G.probing = true; const c = this.zone.collide(tx, tz, 0.55, this.pos.y); G.probing = false; if (Math.hypot(c[0] - tx, c[1] - tz) < 0.6) { tx = c[0]; tz = c[1]; } }
@@ -1323,8 +1323,8 @@ export class Partner {
       this.stand = { x: this.pos.x, z: this.pos.z, s: 0, why: 'you are coming to me' }; this.path = null; return this.idle(dt, crouch);
     }
     this.standT = (this.standT || 0) - dt;
-    const cur = this.stand;
-    if (this.standT <= 0 || !cur) {
+    const cur = this.stand && !this.stand.stay ? this.stand : null;
+    if (this.standT <= 0 || !this.stand) {
       this.standT = moving ? 0.8 : 1.2;
       const ax = p.pos.x + (moving ? p.vel.x * 0.9 : 0), az = p.pos.z + (moving ? p.vel.y * 0.9 : 0);
       const C = [{ x: this.pos.x, z: this.pos.z }];
@@ -1346,8 +1346,11 @@ export class Partner {
       }
       if (pick) { this.stand = pick; this.path = null; }
       else if (cur && curS > -50) cur.s = curS;
-      else if (!cur) this.stand = { x: this.pos.x, z: this.pos.z, s: -1e9, stay: true };
+      else this.stand = { x: this.pos.x, z: this.pos.z, s: -1e9, stay: true };
     }
+    // in sight of you, and no way round to you that he knows (you're past a counter, through a door he has only looked in
+    // at): he goes and looks for one. (He used to stop where he was for good, in the doorway as often as not)
+    if (this.stand.stay) { this.moving = true; const o = this.explore(p.pos.x, p.pos.z, dt, { crouch }); if (o) return o; this.moving = false; return this.idle(dt, crouch); }
     const st = this.stand, d = Math.hypot(st.x - this.pos.x, st.z - this.pos.z);
     if (d < 0.45) { this.moving = false; return this.idle(dt, crouch); }
     this.moving = true;
