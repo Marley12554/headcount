@@ -6,7 +6,7 @@ import path from 'path';
 // a test that prints FAIL ends with an error, whatever it does at its end (eleven of them used to say FAIL and exit 0)
 let failed = false; const say0 = console.log; console.log = (...a) => { if (/(^|: |\n)FAIL/.test(String(a[0]))) failed = true; say0(...a); };
 process.on('exit', (c) => { if (failed && !c) process.exitCode = 1; });
-export async function open({ w = 960, h = 540, touch = false, query = '' } = {}) {
+export async function open({ w = 960, h = 540, touch = false, query = '', init = '' } = {}) {
   const file = 'file://' + path.resolve('index.html') + '?debug' + (query ? '&' + query : '');
   // CHROME_PATH: use a specific Chromium build (e.g. one without Playwright's own browser download)
   const executablePath = process.env.CHROME_PATH || undefined;
@@ -15,6 +15,7 @@ export async function open({ w = 960, h = 540, touch = false, query = '' } = {})
   const errs = [];
   page.on('console', (m) => { if (m.type() === 'error') errs.push('error: ' + m.text()); else if (m.text().startsWith('[t]')) console.log(m.text()); });
   page.on('pageerror', (e) => errs.push('pageerror: ' + e.message + '\n' + (e.stack || '').split('\n').slice(0, 5).join('\n')));
+  if (init) await page.addInitScript(init);
   await page.goto(file);
   await page.waitForFunction(() => document.getElementById('loading').classList.contains('hidden') || document.getElementById('loadmsg').textContent.startsWith('error'), null, { timeout: 180000 });
   // NO_TREES=1: hide the woods' instanced trees and plants (their own audit covers them), for long scripted runs

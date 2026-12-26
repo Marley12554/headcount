@@ -148,11 +148,20 @@ export class Audio {
     this.master = ctx.createGain(); this.master.gain.value = this.vol;
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = 0.005; comp.release.value = 0.2;
-    this.master.connect(comp); comp.connect(this.gate);
+    this.master.connect(comp);
+    // the compressor lets the first few milliseconds of a hard knock through, and several at once (the generator put on and
+    // the building coming alive) went just past the loudest a speaker can be given, which is a crackle. Up to 0.85 this
+    // changes nothing at all; above it the peaks are rounded over, and never get past 0.98
+    const lim = ctx.createWaveShaper(), quarter = this.gain(0.25), c = new Float32Array(8193);
+    for (let i = 0; i < c.length; i++) { const x = (i / 4096 - 1) * 4, m = Math.abs(x); c[i] = m <= 0.85 ? x : Math.sign(x) * (0.85 + 0.13 * Math.tanh((m - 0.85) / 0.13)); }
+    lim.curve = c; comp.connect(quarter); quarter.connect(lim); lim.connect(this.gate);
     this.duck = ctx.createGain(); this.duck.connect(this.master); // death/silence duck for everything but the kill's blare
     // ambience bus with presence filter
     this.ambF = ctx.createBiquadFilter(); this.ambF.type = 'lowpass'; this.ambF.frequency.value = 18000;
     this.amb = ctx.createGain(); this.amb.gain.value = 1;
+    // always two channels. Left to itself it went from one to two and back as the crickets came and went, and a browser starts a
+    // filter afresh when that changes: a tick, in whatever else was playing
+    for (const n of [this.amb, this.ambF]) { n.channelCount = 2; n.channelCountMode = 'explicit'; }
     this.amb.connect(this.ambF); this.ambF.connect(this.duck);
     this.sfx = ctx.createGain(); this.sfx.connect(this.duck);
     // the player's own heartbeat (heart.js): dry, in both ears, no room
@@ -453,10 +462,17 @@ export class Audio {
     spots.near.forEach((pt, i) => { const j = near[i % near.length]; if (j.buf && !this.cricketOn.has('n' + i)) { this.cricketOn.add('n' + i); add(pt, j.buf, false, i); } });
     spots.far.forEach((pt, i) => { const j = far[i % far.length]; if (j.buf && !this.cricketOn.has('f' + i)) { this.cricketOn.add('f' + i); add(pt, j.buf, true, i + 50); } });
   }
-  cricketTone(f) { if (this.ok && this.loops.crickets) this.loops.crickets.lp.frequency.setTargetAtTime(f, this.ctx.currentTime, 0.5); }
+  cricketTone(f) { const c = this.ok && this.loops.crickets; if (c && !c.off) c.lp.frequency.setTargetAtTime(f, this.ctx.currentTime, 0.5); }
+  // how loud a bed is (called every frame). One that has faded right out is unplugged: turned down to nothing it was still
+  // worked out in full, and the crickets alone, 43 of them placed round the woods, were two thirds of all the sound's work
+  // down in the basement, enough to make a slow phone late with it, which is heard as crackling. Plugged in again at nothing,
+  // it carries on from where it stopped
   setLoop(name, vol, tc = 0.4) {
-    if (!this.ok || !this.loops[name]) return;
-    this.loops[name].g.gain.setTargetAtTime(vol, this.ctx.currentTime, tc);
+    const l = this.ok && this.loops[name]; if (!l) return;
+    const g = l.g.gain, t = this.ctx.currentTime;
+    if (l.off) { if (vol < 1e-5) return; l.off = false; g.cancelScheduledValues(0); g.setValueAtTime(0, t); l.g.connect(this.amb); }
+    else if (vol < 1e-5 && g.value < 1e-4 && this.ctx.state === 'running') { l.off = true; l.g.disconnect(); g.cancelScheduledValues(0); g.value = 0; return; }
+    g.setTargetAtTime(vol, t, tc);
   }
   setPresence(p) {
     if (!this.ok) return;
