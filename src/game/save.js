@@ -91,7 +91,7 @@ function take() {
     inv: G.invOrder.map((id) => [id, G.inv[id].name, G.inv[id].desc]), held: G.held || null, got: G.got.slice(), used: G.used.slice(),
     p: { x: r2(p.pos.x), y: r2(p.pos.y), z: r2(p.pos.z), yaw: r2(p.yaw), pitch: r2(p.pitch), eye: r2(p.eye), forced: p.forced ?? null, sp, stamina: r2(p.stamina), out: !!p.exhausted, vx: r2(p.vel.x), vz: r2(p.vel.y) },
     light: !!G.flashlight.on, doors: D, parts: P,
-    lift: e ? { L: e.moving && e.target !== null ? e.target : e.level, open: e.state === 'open' || e.state === 'opening', in: !!(z && z.kind === 'elev'), now: { ...plain({ state: e.state, y: e.y, level: e.level, target: e.target, moving: e.moving, from: e.from, to: e.to, dur: e.dur, mt: e.mt, doorT: e.doorT, openTimer: e.openTimer }) } } : null,
+    lift: e ? { L: e.moving && e.target !== null ? e.target : e.level, open: e.state === 'open' || e.state === 'opening', in: !!(z && z.kind === 'elev'), now: { ...plain({ state: e.state, y: e.y, level: e.level, target: e.target, moving: !!e.moving, from: e.from, to: e.to, dur: e.dur, mt: e.mt, doorT: e.doorT, openTimer: e.openTimer }) } } : null,
     dir: director(), mo: monster(all), pa: clyde(all),
   };
 }

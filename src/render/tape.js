@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 // The countdown before play carries on (after Continue, and after the pause menu): the whole picture as if off an old
-// videotape, the number in it. Scan lines, a slight curve to the screen, colour that won't quite line up, a little hiss; and
+// videotape, RESUMING and the number in it. Scan lines, a slight curve to the screen, colour that won't quite line up, a little hiss; and
 // at each new number the tape slips: a quarter second of torn lines that the number comes out of, the last of them clearing to
 // the plain picture. It's one more pass over the finished picture, there only while it's needed (nothing is kept or drawn
 // for it in play). No flashing: the slips move the picture about, they don't light it up.
@@ -9,12 +9,15 @@ const VS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position
 const FS = `
 precision highp float;
 varying vec2 vUv;
-uniform sampler2D tPic, tNum;
-uniform float time, amt, slip, digit, calm, aspect, lines, size;
+uniform sampler2D tPic, tNum, tWord;
+uniform float time, amt, slip, digit, calm, aspect, lines, size, word;
 float h1(float x){ return fract(sin(x * 127.1) * 43758.5453); }
 float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 // how much of the number is at this point of the picture (its outline's shadow in g)
 vec2 num(vec2 uv){
+  // the word over it, there for as long as it counts
+  vec2 w = (uv - vec2(0.5, 0.775)) * vec2(aspect, 1.0) / (vec2(0.84, 0.13125) * min(1.0, aspect * 1.1)) + 0.5;
+  if (word > 0.5 && w.x > 0.01 && w.x < 0.99 && w.y > 0.03 && w.y < 0.97) return texture2D(tWord, w).rg;
   if (digit < 0.5) return vec2(0.0);
   vec2 q = (uv - vec2(0.5, 0.5)) * vec2(aspect, 1.0) / size + 0.5;
   if (q.x < 0.02 || q.x > 0.98 || q.y < 0.02 || q.y > 0.98) return vec2(0.0);
@@ -77,8 +80,15 @@ export class Tape {
       g.fillStyle = '#f00'; g.fillText(n, x, y); g.restore();
     }
     const t = new THREE.CanvasTexture(cv); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.colorSpace = THREE.NoColorSpace;
+    // the word: letters set apart by hand (not every browser can space them)
+    const wv = document.createElement('canvas'); wv.width = 1024; wv.height = 160;
+    const q = wv.getContext('2d'), W = 'RESUMING', gap = 20; q.fillStyle = '#000'; q.fillRect(0, 0, 1024, 160);
+    q.textBaseline = 'alphabetic'; q.font = `600 98px 'Helvetica Neue', Arial, sans-serif`; q.globalCompositeOperation = 'lighter';
+    const wide = [...W].map((c) => q.measureText(c).width), all = wide.reduce((a, b) => a + b + gap, -gap); let x = 512 - all / 2;
+    [...W].forEach((c, i) => { q.shadowColor = '#0f0'; q.shadowBlur = 16; q.fillStyle = '#0f0'; q.fillText(c, x, 115); q.shadowBlur = 0; q.fillStyle = '#f00'; q.fillText(c, x, 115); x += wide[i] + gap; });
+    const tw = new THREE.CanvasTexture(wv); tw.generateMipmaps = true; tw.minFilter = THREE.LinearMipmapLinearFilter; tw.colorSpace = THREE.NoColorSpace;
     const still = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
-    this.u = { tPic: { value: null }, tNum: { value: t }, time: { value: 0 }, amt: { value: 0 }, slip: { value: 0 }, digit: { value: 0 }, calm: { value: still ? 1 : 0 }, aspect: { value: 1 }, lines: { value: 240 }, size: { value: 0.6 } };
+    this.u = { tPic: { value: null }, tNum: { value: t }, tWord: { value: tw }, word: { value: 0 }, time: { value: 0 }, amt: { value: 0 }, slip: { value: 0 }, digit: { value: 0 }, calm: { value: still ? 1 : 0 }, aspect: { value: 1 }, lines: { value: 240 }, size: { value: 0.6 } };
     this.mat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: this.u, depthTest: false, depthWrite: false });
     this.rt = null; this.on = false;
   }
@@ -86,6 +96,7 @@ export class Tape {
   set(left, since) {
     const u = this.u; this.on = left > 0 || since < SLIP; if (!this.on) return;
     u.digit.value = left > 0 && left <= 3 ? Math.ceil(left) : 0;
+    u.word.value = left > 0 ? 1 : 0;
     // the slip at each change: at once, then easing off
     const into = left > 0 ? (left > 3 ? 1 : 3 - left - (3 - Math.ceil(left))) : since, k = Math.max(0, 1 - into / SLIP);
     u.slip.value = k * k * (3 - 2 * k); u.amt.value = left > 0 ? 1 : k;

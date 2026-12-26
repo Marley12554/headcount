@@ -96,7 +96,7 @@ for (let i = FROM; i < S.length && i <= TO; i++) {
     G.game.sim(1.5); return { off, line, now, pos: first, later: p.pos.toArray(), dm, st: G.state, zone: p.zone && p.zone.kind, moL: mo.level, plan: mo.brain.plan, clyde: G.partner.enabled && [G.partner.level, G.partner.mode, +Math.hypot(G.partner.pos.x - p.pos.x, G.partner.pos.z - p.pos.z).toFixed(1)] };
   });
   must(!B.off, 'Continue can be pressed'); must(B.st === 'play', 'in play');
-  const moved = Math.hypot(...A.pos.map((v, k) => v - B.pos[k])), drift = Math.hypot(...B.pos.map((v, k) => v - B.later[k]));
+  const moved = Math.hypot(...A.pos.map((v, k) => v - B.pos[k])), lift = A.now.lift && A.now.lift.in, drift = Math.hypot(...B.pos.map((v, k) => (lift && k === 1 ? 0 : v - B.later[k]))); // (in the lift: it goes on up or down)
   must(moved < 0.6 || A.now.p.sp === 'gondola' && moved < 1 || A.now.lift && A.now.lift.in, `back in the same place (${moved.toFixed(2)} m off)`); must(drift < 0.4 || B.zone === 'gondola', `stays put (${drift.toFixed(2)} m)`);
   const d = diff(strip(A.now), strip(B.now)); must(!d.length, 'the same: ' + d.slice(0, 8).join('; '));
   must(await page.evaluate(src(after)) || /half way|lift|swing|plugs/.test(what), what + ': still so after loading');
