@@ -578,9 +578,9 @@ export class Monster {
     }
   }
   chooseReaction(s) {
-    const D = G.director, bold = D ? D.boldness : 0.2, canHunt = D ? D.canHunt() : false;
+    const D = G.director, bold = D ? D.boldness : 0.2, due = this.brain.due;
     const r = Math.random();
-    if (canHunt && bold > 0.45 && r < (bold - 0.3) * 0.55) return { kind: 'step', t: 0, dur: rand(1.6, 3) };
+    if (due && bold > 0.45 && r < (bold - 0.3) * 0.55) return { kind: 'step', t: 0, dur: rand(1.6, 3) };
     if (r < 1 - bold * 0.9 && s.d > 5) return { kind: 'withdraw', t: 0, delay: rand(0.12, 0.5) };
     return { kind: 'stare', t: 0, watched: 0, away: 0, dur: rand(2.5, 6) };
   }

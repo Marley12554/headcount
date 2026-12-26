@@ -81,7 +81,8 @@ if (want('saved')) {
     const b = await cont(); if (!b) { must(false, 'nothing was saved'); continue; }
     const d = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
     must(b.active && b.where === a.where && b.L === a.L && d < 0.7 && !b.fin, `it's where it was (${d.toFixed(2)} m off): ${a.where} ${a.L} ${a.plan} -> ${b.where} ${b.L} ${b.plan}`); must(b.riding && !b.away && Math.abs(b.py - a.py) < 0.3, `so are you (${a.py} -> ${b.py})`);
-    const q = await ev(() => { const t = T.sim(25, () => __G.monster.state === 'kill'); return { t, jumps: T.jumps, off: T.off, ...T.look() }; }); must(!q.off && !q.jumps.length && (q.t === null || q.t > 1.4), `and carries on from there (${q.t === null ? q.plan + ' on ' + q.where + ' ' + q.L : 'has you after ' + q.t.toFixed(1) + ' s'}) ${q.jumps.length ? JSON.stringify(q.jumps) : ''}`);
+    // (cont() has already run 5 s: the countdown and the first 2 s. Left alone, from 5 m off it has you in 0.8)
+    const q = await ev(() => { const t = T.sim(25, () => __G.monster.state === 'kill'); return { t, jumps: T.jumps, off: T.off, ...T.look() }; }); must(!q.off && !q.jumps.length && (q.t === null || q.t > 0), `and carries on from there (${q.t === null ? q.plan + ' on ' + q.where + ' ' + q.L : 'has you after ' + q.t.toFixed(1) + ' s'}) ${q.jumps.length ? JSON.stringify(q.jumps) : ''}`);
   }
 }
 const down = () => ev(() => { const G = __G, mo = G.monster; const o = { seen: null, handed: null, real: null, beats: [], caught: false }; let was = null, wasSeen = false; G.roofST.dir = -1;

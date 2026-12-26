@@ -10,7 +10,7 @@ await ev((seed) => {
   const G = __G;
   // the same run every time for a seed: what it decides to do on seeing you is partly chance
   let a = seed * 1009 + 7; Math.random = () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-  G.game.startHeadless(); G.tune = { ...G.tune, shy: false }; G.director.cool = 1e9;
+  G.game.startHeadless(); G.tune = { ...G.tune, shy: false, due: true }; G.director.cool = 1e9;
   const P = window.__P = {};
   P.quiet = () => {};
   if (G.partner) G.partner.enable(false);

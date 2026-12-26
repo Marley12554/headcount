@@ -121,6 +121,8 @@ function distances(f, from, theirs, out) {
   return out;
 }
 const at = (f, D, x, z) => { const w = f.grid.nearestWalkable(x, z, 1); return w ? D[f.grid.si(w[0], w[1])] * SS : 1e5; };
+// the same, as a function of a place (for the brain, later in the night)
+export function distancesFrom(B, from, theirs = false) { const f = B.mo.floor, k = theirs ? 'dQ' : 'dP', D = B[k] = distances(f, from, theirs, B[k]); return (x, z) => at(f, D, x, z); }
 // the places they could be looking from within the next few seconds: where they are, and round about as far as they
 // could have walked, more of it the way they're going
 function eyes(f, Q, D) {
@@ -169,6 +171,12 @@ export function nook(B, level, tries = 26) {
     if (sc > bs) { bs = sc; best = c; }
   }
   return best && { where: 'floor', level, x: best[0], z: best[1] };
+}
+// on the stairs, with someone there: off them by the nearest door that isn't past them, to somewhere quiet on that floor
+export function offTheStairs(B, at) {
+  const st = B.stair, y = B.mo.pos.y, up = y - at.y > 0.3 ? 1 : y - at.y < -0.3 ? -1 : 0, ok = (l) => { const d = st.has(l) && st.door(l); return d && d.monsterOk !== false && !(Math.abs(at.y - l * 4) < 1.5 && toDoor(st, at.x, at.z) < 5); };
+  const near = [...G.world.floors.keys()].filter(ok).sort((a, b) => Math.abs(a * 4 - y) - Math.abs(b * 4 - y)), L = near.find((l) => !up || (l * 4 - y) * up > -0.5) ?? near[0];
+  return L === undefined ? null : nook(B, L, 14);
 }
 // which other floor to go off to (st: by that stairwell, so one that it goes to)
 function otherFloor(B, L, st = null) {
@@ -331,9 +339,17 @@ export function doAvoid(B, dt) {
 export function roamDest(B, only) {
   const mo = B.mo, q = threat(B, 240), me = B.myPlace(), L0 = me.where === 'floor' ? mo.level : me.level;
   let level = L0;
+  // before the power's on they're down there, finding their way about in the dark. A few minutes in, every so often, it
+  // comes down too, to somewhere far off from them and out of sight: near enough to hear. If they come its way, it's gone
+  const D = G.director, down = !only && !G.flag('power') && L0 !== BASEMENT && D && D.insideT > 170 && G.t > (B.k.downAt || 0) && (!q || q.level === BASEMENT);
+  if (down) {
+    B.k.downAt = G.t + rand(100, 160);
+    let best = null; for (let i = 0; i < 8; i++) { const n = nook(B, BASEMENT, 12); if (n && (!q || Math.hypot(n.x - q.x, n.z - q.z) > 20)) { best = n; break; } }
+    if (best) { B.pd.n = 0; B.note('down to where they are, and out of their way'); return best; }
+  }
   const pin = B.k.pin, stay = q && q.level === L0 && G.t - q.t < 60 && !(pin && G.t - pin.t > pin.wait);
   // (where it lay to begin with is where people go first, for the power: it doesn't stay there)
-  if (!stay && (L0 === -2 || (B.pd.n || 0) >= 2 || (q && q.level === L0) || !G.world.floors.has(L0))) {
+  if (!stay && (L0 === BASEMENT || (B.pd.n || 0) >= 2 || (q && q.level === L0) || !G.world.floors.has(L0))) {
     let bs = -1e9;
     for (const L of only || G.world.floors.keys()) {
       if (L >= TOP || !G.world.floors.has(L) || (q && q.level === L && G.t - q.t < 150)) continue;

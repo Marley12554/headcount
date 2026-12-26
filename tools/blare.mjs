@@ -6,7 +6,7 @@ import fs from 'fs';
 const { ev, page, close } = await open({ w: 320, h: 180 }); let bad = 0; const must = (ok, t) => { console.log((ok ? 'ok   ' : 'FAIL ') + t); if (!ok) bad++; };
 await page.mouse.click(100, 100);
 await ev(async () => {
-  const G = __G; G.game.startHeadless(); G.tune = { ...G.tune, shy: false }; G.director.cool = 1e9; G.game.powerOn();
+  const G = __G; G.game.startHeadless(); G.tune = { ...G.tune, shy: false, due: true }; G.director.cool = 1e9; G.game.powerOn();
   if (!G.audio.ok) G.audio.init(); await G.audio.ctx.resume(); await new Promise((r) => setTimeout(r, 1500));
   const A = G.audio, ctx = A.ctx, sp = ctx.createScriptProcessor(4096, 2, 1), R = window.__rec = { on: false, L: [], t0: 0 }; A.master.connect(sp); sp.connect(ctx.destination);
   sp.onaudioprocess = (e) => { if (!R.on) return; if (!R.L.length) R.t0 = e.playbackTime - 4096 / ctx.sampleRate; const a = e.inputBuffer.getChannelData(0), b = e.inputBuffer.getChannelData(1), o = new Float32Array(a.length); for (let i = 0; i < a.length; i++) o[i] = (a[i] + b[i]) / 2; R.L.push(o); };
