@@ -20,14 +20,14 @@ const r = await ev(() => {
   // 2. Clyde: which lines he can say, where
   P.enable(true); const kinds = (k) => { const s = new Set(); for (let i = 0; i < 60; i++) { P.talkQ = []; P.cur = null; P.say(k); if (P.talkQ[0]) s.add(P.talkQ[0].text); } P.talkQ = []; return s; };
   const at = (x, L, z, yaw = 0) => { G.game.tp(x, L * 4, z, yaw, 0); P.pos.set(x + .8, L * 4, z + .8); G.game.sim(.3); P.mem = null; P.tense = 0; G.monster.active = false; };
-  const has = (s, re) => [...s].some((t) => re.test(t)), F = G.world.floors.get(-2), b = F.signs.at[1];
-  G.flags.seenMap = false; at(45, -2, -7); say(has(kinds('chat'), /map/), 'far from any map, none seen yet: he may ask for one');
-  at(b.x + Math.sin(b.ry) * 1.2, -2, b.z + Math.cos(b.ry) * 1.2, b.ry); G.flags.seenMap = false; G.flags.clydeMap = false; say(!has(kinds('chat'), /find a map/), 'at a map: he doesn\'t');
+  const has = (s, re) => [...s].some((t) => re.test(t)), F = G.world.floors.get(-1), b = F.signs.at[1];
+  G.flags.seenMap = false; at(45, -1, -7); say(has(kinds('chat'), /map/), 'far from any map, none seen yet: he may ask for one');
+  at(b.x + Math.sin(b.ry) * 1.2, -1, b.z + Math.cos(b.ry) * 1.2, b.ry); G.flags.seenMap = false; G.flags.clydeMap = false; say(!has(kinds('chat'), /find a map/), 'at a map: he doesn\'t');
   P.talkQ = []; P.cur = null; let heard = []; const s0 = P.say; P.say = function (k, o) { heard.push(k); return s0.call(this, k, o); }; G.game.sim(1.5); say(heard.filter((k) => k === 'board').length === 1 && G.flag('seenMap'), `looking at the map with him there: ${heard.join(' ')}`); heard = []; P.talkQ = []; P.cur = null; G.game.sim(4); say(!heard.includes('board'), 'only the first time'); P.say = s0;
-  at(3, -2, 5); say(!has(kinds('chat'), /map/), 'after you have seen one: never again');
+  at(3, -1, 5); say(!has(kinds('chat'), /map/), 'after you have seen one: never again');
   say(has(kinds('chat'), /power/), 'power off: he may wonder about it'); G.game.powerOn(); say(!has(kinds('chat'), /power/), 'power on: he does not');
-  at(24, -2, 11); say(!has(kinds('chat'), /elevator/), 'at the elevators: not "I keep thinking I hear the elevator"');
-  at(20, -2, 26); say(!has(kinds('late'), /higher|further/) && !has(kinds('mid'), /desks/) && !has(kinds('newFloor'), /up here/), 'down in B2: nothing about being high up, desks, or "up here"');
+  at(24, -1, 11); say(!has(kinds('chat'), /elevator/), 'at the elevators: not "I keep thinking I hear the elevator"');
+  at(20, -1, 26); say(!has(kinds('late'), /higher|further/) && !has(kinds('mid'), /desks/) && !has(kinds('newFloor'), /up here/), 'down in B2: nothing about being high up, desks, or "up here"');
   say(!has(kinds('suggest'), /all over|more here/), 'just arrived: not "we\'ve been all over this floor"');
   return out;
 });
