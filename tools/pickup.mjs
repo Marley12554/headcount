@@ -4,10 +4,13 @@ import { open } from './harness.mjs';
 const { ev, close } = await open({ w: 320, h: 180 });
 const r = await ev(() => {
   const G = __G; G.game.startHeadless(); G.director.cool = 1e9; G.monster.active = false; G.monster.update = () => {};
-  const f = G.world.floors.get(0);
-  const it = f.items.find((i) => i.group && Math.hypot(i.pos.x - 10.24, i.pos.z - 17.64) < 0.2);
+  // the generator room key, in the basement
+  const it = G.interact.items.find((i) => i.keyId === 'genkey');
   if (!it) return { err: 'key not found' };
-  G.game.tp(9.25, 0, 17.45, -Math.PI / 2, 0); G.game.aim(10.24, 1.33, 17.64); G.game.sim(0.1);
+  const q = typeof it.pos === 'function' ? it.pos() : it.pos, y = it.level * 4, g0 = G.world.floors.get(it.level).grid; let at = null;
+  for (let k = 0; k < 16 && !at; k++) { const x = q.x + Math.cos(k * Math.PI / 8) * 1.0, z = q.z + Math.sin(k * Math.PI / 8) * 1.0, w = g0.nearestWalkable(x, z, 0.15); if (w && !g0.losBlocked(x, 1.6, z, q.x, q.y - y + 0.05, q.z)) at = [(w[0] + 0.5) * 0.2, (w[1] + 0.5) * 0.2]; }
+  if (!at) return { err: 'nowhere to stand by the key' };
+  G.game.tp(at[0], y, at[1], 0, 0); G.game.aim(q.x, q.y, q.z); G.game.sim(0.1);
   const target = G.interact.target === it;
   const g = it.group;
   it.use();
@@ -22,7 +25,7 @@ console.log(JSON.stringify(r));
 const fails = [];
 if (r.err) fails.push(r.err);
 else {
-  if (!r.target) fails.push('looking at the key from inside the office does not target it');
+  if (!r.target) fails.push('looking at the key from a step away does not target it');
   if (!r.inBagAtOnce) fails.push('the key is not in the bag the moment E is pressed');
   if (r.heldAtOnce !== 'genkey') fails.push('the key is not the thing in hand straight after taking it: ' + r.heldAtOnce);
   if (r.goneAfter === null || r.goneAfter > 0.3) fails.push('the key in the world is still there after ' + r.goneAfter);

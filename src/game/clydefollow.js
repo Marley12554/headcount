@@ -107,6 +107,14 @@ function getOff(pa, st, L, dt, opt) {
 function inStairs(pa, st, dt, opt) {
   const p = pa.you(), me = along(st, pa.pos.x, pa.pos.y, pa.pos.z), you = along(st, p.pos.x, p.pos.y, p.pos.z), d = Math.abs(you - me);
   const dP = Math.hypot(p.pos.x - pa.pos.x, p.pos.z - pa.pos.z), level = Math.abs(p.pos.y - pa.pos.y) < 0.6;
+  // the open space under the bottom flights, for either of you. (The way along the stairs doesn't know it: he used to
+  // stand on the landing in plain sight while you hid in there)
+  const under = (q) => st.underB2(q.x, q.z, q.y), low = opt.crouch || st.crouchAt(pa.pos);
+  if (level && under(p.pos)) {
+    if (dP > 3) pa.stairGo = true; else if (dP < 1.9) pa.stairGo = false;
+    return pa.stairGo ? steerOn(pa, p.pos.x, p.pos.z, dt, { ...opt, crouch: low, run: false }) : null;
+  }
+  if (under(pa.pos)) return level && dP < 1.9 ? null : steerOn(pa, st.landPt[0], st.landPt[1], dt, { ...opt, crouch: low, run: false });
   if (d > 3.2) pa.stairGo = true; else if (d < 2) pa.stairGo = false;
   // not left standing in the doorway: in, onto the landing
   if (!pa.stairGo && st.toDoor(pa.pos.x, pa.pos.z) < 0.9 && !(level && dP < 1.1 && Math.hypot(p.pos.x - st.landPt[0], p.pos.z - st.landPt[1]) < 0.9)) return steerOn(pa, st.landPt[0], st.landPt[1], dt, { ...opt, run: false });
