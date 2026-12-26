@@ -1083,9 +1083,11 @@ export class Partner {
       // and down the middle of it: come in along one edge, he sidesteps in front of it first, then goes. (Sidestepping in the
       // gap itself would put a foot through the frame)
       const err = (gap.a0 + gap.a1) / 2 - (X ? this.pos.x : this.pos.z), c = gap.c - (X ? this.pos.z : this.pos.x), on = Math.cos(angDiff(ahead, want)) < -0.25 ? 0.6 : -0.8;
-      if (Math.abs(c) > 0.32 && c * (X ? -Math.cos(want) : -Math.sin(want)) > 0) {
-        if (Math.abs(err) > 0.06) { this.gapT = 0; return { mx: clamp(err * (X ? Math.cos(this.yaw) : -Math.sin(this.yaw)) * 4, -0.5, 0.5), mz: Math.abs(c) < 0.5 ? -0.25 * Math.sign(on) : 0, crouch: true, run: false }; }
+      if (Math.abs(c) > (Math.abs(err) > 0.06 || Math.abs(angDiff(this.yaw, ahead)) > 0.25 ? 0.1 : 0.32) && c * (X ? -Math.cos(want) : -Math.sin(want)) > 0) {
+        // (come at it too fast and off the middle: a step back first)
+        if (Math.abs(err) > 0.06 || Math.abs(c) < 0.32) { this.gapT = 0; if (Math.abs(c) < 0.46) return { mx: 0, mz: -0.5 * Math.sign(on), crouch: true, run: false }; return { mx: clamp(err * (X ? Math.cos(this.yaw) : -Math.sin(this.yaw)) * 4, -0.5, 0.5), mz: 0, crouch: true, run: false }; }
         // (and a moment there, bending down, for his feet to come together)
+        if (Math.abs(angDiff(this.yaw, ahead)) > 0.1) this.gapT = 0; // (and square on to it)
         if ((this.gapT = (this.gapT || 0) + dt) < 0.4) return { mx: 0, mz: 0, crouch: true, run: false };
       } else this.gapT = 0;
       return { mx: 0, mz: on, crouch: true, run: false };
@@ -1115,7 +1117,7 @@ export class Partner {
   }
   doFollow(dt) {
     // out of sight and hearing: it doesn't know where you are, it goes and looks
-    if (!withYou(this)) { const c = this.wantCrouch(dt, this.you()); return findYou(this, dt, c) || this.idle(dt, c); }
+    if (!withYou(this)) { const c = this.wantCrouch(dt, this.you()); const o = findYou(this, dt, c) || this.idle(dt, c); this.moving = Math.abs(o.mx) + Math.abs(o.mz) > 0.05; return o; } // (stopped to look about isn't being stuck)
     this.find = null;
     const p = this.you(), crouch = this.wantCrouch(dt, p), pz = p.zone, mine = this.zone;
     // on your floor: a spot of its own near you, beside or a little ahead, by its own way
