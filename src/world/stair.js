@@ -8,6 +8,7 @@ import { canvasTex } from '../render/textures.js';
 import { Door, doorInteract, HEAD, JAMB } from '../game/doors.js';
 import { G, floorName } from '../game/state.js';
 import { clamp } from '../util.js';
+import { plate } from '../game/things.js';
 
 // the stair door opening on every floor, along z in the west wall of the shaft (x = 18.5)
 export const SD = { a0: 20.0, a1: 21.2 };
@@ -87,7 +88,7 @@ function plateTex(L, line2, T) {
     c.font = 'bold 24px Arial'; c.fillText(T.name, w / 2, 40);
     c.font = 'bold 64px Arial'; c.fillText(floorName(L), w / 2, 108);
     c.font = '15px Arial'; c.fillText(line2, w / 2, 152);
-    c.font = '11px Arial'; c.fillText(L === ROOF ? '' : T.max === ROOF ? 'ROOF ACCESS · BMU ▲' : 'NO ROOF ACCESS', w / 2, 174);
+    c.font = '13px Arial'; c.fillText(L === ROOF ? '' : T.max === ROOF ? 'ROOF · WINDOW PLATFORM ▲' : 'NO ROOF ACCESS', w / 2, 175);
   });
 }
 
@@ -178,6 +179,8 @@ export class Stairwell {
       const cfg = this.cfg.doors[L] || {};
       const pm = new THREE.MeshStandardMaterial({ map: plateTex(L, cfg.plate, T), roughness: 0.5 });
       B.plane(pm, S.x0 + 0.005, y + 1.55, 19.55, 0.34, 0.255, Math.PI / 2);
+      // that floor's doors stick: facilities have put a sheet up under the plate
+      if (L === PEOPLE) plate(B, ['DOOR JAMMED', 'USE ELEVATOR'], S.x0 + 0.006, y + 1.255, 19.55, Math.PI / 2, 0.44, 0.29, { bg: '#94700c', fg: '#000', cap: 0.05 });
       // emergency light at landing
       P.emergLight(B, S.x0 + 0.04, y + 2.45, SD.a0 + 0.6, -Math.PI / 2);
       this.fixtures.push({ pos: new THREE.Vector3(T.X(S.x0 + 0.4), y + 2.4, T.Z(SD.a0 + 0.6)), color: 0xffe2b8, intensity: 10, dist: 9, stair: this, level: L, on: () => G.flag('power') && L !== PEOPLE, flicker: L === BASEMENT ? 'dying' : L % 5 === 2 ? 'buzz' : 'steady' });

@@ -8,7 +8,7 @@ import { M, defineMat } from '../render/materials.js';
 import { canvasTex, label } from '../render/textures.js';
 import { G } from '../game/state.js';
 import { keep, takes } from '../game/save.js';
-import { note, sign, tween, wait, readNote, takeIntoHand } from '../game/things.js';
+import { note, sign, plate, tween, wait, readNote, takeIntoHand } from '../game/things.js';
 import { heldModel } from '../game/viewmodel.js';
 import { coreDressing, emergency, screen, camPath } from './common.js';
 import { mulberry32, clamp, easeInOut } from '../util.js';
@@ -331,6 +331,9 @@ function reception(floor, B, g, r) {
   B.box('walnut', 24.5, 0, 7.62, 6.1, H - 0.02, 0.02);
   sign(B, 'HAVERLY', 24.5, 1.95, 7.64, FN, 2.4, 0.38, { bg: null, fg: '#a08048', font: 'bold 52px Georgia', grime: 0 });
   sign(B, 'THE HAPPIEST COMPANY IN AMERICA', 24.5, 1.6, 7.64, FN, 1.6, 0.1, { bg: null, fg: '#8a7650', font: '28px Georgia', grime: 0 });
+  // who's where on this floor, for a visitor: beside the desk facing the elevators, and across from Stair A's door
+  const who = (x, z, ry, w = 0.86) => plate(B, ['R. HAVERLY', 'CHIEF EXECUTIVE'], x, 1.62, z, ry, w, 0.32, { bg: '#1a120c', fg: '#c9a860', cap: 0.07, arrow: 'right' });
+  who(27.0, 7.645, FN); who(13.63, 18.0, FW);
   // desk
   B.box('walnut', 24.5, 0, 9.1, 4.0, 1.08, 0.12);
   B.box('marble', 24.5, 1.08, 9.0, 4.1, 0.04, 0.42);

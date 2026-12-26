@@ -88,7 +88,7 @@ export class Elevator {
       const btn = { L, mesh: m, mat, lit: 0 };
       this.buttons.push(btn);
       this.items.push({
-        pos: () => m.getWorldPosition(new THREE.Vector3()), radius: 0.03, reach: 1.3, noOcclusion: true,
+        pos: () => m.getWorldPosition(new THREE.Vector3()), radius: 0.075, reach: 1.5, noOcclusion: true, verb: () => (btn.L === this.level && !this.moving ? 'Open doors' : `Press ${floorName(btn.L)}`), // (the nearest to the crosshair wins: a thumb needn't be dead on)
         zoneTest: (z) => z && z.kind === 'elev',
         use: () => this.press(btn),
         keyFor: () => (CARD.includes(L) && G.flag('power') ? 'card2' : null),
@@ -140,7 +140,7 @@ export class Elevator {
     // call panel: a plate with the button set in a bezel
     B.box('steel', 25.56, y + 0.94, 13.385, 0.12, 0.32, 0.03); B.cyl('steel_dark', 25.56, y + 1.1, 13.368, 0.032, 0.032, 0.006, 18, Math.PI / 2);
     // what the HOLD on the sign over the doors means, engraved, over the call button (the switch is by the security desk: recall.js)
-    B.box('steel', 25.56, y + 1.36, 13.39, 0.4, 0.27, 0.02); plate(B, ['ON HOLD:', 'RELEASE AT', 'LOBBY SECURITY'], 25.56, y + 1.495, 13.378, Math.PI, 0.38, 0.25, { bg: '#5a1510', fg: '#f2ead8', cap: 0.045 });
+    B.box('steel', 25.56, y + 1.36, 13.39, 0.4, 0.27, 0.02); plate(B, ['IF ON HOLD:', 'RELEASE AT', 'LOBBY SECURITY'], 25.56, y + 1.495, 13.378, Math.PI, 0.38, 0.25, { bg: '#5a1510', fg: '#f2ead8', cap: 0.045 });
     B.finish(grp);
     const panels = [];
     for (const s of [-1, 1]) {
@@ -184,7 +184,7 @@ export class Elevator {
     });
     floor.grid.shaftOpen = (sx, sz) => self.level === L && !self.moving && land.open > 0.8 && sx >= 23 * 5 && sx < 26 * 5;
     this.items.push({
-      pos: new THREE.Vector3(25.56, y + 1.1, z - 0.02), radius: 0.06, reach: 1.6, level: L,
+      pos: new THREE.Vector3(25.56, y + 1.1, z - 0.02), radius: 0.13, reach: 1.7, level: L,
       use: () => this.call(L, land),
     });
   }

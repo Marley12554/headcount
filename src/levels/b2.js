@@ -238,13 +238,13 @@ export const b2 = {
     P.filing(B, g, 27.6, 0.91, R180, { h: 1.3 });
     P.filing(B, g, 28.02, 0.91, R180, { h: 1.3 }); // side by side, backs to the wall
     P.lockers(B, g, 16.855, 6.0, R270, { n: 4 }); // back to the wall at x 16.6
-    // key board: one empty hook, labelled FUEL STOR. The generator room's key is on its own, on a big red tag
+    // key board. The generator room's key is on its own, on a big red tag
     B.box('desk_dark', 29.38, 1.3, 4.5, 0.04, 0.6, 1.0);
     const tags = ['GEN RM', 'ELEC', 'BOILER', 'FUEL STOR', 'BAY', 'CAGES'];
     tags.forEach((tg, i) => {
       const z = 4.15 + (i % 3) * 0.33, y = 1.75 - Math.floor(i / 3) * 0.3;
       B.box('steel', 29.335, y, z, 0.05, 0.008, 0.008);
-      if (tg !== 'FUEL STOR' && tg !== 'GEN RM') B.box('yellow_metal', 29.33, y - 0.074, z, 0.005, 0.07, 0.02);
+      if (tg !== 'GEN RM') B.box('yellow_metal', 29.33, y - 0.074, z, 0.005, 0.07, 0.02);
       sign(B, tg, 29.357, y - 0.13, z, -Math.PI / 2, 0.14, 0.03, { bg: '#e6e0cc', fg: '#111', font: 'bold 22px Arial' });
     });
     pickup(floor, {
@@ -358,7 +358,7 @@ export const b2 = {
     let turnS = 0;
     keep('b2.valve', { save: () => null, load() {}, after: () => { if (G.flag('fuelValve')) wheel.rotation.z = Math.PI * 3; } });
     floor.interact({
-      pos: new THREE.Vector3(VX, floor.y + VY, WZ), radius: 0.2, reach: 1.7,
+      pos: new THREE.Vector3(VX, floor.y + VY, WZ), radius: 0.3, reach: 1.9, verb: 'Turn the valve',
       enabled: () => !G.flag('fuelValve'),
       hold: 2.4,
       onHoldStart() { turnS = 0; },

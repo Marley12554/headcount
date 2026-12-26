@@ -247,7 +247,7 @@ export class UI {
     this.paperBody.innerHTML = n.html;
     const rf = this.paperBody.querySelector('#refface');
     if (rf) { if (!refURL) refURL = refFaceURL(); rf.innerHTML = `<img src="${refURL}" style="width:56%">`; }
-    void this.paper.offsetWidth;
+    this.paper.style.setProperty('--full', '0px'); this.paper.style.setProperty('--full', this.paper.scrollHeight + 'px'); // (how long the page is, for what lies over the whole of it)
     this.paper.classList.add('open');
     this.paper.scrollTop = 0;
     input.scrollEl = input.touchMode ? this.paper : null;

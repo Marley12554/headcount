@@ -124,8 +124,8 @@ export const f11 = {
     for (const x of [21.1, 23.5, 25.9]) B.box('yellow_metal', x, 0.007, 10.5, 0.05, 0.002, 3.4);
     // site board: permit, sign-in, the note about the stair door
     B.box('plywood', 18.613, 0.95, 10.4, 0.025, 1.15, 1.7);
-    sign(B, 'BUILDING PERMIT', 18.628, 1.75, 9.95, FW, 0.42, 0.56, { bg: '#e6e0cc', fg: '#222', lines: ['CITY OF —', 'BUILDING PERMIT', 'INTERIOR ALT.', 'FLOOR ' + floorName(PEOPLE), 'KESSLER & DAUGHTERS', 'PERMIT # 23-0417'], font: 'bold 18px Arial' });
-    sign(B, 'SIGN IN', 18.628, 1.35, 10.75, FW, 0.3, 0.4, { bg: '#ddd8ca', fg: '#333', lines: ['SITE SIGN-IN', 'R. OKAFOR   7:02', 'D. KESSLER  7:15', 'R. OKAFOR   7:01', 'R. OKAFOR   6:58', '—', '—'], font: '16px Courier New' });
+    sign(B, 'BUILDING PERMIT', 18.628, 1.75, 9.95, FW, 0.42, 0.56, { bg: '#a39e8e', fg: '#111', lines: ['CITY OF —', 'BUILDING PERMIT', 'INTERIOR ALT.', 'FLOOR ' + floorName(PEOPLE), 'KESSLER & DAUGHTERS', 'PERMIT # 23-0417'], font: 'bold 18px Arial' });
+    sign(B, 'SIGN IN', 18.628, 1.35, 10.75, FW, 0.3, 0.4, { bg: '#a39e8e', fg: '#161616', lines: ['SITE SIGN-IN', 'R. OKAFOR   7:02', 'D. KESSLER  7:15', 'R. OKAFOR   7:01', 'R. OKAFOR   6:58', '—', '—'], font: '16px Courier New' });
     sign(B, 'HARD HAT AREA', 18.628, 1.25, 9.85, FW, 0.34, 0.22, { bg: '#c9a227', fg: '#111', lines: ['HARD HAT', 'AREA'], font: 'bold 26px Arial' });
     note(floor, 'f11_list', 18.632, 1.66, 10.95, { flat: false, ry: FW });
     P.workLight(B, 27.6, 9.6, 1.7);
@@ -209,8 +209,8 @@ export const f11 = {
     }
     // ---------------- abatement tent ----------------
     for (let i = 0; i < 9; i++) bag(B, g, 34.4 + (i % 5) * 0.66 + r() * 0.06, 1.2 + Math.floor(i / 5) * 0.64 + r() * 0.06, r, 'wastebag'); // lined up to go out
-    sign(B, 'DANGER', 33.465, 1.55, 3.2, FE, 0.5, 0.5, { bg: '#e6e0cc', fg: '#8a1a10', lines: ['DANGER', 'ASBESTOS', 'CANCER AND LUNG', 'DISEASE HAZARD', 'AUTHORIZED', 'PERSONNEL ONLY'], font: 'bold 20px Arial' });
-    sign(B, 'DANGER', 40.5, 1.6, 10.465, FS, 0.5, 0.5, { bg: '#e6e0cc', fg: '#8a1a10', lines: ['DANGER', 'ASBESTOS', 'CANCER AND LUNG', 'DISEASE HAZARD', 'AUTHORIZED', 'PERSONNEL ONLY'], font: 'bold 20px Arial' });
+    sign(B, 'DANGER', 33.465, 1.55, 3.2, FE, 0.5, 0.5, { bg: '#8f8a7a', fg: '#5a0c06', lines: ['DANGER', 'ASBESTOS', 'CANCER AND LUNG', 'DISEASE HAZARD', 'AUTHORIZED', 'PERSONNEL ONLY'], font: 'bold 20px Arial' });
+    sign(B, 'DANGER', 40.5, 1.6, 10.465, FS, 0.5, 0.5, { bg: '#8f8a7a', fg: '#5a0c06', lines: ['DANGER', 'ASBESTOS', 'CANCER AND LUNG', 'DISEASE HAZARD', 'AUTHORIZED', 'PERSONNEL ONLY'], font: 'bold 20px Arial' });
     P.ladder(B, g, 38.6, 5.4, 2.2);
     tyvek(B, g, 44.0, 9.0);
     B.box('rubber', 40.6, 0, 7.7, 0.14, 0.08, 0.1, 0.6); B.cyl('plastic_beige', 40.68, 0.06, 7.76, 0.035, 0.035, 0.03, 8, Math.PI / 2, 0.6);

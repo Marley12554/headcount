@@ -130,8 +130,11 @@ export function pickup(floor, { id, name, desc = '', x, y, z, build, radius = 0.
 
 // static sign plane on a wall
 export function sign(B, text, x, y, z, ry, w = 0.5, h = 0.14, opts = {}) {
-  const pxw = Math.round(256 * Math.max(1, w / h / 4));
-  const t = label(text, { w: Math.min(1024, pxw), h: 64, font: opts.font || 'bold 30px Arial, sans-serif', bg: opts.bg ?? '#1c1d1e', fg: opts.fg || '#d9d4c6', lines: opts.lines || null, grime: opts.grime ?? 0.2, seed: text.length, border: opts.border || null });
+  const pxw = Math.round(256 * Math.max(1, w / h / 4)), L = opts.lines;
+  // a few lines: a sheet of the sign's own shape, the print as big as the lines and the width leave room for (it was one
+  // line's strip of pixels before, stretched, and the lines ran into each other)
+  const ph = L ? Math.round(512 * h / w) : 0, fam = (opts.font || 'bold 30px Arial, sans-serif'), fit = L ? Math.min(ph / L.length * 0.7, 460 / Math.max(...L.map((q) => q.length * 0.62))) : 0;
+  const t = L ? label(text, { w: 512, h: ph, font: fam.replace(/[\d.]+px/, fit.toFixed(1) + 'px'), bg: opts.bg ?? '#1c1d1e', fg: opts.fg || '#d9d4c6', lines: L, grime: opts.grime ?? 0.2, seed: text.length, border: opts.border || null }) : label(text, { w: Math.min(1024, pxw), h: 64, font: opts.font || 'bold 30px Arial, sans-serif', bg: opts.bg ?? '#1c1d1e', fg: opts.fg || '#d9d4c6', lines: opts.lines || null, grime: opts.grime ?? 0.2, seed: text.length, border: opts.border || null });
   const m = new THREE.MeshLambertMaterial({ map: t, transparent: !opts.bg && opts.bg !== undefined, // (no shine: a flashlight straight on it greyed the print out)
     emissive: opts.glow ? 0xffffff : 0x000000, emissiveMap: opts.glow ? t : null, emissiveIntensity: opts.glow || 0 });
   B.plane(m, x, y, z, w, h, ry);

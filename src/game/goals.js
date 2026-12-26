@@ -4,7 +4,7 @@
 // They wait until you've closed what you're reading, until nobody's just spoken, and until nothing's after you.
 import { G } from './state.js';
 import { youSay, youLast } from './earshot.js';
-import { PEOPLE, EXEC, ROOF } from '../world/tower.js';
+import { PEOPLE, EXEC, ROOF, floorName } from '../world/tower.js';
 
 
 const on = (L) => { const z = G.player.zone; return !!z && z.kind === 'floor' && z.level === L; };
@@ -15,7 +15,8 @@ const sheets = () => { const p = G.player.pos; return on(PEOPLE) && p.x > 7 && p
 const GOALS = [
   ['shut', () => flag('sealed'), 'We\'re shut in. Okay.', 2.2, () => flag('power')],
   ['fuel', () => flag('noFuel'), 'Dry. Nothing\'s coming through.', 0.8, () => flag('fuelValve')],
-  ['power', () => flag('power'), 'They took people upstairs. The proof will be up there.', 3.5, () => on(PEOPLE)],
+  ['open', () => flag('fuelValve') && !flag('power'), 'There\'s the fuel.', 0.9, () => flag('power')],
+  ['power', () => flag('power'), `They took people up to floor ${floorName(PEOPLE)}. The proof will be up there.`, 3.5, () => on(PEOPLE)],
   ['lift', () => flag('liftReset'), 'There it goes.', 1.4, () => on(PEOPLE)],
   ['people', () => on(PEOPLE), 'Wellbeing Conversations. That\'s what they called it.', 4, () => flag('proof') || said('walled')],
   ['walled', () => sheets() && !flag('proof') && !has('crowbar'), 'They walled the rooms up. No door.', 0.6, () => flag('proof') || has('crowbar')],

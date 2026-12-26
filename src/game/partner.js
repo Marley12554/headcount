@@ -67,7 +67,7 @@ const LINES = {
   lockedHint: ['Figures.', 'Not yet, then.', 'Okay. Not that one yet.'],
   lockedBadge: ['It doesn\'t like us.', 'Not yet, then.'],
   lockedFar: ['Somebody wanted that shut.', 'From in there? Who was in there?'],
-  lockedPry: ['Stuck fast.', 'I felt it move. A bit.'],
+  lockedPry: ['Not moving.', 'That\'s really stuck.'],
   lockedSealed: ['Leave it.', 'Not that one, then.', 'Yeah, forget that one.'],
   // the first time you both stand at a map on the wall
   board: ['Oh, good. A map.', 'Hey, a map. That helps.', 'A map. Finally. Take your time.'],

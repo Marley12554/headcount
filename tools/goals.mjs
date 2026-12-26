@@ -14,8 +14,8 @@ const r = await ev(() => {
   run(3);
   step('shut in', () => { at(B, 40, 31); G.setFlag('sealed'); }, 'shut in');
   step('no fuel', () => G.setFlag('noFuel'), 'coming through');
-  step('not primed', () => { G.setFlag('fuelValve'); G.setFlag('noPrime'); }, null /* (the card on the panel says how) */);
-  step('power', () => G.game.powerOn(), 'took people up');
+  step('not primed', () => { G.setFlag('fuelValve'); G.setFlag('noPrime'); }, 'the fuel' /* (the card on the panel says how) */);
+  step('power', () => G.game.powerOn(), 'took people up to floor 2');
   step('lift', () => G.setFlag('liftReset'), 'There it goes');
   step('people floor', () => at(P, 24, 10.5), 'what they called it', 8);
   step('the walled rooms', () => at(P, 14.5, 25), 'walled the rooms up', 6);

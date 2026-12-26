@@ -64,6 +64,6 @@ export function doorNeeds(door) {
   if (l.type === 'card' && (l.side && side !== l.side)) return null;
   if (l.type === 'card' && l.card && G.has(l.card)) return { key: l.card };
   if ((l.type === 'oneway' || l.type === 'thumb') && side === l.side) return null;
-  return door.tried ? { text: 'Locked' } : null;
+  return door.tried ? { text: l.type === 'jammed' ? 'Jammed' : l.type === 'chain' ? 'Chained' : 'Locked' } : null;
 }
 export const keyWords = (id) => `Use the ${KEYS[id].color} ${KEYS[id].noun}`;
