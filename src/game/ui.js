@@ -43,7 +43,7 @@ export class UI {
     this.note = $('note'); this.paper = $('paper'); this.paperBody = $('paperBody');
     this.capT = 0; this.reading = null; this.readT = 0;
     this.vc = $('vcursor');
-    this.vcx = 0.5; this.vcy = 0.5; input.onX = (x, y) => this.onX(x, y);
+    this.vcx = 0.5; this.vcy = 0.5; input.onX = (x, y) => this.onX(x, y); input.workAt = () => this.cursorAt();
     this.invShow = false;
     this.black = $('black');
     this.stam = $('stam'); this.stamFill = this.stam ? this.stam.firstElementChild : null; this.stamW = -1; this.stamFullT = 9; this.stamShow = false; this.stamTired = false;
@@ -113,7 +113,8 @@ export class UI {
     const h = q.s / 2, u = q.s / 46, gap = input.touchMode ? 12 : 40 * u, side = input.touchMode ? PEEK_W * W : 0, on = (v, a, z) => Math.min(z, Math.max(a, v));
     const x0 = side + h + 8, x1 = W - side - h - 12, y0 = q.top + h + (input.touchMode ? 12 : 20 * u), y1 = H * 0.6, k0 = inn * (h + (input.touchMode ? 0 : 8 * u)); let x = on((nx + 1) / 2 * W - k0, x0, x1), y = on((1 - ny) / 2 * H + k0, y0, y1); if (high) { x = Math.max(x0, q.b ? Math.min(x1, q.b.left - gap - h) : x1); y = y0; }
     if (q.b && x + h + gap > q.b.left && x - h - gap < q.b.right && y - h - Math.min(gap, 30 * u) < q.b.bottom) { const l = q.b.left - gap - h, d = q.b.bottom + Math.min(gap, 30 * u) + h; const hides = keep && Math.abs((keep.x + 1) / 2 * W - l) < h + 14 && Math.abs((1 - keep.y) / 2 * H - y) < h + 14; if (l >= x0 && x - l < d - y && !hides) x = l; else y = Math.min(d, y1); }
-    if (q.x === undefined) { q.x = x; q.y = y; } else { const k = 1 - Math.exp(-9 * dt); q.x += (x - q.x) * k; q.y += (y - q.y) * k; }
+    if (q.x === undefined) { q.x = x; q.y = y; const far = h + 8 + H * 0.12; if (Math.abs(this.vcx * W - x) < far && Math.abs(this.vcy * H - y) < far) this.vcy = Math.min(0.9, (y + far) / H); } // (the cursor starts well clear of it)
+    else { const k = 1 - Math.exp(-9 * dt); q.x += (x - q.x) * k; q.y += (y - q.y) * k; }
     el.style.transform = `translate(${(q.x - h).toFixed(1)}px, ${(q.y - h).toFixed(1)}px)`;
     if (input.touchMode) return false;
     this.moveCursor(1 / 2.4); const over = this.onX(this.vcx * W, this.vcy * H); if (over !== q.over) { q.over = over; el.classList.toggle('on', over); } return over;
@@ -263,6 +264,11 @@ export class UI {
     input.scrollEl = null;
     this.hideReticle(false);
     if (G.audio) G.audio.play('paper', { vol: 0.5, rev: 0.1 });
+  }
+  // where the work cursor is this instant (px): where it's drawn, and what the mouse has moved since
+  cursorAt() {
+    const W = window.innerWidth, H = window.innerHeight, k = (input.sens || 1) / 2.4, on = (v) => Math.min(1, Math.max(0, v)); if (!input.locked && input.cx !== undefined) return [input.cx, input.cy];
+    return [on(this.vcx + input.mdx / W * k) * W, on(this.vcy + input.mdy / H * k) * H];
   }
   showCursor(on) { this.vc.style.display = on ? 'block' : 'none'; if (on) { this.vcx = 0.5; this.vcy = 0.55; } }
   moveCursor(k = 1) {

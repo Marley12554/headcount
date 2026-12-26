@@ -18,7 +18,7 @@ export const input = {
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Tab' || e.code === 'Space' || (e.ctrlKey && e.code !== 'ControlLeft')) e.preventDefault();
       if (e.code === 'Tab') e.preventDefault();
-      heal(e); if (!this.keys[e.code] && !e.repeat) this.pressed[e.code] = true; // (a key held on through a pause is down, but it isn't a new press)
+      heal(e); if (e.code === 'Space') this.workPress(); if (!this.keys[e.code] && !e.repeat) this.pressed[e.code] = true; // (a key held on through a pause is down, but it isn't a new press)
       this.keys[e.code] = true;
     });
     // (a Mac says nothing of keys let go of while Cmd is down)
@@ -51,7 +51,7 @@ export const input = {
       if (Math.abs(mx) > 400 || Math.abs(my) > 400) return; // browser glitch spikes
       this.mdx += mx; this.mdy += my;
     });
-    window.addEventListener('mousedown', (e) => { if (e.target && e.target.closest && e.target.closest('#clickcatch, #pause, #controls')) return; /* (a click on a menu, or to give the game the mouse back, does nothing in the building) */ if (e.button === 0) { this.mouseDown = true; this.clicked = true; } if (e.button === 2) this.rclicked = true; });
+    window.addEventListener('mousedown', (e) => { if (e.target && e.target.closest && e.target.closest('#clickcatch, #pause, #controls')) return; /* (a click on a menu, or to give the game the mouse back, does nothing in the building) */ if (e.button === 0) this.click(); if (e.button === 2) this.rclicked = true; });
     window.addEventListener('mouseup', (e) => { if (e.button === 0) this.mouseDown = false; });
     window.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('pointerlockchange', () => {
@@ -59,14 +59,27 @@ export const input = {
       if (this.onLockChange) this.onLockChange(this.locked);
     });
   },
+  // the left button goes down. At work done by hand what it's on is settled there and then, by where the cursor is as it goes
+  // down: a flick of the mouse before the next frame doesn't make it a click on something else
+  click() {
+    if (this.workTouch && this.workAt) {
+      const [x, y] = this.workAt();
+      if (this.onX && this.onX(x, y)) { this.workBack = true; return; }
+      if (!this.padUp && this.onPad && this.onPad(x, y)) this.workPad = true;
+    }
+    this.workPress(); this.mouseDown = this.clicked = true;
+  },
   // everything held or just pressed, let go of: keys, the mouse, fingers. What was being held then has to be pressed again.
   // cuts counts them, for something that does its work when you let go: this wasn't you letting go
   cuts: 0,
-  letGo() { this.keys = {}; this.pressed = {}; this.mouseDown = this.clicked = this.rclicked = false; this.workBack = false; this.cuts++; if (this.releaseTouches) this.releaseTouches(); if (this.onLetGo) this.onLetGo(); },
+  letGo() { this.keys = {}; this.pressed = {}; this.mouseDown = this.clicked = this.rclicked = false; this.workBack = this.workPad = this.workFresh = false; this.padTap = null; this.cuts++; if (this.releaseTouches) this.releaseTouches(); if (this.onLetGo) this.onLetGo(); },
   // at the generator's controls (genpanel.js) the whole screen is something else on a phone: hold either side to look over that
   // shoulder, hold the middle to work. Held by finger, so one thumb can do each. workTouch is null anywhere else
   workTouch: null, workBack: false, workPad: false, workFresh: false, padUp: false, padTap: null, workIds: new Map(),
   setWork(on) { if (this.releaseTouches) this.releaseTouches(); this.workIds.clear(); this.workTouch = on ? { L: false, R: false, act: false } : null; this.workBack = this.workPad = this.padUp = this.workFresh = false; this.padTap = null; this.mouseDown = false; },
+  // Space, the mouse and any finger in the middle are one hold between them. workFresh: it has just begun, with none of them down
+  // before (so a second finger, or Space with the mouse already down, is nothing new)
+  workPress() { const w = this.workTouch; if (w && !(this.keys.Space || this.mouseDown || w.act)) this.workFresh = true; },
   workHeld() { const w = this.workTouch; if (!w) return; const v = [...this.workIds.values()]; for (const k of ['L', 'R', 'act']) w[k] = v.includes(k); },
   lock() {
     if (this.touchMode) {
@@ -144,7 +157,7 @@ export const input = {
         if (this.workTouch && this.onX && this.onX(t.clientX, t.clientY)) { this.workBack = true; continue; } // (whatever the other fingers are doing)
         if (this.workTouch && this.padUp) { this.workPad = true; continue; } // (anywhere puts it back)
         if (this.workTouch && this.onPad && this.onPad(t.clientX, t.clientY)) this.padTap = { id: t.identifier, t: performance.now() }; // a tap on it brings it up; held, it's whatever that part of the screen does
-        if (this.workTouch) { const u = t.clientX / window.innerWidth; const part = u < PEEK_W ? 'L' : u > 1 - PEEK_W ? 'R' : 'act'; this.workIds.set(t.identifier, part); if (part === 'act') this.workFresh = true; this.workHeld(); continue; }
+        if (this.workTouch) { const u = t.clientX / window.innerWidth; const part = u < PEEK_W ? 'L' : u > 1 - PEEK_W ? 'R' : 'act'; if (part === 'act') this.workPress(); this.workIds.set(t.identifier, part); this.workHeld(); continue; }
         // with a note up, a thumb on the paper scrolls or taps it whichever side it's on; off the paper the left side still walks
         const pr = this.scrollEl ? this.scrollEl.getBoundingClientRect() : null;
         const onPaper = !!pr && t.clientX > pr.left && t.clientX < pr.right && t.clientY > pr.top && t.clientY < pr.bottom;
@@ -182,19 +195,20 @@ export const input = {
         }
       }
     }, { passive: false });
-    const end = (e) => {
+    // gone: the phone took the finger away from the page (a call, a swipe for home). It isn't a tap, and it isn't you letting go
+    const end = (e, gone = false) => {
       e.preventDefault();
       for (const t of e.changedTouches) {
-        if (this.workIds.delete(t.identifier)) { this.workHeld(); const q = this.padTap; if (q && q.id === t.identifier) { if (performance.now() - q.t < 320) this.workPad = true; this.padTap = null; } continue; }
-        if (t.identifier === joy.id) { if (this.scrollEl && joy.far < 14 && performance.now() - joy.t0 < 300) this.clicked = true; resetJoy(); continue; }
+        if (this.workIds.has(t.identifier)) { const act = this.workTouch && this.workTouch.act; this.workIds.delete(t.identifier); this.workHeld(); if (gone && act && !this.workTouch.act) this.cuts++; const q = this.padTap; if (q && q.id === t.identifier) { if (!gone && performance.now() - q.t < 320) this.workPad = true; this.padTap = null; } continue; }
+        if (t.identifier === joy.id) { if (!gone && this.scrollEl && joy.far < 14 && performance.now() - joy.t0 < 300) this.clicked = true; resetJoy(); continue; }
         const b = btns.get(t.identifier);
         if (b) { btns.delete(t.identifier); press(b, false); continue; }
         const L = looks.get(t.identifier);
-        if (L) { looks.delete(t.identifier); if (L.moved < 14 && performance.now() - L.t0 < 300) this.clicked = true; }
+        if (L) { looks.delete(t.identifier); if (!gone && L.moved < 14 && performance.now() - L.t0 < 300) this.clicked = true; }
       }
     };
-    root.addEventListener('touchend', end, { passive: false });
-    root.addEventListener('touchcancel', end, { passive: false });
+    root.addEventListener('touchend', (e) => end(e), { passive: false });
+    root.addEventListener('touchcancel', (e) => end(e, true), { passive: false });
     this.releaseTouches = () => {
       resetJoy(); looks.clear(); this.workIds.clear(); this.workHeld();
       for (const b of btns.values()) press(b, false);
@@ -202,5 +216,5 @@ export const input = {
     };
   },
   wheel: 0,
-  endFrame() { this.pressed = {}; this.mdx = 0; this.mdy = 0; this.clicked = false; this.rclicked = false; this.wheel = 0; },
+  endFrame() { this.pressed = {}; this.mdx = 0; this.mdy = 0; this.clicked = false; this.rclicked = false; this.wheel = 0; this.workBack = this.workPad = this.workFresh = false; },
 };

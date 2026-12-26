@@ -18,7 +18,7 @@ const r = await ev(() => {
   P.hand = true; sim(0.6); P.hand = false; sim(0.5); P.hand = true; sim(0.6); P.hand = false; sim(0.5);
   must(G.flag('noFuel') && gen.p < 0.05 && gen.st === 0, 'dry: no pressure, and you know there\'s no fuel');
   for (const k of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowDown', 'KeyX', 'KeyI']) { I.pressed[k] = I.keys[k] = true; sim(0.2); I.pressed = {}; sim(0.2); I.keys[k] = false; } must(P.open && !G.ui.invOpen, 'walking keys, and any other, do nothing');
-  const X = () => { const b = document.getElementById('workX').getBoundingClientRect(); return [(b.left + b.right) / 2, (b.top + b.bottom) / 2, b.width]; }, click = ([x, y]) => { G.ui.vcx = x / innerWidth; G.ui.vcy = y / innerHeight; I.locked = true; I.clicked = I.mouseDown = true; sim(1 / 30); I.clicked = I.mouseDown = false; };
+  const X = () => { const b = document.getElementById('workX').getBoundingClientRect(); return [(b.left + b.right) / 2, (b.top + b.bottom) / 2, b.width]; }, click = ([x, y]) => { G.ui.vcx = x / innerWidth; G.ui.vcy = y / innerHeight; I.locked = true; I.click(); sim(1 / 30); I.clicked = I.mouseDown = false; };
   { const [x, y] = X(); click([x - 90, y + 60]); must(P.open, 'a click beside the X is only work'); const n = gen.primes; click(X()); must(!P.open && !p.camAnim && gen.primes === n, 'the X takes you off it at once'); }
   G.setFlag('fuelValve'); sim(8); must(gen.fuel > 0.8, 'fuel\'s through');
   use(); let t0 = G.t; pump(3); const p3 = gen.p; must(p3 > 0.4 && gen.st === 0, `three pulls: ${p3.toFixed(2)}`);

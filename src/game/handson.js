@@ -59,8 +59,8 @@ export const halfW = () => Math.atan(Math.tan(G.cam.fov * Math.PI / 360) * G.cam
 // The thing it gives back: open, peek, look, view; hand and side drive it from a test; enter, leave
 export function handsOn(o) {
   const look = new Peek(), base = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, pose = {};
-  let anim = null, inK = 0, from = null, eHeld = false, cuts = 0, hush = 0, grab = false, free = false, edged = false, heldT = 0; const lens = new THREE.PerspectiveCamera(), corner = new THREE.Vector3(), keep = new THREE.Vector3();
-  const at = { get open() { return !!anim; }, look, pad: o.pad, get reading() { return !!(o.pad && o.pad.up); }, hand: undefined, side: undefined, shake: 0, enter, leave, tick, get peek() { return look.x; }, get view() { return o.eye(0, base); } };
+  let anim = null, inK = 0, from = null, eHeld = false, cuts = 0, hush = 0, grab = false, free = false, heldT = 0; const lens = new THREE.PerspectiveCamera(), corner = new THREE.Vector3(), keep = new THREE.Vector3();
+  const at = { get open() { return !!anim; }, look, pad: o.pad, get reading() { return !!(o.pad && o.pad.up); }, get ready() { return !!anim && inK >= 1; }, hand: undefined, side: undefined, shake: 0, enter, leave, tick, get peek() { return look.x; }, get view() { return o.eye(0, base); } };
   let spot = null; const padAt = (x, y) => !!spot && x > spot[0] && x < spot[2] && y > spot[1] && y < spot[3];
   function enter() {
     const p = G.player, c = G.cam;
@@ -84,29 +84,30 @@ export function handsOn(o) {
     // the red X takes you off it, at once, and nothing else you can press does: walking keys do nothing here. It sits at the
     // top right corner of the thing, where that is when you're facing the work, and stays there while you look round
     o.eye(0, base); lens.fov = c.fov; lens.aspect = c.aspect; lens.updateProjectionMatrix(); lens.position.set(base.x, base.y, base.z); lens.rotation.set(base.pitch, base.yaw, 0, 'YXZ'); lens.updateMatrixWorld(); corner.set(...o.corner).project(lens);
-    const onX = G.ui.workX(dt, corner.x, corner.y, o.inside ?? 1, o.keep ? keep.set(...o.keep).project(lens) : null, !!o.high && input.touchMode); if (onX && input.clicked) input.workBack = true;
+    const onX = G.ui.workX(dt, corner.x, corner.y, o.inside ?? 1, o.keep ? keep.set(...o.keep).project(lens) : null, !!o.high && input.touchMode);
     if (input.workBack) { input.workBack = false; input.clicked = false; leave(); return false; }
     if (!input.down('KeyE')) eHeld = false;
     const I = input.workTouch || {}, L = input.down('KeyQ') || I.L, R = (input.down('KeyE') && !eHeld) || I.R;
     const side = at.side !== undefined ? at.side : (R ? 1 : 0) - (L ? 1 : 0), held = !!(at.hand !== undefined ? at.hand : input.down('Space') || input.mouseDown || I.act); let press = held;
     // let go and pressed again between two frames: that's still letting go, so there's one frame of it
-    const edge = !!(input.clicked || input.hit('Space') || input.workFresh), fresh = held && edge && !edged; edged = edge; input.workFresh = false; if (fresh) press = false;
+    const began = input.workFresh, fresh = held && began; input.workFresh = false; if (fresh) press = false;
+    // (cut off by a pause, or the window losing the keyboard: that isn't you letting go, so nothing comes of it, and the page stays up)
+    if (cuts !== input.cuts) { cuts = input.cuts; hush = 0.35; free = true; } if (hush > 0) hush -= dt;
     // the pad: up on a click or a tap on it, back on the next, or when you let go if you held on to it, or if you look round
     if (input.padTap && performance.now() - input.padTap.t > 320) input.padTap = null;
     if (o.pad && inK >= 1) {
       const P = o.pad; if (fresh && !P.up) grab = false;
       if (P.up) {
         if (!held) { if (!free && heldT > 0.35) P.set(false); free = true; } else if (!free) heldT += dt; // (free: you've let go since it came up)
-        if (input.clicked || input.workPad || side || (held && free)) { P.set(false); grab = true; }
-      } else if (input.workPad || (input.clicked && !onX && padAt(G.ui.vcx * innerWidth, G.ui.vcy * innerHeight))) { P.set(true); heldT = 0; free = false; grab = true; }
+        if (input.clicked || input.workPad || side || began || (held && free)) { P.set(false); grab = true; }
+      } else if (input.workPad) { P.set(true); heldT = 0; free = false; grab = true; }
       if (!held && !P.up) grab = false; if (grab || P.up) press = false; // (what brought it up, or put it back, isn't work)
     }
     input.workPad = false; input.padUp = !!(o.pad && o.pad.up);
     if (input.padTap) press = false;
     inK = Math.min(1, inK + dt / 0.42); const e = ease(inK), k = look.to(inK < 1 ? 0 : side, dt, o.look.w), away = Math.abs(k) > 0.06 || side !== 0 || !!(o.pad && (o.pad.up || o.pad.k > 0.3));
     if (side) G.ui.peeked();
-    // (cut off by a pause, or the window losing the keyboard: that isn't you letting go, so nothing comes of it)
-    if (cuts !== input.cuts) { cuts = input.cuts; hush = 0.35; } if (hush > 0) hush -= dt; const off = away || hush > 0;
+    const off = away || hush > 0;
     const over = o.over && o.over(); o.work(dt, inK >= 1 && press && !off && !over, off);
     if (o.done(dt) && Math.abs(k) < 0.01) { leave(); return false; }
     peekPose(k, o.eye(dt, base), pose, { ...o.look, front: base.front });

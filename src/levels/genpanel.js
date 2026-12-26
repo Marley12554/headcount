@@ -207,6 +207,7 @@ export function controlCabinet(floor, B, g, needle) {
   // ---------------- standing at it ----------------
   // the face leans a little towards whatever your hand is on
   const LEAN = [[-0.03, 0.01, -0.18], [0.0, 0.01, -0.18], [0.0, 0.0, -0.18], [0.03, 0.0, -0.19], [0.03, 0.0, -0.19]], lean = [0, 0, -0.2];
+  gen.lever = lever;
   const panel = gen.panel = handsOn({
     stand: [31.40, 5.0], off: [31.1, 31.6, 4.7, 5.3], look: LOOK, corner: [FX - 0.03, floor.y + 1.7, 5.475], keep: [FX - 0.02, floor.y + 1.645, 5.25], pad,
     eye(dt, out) { const q = LEAN[gen.st]; for (let i = 0; i < 3; i++) lean[i] = damp(lean[i], q[i], 5, dt); out.x = 31.37; out.y = floor.y + 1.31 + lean[1]; out.z = 5.0 + lean[0]; out.yaw = -Math.PI / 2 - lean[0] * 0.6; out.pitch = lean[2]; return out; },
