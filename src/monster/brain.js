@@ -103,7 +103,7 @@ export class Brain {
   // (longer when that ended with it having you), and it has been about you, near, for long enough since that you'll have had
   // some sign of it. Noise brings that on sooner. Walking up to it is another matter: that's never safe
   get due() {
-    if (!this.canHunt) return false; if (G.roofST && G.roofST.on) return true; // (you've set off the alarm on the roof: no more waiting)
+    if (!this.canHunt) return false; if (G.roofST && G.roofST.on && !(this.k.work && this.k.work.had)) return true; // (you've set off the alarm on the roof: no more waiting, until it's had you for it)
     if (G.tune && G.tune.due !== undefined) return G.tune.due;
     const K = this.k; if (K.dueAt === undefined) this.rest(150, 230);
     return G.t > K.dueAt && K.about > 35;
@@ -296,7 +296,7 @@ export class Brain {
     const b = K.belief;
     // a fresh sighting outweighs a sound
     if (b && b.kind === 'seen' && G.t - b.t < 1.5) return;
-    if (!partner && n.r >= 9 && K.dueAt !== undefined && (K.hurry || 0) < 80) { K.hurry = (K.hurry || 0) + 5; K.dueAt -= 5; }
+    if (!partner && n.r >= 9 && !Work.KINDS.has(n.kind) /* (that has its own visit: atwork.js) */ && K.dueAt !== undefined && (K.hurry || 0) < 80) { K.hurry = (K.hurry || 0) + 5; K.dueAt -= 5; }
     if (this.debugHear) this.note(`heard ${n.kind} r ${n.r} on ${n.level} at ${Math.hypot(n.x - this.mo.pos.x, n.z - this.mo.pos.z).toFixed(1)} m`);
     // a run of sounds close together is someone moving about: it can follow that like a trail
     this.heardRun = (this.heardRun || []).filter((q) => G.t - q.t < 10); this.heardRun.push({ t: G.t, x: n.x, z: n.z, level: n.level });
@@ -1531,6 +1531,7 @@ export class Brain {
     const K = this.k;
     K.belief = null;
     this.fedUntil = G.t + 24; K.fedT = G.t; K.lead = null;
+    if (this.k.work && G.t - this.k.work.heardAt < 90) { this.k.work.had = true; this.leaveFloor(rand(100, 150)); } // (it doesn't sit up there waiting for them to come back)
     this.setPlan('fed', 'it has had you', { force: true, at: this.lastAt || { x: this.mo.pos.x, z: this.mo.pos.z }, alsoAway: ck ? { level: ck.L, x: ck.x, z: ck.z } : null });
   }
   // the director's story beats

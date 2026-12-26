@@ -25,11 +25,11 @@ const SITES = {
   wall2: { L: PEOPLE, back: [11.5, 15], stand: [14.5, 25.3], quick: [4.2, 2.1], loud: 0.5,
     right: [[[11.5, 19.6], [10.9, 24.1], [11.9, 24.9]], [[5.5, 28.1], [6.6, 25.2], [11.8, 24.9]]],
     left: [[[17.4, 19.6], [17.7, 24.0], [17.1, 24.9]], [[19.5, 27], [19.6, 25.2], [17.2, 25.0]]] },
-  roof: { L: ROOF, back: [21, 26], stand: [37.3, 3.1], quick: [5, 3.2], loud: 0.8, then: [7.5, 11.5],
+  roof: { L: ROOF, back: [21, 26], stand: [37.3, 3.1], quick: [5, 3.2], loud: 0.8, then: [10, 14],
     right: [[[31.2, 23.4], [32.0, 12.9], [34.6, 8.0], [36.0, 5.6]]],
     left: [[[16.6, 13.6], [24.0, 1.8], [29.6, 1.4], [34.7, 2.2]]] },
 };
-const KINDS = new Set(['drywall', 'motor', 'alarm']);
+export const KINDS = new Set(['drywall', 'motor', 'alarm']);
 const flat = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 // which of them you're standing at, if you are
 export function siteNow() {
@@ -42,7 +42,7 @@ export const spots = (id, side) => SITES[id][side][0];
 
 // what it's like tonight
 function ensure(B, id) {
-  const K = B.k, S = K.work; if (S && S.site === id && !(S.over && G.t > (S.again ?? 1e9))) return S;
+  const K = B.k, S = K.work; if (S && S.site === id && !(S.over && (G.t > (S.again ?? 1e9) || G.t - S.heardAt > 60))) return S;
   const had = !!(S && S.had), again = S && S.site === id, r = Math.random();
   K.work = { site: id, mood: r < (had ? 0.5 : 0.14) ? 'none' : r < (had ? 0.8 : 0.26) ? 'far' : r < (had ? 0.9 : 0.64) ? 'right' : 'left', bold: !had && Math.random() < 0.55, heardAt: G.t, had, times: again ? S.times + 1 : 1, signs: 0, seen: 0 };
   B.note(`somebody at work (${id}): ${K.work.mood}${K.work.bold ? ', bold' : ''}`); return K.work;
@@ -99,7 +99,8 @@ export function alarm(B) {
   if (B.plan === 'hunt' && B.seeP) return;
   const S = ensure(B, 'roof'); S.heardAt = G.t; B.setPlan('sneakup', 'the alarm: it knows where that is', { force: true, site: 'roof', phase: 'pick', i: -1, look: 0 });
 }
-const after = (B, why) => { const p = G.player; B.told({ where: 'floor', level: ROOF, x: p.pos.x, y: ROOF_Y, z: Math.max(p.pos.z, 1.25) }, 'hunt', why); if (G.director) G.director.hunts++; };
+// (it has had them once over this: the next time it's as likely to come and see as to run at them)
+const after = (B, why) => { const p = G.player, S = B.k.work, easy = S && S.had && Math.random() < 0.6; B.told({ where: 'floor', level: ROOF, x: p.pos.x, y: ROOF_Y, z: Math.max(p.pos.z, 1.25) }, easy ? 'investigate' : 'hunt', why); if (easy) return; if (G.director) G.director.hunts++; };
 
 export function doWork(B, dt) {
   const mo = B.mo, bd = mo.body, d = B.pd, id = d.site, W = SITES[id], S = B.k.work, p = G.player; if (!W || !S || S.site !== id) { B.setPlan('roam', 'that is over', { force: true }); return; }
@@ -120,14 +121,15 @@ export function doWork(B, dt) {
       if (d.go !== undefined && G.t > d.go && (dist > 9 || G.t > d.go + 2.5)) { S.over = true; after(B, 'they have left the controls: it comes for them'); return; }
     } else if (d.away > 0.5 && d.phase !== 'out') {
       // it has had its look at them: a while before it's after them again, wherever they go next. (They've their hands full)
-      if (S.arrived && B.k.dueAt !== undefined) B.k.dueAt = Math.max(B.k.dueAt, G.t + rand(50, 90));
-      if (dist < 10) leave('they left it: so does it', true); else { S.over = true; B.setPlan('roam', 'they are done there', { force: true }); return; } }
+      if (B.k.dueAt !== undefined) B.k.dueAt = Math.max(B.k.dueAt, G.t + rand(90, 150));
+      if (S.arrived && Math.random() < 0.7) d.off = true;
+      if (dist < 10) leave('they left it: so does it', true); else { S.over = true; if (d.off) B.leaveFloor(rand(50, 80)); B.setPlan('roam', 'they are done there', { force: true }); return; } }
   } else d.away = 0;
 
   if (d.phase === 'out') {
     if (!d.set) { d.set = true; let c = null; for (let i = 0; i < 5 && !c; i++) { const q = corner(B, id); if (!in_ || clear(B, [mo.pos.x, mo.pos.z], q, id, Math.min(3.6, dist - 0.3)) !== null) c = q; } c = c || (d.way && d.way[0]) || W.back; if (!to(c, d.quick ? 3.8 : 2)) { if (now) d.phase = 'hold'; else B.setPlan('roam', 'no corner to go to', { force: true }); return; } }
     if (walk()) return;
-    if (now) { d.phase = 'hold'; d.set = true; d.there = true; } else if (!roof) B.setPlan('roam', 'back to its own business', { force: true }); else still();
+    if (now) { d.phase = 'hold'; d.set = true; d.there = true; } else if (!roof) { if (d.off) B.leaveFloor(rand(50, 80)); B.setPlan('roam', 'back to its own business', { force: true }); } else still();
     return;
   }
   // any look round at all, the wrong way too, holds it off for a while: it can't tell what you'll see next
