@@ -1,15 +1,16 @@
 // A player who really walks the building (keys held, doors opened, looking about) while the thing does as it likes: one
 // function, run in the page. Used by early.mjs (how it feels) and present.mjs (is it there at all, also after Continue).
 // more: another piece of the same stretch (a page needs a breath now and then, or its memory fills up).
+// first: someone's first run through the short building, in stages ({ L, secs, power }); see firstrun.mjs
 // resume: carry on from the run as it stands instead of starting one. stop: an expression of G, mo, B and T (seconds so far)
-export const walk = ([mode, seed, mins, clyde, floor, power, tower, climb, react, resume = false, stop = null, more = false]) => {
+export const walk = ([mode, seed, mins, clyde, floor, power, tower, climb, react, resume = false, stop = null, more = false, first = null]) => {
     window.requestAnimationFrame = () => 0;
     const mul = (a) => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
     Math.random = mul(seed * 1009 + 7); const rnd = mul(seed * 7919 + 13);
     const G = __G, I = G.input, mo = G.monster, B = mo.brain, p = G.player;
     if (resume) G.debug = true; else {
     if (G.saves) { document.getElementById('startBtn').click(); G.game.settings.partner = clyde; } G.game.startHeadless(); if (G.partner) G.partner.enable(clyde);
-    G.game.tp(45.4, 0, 8.5, Math.PI / 2, 0); } G.flashlight.on = true; G.checkpoint = { x: 45.4, y: 0, z: 8.5, yaw: Math.PI / 2 };
+    if (first) { G.world.ext.way.set(0, true); G.world.floors.get(-1).lockdown(); G.game.tp(41, -4, 31, Math.PI / 2, 0); if (clyde) G.partner.place(43, -4, 31, 0); } else G.game.tp(45.4, 0, 8.5, Math.PI / 2, 0); } G.flashlight.on = true; if (!first) G.checkpoint = { x: 45.4, y: 0, z: 8.5, yaw: Math.PI / 2 };
     if (floor < 0) { G.game.tp(16.6, floor * 4, 20.6, Math.PI / 2, 0); if (clyde) G.partner.place(15.4, floor * 4, 21.4, 0); } if (power && !G.flag('power')) G.game.powerOn();
     // the whole tower, later on: every lock off, all its floors in a different order each time, any place on them
     if (tower) { for (const f of G.world.floors.values()) for (const d of f.doors) d.lock = null; for (const w of G.world.stairs) for (let L = -1; L <= 2; L++) { const d = w.door(L); if (d && d.lock && d.lock.type !== 'blocked' && G.world.floors.has(L)) d.lock = null; /* (4's by Stair A stays barricaded) */ } G.director.insideT = 100; }
@@ -34,12 +35,24 @@ export const walk = ([mode, seed, mins, clyde, floor, power, tower, climb, react
       const id = here === 'floor' ? mo.level : here; W.floors[id] = (W.floors[id] || 0) + dt;
       if (here === 'floor' && p.zone && p.zone.kind === 'floor' && p.zone.level === mo.level) { W.sameT += dt; W.lastSame = G.t; if (W.first === null) W.first = +(G.t - t0).toFixed(0); } W.gap = Math.max(W.gap, G.t - W.lastSame);
     };
+    // what comes of it being about: it's near and knows of you, for as long as that lasts. A chase if it ran at you, and why
+    const FR = first && (window.__FR || (window.__FR = { i: 0, left: first.stages[0].secs, enc: [], cur: null, back: [], plan: '', camp: 0, campMax: 0, T: 0, st0: {} }));
+    const inSafe = () => { const q = G.world.floors.get(-1).safe; return p.pos.y < -3 && p.pos.x > q[0] && p.pos.x < q[2] && p.pos.z > q[1] && p.pos.z < q[3]; }, OUTS = [[36.5, 30], [28.5, 29.5]];
+    const met = () => { const dt = 1 / 30; FR.T += dt; if (mo.state === 'kill' && FR.st !== 'kill') { const c = FR.cur || (FR.cur = { t: +FR.T.toFixed(0), i: FR.i, min: 0, secs: 0, chase: 0, why: [], plans: {} }); c.caught = true; if (FR.plan !== 'hunt') c.why.push(`TOUCHED it, ${FR.st} / ${B.plan}: ${B.why}, your speed ${p.speed.toFixed(1)}, its ${FR.sp.toFixed(1)}, side ${FR.fr.toFixed(1)}, crouch ${mo.body.crouch.toFixed(1)}, on ${B.where} ${mo.level} ${mo.pos.x.toFixed(0)},${mo.pos.z.toFixed(0)}`); const b = FR.back[FR.back.length - 1]; if (b && b.next === undefined) b.next = b.out === undefined ? 0 : +(FR.T - b.out).toFixed(0); } FR.st = mo.state;
+      const q = FR.st0[FR.i] || (FR.st0[FR.i] = { T: 0, same: 0, steps: 0, over: 0, doors: 0, saw: 0, stalk: 0 }), sL = p.zone && p.zone.kind === 'floor' ? p.zone.level : null, sD = Math.hypot(mo.pos.x - p.pos.x, mo.pos.z - p.pos.z); q.T += dt; if (sL !== null && mo.level === sL && B.where === 'floor') { q.same += dt; if (mo.body.speed > 0.4 && sD < 16) q.steps += dt; if (sD < 20 && ['stalk', 'ambush', 'watch', 'peek', 'stand', 'creep'].includes(mo.state)) q.stalk += dt; } else if (sL !== null && B.where === 'floor' && mo.level === sL + 1 && mo.body.speed > 0.4 && sD < 9) q.over += dt; if ((mo._s || {}).glimpsed && mo.body.root.visible) q.saw += dt;
+      for (const n of G.noises) if (n.src === 'monster' && n.kind === 'door' && n.t > (FR.nt || 0) && Math.hypot(n.x - p.pos.x, (n.y - p.pos.y) * 1.5, n.z - p.pos.z) < 28) q.doors++; if (G.noises.length) FR.nt = Math.max(FR.nt || 0, G.noises[G.noises.length - 1].t);
+      if (G.state !== 'play') return; if (inSafe() && mo.level === -1 && B.where === 'floor' && OUTS.some(([x, z]) => Math.hypot(mo.pos.x - x, mo.pos.z - z) < 7)) { FR.camp += dt; FR.campMax = Math.max(FR.campMax, FR.camp); } else if (!inSafe() || FR.camp > 0) FR.camp = 0;
+      const me = p.zone, same = me && (me.kind === 'floor' ? B.where === 'floor' && mo.level === me.level : me.kind === 'stair' && B.where === 'stair' && Math.abs(mo.pos.y - p.pos.y) < 6), d = mo.pos.distanceTo(p.pos), b = B.k.belief, knows = B.seeP || !!(b && b.who !== 'partner' && G.t - b.t < 5) || (B.shy && B.plan === 'avoid'), hunt = B.plan === 'hunt' && !!(b && b.who !== 'partner');
+      let c = FR.cur; if (!c && ((same && d < 18 && knows) || (hunt && d < 30))) c = FR.cur = { t: +FR.T.toFixed(0), i: FR.i, min: d, secs: 0, chase: 0, why: [], plans: {} };
+      if (c) { if ((same && d < 20 && knows) || hunt) c.last = FR.T; c.min = Math.min(c.min, d); c.secs += dt; c.plans[B.plan] = (c.plans[B.plan] || 0) + dt; if (hunt && (mo.body.speed > 2.2 || B.lunge)) c.chase += dt; const s = mo._s || {}; if (s.glimpsed && mo.body.root.visible) c.saw = (c.saw || 0) + dt; if (hunt && FR.plan !== 'hunt') c.why.push(`${FR.plan}: ${B.why} (${d.toFixed(0)} m, seen ${(c.saw || 0).toFixed(1)} s)`);
+        if (mo.state === 'carry' || FR.T - (c.last ?? FR.T) > 12) { FR.enc.push(c); FR.cur = null; } }
+      FR.plan = B.plan; FR.sp = mo.body.speed; { const dx = mo.pos.x - p.pos.x, dz = mo.pos.z - p.pos.z; FR.fr = (dx * p.fwd.x + dz * p.fwd.z) / (Math.hypot(dx, dz) || 1); } };
     const until = stop && new Function('G', 'mo', 'B', 'T', 'return ' + stop);
     const frame = (keys) => {
       if (until && until(G, mo, B, G.t - t0)) throw new Error('STOP');
       I.keys = keys; I.mdx = 0; I.mdy = 0; G.game.sim(1 / 30, () => G.world.updateVisibility()); I.pressed = {};
       if (last && mo.state !== 'kill' && mo.state !== 'carry' && mo.pos.distanceTo(last) > 0.6) M.jumps++;
-      watch(); last = (last || mo.pos.clone()).copy(mo.pos);
+      watch(); if (FR) met(); last = (last || mo.pos.clone()).copy(mo.pos);
       const T = G.t - t0, s = mo._s || {}, d = mo.pos.distanceTo(p.pos);
       M.plans[B.plan] = (M.plans[B.plan] || 0) + 1 / 30;
       if (B.plan !== lastPlan) { if (B.plan === 'hunt') M.hunts++; lastPlan = B.plan; }
@@ -89,7 +102,19 @@ export const walk = ([mode, seed, mins, clyde, floor, power, tower, climb, react
       const Ls = [-1, 0, 1, 2]; for (const L of Ls) { const g = G.world.floors.get(L).grid, from = [L === 0 ? 15 : 16.8, L === 0 ? 24 : 20.7], o = []; for (let k = 0; k < 400 && o.length < 24; k++) { const x = g.X0 + rnd() * (g.X1 - g.X0), z = g.Z0 + rnd() * (g.Z1 - g.Z0), w = g.nearestWalkable(x, z, 0.4); if (w && g.findPath(from[0], from[1], x, z, 200000)) o.push([x, z]); } SPOTS[L] = o; }
       const o = []; while (o.length < 30) { const q = Ls.slice().sort(() => rnd() - 0.5); for (const L of q) if (!o.length || o[o.length - 1][0] !== L) o.push([L, 4]); } plan.splice(0, 99, ...(climb ? [[0, 2], [3, 99], [7, 99], [10, 99], [14, 99], [18, 99], [18, 99]] : o));
     } else if (floor < 0) plan.splice(0, 99, [floor, 14], [floor === -2 ? -1 : -2, 2], [floor, 14], [0, 2], [floor, 30]); let legs = 0, fails = 0;
-    try { outer: for (const [L, n] of plan) {
+    // out of the safe room, down through one of the low ways (the nearer to nothing in particular: either)
+    const leave = () => { const k = { KeyW: true, KeyC: true }, w = rnd() < 0.5 ? [[34.4, 30], [37.2, 30]] : [[30.4, 29.5], [28, 29.6]]; for (const [x, z] of [...(p.pos.z > 32 ? [[30.6, 33.4], [30.8, 31.6]] : []), ...w]) if (!step(x, z, k, 0.35, 12)) return false; return true; };
+    try { if (first) { for (let guard = 0; FR.i < first.stages.length && guard < 4000; guard++) {
+      if (G.t - t0 > mins * 60) break; const Q = first.stages[FR.i];
+      if (Q.power && !G.flag('power')) { G.game.powerOn(); for (const f of G.world.floors.values()) for (const d of f.doors) d.lock = null; for (const w of G.world.stairs) for (let L = -1; L <= 2; L++) { const d = w.door(L); if (d && d.lock && d.lock.type !== 'blocked') d.lock = null; } }
+      if (G.state !== 'play') { for (let k = 0; k < 900 && G.state !== 'play'; k++) frame({}); FR.back.push({ t: +FR.T.toFixed(0), i: FR.i }); FR.wait = first.wait ?? 4; continue; }
+      if (inSafe()) { const b = FR.back[FR.back.length - 1]; while (FR.wait > 0 && G.state === 'play') { FR.wait -= 1 / 30; frame({}); } if (leave() || !inSafe()) { if (b && b.out === undefined) { b.out = FR.T; b.d = mo.level === -1 && B.where === 'floor' ? +mo.pos.distanceTo(p.pos).toFixed(0) : 'L' + (mo.level ?? B.where); } } else frame({}); continue; }
+      const z0 = p.zone, a = FR.T, L = z0 && z0.kind === 'floor' ? z0.level : null;
+      if (L !== Q.L) { if (!floorTo(Q.L) && G.state === 'play' && !inSafe() && (FR.lost = (FR.lost || 0) + 1) > 3) { FR.lost = 0; fails++; G.game.tp(16.8, Q.L * 4, Q.L === 0 ? 24 : 20.7, Math.PI / 2, 0); } if (p.zone && p.zone.kind === 'floor' && p.zone.level === Q.L) FR.lost = 0; continue; }
+      const g = z0.floor.grid, x = g.X0 + rnd() * (g.X1 - g.X0), z = g.Z0 + rnd() * (g.Z1 - g.Z0), w = g.nearestWalkable(x, z, 0.4); if (!w || Math.hypot(x - p.pos.x, z - p.pos.z) > 26) { if (rnd() < 0.02) frame({}); continue; }
+      if (goTo(x, z)) { legs++; if (rnd() < 0.7) look(1 + rnd() * 6); } else frame({});
+      FR.left -= FR.T - a; if (FR.left <= 0) { FR.i++; if (first.stages[FR.i]) FR.left = first.stages[FR.i].secs; }
+    } M.first = FR; M.over = FR.i >= first.stages.length; } else outer: for (const [L, n] of plan) {
       if (p.zone && p.zone.kind === 'floor' && p.zone.level !== L && !floorTo(L)) { fails++; if (G.state === 'play') { G.game.tp(16.8, L * 4, 20.7, Math.PI / 2, 0); skip = G.t - t0 + 5; } }
       const S = SPOTS[L].slice(); if (L !== 0 || legs) S.sort(() => rnd() - 0.5);
       const till = climb && L ? G.t + 150 : 1e9;

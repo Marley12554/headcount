@@ -121,6 +121,8 @@ function distances(f, from, theirs, out) {
   return out;
 }
 const at = (f, D, x, z) => { const w = f.grid.nearestWalkable(x, z, 1); return w ? D[f.grid.si(w[0], w[1])] * SS : 1e5; };
+// the same, as a function of a place (for the brain, later in the night)
+export function distancesFrom(B, from, theirs = false) { const f = B.mo.floor, k = theirs ? 'dQ' : 'dP', D = B[k] = distances(f, from, theirs, B[k]); return (x, z) => at(f, D, x, z); }
 // the places they could be looking from within the next few seconds: where they are, and round about as far as they
 // could have walked, more of it the way they're going
 function eyes(f, Q, D) {
@@ -333,7 +335,7 @@ export function roamDest(B, only) {
   let level = L0;
   const pin = B.k.pin, stay = q && q.level === L0 && G.t - q.t < 60 && !(pin && G.t - pin.t > pin.wait);
   // (where it lay to begin with is where people go first, for the power: it doesn't stay there)
-  if (!stay && (L0 === -2 || (B.pd.n || 0) >= 2 || (q && q.level === L0) || !G.world.floors.has(L0))) {
+  if (!stay && (L0 === BASEMENT || (B.pd.n || 0) >= 2 || (q && q.level === L0) || !G.world.floors.has(L0))) {
     let bs = -1e9;
     for (const L of only || G.world.floors.keys()) {
       if (L >= TOP || !G.world.floors.has(L) || (q && q.level === L && G.t - q.t < 150)) continue;
