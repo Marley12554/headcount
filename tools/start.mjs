@@ -46,7 +46,7 @@ if (want(2)) show('the low ways', await ev(() => {
 }));
 if (want(3)) show('it can never get in', await ev(() => {
   const G = __G, P = __P, p = G.player, mo = G.monster, B = mo.brain, f = G.world.floors.get(-1), g = f.grid, rows = [], fails = [], S = f.safe, inS = (x, z) => x > S[0] + 0.2 && x < S[2] - 0.2 && z > S[1] + 0.2 && z < S[3];
-  G.partner.enable(false); if (!G.flag('sealed')) { f.lockdown(); P.idle(1.5); } G.director.canHunt = () => true; G.tune = { ...G.tune, shy: false }; let kills = 0; mo.kill = () => { kills++; const s = mo.state; mo.kill0(); if (mo.state === s) kills--; };
+  G.partner.enable(false); if (!G.flag('sealed')) { f.lockdown(); P.idle(1.5); } G.director.canHunt = () => true; G.tune = { ...G.tune, shy: false, due: true }; let kills = 0; mo.kill = () => { kills++; const s = mo.state; mo.kill0(); if (mo.state === s) kills--; };
   if (mo.candidates(-1).all.some((c) => inS(c[0], c[1]))) fails.push('it counts places in there among those it can go to');
   for (const [x, z] of [[37, 29.5], [28, 29.6], [38, 26], [30.5, 26]]) { const w = g.nearestWalkable(x, z, 2); g.navPrep(); if (g.findPath((w[0] + 0.5) * 0.2, (w[1] + 0.5) * 0.2, 32.4, 34)) fails.push(`a way in from ${x},${z}`); }
   // straight at the gaps, by force, and limbs: how far inside any part of it gets

@@ -7,7 +7,7 @@ const want = (k) => !only.length || only.includes(String(k));
 const { ev, close } = await open({ w: 960, h: 540 });
 await ev(() => {
   const G = __G;
-  G.game.startHeadless(); G.director.cool = 1e9; G.tune = { ...G.tune, shy: false }; // (later in the night: early on it keeps out of the way, tools/early.mjs)
+  G.game.startHeadless(); G.director.cool = 1e9; G.tune = { ...G.tune, shy: false, due: true }; // (later in the night, and when it has made up its mind: before that it keeps out of the way and bides its time, tools/early.mjs, tools/firstrun.mjs)
   const P = window.__P = {};
   P.quiet = () => {};
   if (G.partner) G.partner.enable(false);
@@ -282,8 +282,8 @@ await sec(8, 'after a catch', `
   if (blackT < 1 || blackT > 4) fails.push('the black lasted the wrong time (' + blackT.toFixed(1) + ' s)');
   if (jumps) fails.push(jumps + ' jumps outside the blackout');
   let minD = 99;
-  P.run(25, {}, () => { minD = Math.min(minD, mo.pos.distanceTo(G.player.pos)); });
-  rows.push('in the 25 s after, it came no closer than ' + minD.toFixed(1) + ' m to you; plan ' + B.plan);
+  P.run(25, {}, () => { if (B.where === 'floor' && mo.level === -1) minD = Math.min(minD, mo.pos.distanceTo(G.player.pos)); }); // (on your floor: overhead, through the slab, it's nowhere near you)
+  rows.push('in the 25 s after, it came ' + (minD < 99 ? 'no closer than ' + minD.toFixed(1) + ' m to you' : 'nowhere near your floor') + '; plan ' + B.plan);
   if (minD < 8) fails.push('it came for you straight after you came back');
   return { rows, fails };
 `);

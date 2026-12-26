@@ -105,7 +105,7 @@ export class Brain {
     const K = this.k; if (K.dueAt === undefined) this.rest(150, 230);
     return G.t > K.dueAt && K.about > 35;
   }
-  rest(a, b) { const D = G.director, late = D && D.phase >= 3 ? 0.75 : 1; this.k.dueAt = G.t + rand(a, b) * late; this.k.about = 0; this.k.hurry = 0; }
+  rest(a, b) { this.k.dueAt = G.t + rand(a, b); this.k.about = 0; this.k.hurry = 0; }
   // the time it has spent near someone it knows is there, and what they've done to bring it on
   waitItOut(dt) {
     const K = this.k, b = K.belief; if (K.dueAt === undefined) return;
@@ -354,7 +354,7 @@ export class Brain {
     // biding its time, and you're coming its way without knowing: it hears that, and is gone from there before you round the
     // corner (there's nothing to earn in being tripped over)
     const near = G.state === 'play' && this.where === 'floor' && p.zone && p.zone.kind === 'floor' && p.zone.level === mo.level ? Math.hypot(p.pos.x - mo.pos.x, p.pos.z - mo.pos.z) : 99, coming = this.pApproach || 0;
-    if (canHunt && !due && near < (coming > 0.8 ? 7.5 : 3.5) && !['hunt', 'fed', 'stare'].includes(this.plan) && G.t - Math.max(K.noticedEnd ?? -1e9, this.noticed ? G.t : -1e9) > 3 && (this.plan !== 'retreat' || this.planT > 1.5) && G.t > (this.giveT || 0) && (this.seeP || (b && b.who === 'player' && age < 1.5) || (near < 4 && !mo.blockedTo(p.pos)))) {
+    if (!this.shy && !due && near < (coming > 0.8 ? 7.5 : 3.5) && !['hunt', 'fed', 'stare'].includes(this.plan) && G.t - Math.max(K.noticedEnd ?? -1e9, this.noticed ? G.t : -1e9) > 3 && (this.plan !== 'retreat' || this.planT > 1.5) && G.t > (this.giveT || 0) && (this.seeP || (b && b.who === 'player' && age < 1.5) || (near < 4 && !mo.blockedTo(p.pos)))) {
       const c = this.giveWay(p); if (c) { this.giveT = G.t + 1.5; this.setPlan('retreat', 'they are coming this way: gone before they get here', { force: true, spot: c, quick: near < 5 }); return; }
     }
     // you've walked right up to it (seen or not, it knows you're there at arm's length): nothing lets its prey
@@ -373,11 +373,11 @@ export class Brain {
       // found you, out looking: wherever that was is somewhere you hide
       if (who === p && (this.plan === 'search' || this.plan === 'investigate') && !this.foundThis && (p.crouching || p.speed < 0.4)) { this.foundThis = true; this.foundAt(mo.level, p.pos.x, p.pos.z); this.note('found you hiding'); }
       // right there and you're not looking (or it's Clyde, or it is already after you): it takes you
-      if (d < 3.4 && ((who !== p && (due || !canHunt)) || this.plan === 'hunt' || (due && !this.noticed) || ((this.pApproach || 0) > 0.35 && this.noticed && this.noticedT > 0.8 && !due))) return this.setPlan('hunt', 'close enough to take');
+      if (d < 3.4 && ((who !== p && (due || !canHunt)) || this.plan === 'hunt' || (due && !this.noticed) || (d < 2.6 && (this.pApproach || 0) > 0.8 && this.noticed && this.noticedT > 0.8 && !due))) return this.setPlan('hunt', 'close enough to take');
       // right there and you've seen it: you walked into it. It slips back out of sight to come at you its own way,
       // unless your stare has nothing left, or you've slipped it too often
       if (d < 3.4 && who === p && due && this.noticed && this.plan !== 'stare') {
-        if (this.stareSpent() || (K.dodges || 0) >= 3) return this.setPlan('hunt', (K.dodges || 0) >= 3 ? 'it has had enough of being slipped' : 'your stare has nothing left');
+        if (this.stareSpent() || (K.dodges || 0) >= 4) return this.setPlan('hunt', (K.dodges || 0) >= 4 ? 'it has had enough of being slipped' : 'your stare has nothing left');
         if (this.plan !== 'retreat') { this.dodged(); return this.setPlan('retreat', 'walked into: it slips back to come at them its own way'); }
         return;
       }
@@ -398,7 +398,7 @@ export class Brain {
         // you're looking at it: near enough, it comes on under your stare (see doStare); far off, it ducks out of
         // sight and comes round another way. Slip it often enough and it stops bothering with any of that
         if (who === p && this.noticed) {
-          if ((K.dodges || 0) >= 3 && this.reach(who.pos) < 30) return this.setPlan('hunt', 'slipped too often: it just comes');
+          if ((K.dodges || 0) >= 5 && d < 12 && this.reach(who.pos) < 18) return this.setPlan('hunt', 'slipped too often: it just comes');
           if (this.plan === 'stare') return;
           if (d < 10 && this.reach(who.pos) < 16) return this.setPlan('stare', 'seen, close: it comes on, slowly, while they look');
           if (this.plan !== 'retreat') { this.dodged(); return this.setPlan('retreat', 'seen: it ducks away to come round another way'); }
@@ -1285,6 +1285,8 @@ export class Brain {
       this.go(this.pd.spot, { speed: 2.7, sneak: true, stopAt: 0.3 });
       this.nextGlimpse = Math.max(this.nextGlimpse, G.t + 25);
     }
+    // (nearly on it: it doesn't dawdle)
+    if (this.goOpts && !this.due && this.where === 'floor' && Math.hypot(G.player.pos.x - mo.pos.x, G.player.pos.z - mo.pos.z) < 5) this.goOpts.speed = 4.2;
     if (!this.walk(dt) || this.arrived()) {
       if (!this.due && G.t < (this.backoffUntil || 0)) { this.setPlan('roam', 'out of sight; it leaves them be'); this.legs = null; return; }
       this.setPlan('stalk', 'out of sight again', { hold: rand(8, 14) }); this.legs = []; this.li = 0;
@@ -1501,7 +1503,7 @@ export class Brain {
   onKill(who) {
     const mo = this.mo, K = this.k, p = G.player;
     const at = { level: mo.level, x: mo.pos.x, z: mo.pos.z };
-    if (who === 'player') { K.kills.push(at); this.rest(270, 380); } else this.rest(110, 170);
+    if (who === 'player') { K.kills.push(at); this.rest(330, 450); } else this.rest(110, 170);
     this.lastAt = at;
   }
   // you came back (at your checkpoint). It knows nothing of that: it was busy where it took you

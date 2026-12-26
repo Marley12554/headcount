@@ -333,6 +333,14 @@ export function doAvoid(B, dt) {
 export function roamDest(B, only) {
   const mo = B.mo, q = threat(B, 240), me = B.myPlace(), L0 = me.where === 'floor' ? mo.level : me.level;
   let level = L0;
+  // before the power's on they're down there, finding their way about in the dark. A few minutes in, every so often, it
+  // comes down too, to somewhere far off from them and out of sight: near enough to hear. If they come its way, it's gone
+  const D = G.director, down = !only && !G.flag('power') && L0 !== BASEMENT && D && D.insideT > 170 && G.t > (B.k.downAt || 0) && (!q || q.level === BASEMENT);
+  if (down) {
+    B.k.downAt = G.t + rand(100, 160);
+    let best = null; for (let i = 0; i < 8; i++) { const n = nook(B, BASEMENT, 12); if (n && (!q || Math.hypot(n.x - q.x, n.z - q.z) > 20)) { best = n; break; } }
+    if (best) { B.pd.n = 0; B.note('down to where they are, and out of their way'); return best; }
+  }
   const pin = B.k.pin, stay = q && q.level === L0 && G.t - q.t < 60 && !(pin && G.t - pin.t > pin.wait);
   // (where it lay to begin with is where people go first, for the power: it doesn't stay there)
   if (!stay && (L0 === BASEMENT || (B.pd.n || 0) >= 2 || (q && q.level === L0) || !G.world.floors.has(L0))) {
