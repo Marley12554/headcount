@@ -236,7 +236,8 @@ export const NOTES = {
   r_bmu: {
     style: 'print', paper: 'card',
     html: `<h1>BMU — Window Platform</h1>
-<p>Green key to ON. Hold DOWN to lower. Release to stop.</p>
+<p>Green key to ON. Lift, swing out, let it hang still, then lower to the gate.</p>
+<p>On board, hold DOWN to go down. Release to stop.</p>
 <p>Key is kept in the Executive Office, floor ${X}.</p>
 <p>2 persons / 500 lb. Do not operate in high wind.</p>`,
   },

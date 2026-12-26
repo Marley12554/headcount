@@ -38,7 +38,7 @@ export function platformControls(floor, B, ST, { BX, BZ, px, onOut }) {
   const knock = (k, p) => { G.audio.play('bang', { pos: p, vol: 0.35 + k * 0.6 }); G.audio.play('creak', { pos: motorPos, vol: 0.3 + k * 0.3, dur: 0.8 }); G.noise(BX, Y + 2, BZ, 30 + k * 18, 'motor'); };
   function motorOn(on) {
     if (on === drive) return; drive = ST.slewing = on; G.audio.play('contactor', { pos: motorPos, vol: on ? 0.9 : 0.8 });
-    if (!motor && on) motor = G.audio.loop('motor', motorPos, 0); if (motor) motor.set(on ? 1.1 : 0, on ? 0.15 : 0.08);
+    if (!motor && on) motor = G.audio.loop('motor', motorPos, 0); if (motor) motor.set(on ? 0.6 : 0, on ? 0.22 : 0.12);
     if (!on && stage() !== 1) { ST.bounceV -= 0.25; G.audio.play('creak', { pos: { x: BX, y: Y + 2, z: BZ }, vol: 0.35, dur: 0.6 }); }
   }
   const wide = () => Math.hypot(ST.q, ST.qv / Math.sqrt(W2)); // how far it swings, wherever in its swing it is now
