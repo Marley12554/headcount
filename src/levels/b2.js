@@ -92,7 +92,7 @@ export const b2 = {
     t: { kind: 'steel' }, x: { kind: 'steel' }, r: {},
     g: { kind: 'steel', lock: { type: 'key', id: 'genkey' }, name: 'gen' },
     h: { kind: 'steel', lock: { type: 'oneway', side: -1 } },
-    u: { kind: 'steel', name: 'fuel' },
+    u: { kind: 'steel', name: 'fuel', hinge: 0 }, // (opens away from the shut-off valve, not over it)
     i: { kind: 'steel' }, y: { kind: 'steel' }, w: { kind: 'steel' }, z: { kind: 'steel', lite: true }, n: { kind: 'steel' }, m: { kind: 'steel' },
   },
   build(floor, B, g) {

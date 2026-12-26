@@ -77,6 +77,7 @@ export class Player {
     const runHeld = (shift && !this.shiftSpent) || input.runLatch;
     const wasOut = this.exhausted;
     stepBody(this, dt, { mx, mz, crouch: wantCrouch, run: runHeld });
+    if (G.partner) G.partner.keepOff(this, dt); // (Clyde's as solid as you are)
     if (this.exhausted && !wasOut) {
       if (shift) this.shiftSpent = true;
       if (input.runLatch) { input.runLatch = false; const rb = document.getElementById('tbRun'); if (rb) rb.classList.remove('on'); }

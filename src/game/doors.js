@@ -20,7 +20,7 @@ export class Door {
   constructor(o) {
     Object.assign(this, {
       kind: 'wood', lock: null, hinge: 0, h: H_LEAF, swingSide: 0, monsterOk: true, level: 0, name: '',
-      theta: 0, target: 0, speed: 1, vis: 'floor', reader: null, chainGap: 0,
+      theta: 0, target: 0, speed: 1, vis: 'floor', reader: null, chainGap: 0, blank: 0,
     }, o);
     const cx = o.cx, cz = o.cz;
     this.y = o.y;
@@ -111,7 +111,10 @@ export class Door {
         this.pullLocal = -ps;
         }
       } else {
-        for (const s of [-1, 1]) lever(s);
+        // (blank: the world side with no handle. Only a guard plate over the latch, so nobody jimmies it)
+        const none = this.blank ? this.localSide(this.blank) : 0;
+        for (const s of [-1, 1]) if (s !== none) lever(s);
+        if (none) { B.box('steel', w - 0.035, 0.84, none * (ht + 0.003), 0.07, 0.3, 0.006); for (const y of [0.88, 1.1]) B.cyl('steel_dark', w - 0.05, y, none * (ht + 0.008), 0.006, 0.006, 0.004, 8, Math.PI / 2); }
         if (k === 'wood' || k === 'exec') for (const s of [-1, 1]) B.cyl(hw, w - 0.075, 0.84, s * (ht + 0.004), 0.018, 0.018, 0.008, 12, Math.PI / 2); // key cylinder
       }
     }

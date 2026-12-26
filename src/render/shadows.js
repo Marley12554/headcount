@@ -52,6 +52,18 @@ export function softShadows(r) {
   C.shadowmap_pars_fragment = src.slice(0, at) + GET.trim() + '\n\n\t' + src.slice(end);
 }
 
+// The middle of the beam on something close by. The light there is worked down before it falls on the surface, not after, so
+// what the surface looks like (the paint, the slats, a label) stays in it; it used to come out as a plain white disc. From
+// about 3 m on it's all the light there is, and round the middle it's hardly touched at any distance
+export function closeUp() {
+  const C = THREE.ShaderChunk, a = 'directLight.color = inSpotLightMap ? directLight.color * spotColor.rgb : directLight.color;';
+  if (!C.lights_fragment_begin.includes(a)) { console.warn('spot light shader not found'); return; }
+  C.lights_fragment_begin = C.lights_fragment_begin.replace(a, a + `
+			{ float upE = max( directLight.color.r, max( directLight.color.g, directLight.color.b ) );
+			float upX = max( upE - CU_FROM, 0.0 ), upK = ( min( upE, CU_FROM ) + upX / ( 1.0 + upX / CU_OVER ) ) / max( upE, 1e-4 );
+			directLight.color *= mix( upK, 1.0, smoothstep( 1.4, 3.2, distance( spotLight.position, geometryPosition ) ) ); }`.replace(/CU_FROM/g, '4.5').replace('CU_OVER', '5.0'));
+}
+
 // everything the light falls on takes shadows, lamps, screens and glass too: a bright panel with no shadow across it
 // looks as if it's in front of the shadow, and the shadow as if it's in the air
 export function catchShadows(root) {

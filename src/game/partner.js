@@ -26,6 +26,7 @@ import { youReach, clydeReach, youSay, styleCaption, garble } from './earshot.js
 // and talks in short lines with a quiet murmur under each. It can be caught, and then it's gone for the run.
 
 const SS = 0.2;
+const STOP = 0.52; // m between the middle of you and the middle of him, at the closest
 const tv = new THREE.Vector3(), tv2 = new THREE.Vector3(), tq = new THREE.Quaternion();
 
 // lines it keeps to itself while the thing is right there, and warnings it says out loud anyway
@@ -1031,6 +1032,7 @@ export class Partner {
         }
       } else this.doorWaitT = 0;
     }
+    if (G.state === 'play' && this.mode !== 'flee' && !this.inGap()) intent = this.giveWay(p) || intent;
     const ox = this.pos.x, oz = this.pos.z;
     stepBody(this, dt, intent);
     // walking into something it can't pass: if that's a shut door, it opens it, as you would
@@ -1040,20 +1042,54 @@ export class Partner {
       if (d1 < 1.25 && d1 < d0) { this.pos.x = ox; this.pos.z = oz; this.vel.set(0, 0); this.speed = 0; }
     }
     // and not through you: it stands aside rather than in you
-    const dpx = this.pos.x - p.pos.x, dpz = this.pos.z - p.pos.z, dp = Math.hypot(dpx, dpz);
-    if (dp < 0.62 && dp > 1e-4 && Math.abs(this.pos.y - p.pos.y) < 1.2 && this.zone) {
-      const c = this.zone.collide(p.pos.x + dpx / dp * 0.62, p.pos.z + dpz / dp * 0.62, this.r, this.pos.y);
-      this.pos.x = c[0]; this.pos.z = c[1];
-    }
+    this.makeRoom(p, dt);
     this.zone = this.zoneAt();
     this.updateLook(dt);
     this.animate(dt);
     this.updateLight(dt);
     this.root.position.copy(this.pos); this.root.rotation.set(0, this.yaw, 0);
-    this.root.visible = this.visibleNow();
+    this.root.visible = this.visibleNow() && !this.inFace();
     this.updateTalk(dt);
     this.updateMarks(dt);
   }
+  // ---- you and him in the same bit of floor ----
+  freeAt(x, z) { G.probing = true; const c = this.zone.collide(x, z, this.r, this.pos.y); G.probing = false; return Math.hypot(c[0] - x, c[1] - z) < 0.04; }
+  // you're walking and he's in the way, a step or two ahead: a step to one side, whichever is nearer and clear; no room to
+  // either side, he goes on ahead of you to where there is
+  giveWay(p) {
+    const v = Math.hypot(p.vel.x, p.vel.y); if (v < 0.9 || !this.zone || !this.zone.collide || p.zone !== this.zone || Math.abs(p.pos.y - this.pos.y) > 1) return null;
+    const fx = p.vel.x / v, fz = p.vel.y / v, rx = this.pos.x - p.pos.x, rz = this.pos.z - p.pos.z, along = rx * fx + rz * fz, lat = rx * -fz + rz * fx; // (lat: + is to your right)
+    if (along < 0.15 || along > (v > 2.5 ? 2.4 : 1.35) || Math.abs(lat) > 0.6) return null;
+    let gx = 0, gz = 0, best = 9;
+    for (const s of [1, -1]) { const k = 0.74 - s * lat; if (k < best && this.freeAt(this.pos.x - fz * s * k, this.pos.z + fx * s * k) && this.freeAt(this.pos.x - fz * s * k / 2, this.pos.z + fx * s * k / 2)) { best = k; gx = -fz * s; gz = fx * s; } }
+    if (best > 8) { if (!this.freeAt(this.pos.x + fx * 0.4, this.pos.z + fz * 0.4)) return null; gx = fx; gz = fz; }
+    const cs = Math.cos(this.yaw), sn = Math.sin(this.yaw);
+    return { mx: gx * cs - gz * sn, mz: gx * sn + gz * cs, crouch: this.crouching, run: v > 2.5 };
+  }
+  // right up against each other: he's the one who shifts, straight back, or round you along whatever he's against
+  makeRoom(p, dt) {
+    const Z = this.zone, R = 0.62; if (!Z || !Z.collide || Math.abs(this.pos.y - p.pos.y) > 1.2) return;
+    let dx = this.pos.x - p.pos.x, dz = this.pos.z - p.pos.z, d = Math.hypot(dx, dz); if (d >= R) return;
+    if (d < 0.02) { dx = p.fwd.x; dz = p.fwd.z; d = Math.hypot(dx, dz) || 1; }
+    const a0 = Math.atan2(dx, dz); let to = null;
+    for (let k = 0; k <= 8 && to === null; k++) for (const s of k ? [this.roundK || 1, -(this.roundK || 1)] : [1]) { const a = a0 + s * k * 0.35; if (this.freeAt(p.pos.x + Math.sin(a) * R, p.pos.z + Math.cos(a) * R) && (!k || this.freeAt(p.pos.x + Math.sin(a0 + s * k * 0.175) * R * 0.8, p.pos.z + Math.cos(a0 + s * k * 0.175) * R * 0.8))) { to = s * k * 0.35; if (k) this.roundK = s; break; } }
+    const a = a0 + (to === null ? 0 : clamp(to, -5 * dt, 5 * dt)), c = Z.collide(p.pos.x + Math.sin(a) * R, p.pos.z + Math.cos(a) * R, this.r, this.pos.y);
+    this.pos.x = c[0]; this.pos.z = c[1];
+  }
+  // and when he can't (a corner, the end of a closet): you come up against him and stop, like anybody. Lean on him and he squeezes
+  // past; with something after you, at once. He's never what keeps you in a room. (Called as you've just moved: player.js)
+  keepOff(p, dt) {
+    const Z = this.zone; if (!this.enabled || !this.alive || this.dead || this.seizedBy || !Z || !Z.collide || p.zone !== Z || Math.abs(this.pos.y - p.pos.y) > 1.2) { this.pressT = 0; return; }
+    this.makeRoom(p, dt);
+    const dx = p.pos.x - this.pos.x, dz = p.pos.z - this.pos.z, d = Math.hypot(dx, dz); if (d > 0.7) { this.pressT = 0; return; }
+    if (d >= STOP) return;
+    const mo = G.monster; this.pressT = (this.pressT || 0) + dt;
+    if (this.pressT > 0.4 || (mo && mo.active && Math.hypot(mo.pos.x - p.pos.x, mo.pos.y - p.pos.y, mo.pos.z - p.pos.z) < 12)) return;
+    const ux = d > 0.02 ? dx / d : -p.fwd.x, uz = d > 0.02 ? dz / d : -p.fwd.z, c = Z.collide(this.pos.x + ux * STOP, this.pos.z + uz * STOP, p.r, p.pos.y);
+    p.pos.x = c[0]; p.pos.z = c[1]; const vn = p.vel.x * ux + p.vel.y * uz; if (vn < 0) { p.vel.x -= vn * ux; p.vel.y -= vn * uz; }
+  }
+  // your eyes right in him (squeezing past): he isn't drawn, or you'd be looking at the inside of his head
+  inFace() { const c = G.cam && G.cam.position; if (!c || Math.abs(c.y - this.pos.y - 1) > 1.3) return false; const h = this.headPos(tv); return Math.min(Math.hypot(c.x - this.pos.x, c.z - this.pos.z), Math.hypot(c.x - h.x, c.z - h.z)) < 0.4; }
   // the line of gates between it and a point (it has to go through a turnstile to get there)
   gateBetween(q) {
     const f = this.onFloor ? this.zone.floor : null, T = f && f.turnstiles;

@@ -99,7 +99,7 @@ export const lobby = {
     l: { lock: { type: 'oneway', side: 1 } },
     j: {},
     n: { kind: 'steel', lite: true },
-    h: { kind: 'steel', name: 'side', monsterOk: false },
+    h: { kind: 'steel', name: 'side', monsterOk: false, blank: 1 }, // a fire exit: nothing to take hold of on the outside
     y: {}, ...WING_DOORS,
   },
   build(floor, B, g) {

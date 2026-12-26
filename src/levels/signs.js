@@ -45,6 +45,7 @@ const PUT = {
     w.sign({ text: 'STAIR B', icon: 'stair', x: 4.6, y: 2.32, z: 29.45, ry: E, bg: GREEN, flag: true });
     w.sign({ text: 'GENERATOR', x: 29.4, y: 2.42, z: 10.5, ry: W, cap: 0.15, bg: SIGN_RED });
     w.sign({ text: 'GENERATOR', arrow: 'right', x: 18.4, y: 2.32, z: 14.0, ry: W, bg: SIGN_RED, flag: true });
+    w.sign({ text: 'FUEL STORAGE', x: 40.4, y: 2.42, z: 15.5, ry: W, bg: '#c9a227', fg: '#141414' }); // the pipe's yellow
     w.sign({ text: 'ELECTRICAL', x: 12.6, y: 2.42, z: 10.5, ry: E });
     w.sign({ text: ['BOILER ROOM', 'STAIR B'], icon: 'stair', x: 11.6, y: 2.48, z: 18.5, ry: E, cap: 0.09 });
     w.sign({ text: 'STAIR B', icon: 'stair', x: 8.5, y: 2.42, z: 26.4, ry: N, bg: GREEN });
@@ -61,7 +62,7 @@ const PUT = {
   },
 };
 // The basement's floor lines: from both stairs and the elevators to the plant a contractor would be sent to, side by side until each
-// turns off for its door. (Fuel Storage has none on purpose, like the maps: that one you follow the yellow pipe to.)
+// turns off for its door. (Fuel Storage has none on purpose, like the maps: that one you follow the yellow pipe to, and its door says so.)
 // p: how far apart they run, painted; the maps spread them wider
 function plantLines(w) {
   const X = 14.4, routes = (p) => {

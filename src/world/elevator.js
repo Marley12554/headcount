@@ -70,7 +70,7 @@ export class Elevator {
       c.fillStyle = '#111'; c.fillRect(30, 296, 68, 12);
     });
     const pm = new THREE.MeshStandardMaterial({ map: pnl, roughness: 0.4, metalness: 0.4 });
-    const px = 25.55, pz = z0 + 0.0;
+    const px = x1 - 0.3, pz = z0 + 0.0; // (clear of the open doors: they slid across the left half of it)
     B.plane(pm, px, 1.25, pz + 0.002, 0.32, 0.8, 0);
     // the card's plate under its slot: the two floors that need it are on the same blue
     B.plane(plateMat('card2', 0.16, 0.15, CARD_SIGN), px, 0.755, pz + 0.004, 0.17, 0.16, 0);
@@ -206,11 +206,11 @@ export class Elevator {
   press(btn) {
     const A = G.audio;
     const p = this.car.position;
-    A && A.play('beep', { pos: { x: 25.55, y: this.y + 1.2, z: E.z0 + 0.1 }, vol: 0.5 });
+    A && A.play('beep', { pos: { x: E.x1 - 0.3, y: this.y + 1.2, z: E.z0 + 0.1 }, vol: 0.5 });
     if (!G.flag('power')) return;
     if (!this.allowed(btn.L)) {
       btn.flash = 0.6; if (held() && this.onHeld) this.onHeld(this.level);
-      A && A.play('deny', { pos: { x: 25.55, y: this.y + 1.2, z: E.z0 + 0.1 }, vol: 0.7 });
+      A && A.play('deny', { pos: { x: E.x1 - 0.3, y: this.y + 1.2, z: E.z0 + 0.1 }, vol: 0.7 });
       return;
     }
     if (btn.L === this.level && !this.moving) { this.openDoors(); return; }
