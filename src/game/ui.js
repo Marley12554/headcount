@@ -97,8 +97,7 @@ export class UI {
   work(on) {
     document.body.classList.toggle('working', on); this.wk = {};
     const seen = () => { try { return +localStorage.getItem('hc_peek') || 0; } catch (e) { return 0; } };
-    clearTimeout(this.peekTm); document.body.classList.remove('peekHint'); if (!on) return;
-    if (!seen()) { requestAnimationFrame(() => document.body.classList.add('peekHint')); this.peekTm = setTimeout(() => document.body.classList.remove('peekHint'), 2100); }
+    this.peekT = on && !seen() ? 2.5 : 0; if (!on) document.body.classList.remove('peekHint');
   }
   peeked() { if (this.didPeek) return; this.didPeek = true; try { localStorage.setItem('hc_peek', '1'); } catch (e) { /* private mode */ } }
   workState(st, k, letGo, away) {
@@ -151,6 +150,7 @@ export class UI {
     if (hn) { hn.innerHTML = it ? keySvg(it.id) + esc(it.name) : 'Flashlight only'; hn.classList.add('show'); }
   }
   update(dt) {
+    if (this.peekT > 0) { this.peekT -= dt; document.body.classList.toggle('peekHint', this.peekT > 0 && this.peekT < 2.2); } // (once you're up to the panel, for about two seconds)
     this.updateStamina(dt);
     this.updateHotbar(dt);
     const ci = this.crouchInd || (this.crouchInd = $('crouchInd'));
