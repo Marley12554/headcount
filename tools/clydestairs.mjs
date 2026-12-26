@@ -45,21 +45,21 @@ const verdict = (name, r) => { r.rows.forEach((s) => log('  ' + s)); if (r.fails
 if (want(1)) verdict('on a landing, looking down', await ev(() => {
   const G = __G, P = __P, pa = G.partner, rows = [], fails = [];
   P.reset();
-  P.place(19.9, 0, 20.6, 0, -0.6); pa.place(20.6, 0, 20.9, 0); pa.setMode('follow'); P.idle(0.5);
+  P.place(19.9, 4, 20.6, 0, -0.6); pa.place(20.6, 4, 20.9, 0); pa.setMode('follow'); P.idle(0.5);
   G.player.pitch = -0.6; G.player.fwd.set(0, -0.56, -0.83);
   P.said.length = 0; pa.command('lead');
   rows.push(`said: ${P.said.join(', ')}`);
   if (P.said.includes('checkFar')) fails.push('he refused: "same floor first"');
-  const t = P.idle(25, () => P.onLanding(-1));
+  const t = P.idle(25, () => P.onLanding(0));
   rows.push(`${t.toFixed(1)} s: ${P.pa()}`);
-  if (!P.onLanding(-1)) fails.push('he never got down to the landing below');
+  if (!P.onLanding(0)) fails.push('he never got down to the landing below');
   P.idle(4);
   rows.push(`4 s on, you still up top: ${P.pa()}`);
-  if (!P.onLanding(-1)) fails.push('he didn\'t wait for you on the landing below');
+  if (!P.onLanding(0)) fails.push('he didn\'t wait for you on the landing below');
   if (!P.downFlight()) fails.push('you got stuck on the stairs');
-  const t2 = P.idle(25, () => P.onLanding(-2));
+  const t2 = P.idle(25, () => P.onLanding(-1));
   rows.push(`you caught up; ${t2.toFixed(1)} s later: ${P.pa()}`);
-  if (!P.onLanding(-2)) fails.push('he didn\'t go on to the next landing once you caught up');
+  if (!P.onLanding(-1)) fails.push('he didn\'t go on to the next landing once you caught up');
   return { rows, fails };
 }));
 
@@ -110,15 +110,15 @@ if (want(4)) verdict('B1 landing, facing the door', await ev(() => {
   return { rows, fails };
 }));
 
-if (want(5)) verdict('B1 landing, looking down the flight', await ev(() => {
+if (want(5)) verdict('floor 2 landing, looking down the flight', await ev(() => {
   const G = __G, P = __P, pa = G.partner, rows = [], fails = [];
   P.reset();
-  P.place(19.9, -4, 20.6, 0, -0.6); pa.place(20.6, -4, 20.9, 0); pa.setMode('follow'); P.idle(0.5);
+  P.place(19.9, 4, 20.6, 0, -0.6); pa.place(20.6, 4, 20.9, 0); pa.setMode('follow'); P.idle(0.5);
   G.player.pitch = -0.6; G.player.fwd.set(0, -0.56, -0.83);
   P.said.length = 0; pa.command('lead');
-  const t = P.idle(25, () => P.onLanding(-2));
+  const t = P.idle(25, () => P.onLanding(0));
   rows.push(`said ${P.said.join(', ')}; ${t.toFixed(1)} s: ${P.pa()}`);
-  if (!P.onLanding(-2)) fails.push('he didn\'t go down the flight');
+  if (!P.onLanding(0)) fails.push('he didn\'t go down the flight');
   return { rows, fails };
 }));
 

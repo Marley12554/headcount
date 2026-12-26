@@ -3,7 +3,7 @@
 //   2. route: told nothing, he goes round where he last saw it, not past it
 //   3. peek: before a door where he died, he stops, eases it open, looks and says why, then goes on
 //   4. seek: he finds his own way to another floor (corridor, stair door, flights) and arrives
-//   5. death: taken, he's back up by the side door after a while and makes his own way back
+//   5. death: taken, he's back up in the safe room after a while and makes his own way back
 //   6. your death: you respawn and he isn't moved with you; he comes to you on foot
 //   7. hiding: a spot where he was found is never used again; a spot that worked is preferred
 // usage: npm run dev && CHROME_PATH=... node tools/clyde.mjs [only=1,2,...]
@@ -156,7 +156,7 @@ if (want(5)) verdict('his death and return', await ev(() => {
   let t = 0; for (; t < 30; t += 1 / 30) { P.frame({}); if (pa.alive) break; }
   rows.push(`back up after ${t.toFixed(0)} s at ${pa.pos.x.toFixed(1)},${pa.pos.y.toFixed(1)},${pa.pos.z.toFixed(1)}, mode ${pa.mode}, going to ${pa.seekTo ? pa.seekTo.level + ':' + pa.seekTo.x.toFixed(1) + ',' + pa.seekTo.z.toFixed(1) : '-'}`);
   if (!pa.alive) fails.push('he never came back');
-  if (pa.alive && (pa.pos.y > 0.5 || Math.hypot(pa.pos.x - 45.5, pa.pos.z - 8.5) > 2)) fails.push('he did not come back at the side door');
+  const C = G.checkpoint; if (pa.alive && (Math.abs(pa.pos.y - C.y) > 0.5 || Math.hypot(pa.pos.x - C.x, pa.pos.z - C.z) > 3)) fails.push('he did not come back in the safe room');
   // he walks back up; you wait where he died
   G.game.tp(x + 2, Y, z, 0, 0);
   let seen = false; for (t = 0; t < 120; t += 1 / 30) { P.frame({}); if (pa.mode === 'follow' && Math.hypot(pa.pos.x - G.player.pos.x, pa.pos.z - G.player.pos.z) < 18 && Math.abs(pa.pos.y - Y) < 1) { seen = true; break; } }
@@ -169,7 +169,7 @@ if (want(5)) verdict('his death and return', await ev(() => {
 if (want(6)) verdict('your death', await ev(() => {
   const G = __G, P = __P, pa = G.partner, rows = [], fails = [];
   P.reset();
-  const LV = 3, Y = LV * 4, f = G.world.floors.get(LV), w = f.grid.nearestWalkable(30, 20, 6), x = (w[0] + 0.5) * 0.2, z = (w[1] + 0.5) * 0.2;
+  const LV = 2, Y = LV * 4, f = G.world.floors.get(LV), w = f.grid.nearestWalkable(30, 20, 6), x = (w[0] + 0.5) * 0.2, z = (w[1] + 0.5) * 0.2;
   P.place(x + 2, Y, z, 0); pa.place(x, Y, z, 0); P.idle(1);
   const before = pa.pos.clone();
   G.state = 'dead'; P.frame({}); G.game.respawn(true);
@@ -178,7 +178,7 @@ if (want(6)) verdict('your death', await ev(() => {
   const moved = pa.pos.distanceTo(before);
   rows.push(`you respawned; he moved ${moved.toFixed(2)} m with you (should be 0), mode ${pa.mode}`);
   if (moved > 1.5) fails.push('he was moved with you');
-  let t = 0; for (; t < 120; t += 1 / 30) { P.frame({}); if (pa.mode === 'follow' && pa.pos.y < 0.5 && Math.hypot(pa.pos.x - G.player.pos.x, pa.pos.z - G.player.pos.z) < 18) break; }
+  let t = 0; for (; t < 120; t += 1 / 30) { P.frame({}); if (pa.mode === 'follow' && Math.abs(pa.pos.y - G.player.pos.y) < 1 && Math.hypot(pa.pos.x - G.player.pos.x, pa.pos.z - G.player.pos.z) < 18) break; }
   rows.push(`he came to you on foot in ${t.toFixed(0)} s; said ${P.said.join(',')}`);
   if (t >= 120) fails.push('he never came to you');
   return { rows, fails };

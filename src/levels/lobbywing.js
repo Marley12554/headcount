@@ -171,6 +171,7 @@ function cafe(floor, B, g) {
   P.vending(B, g, 25.98, 37.1, FW);
   floor.fixture({ x: 25.1, y: 1.25, z: 37.0, color: 0xbcd2ff, intensity: 3.0, dist: 5, on: () => G.flag('power'), flicker: 'buzz' });
   P.poster(B, 'smile', 26.398, 1.6, 35.2, 0.5, 0.7, -Math.PI / 2);
+  P.poster(B, 'index', 5.398, 1.55, 36.9, 0.45, 0.6, -Math.PI / 2); // (by the staff lockers: nobody hangs that where visitors walk in)
   B.box('cork_board', 20.4, 1.05, 38.385, 1.5, 0.9, 0.02); for (let i = 0; i < 6; i++) B.plane('paper', 19.9 + (i % 4) * 0.34, 1.28 + Math.floor(i / 4) * 0.4 + r() * 0.04, 38.373, 0.2, 0.27, Math.PI, 0, (r() - 0.5) * 0.2);
   P.bin(B, g, 26.1, 32.6);
   P.lobbyPot(B, g, 16.0, 32.1, { r0: 0.22, h: 0.42, seed: 61, kind: 'w' });
@@ -190,7 +191,6 @@ function lockers(floor, B, g) {
   for (const [z, a] of [[37.85, 0.2], [38.02, -0.1]]) { B.box('rubber', 0.86, 0.0, z, 0.28, 0.08, 0.1, a); B.box('rubber', 0.78, 0.08, z, 0.11, 0.16, 0.1, a); }
   B.box('uniform', 3.2, 0.448, 38.92, 0.44, 0.05, 0.3, 0.2);
   P.bin(B, g, 5.1, 38.2);
-  P.poster(B, 'safety', 4.98 + 0.418, 1.55, 36.9, 0.45, 0.6, -Math.PI / 2);
 }
 
 // ---------- the halls ----------

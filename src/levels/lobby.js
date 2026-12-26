@@ -99,7 +99,7 @@ export const lobby = {
     l: { lock: { type: 'oneway', side: 1 } },
     j: {},
     n: { kind: 'steel', lite: true },
-    h: { kind: 'steel', name: 'side' },
+    h: { kind: 'steel', name: 'side', monsterOk: false },
     y: {}, ...WING_DOORS,
   },
   build(floor, B, g) {
@@ -182,7 +182,6 @@ export const lobby = {
     note(floor, 'g_memo', 26.3, 1.45, 13.34, { flat: false, ry: Math.PI + 0.03 });
     // index poster
     P.poster(B, 'smile', 47.398, 1.7, 6.5, 0.7, 1.0, -Math.PI / 2);
-    P.poster(B, 'index', 0.602, 1.7, 6.5, 0.7, 1.0, Math.PI / 2);
     // front doors: chained (static glass doors in the curtain wall)
     for (const x of [22, 23, 24, 25]) {
       B.box('frame', x + 0.5, 0, 0.5, 1.0, 0.1, 0.14); B.box('frame', x + 0.03, 0, 0.5, 0.06, 2.4, 0.14);
@@ -295,7 +294,6 @@ export const lobby = {
     P.filing(B, g, 1.45, 17.9, R90, { h: 1.3 });
     P.lockers(B, g, 3.5, 20.145, R0, { n: 4 }); // back to the wall at z 20.4
     P.bin(B, g, 7.8, 14.0);
-    P.poster(B, 'safety', 0.602, 1.6, 15.4, 0.5, 0.7, Math.PI / 2);
     // ---------------- mail room ----------------
     // two pigeonhole units side by side, west of the back door
     for (const x of [1.75, 4.05]) {

@@ -83,7 +83,7 @@ if (want(1)) {
     {
       const el = G.world.elev; el.y = 0; el.level = 0;
       const f3 = G.world.floors.get(1), w = f3.grid.nearestWalkable(20, 10, 4);
-      const sd = G.world.stairs[1].door(1); sd.monsterOk = false; // (Stair B would take it there without the shaft)
+      const sds = G.world.stairs.map((s) => s.door(1)); for (const d of sds) d.monsterOk = false; // (either stairwell would take it there without the shaft)
       P.put(1, (w[0] + 0.5) * 0.2, (w[1] + 0.5) * 0.2, 'roam');
       B.k.belief = null;
       // something heard on B1: it'll want to go there
@@ -91,8 +91,8 @@ if (want(1)) {
       let inShaft = 0, outAgain = false;
       P.run(90, {}, () => { if (B.where === 'shaft') inShaft++; else if (inShaft && B.where === 'floor') outAgain = true; return outAgain && B.where === 'floor'; });
       rows.push(`car parked on the lobby, it on floor 4 wanting B1: in the shaft ${(inShaft / 30).toFixed(0)} s, ${outAgain ? 'came back out onto floor ' + mo.level : 'still in the shaft (' + B.where + ')'}; plan ${B.plan}`);
-      sd.monsterOk = true;
-      if (!outAgain) fails.push('stuck in the shaft behind the car');
+      for (const d of sds) d.monsterOk = true;
+      if (!inShaft) fails.push('it never took the shaft: nothing was tested'); else if (!outAgain) fails.push('stuck in the shaft behind the car');
     }
     return { rows, fails };
   });

@@ -112,8 +112,8 @@ function drawPoster(c, w, h, kind) {
     for (let i = 0; i < 9; i++) { const x = 40 + (i % 3) * 88, y = 150 + Math.floor(i / 3) * 62; c.fillStyle = '#c9b49a'; c.beginPath(); c.arc(x, y, 18, 0, 7); c.fill(); c.strokeStyle = '#2b1d12'; c.lineWidth = 3; c.beginPath(); c.arc(x, y + 2, 10, 0.3, Math.PI - 0.3); c.stroke(); }
   } else if (kind === 'safety') {
     c.fillStyle = '#d9c33a'; c.fillRect(0, 0, w, h); c.fillStyle = '#111'; c.fillRect(10, 10, w - 20, h - 20);
-    c.fillStyle = '#d9c33a'; c.font = 'bold 34px Arial'; c.textAlign = 'center'; c.fillText('HARD HAT', w / 2, 90); c.fillText('AREA', w / 2, 130);
-    c.font = '18px Arial'; c.fillStyle = '#eee'; c.fillText('Contractor personnel only', w / 2, 200); c.fillText('beyond this point', w / 2, 224); c.fillText('Kessler & Daughters Constr.', w / 2, 320);
+    c.fillStyle = '#d9c33a'; c.font = 'bold 32px Arial'; c.textAlign = 'center'; c.fillText('HEARING', w / 2, 84); c.fillText('PROTECTION', w / 2, 122); c.fillText('REQUIRED', w / 2, 160);
+    c.font = '18px Arial'; c.fillStyle = '#eee'; c.fillText('This generator starts', w / 2, 236); c.fillText('without warning.', w / 2, 260);
   } else if (kind === 'index') {
     c.fillStyle = '#f4f4f0'; c.fillRect(0, 0, w, h);
     c.fillStyle = '#163b5c'; c.fillRect(0, 0, w, 60); c.fillStyle = '#fff'; c.font = 'bold 22px Arial'; c.textAlign = 'left'; c.fillText('TEAM INDEX — WEEK 41', 12, 38);

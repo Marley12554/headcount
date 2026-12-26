@@ -40,7 +40,7 @@ const PUT = {
   },
   [BASEMENT]: (w) => {
     w.board({ x: 20.9, z: 13.4, ry: N }).board({ x: 18.4, z: 18.4, ry: W }).board({ x: 4.6, z: 30.6, ry: E }).board({ x: 33.4, z: 32.6, ry: S });
-    w.sign({ text: 'SERVICE BAY', x: 38.5, y: 2.42, z: 27.4, ry: N, cap: 0.1 });
+    w.sign({ text: 'SERVICE BAY', x: 38.5, y: 2.42, z: 28.4, ry: N, cap: 0.1 });
     w.sign({ text: 'STAIR A', icon: 'stair', x: 18.4, y: 2.32, z: 19.7, ry: W, bg: GREEN, flag: true });
     w.sign({ text: 'STAIR B', icon: 'stair', x: 4.6, y: 2.32, z: 29.45, ry: E, bg: GREEN, flag: true });
     w.sign({ text: 'GENERATOR', x: 29.4, y: 2.42, z: 10.5, ry: W, cap: 0.15, bg: SIGN_RED });

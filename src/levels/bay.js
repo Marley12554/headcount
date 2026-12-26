@@ -166,7 +166,6 @@ export function buildBay(floor, B, g) {
   // ---- the office
   P.desk(B, g, 34.6, 31.42, W, { seed: 12, w: 1.1, monitor: false }); // under the counter
   P.filing(B, g, 31.0, 28.9, N, { h: 1.3 }); P.filing(B, g, 31.45, 28.9, N, { h: 1.3 });
-  P.poster(B, 'safety', 33.4, 1.6, 28.602, 0.5, 0.7, 0);
   // behind the partition: somebody has been sleeping here
   B.box('steel_dark', 33.9, 0.3, 34.98, 1.95, 0.04, 0.72); for (const [x, z] of [[33.0, 34.68], [34.8, 34.68], [33.0, 35.28], [34.8, 35.28]]) B.box('steel_dark', x, 0, z, 0.04, 0.3, 0.04);
   B.box('fabric_blue', 33.9, 0.34, 34.98, 1.9, 0.09, 0.7); B.box('fabric_blue', 34.55, 0.43, 34.98, 0.4, 0.09, 0.5, 0.05); g.rasterBox(32.92, 34.62, 34.88, 35.38, 0.55);
@@ -174,10 +173,13 @@ export function buildBay(floor, B, g) {
   // a battery lantern on the crate, and a battery light on the wall by the ways out. Neither needs the building
   B.cyl('plastic_dark', 35.05, 0.53, 33.3, 0.09, 0.1, 0.06, 16); B.cyl('em_lamp', 35.05, 0.64, 33.3, 0.06, 0.06, 0.16, 16); B.cyl('plastic_dark', 35.05, 0.74, 33.3, 0.08, 0.06, 0.05, 16);
   floor.fixture({ x: 34.85, y: 0.95, z: 33.35, color: 0xffd9a0, intensity: 7, dist: 7, on: true, flicker: 'steady' });
-  P.emergLight(B, 32.6, 2.5, 28.62, 0);
   floor.fixture({ x: 32.6, y: 2.3, z: 28.9, color: 0xffeccc, intensity: 7, dist: 8, on: true, flicker: 'steady' });
-  P.emergLight(B, 37.2, 2.7, 28.62, 0);
-  for (const x of [32.6, 37.2]) for (const s of [-1, 1]) B.box('em_work', x + s * 0.1, (x < 35 ? 2.5 : 2.7) + 0.02, 28.74, 0.07, 0.05, 0.02);
+  // (two battery lights on the north wall, their own lenses lit: the rest of the building's come on with the power)
+  for (const [x, y] of [[32.6, 2.5], [37.2, 2.7]]) {
+    P.emergLight(B, x, y, 28.64, N); B.push(x, y, 28.64, N);
+    for (const s of [-1, 1]) { B.push(s * 0.095, 0.172, -0.015, 0, -0.45, 0); B.cyl('em_work', 0, 0, -0.039, 0.034, 0.034, 0.004, 14, Math.PI / 2); B.pop(); }
+    B.pop();
+  }
   floor.fixture({ x: 37.2, y: 2.5, z: 28.95, color: 0xffeccc, intensity: 6, dist: 10, on: true, flicker: 'buzz' });
   note(floor, 'safe_note', 31.4, 1.45, 35.385, { flat: false, ry: N });
 
