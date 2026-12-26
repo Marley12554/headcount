@@ -504,6 +504,8 @@ const LOOPS = {
     const am = this.gain(0.7); lg.connect(am.gain);
     o.connect(f); o2.connect(g2); g2.connect(f); f.connect(am); n.connect(nf); nf.connect(ng); ng.connect(am); am.connect(g);
     [o, o2, n, lfo].forEach((x) => x.start()); nodes.push(o, o2, n, lfo);
+    // how fast it's turning, by the current it makes: 60 hertz is its working speed
+    nodes.push({ key: 'hz', apply: (hz) => { const k = Math.max(0.5, hz / 60), t = this.ctx.currentTime; o.frequency.setTargetAtTime(29.5 * k, t, 0.05); o2.frequency.setTargetAtTime(59 * k, t, 0.05); lfo.frequency.setTargetAtTime(14.7 * k, t, 0.05); lg.gain.setTargetAtTime(0.25 + Math.min(0.2, Math.abs(1 - k) * 1.2), t, 0.1); } });
   },
   motor(g, nodes) {
     const o = this.osc('sawtooth', 48); const f = this.filt('lowpass', 300, 1); const n = this.src(this.pink, true); const nf = this.filt('bandpass', 700, 1.2); const ng = this.gain(0.4);
@@ -614,6 +616,22 @@ const SOUNDS = {
     this.noiseBurst(d, t, { dur: 0.14, f: 1400, q: 0.45, vol: 0.2, a: 0.004 });
     this.noiseBurst(d, t, { dur: 0.1, f: 3200, q: 0.6, vol: 0.06, a: 0.004 });
     this.noiseBurst(d, t, { dur: 0.08, f: 240, type: 'lowpass', q: 0.7, vol: 0.18, a: 0.003 });
+  },
+  // a task done (objectives.js): a warm chord, rolled up slowly and left to ring. Soft-edged tones with hardly any overtones,
+  // and a lowpass over the lot, so there's no click at the start of it and nothing bright or fizzy in it
+  taskDone(d, t) {
+    const lp = this.filt('lowpass', 1500, 0.4); lp.connect(d);
+    // D, A, D, F sharp, A, and an E over the top: open and settled
+    [[146.83, 0.24, 0], [220, 0.23, 0.05], [293.66, 0.22, 0.1], [369.99, 0.19, 0.155], [440, 0.16, 0.215], [659.26, 0.08, 0.29]].forEach(([f, v, w], i) => {
+      const L = 2.5 - i * 0.16;
+      this.tone(lp, t + w, { f, dur: L, vol: v, a: 0.03 }); this.tone(lp, t + w, { f: f * 1.0025, dur: L * 0.9, vol: v * 0.4, a: 0.05 });
+      this.tone(lp, t + w, { f: f * 2, dur: L * 0.4, vol: v * 0.13, a: 0.02 });
+    });
+  },
+  // a new one: two low notes, felt rather than heard
+  taskNew(d, t) {
+    const lp = this.filt('lowpass', 1200, 0.4); lp.connect(d);
+    [[220, 0.25, 0], [329.63, 0.22, 0.13]].forEach(([f, v, w]) => { this.tone(lp, t + w, { f, dur: 0.75, vol: v, a: 0.025 }); this.tone(lp, t + w, { f: f * 2, dur: 0.3, vol: v * 0.12, a: 0.02 }); });
   },
   clack(d, t) { this.noiseBurst(d, t, { dur: 0.03, f: 2000, q: 0.6, vol: 0.9 }); this.thump(d, t, { f: 80, vol: 0.9, dur: 0.18 }); this.tone(d, t, { f: 640, dur: 0.12, vol: 0.12, type: 'triangle' }); },
   tubeOn(d, t) { for (let i = 0; i < 5; i++) this.clicks(d, t + i * 0.12 + Math.random() * 0.1, 1, { f: 4000, vol: 0.18 }); this.tone(d, t + 0.6, { f: 120, dur: 1.2, vol: 0.05, type: 'sawtooth', a: 0.1, curve: 'lin' }); },

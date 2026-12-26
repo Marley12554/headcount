@@ -1,3 +1,5 @@
+// how much of the screen each side takes for looking over your shoulder (the lit edges in style.css match it)
+export const PEEK_W = 0.24;
 export const input = {
   keys: {},
   pressed: {},
@@ -48,6 +50,11 @@ export const input = {
       if (this.onLockChange) this.onLockChange(this.locked);
     });
   },
+  // at the generator's controls (genpanel.js) the whole screen is something else on a phone: hold either side to look over that
+  // shoulder, hold the middle to work. Held by finger, so one thumb can do each. workTouch is null anywhere else
+  workTouch: null, workBack: false, workIds: new Map(),
+  setWork(on) { if (this.releaseTouches) this.releaseTouches(); this.workIds.clear(); this.workTouch = on ? { L: false, R: false, act: false } : null; this.workBack = false; this.mouseDown = false; },
+  workHeld() { const w = this.workTouch; if (!w) return; const v = [...this.workIds.values()]; for (const k of ['L', 'R', 'act']) w[k] = v.includes(k); },
   lock() {
     if (this.touchMode) {
       // no pointer lock on touch screens: treat the game as captured
@@ -114,6 +121,7 @@ export const input = {
       else if (act === 'inv') { if (this.onInvButton) this.onInvButton(); }
       else if (act === 'pause' && this.onPauseButton) this.onPauseButton();
       else if (act === 'talk' && this.onTalkButton) this.onTalkButton();
+      else if (act === 'back') this.workBack = true; // step back from the generator
       else if (act === 'close') this.clicked = true; // the X beside an open note: the same as a tap on it
     };
     root.addEventListener('touchstart', (e) => {
@@ -121,6 +129,7 @@ export const input = {
       for (const t of e.changedTouches) {
         const b = t.target && t.target.closest ? t.target.closest('.tb') : null;
         if (b) { btns.set(t.identifier, b); press(b, true); continue; }
+        if (this.workTouch) { const u = t.clientX / window.innerWidth; this.workIds.set(t.identifier, u < PEEK_W ? 'L' : u > 1 - PEEK_W ? 'R' : 'act'); this.workHeld(); continue; }
         // with a note up, a thumb on the paper scrolls or taps it whichever side it's on; off the paper the left side still walks
         const pr = this.scrollEl ? this.scrollEl.getBoundingClientRect() : null;
         const onPaper = !!pr && t.clientX > pr.left && t.clientX < pr.right && t.clientY > pr.top && t.clientY < pr.bottom;
@@ -136,6 +145,7 @@ export const input = {
     root.addEventListener('touchmove', (e) => {
       e.preventDefault();
       for (const t of e.changedTouches) {
+        if (this.workIds.has(t.identifier)) continue;
         if (t.identifier === joy.id) {
           let dx = t.clientX - joy.ox, dy = t.clientY - joy.oy;
           const d = Math.hypot(dx, dy); joy.far = Math.max(joy.far, d);
@@ -160,6 +170,7 @@ export const input = {
     const end = (e) => {
       e.preventDefault();
       for (const t of e.changedTouches) {
+        if (this.workIds.delete(t.identifier)) { this.workHeld(); continue; }
         if (t.identifier === joy.id) { if (this.scrollEl && joy.far < 14 && performance.now() - joy.t0 < 300) this.clicked = true; resetJoy(); continue; }
         const b = btns.get(t.identifier);
         if (b) { btns.delete(t.identifier); press(b, false); continue; }
@@ -170,7 +181,7 @@ export const input = {
     root.addEventListener('touchend', end, { passive: false });
     root.addEventListener('touchcancel', end, { passive: false });
     this.releaseTouches = () => {
-      resetJoy(); looks.clear();
+      resetJoy(); looks.clear(); this.workIds.clear(); this.workHeld();
       for (const b of btns.values()) press(b, false);
       btns.clear();
     };

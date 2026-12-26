@@ -97,6 +97,7 @@ export class Flashlight {
       if (dd > 0.01 && (dx * this.dir.x + dy * this.dir.y + dz * this.dir.z) / dd > 0.9) near = Math.min(near, dd);
     }
     let adapt = 0.14 + 0.86 * Math.min(1, Math.max(0, (near - 0.3) / 2.7));
+    if (player.camAnim && player.camAnim.hands && near < 1.4) adapt *= 0.6; // (reading gauges by it: the hot spot mustn't bleach them)
     if (near < 0.3) adapt *= Math.pow(Math.max(near, 0.1) / 0.3, 1.12); // (right up against it, no brighter than at 0.3 m)
     this.adapt = this.adapt === undefined ? adapt : this.adapt + (adapt - this.adapt) * (1 - Math.exp(-6 * dt));
     this.spot.intensity = this.baseInt * lv * this.adapt;

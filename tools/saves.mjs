@@ -28,6 +28,8 @@ const load = async () => {
     window.go = (L, x, z, yaw = 0) => { G.world.special = null; G.player.forced = null; G.game.tp(x, L * 4, z, yaw); G.game.sim(0.2); };
     window.door = (L, name) => G.world.floors.get(L).doors.find((d) => d.name === name);
     window.openDoor = (d, side = 1) => { const p = d.mid, a = d.axis === 'x'; G.game.tp(p.x + (a ? 0 : side * 0.9), d.y, p.z + (a ? side * 0.9 : 0), 0); G.game.sim(0.1); d.interactable.use(); G.game.sim(1.2); };
+    window.panelAt = () => { const gen = G.world.floors.get(T.BASEMENT).gen; if (!gen.panel.open) { go(T.BASEMENT, 30.9, 5.3); G.interact.items.find((q) => q.verb === 'Start the generator').use(); G.game.sim(0.7); } return gen; };
+    window.pump = (n) => { const gen = G.world.floors.get(T.BASEMENT).gen; for (let i = 0; i < n && gen.st === 0; i++) { gen.panel.hand = true; G.game.sim(0.55); gen.panel.hand = false; G.game.sim(0.45); } gen.panel.hand = undefined; };
     window.state = () => { const s = JSON.parse(JSON.stringify(G.Save.now())); return s; };
   });
 };
@@ -37,8 +39,9 @@ const S = [
   ['take the generator key', () => { const it = G.interact.items.find((q) => q.keyId === 'genkey'); go(T.BASEMENT, 28.2, 4.2); it.use(); G.game.sim(1); }, () => G.has('genkey')],
   ['open the fuel valve', () => { go(T.BASEMENT, 41.5, 15.8); at(T.BASEMENT, 40.75, 1.25, 16.62); G.game.sim(14); }, () => G.flag('fuelValve')],
   ['unlock the generator room', () => { openDoor(door(T.BASEMENT, 'gen')); }, () => !G.has('genkey') && door(T.BASEMENT, 'gen').isOpen && !door(T.BASEMENT, 'gen').lock],
-  ['prime the pump three times', () => { go(T.BASEMENT, 31.4, 5.6); for (let i = 0; i < 3; i++) { at(T.BASEMENT, 32.1, 1.15, 4.9, { pred: (q) => !q.hold }); G.game.sim(1.2); } }, () => !G.flag('power')],
-  ['prime twice more, and start it', () => { go(T.BASEMENT, 31.4, 5.6); for (let i = 0; i < 2; i++) { at(T.BASEMENT, 32.1, 1.15, 4.9, { pred: (q) => !q.hold }); G.game.sim(1.2); } at(T.BASEMENT, 32.1, 1.17, 5.17, { pred: (q) => q.hold > 3 && q.hold < 4 }); G.game.sim(4); }, () => G.flag('power')],
+  ['three pulls on the primer', () => { const gen = panelAt(); pump(3); gen.panel.leave(); G.game.sim(0.2); if (!(gen.p > 0.3 && gen.st === 0)) throw new Error('pressure ' + gen.p); }, () => !G.flag('power') && G.world.floors.get(T.BASEMENT).gen.p > 0.3],
+  ['prime it the rest of the way, still at the panel', () => { panelAt(); pump(9); }, () => G.world.floors.get(T.BASEMENT).gen.st === 1],
+  ['crank it, hold the speed, throw the breaker', () => { const gen = panelAt(), P = gen.panel, h = (on, s) => { P.hand = on; G.game.sim(s); }; h(false, 0.2); for (let i = 0; i < 90 && gen.st === 1; i++) h(true, 0.1); h(false, 0.2); for (let i = 0; i < 1500 && gen.st === 2; i++) h(gen.hz < 60, 1 / 30); h(false, 0.2); h(true, 0.5); h(false, 4); P.hand = undefined; }, () => G.flag('power')],
   ['the elevator is held, and set going again', () => { const e = G.world.elev; go(0, 24.5, 12); G.game.sim(9); if (e.level !== 0 || e.allowed(T.PEOPLE)) throw new Error('not held in the lobby: ' + e.level); go(0, 9.2, 16.2, -1.57); G.interact.items.find((q) => q.verb === 'Turn').use(); G.game.sim(2); }, () => G.flag('liftReset') && G.world.elev.allowed(T.PEOPLE)],
   ['the lift, not yet to Executive, then up to People & Culture', () => { const e = G.world.elev, press = (L) => e.press(e.buttons.find((q) => q.L === L)); go(0, 24.5, 13); e.level = 0; e.y = 0; e.openDoors(); G.game.sim(3); G.game.tp(24.5, 0, 15.5, 0); G.game.sim(0.2); press(T.EXEC); G.game.sim(1); if (e.moving || e.target === T.EXEC) throw new Error('it went without the card'); press(T.PEOPLE); G.game.sim(4); }, () => G.world.elev.moving || G.world.elev.level === T.PEOPLE],
   ['take the crowbar, and force a stair door', () => { const it = G.interact.items.find((q) => q.itemName === 'Crowbar'); go(T.PEOPLE, 14.6, 22.6); it.use(); G.game.sim(2); const d = G.world.stairs[0].door(T.PEOPLE); G.game.tp(17.4, T.PEOPLE * 4, 20.5, -1.57); G.game.sim(0.2); at(T.PEOPLE, d.mid.x, 1, d.mid.z, { hold: 2.7 }); G.game.sim(2); }, () => G.has('crowbar') && !G.world.stairs[0].door(T.PEOPLE).lock],

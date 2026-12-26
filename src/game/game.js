@@ -14,6 +14,7 @@ import { hasAudioSession } from './pwa.js';
 import * as Save from './save.js';
 import { keep } from './save.js';
 import { goals } from './goals.js';
+import { objectives } from './objectives.js';
 import { makeWay, SAFE } from '../levels/bay.js';
 
 const $ = (id) => document.getElementById(id);
@@ -601,7 +602,7 @@ export class Game {
   // world events tied to where the player is
   triggers(dt) {
     const p = G.player, z = p.zone;
-    goals();
+    goals(); objectives(dt);
     // walking up to the chained front doors: your own thought, once a run (the ramp is to your left as you
     // face them)
     if (!G.flag('saidFront') && z && z.kind === 'outside' && p.pos.z > -3.5 && p.pos.z < 0.3 && p.pos.x > 21 && p.pos.x < 27) this.frontLine();
