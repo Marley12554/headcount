@@ -51,8 +51,8 @@ const S = [
   ['take the crowbar, and force a stair door', () => { const it = G.interact.items.find((q) => q.itemName === 'Crowbar'); go(T.PEOPLE, 14.6, 22.6); it.use(); G.game.sim(2); const d = G.world.stairs[0].door(T.PEOPLE); G.game.tp(17.4, T.PEOPLE * 4, 20.5, -1.57); G.game.sim(0.2); at(T.PEOPLE, d.mid.x, 1, d.mid.z, { hold: 2.7 }); G.game.sim(2); }, () => G.has('crowbar') && !G.world.stairs[0].door(T.PEOPLE).lock],
   ['two swings at the middle room\'s wall, and leave it at that', () => { const d = breakIn(2, 2, 0); if (!(d[0] > 0.4 && d[0] < 0.7)) throw new Error('hurt ' + d); }, () => !G.world.floors.get(T.PEOPLE).grid.findPath(14.5, 25, 14.5, 28)],
   ['break into the middle room, take the blue card', () => { breakIn(2); const c = G.interact.items.find((q) => q.keyId === 'card2'); go(T.PEOPLE, c.pos.x, c.pos.z - 0.8); c.use(); G.game.sim(1); }, () => G.has('card2')],
-  ['one side pulled off the first room\'s wall', () => { const d = breakIn(1, 8, 1); if (d[0] !== 1 || d[1] !== 1) throw new Error('hurt ' + d); }, () => true],
-  ['break into the first room and read the password', () => { breakIn(1); G.secrets.cred = true; }, () => true],
+  ['one side pulled off the first room\'s wall', () => { const d = breakIn(1, 8, 1); if (d[0] !== 1 || d[1] !== 1) throw new Error('hurt ' + d); }, () => { const r = G.Save.now().parts['f11.rooms']; return r.hurt[1][0] === 1 && r.hurt[1][1] === 1 && !r.open.includes(1); }],
+  ['break into the first room and read the password', () => { breakIn(1); G.secrets.cred = true; G.game.sim(0.5); }, () => !!G.secrets.cred && G.Save.now().parts['f11.rooms'].open.includes(1) && !!G.world.floors.get(T.PEOPLE).grid.findPath(10.5, 25, 10.5, 28)],
   ['up the stairs, the blue card on the door', () => { const w = G.world.stairs[0], d = w.door(T.EXEC); G.game.tp(w.place.landPt[0], T.EXEC * 4, w.place.landPt[1], 1.57); G.game.sim(0.2); d.interactable.use(); G.game.sim(1.5); }, () => G.world.stairs[0].door(T.EXEC).isOpen || G.world.stairs[0].door(T.EXEC).everOpen],
   ['release the inner door', () => { go(T.EXEC, 44.8, 11.2); at(T.EXEC, 44.5, 0.64, 10.25, { r: 0.6 }); G.game.sim(9); }, () => door(T.EXEC, 'haverly').isOpen],
   ['the drawer, the green key, the console', () => { go(T.EXEC, 41.5, 3.6); at(T.EXEC, 41.5, 0.6, 2.2, { r: 0.8 }); G.game.sim(1); G.interact.items.find((q) => q.keyId === 'bmukey').use(); G.game.sim(1); at(T.EXEC, 42.35, 1.03, 2.5, { r: 0.3 }); G.game.sim(4); at(T.EXEC, 42.35, 1.03, 2.5, { r: 0.3 }); G.game.sim(0.5); }, () => G.has('bmukey')],
@@ -67,8 +67,8 @@ const src = (f) => `(() => { const G = __G; return (${f})(); })()`;
 await load();
 if (FROM) { await page.evaluate((s) => localStorage.setItem('headcount.run', s), fs.readFileSync(KEEP, 'utf8')); await load(); await page.evaluate(() => { document.getElementById('contBtn').click(); while (__G.game.holdT > 0) __G.game.sim(1 / 30); }); }
 else await page.evaluate(() => document.getElementById('startBtn').click());
-const strip = (s) => { const o = JSON.parse(JSON.stringify(s)); for (const k of ['at', 't', 'playT', 'mo', 'dir', 'build', 'light', 'held']) delete o[k]; const p = o.p; o.p = { sp: p.sp, forced: p.forced }; if (o.lift) { delete o.lift.open; if (o.lift.now) { delete o.lift.now.openTimer; delete o.lift.now.doorT; } } /* (its doors' clock runs on) */ if (o.pa) o.pa = { dead: o.pa.dead, locked: o.pa.locked.length, marks: o.pa.marks.length, ev: o.pa.ev.length }; if (o.parts['b2.gen']) o.parts['b2.gen'].fuel = Math.round(o.parts['b2.gen'].fuel); if (o.parts.roof) { o.parts.roof.s = Math.round(o.parts.roof.s); o.parts.roof.py = Math.round(o.parts.roof.py); } return o; };
-const diff = (a, b2, at = '') => { if (JSON.stringify(a) === JSON.stringify(b2)) return []; if (a && b2 && typeof a === 'object' && typeof b2 === 'object') return [...new Set([...Object.keys(a), ...Object.keys(b2)])].flatMap((k) => diff(a[k], b2[k], at + '.' + k)); return [`${at}: ${JSON.stringify(a)} -> ${JSON.stringify(b2)}`]; };
+const strip = (s) => { const o = JSON.parse(JSON.stringify(s)); for (const k of ['at', 't', 'playT', 'mo', 'dir', 'build', 'light', 'held']) delete o[k]; const p = o.p; o.p = { sp: p.sp, forced: p.forced }; if (o.lift) { delete o.lift.open; if (o.lift.now) { delete o.lift.now.openTimer; delete o.lift.now.doorT; } } /* (its doors' clock runs on) */ if (o.pa) o.pa = { dead: o.pa.dead, locked: o.pa.locked.length, marks: o.pa.marks.length, ev: o.pa.ev.length }; return o; };
+const diff = (a, b2, at = '') => { if (JSON.stringify(a) === JSON.stringify(b2) || typeof a === 'number' && typeof b2 === 'number' && Math.abs(a - b2) < 0.011) return []; if (a && b2 && typeof a === 'object' && typeof b2 === 'object') return [...new Set([...Object.keys(a), ...Object.keys(b2)])].flatMap((k) => diff(a[k], b2[k], at + '.' + k)); return [`${at}: ${JSON.stringify(a)} -> ${JSON.stringify(b2)}`]; };
 let size = 0;
 if (process.env.OLD) {
   for (let i = FROM; i < S.length && i <= TO; i++) {
@@ -84,7 +84,7 @@ if (process.env.OLD) {
     const A = [was.p.x, was.p.y, was.p.z], moved = Math.hypot(...A.map((v, k) => v - B.first[k])), drift = Math.hypot(...B.first.map((v, k) => v - B.later[k]));
     must(moved < 0.6 || was.p.sp === 'gondola' && moved < 1 || was.lift && was.lift.in, `the same place (${moved.toFixed(2)} m off)`); must(drift < 0.4 || B.zone === 'gondola', `stays put (${drift.toFixed(2)} m)`);
     const d = diff(strip(was), strip(B.now)).filter((q) => !q.includes(': undefined -> ')); /* (kept since that build) */ must(!d.length, 'the same: ' + d.slice(0, 8).join('; '));
-    must(await page.evaluate(src(S[i][2])) || /half way|lift|swing|plugs|to the bottom|primer/.test(S[i][0]), S[i][0] + ': still so');
+    must(await page.evaluate(src(S[i][2])), S[i][0] + ': still so');
     console.log(`${bad > b0 ? '' : 'ok '}old save ${i} (build ${was.build}) after "${S[i][0]}" | "${B.line}" | ${B.zone}, Clyde ${JSON.stringify(B.clyde)}`);
   }
   console.log(bad ? `FAILED ${bad}` : 'PASS'); await b.close(); process.exit(bad ? 1 : 0);
@@ -107,7 +107,7 @@ for (let i = FROM; i < S.length && i <= TO; i++) {
   const moved = Math.hypot(...A.pos.map((v, k) => v - B.pos[k])), lift = A.now.lift && A.now.lift.in, drift = Math.hypot(...B.pos.map((v, k) => (lift && k === 1 ? 0 : v - B.later[k]))); // (in the lift: it goes on up or down)
   must(moved < 0.6 || A.now.p.sp === 'gondola' && moved < 1 || A.now.lift && A.now.lift.in, `back in the same place (${moved.toFixed(2)} m off)`); must(drift < 0.4 || B.zone === 'gondola' || B.near < 1.3, `stays put (${drift.toFixed(2)} m, it was ${B.near.toFixed(1)} m off)`); if (drift >= 0.4 && B.near < 1.3) console.log(`  (shoved ${drift.toFixed(2)} m by it, ${B.near.toFixed(1)} m off: it can't kill in this test)`);
   const d = diff(strip(A.now), strip(B.now)); must(!d.length, 'the same: ' + d.slice(0, 8).join('; '));
-  must(await page.evaluate(src(after)) || /half way|lift|swing|plugs/.test(what), what + ': still so after loading');
+  must(await page.evaluate(src(after)), what + ': still so after loading');
   console.log(`${bad ? '' : 'ok '}${i} ${what} | "${B.line}" | ${(A.raw.length / 1024).toFixed(1)} KB, ${B.zone}, it: ${B.plan} on ${B.moL}, Clyde ${JSON.stringify(B.clyde)} | ${((Date.now() - t0) / 1000).toFixed(0)}s`);
 }
 if (TO >= S.length - 1) { const r = await page.evaluate(() => { const G = __G; G.game.sim(50); return [G.state, localStorage.getItem('headcount.run')]; }); must(r[0] === 'end', 'the ending comes: ' + r[0]); must(!r[1], 'and the run is cleared'); }
