@@ -301,6 +301,8 @@ export class Audio {
     const s = this.src(b, false, 1); s.connect(dest); s.start(t);
     return x.length / sr;
   }
+  // a pencil on a pad, one stroke of it: soft and dull, more felt through the page than heard
+  pencil(d, t, dur, k = 1) { this.noiseBurst(d, t, { dur, f: 1500 + Math.random() * 700, q: 0.8, vol: 0.035 * k, a: dur * 0.4, curve: 'lin' }); this.noiseBurst(d, t, { dur, f: 420, q: 0.7, vol: 0.03 * k, a: dur * 0.3, curve: 'lin' }); }
   noiseBurst(dest, t, { dur = 0.1, f = 1000, q = 1, type = 'bandpass', vol = 1, a = 0.002, buf, rate = 1, curve = 'exp' } = {}) {
     const s = this.src(buf || this.white, false, rate);
     const fl = this.filt(type, f, q);
@@ -617,9 +619,10 @@ const SOUNDS = {
     this.noiseBurst(d, t, { dur: 0.1, f: 3200, q: 0.6, vol: 0.06, a: 0.004 });
     this.noiseBurst(d, t, { dur: 0.08, f: 240, type: 'lowpass', q: 0.7, vol: 0.18, a: 0.003 });
   },
-  // a task done (objectives.js): a warm chord, rolled up slowly and left to ring. Soft-edged tones with hardly any overtones,
+  // a task done (objectives.js), on paper: a warm chord, rolled up slowly and left to ring. Soft-edged tones with hardly any overtones,
   // and a lowpass over the lot, so there's no click at the start of it and nothing bright or fizzy in it
-  taskDone(d, t) {
+  taskDone(d, t, o) {
+    this.pencil(d, t, 0.07); this.pencil(d, t + 0.09, 0.15); for (let i = 0, w = t + 0.3; i < (o.lines || 1); i++, w += 0.36) this.pencil(d, w, 0.26); // the tick, and the pen through each line
     const lp = this.filt('lowpass', 1500, 0.4); lp.connect(d);
     // D, A, D, F sharp, A, and an E over the top: open and settled
     [[146.83, 0.24, 0], [220, 0.23, 0.05], [293.66, 0.22, 0.1], [369.99, 0.19, 0.155], [440, 0.16, 0.215], [659.26, 0.08, 0.29]].forEach(([f, v, w], i) => {
@@ -629,7 +632,8 @@ const SOUNDS = {
     });
   },
   // a new one: two low notes, felt rather than heard
-  taskNew(d, t) {
+  taskNew(d, t, o) {
+    for (let w = 0.12, e = 0.12 + (o.secs || 0.8); w < e;) { const n = 0.05 + Math.random() * 0.07; this.pencil(d, t + w, n, 0.7); w += n + 0.02 + (Math.random() < 0.2 ? 0.09 : 0); } // written down
     const lp = this.filt('lowpass', 1200, 0.4); lp.connect(d);
     [[220, 0.25, 0], [329.63, 0.22, 0.13]].forEach(([f, v, w]) => { this.tone(lp, t + w, { f, dur: 0.75, vol: v, a: 0.025 }); this.tone(lp, t + w, { f: f * 2, dur: 0.3, vol: v * 0.12, a: 0.02 }); });
   },

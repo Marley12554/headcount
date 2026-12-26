@@ -10,7 +10,7 @@ if (!process.env.LAYOUT) {
   const run = (again) => ev((again) => {
     const G = __G, T = G.tower, out = [], fails = [], heard = []; window.requestAnimationFrame = () => 0;
     G.audio.play = (n) => { if (/^task/.test(n)) heard.push(n); };
-    const el = document.getElementById('task'), now = () => [el.classList.contains('show') && !el.classList.contains('none') ? el.textContent.trim() : '', el.classList.contains('done') ? 'done' : ''].join('|');
+    const el = document.getElementById('task'), now = () => [el.classList.contains('show') && !el.classList.contains('none') ? el.querySelector('b span').textContent.trim() : '', el.classList.contains('done') && !el.classList.contains('none') ? 'done' : ''].join('|');
     const expect = (what, want, snd) => { const n = now(), h = heard.splice(0).join(); out.push(`${what}: ${n} [${h}]`); if (n !== want || h !== snd) fails.push(`${what}: wanted ${want} [${snd}], got ${n} [${h}]`); };
     const quiet = () => { G.monster.reset(); G.monster.active = false; G.monster.update = () => {}; G.director.canHunt = () => false; };
     const W = { in: 'Find a way into the building', gen: 'Find and start the generator', lift: 'Take the elevator to floor 2', proof: 'Get into the interview rooms and find the proof', office: "Get into Haverly's office on floor 3 and find a way out", roof: 'Escape from the roof' };
@@ -47,6 +47,7 @@ if (!process.env.LAYOUT) {
       if (!el.classList.contains('show')) fails.push('not showing');
       if (a[0] < w / 2 || a[2] > w || a[1] < 0) fails.push(`off its corner: ${a.map(Math.round)}`);
       for (const q of [...document.querySelectorAll('.tb, #fps')]) { const s = getComputedStyle(q); if (s.display === 'none' || q.id === 'tbClose') continue; const c = box(q); if (c[2] - c[0] > 0 && a[0] < c[2] && a[2] > c[0] && a[1] < c[3] && a[3] > c[1]) fails.push(`${w}x${h}: over ${q.id}`); }
+      if (!document.fonts.check('20px Hand')) fails.push('no handwriting');
       out.push(`${w}x${h}${touch ? ' phone' : ''}: ${a.map(Math.round).join()}`); return { out, fails };
     }, [w, h, !!touch]));
   }

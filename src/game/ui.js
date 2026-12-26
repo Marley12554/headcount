@@ -107,7 +107,7 @@ export class UI {
     const el = this.xEl || (this.xEl = $('workX')), W = window.innerWidth, H = window.innerHeight; let q = this.xs;
     if (!q || (q.t -= dt) <= 0 || q.W !== W || q.H !== H) { // (measured now and then: it's the same for seconds on end)
       const t = $('task'), b = { left: t.offsetLeft, right: t.offsetLeft + t.offsetWidth, bottom: t.offsetTop + t.offsetHeight }, cs = getComputedStyle(el), n = q || {};
-      this.xs = q = Object.assign(n, { t: 0.25, W, H, s: el.offsetWidth || 48, top: parseFloat(cs.scrollMarginTop) || 0, b: t.textContent.trim() ? b : null }); // (where it's laid out: not where it's still sliding in from)
+      this.xs = q = Object.assign(n, { t: 0.25, W, H, s: el.offsetWidth || 48, top: parseFloat(cs.scrollMarginTop) || 0, b: t.classList.contains('show') && !t.classList.contains('none') ? b : null }); // (where it's laid out: not where it's still sliding in from)
     }
     const h = q.s / 2, u = q.s / 46, gap = input.touchMode ? 12 : 40 * u, side = input.touchMode ? PEEK_W * W : 0, on = (v, a, z) => Math.min(z, Math.max(a, v));
     const x0 = side + h + 8, x1 = W - side - h - 12, y0 = q.top + h + (input.touchMode ? 12 : 20 * u), y1 = H * 0.6, k0 = inn * (h + (input.touchMode ? 0 : 8 * u)); let x = on((nx + 1) / 2 * W - k0, x0, x1), y = on((1 - ny) / 2 * H + k0, y0, y1);

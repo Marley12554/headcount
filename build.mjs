@@ -10,8 +10,8 @@ const r = await esbuild.build({
 });
 const js = r.outputFiles[0].text;
 const html = fs.readFileSync('src/index.html', 'utf8');
-const css = fs.readFileSync('src/style.css', 'utf8');
-let out = html.replace('/*CSS*/', () => css).replace('/*JS*/', () => js.replace(/<\/script/g, '<\\/script'));
+const css = fs.readFileSync('src/style.css', 'utf8').replace(/url\((fonts\/[\w-]+\.woff2)\)/g, (_, f) => `url(data:font/woff2;base64,${fs.readFileSync('src/' + f).toString('base64')})`);
+let out = html.replace('/*OFL*/', () => fs.readFileSync('licenses/NanumPenScript-OFL.txt', 'utf8').trim().replace(/-{2,}/g, '')).replace('/*CSS*/', () => css).replace('/*JS*/', () => js.replace(/<\/script/g, '<\\/script'));
 // the build's version: a hash of the game. It goes into the page and into sw.js, so every build that changes
 // anything makes a new offline copy that installed games pick up (see src/sw.js)
 const h = crypto.createHash('sha256').update(out);
