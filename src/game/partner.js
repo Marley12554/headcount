@@ -1263,6 +1263,11 @@ export class Partner {
       this.thinkT = 0.5;
       const U = {};
       U.regroup = (!los && dP > 3) || dP > 9 ? 0.6 + Math.min(1, Math.max(0, dP - 6) / 8) + (los ? 0 : 0.4) : 0;
+      // in view but a way off, through a doorway or a window, and no nearer for a while: it found nowhere to stand by you
+      // on the floor it knows. So it comes to you, and sees the rest as it goes
+      this.farT = dP > (close ? 3.6 : 4.8) && dP > (this.farD ?? 99) - 0.7 && p.speed < 1 ? (this.farT || 0) + 0.5 : 0;
+      if (!this.farT) this.farD = dP;
+      if (this.farT > 1.4) U.regroup = Math.max(U.regroup, 2.2);
       U.accompany = 0.7 + (close ? 0.5 : 0) + this.tense * 0.6;
       U.scout = this.scoutWorth(close, dP);
       if (this.goalName && U[this.goalName] !== undefined) U[this.goalName] += 0.25;

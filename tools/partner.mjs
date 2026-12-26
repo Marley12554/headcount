@@ -728,7 +728,7 @@ if (want(13)) {
     };
     for (const [shut, fromStairs, far] of [[false, false], [true, false], [false, true], [false, false, true], [false, true, true]]) {
       // you on the lobby, Clyde beside you; you go through the stair door, down a flight and out onto the basement
-      P.place(14.5, 0, 20.6, -Math.PI / 2); pa.enable(true); pa.place(far ? 10 : 13.3, 0, far ? 20.6 : 20.9, -Math.PI / 2); pa.setMode('follow'); pa.closeUntil = 0; pa.pending = null; P.reset(); said.length = 0;
+      P.place(14.5, 0, 20.6, -Math.PI / 2); pa.enable(true); pa.place(far ? 11.5 : 13.3, 0, far ? 20.6 : 20.9, -Math.PI / 2); pa.setMode('follow'); pa.closeUntil = 0; pa.pending = null; P.reset(); said.length = 0;
       for (const L of [0, -1]) { const d = stairDoor(L); d.setAngle(0); d.target = 0; if (fromStairs) { d.open(19.6, 20.6, 99, true); } }
       P.idle(1);
       if (!through(0, [[17.4, 20.6], ...down.slice(0, 5)])) break;
@@ -858,7 +858,7 @@ if (want(17)) {
     // plain unlocked hinged doors on the office floors, each with walkable floor both sides
     const picks = [];
     for (const L of [1, 2, 0]) { const f = G.world.floors.get(L); if (!f) continue; for (const d of f.doors) {
-      if (d.lock || d.w < 0.8 || d.kind === 'glass' || d.kind === 'fire') continue;
+      if (d.lock || !d.monsterOk || d.w < 0.8 || d.kind === 'glass' || d.kind === 'fire') continue;
       const n = d.axis === 'x' ? [0, 1] : [1, 0], g = f.grid, ok = (q) => g.navOk(Math.floor(q[0] * 5), Math.floor(q[1] * 5));
       const A = [d.mid.x - n[0] * 2.4, d.mid.z - n[1] * 2.4], B = [d.mid.x + n[0] * 3.2, d.mid.z + n[1] * 3.2];
       if (ok(A) && ok(B)) picks.push({ d, f, n, A, B }); if (picks.length >= 6) break; } if (picks.length >= 6) break; }

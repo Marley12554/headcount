@@ -145,7 +145,27 @@ export class ClydeMap {
   }
   // how much round a spot it hasn't seen
   dark(g, b, x, z) { let n = 0; for (let v = -3; v <= 3; v++) for (let u = -3; u <= 3; u++) { const cx = Math.floor(x) + u, cz = Math.floor(z) + v; if (g.inC(cx, cz) && !b[g.ci(cx, cz)] && g.ch(cx, cz) !== ' ') n++; } return n; }
-  give(key) { this.tried.set(key, G.t + 90); }
+  // (a shut door there is no dead end: he opens it, and looks. Only one he finds locked is)
+  give(key) {
+    const pa = this.pa, f = pa.zone && pa.zone.floor, [L, i] = key.split(':').map(Number);
+    if (f && f._doorMap && f.level === L) for (const [k, d] of f._doorMap) {
+      const c = k.indexOf(','); if (f.grid.ci(+k.slice(0, c), +k.slice(c + 1)) !== i || !d.monsterOk) continue;
+      if (Math.hypot(d.mid.x - pa.pos.x, d.mid.z - pa.pos.z) > 1.5) break;
+      if (!d.isOpen && (!d.lock || pa.opensHere(d))) { G.noiseSrc = 'partner'; d.open(pa.pos.x, pa.pos.z, 1, pa.tense > 0.5); G.noiseSrc = null; this.tried.set(key, G.t + 1.6); return; }
+      if (!d.isOpen && d.lock) (pa.lockedDoors || (pa.lockedDoors = new Set())).add(d);
+      break;
+    }
+    // stood in it and nothing to see: a sheet of plastic, a corner. What he could put an arm out and feel is open, he goes on into
+    if (f && f.grid && f.level === L) {
+      const g = f.grid, b = this.bits(L), cx = i % g.W + g.X0, cz = ((i / g.W) | 0) + g.Z0; let more = 0;
+      if (Math.hypot(cx + 0.5 - pa.pos.x, cz + 0.5 - pa.pos.z) < 1.1) for (const [u, w] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = cx + u, nz = cz + w; if (!g.inC(nx, nz) || b[g.ci(nx, nz)] || !g.walkLine(pa.pos.x, pa.pos.z, nx + 0.5, nz + 0.5)) continue;
+        this.mark(L, g, b, nx, nz); more++;
+      }
+      if (more) { this.tried.set(key, G.t + 1.6); return; }
+    }
+    this.tried.set(key, G.t + 90);
+  }
   // for tests that are about something else
   learnAll() { for (const [L, f] of G.world.floors) if (f.grid) this.bits(L).fill(1); this.outBits().fill(1); }
 

@@ -61,9 +61,9 @@ const run = ([secs, first, seed]) => {
   while (G.t - t0 < secs - 1e-6 && mo.state !== 'kill' && t < 60) { const w = PATH[Math.min(PI, PATH.length - 1)], dx = w[0] - p.pos.x, dz = w[1] - p.pos.z; if (Math.hypot(dx, dz) < 0.35 && PI < PATH.length - 1) PI++; p.yaw = Math.atan2(-dx, -dz); I.keys = PI < PATH.length - 1 || Math.hypot(dx, dz) > 0.4 ? { KeyW: true, ShiftLeft: true } : {}; G.game.sim(1 / 30); t += 1 / 30; }
   I.keys = {}; return { path: PATH, pi: PI, d: +mo.pos.distanceTo(p.pos).toFixed(2), d0: +d0.toFixed(2), caught: mo.state === 'kill', t: +(G.t - t0).toFixed(2), me: p.pos.toArray().map((v) => +v.toFixed(1)) };
 };
-const setup = async (L0, gap) => { await start(); await ev(() => { document.getElementById('startBtn').click(); __G.game.startHeadless(); __G.partner.enable(false); __G.game.tp(40, 0, 8.5, 1.57); __G.game.sim(4); __G.game.powerOn(); __G.flags.maint = true; for (const l of [3, 7, 10, 14, 18]) __G.director.visited.add(l); });
+const setup = async (L0, gap) => { await start(); await ev(() => { document.getElementById('startBtn').click(); __G.game.startHeadless(); __G.partner.enable(false); __G.game.tp(40, 0, 8.5, 1.57); __G.game.sim(4); __G.game.powerOn(); __G.flags.maint = true; for (const l of __G.tower.UPPER) __G.director.visited.add(l); });
   return ev(([L0, gap]) => { const G = __G, mo = G.monster, f = G.world.floors.get(L0), g = f.grid; for (const d of f.doors) if (!d.lock) d.setAngle(d.maxPos || -d.maxNeg); const c = mo.candidates(L0).all; for (let k = 11; k < c.length; k++) { const a = c[k], n = c.find((q) => { const d = Math.hypot(q[0] - a[0], q[1] - a[1]); return Math.abs(d - gap) < 0.6 && g.walkLine(a[0], a[1], q[0], q[1]); }); if (!n) continue; G.game.tp(a[0], L0 * 4, a[1], 0); G.game.sim(0.1); mo.putBack({ where: 'floor', L: L0, x: n[0], z: n[1], y: L0 * 4, yaw: Math.atan2(a[0] - n[0], a[1] - n[1]) }); mo.brain.told({ where: 'floor', level: L0, x: a[0], y: L0 * 4, z: a[1] }, 'hunt', 'test'); return true; } return false; }, [L0, gap]); };
-if (want('chase')) for (const [name, L0, gap] of mine([['5 m ahead', 7, 5], ['9 m ahead', 7, 9], ['5 m ahead', 18, 5], ['3 m ahead', 0, 3], ['9 m ahead', 14, 9]])) {
+if (want('chase')) for (const [name, L0, gap] of mine([['5 m ahead', 1, 5], ['9 m ahead', 1, 9], ['5 m ahead', 2, 5], ['3 m ahead', 0, 3], ['9 m ahead', 2, 9]])) {
   if (!must(await setup(L0, gap), `you're ${name} of it, on ${L0}`)) continue;
   await ev(run, [0.5, true, 1]); const P = await ev(() => { window.dispatchEvent(new Event('pagehide')); __G.saves = false; return { raw: localStorage.getItem('headcount.run'), path: PATH, pi: PI }; });
   // each time from that same moment: a second at a time, the game closed (or not) after each of the first ones. The last way,
@@ -81,13 +81,13 @@ if (want('chase')) for (const [name, L0, gap] of mine([['5 m ahead', 7, 5], ['9 
   must(out.slice(1).every((r) => Math.abs(v(r) - v(out[0])) < 1.5), 'closing it makes no real difference, once or over and over');
 }
 if (want('caught')) for (const [name, when] of mine([['as it takes hold', 'mo.t > 0.1'], ['in the scream', 'mo.t > 0.9'], ['in the black', "mo.state === 'carry'"], ['taking Clyde', 'clyde']])) {
-  if (!await setup(7, 4)) { must(false, 'set up'); continue; } console.log(`closed ${name}:`); const cl = when === 'clyde';
+  if (!await setup(1, 4)) { must(false, 'set up'); continue; } console.log(`closed ${name}:`); const cl = when === 'clyde';
   const a = await ev(([when, cl]) => { const G = __G, mo = G.monster, B = mo.brain; if (cl) { G.partner.enable(true); const q = mo.pos, pa = G.partner; pa.place(q.x + 0.9, q.y, q.z, 0); G.game.sim(0.05); mo.takePartner(pa); G.game.sim(0.5); return { ...L(), ok: mo.state === 'take' }; } const f = new Function('mo', 'return ' + when); for (let t = 0; t < 40; t += 1 / 30) { G.game.sim(1 / 30); if ((mo.state === 'kill' || mo.state === 'carry') && f(mo)) return { ...L(), ok: true }; } return { ...L(), ok: false }; }, [when, cl]);
   if (!must(a.ok, 'it has ' + (cl ? 'him' : 'you'))) continue;
   // (gone without a word to the page, as a phone does it: what was already written counts)
   const b = name === 'as it takes hold' ? await (async () => { await ev(() => { __G.saves = false; }); await page.reload(); await ready(); return ev(() => { document.getElementById('contBtn').click(); __G.game.sim(1 / 30); return L(); }); })() : await cont();
   if (cl) must(b.clyde === 'dead' && b.st === 'play' && Math.hypot(a.x - b.x, a.z - b.z) < 0.1, `he's gone (${b.clyde}), and it's still there, ${b.plan}`);
-  else must(b.deaths === 1 && b.me[1] < 1 && b.st === 'play' && b.active && b.plan === 'fed' && b.L === a.L, `it counted: ${b.deaths} death, you're at the side door, it's ${b.plan} on ${b.L}`);
+  else must(b.deaths === 1 && Math.abs(b.me[1] + 4) < 1 && b.st === 'play' && b.active && b.plan === 'fed' && b.L === a.L, `it counted: ${b.deaths} death, you're in the safe room, it's ${b.plan} on ${b.L}`);
   const q = await ev(walk, ['walk', seed0 + 900, 1, false, 9, false, false, false, true, true, null, false]); must(q.W.off < 0.1 && q.W.badT < 1 && !q.jumps, `and goes on from there, walked ${q.W.walked.toFixed(0)} m`);
 }
 console.log(fails ? `${fails} FAILED` : 'PASS'); await close(); process.exit(fails ? 1 : 0);
