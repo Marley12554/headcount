@@ -34,6 +34,7 @@ const SHADOW_MAP = { low: 512, high: 1024, ultra: 2048 };
 
 // the crickets' bus level outside (see cricketBus)
 const CRICKETS = 0.14;
+const HOLD = 4.4; // seconds after Continue before anything moves: the view coming up, then three, two, one
 export class Game {
   constructor() {
     this.titleT = 0;
@@ -226,7 +227,7 @@ export class Game {
     window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && !this.started) $('newAsk').classList.add('hidden'); });
     $('partnerBtn').addEventListener('click', () => { if (this.started) return; s.partner = !s.partner; this.applySettings(); });
     $('resumeBtn').addEventListener('click', () => this.resume());
-    $('restartBtn').addEventListener('click', () => { this.resume(); this.respawn(true); });
+    $('restartBtn').addEventListener('click', () => { this.resume(); this.holdT = 0; this.respawn(true); });
     $('titleSettings').addEventListener('click', () => { this.settingsFromTitle = true; $('title').classList.add('hidden'); $('pause').classList.remove('hidden'); $('restartBtn').classList.add('hidden'); $('resumeBtn').textContent = 'Back'; });
     $('clickcatch').addEventListener('click', () => { input.lock(); });
     // H: the controls, any time in play. The game pauses behind them
@@ -238,11 +239,13 @@ export class Game {
     $('controlsBack').addEventListener('click', () => this.closeControls());
     $('controlsBtn').addEventListener('click', () => { $('pause').classList.add('hidden'); this.controlsFromPause = true; this.openControls(); });
     input.onLockChange = (locked) => {
-      if (locked) { $('clickcatch').classList.add('hidden'); $('pause').classList.add('hidden'); this.paused = false; G.audio.setDuck(this.duck ?? 1, 0.1); return; }
+      if (locked) { $('clickcatch').classList.add('hidden'); $('pause').classList.add('hidden'); if (this.paused) this.ready(); this.paused = false; G.audio.setDuck(this.duck ?? 1, 0.1); return; }
       if (this.controlsOpen) return;
       if (G.state === 'play' || G.state === 'cut') this.pause();
     };
     input.playing = () => (G.state === 'play' || G.state === 'cut') && !this.paused && this.started;
+    // a phone's call, its app switcher or its notifications over the game: it waits, even while it can still be seen
+    window.addEventListener('blur', () => { if (input.touchMode && (G.state === 'play' || G.state === 'cut') && !this.paused && this.started && !G.debug) this.pause(); });
     // Ctrl+W: the run is kept whatever they answer, and the game waits behind the question
     input.onLeaveAsked = () => { Save.saveNow(); this.pause(); };
     input.onPauseButton = () => { if ((G.state === 'play' || G.state === 'cut') && !this.paused) this.pause(); };
@@ -283,9 +286,12 @@ export class Game {
     if (saved) { try { Save.apply(saved); } catch (e) { Save.giveUp(e); return; } } else if (G.partner) G.partner.enable(this.settings.partner);
     G.ui.fadeBlack(1, 0);
     G.state = 'play';
+    if (saved) {
+      this.holdT = HOLD;
+    }
     this.duck = 1;
     G.player.updateCamera(0);
-    wait(0.4, () => G.ui.fadeBlack(0, 2600));
+    wait(saved ? 0.2 : 0.4, () => G.ui.fadeBlack(0, saved ? 1300 : 2600));
     if (saved) return;
     // your own first words, in the same caption as anything else you say, once the view has come up
     wait(2.2, () => { if (G.state === 'play') youSay('Okay. In, get the proof, get out.', 4.2); });
@@ -332,6 +338,7 @@ export class Game {
     $('controls').classList.add('hidden');
     // opened from the pause menu: back to it; otherwise straight back into the game
     if (this.controlsFromPause || this.settingsFromTitle) { this.controlsFromPause = false; $('pause').classList.remove('hidden'); return; }
+    if (this.paused) this.ready();
     this.paused = false;
     G.audio.setDuck(this.duck ?? 1, 0.2);
     input.lock();
@@ -360,6 +367,7 @@ export class Game {
       return;
     }
     $('pause').classList.add('hidden');
+    if (this.paused) this.ready();
     this.paused = false;
     G.audio.setDuck(this.duck ?? 1, 0.2);
     input.lock();
@@ -479,7 +487,24 @@ export class Game {
     }
   }
   // ---------------- per-frame ----------------
+  // after Continue, every time: once the view is up, three, two, one. Until then nothing moves, you, it, Clyde, the doors and
+  // the clocks included; you can only look about. So closing and opening the game again gains nobody a step, and where it is
+  // when you come back is where it was
+  holding(dt) {
+    if (!(this.holdT > 0)) return false;
+    this.holdT -= dt; this.held = (this.held || 0) + dt;
+    if (this.holdT <= 0) { this.holdT = 0; this.goT = 0; return false; }
+    G.t -= dt; // (its clocks stand still too)
+    const p = G.player; p.zone = G.world.zoneFor(p.pos, p.zone);
+    if (!p.camAnim) { const k = p.shake; p.shake = 0; p.look(); p.updateCamera(0); p.shake = k; }
+    updateTweens(dt); if (G.monster) G.monster.rest(dt);
+    return true;
+  }
+  // three, two, one before play goes on from a pause. Not with a note or your things open (you're still reading, and the
+  // number would be behind it), and not in the middle of being caught
+  ready() { this.holdT = G.state === 'play' && this.started && !G.debug && !G.ui.reading && !G.ui.invOpen ? 3 : 0; }
   step(dt) {
+    if (this.holding(dt)) return;
     const { world, player, flashlight, interact } = G;
     if (G.state === 'play') this.playT = (this.playT || 0) + dt;
     player.zone = world.zoneFor(player.pos, player.zone);
@@ -526,6 +551,11 @@ export class Game {
     } else if (G.state === 'title') {
       world.update(dt);
     }
+    // the countdown's look: the tape running while it counts, and clearing as play starts
+    if (this.goT !== undefined && !frozen && !(this.holdT > 0)) { this.goT += dt; if (this.goT > 0.5) this.goT = undefined; }
+    const tape = running && (this.holdT > 0 || this.goT !== undefined);
+    renderer.tape.set(tape ? this.holdT || 0 : 0, tape && !(this.holdT > 0) ? this.goT : 9);
+    if (tape && this.holdT > 0 !== !!this.tapeOn) { this.tapeOn = this.holdT > 0; document.body.classList.toggle('tape', this.tapeOn); } else if (!tape && this.tapeOn) { this.tapeOn = false; document.body.classList.remove('tape'); }
     world.updateVisibility();
     ui.update(dt);
     if (G.viewmodel) G.viewmodel.update(frozen ? 0 : dt);
@@ -537,7 +567,7 @@ export class Game {
       if (live !== this.useLive) { this.useLive = live; $('tbUse').classList.toggle('live', live); }
     }
     flashlight.update(frozen ? 0 : dt, cam, player);
-    if (frozen) { renderer.render(G.scene, cam, G.t); input.endFrame(); return; }
+    if (frozen) { renderer.render(G.scene, cam, G.t + (this.held || 0)); input.endFrame(); return; }
     // power ramp for shared emissive surfaces
     const pw = G.flag('power');
     if (pw) this.powerT = (this.powerT || 0) + dt;
@@ -562,7 +592,7 @@ export class Game {
       audio.buildStep(4); // the night insects, a few ms a frame until they are all made
       this.ambience(dt);
     }
-    renderer.render(G.scene, cam, G.t);
+    renderer.render(G.scene, cam, G.t + (this.held || 0));
     input.endFrame();
   }
   titleCam(dt) {

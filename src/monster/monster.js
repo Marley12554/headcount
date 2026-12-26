@@ -492,6 +492,12 @@ export class Monster {
     b.root.visible = where === 'floor' ? !!(w.visLevels && w.visLevels.has(this.level)) : where === 'stair' ? w.stairSeen(B.stair) : false;
     this.updateAudio(dt, s);
   }
+  // nothing of it moves: only drawn, if it could be seen from where you are
+  rest(dt = 0) {
+    const b = this.body, w = G.world, where = this.brain.where; if (!this.active || this.finale) return;
+    b.root.position.copy(this.pos); b.root.rotation.y = this.yaw; const v = b.speed; b.speed = 0; b.update(dt, true); b.speed = v;
+    b.root.visible = where === 'floor' ? !!(w.visLevels && w.visLevels.has(this.level)) : where === 'stair' ? w.stairSeen(this.brain.stair) : false;
+  }
   solid() {
     if (this.state === 'kill' || this.state === 'well' || this.state === 'carry') return;
     const pz = placeOf(G.player.pos, G.player.zone), me = this.brain.myPlace();

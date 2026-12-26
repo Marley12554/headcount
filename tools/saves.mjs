@@ -57,7 +57,7 @@ const S = [
 ];
 const src = (f) => `(() => { const G = __G; return (${f})(); })()`;
 await load();
-if (FROM) { await page.evaluate((s) => localStorage.setItem('headcount.run', s), fs.readFileSync(KEEP, 'utf8')); await load(); await page.evaluate(() => document.getElementById('contBtn').click()); }
+if (FROM) { await page.evaluate((s) => localStorage.setItem('headcount.run', s), fs.readFileSync(KEEP, 'utf8')); await load(); await page.evaluate(() => { document.getElementById('contBtn').click(); while (__G.game.holdT > 0) __G.game.sim(1 / 30); }); }
 else await page.evaluate(() => document.getElementById('startBtn').click());
 const strip = (s) => { const o = JSON.parse(JSON.stringify(s)); for (const k of ['at', 't', 'playT', 'mo', 'dir', 'build', 'light', 'held']) delete o[k]; const p = o.p; o.p = { sp: p.sp, forced: p.forced }; if (o.lift) delete o.lift.open; if (o.pa) o.pa = { dead: o.pa.dead, locked: o.pa.locked.length, marks: o.pa.marks.length, ev: o.pa.ev.length }; if (o.parts['b2.gen']) o.parts['b2.gen'].fuel = Math.round(o.parts['b2.gen'].fuel); if (o.parts['f15.acx']) { o.parts['f15.acx'].offT = 0; o.parts['f15.acx'].bootT = 0; } if (o.parts.roof) { o.parts.roof.s = Math.round(o.parts.roof.s); o.parts.roof.py = Math.round(o.parts.roof.py); } return o; };
 const diff = (a, b2, at = '') => { if (JSON.stringify(a) === JSON.stringify(b2)) return []; if (a && b2 && typeof a === 'object' && typeof b2 === 'object') return [...new Set([...Object.keys(a), ...Object.keys(b2)])].flatMap((k) => diff(a[k], b2[k], at + '.' + k)); return [`${at}: ${JSON.stringify(a)} -> ${JSON.stringify(b2)}`]; };
@@ -69,13 +69,12 @@ if (process.env.OLD) {
     await page.evaluate((s) => { __G.saves = false; localStorage.setItem('headcount.run', s); }, raw); await load();
     const B = await page.evaluate(() => {
       const G = __G, el = document.getElementById('contBtn'), off = el.classList.contains('off'), line = document.getElementById('contInfo').textContent, note = document.getElementById('saveNote').classList.contains('show'); el.click();
-      const now = state(), p = G.player, mo = G.monster, first = p.pos.toArray(), dm = mo.active && mo.level === Math.round(p.pos.y / 4) ? Math.hypot(mo.pos.x - p.pos.x, mo.pos.z - p.pos.z) : null; G.game.sim(1.5); const later = p.pos.toArray(); G.game.sim(20);
+      const now = state(), p = G.player, mo = G.monster, first = p.pos.toArray(); while (G.game.holdT > 0) G.game.sim(1 / 30); const dm = mo.active && mo.level === Math.round(p.pos.y / 4) ? Math.hypot(mo.pos.x - p.pos.x, mo.pos.z - p.pos.z) : null; G.game.sim(1.5); const later = p.pos.toArray(); G.game.sim(20);
       return { off, line, note, now, first, later, dm, st: G.state, zone: p.zone && p.zone.kind, clyde: G.partner.enabled && [G.partner.level, G.partner.mode] };
     });
     must(!B.off && !B.note, 'it loads'); must(B.st === 'play', 'in play after 20 s: ' + B.st);
     const A = [was.p.x, was.p.y, was.p.z], moved = Math.hypot(...A.map((v, k) => v - B.first[k])), drift = Math.hypot(...B.first.map((v, k) => v - B.later[k]));
     must(moved < 0.6 || was.p.sp === 'gondola' && moved < 1 || was.lift && was.lift.in, `the same place (${moved.toFixed(2)} m off)`); must(drift < 0.4 || B.zone === 'gondola', `stays put (${drift.toFixed(2)} m)`);
-    if (B.dm !== null && B.zone !== 'gondola' && B.zone !== 'outside') must(B.dm > 12, `it isn't on top of you (${B.dm.toFixed(1)} m)`);
     const d = diff(strip(was), strip(B.now)); must(!d.length, 'the same: ' + d.slice(0, 8).join('; '));
     must(await page.evaluate(src(S[i][2])) || /half way|lift|swing|plugs|to the bottom/.test(S[i][0]), S[i][0] + ': still so');
     console.log(`${bad > b0 ? '' : 'ok '}old save ${i} (build ${was.build}) after "${S[i][0]}" | "${B.line}" | ${B.zone}, Clyde ${JSON.stringify(B.clyde)}`);
@@ -93,13 +92,12 @@ for (let i = FROM; i < S.length && i <= TO; i++) {
   await load();
   const B = await page.evaluate(() => {
     const G = __G, off = document.getElementById('contBtn').classList.contains('off'), line = document.getElementById('contInfo').textContent; document.getElementById('contBtn').click();
-    const now = state(), p = G.player, mo = G.monster, first = p.pos.toArray(), dm = mo.active && mo.level === Math.round(p.pos.y / 4) ? Math.hypot(mo.pos.x - p.pos.x, mo.pos.z - p.pos.z) : null;
+    const now = state(), p = G.player, mo = G.monster, first = p.pos.toArray(); while (G.game.holdT > 0) G.game.sim(1 / 30); const dm = mo.active && mo.level === Math.round(p.pos.y / 4) ? Math.hypot(mo.pos.x - p.pos.x, mo.pos.z - p.pos.z) : null;
     G.game.sim(1.5); return { off, line, now, pos: first, later: p.pos.toArray(), dm, st: G.state, zone: p.zone && p.zone.kind, moL: mo.level, plan: mo.brain.plan, clyde: G.partner.enabled && [G.partner.level, G.partner.mode, +Math.hypot(G.partner.pos.x - p.pos.x, G.partner.pos.z - p.pos.z).toFixed(1)] };
   });
   must(!B.off, 'Continue can be pressed'); must(B.st === 'play', 'in play');
   const moved = Math.hypot(...A.pos.map((v, k) => v - B.pos[k])), drift = Math.hypot(...B.pos.map((v, k) => v - B.later[k]));
   must(moved < 0.6 || A.now.p.sp === 'gondola' && moved < 1 || A.now.lift && A.now.lift.in, `back in the same place (${moved.toFixed(2)} m off)`); must(drift < 0.4 || B.zone === 'gondola', `stays put (${drift.toFixed(2)} m)`);
-  if (B.dm !== null && B.zone !== 'gondola' && B.zone !== 'outside') must(B.dm > 12, `it isn't on top of you (${B.dm && B.dm.toFixed(1)} m)`);
   const d = diff(strip(A.now), strip(B.now)); must(!d.length, 'the same: ' + d.slice(0, 8).join('; '));
   must(await page.evaluate(src(after)) || /half way|lift|swing|plugs/.test(what), what + ': still so after loading');
   console.log(`${bad ? '' : 'ok '}${i} ${what} | "${B.line}" | ${(A.raw.length / 1024).toFixed(1)} KB, ${B.zone}, it: ${B.plan} on ${B.moL}, Clyde ${JSON.stringify(B.clyde)} | ${((Date.now() - t0) / 1000).toFixed(0)}s`);

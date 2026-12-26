@@ -37,7 +37,7 @@ export class Player {
   setPose(x, y, z, yaw, pitch = 0) {
     this.pos.set(x, y, z); this.yaw = yaw; this.pitch = pitch; this.vel.set(0, 0);
   }
-  update(dt) {
+  look() {
     const sens = 0.0022 * (input.sens || 1);
     if (!this.lockLook && !this.invLook && !this.wheelLook && !this.camAnim) {
       this.yaw -= input.mdx * sens;
@@ -50,6 +50,9 @@ export class Player {
         this.pitch = clamp(this.pitch, L.pmin, L.pmax);
       }
     }
+  }
+  update(dt) {
+    this.look();
     // movement: read the controls, then the shared body step (the AI partner moves with the same one)
     let mx = 0, mz = 0;
     if (!this.lockMove && !this.camAnim) {
