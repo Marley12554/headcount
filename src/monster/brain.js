@@ -1322,7 +1322,6 @@ export class Brain {
     const prey = b.who === 'partner' && G.partner ? G.partner : p;
     const seen = prey === p ? this.seeP : this.seePa;
     const d = Math.hypot(prey.pos.x - mo.pos.x, prey.pos.z - mo.pos.z), dy = Math.abs(prey.pos.y - mo.pos.y);
-    if (this.pd.wait) { if (this.planT < this.pd.stare) { bd.speed = damp(bd.speed, 0, 10, dt); return; } this.pd.wait = false; }
     // Clyde in its way (nearer than whoever it's after, and right there): it takes him
     const pa = G.partner;
     if (prey === p && pa && pa.huntable && mo.level !== null && pa.huntable(mo.level) && G.state === 'play') {
