@@ -595,12 +595,12 @@ if (want(12)) {
     }
     // (a3) a close, held stare: it looks back, does a bit of business, then says something, every time
     for (let rep = 0; rep < 2; rep++) {
-      P.place(X, f.y, Z, 0); pa.place(X + 1.8, f.y, Z - 1.2, 0); pa.setMode('wait'); pa.askedWhat = -1e9; P.idle(1.5);
+      P.place(X, f.y, Z, 0); pa.place(X + 1.8, f.y, Z - 1.2, 0); pa.setMode('wait'); pa.askedWhat = -1e9; pa.proT = 1e9; /* (not in the middle of a remark of his own: he doesn't talk over himself) */ P.idle(1.5);
       const s0b = pa.say.bind(pa), said = []; pa.say = (k, o) => { said.push(k); return s0b(k, o); };
       let gag = null;
       for (let t = 0; t < 7.5; t += 1 / 30) { const dx = pa.pos.x - G.player.pos.x, dz = pa.pos.z - G.player.pos.z, dy = pa.headPos(new G.THREE.Vector3()).y - G.player.eyePos(new G.THREE.Vector3()).y; G.player.yaw = Math.atan2(-dx, -dz); G.player.pitch = Math.atan2(dy, Math.hypot(dx, dz)); P.frame({}); if (pa.gagT > 0 && !gag) gag = pa.gag; }
       pa.say = s0b;
-      rows.push(`stare ${rep + 1}: gesture ${gag || 'none'}, lines ${said.join(', ') || 'none'}`);
+      pa.proT = 20; rows.push(`stare ${rep + 1}: gesture ${gag || 'none'}, lines ${said.join(', ') || 'none'}`);
       if (!said.includes('what')) fails.push(`a close, held stare got no word from it (try ${rep + 1})`);
       if (!gag) fails.push(`a close, held stare got no gesture (try ${rep + 1})`);
       for (let t = 0; t < 1.5; t += 1 / 30) { G.player.yaw += 0.05; P.frame({}); }

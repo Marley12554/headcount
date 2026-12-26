@@ -62,12 +62,12 @@ export function youAsKnown(pa) {
 // ---------------- lost you ----------------
 const start = (pa) => { pa.find = { t: 0, at: false, look: 0, n: 0, stair: false, goal: null }; };
 // a spot just clear of the doorway he's standing in: through it the way he was going, else back the way he came
-function offDoorway(pa) {
+export function offDoorway(pa, ok = null) {
   const d = [...pa.doors()].find((q) => Math.hypot(q.mid.x - pa.pos.x, q.mid.z - pa.pos.z) < 1.1); if (!d) return null;
   const x = d.axis === 'x', fx = -Math.sin(pa.yaw), fz = -Math.cos(pa.yaw), on = Math.sign(x ? fz : fx) || 1, g = pa.kg;
   for (const s of [on, -on]) for (const along of [0.9, -0.9, 0]) for (const r of [1.6, 2.1]) {
     const w = g.nearestWalkable(d.mid.x + (x ? along : s * r), d.mid.z + (x ? s * r : along), 0.4); if (!w) continue;
-    const q = { x: (w[0] + 0.5) * 0.2, z: (w[1] + 0.5) * 0.2 }; if (!pa.nearLeaf(q.x, q.z, 0.4) && Math.hypot(q.x - d.mid.x, q.z - d.mid.z) > 1.3 && g.findPath(pa.pos.x, pa.pos.z, q.x, q.z, 6000)) return q;
+    const q = { x: (w[0] + 0.5) * 0.2, z: (w[1] + 0.5) * 0.2 }; if (ok && !ok(q)) continue; if (!pa.nearLeaf(q.x, q.z, 0.4) && Math.hypot(q.x - d.mid.x, q.z - d.mid.z) > 1.3 && g.findPath(pa.pos.x, pa.pos.z, q.x, q.z, 6000)) return q;
   }
   return null;
 }
@@ -97,7 +97,7 @@ export function findYou(pa, dt, crouch) {
   const same = u.zone && zkey(u.zone) === zkey(mz);
   if (!F.at) {
     // to where it last had you, and a step or two on the way you were going
-    const lead = u.how === 'guess' ? 0 : 1.1, x = u.x + u.vx * lead, z = u.z + u.vz * lead, d = Math.hypot(x - pa.pos.x, z - pa.pos.z), there = (ok) => { F.at = true; F.look = 0; F.miss = ok === false ? (F.miss || 0) + 1 : 0; }; // (miss: no way through to there that he could make out)
+    const lead = u.how === 'guess' ? 0 : 1.1, x = u.x + u.vx * lead, z = u.z + u.vz * lead, d = Math.hypot(x - pa.pos.x, z - pa.pos.z), there = (ok) => { F.at = true; F.look = F.looked ? 1.1 : 0; F.looked = true; /* (a good look the first time; after that a glance does, or it adds up to him standing about) */ F.miss = ok === false ? (F.miss || 0) + 1 : 0; }; // (miss: no way through to there that he could make out)
     // as near as he could get, but there's a machine, a shelf or the end of a wall between him and the very spot: he looks behind it
     // before he looks anywhere else. (You could stand still two steps from him while he searched the whole floor)
     const look = () => {
