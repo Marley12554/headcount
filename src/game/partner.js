@@ -1034,6 +1034,7 @@ export class Partner {
     }
     if (G.state === 'play' && this.mode !== 'flee' && !this.inGap()) intent = this.giveWay(p) || intent;
     const ox = this.pos.x, oz = this.pos.z;
+    { const m = Math.hypot(intent.mx, intent.mz), cs = Math.cos(this.yaw), sn = Math.sin(this.yaw), g = this.going || (this.going = { x: 0, z: 0 }); g.x = m > 0.1 ? (intent.mx * cs + intent.mz * sn) / m : 0; g.z = m > 0.1 ? (-intent.mx * sn + intent.mz * cs) / m : 0; }
     stepBody(this, dt, intent);
     // walking into something it can't pass: if that's a shut door, it opens it, as you would
     if (Math.abs(intent.mz) > 0.1 && this.speed < 0.35) { this.blockT = (this.blockT || 0) + dt; if (this.blockT > 0.25) { this.openDoorAhead(); this.blockT = 0; } } else this.blockT = 0;
@@ -1043,6 +1044,9 @@ export class Partner {
     }
     // and not through you: it stands aside rather than in you
     this.makeRoom(p, dt);
+    { const g = this.going, near = Math.hypot(this.pos.x - p.pos.x, this.pos.z - p.pos.z) < 0.7 && Math.abs(this.pos.y - p.pos.y) < 1.2, on = (this.pos.x - ox) * g.x + (this.pos.z - oz) * g.z;
+      if (this.edgeBy > 0) this.edgeBy = near ? this.edgeBy - dt : 0;
+      else if (near && (g.x || g.z) && on < 0.4 * dt && Math.hypot(p.vel.x, p.vel.y) < 0.3 && g.x * (p.pos.x - this.pos.x) + g.z * (p.pos.z - this.pos.z) > -0.4) { this.byT = (this.byT || 0) + dt; if (this.byT > 0.5) { this.edgeBy = 1.6; this.byT = 0; } } else this.byT = 0; }
     this.zone = this.zoneAt();
     this.updateLook(dt);
     this.animate(dt);
@@ -1068,11 +1072,14 @@ export class Partner {
   }
   // right up against each other: he's the one who shifts, straight back, or round you along whatever he's against
   makeRoom(p, dt) {
-    const Z = this.zone, R = 0.62; if (!Z || !Z.collide || Math.abs(this.pos.y - p.pos.y) > 1.2) return;
+    // (stood still in the only way past, a landing say: he waits a moment, then edges by you)
+    const Z = this.zone, R = this.edgeBy > 0 ? 0.32 : 0.62; if (!Z || !Z.collide || Math.abs(this.pos.y - p.pos.y) > 1.2) return;
     let dx = this.pos.x - p.pos.x, dz = this.pos.z - p.pos.z, d = Math.hypot(dx, dz); if (d >= R) return;
     if (d < 0.02) { dx = p.fwd.x; dz = p.fwd.z; d = Math.hypot(dx, dz) || 1; }
     const a0 = Math.atan2(dx, dz); let to = null;
-    for (let k = 0; k <= 8 && to === null; k++) for (const s of k ? [this.roundK || 1, -(this.roundK || 1)] : [1]) { const a = a0 + s * k * 0.35; if (this.freeAt(p.pos.x + Math.sin(a) * R, p.pos.z + Math.cos(a) * R) && (!k || this.freeAt(p.pos.x + Math.sin(a0 + s * k * 0.175) * R * 0.8, p.pos.z + Math.cos(a0 + s * k * 0.175) * R * 0.8))) { to = s * k * 0.35; if (k) this.roundK = s; break; } }
+    // (you're standing still and he's off somewhere past you: round you the way he's going, never back the way he came)
+    const still = Math.hypot(p.vel.x, p.vel.y) < 0.3, w = still && this.going ? (this.going.x * dz - this.going.z * dx) / d : 0, sides = Math.abs(w) > 0.15 ? [Math.sign(w)] : [this.roundK || 1, -(this.roundK || 1)];
+    for (let k = 0; k <= 8 && to === null; k++) for (const s of k ? sides : [1]) { const a = a0 + s * k * 0.35; if (this.freeAt(p.pos.x + Math.sin(a) * R, p.pos.z + Math.cos(a) * R) && (!k || this.freeAt(p.pos.x + Math.sin(a0 + s * k * 0.175) * R * 0.8, p.pos.z + Math.cos(a0 + s * k * 0.175) * R * 0.8))) { to = s * k * 0.35; if (k) this.roundK = s; break; } }
     const a = a0 + (to === null ? 0 : clamp(to, -5 * dt, 5 * dt)), c = Z.collide(p.pos.x + Math.sin(a) * R, p.pos.z + Math.cos(a) * R, this.r, this.pos.y);
     this.pos.x = c[0]; this.pos.z = c[1];
   }
@@ -1082,7 +1089,7 @@ export class Partner {
     const Z = this.zone; if (!this.enabled || !this.alive || this.dead || this.seizedBy || !Z || !Z.collide || p.zone !== Z || Math.abs(this.pos.y - p.pos.y) > 1.2) { this.pressT = 0; return; }
     this.makeRoom(p, dt);
     const dx = p.pos.x - this.pos.x, dz = p.pos.z - this.pos.z, d = Math.hypot(dx, dz); if (d > 0.7) { this.pressT = 0; return; }
-    if (d >= STOP) return;
+    if (d >= STOP || Math.hypot(p.vel.x, p.vel.y) < 0.2) return; // (he doesn't shove you: only you walking into him)
     const mo = G.monster; this.pressT = (this.pressT || 0) + dt;
     if (this.pressT > 0.4 || (mo && mo.active && Math.hypot(mo.pos.x - p.pos.x, mo.pos.y - p.pos.y, mo.pos.z - p.pos.z) < 12)) return;
     const ux = d > 0.02 ? dx / d : -p.fwd.x, uz = d > 0.02 ? dz / d : -p.fwd.z, c = Z.collide(this.pos.x + ux * STOP, this.pos.z + uz * STOP, p.r, p.pos.y);
