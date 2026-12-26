@@ -577,6 +577,7 @@ export class Brain {
       case 'dormant': this.doDormant(dt); break;
       case 'roam': this.doRoam(dt); break;
       case 'avoid': Shy.doAvoid(this, dt); break;
+      case 'sneakup': Shy.doSneakup(this, dt); break;
       case 'investigate': this.doInvestigate(dt); break;
       case 'search': this.doSearch(dt); break;
       case 'ambush': this.doAmbush(dt); break;

@@ -369,7 +369,8 @@ export const b2 = {
       use() {
         G.setFlag('fuelValve');
         wheel.rotation.z = Math.PI * 3;
-        // fuel moves: gurgle runs along the pipe toward the generator
+        // fuel moves: gurgle runs along the pipe toward the generator, and the lines knock all the way up the building
+        G.noise(VX, floor.y, VZ, 22, 'pipes');
         const pts = [[VX, 2.9, 15.6], [36, 2.9, 14.5], [32.2, 2.9, 13], [38, 2.9, 11.6], [44.5, 2.5, 9.5]];
         pts.forEach((q, i) => G.audio.play('gurgle', { pos: { x: q[0], y: floor.y + q[1], z: q[2] }, dur: 2.2, delay: i * 1.1, vol: 0.9 - i * 0.1 }));
       },

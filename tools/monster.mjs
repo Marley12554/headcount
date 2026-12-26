@@ -161,7 +161,7 @@ await sec(3, 'stealth', `
   if (!saw) fails.push('did not get out of sight');
   if (!active) fails.push('it vanished');
   const E = G.player.eyePos(new G.THREE.Vector3());
-  const hidden = mo.hiddenFrom(E, mo.pos.x, 12, mo.pos.z, [0.6, 1.4, 2.2], 3);
+  const hidden = mo.hiddenFrom(E, mo.pos.x, mo.pos.y, mo.pos.z, [0.6, 1.4, 2.2], mo.level);
   const d = Math.hypot(mo.pos.x - px, mo.pos.z - pz);
   rows.push('after: ' + (hidden ? 'out of your sight' : 'still in your sight') + ', ' + d.toFixed(1) + ' m from you, plan ' + B.plan);
   if (!hidden && B.plan !== 'stalk') fails.push('still in sight after retreating');

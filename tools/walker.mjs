@@ -104,9 +104,24 @@ export const walk = ([mode, seed, mins, clyde, floor, power, tower, climb, react
     } else if (floor < 0) plan.splice(0, 99, [floor, 14], [floor === -2 ? -1 : -2, 2], [floor, 14], [0, 2], [floor, 30]); let legs = 0, fails = 0;
     // out of the safe room, down through one of the low ways (the nearer to nothing in particular: either)
     const leave = () => { const k = { KeyW: true, KeyC: true }, w = rnd() < 0.5 ? [[34.4, 29.5], [37.2, 29.5]] : [[30.4, 29.5], [28, 29.6]]; for (const [x, z] of [...(p.pos.z > 32 ? [[30.6, 33.4], [30.8, 31.6]] : []), ...w]) if (!step(x, z, k, 0.35, 12)) return false; return true; };
+    // the generator, by hand: the panel, dry; the valve; back; and the job, reading each control first, looking round now and then
+    // (first.gen === false: the power just comes on). See sneakup.mjs for this by itself
+    const z_ = () => (p.zone && p.zone.kind === 'floor' ? p.zone.level : null);
+    const genJob = () => {
+      const f = G.world.floors.get(-1), gen = f.gen, P = gen && gen.panel; if (first.gen === false || !P) return false; const d = f.doors.find((q) => q.name === 'gen'); if (d) d.lock = null;
+      const ok = () => G.state === 'play' && mo.state !== 'kill', idle = (s) => { for (let t = 0; t < s && ok(); t += 1 / 30) frame({}); return ok(); }, R = (a, b) => a + rnd() * (b - a), use = () => { const q = G.interact.items.find((o) => o.verb === 'Start the generator'); if (q && q.enabled()) q.use(); };
+      if (!G.flag('fuelValve')) { if (!goTo(30.9, 5.3) || !ok()) return false; use(); idle(1); for (let k = 0; k < 2; k++) { P.hand = true; idle(0.7); P.hand = false; idle(0.6); } P.leave(); if (!ok() || !idle(R(1, 3)) || !goTo(40.7, 15.9) || !idle(2.4)) return false; const v = G.interact.items.find((o) => o.pos && Math.hypot(o.pos.x - 40.75, o.pos.z - 16.6) < 0.4 && (!o.enabled || o.enabled())); if (v) v.use(); idle(R(1, 4)); }
+      if (!goTo(30.9, 5.3) || !ok()) return false; use(); idle(0.6); const t9 = G.t, hist = []; let next = G.t + R(2, 10), until = 0, side = 0, was = -1, lift = 0, tt = 0, slip = rnd() < 0.5, seen = false;
+      while (gen.st < 4 && G.t - t9 < 150 && ok()) { if (!P.open) { use(); if (!P.open) break; }
+        if (!side && G.t > next) { side = rnd() < 0.55 ? 1 : -1; until = G.t + R(1.1, 1.8); FR.looks = (FR.looks || 0) + 1; seen = false; } P.side = side; if (gen.st !== was) { was = gen.st; lift = G.t + R(0.8, 4); }
+        if (side) { P.hand = false; if (mo._s && mo._s.noticed && !seen) { seen = true; FR.shown = (FR.shown || 0) + 1; } if (G.t > until) { side = 0; next = G.t + R(6, 12) * (seen ? 0.4 : 1); } } else { tt += 1 / 30; hist.push(gen.hz); const lag = hist[Math.max(0, hist.length - 7)] < 60; P.hand = gen.st === 2 ? lag && G.t - lift > -3 && !(slip && tt % 60 < 0) : G.t < lift ? false : gen.st === 0 ? tt % 1.6 < 0.85 : gen.st === 1 ? tt % 5 > 0.15 : tt % 1.5 > 0.4; }
+        frame({}); }
+      P.side = undefined; P.hand = undefined; if (ok()) { idle(2.5); if (P.open) P.leave(); } return gen.st >= 4;
+    };
     try { if (first) { for (let guard = 0; FR.i < first.stages.length && guard < 4000; guard++) {
       if (G.t - t0 > mins * 60) break; const Q = first.stages[FR.i];
-      if (Q.power && !G.flag('power')) { G.game.powerOn(); for (const f of G.world.floors.values()) for (const d of f.doors) d.lock = null; for (const w of G.world.stairs) for (let L = -1; L <= 2; L++) { const d = w.door(L); if (d && d.lock && d.lock.type !== 'blocked') d.lock = null; } }
+      if (Q.power && !G.flag('power') && !(FR.gen >= 9) && z_() === -1 && G.state === 'play' && !inSafe()) { FR.gen = (FR.gen || 0) + 1; if (genJob()) FR.genOk = FR.T; else if (G.state === 'play' && FR.gen < 9) { (FR.gwhy = FR.gwhy || []).push(`${p.pos.x.toFixed(0)},${p.pos.z.toFixed(0)}${M.flee ? ' fleeing' : ''} ${(M.wl || []).slice(-1)}`); look(1); if (G.state === 'play' && !(mo.level === -1 && Math.hypot(mo.pos.x - 25, mo.pos.z - 10.5) < 10)) G.game.tp(25, -4, 10.5, -1.57, 0); /* (caught on a stair door's leaf, which people aren't) */ last = null; continue; } if (G.state !== 'play') continue; }
+      if (Q.power && !FR.on) { FR.on = true; if (!G.flag('power')) G.game.powerOn(); for (const f of G.world.floors.values()) for (const d of f.doors) d.lock = null; for (const w of G.world.stairs) for (let L = -1; L <= 2; L++) { const d = w.door(L); if (d && d.lock && d.lock.type !== 'blocked') d.lock = null; } }
       if (G.state !== 'play') { for (let k = 0; k < 900 && G.state !== 'play'; k++) frame({}); FR.back.push({ t: +FR.T.toFixed(0), i: FR.i }); FR.wait = first.wait ?? 4; continue; }
       if (inSafe()) { const b = FR.back[FR.back.length - 1]; while (FR.wait > 0 && G.state === 'play') { FR.wait -= 1 / 30; frame({}); } if (leave() || !inSafe()) { if (b && b.out === undefined) { b.out = FR.T; b.d = mo.level === -1 && B.where === 'floor' ? +mo.pos.distanceTo(p.pos).toFixed(0) : 'L' + (mo.level ?? B.where); } } else frame({}); continue; }
       const z0 = p.zone, a = FR.T, L = z0 && z0.kind === 'floor' ? z0.level : null;
