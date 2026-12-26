@@ -2,7 +2,7 @@
 // there, do the job with your back to the room, looking over your shoulder now and then, and go on. How often does a look
 // show it, how much warning is there, how often does it end badly, and does it ever get anywhere but on foot?
 // (the generator has its own: sneakup.mjs)
-// usage: npm run dev && NO_DRAW=1 CHROME_PATH=... node tools/workup.mjs wall|roof [seeds=1-8] [peek=some|ears|often|never] (ears: some, and looks round when they hear it, mostly the right way) [quick|green] [clyde] [escape] (off it by the red X, and away, the moment they see it or hear it) [log] [mood=right] [bold=0|1]   or: workup.mjs wall|roof close
+// usage: npm run dev && NO_DRAW=1 CHROME_PATH=... node tools/workup.mjs wall|roof [seeds=1-8] [peek=some|ears|often|never] (ears: some, and looks round when they hear it, mostly the right way) [quick|green] [clyde] [nopad] (never picks up the notepad; else it's read through at the start and glanced at at each new stage) [escape] (off it by the red X, and away, the moment they see it or hear it) [log] [mood=right] [bold=0|1]   or: workup.mjs wall|roof close
 import { open } from './harness.mjs';
 import { getOut, escLine, escSum } from './getout.mjs';
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(k + '=')) || `${k}=${d}`).slice(k.length + 1), has = (k) => process.argv.includes(k), site = has('roof') ? 'roof' : 'wall';
@@ -47,7 +47,7 @@ if (close_) {
 }
 for (let seed = s0; seed <= (s1 || s0); seed++) {
   if (seed > s0) await fresh(); await ev(lib); await ev(getOut);
-  const r = await ev(([seed, site, kind, clyde, quick, LOG, mood, bold, green, escape]) => {
+  const r = await ev(([seed, site, kind, clyde, quick, LOG, mood, bold, green, escape, pad]) => {
     const G = __G, T = G.tower, mo = G.monster, B = mo.brain, p = G.player, I = G.input, R = (x, y) => x + Math.random() * (y - x), roof = site === 'roof'; W.seed(seed); W.night(site, clyde);
     const f = W.f, S = G.roofST, n = Math.random() < 0.35 ? 1 : 2, at = roof ? [37.3, 3.1] : [n === 1 ? 10.5 : 14.5, 25.2];
     const out = { seed, jumps: 0, looks: 0, shown: 0, seenAt: [], sign: null, work: 0, front: 0, mood: '-', caught: null, near: 99, arrive: null, plans: {} }; let last = null, working = false, t0 = 0, K = null, phase = 'on the way';
@@ -71,15 +71,16 @@ for (let seed = s0; seed <= (s1 || s0); seed++) {
       if (roof) { const k = W.item((q) => q.keyFor && q.keyFor() === 'bmukey'); if (!k) { out.broke = 'no key switch'; return; } k.use(); if (!wait(R(1.4, 3))) return; }
       const it = () => W.item((q) => (roof ? q.platform : q.patch === n)); if (!it()) { out.broke = 'nothing to do there'; return; } it().use(); const a = G.atWork; if (!a) { out.broke = 'not at it'; return; } working = true; t0 = G.t;
       const hurt = { hurt: () => { const s = G.Save.now(), m = JSON.stringify(s).match(/"hurt":(\{[^}]*\})/); return (m && JSON.parse(m[1])[n]) || [0, 0]; } }, hand = W.hand(site, quick, green), done = () => (roof ? S.deployed : !G.interact.items.some((q) => q.patch === n && (q.enabled() || a.open)));
-      const gap = () => (kind === 'often' ? R(2.5, 4.5) : kind === 'never' ? 1e9 : R(4.5, 8)); let next = G.t + gap() * R(0.5, 1), until = 0, side = 0, lastSide = 0, shown = false, hq = 0, hv = null; const wc = { hurt: () => { if ((hq -= 1) < 0) { hq = 6; hv = hurt.hurt(); } return hv; } };
-      while (!done() && G.t - t0 < 120) {
+      const gap = () => (kind === 'often' ? R(2.5, 4.5) : kind === 'never' ? 1e9 : R(4.5, 8)); let rd = pad ? R(13, 20) : 0, stage = 0, next = G.t + (kind === 'never' ? 1e9 : rd) + gap() * R(0.2, 0.7), until = 0, side = 0, lastSide = 0, shown = false, hq = 0, hv = null; const wc = { hurt: () => { if ((hq -= 1) < 0) { hq = 6; hv = hurt.hurt(); } return hv; } };
+      while (!done() && G.t - t0 < 160) {
         if (!a.open) break;
+        if (pad) { const s2 = roof ? (S.s < 1.5 ? 0 : S.s < 6.5 ? 1 : 2) : wc.hurt()[0] < 1 ? 0 : 1; if (s2 !== stage) { stage = s2; rd = Math.max(rd, R(2, 4)); } }
         if (kind === 'ears' && K && K.signs > (out.sg || 0)) { out.sg = K.signs; if (!side && Math.random() < 0.65) { next = Math.min(next, G.t + R(0.5, 1.8)); const dx = mo.pos.x - p.pos.x, dz = mo.pos.z - p.pos.z, onRight = roof ? dz > Math.abs(dx) * 0.6 : dx < 0; if (Math.random() < 0.8) lastSide = onRight ? -1 : 1; } }
         if (!side && G.t > next) { side = lastSide = lastSide ? -lastSide : Math.random() < 0.55 ? 1 : -1; /* (one side, then the other) */ until = G.t + R(1.0, 1.7); out.looks++; shown = false; }
         if (side) { a.side = side; a.hand = false; if (mo._s && mo._s.noticed && !shown && Math.abs(a.peek) > 0.3) { shown = true; out.shown++; out.seenAt.push([+(G.t - t0).toFixed(0), side > 0 ? 'R' : 'L', +mo.pos.distanceTo(p.pos).toFixed(1), B.plan]); until = Math.max(until, G.t + R(0.5, 1.6)); }
           if (LOG && G.t > until) { const q = mo._s || {}; (out.pk || (out.pk = [])).push(`${(G.t - t0).toFixed(0)}s ${side > 0 ? 'R' : 'L'} it ${B.where} ${mo.level} ${mo.pos.x.toFixed(1)},${mo.pos.z.toFixed(1)} ${B.plan} ${B.pd.phase || ''}${B.pd.i ?? ''} on ${q.onScreen} face ${q.faceVis} body ${q.bodyVis} lit ${q.lit} noticed ${q.noticed}`); }
-          if (G.t > until) { side = 0; next = G.t + gap() * (shown ? 0.4 : 1); a.side = 0; } } else { a.side = 0; a.hand = hand(1 / 30, wc); }
-        if (escape && ((side && shown) || (K && K.signs > (out.sg2 || 0)))) { const saw = side && shown; working = false; window.getOut({ tick, a, f, R, out, how: saw ? 'saw' : 'heard' }); return; }
+          if (G.t > until) { side = 0; next = G.t + gap() * (shown ? 0.4 : 1); a.side = 0; } } else if (rd > 0) { a.side = 0; a.hand = false; if (!a.reading && a.pad) a.pad.set(true); rd -= 1 / 30; out.read = (out.read || 0) + 1 / 30; if (rd <= 0 && a.pad) a.pad.set(false); } else { a.side = 0; a.hand = hand(1 / 30, wc); }
+        if (escape && ((side && shown) || (K && K.signs > (out.sg2 || 0)))) { const saw = side && shown; out.padUp = !!a.reading; working = false; window.getOut({ tick, a, f, R, out, how: saw ? 'saw' : 'heard' }); return; }
         if (!tick()) return;
       }
       out.done = done(); a.side = undefined; a.hand = undefined; working = false; phase = 'after'; if (!wait(1.6 + (roof ? R(0, 3) : 0))) return; if (a.open) a.leave();
@@ -87,10 +88,10 @@ for (let seed = s0; seed <= (s1 || s0); seed++) {
         if (!walk(39.7, 1.7)) return; if (!wait(0.3)) return; const g = W.near(40, W.y + 0.95, 0.69, 0.3); if (!g) { out.broke = 'no gate'; return; } g.use(); if (!wait(1.8)) return; const b = W.near(39.5, W.y + 0.7, -0.25, 0.5); if (!b) { out.broke = 'cannot board: ' + JSON.stringify({ g: !!g, open: S.gateOpen, dep: S.deployed, slew: S.slewing, me: p.pos.toArray().map((v) => +v.toFixed(1)), items: G.interact.items.filter((q) => { const o = typeof q.pos === 'function' ? q.pos() : q.pos; return o && Math.hypot(o.x - 39.5, o.z) < 2 && Math.abs(o.y - W.y) < 2; }).map((q) => { const o = typeof q.pos === 'function' ? q.pos() : q.pos; return [o.x, o.y - W.y, o.z].map((v) => +v.toFixed(2)).join() + ' ' + (!q.enabled || !!q.enabled()); }) }); return; } b.use(); if (!wait(2.8)) return; S.dir = -1; for (let t = 0; t < 14 && !G.director.finale; t += 1 / 30) if (!tick()) return; out.away = !!G.director.finale; S.dir = 0;
       } else { if (!wait(0.6)) return; walk(at[0], 28.4); wait(22); }
     };
-    go(); const s = B.k.work; if (s) Object.assign(out, { site: s.site, mood: s.mood, bold: s.bold, times: s.times, signs: s.signs }); out.work = +out.work.toFixed(0); out.front = +out.front.toFixed(1); out.near = +out.near.toFixed(1); if (out.caught !== null) { out.warn = out.sign === null ? 0 : +(out.caught - out.sign).toFixed(0); out.caughtAt = t0 ? +(out.caught - t0).toFixed(0) : -1; out.during = working; } if (LOG) out.log = B.log.slice(-40); return out;
-  }, [seed, site, kind, has('clyde'), has('quick'), LOG, arg('mood', ''), arg('bold', ''), has('green'), has('escape')]);
+    go(); const s = B.k.work; if (s) Object.assign(out, { site: s.site, mood: s.mood, bold: s.bold, times: s.times, signs: s.signs }); out.work = +out.work.toFixed(0); out.front = +out.front.toFixed(1); out.near = +out.near.toFixed(1); if (out.caught !== null) { out.warn = out.sign === null ? 0 : +(out.caught - out.sign).toFixed(0); out.caughtAt = t0 ? +(out.caught - t0).toFixed(0) : -1; out.during = working; out.padUp = !!(G.atWork && G.atWork.reading); } if (LOG) out.log = B.log.slice(-40); return out;
+  }, [seed, site, kind, has('clyde'), has('quick'), LOG, arg('mood', ''), arg('bold', ''), has('green'), has('escape'), !has('nopad')]);
   rows.push(r); if (r.jumps || r.broke) bad++;
-  console.log(`seed ${r.seed} from ${r.from}: ${r.mood}${r.bold ? ' bold' : ''}, ${r.work} s at it${r.done ? '' : ' (not done)'}, ${r.looks} looks, ${r.shown} showed it ${JSON.stringify(r.seenAt)}, nearest ${r.near} m (there after ${r.arrive} s), seen without looking round ${r.front} s, signs ${r.signs}${r.away ? ', got away' : ''}${has('escape') ? escLine(r.esc) : ''}${r.caught !== null ? `, CAUGHT ${r.how} at ${r.caughtAt} s, ${r.warn} s after the first sign` : ''}${r.jumps ? `, JUMPS ${r.jumps}` : ''}${r.broke ? ' BROKE: ' + r.broke : ''} ${JSON.stringify(r.plans)}`);
+  console.log(`seed ${r.seed} from ${r.from}: ${r.mood}${r.bold ? ' bold' : ''}, ${r.work} s at it${r.done ? '' : ' (not done)'}, ${r.looks} looks, ${r.shown} showed it ${JSON.stringify(r.seenAt)}, nearest ${r.near} m (there after ${r.arrive} s), seen without looking round ${r.front} s, signs ${r.signs}${r.away ? ', got away' : ''}${has('escape') ? escLine(r.esc) : ''}${r.caught !== null ? `, CAUGHT ${r.how} at ${r.caughtAt} s, ${r.warn} s after the first sign${r.padUp ? ', reading' : ''}` : ''}${r.jumps ? `, JUMPS ${r.jumps}` : ''}${r.broke ? ' BROKE: ' + r.broke : ''} ${JSON.stringify(r.plans)}`);
   if (r.pk) console.log('   looks: ' + r.pk.join('\n          ')); if (r.log) console.log('   ' + r.log.join('\n   '));
 }
 const n = rows.length, A = (k) => rows.reduce((q, r) => q + (typeof k === 'string' ? +r[k] || 0 : +k(r)), 0);

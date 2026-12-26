@@ -16,6 +16,9 @@ export async function open({ w = 960, h = 540, touch = false, query = '', init =
   page.on('console', (m) => { if (m.type() === 'error') errs.push('error: ' + m.text()); else if (m.text().startsWith('[t]')) console.log(m.text()); });
   page.on('pageerror', (e) => errs.push('pageerror: ' + e.message + '\n' + (e.stack || '').split('\n').slice(0, 5).join('\n')));
   if (init) await page.addInitScript(init);
+  // (NO_DRAW, from the first moment and after every reload: the draw calls themselves do nothing. A test that loads the page afresh
+  // for every go used to draw the title screen each time, which took far longer than the go)
+  if (process.env.NO_DRAW) await page.addInitScript(() => { for (const C of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) if (C) for (const k of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) if (C.prototype[k]) C.prototype[k] = () => {}; });
   await page.goto(file);
   await page.waitForFunction(() => document.getElementById('loading').classList.contains('hidden') || document.getElementById('loadmsg').textContent.startsWith('error'), null, { timeout: 180000 });
   // NO_TREES=1: hide the woods' instanced trees and plants (their own audit covers them), for long scripted runs
