@@ -35,6 +35,7 @@ const SHADOW_MAP = { low: 512, high: 1024, ultra: 2048 };
 
 // the crickets' bus level outside (see cricketBus)
 const CRICKETS = 0.14;
+const SECRETS = ['tran', 'cred', 'transcript', 'ref', 'haverly']; // the notes the ending counts
 export class Game {
   constructor() {
     this.titleT = 0;
@@ -392,7 +393,7 @@ export class Game {
     const p = G.player, c = G.checkpoint;
     G.ui.fadeBlack(1, fromMenu ? 300 : 0);
     const go = () => {
-      G.world.special = null;
+      G.world.special = null; if (G.roofST && G.roofST.back) G.roofST.back();
       p.camAnim = null; p.lockMove = false; p.lockLook = false; p.lookLimit = null; p.forced = null;
       p.setPose(c.x, c.y, c.z, c.yaw);
       p.zone = G.world.zoneFor(p.pos, p.zone);
@@ -415,12 +416,12 @@ export class Game {
     G.state = 'end';
     Save.stopSaving(); // it's over: nothing to go back to
     const off = G.flag('indexOff');
-    const found = ['lena', 'tran', 'cred', 'transcript', 'ref', 'haverly'].filter((k) => G.secrets[k]).length;
+    const found = SECRETS.filter((k) => G.secrets[k]).length;
     const t = Math.floor(this.playT || 0), mm = Math.floor(t / 60), ss = String(t % 60).padStart(2, '0');
     const hh = mm >= 60 ? Math.floor(mm / 60) + ':' + String(mm % 60).padStart(2, '0') : String(mm);
     $('endText').innerHTML = `<div class="tt">HEADCOUNT</div>`
       + `<div class="ecount"><span>IN BUILDING</span><b>${off ? 0 : 1}</b></div>`
-      + `<div class="small">${found} / 6 &nbsp;·&nbsp; ${hh}:${ss}</div>`
+      + `<div class="small">${found} / ${SECRETS.length} &nbsp;·&nbsp; ${hh}:${ss}</div>`
       + `<div id="againBtn" class="btn small hidden">Begin again</div>`;
     G.audio.setDuck(0.0, 2.2);
     const el = $('ending');

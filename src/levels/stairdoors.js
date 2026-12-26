@@ -1,5 +1,5 @@
 // The stair doors' rules per level, for each stairwell, and the chain on the roof's.
-import { CLAIMS, RECORDS, PEOPLE, DATA, EXEC, ROOF } from '../world/tower.js';
+import { BASEMENT, PEOPLE, EXEC, ROOF } from '../world/tower.js';
 import * as THREE from 'three';
 import { Builder } from '../world/builder.js';
 import { STAIR as S } from '../world/mapdraw.js';
@@ -13,15 +13,10 @@ import { slatTex } from './lobby.js';
 export function stairConfig(place) {
   const doors = {};
   for (let L = place.min; L <= place.max; L++) {
-    if (L === -2) doors[L] = { lock: null, plate: 'MECHANICAL' };
-    else if (L === -1) doors[L] = { lock: null, plate: 'PARKING' };
+    if (L === BASEMENT) doors[L] = { lock: null, plate: 'MECHANICAL' };
     else if (L === 0) doors[L] = { lock: null, plate: 'LOBBY · EXIT' };
-    else if (L === CLAIMS && place.id === 'B') doors[L] = { lock: { type: 'oneway', side: -1 }, plate: 'CLAIMS' }; // (Stair A's is barricaded)
-    else if (L === CLAIMS) doors[L] = { lock: { type: 'blocked' }, barricade: true, plate: 'CLAIMS', monsterOk: false };
-    else if (L === RECORDS) doors[L] = { lock: { type: 'oneway', side: -1 }, plate: 'RECORDS' };
     else if (L === PEOPLE) doors[L] = { lock: { type: 'jammed' }, plate: 'PEOPLE & CULTURE' };
-    else if (L === DATA) doors[L] = { lock: { type: 'card', side: 1, card: 'badge3', free: true, keep: true }, reader: { side: 1 }, plate: 'DATA CENTER' };
-    else if (L === EXEC) doors[L] = { lock: { type: 'card', side: 1, flag: 'maint', free: true, keep: true }, reader: { side: 1 }, plate: 'EXECUTIVE' };
+    else if (L === EXEC) doors[L] = { lock: { type: 'card', side: 1, card: 'card2', free: true, keep: true }, reader: { side: 1 }, plate: 'EXECUTIVE' };
     else if (L === ROOF) doors[L] = { lock: { type: 'chain', side: 1 }, plate: 'ROOF', chain: true };
   }
   return { doors };

@@ -1,4 +1,4 @@
-import { PEOPLE, RECORDS, ROOF } from './tower.js';
+import { BASEMENT, PEOPLE, ROOF } from './tower.js';
 import * as THREE from 'three';
 import { Builder } from './builder.js';
 import * as P from './props.js';
@@ -180,7 +180,7 @@ export class Stairwell {
       B.plane(pm, S.x0 + 0.005, y + 1.55, 19.55, 0.34, 0.255, Math.PI / 2);
       // emergency light at landing
       P.emergLight(B, S.x0 + 0.04, y + 2.45, SD.a0 + 0.6, -Math.PI / 2);
-      this.fixtures.push({ pos: new THREE.Vector3(T.X(S.x0 + 0.4), y + 2.4, T.Z(SD.a0 + 0.6)), color: 0xffe2b8, intensity: 10, dist: 9, stair: this, level: L, on: () => G.flag('power') && L !== PEOPLE, flicker: L === RECORDS ? 'dying' : L % 5 === 2 ? 'buzz' : 'steady' });
+      this.fixtures.push({ pos: new THREE.Vector3(T.X(S.x0 + 0.4), y + 2.4, T.Z(SD.a0 + 0.6)), color: 0xffe2b8, intensity: 10, dist: 9, stair: this, level: L, on: () => G.flag('power') && L !== PEOPLE, flicker: L === BASEMENT ? 'dying' : L % 5 === 2 ? 'buzz' : 'steady' });
     }
     // shaft walls (inner faces) with door openings on west wall
     const wall = 'wall_stair';

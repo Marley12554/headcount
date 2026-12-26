@@ -1,5 +1,6 @@
-// B2: mechanical. The generator won't run until fuel reaches it; the fuel valve is in a room
-// that was locked from the inside. The pipe overhead shows the way.
+// The basement: mechanical. The generator won't run until fuel reaches it, and the valve is shut, in Fuel Storage.
+// The pipe overhead shows the way.
+import { BASEMENT, floorName } from '../world/tower.js';
 import * as THREE from 'three';
 import * as P from '../world/props.js';
 import { R0, R90, R180, R270 } from '../world/props.js';
@@ -8,7 +9,7 @@ import { canvasTex, label } from '../render/textures.js';
 import { G } from '../game/state.js';
 import { keep } from '../game/save.js';
 import { note, pickup, sign, pipeLabel, tween, wait } from '../game/things.js';
-import { coreDressing, serviceRooms, emergency, powerTroffers, exitFixture, screen, climb, pipeRun, pipeCap, pipeCollar, pipeFlange, pipeValve, pipeHangers, pipeTrapeze, pipeHelpCyl, sprinklerHead } from './common.js';
+import { coreDressing, serviceRooms, emergency, powerTroffers, exitFixture, screen, pipeRun, pipeCap, pipeCollar, pipeFlange, pipeValve, pipeHangers, pipeTrapeze, pipeHelpCyl, sprinklerHead } from './common.js';
 import { mulberry32, clamp, damp, easeOut } from '../util.js';
 import { b2North } from './b2north.js';
 import { makePuddle } from '../world/puddle.js';
@@ -42,7 +43,7 @@ let corridorPuddle = null;
 export const b2 = {
   // the basement runs 16 m out under the front plaza (see b2north.js)
   map: { w: 48, h: 52, z0: -16 }, foot: [[0.4, -15.6, 47.6, 35.6]],
-  level: -2, name: 'B2', H: 3.4, reverb: 'garage', wet: 0.4, noWindows: true,
+  level: BASEMENT, name: floorName(BASEMENT), H: 3.4, reverb: 'garage', wet: 0.4, noWindows: true,
   walls: ['wall_conc', 'wall_base', 'wall_rest', 'wall_core'],
   floors: ['fl_conc', 'fl_conc_wet', 'fl_tile', 'fl_lino'],
   surf: ['conc', 'wet', 'tile', 'conc'],
@@ -55,14 +56,13 @@ export const b2 = {
     [29, 28, 47, 35, { floor: 1 }],
   ],
   surface(x, z) { if (inFlood(x, z)) return 'water'; return (corridorPuddle && corridorPuddle.at(x, z)) || null; },
-  skipCeil: (x, z) => x === 46 && z === 15,
   // the room tone only. What else you hear down here comes from where it is: the water in the pump room, the
   // drip in the corridor, the transformer and the transfer switch once there's power, the generator. (There used
   // to be a hiss everywhere on the floor, a band of noise standing in for the water, which read as static)
   amb: () => ({ room: 0.3, water: 0, hum: G.flag('power') ? 0.006 : 0 }),
   draw(m) {
     m.perimeter('#');
-    m.core(-2);
+    m.core(BASEMENT);
     m.rect(0, 0, 12, 12); m.set(12, 10, 't'); m.set(12, 4, 'x');
     m.rect(16, 0, 29, 8); m.set(20, 8, 'r'); // the office, and a hall past its west end to the tunnels
     m.rect(29, 0, 47, 12); m.set(29, 10, 'g'); m.set(34, 12, 'h');
@@ -91,7 +91,7 @@ export const b2 = {
     t: { kind: 'steel' }, x: { kind: 'steel' }, r: {},
     g: { kind: 'steel', lock: { type: 'key', id: 'genkey' }, name: 'gen' },
     h: { kind: 'steel', lock: { type: 'oneway', side: -1 } },
-    u: { kind: 'steel', lock: { type: 'oneway', side: 1 }, name: 'fuel' },
+    u: { kind: 'steel', name: 'fuel' },
     i: { kind: 'steel' }, y: { kind: 'steel' }, w: { kind: 'steel' }, z: { kind: 'steel', lite: true }, n: { kind: 'steel' }, m: { kind: 'steel' },
   },
   build(floor, B, g) {
@@ -99,7 +99,7 @@ export const b2 = {
     const r = mulberry32(22);
     coreDressing(floor, B, g, { seed: 3, restrooms: false });
     serviceRooms(floor, B, g, { seed: 3 });
-    sign(B, 'B2 · MECHANICAL', 18.398, 2.3, 17.0, -Math.PI / 2, 0.8, 0.12, { bg: '#2a2c2e' });
+    sign(B, floorName(BASEMENT) + ' · MECHANICAL', 18.398, 2.3, 17.0, -Math.PI / 2, 0.8, 0.12, { bg: '#2a2c2e' });
 
     // ---------------- corridors: pipes overhead ----------------
     // chilled water: drops out of the slab, runs the corridor, and goes back up (around the switchgear room)
@@ -466,9 +466,9 @@ export const b2 = {
     // and goes into the tank's end. The valve is on the drop, its wheel facing you as you come in
     const VX = 40.75, VZ = 16.8, VY = 1.25;
     pipeRun(B, 'pipe_yellow', [[40.3, 2.95, 14.5], [VX, 2.95, 14.5], [VX, 2.95, VZ], [VX, 0.95, VZ], [41.25, 0.95, VZ]], 0.045);
-    pipeRun(B, 'pipe_yellow', [[43.4, 1.8, 16.8], [43.4, H, 16.8]], 0.05); // up through the slab to the fill room
+    pipeRun(B, 'pipe_yellow', [[43.4, 1.8, 16.8], [43.4, H, 16.8]], 0.05); // up through the slab, out to the fill point in the yard
     pipeCollar(B, 'pipe_yellow', [43.4, H, 16.8], [43.4, 1.8, 16.8], 0.05);
-    pipeLabel(B, 'FILL ▲ FROM B1', 43.4, 2.6, 16.8, Math.PI / 2, { w: 0.5, r: 0.05, axis: 'y' });
+    pipeLabel(B, 'FILL ▲ FROM YARD', 43.4, 2.6, 16.8, Math.PI / 2, { w: 0.5, r: 0.05, axis: 'y' });
     // valve wheel on the supply line: the body on the drop, the stem out toward the room, the wheel facing north
     const WZ = VZ - 0.18;
     const wheel = new THREE.Group(); wheel.position.set(VX, VY, WZ); // (the floor's group sits at the floor's height)
@@ -498,28 +498,6 @@ export const b2 = {
         // fuel moves: gurgle runs along the pipe toward the generator
         const pts = [[VX, 2.9, 15.6], [36, 2.9, 14.5], [32.2, 2.9, 13], [38, 2.9, 11.6], [44.5, 2.5, 9.5]];
         pts.forEach((q, i) => G.audio.play('gurgle', { pos: { x: q[0], y: floor.y + q[1], z: q[2] }, dur: 2.2, delay: i * 1.1, vol: 0.9 - i * 0.1 }));
-      },
-    });
-    // ladder to the hatch above
-    for (const z of [15.25, 15.75]) { B.box('yellow_metal', 46.85, 0, z, 0.05, H, 0.05); for (const y of [0.4, 1.8, 3.0]) B.box('yellow_metal', 47.13, y, z, 0.55, 0.04, 0.04); }
-    for (let y = 0.3; y < H; y += 0.3) B.box('yellow_metal', 46.85, y, 15.5, 0.04, 0.03, 0.5);
-    for (const [x0, z0, x1, z1] of [[46, 15, 46.02, 16], [46.98, 15, 47, 16], [46, 15, 47, 15.02], [46, 15.98, 47, 16]]) B.box('wall_conc', (x0 + x1) / 2, H, (z0 + z1) / 2, x1 - x0 + 0.008, 0.62, z1 - z0 + 0.008);
-    g.rasterBox(46.75, 15.15, 47.4, 15.85, H, { occ: false });
-    floor.interact({
-      pos: new THREE.Vector3(46.85, floor.y + 1.5, 15.5), radius: 0.35, reach: 1.7,
-      use() {
-        const up = () => climb({
-          p0: { x: 46.3, y: floor.y + 1.62, z: 15.5 }, p1: { x: 46.45, y: -4 + 1.62, z: 15.5 }, yaw0: -Math.PI / 2, yaw1: Math.PI / 2,
-          pitch0: 0.5, pitch1: 0, dur: 2.8, end: { x: 45.55, y: -4, z: 15.5, yaw: Math.PI / 2 },
-        });
-        if (!G.flag('hatchOpen')) {
-          // shoulder the lid open from below
-          G.audio.play('creak', { pos: { x: 46.5, y: -4, z: 15.5 }, f: 90, vol: 0.5, dur: 0.8 });
-          G.setFlag('hatchOpen');
-          const b1f = G.world.floors.get(-1);
-          if (b1f && b1f.setHatch) tween(0.9, (k) => { b1f.setHatch(1 - Math.pow(1 - k, 3)); });
-        }
-        up();
       },
     });
     P.boxes(B, g, 41.9, 13.4, { n: 3, seed: 57, spread: 0.5 });
@@ -698,8 +676,8 @@ export const b2 = {
         loops.xfmr.occl(inElec ? 0 : 0.75); loops.ats.occl(inGen ? 0 : 0.75);
         const gl = floor.genLoop;
         if (gl) {
-          // (from the stairwell on this level it's behind its door, from B1 through the slab)
-          const v = here ? (inGen ? 1.4 : 0.9) : L === -2 ? 0.6 : L === -1 ? 0.25 : 0, o = here ? (inGen ? 0 : 0.7) : L === -2 ? 0.85 : 0.92;
+          // (from the stairwell on this level it's behind its door, from the lobby through the slab)
+          const v = here ? (inGen ? 1.4 : 0.9) : L === BASEMENT ? 0.6 : L === 0 ? 0.25 : 0, o = here ? (inGen ? 0 : 0.7) : L === BASEMENT ? 0.85 : 0.92;
           if (gl.lastV !== v) { gl.lastV = v; gl.set(v, 0.6); }
           if (gl.lastO !== o) { gl.lastO = o; gl.occl(o); }
         }

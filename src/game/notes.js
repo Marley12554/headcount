@@ -1,5 +1,5 @@
-import { CLAIMS, RECORDS, PEOPLE, DATA, EXEC, TOP, LIFT_TOP, floorName } from '../world/tower.js';
-const [C, R, P, D, X] = [CLAIMS, RECORDS, PEOPLE, DATA, EXEC].map(floorName); // the floors' numbers
+import { CLAIMS, PEOPLE, EXEC, TOP, LIFT_TOP, BASEMENT, floorName } from '../world/tower.js';
+const [B, C, P, X] = [BASEMENT, CLAIMS, PEOPLE, EXEC].map(floorName), R = 'Records', D = 'the data center'; // (C, R, D: only in notes that aren't in the building now) // the floors' numbers
 
 // Every document in the building. html is rendered on the paper overlay.
 export const NOTES = {
@@ -44,15 +44,11 @@ export const NOTES = {
 <table>
 <tr><td>R</td><td>Roof · BMU · Mechanical</td></tr>
 <tr><td>${X}</td><td>Executive Offices</td></tr>
-<tr><td>${D}</td><td>Data Center — Authorized Personnel</td></tr>
 <tr><td>${P}</td><td>People &amp; Culture <i>(renovation)</i></td></tr>
-<tr><td>${R}</td><td>Records &amp; Archive</td></tr>
-<tr><td>${C}</td><td>Claims — Open Office</td></tr>
 <tr><td>L</td><td>Lobby · Security</td></tr>
-<tr><td>B1</td><td>Parking</td></tr>
-<tr><td>B2</td><td>Mechanical · Emergency Generator</td></tr>
+<tr><td>${B}</td><td>Mechanical · Emergency Generator</td></tr>
 </table>
-<p style="margin-top:12px;font-size:12px">Elevator 1 serves B2–${floorName(LIFT_TOP)}. Elevator 2 out of service.<br>Stair A serves all floors and the roof. Stair B serves B2–${floorName(TOP)}. Re-entry is from the floor side only except L, B1, B2.</p>`,
+<p style="margin-top:12px;font-size:12px">Elevator 1 serves ${B}–${floorName(LIFT_TOP)}. Elevator 2 out of service.<br>Stair A serves all floors and the roof. Stair B serves ${B}–${floorName(TOP)}. Re-entry is from the floor side only except L and ${B}.</p>`,
   },
   g_mail: {
     style: 'email',

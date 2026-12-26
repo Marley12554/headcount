@@ -1,6 +1,6 @@
 // Decides when the thing comes to look, how bold it is, and when it is allowed to stop looking.
 // Nothing here is a scripted scare: it only chooses a kind of visit and lets the monster find its own spot.
-import { UPPER, ROOF } from '../world/tower.js';
+import { PEOPLE, EXEC, ROOF } from '../world/tower.js';
 import { G } from '../game/state.js';
 import { clamp } from '../util.js';
 
@@ -21,9 +21,7 @@ export class Director {
   }
   get phase() {
     if (!G.flag('power')) return 0;
-    if (G.flag('maint')) return 3;
-    const up = UPPER.filter((L) => this.visited.has(L)).length;
-    return up >= 2 ? 2 : 1;
+    return this.visited.has(EXEC) ? 3 : this.visited.has(PEOPLE) ? 2 : 1;
   }
   canHunt() { return this.phase >= 2 && !this.finale; }
   // it no longer sends the thing anywhere: the thing walks the building on its own (see brain.js). This only
@@ -31,16 +29,10 @@ export class Director {
   update(dt) {
     const mo = G.monster, p = G.player;
     if (!mo || G.state !== 'play') return;
-    // you got on to the way down and thought better of it: it isn't over after all, and it's still in the building
-    const R = G.roofST;
-    if (this.finale && !mo.finale && R && !R.riding && !R.stepping && !R.landed && !R.steppedOff) {
-      this.finale = false; mo.comeBack();
-      if (R.on) this.arm('roof', rand(9, 14));
-    }
     if (this.finale) return;
     const z = p.zone, k = z ? z.kind : 'outside';
     if (k !== 'outside' && k !== 'gondola') this.insideT += dt;
-    if (k === 'floor') this.visited.add(z.level);
+    if (k === 'floor' && !this.visited.has(z.level)) { this.visited.add(z.level); if (z.level === EXEC) this.onEvent('exec'); }
     if (this.pending) {
       this.pending.t -= dt;
       if (this.pending.t <= 0) { const f = this.pending.fn; this.pending = null; f(); }
@@ -63,14 +55,14 @@ export class Director {
   onNoticed(state, d) { this.boldness = clamp(this.boldness + 0.03, 0.1, 0.92); }
   onHunt() { this.hunts++; this.cool = 9999; }
   onKill() { this.boldness = clamp(this.boldness - 0.2, 0.1, 0.92); }
-  onRespawn() { this.pending = null; }
+  onRespawn() { this.pending = null; if (this.finale && !(G.roofST && G.roofST.steppedOff)) { this.finale = false; if (G.monster) G.monster.finaleUndo(); } }
   // something it will do about what you did, in t seconds
   arm(what, t, L) { this.pending = { what, t, L, fn: () => (what === 'roof' ? this.roofHunt() : this.forceHunt(L)) }; }
   // story beats elsewhere in the building
   onEvent(name, pos) {
     const mo = G.monster; if (!mo) return;
     const p = G.player, B = mo.brain;
-    if (name === 'maint') { this.boldness = clamp(this.boldness + 0.15, 0.1, 0.92); }
+    if (name === 'exec') { this.boldness = clamp(this.boldness + 0.15, 0.1, 0.92); }
     else if (name === 'knock' && pos) {
       // it hears that, if it's anywhere it could (the brain decides): a knock carries a long way
       const L = Math.round(pos.y / 4);
@@ -85,9 +77,9 @@ export class Director {
     } else if (name === 'bmu') {
       // the alarm on the roof. it comes up the stairs and out of the door, which it breaks open
       this.arm('roof', rand(4, 6));
-    } else if (name === 'gondola') {
+    } else if (name === 'away') {
+      // you've gone, not just got on: past where it can be brought back up. Until then it's after you like anywhere else
       this.finale = true; this.pending = null;
-      if (mo.active && mo.state !== 'kill') mo.vanish();
     }
   }
   forceHunt(L) {
@@ -100,7 +92,7 @@ export class Director {
     const mo = G.monster, p = G.player;
     if (this.finale) return;
     mo.brain.k.roofOpen = true;
-    mo.brain.told({ where: 'floor', level: ROOF, x: p.pos.x, y: p.pos.y, z: p.pos.z }, 'hunt', 'the alarm: it knows where that is');
+    mo.brain.told({ where: 'floor', level: ROOF, x: p.pos.x, y: p.pos.y, z: Math.max(p.pos.z, 1.25) }, 'hunt', 'the alarm: it knows where that is');
     this.hunts++;
   }
 }

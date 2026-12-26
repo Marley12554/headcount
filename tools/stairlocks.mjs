@@ -7,13 +7,13 @@
 import { open } from './harness.mjs';
 const { ev, close } = await open({ w: 320, h: 180 });
 const D = await ev(() => {
-  const G = __G, fails = [], rows = [], LV = [...G.world.floors.keys()], TW = G.tower, KEYS = ['card2', 'badge3', 'crowbar', 'maint', 'power'];
+  const G = __G, fails = [], rows = [], LV = [...G.world.floors.keys()], TW = G.tower, KEYS = ['card2', 'crowbar', 'power'];
   G.game.startHeadless(); G.director.cool = 1e9; G.monster.reset(); G.monster.active = false; G.monster.update = () => {}; if (G.partner) G.partner.enable(false);
-  const hold = (m) => { KEYS.forEach((k, i) => { const on = !!(m >> i & 1); if (k === 'maint' || k === 'power') G.setFlag(k, on); else { G.take(k); if (on) G.give(k, k); } }); };
+  const hold = (m) => { KEYS.forEach((k, i) => { const on = !!(m >> i & 1); if (k === 'power') G.setFlag(k, on); else { G.take(k); if (on) G.give(k, k); } }); };
   const doors = {}, lift = {};
   for (const w of G.world.stairs) for (let L = w.place.min; L <= w.place.max; L++) {
     const d = w.door(L), id = w.place.id + L, orig = d.lock, t = doors[id] = { out: [], in: [] };
-    for (let m = 0; m < 16; m++) { hold(m);
+    for (let m = 0; m < 4; m++) { hold(m);
       for (const [dir, at] of [['out', w.place.floorPt], ['in', w.place.landPt]]) {
         d.lock = orig ? { ...orig } : null; d.setAngle(0); d.target = 0; G.game.tp(at[0], L * 4, at[1], 0, 0);
         const it = d.interactable; let ok;
@@ -24,7 +24,7 @@ const D = await ev(() => {
     d.lock = orig; d.setAngle(0); d.target = 0;
     if (!LV.includes(L) && (t.in.includes(1) || t.out.includes(1))) fails.push(`${id}: a floor that isn't built opens`);
   }
-  const e = G.world.elev; for (let m = 0; m < 32; m++) { hold(m); lift[m] = LV.filter((L) => e.allowed(L)); } hold(0);
+  const e = G.world.elev; for (let m = 0; m < 8; m++) { hold(m); lift[m] = LV.filter((L) => e.allowed(L)); } hold(0);
   // each floor's walk map, doors on the floor taken as open
   for (const L of LV) { const w = G.world.stairs[1]; if (!w.place.has(L)) continue; const g = G.world.floors.get(L).grid;
     const s = g.nearestWalkable(...w.place.floorPt, 0.8); if (!s) { fails.push(`${L}: can't stand outside Stair B's door`); continue; }
@@ -34,11 +34,11 @@ const D = await ev(() => {
     let all = 0; for (let i = 0; i < seen.length; i++) if (g.walk[i]) all++; rows.push(`${L}: ${Math.round(Q.length / all * 100)}% of the floor's walkable cells reached from Stair B on foot`); }
   // and up and down the shaft itself, floor by floor
   const p = G.player, w = G.world.stairs[1]; for (let L = w.place.min; L <= w.place.max; L++) { const [x, z] = w.place.landPt, y = w.ground(x, z, L * 4 + 0.1); if (Math.abs(y - L * 4) > 0.05) fails.push(`${L}: no landing in Stair B (${y})`); }
-  return { TW: { CLAIMS: TW.CLAIMS, RECORDS: TW.RECORDS, PEOPLE: TW.PEOPLE, DATA: TW.DATA, ROOF: TW.ROOF, LIFT: TW.LIFT }, doors, lift, LV, KEYS, fails, rows };
+  return { TW: { BASEMENT: TW.BASEMENT, PEOPLE: TW.PEOPLE, ROOF: TW.ROOF, LIFT: TW.LIFT }, doors, lift, LV, KEYS, fails, rows };
 });
 const { TW, doors, lift, LV, KEYS, fails, rows } = D, K = Object.fromEntries(KEYS.map((k, i) => [k, 1 << i]));
-// what each floor gives (and what it takes to get it: B2's power needs nothing kept, 11's crowbar lies on the scaffold)
-const GIVES = { [-2]: [['power', 0]], [TW.CLAIMS]: [['card2', 0]], [TW.RECORDS]: [['badge3', 0]], [TW.PEOPLE]: [['crowbar', 0]], [TW.DATA]: [['maint', 0]] };
+// what each floor gives (and what it takes to get it: the power needs nothing kept, the crowbar lies on a scaffold, the card is behind a wall that takes the crowbar)
+const GIVES = { [TW.BASEMENT]: [['power', 0]], [TW.PEOPLE]: [['crowbar', 0], ['card2', K.crowbar]] };
 const BIG = [...LV];
 // a state: where (a floor, or a stairwell), what you hold, and which stair doors you have left unlocked behind you
 const walk = (stairs, drop = null) => {
@@ -49,22 +49,22 @@ const walk = (stairs, drop = null) => {
     const go = (at, m, o) => { const n = { at, m, o }, k = key(n); if (!seen.has(k)) { seen.set(k, Q.length); Q.push(n); next.push([]); } out.push(seen.get(k)); };
     if (typeof q.at === 'number') {
       for (const [it, need] of GIVES[q.at] || []) if (it !== drop && (q.m & need) === need && !(q.m & K[it])) go(q.at, q.m | K[it], q.o);
-      for (const s of stairs) { const d = doors[s + q.at]; if (d && (q.o >> bit[s + q.at] & 1 || d.out[q.m & 15])) go(s, q.m, q.o | 1 << bit[s + q.at]); }
+      for (const s of stairs) { const d = doors[s + q.at]; if (d && (q.o >> bit[s + q.at] & 1 || d.out[q.m & 3])) go(s, q.m, q.o | 1 << bit[s + q.at]); }
       if (TW.LIFT.includes(q.at) && (q.m & K.power)) for (const L of lift[q.m]) if (L !== q.at) go(L, q.m, q.o);
-    } else for (const L of LV) { const id = q.at + L, d = doors[id]; if (d && (q.o >> bit[id] & 1 || d.in[q.m & 15])) go(L, q.m, q.o | (d.out[q.m & 15] || L === TW.PEOPLE ? 1 << bit[id] : 0)); }
+    } else for (const L of LV) { const id = q.at + L, d = doors[id]; if (d && (q.o >> bit[id] & 1 || d.in[q.m & 3])) go(L, q.m, q.o | (d.out[q.m & 3] || L === TW.PEOPLE ? 1 << bit[id] : 0)); }
     next[h] = out; }
   return { Q, next };
 };
 const least = (W) => { const r = {}; for (const q of W.Q) if (typeof q.at === 'number') (r[q.at] = r[q.at] || new Set()).add(q.m); return r; };
 const canReach = (W, goal) => { const back = W.Q.map(() => []); W.next.forEach((o, i) => o.forEach((j) => back[j].push(i))); const ok = new Uint8Array(W.Q.length), S = []; W.Q.forEach((q, i) => { if (goal(q)) { ok[i] = 1; S.push(i); } }); while (S.length) for (const j of back[S.pop()]) if (!ok[j]) { ok[j] = 1; S.push(j); } return ok; };
 const names = (m) => KEYS.filter((k) => m & K[k]).join('+') || 'nothing', FL = (L) => (L === TW.ROOF ? 'roof' : L < 0 ? 'B' + -L : L === 0 ? 'L' : String(L + 1));
-for (const drop of [null, 'power', 'card2', 'badge3', 'crowbar', 'maint']) {
+for (const drop of [null, 'power', 'card2', 'crowbar']) {
   const A = walk(['A'], drop), AB = walk(['A', 'B'], drop), a = least(A), b = least(AB); let extra = 0;
   for (const L of LV) for (const m of b[L] || []) if (![...(a[L] || [])].some((n) => (n & m) === n)) { extra++; fails.push(`with Stair B you can be on ${FL(L)} holding ${names(m)}, which Stair A never let you${drop ? ' (without the ' + drop + ')' : ''}`); }
   rows.push(`${drop ? 'never finding the ' + drop : 'everything to find'}: ${A.Q.length} states by Stair A alone, ${AB.Q.length} by both, ${extra} new ways in; floors reached: ${LV.filter((L) => b[L]).map(FL).join(' ')}`);
   if (drop) continue;
-  for (const [what, goal] of [['the roof', (q) => q.at === TW.ROOF], ['the lobby', (q) => q.at === 0], ...['card2', 'badge3', 'crowbar', 'maint', 'power'].map((k) => ['holding the ' + k, (q) => q.m & K[k]])]) { const ok = canReach(AB, goal), bad = AB.Q.filter((q, i) => !ok[i]); if (bad.length) fails.push(`${bad.length} places you can get to with no way on to ${what}, the first: ${bad[0].at} holding ${names(bad[0].m)}`); }
+  for (const [what, goal] of [['the roof', (q) => q.at === TW.ROOF], ['the lobby', (q) => q.at === 0], ...KEYS.map((k) => ['holding the ' + k, (q) => q.m & K[k]])]) { const ok = canReach(AB, goal), bad = AB.Q.filter((q, i) => !ok[i]); if (bad.length) fails.push(`${bad.length} places you can get to with no way on to ${what}, the first: ${bad[0].at} holding ${names(bad[0].m)}`); }
 }
-for (const s of ['A', 'B']) rows.push(`Stair ${s}, opens from the stairs holding: ` + LV.filter((L) => doors[s + L]).map((L) => { const l = doors[s + L].in, i = l.map((v, m) => (v ? m : -1)).filter((m) => m >= 0); return `${FL(L)} ${!i.length ? 'never' : names(i.sort((x, y) => x - y)[0]) + (l[8] && !l[0] ? ' (or maint)' : '')}`; }).join(', '));
+for (const s of ['A', 'B']) rows.push(`Stair ${s}, opens from the stairs holding: ` + LV.filter((L) => doors[s + L]).map((L) => { const l = doors[s + L].in, i = l.map((v, m) => (v ? m : -1)).filter((m) => m >= 0); return `${FL(L)} ${!i.length ? 'never' : names(i.sort((x, y) => x - y)[0])}`; }).join(', '));
 rows.forEach((s) => console.log('  ' + s)); fails.forEach((s) => console.log('  FAIL ' + s)); console.log(fails.length ? `${fails.length} FAILED` : 'all ok');
 await Promise.race([close(), new Promise((q) => setTimeout(q, 1500))]); process.exit(fails.length ? 1 : 0);

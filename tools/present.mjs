@@ -1,7 +1,7 @@
 // Is it always there? Somebody really walks the building for a long time and every frame it's checked that the thing exists,
 // stands somewhere it can stand, and gets about; now and then the page is thrown away and Continue pressed; and at the end
 // of every stretch it's told where you are, and has to get to you on its own feet.
-// usage: npm run dev && CHROME_PATH=... node tools/present.mjs fresh|cont|points|roof|spots|top [seeds=1,2] [clyde] [only=name,..]
+// usage: npm run dev && CHROME_PATH=... node tools/present.mjs fresh|cont|points|spots|top (the roof: ride.mjs) [seeds=1,2] [clyde] [only=name,..]
 import { open } from './harness.mjs';
 import { walk } from './walker.mjs';
 const what = process.argv[2] || 'fresh', arg = (k, d) => (process.argv.find((a) => a.startsWith(k + '=')) || `${k}=${d}`).slice(k.length + 1);
@@ -65,7 +65,7 @@ const fresh = async () => { await ev(() => localStorage.clear()); await ev(() =>
 for (const [n, seed] of seeds.entries()) {
   if (n) await fresh();
   if (what === 'spots') {
-    // wherever the game may put it (after Continue, after a catch, back from the roof), it can walk to the stairs from there
+    // wherever the game may put it (after Continue, after a catch), it can walk to the stairs from there
     const r = await ev(() => { window.requestAnimationFrame = () => 0; const G = __G, mo = G.monster, out = []; G.game.startHeadless(); G.partner.enable(false); G.game.tp(40, 0, 8.5, 1.57); G.game.sim(0.5);
       const all = (when) => { for (const [L, f] of G.world.floors) { if (L > 18) continue; const g = f.grid, c = mo.candidates(L).all, s0 = G.world.stairs[0].place.toDoor ? [L === 0 ? 15 : 17.4, L === 0 ? 24 : 20.7] : null; g.navPrep(); const seen = new Uint8Array(g.SW * g.SH), q = [g.nearestWalkable(s0[0], s0[1], 3)]; seen[g.si(q[0][0], q[0][1])] = 1;
         while (q.length) { const [x, z] = q.pop(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + a, nz = z + b; if (nx < g.sx0 || nz < g.sz0 || nx >= g.sx1 || nz >= g.sz1) continue; const i = g.si(nx, nz); if (seen[i] || !g.walk[i] || g.navCell[g.ci(Math.floor(nx / 5), Math.floor(nz / 5))]) continue; seen[i] = 1; q.push([nx, nz]); } }
@@ -75,7 +75,7 @@ for (const [n, seed] of seeds.entries()) {
   } else if (what === 'top') {
     // closed while it was on the stairs near the top: Continue once shut it in the big office there
     await ev(() => { window.requestAnimationFrame = () => 0; const G = __G; document.getElementById('startBtn').click(); G.game.startHeadless(); G.partner.enable(false); G.game.tp(40, 0, 8.5, 1.57); G.game.sim(4); G.game.powerOn(); G.game.tp(30, 56, 20.5, 0); G.game.sim(1); window.dispatchEvent(new Event('pagehide')); const s = JSON.parse(localStorage.getItem('headcount.run')); Object.assign(s.mo, { where: 'stair', L: 18, x: 16, y: 70, z: 21, plan: 'roam', hot: false, active: true }); window.__raw = JSON.stringify(s); });
-    const raw = await ev(() => window.__raw); for (let i = 0; i < 4; i++) { await ev((q) => { __G.saves = false; localStorage.setItem('headcount.run', q); }, raw); await page.reload(); await ready();
+    const raw = await ev(() => window.__raw); for (const w of ['stair', 'shaft']) for (let i = 0; i < 1; i++) { await ev((q) => { __G.saves = false; localStorage.setItem('headcount.run', q); }, raw.replace('"where":"stair"', '"where":"' + w + '"')); await page.reload(); await ready();
       const q = await ev(() => { window.requestAnimationFrame = () => 0; document.getElementById('contBtn').click(); const G = __G, mo = G.monster, S = new Set(), at = [mo.level, +mo.pos.x.toFixed(0), +mo.pos.z.toFixed(0)]; let e = null; try { for (let t = 0; t < 200; t += 1 / 30) { G.game.sim(1 / 30); S.add(mo.brain.where === 'floor' ? mo.level : mo.brain.where); } } catch (x) { e = x.message; } return { at, been: [...S], e }; }); tot.conts++;
       console.log('  ' + JSON.stringify(q)); if (q.e) fail('it broke: ' + q.e); if (q.been.length < 2) fail('it never got off that floor'); }
   } else if (what === 'fresh') {
@@ -102,24 +102,6 @@ for (const [n, seed] of seeds.entries()) {
       if (i) await fresh(); console.log(`${name} (seed ${seed}):`);
       const r = await go({ ...o, seed: seed + i * 7 }); if (o.stop && !r.stopped) { console.log("  (it didn't come to that in the time)"); }
       await cont(/six/.test(name) ? 6 : 1); await go({ name: 'after it,', seed: seed + 60 + i, mins: 3, power: !!o.power, tower: !!o.power, resume: true }); await reach();
-    }
-  } else if (what === 'roof') {
-    // up on the roof: on to the way down and off it again. It comes for you there, and later, back in the building, too
-    for (const saved of [false, true]) {
-      if (saved) await fresh(); console.log(`on to the way down and back off it${saved ? ', then closed and continued' : ''}:`);
-      const r = await ev(() => { const G = __G, mo = G.monster; window.requestAnimationFrame = () => 0; document.getElementById('startBtn').click(); G.game.startHeadless(); G.partner.enable(false); G.game.tp(40, 0, 8.5, 1.57); G.game.sim(4); G.game.powerOn(); for (const L of [3, 7, 10, 14, 18]) G.director.visited.add(L);
-        const use = (x, y, z, q = {}) => { let b = null, bd = 0.8; for (const it of G.interact.items) { if (it.enabled && !it.enabled()) continue; const p = typeof it.pos === 'function' ? it.pos() : it.pos, d = Math.hypot(p.x - x, p.y - y, p.z - z); if (d < bd) { bd = d; b = it; } } if (!b) throw new Error('nothing at ' + [x, y, z]); if (b.hold) { if (b.onHoldStart) b.onHoldStart(); for (let t = 0; t < 8; t += 1 / 30) { if (b.onHold) b.onHold(Math.min(1, t / b.hold), 1 / 30); G.game.sim(1 / 30); } } if (b.use) b.use(); };
-        window.use = use; const ST = G.roofST; Object.assign(ST, { on: true, s: 1, deployed: true, gateOpen: true }); G.game.tp(39.5, 80, 1.4, 0); G.game.sim(0.5);
-        use(39.5, 80.7, -0.25); G.game.sim(4); const on = ST.riding, fin = G.director.finale; G.game.sim(2);
-        return { on, fin }; });
-      console.log('  ' + JSON.stringify(r)); if (!r.on) { fail('could not get on'); continue; }
-      const q = await ev(() => { const G = __G; use(39.5, 80.9, 0.55); G.game.sim(3); const mo = G.monster; return { riding: G.roofST.riding, active: mo.active, fin: G.director.finale, L: mo.level }; });
-      console.log('  back off: ' + JSON.stringify(q));
-      if (saved) await cont();
-      const t = await ev(() => { const G = __G, mo = G.monster; let first = null, up = null; for (let t = 0; t < 150; t += 1 / 30) { G.game.sim(1 / 30); if (mo.active && first === null) first = t; if (mo.level === 20 && up === null) up = t; if (mo.state === 'kill') return { there: first, up, caught: t, y: G.player.pos.y }; } return { there: first, up, caught: null, L: mo.level, plan: mo.brain.plan }; });
-      console.log('  waiting on the roof: ' + JSON.stringify(t)); if (t.there === null) fail("it's gone for good"); else if (t.up === null) fail('it never came up to the roof'); // (up there it searches; it may miss someone stood still by the edge, as on any visit)
-      const d = await ev(() => { const G = __G, mo = G.monster, B = mo.brain; for (let k = 0; k < 1200 && G.state !== 'play'; k++) G.game.sim(1 / 30); let m = 0, l = mo.pos.clone(), off = 0; for (let t = 0; t < 180; t += 1 / 30) { G.game.sim(1 / 30); if (!mo.active) off += 1 / 30; m += Math.min(1, l.distanceTo(mo.pos)); l.copy(mo.pos); } return { walked: m, off, plan: B.plan, fin: G.director.finale }; });
-      console.log('  3 min later, back in the building: ' + JSON.stringify(d)); if (d.off > 0.5 || d.walked < 20) fail("it isn't about in the building any more");
     }
   }
 }

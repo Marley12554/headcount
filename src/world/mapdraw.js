@@ -81,7 +81,7 @@ export class MapDraw {
       for (let i = 0; i < row.length; i++) {
         let ch = row[i];
         if (ch === 'E' && level > LIFT_TOP) ch = '#';
-        if (ch === 'E' && level < -2) ch = '#';
+        if (ch === 'E' && level < BOTTOM_FLOOR) ch = '#';
         // on the office floors the east room on the south side is the public restroom: an open doorway, no door
         // (its bent entry is built in coreDressing). The west room is the janitor's closet and keeps its door
         if (ch === 'D' && j === CORE.length - 1 && i === 9 && level >= 0 && level <= TOP) ch = '.';

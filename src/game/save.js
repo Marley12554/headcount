@@ -7,7 +7,7 @@
 //
 // It is only ever written from a moment you could have been stood still in: never half way through a climb, a door
 // being forced or a catch. While one of those is going on, the last such moment (under a second old) is what's kept.
-import { CLAIMS, TOP, ROOF, STACK_ID } from '../world/tower.js';
+import { CLAIMS, TOP, ROOF, ROOF_Y, STACK_ID } from '../world/tower.js';
 import { G, floorName } from './state.js';
 import { BUILD } from './pwa.js';
 import { nearestStair } from '../world/mapdraw.js';
@@ -87,7 +87,7 @@ function monster() {
     where: B.where, L: mo.level ?? Math.round(mo.pos.y / 4), x: r2(mo.pos.x), y: r2(mo.pos.y), z: r2(mo.pos.z), yaw: r2(mo.yaw), active: mo.active,
     plan: B.plan, hot: B.plan === 'hunt' || B.plan === 'approach' || B.plan === 'stare' || mo.state === 'take' || !!B.seeP,
     k: plain(K, ['pin']), hides: K.hides.map((h) => ({ ...h })), react: { ...K.react }, kills: K.kills.slice(-10), nextGlimpse: Number.isFinite(B.nextGlimpse) ? r2(B.nextGlimpse) : 0,
-    finale: F ? { variant: F.variant, i: F.i, cur: F.cur, lobbyOn: !!F.lobbyOn, done: !!F.done } : null,
+    finale: F ? { variant: F.variant, i: F.i, cur: F.cur, lobbyOn: !!F.lobbyOn, done: !!F.done, real: F.real || null } : null,
   };
 }
 const CLYDE = ['deadT', 'reactT', 'stillSaidT', 'behindT', 'hintT', 'proT', 'reunionT', 'apartSaid', 'askedWhat', 'warnedCalm', 'balkSaid', 'gagDone', 'searchCool', 'seekSaidCareful', 'suggested', 'floorL', 'floorT', 'shareCool', 'peekSaidT'];
@@ -230,6 +230,7 @@ function home(p) { const c = G.checkpoint; G.world.special = null; p.forced = nu
 function putDirector(d) {
   const D = G.director; if (!D || !d) return;
   for (const k of ['boldness', 'cool', 'insideT', 'encounters', 'stairT', 'wellDone', 'finale', 'hunts']) if (d[k] !== undefined) D[k] = d[k];
+  const R = G.roofST; D.finale = !!(R && (R.away || R.landed || R.steppedOff)); // (runs saved when only getting on counted as leaving)
   D.visited = new Set(d.visited || []);
   if (d.pending && d.pending.what) D.arm(d.pending.what, Math.max(d.pending.t, 12), d.pending.L);
 }
@@ -241,22 +242,30 @@ function putMonster(m, s) {
   const B = mo.brain, K = B.k, w = G.world, ST = G.roofST;
   mo.spawned = true;
   Object.assign(K, m.k); K.hides = m.hides || []; Object.assign(K.react, m.react); K.kills = m.kills || []; B.nextGlimpse = m.nextGlimpse;
-  if (m.finale) {
-    const F = m.finale; mo.finaleStart(F.variant); Object.assign(mo.finale, { i: F.i, cur: F.cur, done: F.done, py: p.pos.y });
+  if (m.finale && G.director.finale) {
+    const F = m.finale; mo.finaleStart(F.variant); Object.assign(mo.finale, { i: F.i, cur: F.cur, done: F.done, py: p.pos.y, real: F.real || null });
     if (F.lobbyOn) mo.finaleLand(); else if (F.cur !== null && F.cur !== undefined && !F.done) mo.placeBeat(F.cur, F.i - 1);
     return;
   }
-  if (!m.active) { mo.vanish(); return; }
+  if (ST && ST.riding && m.active && !m.finale) {
+    // on the way down, or stood ready to go: it's exactly where it was, the roof and the stairs too, and as much after you.
+    // It takes a moment to start, so that you can see where you are
+    if (m.where === 'floor') { const n = w.floors.has(m.L) && w.floors.get(m.L).grid.nearestWalkable(m.x, m.z, 2); if (n && Math.hypot((n[0] + 0.5) / 5 - m.x, (n[1] + 0.5) / 5 - m.z) > 0.3) { m.x = (n[0] + 0.5) / 5; m.z = (n[1] + 0.5) / 5; } }
+    mo.putBack(m);
+    if (m.hot) { B.told({ where: 'floor', level: ROOF, x: p.pos.x, y: ROOF_Y, z: 1.25 }, 'hunt', 'it was after you'); B.pd.stare = 1.6; B.pd.stared = true; B.pd.wait = true; }
+    return;
+  }
+  const lost = !m.active || m.finale; // (a run from when it could be nowhere at all: it's found a place)
   const pz = p.zone, inside = pz && pz.kind !== 'outside' && pz.kind !== 'gondola', PL = Math.round(p.pos.y / 4);
   const dorm = m.plan === 'dormant', levels = [...w.floors.keys()].filter((L) => (dorm ? L < 0 : L <= TOP));
   const near = (a, b) => Math.abs(a - b);
   let L = m.where === 'floor' && w.floors.has(m.L) ? m.L : levels.slice().sort((a, b) => near(a * 4, m.y) - near(b * 4, m.y))[0], at = null;
   const same = inside && L === PL, d = Math.hypot(m.x - p.pos.x, m.z - p.pos.z);
-  if (m.where === 'floor' && L !== ROOF && !(same && (m.hot || d < CLEAR)) && !(m.hot && near(L, PL) <= 1)) {
+  if (!lost && m.where === 'floor' && L !== ROOF && !(same && (m.hot || d < CLEAR)) && !(m.hot && near(L, PL) <= 1)) {
     const n = w.floors.get(L).grid.nearestWalkable(m.x, m.z, 4); if (n) at = [(n[0] + 0.5) / 5, (n[1] + 0.5) / 5];
   }
   if (!at) {
-    const far = levels.filter((q) => q !== PL || !inside).sort((a, b) => near(a, m.L) - near(b, m.L)); L = far[0] ?? levels[0];
+    const far = levels.filter((q) => q !== PL || !inside).sort((a, b) => near(a, m.L ?? 0) - near(b, m.L ?? 0)); L = far[0] ?? levels[0];
     const c = mo.candidates(L).all, st = nearestStair(p.pos.x, p.pos.z, L); let best = -1;
     for (let i = 0; i < 60; i++) { const q = c[(Math.random() * c.length) | 0]; if (!q) continue; const k = st ? st.toDoor(q[0], q[1]) : 0; if (k > best) { best = k; at = q; } }
   }

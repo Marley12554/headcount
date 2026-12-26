@@ -1,13 +1,13 @@
 // The thing that walks the building. It decides for itself where to stand so that only its face shows,
 // moves only while it isn't being watched, and keeps its distance until it decides not to.
-import { BOTTOM_FLOOR, BMU, TOP } from '../world/tower.js';
+import { BOTTOM_FLOOR, BMU, TOP, ROOF, ROOF_Y } from '../world/tower.js';
 import * as THREE from 'three';
 import { G } from '../game/state.js';
 import { HIP } from './body.js';
 import { NewBody, FACE_OFF } from './newbody.js';
 import { STAIR as S, STAIRS, nearestStair } from '../world/mapdraw.js';
 import { clamp, damp, lerp, angDiff, dampAngle } from '../util.js';
-import { Brain, stairSolid, placeOf, SEES_THROUGH_DOOR_GLASS } from './brain.js';
+import { Brain, stairSolid, placeOf, whereabouts, SEES_THROUGH_DOOR_GLASS } from './brain.js';
 import { nearLow } from '../world/shutter.js';
 import { SHUT } from '../world/grid.js';
 import { hookMonsterSteps } from '../game/mstep.js';
@@ -363,7 +363,7 @@ export class Monster {
     if (this.state === 'take' && this.enc && !this.enc.held) { this.enc.held = true; this.enc.pa.taken(); }
     if (from) { this.appear(level, from.x, from.z, Math.atan2(G.player.pos.x - from.x, G.player.pos.z - from.z), from.y); this.brain.where = 'floor'; }
     const p = G.player;
-    this.brain.believe({ who: 'player', ...placeOf(p.pos, p.zone), x: p.pos.x, y: p.pos.y, z: p.pos.z, kind: 'seen', vx: p.vel.x, vz: p.vel.y });
+    this.brain.believe({ who: 'player', ...whereabouts(p.pos, p.zone), kind: 'seen', vx: p.vel.x, vz: p.vel.y });
     this.brain.huntNow('it decided');
     this.body.jaw = Math.max(this.body.jaw, 0.6);
     if (G.audio) G.audio.play('mjaw', { pos: this.face, vol: 0.8 });
@@ -446,12 +446,12 @@ export class Monster {
   // its first place: low in the building, before anyone is inside. From then on it only ever walks
   spawn() {
     this.spawned = true;
-    const f = G.world && G.world.floors.get(-2); if (!f) return;
-    const c = this.candidates(-2).all;
+    const f = G.world && G.world.floors.get(BOTTOM_FLOOR); if (!f) return;
+    const c = this.candidates(BOTTOM_FLOOR).all;
     let best = null, bd = -1;
-    for (const q of c) { const d = nearestStair(q[0], q[1], -2).toDoor(q[0], q[1]); if (d > bd) { bd = d; best = q; } }
+    for (const q of c) { const d = nearestStair(q[0], q[1], BOTTOM_FLOOR).toDoor(q[0], q[1]); if (d > bd) { bd = d; best = q; } }
     if (!best) return;
-    this.appear(-2, best[0], best[1], 0);
+    this.appear(BOTTOM_FLOOR, best[0], best[1], 0);
     this.brain.where = 'floor';
     this.brain.setPlan('dormant', 'waiting below', { force: true });
   }
@@ -1093,8 +1093,13 @@ export class Monster {
     this.finale = { variant, beats: variant === 'gone' ? BMU.slice(0, 1) : BMU.slice(), i: 0, cur: null, lobby: false };
     this.body.setVariant(variant === 'gone' ? 'slack' : 'grin');
   }
-  finaleUpdate(dt, py) {
-    if (!this.finale) this.finaleStart(G.flag('indexOff') ? 'gone' : 'full');
+  // every frame of the ride. It's still itself, wherever it really is, until you've set off for good and can't see it
+  finaleUpdate(dt, py, away, force = false) {
+    if (!this.finale) {
+      if (!away || (!force && (this.state === 'kill' || this.state === 'take' || this.state === 'carry' || this.inYourSight()))) return;
+      const real = this.active ? this.whereNow() : null;
+      this.finaleStart(G.flag('indexOff') ? 'gone' : 'full'); this.finale.real = real;
+    }
     const F = this.finale;
     F.py = py;
   }
@@ -1103,6 +1108,7 @@ export class Monster {
     const py = F.py ?? p.pos.y;
     b.look.copy(this.eye(tv2)); b.lookW = 1;
     // next beat comes up as the platform nears its floor, provided the last one isn't in sight
+    while (F.beats[F.i] !== undefined && py < F.beats[F.i] * 4 - 1) F.i++; // (gone by while it was still about)
     const next = F.beats[F.i];
     if (next !== undefined && py < next * 4 + 5.2 && py > next * 4 - 1) {
       // (the floors are one above the other: from 2 m under the last one's floor its window sill hides it from the deck, and
@@ -1154,15 +1160,28 @@ export class Monster {
     for (let k = 0; k < 5; k++) b.update(0.1, true);
   }
   finaleOff() { /* it stays where it is. it doesn't follow you out. */ }
-  // the ride's off (see Director.update): it's in the building again, nowhere near you and out of your sight, and walks from there
-  comeBack() {
-    if (this.active || this.finale) return;
-    const PL = Math.round(G.player.pos.y / 4), levels = [...G.world.floors.keys()].filter((L) => L <= TOP && L !== PL).sort((a, b) => Math.abs(b - PL) - Math.abs(a - PL));
-    const L = levels[levels.length - 1]; let best = null, bd = -1;
-    for (const c of this.candidates(L).all) { const d = nearestStair(c[0], c[1], L).toDoor(c[0], c[1]); if (d > bd) { bd = d; best = c; } }
-    if (!best) { this.spawned = false; return; }
-    this.brain.where = 'floor'; this.appear(L, best[0], best[1], 0);
-    this.brain.k.belief = null; this.brain.setPlan('roam', 'back in the building', { force: true });
+  // the run's begun again from the side door with the ride half way down: it's where it was when you set off
+  finaleUndo() {
+    const R = this.finale && this.finale.real; if (!this.finale) return;
+    this.finale = null; this.body.setVariant('grin');
+    if (R) this.putBack(R); else { this.vanish(); this.spawned = false; }
   }
-  finaleCancel() { if (this.finale) { this.vanish(); this.finale = null; this.body.setVariant('grin'); } }
+  // where it is, to the step; and there again
+  whereNow() { return { where: this.brain.where, L: this.level ?? Math.round(this.pos.y / 4), x: this.pos.x, y: this.pos.y, z: this.pos.z, yaw: this.yaw }; }
+  putBack(q) {
+    const B = this.brain, on = q.where === 'floor';
+    B.where = q.where; this.appear(q.L, q.x, q.z, q.yaw, q.y); if (!on) this.level = null;
+    B.legs = null; B.k.belief = null; B.setPlan('roam', 'where it was', { force: true });
+  }
+  // could you see it now, any of it? (looking up from the ride: the roof's edge hides what's behind it)
+  inYourSight() {
+    if (!this.active || !this.body.root.visible) return false;
+    const e = G.player.eyePos(new THREE.Vector3());
+    for (const p of [this.body.headWorld(new THREE.Vector3()).toArray(), ...this.bodyPoints([])]) {
+      if (!this.view(tv2.set(p[0], p[1], p[2])).on) continue;
+      if (this.level === ROOF && e.y < ROOF_Y && p[2] > 0.05 && e.z < 0 && (p[1] - e.y) / (p[2] - e.z) < (ROOF_Y - e.y) / -e.z) continue;
+      return true;
+    }
+    return false;
+  }
 }

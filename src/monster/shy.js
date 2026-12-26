@@ -6,13 +6,13 @@
 // When this ends: the power comes on, and about a minute later (Brain.shy). Being caught sight of before that doesn't
 // make it any bolder. After it, it follows you about and lets you have one look, from a distance; from the second one
 // on, or once you've been on two of the upper floors, it hunts.
-import { LIFT_TOP, TOP } from '../world/tower.js';
+import { LIFT as LIFT_FLOORS, LIFT_TOP, TOP, BASEMENT } from '../world/tower.js';
 import { G } from '../game/state.js';
 import { STAIRS, stairAt, nearestStair } from '../world/mapdraw.js';
 import { clamp, damp } from '../util.js';
 
 const SS = 0.2, LAND = [24.5, 12.85];
-const LIFT = new Set([-2, -1, 0, 3, 7, 10]);
+const LIFT = new Set(LIFT_FLOORS);
 const rand = (a, b) => a + Math.random() * (b - a);
 const inStair = (x, z) => stairAt(x, z, 0.05);
 // the stairwells that come out on this floor, and how far a point is from one's door (on the floor's side)
@@ -338,7 +338,7 @@ export function roamDest(B, only) {
     for (const L of only || G.world.floors.keys()) {
       if (L >= TOP || !G.world.floors.has(L) || (q && q.level === L && G.t - q.t < 150)) continue;
       // near them, by a floor or two, rather than off at the other end of the building
-      const sc = -Math.abs(L - (q ? q.level : L0)) * 0.12 - (L === L0 ? 0.5 : 0) - (L === -2 ? 0.45 : 0) + Math.random();
+      const sc = -Math.abs(L - (q ? q.level : L0)) * 0.12 - (L === L0 ? 0.5 : 0) - (L === BASEMENT ? 0.45 : 0) + Math.random();
       if (sc > bs) { bs = sc; level = L; }
     }
     if (level !== L0) B.pd.n = 0;

@@ -38,6 +38,7 @@ const JIB = 3.25;                          // pivot to hoist beam
 const STOW_Y = 0.35, LIFT_Y = 2.05, DECK_Y = 0.0; // platform floor heights (roof local)
 const SLEW_T = 8.0;                        // seconds of SLEW held to get it out
 const DOWN = 0.8, UP = 0.5;                // the platform's speeds, m/s
+const AWAY = ROOF_Y - 3;                           // below this it won't come back up past here: you've left
 const BOTTOM = 0.12;                       // platform floor world y at the plaza
 
 // all moving state for the roof (rebuilt with the floor)
@@ -45,7 +46,7 @@ const ST = {};
 function resetST() {
   Object.assign(ST, {
     on: false, s: 0, deployed: false, slewing: false, gate: 0, gateOpen: false, gateBusy: false,
-    riding: false, py: 0, vy: 0, dir: 0, landed: false, steppedOff: false, endT: 0, ended: false,
+    riding: false, py: 0, vy: 0, dir: 0, away: false, landed: false, steppedOff: false, endT: 0, ended: false,
     sway: 0, swayV: 0, swayZ: 0, swayZV: 0, bounce: 0, bounceV: 0,
   });
 }
@@ -432,7 +433,7 @@ function buildBMU(floor, B, g) {
     save: () => ({ on: ST.on, s: ST.s, deployed: ST.deployed, gate: ST.gateOpen, riding: ST.riding, py: ST.py, landed: ST.landed, off: ST.steppedOff }),
     busy: () => ST.gateBusy || ST.stepping,
     load(v) {
-      Object.assign(ST, { on: v.on, s: v.s, deployed: v.deployed, gateOpen: v.gate, riding: v.riding, py: v.py, steppedOff: v.off });
+      Object.assign(ST, { on: v.on, s: v.s, deployed: v.deployed, gateOpen: v.gate, riding: v.riding, py: v.py, steppedOff: v.off, away: !!(v.riding && v.py <= AWAY) });
       if (v.on) { keyMesh.visible = true; ksw.rotation.x = -Math.PI / 2; panelLamp.emissiveIntensity = 2.2; }
       ST.gateMesh.rotation.y = v.gate ? -Math.PI + 0.06 : 0;
       pose();
@@ -525,6 +526,7 @@ function buildBMU(floor, B, g) {
   const btn = (yy) => () => { pend.updateMatrixWorld(); return _w.set(0, yy, 0.031).applyMatrix4(pend.matrixWorld); };
   let hoist = null;
   const hoistPos = () => { plat.updateMatrixWorld(); return _w.set(0, 1.0, 0).applyMatrix4(plat.matrixWorld).clone(); };
+  const top = () => (ST.away ? AWAY : ROOF_Y);
   const press = (dir) => ({
     hold: 9999, radius: 0.045, reach: 1.4, looseAim: true, anyLevel: true, noOcclusion: true,
     progress: () => clamp((ROOF_Y - ST.py) / (ROOF_Y - BOTTOM), 0, 1),
@@ -532,7 +534,7 @@ function buildBMU(floor, B, g) {
     onHoldStart: () => {
       const at = hoistPos();
       if (dir < 0 && ST.py <= BOTTOM + 0.001) return;
-      if (dir > 0 && ST.py >= ROOF_Y - 0.001) { G.audio.play('clack', { pos: at, vol: 0.4 }); return; }
+      if (dir > 0 && ST.py >= top() - 0.001) { G.audio.play('clack', { pos: at, vol: 0.4 }); return; }
       ST.dir = dir;
       G.audio.play('contactor', { pos: at, vol: 0.9 });
       if (!hoist) hoist = G.audio.loop('gondola', at, 0);
@@ -578,9 +580,10 @@ function buildBMU(floor, B, g) {
       const want = ST.dir < 0 ? -DOWN : ST.dir > 0 ? UP : 0;
       ST.vy = damp(ST.vy, want, want ? 3.2 : 14, dt);
       const before = ST.py;
-      ST.py = clamp(ST.py + ST.vy * dt, BOTTOM, ROOF_Y);
+      ST.py = clamp(ST.py + ST.vy * dt, BOTTOM, top());
+      if (!ST.away && ST.py <= AWAY) { ST.away = true; if (G.director) G.director.onEvent('away'); }
       if (ST.py <= BOTTOM && before > BOTTOM) land(floor);
-      if (ST.py >= ROOF_Y && before < ROOF_Y) { ST.dir = 0; ST.vy = 0; if (hoist) hoist.set(0, 0.05); G.audio.play('contactor', { pos: hoistPos(), vol: 0.9 }); G.audio.play('clack', { pos: hoistPos(), vol: 0.6, delay: 0.1 }); }
+      if (ST.py >= top() && before < top()) { ST.dir = 0; ST.vy = 0; if (hoist) hoist.set(0, 0.05); G.audio.play('contactor', { pos: hoistPos(), vol: 0.9 }); G.audio.play('clack', { pos: hoistPos(), vol: 0.6, delay: 0.1 }); }
       if (hoist) hoist.move(hoistPos());
       // carry the player with the platform's sway
       const ox = gz.px, oz = gz.pz;
@@ -590,10 +593,18 @@ function buildBMU(floor, B, g) {
       plat.position.x = BX - gz.px; // piv is turned by π: world x = BX - local x
       plat.position.z = JIB - (gz.pz + 0.25);
       placeRopes();
-      if (G.monster && G.monster.finaleUpdate) G.monster.finaleUpdate(dt, ST.py, gz);
+      if (G.monster && G.monster.finaleUpdate) G.monster.finaleUpdate(dt, ST.py, ST.away);
     },
   };
   ST.gz = gz;
+  // caught there, or the run begun again: it's back up at the roof's edge for next time. Once down, you're out
+  ST.back = () => {
+    if (hoist) hoist.set(0, 0.05);
+    ST.stepping = false; ST.dir = 0; ST.vy = 0;
+    if (ST.landed) { ST.riding = false; ST.steppedOff = true; return; }
+    if (!ST.riding) return;
+    ST.riding = false; ST.away = false; ST.py = ROOF_Y; plat.position.x = 0; plat.position.z = JIB; pose();
+  };
   // after stepping off: walk away and it's over
   floor.updaters.push((dt) => {
     if (!ST.steppedOff || ST.ended) return;
@@ -621,7 +632,7 @@ function board(floor) {
       { t: 0.78, fn: () => { G.audio.play('step', { surface: 'metal', v: 1.1, pos: { x: BX, y: Y, z: -0.25 } }); G.audio.play('creak', { pos: { x: BX, y: Y + 1, z: -0.25 }, vol: 0.6, dur: 0.9 }); ST.bounceV -= 0.6; ST.swayV += 0.05; } },
     ],
     end: { x: BX, y: Y + DECK_Y, z: -0.25, yaw: Math.PI, pitch: -0.05, special: ST.gz },
-    onDone: () => { ST.riding = true; ST.stepping = false; ST.py = Y + DECK_Y; if (G.director && G.director.onEvent) G.director.onEvent('gondola'); },
+    onDone: () => { ST.riding = true; ST.stepping = false; ST.py = Y + DECK_Y; },
   });
 }
 
@@ -638,7 +649,7 @@ function unboard(floor) {
     ],
     events: [{ t: 0.4, fn: () => G.audio.play('step', { surface: 'metal', v: 0.7, pos: { x: BX, y: Y + 0.1, z: 0.5 } }) }, { t: 0.85, fn: () => G.audio.play('step', { surface: 'roof', v: 0.8, pos: { x: BX, y: Y, z: 1.2 } }) }],
     end: { x: BX, y: Y, z: 1.3, yaw: Math.PI, pitch: -0.1, special: null },
-    onDone: () => { ST.riding = false; ST.stepping = false; if (G.monster && G.monster.finaleCancel) G.monster.finaleCancel(); },
+    onDone: () => { ST.riding = false; ST.stepping = false; },
   });
 }
 
@@ -652,7 +663,7 @@ function land(floor) {
   if (G.player) G.player.fear = Math.max(G.player.fear, 0.3);
   const ext = G.world.ext;
   if (ext) ext.box(BX - 1.25, -0.7, BX + 1.25, 0.2, 1.3);
-  if (G.monster && G.monster.finaleLand) G.monster.finaleLand();
+  if (G.monster && G.monster.finaleLand) { G.monster.finaleUpdate(0, ST.py, true, true); G.monster.finaleLand(); }
 }
 
 function stepOff(floor) {

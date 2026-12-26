@@ -1,5 +1,5 @@
 // Ground floor: atrium, security office, mail room, café, service hall, loading.
-import { EXEC, floorName as numberOf } from '../world/tower.js';
+import { BASEMENT, EXEC, floorName as numberOf } from '../world/tower.js';
 import * as THREE from 'three';
 import { keyMat, plateMat } from '../game/keycolors.js';
 import * as P from '../world/props.js';
@@ -284,7 +284,7 @@ export const lobby = {
         c.fillText('KEY REGISTER', w / 2, 22); c.font = '9px Arial'; c.textAlign = 'left';
         c.strokeStyle = '#8a857a'; c.lineWidth = 1;
         for (let k = 0; k < 15; k++) { const y = 40 + k * 14; c.beginPath(); c.moveTo(10, y + 3); c.lineTo(w - 10, y + 3); c.stroke(); c.fillText(String(k + 1), 12, y); }
-        c.fillText('28   GEN RM · B2', 12, 40 + 15 * 14);
+        c.fillText('28   GEN RM · ' + numberOf(BASEMENT), 12, 40 + 15 * 14);
       });
       B.plane(new THREE.MeshStandardMaterial({ map: reg, roughness: 0.9 }), 0.27, 0.4, -0.0136, 0.3, 0.4, Math.PI); // clear of the door's largest inflation
       B.pop();
@@ -296,7 +296,7 @@ export const lobby = {
     B.box('led_green', 10.264, 2.005, 17.79, 0.008, 0.012, 0.012); // status light
     floor.fixture({ x: 10.12, y: 1.86, z: 17.6, color: 0x7dffa8, intensity: 0.45, dist: 1.5, on: true, flicker: 'steady' });
     pickup(floor, {
-      id: 'genkey', name: 'Red generator room key', desc: 'Brass. Red tag: GEN RM · B2', x: 10.345, y: 1.318, z: 17.654,
+      id: 'genkey', name: 'Red generator room key', desc: 'Brass. Red tag: GEN RM · ' + numberOf(BASEMENT), x: 10.345, y: 1.318, z: 17.654,
       build(grp) {
         // a heavier brass key than the rest, on its own big red tag with a white label band, so it stands out
         const ring = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.0025, 6, 14), M('steel')); ring.rotation.y = Math.PI / 2; grp.add(ring);

@@ -2,7 +2,7 @@
 // isn't here is hatched on the map and has no name (STAFF ONLY in the key), so leave out what players should find
 // for themselves. Rooms that aren't built yet may be listed: a board leaves out what isn't in the floor's own map.
 import { Wayfinding, SIGN_RED, LINE, lane } from '../world/wayfinding.js';
-import { floorName } from '../game/state.js';
+import { BASEMENT, floorName } from '../world/tower.js';
 
 export const ROOMS = {
   0: [
@@ -10,13 +10,7 @@ export const ROOMS = {
     { at: [12, 35], text: 'KITCHEN' }, { at: [21, 35], text: 'STAFF CAFE' }, { at: [3, 40], text: 'LOCKERS', box: [1, 36, 4, 41] }, { at: [20, 40], text: 'BACK HALL', kind: 'hall', box: [6, 39, 28, 41] }, { at: [20, 29], text: 'SERVICE HALL', kind: 'hall', box: [18, 29, 28, 30] },
     { at: [20, 18], text: 'STAIR A', short: 'A', kind: 'stair' }, { at: [2, 30], text: 'STAIR B', short: 'B', kind: 'stair' }, { at: [24, 15], text: '', kind: 'lift' },
   ],
-  '-1': [
-    { at: [8, 4], text: 'PARKING', kind: 'hall', big: true, box: [1, 1, 16, 17] }, { at: [6, -8], text: 'PARKING NORTH', kind: 'hall', big: true, box: [1, -15, 19, -1] }, { at: [24, 11], text: 'ELEVATORS', kind: 'hall' },
-    { at: [17, -12], text: 'FOUNTAIN PUMPS' }, { at: [22, -14], text: 'TENANT STORAGE' }, { at: [41, -12], text: 'BIKE ROOM' }, { at: [35, -8], text: 'SERVICE TUNNEL', kind: 'tunnel' },
-    { at: [26, -8], text: 'SERVICE TUNNEL', kind: 'tunnel' }, { at: [28, -3], text: 'WORKSHOP' }, { at: [39, -3], text: 'ROAD SALT' }, { at: [45, 25], text: 'BOOTH' },
-    { at: [20, 18], text: 'STAIR A', short: 'A', kind: 'stair' }, { at: [2, 30], text: 'STAIR B', short: 'B', kind: 'stair' }, { at: [24, 15], text: '', kind: 'lift' },
-  ],
-  '-2': [
+  [BASEMENT]: [
     { at: [35, 5], text: 'GENERATOR', big: true }, { at: [6, 5], text: 'ELECTRICAL' }, { at: [5, 20], text: 'BOILER ROOM' }, { at: [22, 10], text: 'CORRIDOR', kind: 'hall' }, { at: [35, 20], text: '', kind: 'hall' },
     { at: [3, -10], text: 'COOLING PLANT' }, { at: [4, -2], text: 'WEST TUNNEL', kind: 'tunnel', box: [1, -3, 12, -1] }, { at: [20, -8], text: 'MIDDLE TUNNEL', kind: 'tunnel', box: [14, -9, 23, -1] }, { at: [40, -2], text: 'EAST TUNNEL', kind: 'tunnel', box: [30, -9, 46, -1] },
     { at: [18, -13], text: 'PIPE STORE' }, { at: [28, -13], text: 'WATER AND POWER IN' }, { at: [23, -3], text: 'WATER TANKS' }, { at: [36, -10], text: 'OLD STORAGE' }, { at: [8, 30], text: '', kind: 'hall' },
@@ -25,7 +19,7 @@ export const ROOMS = {
 };
 
 const N = Math.PI, S = 0, E = Math.PI / 2, W = -Math.PI / 2; // the way a sign faces
-const GREEN = '#24553a', NAMES = { 0: 'LOBBY', '-1': 'PARKING', '-2': 'MECHANICAL' };
+const GREEN = '#24553a', NAMES = { 0: 'LOBBY', [BASEMENT]: 'MECHANICAL' };
 // what hangs where. x, z: on the wall's face or up to 15 cm off it (it's seated on the wall)
 const PUT = {
   0: (w) => {
@@ -44,14 +38,7 @@ const PUT = {
     w.sign({ text: 'LOADING', x: 30.4, y: 2.42, z: 31.5, ry: W, cap: 0.12 });
     w.sign({ text: 'STAIR B', icon: 'stair', x: 4.6, y: 2.42, z: 29.45, ry: E, cap: 0.12, bg: GREEN, flag: true });
   },
-  '-1': (w) => {
-    w.board({ x: 20.9, z: 13.4, ry: N }).board({ x: 18.4, z: 19.07, ry: W, w: 0.86, h: 0.66 }).board({ x: 4.6, z: 30.6, ry: E });
-    w.sign({ text: 'STAIR A', icon: 'stair', x: 18.4, y: 2.4, z: 19.7, ry: W, cap: 0.13, bg: GREEN, flag: true });
-    w.sign({ text: 'STAIR B', icon: 'stair', x: 4.6, y: 2.4, z: 29.45, ry: E, cap: 0.13, bg: GREEN, flag: true });
-    w.painted({ text: 'ELEVATOR', arrow: 'left', x: 18.4, y: 1.7, z: 16.1, ry: W, cap: 0.16, band: '#2c4a63' });
-    w.painted({ text: 'STAIR B', arrow: 'left', x: 20.0, y: 1.7, z: 24, ry: S, cap: 0.2, band: GREEN });
-  },
-  '-2': (w) => {
+  [BASEMENT]: (w) => {
     w.board({ x: 20.9, z: 13.4, ry: N }).board({ x: 18.4, z: 18.4, ry: W }).board({ x: 4.6, z: 30.6, ry: E });
     w.sign({ text: 'STAIR A', icon: 'stair', x: 18.4, y: 2.32, z: 19.7, ry: W, bg: GREEN, flag: true });
     w.sign({ text: 'STAIR B', icon: 'stair', x: 4.6, y: 2.32, z: 29.45, ry: E, bg: GREEN, flag: true });
@@ -72,7 +59,7 @@ const PUT = {
     plantLines(w);
   },
 };
-// B2's floor lines: from both stairs and the elevators to the plant a contractor would be sent to, side by side until each
+// The basement's floor lines: from both stairs and the elevators to the plant a contractor would be sent to, side by side until each
 // turns off for its door. (Fuel Storage has none on purpose, like the maps: that one you follow the yellow pipe to.)
 // p: how far apart they run, painted; the maps spread them wider
 function plantLines(w) {

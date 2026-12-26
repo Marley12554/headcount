@@ -42,6 +42,20 @@ export function footAny(g, x, z, w, d, rot, h, opts) {
 }
 
 // emissive materials
+// things more than one floor has about
+defineMat('rack', () => new THREE.MeshStandardMaterial({ color: 0x17191b, roughness: 0.5, metalness: 0.5 }));
+defineMat('cord_red', () => new THREE.MeshStandardMaterial({ color: 0x8a1410, roughness: 0.5 }));
+defineMat('tray', () => new THREE.MeshStandardMaterial({ color: 0x6a6e70, roughness: 0.45, metalness: 0.7 }));
+defineMat('unit_paint', () => new THREE.MeshStandardMaterial({ color: 0x6f7a6c, roughness: 0.6, metalness: 0.3 }));
+defineMat('led_off', () => new THREE.MeshBasicMaterial({ color: 0x220806 }));
+defineMat('string', () => new THREE.MeshStandardMaterial({ color: 0xc8c0b0, roughness: 0.9 }));
+defineMat('lanyard', () => new THREE.MeshStandardMaterial({ color: 0x1a2a5a, roughness: 0.8 }));
+defineMat('coat', () => new THREE.MeshStandardMaterial({ color: 0x2a2826, roughness: 0.95 }));
+defineMat('coat2', () => new THREE.MeshStandardMaterial({ color: 0x5a4a38, roughness: 0.95 }));
+defineMat('blanket', () => new THREE.MeshStandardMaterial({ color: 0x3a4250, roughness: 1 }));
+defineMat('duct', () => new THREE.MeshStandardMaterial({ color: 0x8c9094, roughness: 0.45, metalness: 0.7 }));
+defineMat('flexduct', () => new THREE.MeshStandardMaterial({ color: 0x9a9690, roughness: 0.5, metalness: 0.4 }));
+defineMat('mug', () => new THREE.MeshStandardMaterial({ color: 0xd8d2c4, roughness: 0.3 }));
 defineMat('em_screen', () => new THREE.MeshStandardMaterial({ color: 0x050607, emissive: 0x9fb8c8, emissiveIntensity: 0.0, roughness: 0.2 }));
 defineMat('led_green', () => new THREE.MeshBasicMaterial({ color: 0x3dff6a }));
 // every desk camera in the building shares this, so they can all go dark at once

@@ -478,6 +478,9 @@ function haverlyOffice(floor, B, g, r) {
   floor.fixture({ x: lx, y: 0.98, z: lz, color: 0xffa860, intensity: 2.4, dist: 8.5, on: () => !G.flag('lampOut'), flicker: 'steady', mat: M('lantern'), matInt: 2.2 });
   // the letter, the console, empty bottles, a blanket on the couch
   note(floor, 'f19_letter', 41.2, 0.758, 2.45, { ry: Math.PI - 0.12 });
+  // what it is: the face they made, and the badge nobody has
+  note(floor, 'f15_ref', 41.75, 0.758, 2.42, { ry: Math.PI + 0.2, kind: 'photo' });
+  note(floor, 'f15_badge', 42.42, 0.758, 2.98, { ry: 0.1 });
   // empties on the carpet: one roll decides lying or standing, so a lying one rests on the carpet and a
   // standing one stands on it (the old version rolled height and tilt separately)
   for (let i = 0; i < 5; i++) {

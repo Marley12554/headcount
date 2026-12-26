@@ -1,13 +1,14 @@
 // 11: People & Culture, gutted. Bare studs, poly sheeting with flaps, an abatement tent, the contractor's
 // site office in the old training room, and three Wellbeing Conversation rooms walled up along the south corridor.
-import { PEOPLE, floorName } from '../world/tower.js';
+import { PEOPLE, CARD_SIGN, floorName } from '../world/tower.js';
 import * as THREE from 'three';
 import * as P from '../world/props.js';
 import { M, defineMat } from '../render/materials.js';
 import { canvasTex, label } from '../render/textures.js';
 import { G } from '../game/state.js';
 import { keep, takes } from '../game/save.js';
-import { note, sign, tween, wait, takeIntoHand } from '../game/things.js';
+import { keyMat, plateMat } from '../game/keycolors.js';
+import { note, pickup, sign, tween, wait, takeIntoHand } from '../game/things.js';
 import { heldModel } from '../game/viewmodel.js';
 import { Builder } from '../world/builder.js';
 import { coreDressing, emergency, tileHole, camPath } from './common.js';
@@ -273,7 +274,7 @@ export const f11 = {
       // the shims a forced stair door let go of, on the floor
       after() {
         for (const s of STAIRS) {
-          const d = s.well && s.well.door(10), wd = floor.stairWedges[s.id]; if (!d || d.lock || !wd) continue;
+          const d = s.well && s.well.door(PEOPLE), wd = floor.stairWedges[s.id]; if (!d || d.lock || !wd) continue;
           for (const q of wd.children) { q.position.y = 0.012; q.position.x -= 0.1; q.rotation.z += 1.6; }
         }
       },
@@ -345,7 +346,23 @@ function buildWC(floor, B, g, wc, r) {
   }
   // notes
   if (wc.n === 1) note(floor, 'f11_cred', X + 0.24, 0.72, tz + 0.02, { flat: false, ry: FS });
-  if (wc.n === 2) note(floor, 'f11_transcript', X - 0.05, 0.5, cz + 0.05, { ry: 0.35 });
+  if (wc.n === 2) {
+    note(floor, 'f11_transcript', X - 0.05, 0.5, cz + 0.05, { ry: 0.35 });
+    // somebody's card, taken off them with the rest: on its lanyard, on the desk in front of the screen. It opens the executive floor
+    pickup(floor, {
+      id: 'card2', name: 'Blue access card', desc: 'On a lanyard. Executive · Floor ' + CARD_SIGN,
+      x: X + 0.3, y: 0.743, z: tz - 0.12, radius: 0.16, reach: 1.7,
+      build(grp) {
+        const c = new THREE.Mesh(new THREE.BoxGeometry(0.054, 0.003, 0.086), keyMat('card2')); c.rotation.y = 0.35; grp.add(c);
+        const cf = new THREE.Mesh(new THREE.PlaneGeometry(0.052, 0.084), plateMat('card2', 0.052, 0.084, CARD_SIGN)); cf.rotation.order = 'YXZ'; cf.rotation.set(-Math.PI / 2, 0.35, 0); cf.position.y = 0.0019; grp.add(cf);
+        // the ribbon, dropped in a loop
+        const at = [[0.014, 0.045], [0.05, 0.09], [0.03, 0.15], [-0.06, 0.17], [-0.13, 0.12], [-0.1, 0.05], [-0.03, 0.05]].map(([a, b]) => new THREE.Vector3(a, 0.003, b));
+        const rb = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(at, true), 40, 0.004, 5, true), M('strap')); rb.scale.y = 0.4; grp.add(rb);
+      },
+    });
+  }
+  // the way out of here for one of them, left where they sat
+  if (wc.n === 3) note(floor, 'f8_letter', X + 0.2, 0.745, tz - 0.12, { ry: 0.25 });
   // ---------------- the patch ----------------
   const patch = new THREE.Group();
   patch.position.set(X, 0, zc);
