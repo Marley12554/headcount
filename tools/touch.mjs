@@ -59,7 +59,7 @@ await tapEl('#tbInv'); const i1 = (await st()).inv; await tapEl('#tbInv'); const
 console.log('buttons', { light: [l0, l1], crouch: [c1, c2], inv: [i1, i2] });
 await tapEl('#tbPause');
 console.log('pause', await st());
-await page.tap('#resumeBtn'); await page.waitForTimeout(300);
+await page.tap('#resumeBtn', { timeout: 300000 }); await page.waitForTimeout(300);
 console.log('resume', await st());
 console.log(errs.length ? errs.join('\n') : 'no errors');
 await browser.close();

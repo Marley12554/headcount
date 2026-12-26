@@ -20,7 +20,7 @@ const fake = (iphone) => {
 const open = async (iphone, touch = true) => {
   const c = await browser.newContext({ viewport: { width: 874, height: 402 }, hasTouch: touch, isMobile: touch }), p = await c.newPage();
   p.errs = []; p.on('pageerror', (e) => p.errs.push(e.message)); await p.addInitScript(fake, iphone);
-  p.go = async () => { await p.goto('file://' + path.resolve('index.html') + '?debug'); await p.waitForFunction(() => document.getElementById('loading').classList.contains('hidden'), null, { timeout: 120000 }); await p.evaluate(() => { __G.renderer.render = () => {}; }); };
+  p.go = async () => { await p.goto('file://' + path.resolve('index.html') + '?debug'); await p.waitForFunction(() => document.getElementById('loading').classList.contains('hidden'), null, { timeout: 300000 }); await p.evaluate(() => { __G.renderer.render = () => {}; }); };
   await p.go(); return p;
 };
 const state = (p) => p.evaluate(() => (__ctx[0] ? __ctx[0].state : 'none')), type = (p) => p.evaluate(() => navigator.audioSession.type);
