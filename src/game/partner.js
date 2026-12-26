@@ -72,7 +72,7 @@ const LINES = {
   // the first time you both stand at a map on the wall
   board: ['Oh, good. A map.', 'Hey, a map. That helps.', 'A map. Finally. Take your time.'],
   relief: ['I think it\'s gone.', 'Okay. Okay. Let\'s keep moving.', 'That was close.'],
-  suggest: ['I feel like we\'ve walked past something.', 'Have we been round here twice? I think we\'ve been round here twice.'],
+  suggest: ['I feel like we\'ve walked past something.', 'Have we been round here twice? I think we have.'],
   newFloor: ['New floor. Stay where I can see you.', 'This one feels different.', 'I\'ll take this side, you take that one.', 'Smells like dust and old carpet up here.'],
   breath: ['Catch your breath. I\'ll keep watch.', 'Take a second. I\'ve got your back.'],
   slowUp: ['Slow down a second. I\'m coming.', 'Hey, wait up.'],

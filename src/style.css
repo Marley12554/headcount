@@ -410,6 +410,7 @@ body.touch #lines > #ptalk { text-wrap: wrap; }
 body.touch #ptalk svg { width: 1em; height: 1em; margin-right: .35em; vertical-align: -.14em; }
 body.touch #ptalk.whisper { font-size: calc(var(--say) * .9); color: rgba(196,214,232,.75); }
 body.touch #ptalk.echo span { letter-spacing: .06em; }
+body.touch #lines > #youtalk { max-width: 82%; } /* over his line, it can reach the crouch button too */
 body.touch #lines > #caption { max-width: 78%; font-size: var(--say); letter-spacing: 0; } /* the top of the pile, up beside the crouch button */
 body.touch #hotName { font-size: 14px; white-space: nowrap; }
 /* on a phone the task sits under the row of small buttons, over the thumb's */
