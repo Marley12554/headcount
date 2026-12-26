@@ -555,6 +555,7 @@ export class Game {
     if (this.goT !== undefined && !frozen && !(this.holdT > 0)) { this.goT += dt; if (this.goT > 0.5) this.goT = undefined; }
     const tape = running && (this.holdT > 0 || this.goT !== undefined);
     renderer.tape.set(tape ? this.holdT || 0 : 0, tape && !(this.holdT > 0) ? this.goT : 9);
+    audio.tapeStatic(tape ? this.holdT || 0 : 0, tape);
     if (tape && this.holdT > 0 !== !!this.tapeOn) { this.tapeOn = this.holdT > 0; document.body.classList.toggle('tape', this.tapeOn); } else if (!tape && this.tapeOn) { this.tapeOn = false; document.body.classList.remove('tape'); }
     world.updateVisibility();
     ui.update(dt);
