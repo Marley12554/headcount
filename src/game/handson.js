@@ -35,6 +35,7 @@ export function peekPose(k, base, out, { left = 1.45, right = 1.8, front = base.
 }
 
 // ---------------- standing at it ----------------
+const STEP = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 // o.stand [x, z]     where your feet are (world)
 // o.off [x0, x1, z0, z1]  how far from there you can be when you step off it
 // o.eye(dt, out)     where your eyes are, not looking round: x, y, z, yaw, pitch (and front, rise: see peekPose)
@@ -48,11 +49,12 @@ export function peekPose(k, base, out, { left = 1.45, right = 1.8, front = base.
 // The thing it gives back: open, peek, look, view; hand and side drive it from a test; enter, leave
 export function handsOn(o) {
   const look = new Peek(), base = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, pose = {};
-  let anim = null, inK = 0, from = null, eHeld = false;
+  let anim = null, inK = 0, from = null, eHeld = false, out = false, cuts = 0, hush = 0; const old = new Set();
   const at = { get open() { return !!anim; }, look, hand: undefined, side: undefined, shake: 0, enter, leave, tick, get peek() { return look.x; }, get view() { return o.eye(0, base); } };
   function enter() {
     const p = G.player, c = G.cam;
     from = { x: c.position.x, y: c.position.y, z: c.position.z, yaw: p.yaw, pitch: p.pitch, px: p.pos.x, pz: p.pos.z }; inK = 0; look.x = look.v = 0; eHeld = true; at.shake = 0;
+    out = false; old.clear(); for (const k of STEP) if (input.down(k)) old.add(k); cuts = input.cuts; hush = 0;
     if (o.enter) o.enter(); o.eye(0, base);
     if (G.flashlight) G.flashlight.q.copy(c.quaternion);
     input.setWork(true); input.runLatch = false; input.crouchLatch = false; p.vel.set(0, 0);
@@ -67,15 +69,19 @@ export function handsOn(o) {
   }
   function frame(dt) {
     const p = G.player, c = G.cam;
-    // any step takes you off it
     if (G.state !== 'play') { close(); return false; }
-    if (inK >= 0.5 && (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some((k) => input.hit(k)) || input.workBack || G.ui.invOpen)) { input.workBack = false; leave(); return false; }
+    // any step takes you off it, also one you press while you're still stepping up to it, held or not. The key that walked
+    // you here doesn't, until you've let go of it
+    for (const k of STEP) { if (!input.down(k)) old.delete(k); if (input.hit(k) || input.down(k) && !old.has(k)) out = true; }
+    if (inK >= 0.5 && (out || input.workBack || G.ui.invOpen)) { input.workBack = false; leave(); return false; }
     if (!input.down('KeyE')) eHeld = false;
     const I = input.workTouch || {}, L = input.down('KeyQ') || I.L, R = (input.down('KeyE') && !eHeld) || I.R;
     const side = at.side !== undefined ? at.side : (R ? 1 : 0) - (L ? 1 : 0), press = !!(at.hand !== undefined ? at.hand : input.down('Space') || input.mouseDown || I.act);
     inK = Math.min(1, inK + dt / 0.42); const e = ease(inK), k = look.to(inK < 1 ? 0 : side, dt, o.look.w), away = Math.abs(k) > 0.06 || side !== 0;
     if (side) G.ui.peeked();
-    const over = o.over && o.over(); o.work(dt, inK >= 1 && press && !away && !over, away);
+    // (cut off by a pause, or the window losing the keyboard: that isn't you letting go, so nothing comes of it)
+    if (cuts !== input.cuts) { cuts = input.cuts; hush = 0.35; } if (hush > 0) hush -= dt; const off = away || hush > 0;
+    const over = o.over && o.over(); o.work(dt, inK >= 1 && press && !off && !over, off);
     if (o.done(dt) && Math.abs(k) < 0.01) { leave(); return false; }
     peekPose(k, o.eye(dt, base), pose, { ...o.look, front: base.front });
     // stepping up to it from where you stood

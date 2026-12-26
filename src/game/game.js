@@ -235,6 +235,7 @@ export class Game {
       if (this.controlsOpen) return;
       if (G.state === 'play' || G.state === 'cut') this.pause();
     };
+    input.onLetGo = () => { if (G.partner) G.partner.closeWheel(false); }; // (without picking anything)
     input.playing = () => (G.state === 'play' || G.state === 'cut') && !this.paused && this.started;
     // a phone's call, its app switcher or its notifications over the game: it waits, even while it can still be seen
     window.addEventListener('blur', () => { if (input.touchMode && (G.state === 'play' || G.state === 'cut') && !this.paused && this.started && !G.debug) this.pause(); });
@@ -319,8 +320,7 @@ export class Game {
   }
   openControls() {
     this.controlsOpen = true; if (!this.settingsFromTitle) this.paused = true;
-    if (input.releaseTouches) input.releaseTouches();
-    if (G.partner) G.partner.closeWheel(false);
+    input.letGo();
     $('controls').classList.remove('hidden');
     G.audio.setDuck(0.25, 0.2);
     if (document.pointerLockElement) document.exitPointerLock();
@@ -344,9 +344,7 @@ export class Game {
   }
   pause() {
     if (G.debug && !input.locked && !this.paused && !this.settingsFromTitle) { if (!this.wantPause) return; }
-    this.paused = true;
-    if (input.releaseTouches) input.releaseTouches();
-    if (G.partner) G.partner.closeWheel(false);
+    this.paused = true; input.letGo();
     $('pause').classList.remove('hidden'); $('restartBtn').classList.remove('hidden'); $('resumeBtn').textContent = 'Resume';
     G.audio.setDuck(0.25, 0.2);
   }

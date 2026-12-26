@@ -17,26 +17,33 @@ export const input = {
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Tab' || e.code === 'Space' || (e.ctrlKey && e.code !== 'ControlLeft')) e.preventDefault();
       if (e.code === 'Tab') e.preventDefault();
-      if (!this.keys[e.code]) this.pressed[e.code] = true;
+      heal(e); if (!this.keys[e.code] && !e.repeat) this.pressed[e.code] = true; // (a key held on through a pause is down, but it isn't a new press)
       this.keys[e.code] = true;
     });
-    window.addEventListener('keyup', (e) => { this.keys[e.code] = false; });
+    // (a Mac says nothing of keys let go of while Cmd is down)
+    window.addEventListener('keyup', (e) => { this.keys[e.code] = false; if (e.key === 'Meta') this.keys = {}; });
+    // a button or a modifier let go of where the page couldn't see it: the next event says so
+    const heal = (e) => { if (!e.isTrusted) return; if (!e.shiftKey) this.keys.ShiftLeft = this.keys.ShiftRight = false; if (!e.ctrlKey) this.keys.ControlLeft = this.keys.ControlRight = false; };
     // no page zoom while the game is open: a pinch on the trackpad, Ctrl/Cmd + scroll, Ctrl/Cmd with + - 0,
     // and Safari's own pinch gestures all stop here (a zoomed page looks like something happening in game)
     window.addEventListener('wheel', (e) => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); return; } this.wheel += e.deltaY; }, { passive: false });
     for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
     window.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && ['Equal', 'Minus', 'Digit0', 'NumpadAdd', 'NumpadSubtract', 'Numpad0'].includes(e.code)) e.preventDefault(); }, { capture: true });
-    window.addEventListener('blur', () => { this.keys = {}; });
+    // out of the page, or it out of sight: whatever was held isn't any more
+    window.addEventListener('blur', () => this.letGo());
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.letGo(); });
+    for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => this.letGo()); // (the switch can swallow a key coming up)
     // C is the crouch key. Ctrl crouches too, for anyone used to it, but Ctrl and W together is the browser's own shortcut for
     // closing the tab, and no page may stop that. What a page can do is have the browser ask first: only while Ctrl is
     // down in play, so closing the game any other way asks nothing. (In fullscreen the shortcut can be kept from the
     // browser altogether: see lockKeys)
     window.addEventListener('beforeunload', (e) => {
       if (!this.playing || !this.playing() || !(this.keys.ControlLeft || this.keys.ControlRight)) return;
-      this.keys = {}; e.preventDefault(); e.returnValue = 'x';
+      this.letGo(); e.preventDefault(); e.returnValue = 'x';
       if (this.onLeaveAsked) this.onLeaveAsked();
     });
     window.addEventListener('mousemove', (e) => {
+      if (e.isTrusted) { if (!(e.buttons & 1)) this.mouseDown = false; heal(e); }
       if (!this.locked) return;
       const mx = e.movementX || 0, my = e.movementY || 0;
       if (Math.abs(mx) > 400 || Math.abs(my) > 400) return; // browser glitch spikes
@@ -46,10 +53,14 @@ export const input = {
     window.addEventListener('mouseup', (e) => { if (e.button === 0) this.mouseDown = false; });
     window.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('pointerlockchange', () => {
-      this.locked = document.pointerLockElement === this.el;
+      this.locked = document.pointerLockElement === this.el; if (!this.locked) this.letGo();
       if (this.onLockChange) this.onLockChange(this.locked);
     });
   },
+  // everything held or just pressed, let go of: keys, the mouse, fingers. What was being held then has to be pressed again.
+  // cuts counts them, for something that does its work when you let go: this wasn't you letting go
+  cuts: 0,
+  letGo() { this.keys = {}; this.pressed = {}; this.mouseDown = this.clicked = this.rclicked = false; this.workBack = false; this.cuts++; if (this.releaseTouches) this.releaseTouches(); if (this.onLetGo) this.onLetGo(); },
   // at the generator's controls (genpanel.js) the whole screen is something else on a phone: hold either side to look over that
   // shoulder, hold the middle to work. Held by finger, so one thumb can do each. workTouch is null anywhere else
   workTouch: null, workBack: false, workIds: new Map(),
@@ -185,7 +196,6 @@ export const input = {
       for (const b of btns.values()) press(b, false);
       btns.clear();
     };
-    window.addEventListener('blur', () => this.releaseTouches());
   },
   wheel: 0,
   endFrame() { this.pressed = {}; this.mdx = 0; this.mdy = 0; this.clicked = false; this.rclicked = false; this.wheel = 0; },
