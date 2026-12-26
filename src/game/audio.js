@@ -1,4 +1,5 @@
 // Procedural audio: everything is synthesized. No assets.
+import { HUSH, hush, thump } from './tapesound.js';
 import { clamp, rr } from '../util.js';
 import { renderStep } from './steps.js';
 import { TURNSTILE_CLIPS } from './turnstileClips.js';
@@ -221,6 +222,24 @@ export class Audio {
     const t = this.ctx.currentTime, a = t + wait, z = a + fade;
     for (const [v, k, e] of [[B.g.gain, 1, z], [B.w.gain, B.wet, z + B.ring]]) { v.cancelScheduledValues(t); v.setValueAtTime(k, t); v.setValueAtTime(k, a); v.linearRampToValueAtTime(0, e); }
     B.s.stop(z + 0.01);
+  }
+  // the countdown's hush. left: seconds of it to go (more than 3: before the first number), 0: none. Called every frame.
+  // Round the duck (the pause menu's is still letting go), under the volume setting like everything else
+  tapeStatic(left, done = false) {
+    const n = !this.ok || !(left > 0) ? 0 : left > 3 ? 4 : Math.ceil(left); if (n === (this.tapeN || 0)) return;
+    this.tapeN = n; const ctx = this.ctx, t = ctx.currentTime, kind = HUSH[this.hushKind || 'soft'];
+    if (!this.tapeBufs) this.tapeBufs = [hush(ctx.sampleRate, kind), thump(ctx.sampleRate, kind)].map((x) => { const b = ctx.createBuffer(1, x.length, ctx.sampleRate); b.copyToChannel(x, 0); return b; });
+    const knock = (vol) => { const s = this.src(this.tapeBufs[1], false, 1), g = this.gain(vol); s.connect(g); g.connect(this.master); s.start(t); };
+    if (n && !this.tapeSrc) {
+      const s = this.src(this.tapeBufs[0], true, 1), g = this.gain(0); s.connect(g); g.connect(this.master);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + (n > 3 ? 0.6 : 0.12)); s.start(t, Math.random() * 3); this.tapeSrc = { s, g };
+    }
+    if (n && n < 4) knock(1);
+    if (!n && this.tapeSrc) {
+      // off: play goes on (one last soft knock), or you've paused again
+      const { s, g } = this.tapeSrc, v = g.gain.value; this.tapeSrc = null; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(v, t); g.gain.linearRampToValueAtTime(0, t + 0.09); s.stop(t + 0.12);
+      if (done) knock(0.6);
+    }
   }
   setVolume(v) { this.vol = v; if (this.ok) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
   setReverb(name, wet = 0.3) {
