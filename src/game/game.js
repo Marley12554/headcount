@@ -391,7 +391,7 @@ export class Game {
     const p = G.player, c = G.checkpoint;
     G.ui.fadeBlack(1, fromMenu ? 300 : 0);
     const go = () => {
-      G.world.special = null;
+      G.world.special = null; if (G.roofST && G.roofST.back) G.roofST.back();
       p.camAnim = null; p.lockMove = false; p.lockLook = false; p.lookLimit = null; p.forced = null;
       p.setPose(c.x, c.y, c.z, c.yaw);
       p.zone = G.world.zoneFor(p.pos, p.zone);

@@ -38,8 +38,17 @@ const inStairXZ = (x, z) => stairAt(x, z, 0.05);
 const byStairDoor = (x, z, r, L = null) => { const s = nearestStair(x, z, L); return Math.hypot(x - s.mouth[0], z - s.mouth[1]) < r ? s : null; };
 
 // where something is: a floor, the stairs, the lift shaft (or the car), or out of the building
+// stood on the way down, or getting on or off it, before it has gone down out of reach: as good as on the roof, at the open
+// gate. Nothing about being there keeps you safe; setting off does
+const RIDE_LOW = 78.2, GATE_Z = 1.25;
+export function atTheGate(pos) { const R = G.roofST; return !!(R && (R.riding || R.stepping) && !R.landed && pos.y > RIDE_LOW && pos.z < 1); }
+// how far in from the edge to go to get to someone there, or just where they are
+const zTo = (pos) => (atTheGate(pos) ? GATE_Z : pos.z);
+// someone's place with where to go to get to them
+export function whereabouts(pos, zone) { return { ...placeOf(pos, zone), x: pos.x, y: pos.y, z: zTo(pos) }; }
 export function placeOf(pos, zone) {
   const k = zone ? zone.kind : 'outside';
+  if (k !== 'floor' && atTheGate(pos)) return { where: 'floor', level: 20 };
   if (k === 'floor' || k === 'plenum') return { where: 'floor', level: zone.level };
   if (k === 'stair') return { where: 'stair', level: Math.round(pos.y / 4), stair: zone.stair || nearestStair(pos.x, pos.z) };
   if (k === 'elev') return { where: 'elev', level: Math.round(pos.y / 4) };
@@ -171,7 +180,7 @@ export class Brain {
       this.senseT = 0.1;
       const fl = G.flashlight;
       this.seeP = G.state === 'play' && this.seeWho(p.pos, p.zone, { light: fl.on && fl.level > 0.5, crouch: p.crouching, fast: p.speed > 3 });
-      if (this.seeP) this.believe({ who: 'player', ...placeOf(p.pos, p.zone), x: p.pos.x, y: p.pos.y, z: p.pos.z, kind: 'seen', vx: p.vel.x, vz: p.vel.y });
+      if (this.seeP) this.believe({ who: 'player', ...whereabouts(p.pos, p.zone), kind: 'seen', vx: p.vel.x, vz: p.vel.y });
       const pa = G.partner;
       this.seePa = !!(pa && pa.active !== false && pa.huntable && mo.level !== null && pa.huntable(mo.level) && this.seeWho(pa.pos, pa.zone, { light: pa.lightOn, crouch: pa.crouching }));
       if (this.seePa && !this.seeP) this.believe({ who: 'partner', where: 'floor', level: mo.level, x: pa.pos.x, y: pa.pos.y, z: pa.pos.z, kind: 'seen', vx: pa.vel ? pa.vel.x : 0, vz: pa.vel ? pa.vel.y : 0 });
@@ -506,7 +515,7 @@ export class Brain {
   // how far it would have to walk to reach this point on its own floor (1e9: no way)
   reach(pos) {
     const mo = this.mo; if (this.where !== 'floor' || !mo.floor) return 1e9;
-    const pth = mo.floor.grid.findPath(mo.pos.x, mo.pos.z, pos.x, pos.z, 16000);
+    const pth = mo.floor.grid.findPath(mo.pos.x, mo.pos.z, pos.x, zTo(pos), 16000);
     if (!pth) return 1e9;
     let L = 0; for (let i = 1; i < pth.length; i++) L += Math.hypot(pth[i][0] - pth[i - 1][0], pth[i][1] - pth[i - 1][1]);
     return L;
@@ -523,6 +532,8 @@ export class Brain {
     if (this.plan !== 'hunt' && K0.windedT > 0) K0.windedT = Math.max(0, K0.windedT - dt);
     // the actions it does with its whole body run themselves; this waits for them to hand back
     if (mo.state === 'peek' || mo.state === 'stand' || mo.state === 'creep' || mo.state === 'well' || mo.state === 'kill' || mo.state === 'take' || mo.state === 'carry') return false;
+    // stood in the open gate at the roof's edge, where it leaned out for you: back in from there first
+    if (this.where === 'floor' && mo.level === 20 && mo.pos.z < 1) { this.legs = null; this.straight(dt, { x: mo.pos.x, y: 80, z: GATE_Z }, 1.2, () => {}); return true; }
     this.decideT -= dt;
     if (this.decideT <= 0) { this.decideT = 0.3; this.decide(); }
     this.encShake = 0;
@@ -1118,10 +1129,10 @@ export class Brain {
     }
     // you've got your back to it, nothing between: it comes straight in behind you, low and quiet; if you start to
     // turn it goes still
-    if (same && this.canHunt && mo.floor && Math.hypot(p.pos.x - mo.pos.x, p.pos.z - mo.pos.z) < 16 && mo.floor.grid.walkLine(mo.pos.x, mo.pos.z, p.pos.x, p.pos.z)) {
+    if (same && this.canHunt && mo.floor && Math.hypot(p.pos.x - mo.pos.x, p.pos.z - mo.pos.z) < 16 && mo.floor.grid.walkLine(mo.pos.x, mo.pos.z, p.pos.x, zTo(p.pos))) {
       const bd = mo.body;
       if (this.facedBy(80)) { bd.speed = damp(bd.speed, 0, 10, dt); bd.crouch = damp(bd.crouch, 0.5, 3, dt); bd.lookW = 1; bd.look.copy(p.eyePos(tv)); this.pd.creep = false; return; }
-      if (!this.pd.creep || !this.legs || (this.pd.creepT = (this.pd.creepT || 0) - dt) <= 0) { this.pd.creep = true; this.pd.creepT = 0.5; this.go({ where: 'floor', level: mo.level, x: p.pos.x, z: p.pos.z }, { speed: 1.15, sneak: false, stopAt: 2.5 }); }
+      if (!this.pd.creep || !this.legs || (this.pd.creepT = (this.pd.creepT || 0) - dt) <= 0) { this.pd.creep = true; this.pd.creepT = 0.5; this.go({ where: 'floor', level: mo.level, x: p.pos.x, z: zTo(p.pos) }, { speed: 1.15, sneak: false, stopAt: 2.5 }); }
       bd.crouch = damp(bd.crouch, 0.5, 2, dt); bd.lookW = 1; bd.look.copy(p.eyePos(tv));
       if (this.legs) this.walk(dt);
       return;
@@ -1292,7 +1303,7 @@ export class Brain {
     if (!looked && d < 4.2) { bd.stareJaw = 0; this.setPlan('hunt', 'they looked away, and it is close enough'); return; }
     // toward you: under your eyes barely moving, low; with your eyes off it, quicker
     this.pd.reT = (this.pd.reT || 0) - dt;
-    if (!this.legs || this.pd.reT <= 0) { this.pd.reT = 0.6; this.go({ where: 'floor', level: mo.level, x: p.pos.x, z: p.pos.z }, { speed: 1, stopAt: 0.6 }); }
+    if (!this.legs || this.pd.reT <= 0) { this.pd.reT = 0.6; this.go({ where: 'floor', level: mo.level, x: p.pos.x, z: zTo(p.pos) }, { speed: 1, stopAt: 0.6 }); }
     this.goOpts.speed = looked ? 0.28 + k * 0.25 : 1.25;
     bd.crouch = damp(bd.crouch, looked ? 0.55 : 0.4, 2, dt);
     bd.lookW = 1; bd.look.copy(p.eyePos(tv));
@@ -1310,12 +1321,15 @@ export class Brain {
     const prey = b.who === 'partner' && G.partner ? G.partner : p;
     const seen = prey === p ? this.seeP : this.seePa;
     const d = Math.hypot(prey.pos.x - mo.pos.x, prey.pos.z - mo.pos.z), dy = Math.abs(prey.pos.y - mo.pos.y);
+    if (this.pd.wait) { if (this.planT < this.pd.stare) { bd.speed = damp(bd.speed, 0, 10, dt); return; } this.pd.wait = false; }
     // Clyde in its way (nearer than whoever it's after, and right there): it takes him
     const pa = G.partner;
     if (prey === p && pa && pa.huntable && mo.level !== null && pa.huntable(mo.level) && G.state === 'play') {
       const dA = Math.hypot(pa.pos.x - mo.pos.x, pa.pos.z - mo.pos.z);
       if (dA < 1.4 && dA < d && Math.abs(pa.pos.y - mo.pos.y) < 1.2 && !mo.blockedTo(pa.pos)) { mo.takePartner(pa); return; }
     }
+    // you're on the way down, or half way on to it: it leans out through the open gate and has you
+    if (prey === p && d < 1.75 && dy < 1.25 && mo.level === 20 && atTheGate(p.pos) && Math.abs(mo.pos.x - p.pos.x) < 0.7 && G.state === 'play' && !mo.blockedTo(p.pos)) { mo.kill(); return; }
     // in reach, nothing between: take them
     if (d < 0.95 && dy < 1.2 && G.state === 'play' && !mo.blockedTo(prey.pos)) { if (prey === p) mo.kill(); else mo.takePartner(prey); return; }
     if (seen && d < 3.2 && dy < 0.8 && this.where === 'floor' && mo.floor && mo.floor.grid.walkLine(mo.pos.x, mo.pos.z, prey.pos.x, prey.pos.z) && !mo.blockedTo(prey.pos)) {
@@ -1341,7 +1355,7 @@ export class Brain {
     if (!this.legs || this.pd.reT <= 0 || this.arrived()) {
       this.pd.reT = 0.35;
       let tgt;
-      if (seen) tgt = { ...placeOf(prey.pos, prey.zone), x: prey.pos.x, y: prey.pos.y, z: prey.pos.z };
+      if (seen) tgt = whereabouts(prey.pos, prey.zone);
       else {
         const k = clamp(G.t - b.t, 0, 1.5);
         tgt = { where: b.where, level: b.level, x: b.x + (b.vx || 0) * k, y: b.y, z: b.z + (b.vz || 0) * k };
