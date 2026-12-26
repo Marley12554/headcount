@@ -345,8 +345,6 @@ export const lobby = {
     B.box('plastic_dark', 40.7, 0.76, DZ + 0.35, 0.22, 0.07, 0.2);
     P.papers(B, 37.8, DZ + 0.5, { n: 4, seed: 3, spread: 0.6, y: 0.762 });
     note(floor, 'g_visitor', 36.9, 1.13, DZ - 0.1, { ry: 0.1 });
-    note(floor, 'g_sticky_desk', 35.25, 0.92, DZ + 0.57, { flat: false, ry: Math.PI });
-    note(floor, 'g_cafe', 39.6, 1.13, DZ - 0.08, { ry: 0.2 }); // the Smile Week flyer, left on the desk
     // the back counter and its cupboards along the old café wall
     // (east of the staff door, clear of its swing)
     B.box('desk_dark', 40.2, 0, 22.35, 3.6, 0.9, 0.6); B.box('laminate', 40.2, 0.9, 22.35, 3.7, 0.04, 0.66);

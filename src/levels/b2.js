@@ -234,7 +234,6 @@ export const b2 = {
     P.desk(B, g, 25.6, 3.2, R0, { seed: 54, w: 1.6 });
     P.chair(B, g, 25.5, 2.4, Math.PI + 0.5);
     note(floor, 'b2_memo', 25.3, 0.76, 3.1, { ry: 0.25 });
-    note(floor, 'b2_dave', 25.42, 1.05, 3.33, { flat: false, ry: Math.PI });
     P.filing(B, g, 27.6, 0.91, R180, { h: 1.3 });
     P.filing(B, g, 28.02, 0.91, R180, { h: 1.3 }); // side by side, backs to the wall
     P.lockers(B, g, 16.855, 6.0, R270, { n: 4 }); // back to the wall at x 16.6
@@ -394,7 +393,7 @@ export const b2 = {
         }, () => { lever.rotation.x = REST; gen.pulling = false; });
         G.audio.play('pump', { pos: p, vol: gen.fuel > 0.5 ? 0.9 : 0.55, delay: T_DOWN });
         if (gen.fuel > 0.5) { gen.primes++; if (gen.primes === 5) G.audio.play('clack', { pos: p, vol: 0.35, delay: 0.25 }); }
-        else { gen.primes = 0; }
+        else { gen.primes = 0; if (!G.flag('fuelValve')) G.setFlag('noFuel'); }
       },
     });
     keep('b2.gen', {
@@ -428,7 +427,7 @@ export const b2 = {
           });
         } else {
           G.audio.play('sputter', { pos: p, vol: 0.7 });
-          if (gen.fuel > 0.6) gen.primes = Math.max(0, gen.primes - 2);
+          if (gen.fuel > 0.6) { gen.primes = Math.max(0, gen.primes - 2); G.setFlag('noPrime'); } else if (!G.flag('fuelValve')) G.setFlag('noFuel');
         }
       },
     });
