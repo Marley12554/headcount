@@ -11,13 +11,13 @@ const { ev, page, close } = await open({ w: 320, h: 180, query: 'save' });
 let bad = 0; const must = (ok, s) => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${s}`); };
 const stages = [{ L: -1, secs: 1e6, power: !early }];
 if (want('deaths')) {
-  await ev(walk, ['walk', seed, 0.2, false, 'first', false, false, false, true, false, null, false, { stages, wait }]); if (!early) await ev(() => { __G.director.visited.add(1); __G.director.visited.add(2); __G.director.insideT = 900; });
+  await ev(walk, ['walk', seed, 0.2, false, 'first', false, false, false, true, false, null, false, { stages, wait, gen: false }]); if (!early) await ev(() => { __G.director.visited.add(1); __G.director.visited.add(2); __G.director.insideT = 900; });
   const R = [];
   for (let n = 0; n < rounds; n++) {
     // it has you, by a different spot each time (every third one upstairs)
     const at = await ev(([n, seed]) => { const G = __G, mo = G.monster, L = n % 3 === 2 ? 0 : -1, c = mo.candidates(L).all, q = c[(n * 7919 + seed * 101) % c.length]; G.game.tp(q[0], L * 4, q[1], 0); G.game.sim(0.1); const o = c.find((k) => { const d = Math.hypot(k[0] - q[0], k[1] - q[1]); return d > 0.8 && d < 1.5; }) || q; mo.putBack({ where: 'floor', L, x: o[0], z: o[1], y: L * 4, yaw: 0 }); mo.state = 'hunt'; mo.kill(); window.__FR.camp = window.__FR.campMax = 0; return { L, ok: mo.state === 'kill', me: q.map((v) => +v.toFixed(0)) }; }, [n, seed]);
     if (!at.ok) { console.log(`    (no catch at ${at.me})`); continue; }
-    const k0 = await ev(() => window.__FR.back.length); await ev(walk, ['walk', seed + 50 + n, (wait + 70) / 60, false, 'first', false, false, false, true, true, null, true, { stages, wait }]);
+    const k0 = await ev(() => window.__FR.back.length); await ev(walk, ['walk', seed + 50 + n, (wait + 70) / 60, false, 'first', false, false, false, true, true, null, true, { stages, wait, gen: false }]);
     const r = await ev((k0) => { const F = window.__FR, b = F.back[k0], mo = __G.monster; return { ...b, camp: +F.campMax.toFixed(0), plan: mo.brain.plan }; }, k0); R.push({ ...r, L: at.L });
     console.log(`    caught on ${at.L} at ${at.me}: out ${r.out ? (r.out - r.t).toFixed(0) + ' s later, it was ' + (typeof r.d === 'number' ? r.d + ' m off' : 'on ' + r.d) : 'never'}${r.next !== undefined ? `, CAUGHT AGAIN ${r.next} s on` : ''}, ${r.camp} s by the ways out`);
   }
