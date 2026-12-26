@@ -443,7 +443,7 @@ function buildBMU(floor, B, g) {
       const at = { x: px - 0.2, y: Y + 1.1, z: BZ + 0.12 };
       if (!G.has('bmukey')) {
         G.audio.play('rattle', { pos: at, vol: 0.25 });
-        jig = 0.35;
+        jig = 0.35; G.setFlag('bmuTried');
         return;
       }
       ST.on = true;

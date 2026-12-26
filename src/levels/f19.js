@@ -162,7 +162,7 @@ function haverlyDoorBefore() {
   if (ST.released) return true;
   const d = ST.door;
   const pos = { x: d.mid.x, y: d.y + 1.2, z: d.mid.z };
-  ST.knocks++;
+  ST.knocks++; G.setFlag('execKnock');
   d.bump = 0.25;
   G.audio.play('knock', { pos, vol: 1.0 });
   G.noise(pos.x, d.y, pos.z, 34, 'knock');
@@ -643,7 +643,6 @@ function anteroom(floor, B, g, r) {
   const led = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.006, 0.012), new THREE.MeshBasicMaterial({ color: 0x220000 }));
   led.position.set(dx + 0.0, 0.835, dz - 0.6); floor.group.add(led);
   floor.updaters.push(() => { led.material.color.setHex((G.t * 1.2 % 1) < 0.5 ? 0xff2a10 : 0x220000); });
-  note(floor, 'f19_slips', dx + 0.12, 0.758, dz - 0.15, { ry: Math.PI / 2 + 0.25, kind: 'card', w: 0.15, h: 0.1 });
   note(floor, 'f19_assist', dx - 0.13, 1.06, dz + 0.36, { flat: false, ry: FW, w: 0.075, h: 0.075, kind: 'sticky' });
   B.box('walnut_dark', dx + 0.1, 0.758, dz + 0.65, 0.16, 0.12, 0.02, FE, 0.2); // photo frame
   // the release: a black box screwed under the top, a red button

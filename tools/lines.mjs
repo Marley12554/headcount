@@ -8,7 +8,7 @@ const r = await ev(() => {
   // 1. every shut door in the building, from every side it's shut from
   const all = []; for (const f of G.world.floors.values()) all.push(...f.doors); for (const s of G.world.stairs) all.push(...s.doors.values());
   const said = {}; let twice = 0, silent = [], wrong = [], prompts = new Set();
-  const words = { key: /lock|key/i, card: /lock|badge|reader|bolt|keyhole/i, oneway: /bolt|keyhole|other side/i, thumb: /bolt|keyhole|other side/i, jammed: /jam|stuck/i, chain: /chain/i, never: /seal|never|Nope/i, blocked: /seal|never|Nope/i };
+  const words = { key: /lock|key/i, card: /lock|badge|reader|bolt|keyhole/i, oneway: /bolt|keyhole|other side/i, thumb: /bolt|keyhole|other side/i, jammed: /jam|stuck/i, chain: /chain/i, exit: /handle|out here/i, never: /seal|never|Nope/i, blocked: /seal|never|Nope/i };
   P.enable(false);
   for (const d of all) if (d.lock) for (const s of [1, -1]) {
     const L0 = d.lock, x = d.axis === 'x' ? d.mid.x : d.c + s * .8, z = d.axis === 'x' ? d.c + s * .8 : d.mid.z; let prev = '';

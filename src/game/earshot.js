@@ -77,7 +77,8 @@ export function styleCaption(el, h) {
 }
 
 // what you say, as your own caption: a line, for a moment, above where his go
-let youEl = null, youT = 0;
+let youEl = null, youT = -99;
+export const youLast = () => youT;
 export function youSay(text, dur = 2.6) {
   if (!youEl) {
     const lines = document.getElementById('lines'); if (!lines) return;

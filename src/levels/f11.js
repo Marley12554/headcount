@@ -8,7 +8,7 @@ import { canvasTex, label } from '../render/textures.js';
 import { G } from '../game/state.js';
 import { keep, takes } from '../game/save.js';
 import { keyMat, plateMat } from '../game/keycolors.js';
-import { note, pickup, sign, tween, wait, takeIntoHand } from '../game/things.js';
+import { note, paperMaterial, pickup, sign, tween, wait, takeIntoHand } from '../game/things.js';
 import { heldModel } from '../game/viewmodel.js';
 import { Builder } from '../world/builder.js';
 import { coreDressing, emergency, tileHole, camPath } from './common.js';
@@ -336,7 +336,12 @@ function buildWC(floor, B, g, wc, r) {
   // notes
   if (wc.n === 1) note(floor, 'f11_cred', X + 0.24, 0.72, tz + 0.02, { flat: false, ry: FS });
   if (wc.n === 2) {
-    note(floor, 'f11_transcript', X - 0.05, 0.5, cz + 0.05, { ry: 0.35 });
+    // the record of what they did to whoever sat here, on a clipboard in front of the screen. It's what you came for: read it and you keep it
+    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(0.21, 0.297), paperMaterial('typed', 'f11_transcript')); sheet.rotation.order = 'YXZ'; sheet.rotation.set(-Math.PI / 2, Math.PI + 0.1, 0); sheet.position.set(X + 0.03, 0.7475, tz - 0.12); sheet.receiveShadow = true;
+    const back = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.003, 0.32), M('plastic_dark')); back.rotation.y = 0.1; back.position.set(X + 0.03, 0.745, tz - 0.12); const rec = new THREE.Group(); rec.add(sheet, back); floor.group.add(rec);
+    const it = note(floor, 'f11_transcript', X + 0.03, 0.745, tz - 0.12, { ry: 0.1, mesh: false, onRead: () => G.setFlag('proof') });
+    it.enabled = () => !G.flag('proof'); it.hlObj = rec;
+    floor.updaters.push(() => { rec.visible = !G.flag('proof') || (!!G.ui.reading && rec.visible); });
     // somebody's card, taken off them with the rest: on its lanyard, on the desk in front of the screen. It opens the executive floor
     pickup(floor, {
       id: 'card2', name: 'Blue access card', desc: 'On a lanyard. Executive · Floor ' + CARD_SIGN,
