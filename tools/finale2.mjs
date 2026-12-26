@@ -14,7 +14,7 @@ await ev((variant) => {
   g.sim(1); G.director.pending = null;
   g.tp(40, 12, 1.49, 0); near(40.0, 13, 0.7).use(); g.sim(1.5);
   g.tp(39.5, 12, 1.05, 0); near(39.5, 12.7, -0.25).use(); g.sim(3.2);
-  G.down = its.filter((it) => it.hold === 9999 && it.anyLevel && it.radius === 0.045)[0];
+  G.down = its.filter((it) => it.hoist === -1)[0];
 }, variant);
 console.log('aboard', await ev(() => ({ zone: __G.player.zone && __G.player.zone.kind, fin: __G.director.finale })));
 let n = 0, lastBeat = null;

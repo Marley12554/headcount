@@ -33,6 +33,7 @@ defineMat('louver', () => {
 });
 
 // ---- BMU geometry constants (roof local) ----
+const PEND_UP = 0.16, PEND_DOWN = 0.05; // the hand box's two buttons, heights on it
 const BX = 39.5, BZ = 3.0, PIV_Y = 3.2;  // slew pivot
 const JIB = 3.25;                          // pivot to hoist beam
 const STOW_Y = 0.35, LIFT_Y = 2.05, DECK_Y = 0.0; // platform floor heights (roof local)
@@ -114,7 +115,7 @@ function buildParapet(floor, B, g) {
   floor.interact({
     pos: () => { const a = gate.rotation.y; return latch.set(38.9 + Math.cos(a) * 1.1, floor.y + 0.95, 0.69 - Math.sin(a) * 1.1); },
     radius: 0.22, reach: 1.9, looseAim: true,
-    enabled: () => !ST.gateBusy && !ST.riding,
+    enabled: () => !ST.gateBusy && !ST.riding, verb: () => (ST.gateOpen ? 'Close' : 'Open'),
     use: () => {
       ST.gateBusy = true;
       const open = !ST.gateOpen;
@@ -386,9 +387,10 @@ function buildBMU(floor, B, g) {
   pb.finish(plat);
   // pendant: hangs off the building-side top rail, right hand
   const pend = new THREE.Group(); pend.position.set(0.42, 0.82, -0.37);
-  { const b = new Builder(); b.box('yellow_metal', 0, 0, 0, 0.09, 0.22, 0.06); b.cyl('cord', 0, 0.22 + 0.01, 0, 0.006, 0.006, 0.02, 6);
-    b.cyl('em_go', 0, 0.15, 0.031, 0.016, 0.016, 0.012, 12, Math.PI / 2); b.cyl('plastic_dark', 0, 0.08, 0.031, 0.016, 0.016, 0.012, 12, Math.PI / 2);
-    b.cyl('cord_red', 0, 0.205, 0.0, 0.022, 0.022, 0.02, 12); b.finish(pend); }
+  // (UP over DOWN, each button with its word beside it, as hoist boxes have them)
+  { const b = new Builder(); b.box('yellow_metal', 0, -0.02, 0, 0.17, 0.27, 0.06); b.cyl('cord', 0, 0.26, 0, 0.006, 0.006, 0.02, 6);
+    for (const [k, w] of [[PEND_UP, 'UP'], [PEND_DOWN, 'DOWN']]) { b.cyl('plastic_dark', -0.05, k, 0.033, 0.021, 0.021, 0.014, 16, Math.PI / 2); plate(b, [w], 0.03, k, 0.0315, 0, 0.092, 0.046, { bg: '#141414', fg: '#f2ead8', cap: 0.022 }); }
+    b.cyl('cord_red', 0, 0.255, 0.0, 0.022, 0.022, 0.02, 12); b.finish(pend); }
   plat.add(pend);
   // ropes
   const ropes = [];
@@ -471,16 +473,16 @@ function buildBMU(floor, B, g) {
   floor.interact({
     pos: new THREE.Vector3(BX, Y + 0.7, -0.25), radius: 0.6, reach: 2.2, noOcclusion: true,
     enabled: () => ST.deployed && ST.gateOpen && !ST.riding && !ST.landed && !ST.slewing,
-    use: () => board(floor),
+    verb: 'Get on', use: () => board(floor),
   });
   // pendant buttons
   const _w = new THREE.Vector3();
-  const btn = (yy) => () => { pend.updateMatrixWorld(); return _w.set(0, yy, 0.031).applyMatrix4(pend.matrixWorld); };
+  const btn = (yy) => () => { pend.updateWorldMatrix(true, false); return _w.set(-0.03, yy, 0.031).applyMatrix4(pend.matrixWorld); };
   let hoist = null;
-  const hoistPos = () => { plat.updateMatrixWorld(); return _w.set(0, 1.0, 0).applyMatrix4(plat.matrixWorld).clone(); };
+  const hoistPos = () => { plat.updateWorldMatrix(true, false); return _w.set(0, 1.0, 0).applyMatrix4(plat.matrixWorld).clone(); };
   const top = () => (ST.away ? AWAY : ROOF_Y);
   const press = (dir) => ({
-    hold: 9999, radius: 0.045, reach: 1.4, looseAim: true, anyLevel: true, noOcclusion: true,
+    hold: 9999, hoist: dir, verb: dir < 0 ? 'Down' : 'Up', radius: 0.06, reach: 1.6, looseAim: true, anyLevel: true, noOcclusion: true,
     progress: () => clamp((ROOF_Y - ST.py) / (ROOF_Y - BOTTOM), 0, 1),
     enabled: () => ST.riding && !ST.landed && !ST.stepping,
     onHoldStart: () => {
@@ -502,20 +504,20 @@ function buildBMU(floor, B, g) {
     },
     use: () => {},
   });
-  floor.interact({ ...press(-1), pos: btn(0.15) });
-  floor.interact({ ...press(1), pos: btn(0.08) });
+  floor.interact({ ...press(-1), pos: btn(PEND_DOWN) });
+  floor.interact({ ...press(1), pos: btn(PEND_UP) });
   // back onto the roof, if you lose your nerve at the top
   floor.interact({
     pos: new THREE.Vector3(BX, Y + 0.9, 0.55), radius: 0.5, reach: 1.6, anyLevel: true, noOcclusion: true,
     enabled: () => ST.riding && ST.py > ROOF_Y - 0.02 && !ST.dir && !ST.stepping,
-    use: () => unboard(floor),
+    verb: 'Step back', use: () => unboard(floor),
   });
   // step off at the bottom: over the street-side rail
   floor.interact({
-    pos: () => { plat.updateMatrixWorld(); return _w.set(0, 0.95, 0.42).applyMatrix4(plat.matrixWorld); },
+    pos: () => { plat.updateWorldMatrix(true, false); return _w.set(0, 0.95, 0.42).applyMatrix4(plat.matrixWorld); },
     radius: 0.55, reach: 1.6, anyLevel: true, noOcclusion: true,
     enabled: () => ST.riding && ST.landed && !ST.stepping,
-    use: () => stepOff(floor),
+    verb: 'Get off', use: () => stepOff(floor),
   });
 
   // ---- the gondola zone: the player stands on the platform while it moves ----

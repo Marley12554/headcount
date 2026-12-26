@@ -36,6 +36,8 @@ const THUMB = {
   extinguisher: [0.1, 0.6, 0],
   crowbar: [0.2, 0.25, 0.8],
 };
+// a long thin thing whole is a hair's width in a hotbar square: how much nearer, and where along it to look (of its half size)
+const THUMB_NEAR = { crowbar: [0.42, -0.5, -0.55] };
 // what the hand does with each: closes round a bar, or (anything else) holds a small thing up between thumb and fingers
 const BAR = new Set(['crowbar', 'extinguisher']);
 
@@ -241,6 +243,7 @@ export class Viewmodel {
         g.position.sub(c);
         const rad = Math.max(0.005, sz.length() / 2);
         const cam = this.tCam; cam.position.set(0, 0, rad / Math.sin(THREE.MathUtils.degToRad(15)) * 1.02); cam.lookAt(0, 0, 0);
+        const nr = THUMB_NEAR[id]; if (nr) { cam.position.set(nr[1] * sz.x / 2, nr[2] * sz.y / 2, cam.position.z * nr[0]); }
         this.tScene.add(g);
         const keepRT = r.getRenderTarget(), keepC = r.getClearColor(new THREE.Color()), keepA = r.getClearAlpha();
         r.setRenderTarget(this.tRT); r.setClearColor(0x000000, 0); r.clear(true, true, false);

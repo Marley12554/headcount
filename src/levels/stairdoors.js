@@ -5,6 +5,7 @@ import { Builder } from '../world/builder.js';
 import { STAIR as S } from '../world/mapdraw.js';
 import { SD } from '../world/stair.js';
 import { G } from '../game/state.js';
+import { keep } from '../game/save.js';
 import * as P from '../world/props.js';
 import { slatTex } from './lobby.js';
 
@@ -38,7 +39,13 @@ export function roofChain(stair) {
   }
   B.box('yellow_metal', wf + 0.05, yc - 0.1 - 0.12, ac, 0.03, 0.08, 0.06);
   B.box('steel', wf + 0.05, yc - 0.1 - 0.04, ac, 0.02, 0.05, 0.03);
-  B.finish(stair.group);
+  // it hangs there only as long as it holds the door; broken, it's a heap at the foot of the jamb
+  const hang = new THREE.Group(), heap = new THREE.Group(), H = new Builder(); stair.group.add(hang, heap); B.finish(hang);
+  for (let k = 0; k <= n; k++) { const a = k * 0.9, q = 0.03 + (k % 7) * 0.011; H.push(wf + 0.13 + Math.cos(a) * q, y + 0.012 + (k % 4) * 0.011, za + 0.02 + Math.sin(a) * q * 1.5, a, 0, k % 2 ? 0 : Math.PI / 2); H.box('steel_dark', 0, -0.012, 0, 0.012, 0.024, 0.07); H.pop(); }
+  H.box('yellow_metal', wf + 0.2, y, za + 0.1, 0.06, 0.03, 0.08, 0.6);
+  H.finish(heap);
+  const d = stair.door(ROOF); stair.onRoofChain = () => { const on = !!(d && d.lock && d.lock.type === 'chain'); hang.visible = on; heap.visible = !on; }; stair.onRoofChain();
+  keep('stair.chain.' + stair.place.id, { save: () => undefined, load() {}, after: () => stair.onRoofChain(), reset: () => stair.onRoofChain() });
 }
 
 // Stair B's way out at ground level: a steel exit door in the shaft's west wall, across the landing from its door in.

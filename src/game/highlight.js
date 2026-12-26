@@ -30,6 +30,7 @@ export function hlKey(it) {
 // what pressing E does, in a word or two
 export function hlVerb(it) {
   const k = hlKey(it); if (k) return keyWords(k);
+  if (it.door && it.door.verb) { const v = it.door.verb(); if (v) return v; }
   if (it.door) { const n = doorNeeds(it.door); if (n) return n.text; }
   if (it.verb) return typeof it.verb === 'function' ? it.verb() : it.verb;
   if (it.isPickup || it.itemName) { const n = it.itemName || it.name || ''; return 'Take ' + (it.keyId && KEYS[it.keyId] ? n[0].toLowerCase() + n.slice(1) : n); }

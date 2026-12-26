@@ -153,6 +153,7 @@ export const f19 = {
     floor.breakPane(10, 5); floor.breakPane(11, 5);
     const d = floor.doors.find((x) => x.name === 'haverly');
     ST.door = d;
+    d.verb = () => (ST.released ? null : 'Knock'); // (it's held shut from the assistant's desk: there's nothing here to open)
   },
   onPower(floor) { if (floor.powerScreens) floor.powerScreens(); },
 };
@@ -646,7 +647,7 @@ function anteroom(floor, B, g, r) {
   const led = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.006, 0.012), new THREE.MeshBasicMaterial({ color: 0x220000 }));
   led.position.set(dx + 0.0, 0.835, dz - 0.6); floor.group.add(led);
   floor.updaters.push(() => { led.material.color.setHex((G.t * 1.2 % 1) < 0.5 ? 0xff2a10 : 0x220000); });
-  note(floor, 'f19_assist', dx - 0.13, 1.06, dz + 0.36, { flat: false, ry: FW, w: 0.075, h: 0.075, kind: 'sticky' });
+  note(floor, 'f19_assist', dx - 0.13, 1.06, dz + 0.36, { flat: false, ry: FW, w: 0.075, h: 0.075, kind: 'sticky', radius: 0.24, reach: 2.2 }); // (the one paper that says how: easy to pick out with a thumb)
   B.box('walnut_dark', dx + 0.1, 0.758, dz + 0.65, 0.16, 0.12, 0.02, FE, 0.2); // photo frame
   // the release: a black box screwed under the top, a red button
   const bx = dx + 0.34, bz = dz - 0.45;
@@ -690,7 +691,8 @@ function anteroom(floor, B, g, r) {
   B.box('coat2', 46.3, 1.0, 12.62, 0.4, 0.7, 0.12, 0.3);
   g.rasterBox(46.05, 12.45, 46.55, 12.95, 1.8, { occ: false });
   P.plant(B, g, 46.3, 9.3, { seed: 1981, h: 1.4 });
-  sign(B, 'R. HAVERLY', 39.3, 1.6, 8.62, FN, 0.42, 0.07, { bg: '#1a120c', fg: '#a08048', font: 'bold 26px Georgia', grime: 0.05 });
+  // his name by his own door, and on the end of the wall as you come along the hall to the outer office
+  for (const [x, z, ry] of [[40.05 - 0.55, 8.63, FN], [36.37, 8.5, FE]]) plate(B, ['R. HAVERLY', 'CHIEF EXECUTIVE'], x, 1.62, z, ry, 0.72, 0.28, { bg: '#1a120c', fg: '#c9a860', cap: 0.06 });
   rug(B, 41.5, 10.8, 5.0, 2.6, 'rug2');
 }
 

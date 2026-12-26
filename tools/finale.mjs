@@ -100,7 +100,7 @@ console.log(' boarded', JSON.stringify(await ev(() => ({ zone: __G.player.zone &
 await shot('e_aboard');
 must(await ev(() => __G.player.zone && __G.player.zone.kind === 'gondola'), 'standing on the platform');
 // ride down: hold the lower button
-const downI = await ev(() => { const its = __G.interact.items.filter((it) => it.hold === 9999 && it.anyLevel && it.radius === 0.045); return its.map((it) => __G.interact.items.indexOf(it)); });
+const downI = await ev(() => { const its = __G.interact.items.filter((it) => it.hoist === -1); return its.map((it) => __G.interact.items.indexOf(it)); });
 console.log('pendant items', downI);
 const pressDown = async (sec) => {
   await ev((i) => { const it = __G.interact.items[i]; const P = it.pos(); __G.game.aim(P.x, P.y, P.z); }, downI[0]);
