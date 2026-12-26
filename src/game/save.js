@@ -313,7 +313,7 @@ function putMonster(m, s, all) {
   mo.waitT = m.wait || 0; if (m.at && all.has(m.at)) mo.doorWait = all.get(m.at);
   if (m.took) B.tookHim();
 }
-const PLANS = new Set(['dormant', 'roam', 'avoid', 'investigate', 'search', 'ambush', 'stalk', 'approach', 'retreat', 'watch', 'hunt', 'stare', 'fed']);
+const PLANS = new Set(['dormant', 'roam', 'avoid', 'sneakup', 'investigate', 'search', 'ambush', 'stalk', 'approach', 'retreat', 'watch', 'hunt', 'stare', 'fed']);
 // where it was, to the step. Only if nobody could stand there (the building has changed under it) the nearest place on that
 // floor where it could, and it's noted
 function spot(m) {

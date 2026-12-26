@@ -28,6 +28,7 @@ export function faint(B, n) {
   const mo = B.mo, me = B.myPlace(), nStair = inStair(n.x, n.z) && n.kind !== 'door', far = n.r * 3.5 + 2;
   const flat = Math.hypot(n.x - mo.pos.x, n.z - mo.pos.z);
   if (me.where === 'shaft') return false;
+  if (n.kind === 'pipes') return true; // (the lines go up through every floor)
   const st = nearestStair(n.x, n.z);
   // in one stairwell it hears that one, and what goes on outside its doors; the other is a building away
   if (me.where === 'stair') return st === me.stair && (nStair || toDoor(st, n.x, n.z) < 6) ? Math.hypot(flat, (n.y - mo.pos.y) * 0.7) < n.r * 3 + 2 : false;
@@ -59,6 +60,7 @@ function glow(B) {
 export function sense(B, noises, dt) {
   const K = B.k, p = G.player, N = K.near || (K.near = {});
   for (const n of noises) {
+    if ((n.kind === 'pipes' || n.kind === 'generator') && !G.flag('power')) drawn(B, n);
     const st = n.kind !== 'door' ? inStair(n.x, n.z) : null, e = clamp(Math.hypot(n.x - B.mo.pos.x, n.z - B.mo.pos.z) * 0.12, 0.3, 3.5), who = n.src === 'partner' ? 'partner' : 'player', q = N[who];
     const x = n.x + rand(-e, e) * 0.5, z = n.z + rand(-e, e) * 0.5, dtq = q && q.level === n.level && q.where === (st ? 'stair' : 'floor') && wellOf(q) === st ? n.t - q.t : 0;
     const v = dtq > 0.2 && dtq < 4 ? [clamp((x - q.x) / dtq, -4.5, 4.5), clamp((z - q.z) / dtq, -4.5, 4.5)] : q && dtq <= 0.2 && dtq > 0 ? [q.vx, q.vz] : [0, 0];
@@ -273,6 +275,7 @@ export function decide(B) {
     // right up to it, with nowhere to go: that's not safe, now or ever
     if (d < 3 && B.noticed && (B.pApproach || 0) > 0.35 && (B.plan !== 'avoid' || B.pd.cornered || B.planT < 0.6 || B.planT > 4)) { B.setPlan('hunt', 'cornered: it goes for them'); return true; }
   }
+  if (sneaking(B)) return true;
   // how long it has been lying low in about the same place
   { const n = K.pin; if (!n || B.where !== 'floor' || n.level !== mo.level || Math.hypot(mo.pos.x - n.x, mo.pos.z - n.z) > 6) K.pin = { level: mo.level, x: mo.pos.x, z: mo.pos.z, t: G.t, wait: rand(35, 65) }; }
   const q = threats(B)[0];
@@ -360,4 +363,120 @@ export function roamDest(B, only) {
     if (level !== L0) B.pd.n = 0;
   }
   return nook(B, level);
+}
+
+// ---------- somebody at the generator ----------
+// Getting the generator going is slow, loud work with your back to the room, and it hears that: the fuel knocking in the
+// lines first, then the pump, then the engine. Some nights it comes to see. It waits near by, and while you work it comes in
+// the way anyone would, by the door, a stage at a time, and stands; look round and there it is, or it's nearer than it was,
+// or it's going. Looking is what keeps it off: it doesn't stay to be looked at. Only somebody who has had it breathing down
+// their neck for a while and still won't look round is taken, once at most; and some nights it never comes at all.
+// (the places: levels/b2.js for the room, levels/genpanel.js for where you stand and what each look takes in)
+const GEN = { door: [28.6, 10.5], stand: [31.4, 5], right: [[28.1, 10.5], [29.7, 10.4], [30.5, 9.2], [30.9, 7.7]], left: [[44.8, 4.6], [37.6, 1.6], [32.3, 1.5], [31.6, 2.4]] };
+const genFloor = () => { const f = G.world.floors.get(BASEMENT); return f && f.gen && f.gen.panel ? f : null; };
+const inRoom = (x, z) => x > 29.6 && z > 0.6 && z < 12.4;
+// what it's like tonight
+function drawn(B, n) {
+  const K = B.k, S = K.sneak; if (S) { S.heardAt = G.t; if (n.kind === 'generator') S.loud = (S.loud || 0) + 1; if (!S.over || S.again === undefined || G.t < S.again) return; }
+  const had = S && S.had, r = Math.random();
+  K.sneak = { mood: had ? (r < 0.6 ? 'none' : 'door') : S ? (r < 0.4 ? 'door' : 'right') : r < 0.2 ? 'none' : r < 0.44 ? 'door' : r < 0.76 ? 'right' : 'left', bold: !had && Math.random() < 0.55, heardAt: G.t, had, times: S ? S.times + 1 : 1, signs: 0, seen: 0 };
+  B.note(`the generator: ${K.sneak.mood}${K.sneak.bold ? ', bold' : ''}`);
+}
+const over = (B, S, why) => { S.over = true; if (S.again === undefined && S.times < 3 && !S.had && Math.random() < 0.6) S.again = G.t + rand(9, 22); B.note('the generator: ' + why); };
+// a place to wait, out of sight of the hall outside the room and of the way they'd come to it from where they are now
+function waitNear(B, f) {
+  const g = f.grid, C = B.mo.candidates(BASEMENT).all, D = B.dT = distances(f, [{ x: GEN.door[0], z: GEN.door[1] }], false, B.dT), p = G.player.pos; let best = null, bs = -1e9;
+  const way = []; if (!f.gen.panel.open && G.player.zone && G.player.zone.level === BASEMENT) { const q = g.findPath(p.x, p.z, GEN.door[0], GEN.door[1]) || []; let l = 9; for (let i = 0; i < q.length; i++) { if (i) l += Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]); if (l > 2) { way.push(q[i]); l = 0; } } }
+  for (let i = 0; i < 90; i++) {
+    const c = C[(Math.random() * C.length) | 0], d = at(f, D, c[0], c[1]); if (d < 7 || d > 26 || inRoom(c[0], c[1])) continue;
+    if (!g.losBlocked(GEN.door[0], 1.6, GEN.door[1], c[0], 1.6, c[1], { ignoreDyn: true }) || !g.losBlocked(25, 1.6, 10.5, c[0], 1.6, c[1], { ignoreDyn: true })) continue;
+    if (way.some((q) => Math.hypot(q[0] - c[0], q[1] - c[1]) < 5 || !g.losBlocked(q[0], 1.6, q[1], c[0], 1.6, c[1], { ignoreDyn: true }))) continue;
+    const s = -open(B, BASEMENT, c) * 4 - d * 0.06 + Math.min(Math.hypot(c[0] - p.x, c[1] - p.z), 14) * 0.12 + Math.random(); if (s > bs) { bs = s; best = c; }
+  }
+  return best && { where: 'floor', level: BASEMENT, x: best[0], z: best[1] };
+}
+// (Continue puts you back in front of the panel, not at it: it was behind you when you closed the game, and it still is. It
+// gives you a moment to get back to it, or not)
+const seat = { used: false, t: null };
+const grace = (f) => { if (f.gen.panel.open) seat.used = true; if (seat.used) return false; if (seat.t === null || G.t < seat.t) seat.t = G.t; return G.t - seat.t < 8; };
+// true while that's what it's about (called from decide)
+export function sneaking(B) {
+  const S = B.k.sneak, f = genFloor(), mo = B.mo, p = G.player; if (!S || !f) return false;
+  const at_ = f.gen.panel.open, here = B.where === 'floor' && mo.level === BASEMENT, d = here ? Math.hypot(p.pos.x - mo.pos.x, p.pos.z - mo.pos.z) : 99, on = B.plan === 'sneakup';
+  if (!S.over && (G.flag('power') || S.mood === 'none' || G.t - S.heardAt > 150)) over(B, S, S.mood === 'none' ? 'not tonight' : 'that was that');
+  if (S.over && !(on && B.pd.phase === 'out' && !G.flag('power'))) return false;
+  if (B.where === 'shaft') return false;
+  if (on && B.pd.phase === 'come' && grace(f) && d > 2.2) return true; if (at_) seat.used = true;
+  // you're about, and not at it: it keeps out of your way like any other time, and comes back to this
+  if (!at_ && (d < 8 || (here && B.seeP) || (B.where === 'stair' && !on && threats(B).length))) { S.off = G.t + 4; return false; }
+  if (!on && G.t < (S.off || 0) && !at_) return false;
+  if (!on && B.seeP && B.noticed) return false;
+  if (!on) B.setPlan('sneakup', 'somebody is at the generator', { phase: 'wait', i: -1, look: 0 });
+  return true;
+}
+export function doSneakup(B, dt) {
+  const mo = B.mo, bd = mo.body, d = B.pd, S = B.k.sneak || {}, f = genFloor(), p = G.player; if (!f) return;
+  const P = f.gen.panel, here = B.where === 'floor' && mo.level === BASEMENT, dist = here ? Math.hypot(p.pos.x - mo.pos.x, p.pos.z - mo.pos.z) : 99, side = S.mood === 'left' ? 'left' : 'right';
+  const st = GEN[side], last = S.mood === 'door' ? 1 : st.length - 1, say = (k, v = 1, o = {}) => { if (G.audio) G.audio.play(k, { pos: mo.face, vol: v * (f.gen.running || f.gen.cranking ? 1 : 0.45), ...o }); }; // (you have to be able to hear it over the engine)
+  const walk = () => { if (B.legs && !B.arrived()) { bd.crouch = damp(bd.crouch, 0.15, 2, dt); return B.walk(dt) || !!B.legs; } bd.speed = damp(bd.speed, 0, 8, dt); return false; };
+  const to = (q, speed, o = {}) => B.go(q.where ? q : { where: 'floor', level: BASEMENT, x: q[0], z: q[1] }, { speed, sneak: false, stopAt: 0.3, stairs: { cost: shun(B) }, ...o });
+  const leave = (why, quick) => { d.phase = 'out'; d.quick = quick; d.set = false; over(B, S, why); };
+  if (d.phase === 'out') {
+    // away, by the door, and off to somewhere quiet
+    if (!d.set && side === 'left' && inRoom(mo.pos.x, mo.pos.z) && mo.pos.x < 43 && mo.pos.z < 3.6) { if (!d.round) { d.round = true; to(st[0], d.quick ? 3.4 : 1.8); } if (walk()) return; }
+    if (!d.set) { d.set = true; const q = waitNear(B, f) || nook(B, BASEMENT); if (!q || !to(q, d.quick ? 3.6 : 1.9)) { B.setPlan('avoid', 'the generator: no way off but the usual'); return; } }
+    if (!walk()) B.setPlan('roam', 'back to its own business', { force: true });
+    return;
+  }
+  // any look round at all, the wrong way too, holds it off for a while: it can't tell what you'll see next
+  if (P.open && Math.abs(P.peek) > 0.35) { S.lastLook = G.t; S.warn = 0; }
+  // looked at: what counts is how long, all told, this time
+  const saw = P.open && B.noticed;
+  if (saw) { if (!d.saw) { d.saw = true; d.look = 0; d.did = null; } d.look += dt; }
+  else if (d.saw && (d.unseen = (d.unseen || 0) + dt) > 0.25) { d.saw = false; d.unseen = 0; d.turned = true; }
+  if (saw) d.unseen = 0;
+  if (d.saw) {
+    if (d.look > 0.18 && !d.did) {
+      S.seen++; S.signs++; S.lastLook = G.t; S.warn = 0; if (S.t0 === undefined) S.t0 = G.t;
+      const stay = S.seen === 1 ? 0.62 : S.seen === 2 ? 0.4 : 0.15; d.did = Math.random() < stay ? 'stay' : 'go'; d.hold = rand(1.3, 2.6);
+    }
+    if (d.did === 'go' || (d.did && d.look > d.hold)) { leave(d.did === 'go' ? 'seen: gone' : 'stared at: gone', true); return; }
+    if (d.did) S.lastLook = G.t;
+    bd.speed = damp(bd.speed, 0, 12, dt); bd.lookW = 1; bd.look.copy(p.eyePos(B._sv || (B._sv = mo.pos.clone()))); return; // stock still, looking back at you
+  }
+  if (d.turned) { // you've turned back to it: next time you look, it's somewhere else
+    d.turned = false; d.legs = null;
+    if (Math.random() < (S.seen === 1 ? 0.4 : 0.7)) { leave('seen, and they turned back: gone while they did', false); return; }
+    d.dwell = rand(0.6, 2);
+  }
+  if (d.phase === 'wait') {
+    // near by, until there's somebody at it. (Behind the generator, if the room's open and there's time to get in there first)
+    if (!d.set) {
+      d.set = true; let q = null; const shut = f.doors.some((o) => o.name === 'gen' && o.lock);
+      if (side === 'left' && !shut && !P.open) { const D = B.dT = distances(f, [p.pos], true, B.dT), M = here ? B.dM = distances(f, [mo.pos], false, B.dM) : null; if (M && at(f, M, ...GEN.door) + 6 < at(f, D, ...GEN.door)) q = { where: 'floor', level: BASEMENT, x: st[0][0], z: st[0][1] }; }
+      d.inside = !!q;
+      // else on the stairs, behind the door on to that floor: the one it would come by anyway
+      if (!q && !P.open && !(here && dist > 26)) { const c = shun(B), w = wells(BASEMENT).sort((a, b) => c(a) + toDoor(a, ...GEN.door) - c(b) - toDoor(b, ...GEN.door))[0]; if (w) q = { where: 'stair', level: BASEMENT, stair: w }; }
+      if (!q && P.open) q = { where: 'floor', level: BASEMENT, x: GEN.door[0] - 3.5, z: GEN.door[1] };
+      q = q || waitNear(B, f); if (!q || !to(q, here ? 1.7 : 2.6, { sneak: 2 })) d.set = false;
+    }
+    walk(); bd.crouch = damp(bd.crouch, 0.4, 1.5, dt);
+    // (it hears you go in, and the door; you're not coming out for a bit)
+    if (P.open || (inRoom(p.pos.x, p.pos.z) && G.flag('fuelValve') && p.pos.z < 9)) { d.at = (d.at || 0) + dt; if (d.go === undefined) d.go = rand(0.2, 2.5); if (d.at > d.go) { d.phase = 'come'; d.i = d.inside ? 0 : -1; d.dwell = 0; } }
+    return;
+  }
+  // you've stepped away from it: that's that, for now (what it does about you is for the rest of it: decide)
+  if (!P.open && d.phase === 'come' && grace(f)) { bd.speed = damp(bd.speed, 0, 8, dt); return; }
+  if (!P.open && !(d.i < 1 && dist > 9 && inRoom(p.pos.x, p.pos.z))) { bd.speed = damp(bd.speed, 0, 8, dt); d.away = (d.away || 0) + dt; if (d.away > 0.35) { d.away = 0; if (dist < 9) leave('they left it: so does it', true); else { d.phase = 'wait'; d.set = false; } } return; }
+  if (B.legs && !B.arrived()) { if (!walk() && !B.legs) d.dwell = 0.5; return; }
+  // stood there
+  bd.speed = damp(bd.speed, 0, 8, dt); bd.crouch = damp(bd.crouch, 0, 1.5, dt); bd.lookW = 1; bd.look.copy(p.eyePos(B._sv || (B._sv = mo.pos.clone())));
+  if (d.i >= 0 && d.on !== d.i) { d.on = d.i; d.dwell = !d.i ? rand(0.3, 1.8) : d.i === last ? (S.mood === 'door' ? rand(8, 17) : rand(5, 10)) : rand(2.5, 6); if (S.lastLook === undefined && S.mood !== 'door') d.dwell *= 0.5; // (nobody's so much as glanced round: it gets on with it)
+    if (d.i >= 1) { S.signs++; if (S.t0 === undefined) S.t0 = G.t; if (d.i === 1 || Math.random() < 0.6) say('mjaw', d.i === 1 ? 2.8 : 2.5, { dur: rand(0.6, 1.1) }); else say('mbreath', 4); } }
+  // at your back, and you've not looked round for all that: one last thing to hear, a moment to do something about it, and then
+  if (S.warn > 0) { S.warn -= dt; if (S.warn <= 0) { S.had = true; over(B, S, 'they would not look round'); B.believe({ who: 'player', where: 'floor', level: BASEMENT, x: p.pos.x, y: p.pos.y, z: p.pos.z, kind: 'seen', vx: 0, vz: 0 }); B.setPlan('hunt', 'they had every warning'); } return; }
+  if (!P.open || (d.dwell -= dt) > 0) return;
+  if (d.i < last) { d.i++; if (!to(st[d.i], d.i === 0 ? (side === 'left' ? 2.9 : dist > 12 ? 2.6 : 1.7) : side === 'left' && d.i === 1 ? 1.6 : 1.15, { stopAt: 0.25 })) leave('no way in', false); return; }
+  if (S.mood !== 'door' && S.bold && S.signs >= 3 && G.t - S.t0 > 8 && G.t - (S.lastLook ?? -1e9) > 7) { S.warn = rand(2.4, 3.4); say('mjaw', 3.2); say('mbreath', 4); say('mjaw', 3.2, { delay: 1.3, dur: 0.8 }); S.signs++; return; }
+  leave('long enough', false);
 }
