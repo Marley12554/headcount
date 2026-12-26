@@ -1,10 +1,10 @@
 // Clyde outdoors. Indoors each floor has a walk map; outside there wasn't one, so out there he used to walk in your
 // footsteps, or press at the tower wall towards you. Here he finds his own way: a
 // walk map of the grounds made on demand from the same collision you walk with, a route on it to where he's going,
-// and the side door when where he's going is inside. Orders given out here are carried out out here.
+// and the bay's shutter when where he's going is inside. Orders given out here are carried out out here.
 import { G } from './state.js';
 
-const S = 0.35; // grid step; laid so the side door's middle (z 8.5) is a row, so the 1 m doorway is never missed
+const S = 0.35; // grid step; laid so the middle of the way in (z 31) is a row
 
 // a cell is open if Clyde stands there without the walls pushing him off it
 function openAt(zone, x, z, r) {
@@ -25,7 +25,7 @@ const seenLine = (pa, x, z) => { const L = Math.hypot(x - pa.pos.x, z - pa.pos.z
 export function outPath(pa, tx, tz) {
   const zone = pa.zone, r = pa.r + 0.03, ax = pa.pos.x, az = pa.pos.z;
   const M = 14, x0 = Math.min(ax, tx) - M, x1 = Math.max(ax, tx) + M, z0 = Math.min(az, tz) - M, z1 = Math.max(az, tz) + M;
-  const ox = Math.floor(x0 / S) * S, oz = 8.5 + Math.floor((z0 - 8.5) / S) * S;
+  const ox = Math.floor(x0 / S) * S, oz = 31 + Math.floor((z0 - 31) / S) * S;
   const W = Math.ceil((x1 - ox) / S) + 1, H = Math.ceil((z1 - oz) / S) + 1;
   if (W * H > 160000) return null;
   const cell = new Int8Array(W * H); // 0 unknown, 1 open, 2 shut
@@ -73,12 +73,11 @@ export function outPath(pa, tx, tz) {
   return out;
 }
 
-// where to head to get in: the doorway of an open way into the building, just inside it (the side door, propped)
+// where to head to get in: the doorway of an open way into the building, just inside it (the bay's shutter, up)
 export function wayIn(pa) {
-  const ext = G.world.ext, sd = ext && ext.sideDoor;
-  if (!pa.map.knowsSideDoor()) return null; // (it hasn't seen one)
-  if (!sd || sd.shut || !sd.door || sd.door.openAmt < 0.6) return null;
-  return { x: 46.9, z: 8.5, out: { x: 48.9, z: 8.5 } };
+  const ext = G.world.ext, w = ext && ext.way;
+  if (!pa.map.knowsWayIn() || !w || !w.open) return null; // (it hasn't seen one, or it's down)
+  return { x: w.x - 0.7, z: w.z, level: w.level, out: { x: w.x + 1.3, z: w.z } };
 }
 
 // walk a route outside to a point: straight when nothing's between, otherwise round on the grid. Returns an intent

@@ -75,8 +75,8 @@ export class ClydeMap {
       for (let t = 0.5; t < t1; t += 0.5) put(ox + d.x * t, oz + d.z * t);
     }
   }
-  // the way in at the side: has he seen it
-  knowsSideDoor() { return this.knowsOut(48.6, 8.5) || this.knows(0, 46.5, 8.5) || this.knows(0, 47.5, 8.5); }
+  // the way in at the foot of the ramp: has he seen it
+  knowsWayIn() { const w = G.world.ext.way; return !!w && (this.knowsOut(w.x + 1, w.z) || this.knows(w.level, w.x - 1.1, w.z) || this.knows(w.level, w.x - 0.1, w.z)); }
 
   // ---------- a map on the wall ----------
   // he has to stand at it, facing it, for a moment. He learns what it shows: the rooms it names and the halls, with the

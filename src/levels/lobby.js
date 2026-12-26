@@ -14,6 +14,7 @@ import { pushBox } from '../world/stair.js';
 import { mulberry32 } from '../util.js';
 for (const [n, c] of [['black', 0x2b2c2d], ['grey', 0x7d8080], ['white', 0xd8d8d0]]) defineMat('keytag_' + n, () => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6 }));
 import { Door } from '../game/doors.js';
+import { recallSwitch } from './recall.js';
 import { drawWing, dressWing, WING, WING_DOORS, WING_REGIONS, WING_LIGHTS, BACK_DOOR } from './lobbywing.js';
 
 export function slatTex(grille) {
@@ -295,17 +296,7 @@ export const lobby = {
     for (let k = 0; k < 6; k++) B.box('plastic_gray', 10.257, 1.935 + Math.floor(k / 3) * 0.022, 17.77 + (k % 3) * 0.02, 0.004, 0.014, 0.014);
     B.box('led_green', 10.264, 2.005, 17.79, 0.008, 0.012, 0.012); // status light
     floor.fixture({ x: 10.12, y: 1.86, z: 17.6, color: 0x7dffa8, intensity: 0.45, dist: 1.5, on: true, flicker: 'steady' });
-    pickup(floor, {
-      id: 'genkey', name: 'Red generator room key', desc: 'Brass. Red tag: GEN RM · ' + numberOf(BASEMENT), x: 10.345, y: 1.318, z: 17.654,
-      build(grp) {
-        // a heavier brass key than the rest, on its own big red tag with a white label band, so it stands out
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.0025, 6, 14), M('steel')); ring.rotation.y = Math.PI / 2; grp.add(ring);
-        const bow = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.004, 10), M('yellow_metal')); bow.rotation.z = Math.PI / 2; bow.position.y = -0.022; grp.add(bow);
-        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.0025, 0.036, 0.008), M('yellow_metal')); blade.position.y = -0.05; grp.add(blade);
-        const tag = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.072, 0.04), keyMat('genkey')); tag.position.set(-0.002, -0.056, 0.023); grp.add(tag);
-        for (const d of [-1, 1]) { const f = new THREE.Mesh(new THREE.PlaneGeometry(0.038, 0.07), plateMat('genkey', 0.038, 0.07, 'GEN RM')); f.rotation.y = d * Math.PI / 2; f.position.set(-0.002 + d * 0.0024, -0.056, 0.023); f.userData.flipHeld = true; grp.add(f); }
-      },
-    });
+    recallSwitch(floor, B);
     P.filing(B, g, 1.45, 18.6, R90, { h: 1.3 });
     P.filing(B, g, 1.45, 17.9, R90, { h: 1.3 });
     P.lockers(B, g, 3.5, 20.145, R0, { n: 4 }); // back to the wall at z 20.4
@@ -545,10 +536,9 @@ function buildShutters(floor, B, g) {
       if (s.k >= s.target && s.door) { G.audio.play('bang', { pos: { x: 47.2, y: 0.2, z: 8.5 }, vol: 1.2 }); G.noise(47, 0, 8.5, 25, 'bang'); }
     }
   });
+  // (called from the bay, where you come in: levels/bay.js)
   floor.lockdown = () => {
-    if (G.flag('sealed')) return;
-    G.setFlag('sealed');
-    if (G.world.ext) G.world.ext.sideDoor.shut = true;
+    if (door.target) return;
     door.target = 1; door.speed = 3.0;
     G.audio.play('shutter', { pos: { x: 47.2, y: 2, z: 8.5 }, dur: 0.75, vol: 1.2 });
     let i = 0;
@@ -560,8 +550,8 @@ function buildShutters(floor, B, g) {
     }
   };
   // (tests: back to before the building shut, so a walk in from outside can be run again)
-  floor.unseal = () => { G.setFlag('sealed', false); if (G.world.ext) G.world.ext.sideDoor.shut = false; for (const s of sections) { s.k = s.target = 0; s.mesh.scale.y = 0.0001; s.m.map.repeat.y = 0.0001; } };
-  floor.sealInstant = () => { G.setFlag('sealed'); if (G.world.ext) G.world.ext.sideDoor.shut = true; for (const s of sections) { s.k = s.target = 1; s.mesh.scale.y = 1; s.m.map.repeat.y = s.h / 0.8; } };
+  floor.unseal = () => { for (const s of sections) { s.k = s.target = 0; s.mesh.scale.y = 0.0001; s.m.map.repeat.y = 0.0001; } };
+  floor.sealInstant = () => { for (const s of sections) { s.k = s.target = 1; s.mesh.scale.y = 1; s.m.map.repeat.y = s.h / 0.8; } };
 }
 
 // Tripod turnstiles. Each lane has a rotor on the cabinet to its west: three arms 120 degrees apart, the

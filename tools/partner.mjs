@@ -157,7 +157,7 @@ if (want(3)) {
     const G = __G, P = __P, fails = [], rows = [];
     // a plain hinged door on an office floor, no lock
     let pick = null;
-    for (const L of [3, 4, 5, 6]) { const f = G.world.floors.get(L); if (!f) continue; for (const d of f.doors) if (!d.lock && d.w > 0.8 && d.kind !== 'glass') { pick = { d, f }; break; } if (pick) break; }
+    for (const L of [1, 2]) { const f = G.world.floors.get(L); if (!f) continue; for (const d of f.doors) if (!d.lock && d.w > 0.8 && d.kind !== 'glass') { pick = { d, f }; break; } if (pick) break; }
     if (!pick) return { rows, fails: ['no plain door found'] };
     const { d, f } = pick;
     // the two sides: along the door's normal from its middle
@@ -249,7 +249,7 @@ if (want(5)) {
     const f = G.world.floors.get(1), g = f.grid;
     const w0 = g.nearestWalkable(30, 20, 6), X = (w0[0] + 0.5) * 0.2, Z = (w0[1] + 0.5) * 0.2;
     // you on another floor; it alone on 3; the thing comes up near it
-    P.place(21.65, 16, 19.6, Math.PI); pa.enable(true); pa.place(X, f.y, Z, 0); pa.setMode('wait');
+    P.place(21.65, 8, 19.6, Math.PI); pa.enable(true); pa.place(X, f.y, Z, 0); pa.setMode('wait');
     G.director.canHunt = () => true; G.director.cool = 0;
     // (close: it's quick enough now to get away from one that starts across the room, which isn't what's tested)
     const sp = g.nearestWalkable(X + 2.2, Z, 1.5) || g.nearestWalkable(X - 2.2, Z, 1.5);

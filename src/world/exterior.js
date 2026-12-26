@@ -273,7 +273,8 @@ export class Exterior {
   fx(o) { const f = { ext: true, ...o, pos: new THREE.Vector3(o.x, o.y, o.z) }; this.fixtures.push(f); return f; }
   // ---------- ground and surfaces ----------
   onRamp(x, z) { return x > 49 && x < 53 && z > 12 && z <= 28; }
-  onApron(x, z) { return x > 47.6 && x < 53 && z > 28 && z < 34; }
+  // (a little in under the wall too: the step in through the shutter is still on it)
+  onApron(x, z) { return x > 46.6 && x < 53 && z > 28 && z < 34; }
   // the strip of rough grass inside the fence (and the road's shoulders up to the gate)
   onVerge(x, z) {
     if (inRect(R1, x, z)) return !(x > LOT_W && x < 65 && z > -29 && z < 43) && !(x > 19 && x < 29 && z < -29) && !(x > -4 && x < 54 && z > 35.6);
@@ -329,18 +330,18 @@ export class Exterior {
     const b = this.bounds;
     x = clamp(x, b.x0 + 0.05 + r, b.x1 - 0.05 - r); z = clamp(z, b.z0 + 0.05 + r, b.z1 - 0.05 - r);
     for (let it = 0; it < 3; it++) {
-      // the tower itself, except where the side door stands open (on its own side: without the x, the same strip was
+      // the tower itself, except where the bay's shutter stands open (on its own side: without the x, the same strip was
       // open in the west wall too, and you could walk in through it from the car park)
-      const sd = this.sideDoor;
-      const gap = x > 40 && sd && !sd.shut && sd.door.openAmt > 0.6 && z > 8 + 0.05 && z < 9 - 0.05;
+      const wy = this.way, gap = x > 40 && wy && wy.open && z > wy.z0 + 0.05 && z < wy.z1 - 0.05;
       if (!gap) [x, z] = pushBox(x, z, r, 0.4, 0.4, 47.6, 35.6);
-      else { [x, z] = pushBox(x, z, r, 0.4, 0.4, 47.6, 8.0); [x, z] = pushBox(x, z, r, 0.4, 9.0, 47.6, 35.6); }
+      else { [x, z] = pushBox(x, z, r, 0.4, 0.4, 47.6, wy.z0); [x, z] = pushBox(x, z, r, 0.4, wy.z1, 47.6, 35.6); }
       [x, z] = pushBox(x, z, r, ...WING);
       for (const b of this.boxes) [x, z] = pushBox(x, z, r, b.x0, b.z0, b.x1, b.z1);
       for (const c of this.circles) {
         const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz), m = c.r + r;
         if (d < m) { if (d < 1e-6) x = c.x + m; else { x = c.x + dx / d * m; z = c.z + dz / d * m; } }
       }
+      if (this.way) { const p = this.way.collide(x, z, r); if (p) x += p[0]; }
       for (const d of this.doors) { const p = d.collide(x, z, r); if (p) { x += p[0]; z += p[1]; } }
     }
     return [x, z];
@@ -806,28 +807,27 @@ export class Exterior {
     B.box('fl_conc_wet', 51, -2 - 0.12, 20, 4, 0.12, rampLen, 0, rampAng);
     B.box('fl_conc_wet', 50.3, -4.2, 31, 5.4, 0.203, 6); // 3 mm over the slab edge it meets
     // garage roll-up door in the building wall below grade
-    B.box('wall_conc', 47.5, -4, 31, 0.18, 3.99, 6.0); // a hair inside the tower's own wall faces and under its floor, so the two never share a face
-    const rollTex = canvasTex(256, 256, (c, w, h) => { c.fillStyle = '#57595b'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 10) { c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(0, y, w, 2); c.fillStyle = 'rgba(255,255,255,.06)'; c.fillRect(0, y + 3, w, 2); } c.fillStyle = '#b8a040'; c.font = 'bold 22px Arial'; c.textAlign = 'center'; c.fillText('GARAGE CLOSED', w / 2, 128); });
-    // on the ramp side of the wall (x 47.6), where you see it from the ramp: the curtain in its guide rails,
-    // a steel frame round the opening, a bottom bar with its seal, and the coil housing over the head. (It
-    // used to sit on the inside face, behind the concrete, so the ramp ended at a bare wall.)
-    B.plane(new THREE.MeshStandardMaterial({ map: rollTex, roughness: 0.5, metalness: 0.5 }), 47.66, -2.4, 31, 4.2, 3.2, Math.PI / 2);
+    // (either side of the opening and over it: a hair inside the tower's own wall faces and under its floor, so the two never share a face)
+    B.box('wall_conc', 47.5, -4, 28.5, 0.18, 3.99, 1.0); B.box('wall_conc', 47.5, -4, 33.5, 0.18, 3.99, 1.0); B.box('wall_conc', 47.5, -0.8, 31, 0.18, 0.79, 4.0);
+    // the frame, seen from the ramp: guide rails, a steel head, and the coil housing over it. The curtain itself moves (levels/bay.js)
     for (const s of [-1, 1]) {
       B.box('steel_dark', 47.66, -4, 31 + s * 2.2, 0.12, 3.4, 0.2); // jamb
       B.box('steel', 47.7, -4, 31 + s * 2.075, 0.08, 3.2, 0.06); // guide rail the curtain runs in
       B.box('steel_dark', 47.66, -4, 31 + s * 2.16, 0.1, 0.12, 0.12); // rail foot
     }
     B.box('steel_dark', 47.66, -0.8, 31, 0.12, 0.2, 4.6); // head
-    B.box('steel', 47.71, -4, 31, 0.07, 0.1, 4.1); // bottom bar
-    B.box('rubber', 47.71, -4, 31, 0.09, 0.025, 4.1); // its seal on the ground
-    B.box('steel', 47.71, -3.82, 31, 0.05, 0.08, 0.22); // lift handle
-    B.box('steel_dark', 47.71, -3.92, 30.3, 0.05, 0.1, 0.08); // floor lock
     // the coil housing over the opening, on brackets to the wall
     B.box('steel', 47.95, -0.6, 31, 0.6, 0.62, 4.7);
     for (const z of [28.85, 33.15]) B.box('steel_dark', 47.79, -0.668, z, 0.38, 0.06, 0.06);
-    this.box(47.5, 28.7, 47.8, 33.3);
     B.box('yellow_metal', 49.5, -4, 29.4, 0.25, 1.0, 0.25); B.box('yellow_metal', 49.5, -4, 32.6, 0.25, 1.0, 0.25);
     this.circles.push({ x: 49.5, z: 29.4, r: 0.18 }, { x: 49.5, z: 32.6, r: 0.18 });
+    // at the top of the ramp: a clearance bar over it with what's down there, and a post by the entrance pointing round to it
+    for (const x of [48.75, 53.3]) { B.cyl('steel_dark', x, 1.6, 12.3, 0.05, 0.05, 3.2, 12); this.circles.push({ x, z: 12.3, r: 0.1 }); }
+    B.box('yellow_metal', 51.02, 2.95, 12.3, 4.6, 0.12, 0.1);
+    const face = (lines, x, y, z, w, h) => B.plane(new THREE.MeshStandardMaterial({ map: label('', { w: 1024, h: Math.round(1024 * h / w), bg: '#1f2a33', fg: '#e8e4da', lines, font: 'bold 82px Arial', grime: 0.25 }), roughness: 0.6 }), x, y, z, w, h, Math.PI);
+    B.box('steel_dark', 51.02, 2.38, 12.3, 2.6, 0.56, 0.05); face(['SERVICE BAY', 'DELIVERIES AND STAFF'], 51.02, 2.66, 12.27, 2.54, 0.5);
+    B.cyl('steel_dark', 42.6, 0.95, -1.6, 0.035, 0.035, 1.9, 12); this.circles.push({ x: 42.6, z: -1.6, r: 0.08 });
+    B.box('steel_dark', 42.6, 1.42, -1.6, 1.3, 0.46, 0.04); face(['\u2190  SERVICE BAY', 'DOWN THE RAMP'], 42.6, 1.65, -1.625, 1.24, 0.4);
     // -------- back: service lane and loading dock --------
     // dock platform, from the back wing's end wall
     B.box('wall_conc', 36.8, 0, 37.4, 14.4, 1.2, 3.6);

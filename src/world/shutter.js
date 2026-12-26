@@ -2,25 +2,26 @@
 // grid (K.LOW) lets everyone walk through below SHUT and stops sight and light above it. Here: what they look like,
 // getting down to go under one, and how near something is to one.
 import { G } from '../game/state.js';
-import { SHUT } from './grid.js';
+import { SHUT, HOLE } from './grid.js';
 import { sign } from '../game/things.js';
 import { pushBox } from './stair.js';
 
 const HEAD = 2.3; // the lintel's underside, where the curtain comes out
 
-// a floor's runs of cells: { axis, a0, a1, c }, the line's ends and where it stands across
+// (and the low ways through a wall that only you and Clyde fit: 'L' cells, lowWays below)
+// a floor's runs of cells: { axis, a0, a1, c, hole }, the line's ends and where it stands across
 function runsOf(g) {
   const out = [];
-  for (const { cx, cz, axis } of g.lowCells || []) {
-    const a = axis === 'x' ? cx : cz, c = (axis === 'x' ? cz : cx) + 0.5, r = out.find((q) => q.axis === axis && q.c === c && (q.a1 === a || q.a0 === a + 1));
-    if (r) { r.a0 = Math.min(r.a0, a); r.a1 = Math.max(r.a1, a + 1); } else out.push({ axis, a0: a, a1: a + 1, c });
+  for (const { cx, cz, axis, hole = false } of g.lowCells || []) {
+    const a = axis === 'x' ? cx : cz, c = (axis === 'x' ? cz : cx) + 0.5, r = out.find((q) => q.axis === axis && q.hole === hole && q.c === c && (q.a1 === a || q.a0 === a + 1));
+    if (r) { r.a0 = Math.min(r.a0, a); r.a1 = Math.max(r.a1, a + 1); } else out.push({ axis, a0: a, a1: a + 1, c, hole });
   }
   return out;
 }
 // how far a point is from the nearest one's curtain, on the floor
-export function nearLow(f, x, z) {
+export function nearLow(f, x, z, hole = null) { // (hole: only the low ways through)
   let d = 99;
-  for (const r of f.lows || []) { const a = r.axis === 'x' ? x : z, c = r.axis === 'x' ? z : x; d = Math.min(d, Math.hypot(Math.max(r.a0 - a, 0, a - r.a1), c - r.c)); }
+  for (const r of f.lows || []) { if (hole !== null && r.hole !== hole) continue; const a = r.axis === 'x' ? x : z, c = r.axis === 'x' ? z : x; d = Math.min(d, Math.hypot(Math.max(r.a0 - a, 0, a - r.a1), c - r.c)); }
   return d;
 }
 // you're under one, or about to walk into one: get down (the faster you come, the sooner)
@@ -38,6 +39,7 @@ export function ducks(f, p, b = null) {
 export function fireShutters(floor, B, g, { side = () => 1 } = {}) {
   const H = g.ceil; floor.lows = runsOf(g);
   floor.lows.forEach((r) => {
+    if (r.hole) return;
     const len = r.a1 - r.a0, mid = (r.a0 + r.a1) / 2, s = side(r), X = r.axis === 'x';
     // local x runs along it, local z across it
     B.push(X ? mid : r.c, 0, X ? r.c : mid, X ? 0 : -Math.PI / 2);
@@ -65,4 +67,21 @@ export function fireShutters(floor, B, g, { side = () => 1 } = {}) {
       const dx = q[0] - x, dz = q[1] - z; return dx || dz ? [dx, dz, Math.hypot(dx, dz)] : null;
     } });
   });
+}
+
+// The low ways through: what each looks like is drawn by whoever's room it is (draw(run, B), pushed to its middle, x along
+// it). You have to be down to go through; the thing never fits, whatever it does (nor its arms: the grid stops those)
+export function lowWays(floor, B, g, draw) {
+  if (!floor.lows) floor.lows = runsOf(g);
+  floor.holes = new Set((g.lowCells || []).filter((q) => q.hole).map((q) => g.ci(q.cx, q.cz)));
+  for (const r of floor.lows) {
+    if (!r.hole) continue;
+    const X = r.axis === 'x', mid = (r.a0 + r.a1) / 2;
+    B.push(X ? mid : r.c, 0, X ? r.c : mid, X ? 0 : -Math.PI / 2); draw(r, B, r.a1 - r.a0); B.pop();
+    g.dyn.push({ low: r, collide(x, z, rr) {
+      const b = G.collAgent; if (G.probing || b && b.crouchT >= 0.62) return null;
+      const q = X ? pushBox(x, z, rr, r.a0, r.c - 0.05, r.a1, r.c + 0.05) : pushBox(x, z, rr, r.c - 0.05, r.a0, r.c + 0.05, r.a1);
+      const dx = q[0] - x, dz = q[1] - z; return dx || dz ? [dx, dz, Math.hypot(dx, dz)] : null;
+    } });
+  }
 }

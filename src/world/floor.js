@@ -198,6 +198,7 @@ export class Floor {
     // see monster.js). Unless a lock has it shut in: then it gets out, and the door locks behind it
     g.navBlock = (sx, sz) => {
       const cx = Math.floor(sx / SUB), cz = Math.floor(sz / SUB);
+      if (this.holes && this.holes.has(g.ci(cx, cz))) return true;
       const d = this.doorAt(cx, cz);
       return !!d && this.shutTo(d);
     };
@@ -205,6 +206,7 @@ export class Floor {
     g.navPrep = () => {
       const a = g.navCell || (g.navCell = new Uint8Array(g.W * g.Hc));
       a.fill(0);
+      if (this.holes) for (const i of this.holes) a[i] = 1;
       if (this._doorMap) for (const [k, d] of this._doorMap) if (this.shutTo(d)) { const c = k.indexOf(','); a[g.ci(+k.slice(0, c), +k.slice(c + 1))] = 1; }
     };
     this.peeks = null;
@@ -217,6 +219,7 @@ export class Floor {
     const g = this.grid; let sig = g.navN + ':'; for (const d of this.doors) sig += d.lock ? 1 : d.monsterOk ? 0 : 2;
     if (this._parts && this._parts.sig === sig) return this._parts;
     const W = g.SW, N = W * g.SH, id = new Int16Array(N), shut = new Set(), q = new Int32Array(N), size = [0]; let n = 0;
+    if (this.holes) for (const i of this.holes) shut.add(i);
     if (this._doorMap) for (const [k, d] of this._doorMap) if (d.lock || !d.monsterOk) { const c = k.indexOf(','); shut.add(g.ci(+k.slice(0, c), +k.slice(c + 1))); }
     const X = g.sx0, Z = g.sz0, ok = (i, sx, sz) => g.walk[i] && !id[i] && !(shut.size && shut.has(g.ci(Math.floor(sx / SUB), Math.floor(sz / SUB))));
     for (let i = 0; i < N; i++) {

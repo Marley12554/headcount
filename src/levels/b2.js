@@ -11,7 +11,9 @@ import { keep } from '../game/save.js';
 import { note, pickup, sign, pipeLabel, tween, wait } from '../game/things.js';
 import { coreDressing, serviceRooms, emergency, powerTroffers, exitFixture, screen, pipeRun, pipeCap, pipeCollar, pipeFlange, pipeValve, pipeHangers, pipeTrapeze, pipeHelpCyl, sprinklerHead } from './common.js';
 import { mulberry32, clamp, damp, easeOut } from '../util.js';
+import { keyMat, plateMat } from '../game/keycolors.js';
 import { b2North } from './b2north.js';
+import { drawBay, buildBay } from './bay.js';
 import { makePuddle } from '../world/puddle.js';
 
 defineMat('pipe_red', () => new THREE.MeshStandardMaterial({ color: 0x8a1f17, roughness: 0.55, metalness: 0.3 }));
@@ -33,10 +35,8 @@ defineMat('lamp_off_red', () => new THREE.MeshStandardMaterial({ color: 0x3a0806
 defineMat('lamp_off_green', () => new THREE.MeshStandardMaterial({ color: 0x06300c, emissive: 0x30ff50, emissiveIntensity: 0, roughness: 0.3 }));
 defineMat('lamp_off_amber', () => new THREE.MeshStandardMaterial({ color: 0x3a2406, emissive: 0xffa020, emissiveIntensity: 0, roughness: 0.3 }));
 
-// the pump room is flooded wall to wall. Out in the corridor there's only a puddle, under a leaking joint in the
-// heating return overhead (it used to be a second sheet of water, a sharp-edged rectangle the length of the corridor)
-const FLOOD = [[29.6, 28.6, 46.5, 35]];
-const inFlood = (x, z) => FLOOD.some(([a, b, c, d]) => x > a && x < c && z > b && z < d);
+// out in the corridor there's a puddle, under a leaking joint in the heating return overhead (it used to be a sheet of
+// water with sharp edges, the length of the corridor)
 const LEAK = { x: 37.85, z: 26.6 };
 let corridorPuddle = null;
 
@@ -53,10 +53,10 @@ export const b2 = {
     [23, 18, 28, 22, { wall: 1, floor: 0 }],
     [11, 13, 17, 27, { wall: 3 }],
     [13, 9, 28, 12, { wall: 3 }],
-    [29, 28, 47, 35, { floor: 1 }],
+    [29, 28, 35, 35, { floor: 0 }],
   ],
-  surface(x, z) { if (inFlood(x, z)) return 'water'; return (corridorPuddle && corridorPuddle.at(x, z)) || null; },
-  // the room tone only. What else you hear down here comes from where it is: the water in the pump room, the
+  surface(x, z) { return (corridorPuddle && corridorPuddle.at(x, z)) || null; },
+  // the room tone only. What else you hear down here comes from where it is: the
   // drip in the corridor, the transformer and the transfer switch once there's power, the generator. (There used
   // to be a hiss everywhere on the floor, a band of noise standing in for the water, which read as static)
   amb: () => ({ room: 0.3, water: 0, hum: G.flag('power') ? 0.006 : 0 }),
@@ -79,10 +79,10 @@ export const b2 = {
     m.vline(24, -9, -7); m.set(24, -8, 'b');                                    // a fire door half way along the middle tunnel
     m.hline(0, 11, 26); m.set(8, 26, 'z'); m.stairB(); // Stair B in the corner, off its own small lobby south of the boilers
     m.rect(11, 28, 29, 35); m.set(20, 28, 'n');
-    m.rect(29, 28, 47, 35); m.set(38, 28, 'm');
+    drawBay(m);
     // doors in walls two rooms share go in after both are drawn, or the second room's wall covers them (the boiler
     // room's door to the cages was lost that way until now)
-    for (const [x, z] of [[18, -10], [24, -13], [28, -10], [33, -13], [29, 30]]) m.set(x, z, 'a');
+    for (const [x, z] of [[18, -10], [24, -13], [28, -10], [33, -13]]) m.set(x, z, 'a');
     m.set(11, 30, 'w');
   },
   doors: {
@@ -244,14 +244,25 @@ export const b2 = {
     P.filing(B, g, 27.6, 0.91, R180, { h: 1.3 });
     P.filing(B, g, 28.02, 0.91, R180, { h: 1.3 }); // side by side, backs to the wall
     P.lockers(B, g, 16.855, 6.0, R270, { n: 4 }); // back to the wall at x 16.6
-    // key board: one empty hook labelled FUEL STOR
+    // key board: one empty hook, labelled FUEL STOR. The generator room's key is on its own, on a big red tag
     B.box('desk_dark', 29.38, 1.3, 4.5, 0.04, 0.6, 1.0);
-    const tags = ['GEN RM', 'ELEC', 'BOILER', 'FUEL STOR', 'PUMP', 'CAGES'];
+    const tags = ['GEN RM', 'ELEC', 'BOILER', 'FUEL STOR', 'BAY', 'CAGES'];
     tags.forEach((tg, i) => {
       const z = 4.15 + (i % 3) * 0.33, y = 1.75 - Math.floor(i / 3) * 0.3;
       B.box('steel', 29.335, y, z, 0.05, 0.008, 0.008);
       if (tg !== 'FUEL STOR' && tg !== 'GEN RM') B.box('yellow_metal', 29.33, y - 0.074, z, 0.005, 0.07, 0.02);
       sign(B, tg, 29.357, y - 0.13, z, -Math.PI / 2, 0.14, 0.03, { bg: '#e6e0cc', fg: '#111', font: 'bold 22px Arial' });
+    });
+    pickup(floor, {
+      id: 'genkey', name: 'Red generator room key', desc: 'Brass. Red tag: GEN RM · ' + floorName(BASEMENT), x: 29.318, y: 1.745, z: 4.15, radius: 0.2,
+      build(grp) {
+        // a heavier brass key than the rest, on its own big red tag with a white label band, so it stands out
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.0025, 6, 14), M('steel')); ring.rotation.y = Math.PI / 2; grp.add(ring);
+        const bow = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.004, 10), M('yellow_metal')); bow.rotation.z = Math.PI / 2; bow.position.y = -0.022; grp.add(bow);
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.0025, 0.036, 0.008), M('yellow_metal')); blade.position.y = -0.05; grp.add(blade);
+        const tag = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.072, 0.04), keyMat('genkey')); tag.position.set(-0.002, -0.056, 0.023); grp.add(tag);
+        for (const d of [-1, 1]) { const f = new THREE.Mesh(new THREE.PlaneGeometry(0.038, 0.07), plateMat('genkey', 0.038, 0.07, 'GEN RM')); f.rotation.y = d * Math.PI / 2; f.position.set(-0.002 + d * 0.0024, -0.056, 0.023); f.userData.flipHeld = true; grp.add(f); }
+      },
     });
     P.bin(B, g, 21.5, 6.8);
     P.poster(B, 'safety', 29.395, 1.6, 2.2, 0.5, 0.7, -Math.PI / 2);
@@ -648,31 +659,27 @@ export const b2 = {
     }
 
     // ---------------- what you hear down here, from where it is ----------------
-    // the water in the pump room (a slow trickle into the floor drain), the transformer in the electrical room
+    // the transformer in the electrical room
     // and the transfer switch humming once there's power, and the generator, loud in its room and muffled
     // through the walls (it used to come through them at full strength and carry up to B1)
     {
       const loops = {};
-      const lv = { water1: 0, water2: 0, xfmr: 0, ats: 0 };
+      const lv = { xfmr: 0, ats: 0 };
       floor.updaters.push((dt) => {
         if (!G.audio || !G.audio.ok) return;
         const p = G.player, here = p.zone && p.zone.floor === floor, L = Math.round(p.pos.y / 4);
         const inRoom = (x0, z0, x1, z1) => p.pos.x > x0 && p.pos.x < x1 && p.pos.z > z0 && p.pos.z < z1;
         const pw = G.flag('power');
-        if (here && !loops.water1) {
-          loops.water1 = G.audio.loop('water', { x: 42, y: floor.y + 0.1, z: 31.5 }, 0);
-          loops.water2 = G.audio.loop('water', { x: 34.5, y: floor.y + 0.2, z: 32.2 }, 0);
+        if (here && !loops.xfmr) {
           loops.xfmr = G.audio.loop('hum', { x: 24.3, y: floor.y + 0.8, z: 18.2 }, 0);
           loops.ats = G.audio.loop('hum', { x: 31, y: floor.y + 1.4, z: 1.1 }, 0);
         }
-        if (!loops.water1) return;
-        const inPump = inRoom(29, 28.4, 47, 35), inElec = inRoom(22.5, 17.5, 25.5, 23.5), inGen = inRoom(29, 0, 47, 12);
+        if (!loops.xfmr) return;
+        const inElec = inRoom(22.5, 17.5, 25.5, 23.5), inGen = inRoom(29, 0, 47, 12);
         const tgt = {
-          water1: here ? (inPump ? 0.5 : 0.2) : 0, water2: here ? (inPump ? 0.35 : 0.12) : 0,
           xfmr: here && pw ? (inElec ? 0.5 : 0.18) : 0, ats: here && pw ? (inGen ? 0.35 : 0.1) : 0,
         };
         for (const k in tgt) if (Math.abs(tgt[k] - lv[k]) > 1e-3) { lv[k] = tgt[k]; loops[k].set(tgt[k], 0.5); }
-        loops.water1.occl(inPump ? 0 : 0.7); loops.water2.occl(inPump ? 0 : 0.7);
         loops.xfmr.occl(inElec ? 0 : 0.75); loops.ats.occl(inGen ? 0 : 0.75);
         const gl = floor.genLoop;
         if (gl) {
@@ -684,23 +691,8 @@ export const b2 = {
       });
     }
 
-    // ---------------- pump room (flooded) ----------------
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), M('water'));
-    for (const [a, b, c, d] of FLOOD) {
-      const w = water.clone(); w.scale.set(c - a, d - b, 1); w.rotation.x = -Math.PI / 2; w.position.set((a + c) / 2, 0.07, (b + d) / 2); floor.group.add(w);
-    }
-    for (const x of [33, 37]) { B.box('painted_metal', x, 0, 32.5, 1.2, 1.1, 1.2); B.cyl('door_fire', x, 1.35, 32.5, 0.3, 0.3, 0.5, 14); g.rasterBox(x - 0.6, 31.9, x + 0.6, 33.1, 1.6); }
-    // the sump pumps' discharge lines run up and out through the east wall
-    pipeRun(B, 'rust', [[33, 1.6, 32.5], [33, H - 0.3, 32.5], [47.4, H - 0.3, 32.5]], 0.1);
-    pipeRun(B, 'rust', [[37, 1.6, 32.5], [37, H - 0.5, 32.5], [37, H - 0.5, 29.2], [47.4, H - 0.5, 29.2]], 0.08);
-    pipeCollar(B, 'rust', [47.4, H - 0.3, 32.5], [33, H - 0.3, 32.5], 0.1); pipeCollar(B, 'rust', [47.4, H - 0.5, 29.2], [37, H - 0.5, 29.2], 0.08);
-    pipeHangers(B, [33, H - 0.3, 32.5], [47.4, H - 0.3, 32.5], 0.1, H, { step: 3, from: 1.5 });
-    pipeHangers(B, [37, H - 0.5, 29.2], [47.4, H - 0.5, 29.2], 0.08, H, { step: 3, from: 1.5 });
-    for (const x of [33, 37]) pipeValve(B, 'rust', [x, 2.1, 32.5], [x, 2.6, 32.5], x === 33 ? 0.1 : 0.08, [0, 0, -1]);
-    B.cyl('steel_dark', 42, 0.03, 31.5, 0.35, 0.35, 0.05, 16); // floor drain
-    sign(B, 'SUMP PUMP 1', 33, 0.8, 31.898, Math.PI, 0.4, 0.08, { bg: '#e6e0cc', fg: '#111' });
-    P.bucket(B, g, 44.8, 34.2);
-    B.box('cardboard', 40.5, 0, 33.0, 0.5, 0.03, 0.4, 0.8); // sodden box, flattened
+    // ---------------- the service bay, and the office where you start ----------------
+    buildBay(floor, B, g);
 
     b2North(floor, B, g);
 

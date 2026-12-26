@@ -2,7 +2,7 @@
 // doors, up and down the stairs, and up the lift shaft to the floor the stairs don't reach. It knows only what it
 // has seen or heard itself, keeps a record of you (where you hid, how you leave a floor, what you do when you see
 // it), and picks what to do from that, for a reason it could give.
-import { BOTTOM_FLOOR, LIFT, LIFT_TOP, TOP, ROOF, ROOF_Y } from '../world/tower.js';
+import { BOTTOM_FLOOR, LIFT, LIFT_TOP, TOP, ROOF, ROOF_Y , PEOPLE } from '../world/tower.js';
 import * as THREE from 'three';
 import { G } from '../game/state.js';
 import { planRoute, stairDoorSpot } from '../game/route.js';
@@ -888,10 +888,10 @@ export class Brain {
 
   // ================= plans =================
   doDormant(dt) {
-    // below ground until someone has been in the building a while
+    // up where it starts until someone has been in the building a while
     const D = G.director;
     if (D && D.insideT > 60) { this.setPlan('roam', 'someone is in the building'); return; }
-    this.doRoam(dt, [BOTTOM_FLOOR]);
+    this.doRoam(dt, [PEOPLE]);
   }
   // no lead: walk the floors you've been on lately and the parts it hasn't walked in a while; stop and listen
   doRoam(dt, onlyLevels = null) {

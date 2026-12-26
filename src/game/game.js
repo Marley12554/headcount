@@ -1,5 +1,5 @@
 // Game flow: title, play, pause, power, checkpoints, ambience, death and respawn.
-import { PEOPLE, ROOF, ROOF_Y } from '../world/tower.js';
+import { BASEMENT, PEOPLE, ROOF, ROOF_Y } from '../world/tower.js';
 import * as THREE from 'three';
 import { G, floorName } from './state.js';
 import { input } from './input.js';
@@ -12,6 +12,8 @@ import { clamp, damp, lerp, smooth } from '../util.js';
 import { youSay } from './earshot.js';
 import { hasAudioSession } from './pwa.js';
 import * as Save from './save.js';
+import { keep } from './save.js';
+import { makeWay, SAFE } from '../levels/bay.js';
 
 const $ = (id) => document.getElementById(id);
 const _up = new THREE.Vector3();
@@ -50,37 +52,23 @@ export class Game {
     const { world, player } = G;
     const ext = world.ext;
     const lobby = world.floors.get(0);
-    // side door of the lobby: propped open from outside
+    // the lobby's side door: a fire exit, with no handle on the outside. The way in is the service bay, at the foot of the ramp
     const side = lobby.doors.find((d) => d.name === 'side');
-    side.theta = side.target = side.angleAway(-1);
-    side.pivot.rotation.y = side.base + side.theta; side.updateTip();
-    ext.sideDoor = { door: side, shut: false };
     ext.doors.push(side);
-    side.lock = { type: 'never' };
+    side.lock = { type: 'exit' };
     side.interactable.enabled = () => !G.flag('sealed');
-    // a brick holding it: on the floor against the leaf near its free end, on the side the door would close
-    // toward, so it's what stops the closer pulling it shut (it used to sit off the outer face, where it
-    // couldn't hold anything)
-    {
-      const hx = side.hx, hz = side.hz, ux = (side.tip.x - hx) / side.w, uz = (side.tip.y - hz) / side.w;
-      const cTip = { x: hx + Math.cos(side.base) * side.w, z: hz - Math.sin(side.base) * side.w }; // where the tip is when shut
-      let nx = -uz, nz = ux; // a face normal of the open leaf
-      const px = hx + ux * side.w * 0.82, pz = hz + uz * side.w * 0.82;
-      if ((cTip.x - px) * nx + (cTip.z - pz) * nz < 0) { nx = -nx; nz = -nz; }
-      const off = 0.045 / 2 + 0.05 + 0.002;
-      const brick = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.06, 0.1), M('brick'));
-      brick.position.set(px + nx * off, 0.03, pz + nz * off); brick.rotation.y = Math.atan2(-uz, ux);
-      brick.castShadow = true; ext.group.add(brick);
-      this.sideBrick = brick;
-    }
+    const bay = world.floors.get(BASEMENT), way = makeWay(ext);
+    way.curtain(ext.group, way.y, 47.62); way.curtain(bay.group, 0, 47.4);
+    keep('bay.way', { save: () => (!way.shut && way.target > way.ajar ? 1 : undefined), load: () => way.set(1, false), reset: () => way.set(way.ajar, false) });
+    world.elev.onHeld = () => { if (this.heldT === undefined || G.t - this.heldT > 25) { this.heldT = G.t; youSay(['It\'s being held in the lobby. The security desk should have a switch.', 'Still on hold. Security desk, in the lobby.'][this.heldN = ((this.heldN ?? -1) + 1) % 2], 4); } };
     for (const s of world.stairs) { roofChain(s); if (s.place.id === 'B') westExit(s); }
     this.setupPry();
     // exit signs run on battery
     M('em_exit').emissiveIntensity = 1.5;
     player.setPose(27.5, -0.15, -41.3, Math.PI);
     player.zone = world.zoneFor(player.pos, ext.zone);
-    // until you reach a stairwell landing, a restart puts you just inside the side door, facing into the lobby
-    G.checkpoint = { x: 45.6, y: 0, z: 8.5, yaw: Math.PI / 2 };
+    // caught, or starting again: the office by the bay, behind its partition, where nothing can reach you
+    G.checkpoint = { L: BASEMENT, x: SAFE.you[0], y: BASEMENT * 4, z: SAFE.you[1], yaw: 0 };
     this.loadSettings();
     this.wireUI();
     G.state = 'title';
@@ -292,7 +280,7 @@ export class Game {
     // your own first words, in the same caption as anything else you say, once the view has come up
     wait(2.2, () => { if (G.state === 'play') youSay('Okay. In, get the proof, get out.', 4.2); });
   }
-  frontLine() { if (G.flag('saidFront')) return; G.setFlag('saidFront'); youSay('Yeah, front\'s chained. Side door it is. Should be to the left.', 4.6); }
+  frontLine() { if (G.flag('saidFront')) return; G.setFlag('saidFront'); youSay('Yeah, front\'s chained. There was a ramp round the side, to the left. Goes down under the building.', 4.6); }
   // debug: teleport
   tp(x, y, z, yaw = G.player.yaw, pitch = 0) {
     const p = G.player;
@@ -372,7 +360,7 @@ export class Game {
     G.setFlag('power');
     this.powerT = 0;
     for (const f of G.world.floors.values()) { if (f.def.onPower) f.def.onPower(f); if (f.onPower) f.onPower(); }
-    if (G.world.elev && G.world.elev.drawInd) G.world.elev.drawInd(floorName(G.world.elev.level));
+    if (G.world.elev && G.world.elev.drawInd) { G.world.elev.drawInd(floorName(G.world.elev.level)); G.world.elev.recall(); }
     G.audio.play('clack', { vol: 0.5, rev: 1 });
     G.audio.play('tubeOn', { vol: 0.6, delay: 0.3 });
   }
@@ -387,7 +375,7 @@ export class Game {
     return 0;
   }
   // ---------------- checkpoints & death ----------------
-  // (you always come back at the side door: the user's call. Stair landings used to count as checkpoints)
+  // (you always come back in the safe room, by the bay: the user's call)
   updateCheckpoint() {}
   respawn(fromMenu = false) {
     const p = G.player, c = G.checkpoint;
@@ -580,17 +568,17 @@ export class Game {
   // world events tied to where the player is
   triggers(dt) {
     const p = G.player, z = p.zone;
-    // walking up to the chained front doors: your own thought, once a run (the side door is to your left as you
+    // walking up to the chained front doors: your own thought, once a run (the ramp is to your left as you
     // face them)
     if (!G.flag('saidFront') && z && z.kind === 'outside' && p.pos.z > -3.5 && p.pos.z < 0.3 && p.pos.x > 21 && p.pos.x < 27) this.frontLine();
-    const lobby = G.world.floors.get(0);
-    // lockdown: once the player is properly inside and has turned away from the door
-    if (!G.flag('sealed') && z && z.kind === 'floor' && z.level === 0) {
-      // with Clyde along, not until he's well inside too: the door never shuts with him outside (he isn't
-      // brought in after it; if he's left out there, it stays open until he comes in)
-      const pa = G.partner, along = pa && pa.enabled && pa.alive && !pa.dead;
-      const paIn = !along || (pa.zone && pa.zone.kind === 'floor' && pa.zone.level === 0 && pa.pos.x < 45.6);
-      if (paIn && ((p.pos.x < 44 && p.fwd.x < -0.2) || p.pos.x < 39)) lobby.lockdown();
+    const bay = G.world.floors.get(BASEMENT), way = G.world.ext.way; way.update(dt);
+    // lockdown: once the player is properly inside and has turned away from the shutter
+    if (!G.flag('sealed') && z && z.kind !== 'outside') {
+      // with Clyde along, not until he's well inside too: it never shuts with him outside (he isn't
+      // brought in after it; if he's left out there, it stays up until he comes in)
+      const pa = G.partner, along = pa && pa.enabled && pa.alive && !pa.dead, low = z.kind === 'floor' && z.level === BASEMENT;
+      const paIn = !along || (pa.zone && pa.zone.kind !== 'outside' && !(pa.zone.kind === 'floor' && pa.zone.level === BASEMENT && pa.pos.x > 46));
+      if (paIn && (!low || (p.pos.x < 45 && p.fwd.x < -0.2) || p.pos.x < 41)) bay.lockdown();
     }
     for (const f of G.world.floors.values()) if (f.trigger && z && z.floor === f) f.trigger(p, dt);
   }

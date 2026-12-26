@@ -1,4 +1,5 @@
-import { LIFT_TOP, TOP } from '../world/tower.js';
+import { LIFT_TOP, TOP, BASEMENT } from '../world/tower.js';
+import { SAFE } from '../levels/bay.js';
 import * as THREE from 'three';
 import { G } from './state.js';
 import { input } from './input.js';
@@ -411,12 +412,14 @@ export class Partner {
     // a jammed shutter to get under: crouched he's still too tall for it, so he bends right over as well
     const lf = this.zone && this.zone.floor, low = lf && lf.lows ? nearLow(lf, this.pos.x, this.pos.z) : 9;
     this.duck = damp(this.duck, clamp((1.25 + sp * 0.16 - low) / 0.4, 0, 1), 11, dt); const dk = this.duck * c;
-    this.hips.position.y = 0.97 - c * 0.5 + (sp > 0.2 ? Math.abs(Math.sin(ph)) * 0.025 * (1 + runT) : 0);
+    // (the office's low ways are lower still: right down on its haunches)
+    const dh = dk > 0.01 && nearLow(lf, this.pos.x, this.pos.z, true) < 1.3 ? dk : 0; this.duckLow = damp(this.duckLow || 0, dh, 12, dt); const dl = this.duckLow;
+    this.hips.position.y = 0.97 - c * 0.5 - dl * 0.125 + (sp > 0.2 ? Math.abs(Math.sin(ph)) * 0.025 * (1 + runT) : 0);
     for (const L of this.legs) {
       const p = L.s < 0 ? ph : ph + Math.PI;
       const sw = Math.sin(p) * swing;
-      L.hip.rotation.x = sw + c * 1.3 + runT * 0.08;
-      L.knee.rotation.x = -(0.04 + Math.max(0, Math.sin(p - 1.1)) * swing * 1.5) - c * 2.2;
+      L.hip.rotation.x = sw + c * 1.3 + dl * 0.2 + runT * 0.08;
+      L.knee.rotation.x = -(0.04 + Math.max(0, Math.sin(p - 1.1)) * swing * 1.5) - c * 2.2 - dl * 0.3;
       L.ankle.rotation.x = c * 0.9 + Math.max(0, -sw) * 0.25;
     }
     this.torso.rotation.x = -c * 0.38 - runT * 0.18 - dk * 0.8;
@@ -772,15 +775,14 @@ export class Partner {
     }
     this.startSeek(this.youAt, 'seekYou');
   }
-  // up again where it starts, by the side door
+  // up again where you both start, in the office by the bay
   revive() {
     this.alive = true; this.dead = false; this.fallT = undefined; this.deadT = 0; this.lift = 0;
     const m = this.mats, gl = this.glow || [1, 1, 1, 1];
     m.ring.emissiveIntensity = gl[0]; m.led.emissiveIntensity = gl[1]; m.rec.emissiveIntensity = gl[2]; m.torchLens.emissiveIntensity = gl[3];
     this.recLed.visible = true;
     this.root.rotation.set(0, Math.PI / 2, 0); this.hips.position.y = 0.97;
-    const f0 = G.world.floors.get(0), w = f0 && f0.grid.nearestWalkable(45.4, 8.5, 1.2);
-    this.place(w ? (w[0] + 0.5) * SS : 45.4, 0, w ? (w[1] + 0.5) * SS : 8.5, Math.PI / 2);
+    this.place(SAFE.clyde[0], BASEMENT * 4, SAFE.clyde[1], 0);
     this.mem = null; this.tense = 0; this.seeing = false;
     // where to go: where it last saw you if that's newer than where it went down; else back where it went down
     const to = this.lastSawP && this.diedAt && this.lastSawP.t > this.diedAt.t - 1 ? this.lastSawP : this.diedAt || this.lastSawP;
@@ -915,10 +917,10 @@ export class Partner {
     for (const L of this.legs) { L.hip.rotation.x = k * (0.12 + on * Math.sin(G.t * 11 + L.s * 1.5) * 0.3); L.knee.rotation.x = -k * (0.35 + on * Math.sin(G.t * 11 + L.s * 1.5 + 1) * 0.3); }
   }
   updateDead(dt) {
-    // a while later it's back up, by the side door, and comes to find you
+    // a while later it's back up, in the office by the bay, and comes to find you
     this.deadT = (this.deadT || 0) + dt;
     // (not with the thing standing there: it waits for it to go, up to a point)
-    const mo = G.monster, by = mo && mo.active && mo.level === 0 && Math.hypot(mo.pos.x - 45.4, mo.pos.z - 8.5) < 24;
+    const mo = G.monster, by = mo && mo.active && mo.level === BASEMENT && Math.hypot(mo.pos.x - SAFE.x1, mo.pos.z - 31) < 10;
     if (this.deadT > (by ? 100 : 18) && G.state === 'play') { this.revive(); return; }
     if (this.lift > 0) { this.dropV = (this.dropV || 0) + 9.8 * dt; this.lift = Math.max(0, this.lift - this.dropV * dt); this.root.position.y = this.pos.y + this.lift; }
     if (this.fallT === undefined || this.fallT > 1) return;
@@ -1208,8 +1210,8 @@ export class Partner {
   // you're in and the building has shut behind you: it can't be left outside, so it slips in after you
   comeInside() {
     const p = G.player, pz = p.zone;
-    if (!this.zone || this.zone.kind !== 'outside' || !pz || pz.kind !== 'floor' || pz.level !== 0) return false;
-    const f = pz.floor, g = f.grid, spots = [[46.2, 8.5], [45.2, 8.5], [44.2, 8.3]];
+    if (!this.zone || this.zone.kind !== 'outside' || !pz || pz.kind !== 'floor') return false;
+    const f = G.world.floors.get(BASEMENT), g = f.grid, spots = [[46.2, 31], [45.2, 31], [44.2, 31]];
     for (const [x, z] of spots) {
       if (!g.navOk || g.navOk(Math.floor(x / SS), Math.floor(z / SS))) { this.pos.set(x, f.y, z); this.vel.set(0, 0); this.yaw = Math.PI / 2; this.zone = this.zoneAt(); this.stand = null; this.way = null; this.outR = null; this.outStand = null; return true; }
     }

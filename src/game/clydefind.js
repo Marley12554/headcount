@@ -24,9 +24,10 @@ function sees(pa) {
   if (pz.kind === 'stair' && mz.kind === 'floor') return dy < 1 && d < 14 && (off < 1.75 || d < 3) && pa.throughStairDoor(e);
   if (pz.kind === 'floor' && mz.kind === 'stair') { const D = mz.stair.door(pz.level); return dy < 1 && (!D || D.openAmt > 0.3) && mz.stair.toDoor(p.pos.x, p.pos.z) < 6 && mz.stair.toDoor(pa.pos.x, pa.pos.z) < 2.4; }
   if (pz.kind === 'elev' || mz.kind === 'elev') return dy < 0.8 && d < 4 && (pz.kind === mz.kind || (G.world.elev && G.world.elev.doorT > 0.3 && Math.abs((pz.kind === 'elev' ? pa : p).pos.x - 24.5) < 1.6));
-  // in at the side door, or out of it
-  const sd = G.world.ext && G.world.ext.sideDoor;
-  return !!(sd && !sd.shut && sd.door.openAmt > 0.5) && Math.hypot(p.pos.x - 47.6, p.pos.z - 8.5) < 9 && Math.hypot(pa.pos.x - 47.6, pa.pos.z - 8.5) < 9 && ang(Math.atan2(p.pos.z - 8.5, p.pos.x - 47.6), Math.atan2(pa.pos.z - 8.5, pa.pos.x - 47.6)) > 2.2;
+  // in at the bay's shutter, or out of it
+  const w = G.world.ext && G.world.ext.way;
+  if (!w || !w.open || dy > 2) return false;
+  return Math.hypot(p.pos.x - w.x, p.pos.z - w.z) < 11 && Math.hypot(pa.pos.x - w.x, pa.pos.z - w.z) < 11 && ang(Math.atan2(p.pos.z - w.z, p.pos.x - w.x), Math.atan2(pa.pos.z - w.z, pa.pos.x - w.x)) > 1.9;
 }
 function put(pa, how, err = 0) {
   const p = G.player, u = pa.u || (pa.u = {});
@@ -119,7 +120,7 @@ export function findYou(pa, dt, crouch) {
   }
   if (mz.kind === 'outside') {
     // in, if it knows the way in; otherwise round about
-    if (wayIn(pa)) { guess(45.4, 0, 8.5, G.world.zones.get(0)); return null; }
+    if (wayIn(pa)) { const w = G.world.ext.way; guess(w.x - 3, w.y, w.z, G.world.zones.get(w.level)); return null; }
     if (!F.goal) { const a = Math.random() * 6.283, r = 4 + Math.random() * 9; F.goal = { x: u.x + Math.cos(a) * r, z: u.z + Math.sin(a) * r, t: G.t }; pa.outR = null; }
     const o = outRoute(pa, F.goal.x, F.goal.z, dt, { crouch, stop: 1 }); if (!o || G.t - F.goal.t > 7) { F.goal = null; F.look = 0.6; } return o;
   }

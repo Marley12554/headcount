@@ -1,3 +1,4 @@
+import { held } from '../levels/recall.js';
 import { LIFT as LEVELS, CARD, LIFT_SIGN, CARD_SIGN } from './tower.js';
 import * as THREE from 'three';
 import { KEYS, plateMat } from '../game/keycolors.js';
@@ -184,8 +185,11 @@ export class Elevator {
       use: () => this.call(L, land),
     });
   }
+  // the power's back: called to the lobby and held there, doors open, till the switch in the security room is turned
+  recall() { if (held()) { this.openTimer = 1e9; if (this.level !== 0 || this.moving) this.goTo(0); else this.openDoors(); this.drawInd('HOLD'); } }
+  released() { this.openTimer = 6; this.drawInd(floorName(this.level)); G.audio && G.audio.play('ding', { pos: { x: 24.5, y: this.y + 2.3, z: 13.4 }, vol: 0.8 }); }
   allowed(L) {
-    if (!G.flag('power')) return false;
+    if (!G.flag('power') || held()) return false;
     if (LEVELS.includes(L) && !CARD.includes(L)) return true;
     if (CARD.includes(L) && G.has('card2')) return true;
     return false;
@@ -194,6 +198,7 @@ export class Elevator {
     const A = G.audio;
     A && A.play('beep', { pos: { x: 25.55, y: L * 4 + 1.1, z: 13.3 }, vol: 0.6 });
     if (!G.flag('power')) { A && A.play('buzz', { pos: { x: 25.55, y: L * 4 + 1.1, z: 13.3 }, dur: 0.05, vol: 0.2 }); return; }
+    if (held()) { A && A.play('deny', { pos: { x: 25.55, y: L * 4 + 1.1, z: 13.3 }, vol: 0.6 }); if (this.onHeld) this.onHeld(L); return; }
     land.cmat.emissiveIntensity = 1.5;
     if (this.level === L && !this.moving) { this.openDoors(); return; }
     this.goTo(L);
@@ -204,7 +209,7 @@ export class Elevator {
     A && A.play('beep', { pos: { x: 25.55, y: this.y + 1.2, z: E.z0 + 0.1 }, vol: 0.5 });
     if (!G.flag('power')) return;
     if (!this.allowed(btn.L)) {
-      btn.flash = 0.6;
+      btn.flash = 0.6; if (held() && this.onHeld) this.onHeld(this.level);
       A && A.play('deny', { pos: { x: 25.55, y: this.y + 1.2, z: E.z0 + 0.1 }, vol: 0.7 });
       return;
     }
@@ -245,7 +250,7 @@ export class Elevator {
     } else if (this.state === 'open') {
       const p = G.player.pos;
       const inDoor = Math.abs(p.x - 24.5) < 0.8 && p.z > 12.6 && p.z < 14.3 && Math.abs(p.y - this.y) < 1;
-      if (!inDoor) this.openTimer -= dt;
+      if (!inDoor && !held()) this.openTimer -= dt;
       if (this.openTimer <= 0 || (this.target !== null && this.target !== L)) { this.state = 'closing'; G.audio && G.audio.play('elevDoor', { pos: { x: 24.5, y: this.y + 1, z: 13.6 }, vol: 0.8 }); }
     } else if (this.state === 'closing') {
       const p = G.player.pos;
@@ -260,7 +265,7 @@ export class Elevator {
       const t = clamp(this.mt / this.dur, 0, 1);
       this.y = this.from + (this.to - this.from) * easeInOut(t);
       const lv = Math.round(this.y / 4);
-      if (lv !== this.shownLevel) { this.shownLevel = lv; this.drawInd(floorName(lv)); }
+      if (lv !== this.shownLevel) { this.shownLevel = lv; this.drawInd(held() ? 'HOLD' : floorName(lv)); }
       if (t >= 1) {
         this.y = this.to; this.level = this.target; this.moving = false; this.target = null;
         for (const b of this.buttons) if (b.L === this.level) b.lit = 0;

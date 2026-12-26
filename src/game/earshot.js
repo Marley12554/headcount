@@ -40,12 +40,12 @@ export function earshot(aPos, aZone, bPos, bZone, r = 22) {
     d = flat(fp, m) + well(m, sp) / 1.5;
     echo = Math.abs(sp.y - F.L * 4) > 2.5;
     if (!doorOpen(st, F.L)) { muffled = true; d *= 2.6; }
-  } else if ((A.k === 'outside' && B.k === 'floor' && B.L === 0) || (B.k === 'outside' && A.k === 'floor' && A.L === 0) || (A.k === 'outside' && B.k === 'outside')) {
+  } else if ((A.k === 'outside' && B.k === 'floor' && B.L <= 0) || (B.k === 'outside' && A.k === 'floor' && A.L <= 0) || (A.k === 'outside' && B.k === 'outside')) {
     d = flat(aPos, bPos);
     if (A.k !== B.k) {
-      // in and out: through the open side door it carries, through the glass it's muffled
-      const sd = G.world.ext && G.world.ext.sideDoor, open = sd && !sd.shut && sd.door.openAmt > 0.6;
-      const viaDoor = Math.hypot(aPos.x - 47.6, aPos.z - 8.5) + Math.hypot(bPos.x - 47.6, bPos.z - 8.5);
+      // in and out: through the bay's open shutter it carries, through the glass it's muffled
+      const w = G.world.ext && G.world.ext.way, open = w && w.open && (A.k === 'floor' ? A : B).L === w.level;
+      const viaDoor = open ? Math.hypot(aPos.x - w.x, aPos.z - w.z) + Math.hypot(bPos.x - w.x, bPos.z - w.z) : 1e9;
       if (open && viaDoor < d * 1.4 + 4) d = viaDoor; else { muffled = true; d *= 2.6; }
     }
   }

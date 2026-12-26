@@ -127,8 +127,8 @@ export function saveNow() {
   if (!wanted()) return false;
   if (settled()) last = take();
   let s = last;
-  // caught, and gone before you came round: you come round at the side door, as you would have
-  if (s && dying()) { const c = G.checkpoint; s = { ...s, deaths: G.deaths + (G.monster.state === 'kill' ? 1 : 0), place: name(0), p: { ...s.p, x: c.x, y: c.y, z: c.z, yaw: c.yaw, pitch: 0, eye: 1.62, forced: null, sp: null, stamina: 1 }, lift: s.lift && { ...s.lift, in: false }, mo: monster() && { ...monster(), hot: false, plan: 'fed' } }; }
+  // caught, and gone before you came round: you come round in the safe room, as you would have
+  if (s && dying()) { const c = G.checkpoint; s = { ...s, deaths: G.deaths + (G.monster.state === 'kill' ? 1 : 0), place: name(c.L), p: { ...s.p, x: c.x, y: c.y, z: c.z, yaw: c.yaw, pitch: 0, eye: 1.62, forced: null, sp: null, stamina: 1 }, lift: s.lift && { ...s.lift, in: false }, mo: monster() && { ...monster(), hot: false, plan: 'fed' } }; }
   return write(s);
 }
 export function clearSave() { last = null; lastKey = ''; try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ } }
@@ -186,7 +186,7 @@ export function apply(s) {
       const max = q[0] > 0 ? d.maxPos : d.maxNeg;
       d.setAngle(Math.sign(q[0]) * Math.min(Math.abs(q[0]), max ?? 9));
     }
-    if (G.flag('sealed')) w.floors.get(0).sealInstant();
+    if (G.flag('sealed')) { w.floors.get(0).sealInstant(); w.ext.way.set(0, true); }
     for (const [id, q] of parts) if (s.parts && id in s.parts) { try { q.load(s.parts[id]); } catch (e) { odd(id, e); } }
     if (G.flag('power')) {
       G.game.powerT = 10;
@@ -198,7 +198,7 @@ export function apply(s) {
       e.level = U.L; e.y = U.L * 4; e.target = null; e.moving = false; e.state = 'idle'; e.doorT = 0; e.shownLevel = U.L;
       if (U.in || U.open) e.openDoors();
     }
-    if (e && e.drawInd) e.drawInd(floorName(e.level));
+    if (e && e.drawInd) { e.drawInd(floorName(e.level)); e.recall(); }
     G.flashlight.on = !!s.light;
     putPlayer(s, U);
     G.noises.length = 0;

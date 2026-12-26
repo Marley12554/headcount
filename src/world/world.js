@@ -128,6 +128,8 @@ export class World {
     const k = Math.min(1, Math.max(0, (PEEK1 - dist) / (PEEK1 - PEEK0)));
     return { k, inView, rect };
   }
+  // the bay's shutter is up (or a hand's width off the floor) and you're somewhere you could see through under it
+  throughWay(p) { const w = this.ext && this.ext.way; return !!w && w.k > 0.01 && p.x > 35 && p.x < 58 && p.z > 6 && p.z < 37 && (p.x > w.x || p.y < -2); }
   updateVisibility() {
     const p = G.player, zone = p.zone;
     const vis = this.visLevels; vis.clear();
@@ -144,7 +146,7 @@ export class World {
         d.setPeek(s.vis ? 1 : q ? q.k : 0);
         if (q) { s.peek = q.k; s.group.userData.rect = q.rect; if (q.inView) s.vis = true; }
       }
-      if (zone.level >= 0) extVis = true;
+      if (zone.level >= 0 || this.throughWay(p.pos)) extVis = true;
       if (zone.level === ROOF) { shellVis = true; }
     } else if (k === 'stair') {
       const S = zone.stair.well; S.vis = true;
@@ -164,7 +166,7 @@ export class World {
       const L = Math.round(this.elev.y / 4);
       if (!this.elev.moving && this.elev.doorT > 0.003 && this.floors.has(L)) { vis.add(L); if (L >= 0) extVis = true; }
     } else if (k === 'outside') {
-      extVis = true; shellVis = true; vis.add(0); vis.add(ROOF);
+      extVis = true; shellVis = true; vis.add(0); vis.add(ROOF); if (this.throughWay(p.pos)) vis.add(this.ext.way.level);
     } else if (k === 'plenum') {
       vis.add(zone.level);
     } else if (k === 'gondola') {

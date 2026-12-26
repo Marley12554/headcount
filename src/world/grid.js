@@ -13,12 +13,14 @@ export const K = {
 // how high the bottom edge of a jammed fire shutter ('H' on a map) hangs: you, Clyde and the thing all have to get
 // down to go under, and nobody standing sees past it (shutter.js draws it and makes whoever walks into it duck)
 export const SHUT = 1.3;
+// a low way through ('L' on a map): you and Clyde can crouch through; it's a wall to the thing, body, arms and eyes
+export const HOLE = 1.12;
 
 const WALLISH = new Set(['#', 'W', 'G', 'X']);
 export function isDoorChar(ch) { return ch === 'D' || ch === 'S' || ch === 'E' || ch === 'e' || (ch >= 'a' && ch <= 'z' && !'spfkvoq'.includes(ch)); }
 // a cell of open floor (not a wall, a door, a shaft or outside)
 const openCell = (ch) => ch !== ' ' && ch !== 's' && ch !== 'v' && !WALLISH.has(ch) && !isDoorChar(ch);
-const connects = (ch) => WALLISH.has(ch) || isDoorChar(ch) || ch === 'k' || ch === 'f' || ch === 'q' || ch === 'H';
+const connects = (ch) => WALLISH.has(ch) || isDoorChar(ch) || ch === 'k' || ch === 'f' || ch === 'q' || ch === 'H' || ch === 'L';
 
 export class FloorGrid {
   // (x0, z0) is the world cell the map's first character stands on. Every cell (cx, cz) and subcell (sx, sz)
@@ -106,6 +108,10 @@ export class FloorGrid {
         const ax = nE === 'H' || nW === 'H' || !(nN === 'H' || nS === 'H') && (connects(nE) || connects(nW));
         for (let i = 0; i < SUB; i++) this.setSub(ax ? bx + i : bx + 2, ax ? bz + 2 : bz + i, K.LOW, [[SHUT, H]], { mv: 0, occ: [SHUT - 0.1, H], rend: false }); // (a hand's width lower for limbs feeling their way under)
         (this.lowCells || (this.lowCells = [])).push({ cx, cz, axis: ax ? 'x' : 'z' });
+      } else if (c === 'L') {
+        const ax = nE === 'L' || nW === 'L' || !(nN === 'L' || nS === 'L') && (connects(nE) || connects(nW));
+        for (let i = 0; i < SUB; i++) this.setSub(ax ? bx + i : bx + 2, ax ? bz + 2 : bz + i, K.LOW, [[HOLE, H]], { mv: 0, occ: [0, H], rend: false });
+        (this.lowCells || (this.lowCells = [])).push({ cx, cz, axis: ax ? 'x' : 'z', hole: true });
       } else if (c === 'q') {
         const same = (n) => n === 'f' || n === 'k' || n === 'q' || connects(n);
         const ax = same(nE) || same(nW);

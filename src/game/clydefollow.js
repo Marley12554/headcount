@@ -129,7 +129,7 @@ export function followYou(pa, dt, crouch) {
     const w = wayIn(pa); // (shut: the building looks after that, and lets it in after you)
     if (w) return outRoute(pa, w.x, w.z, dt, { run: calm, crouch, stop: 0.2 });
     // (it hasn't seen where the door is: to where you went out of sight)
-    return pa.map.knowsSideDoor() ? null : outRoute(pa, p.pos.x, p.pos.z, dt, { run: calm, crouch, stop: 1.5 });
+    return pa.map.knowsWayIn() ? null : outRoute(pa, p.pos.x, p.pos.z, dt, { run: calm, crouch, stop: 1.5 });
   }
   pa.outStand = null;
   if (mz.kind === 'elev') {
@@ -139,13 +139,13 @@ export function followYou(pa, dt, crouch) {
   }
   if (mz.kind !== 'floor' && mz.kind !== 'stair') return null;
   if (pz.kind === 'outside') {
-    // out by the side door, if that's still open
+    // out by the bay's shutter, if that's still up
     const w = wayIn(pa); if (!w) return null;
-    if (mz.kind === 'floor' && mz.level === 0) {
+    if (mz.kind === 'floor' && mz.level === w.level) {
       if (pa.pos.x > w.x - 1.2 && Math.abs(pa.pos.z - w.z) < 0.5) return steerOn(pa, w.out.x, w.out.z, dt, opt);
       return pa.pathTo(w.x - 0.7, w.z, dt, { ...opt, stop: 0.4, exact: true });
     }
-    return goTo(pa, { level: 0, x: w.x - 0.7, z: w.z }, dt, opt);
+    return goTo(pa, { level: w.level, x: w.x - 0.7, z: w.z }, dt, opt);
   }
   if (pz.kind === 'stair') {
     if (both) return inStairs(pa, pz.stair, dt, opt);

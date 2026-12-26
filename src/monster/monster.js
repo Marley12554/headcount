@@ -1,6 +1,6 @@
 // The thing that walks the building. It decides for itself where to stand so that only its face shows,
 // moves only while it isn't being watched, and keeps its distance until it decides not to.
-import { BOTTOM_FLOOR, BMU, TOP, ROOF, ROOF_Y } from '../world/tower.js';
+import { BOTTOM_FLOOR, BMU, TOP, ROOF, ROOF_Y , PEOPLE } from '../world/tower.js';
 import * as THREE from 'three';
 import { G } from '../game/state.js';
 import { HIP } from './body.js';
@@ -443,17 +443,17 @@ export class Monster {
   }
 
   // ================= per frame =================
-  // its first place: low in the building, before anyone is inside. From then on it only ever walks
+  // its first place: up above, well away from the bay you come in by, before anyone is inside. From then on it only ever walks
   spawn() {
     this.spawned = true;
-    const f = G.world && G.world.floors.get(BOTTOM_FLOOR); if (!f) return;
-    const c = this.candidates(BOTTOM_FLOOR).all;
+    const f = G.world && G.world.floors.get(PEOPLE); if (!f) return;
+    const c = this.candidates(PEOPLE).all;
     let best = null, bd = -1;
-    for (const q of c) { const d = nearestStair(q[0], q[1], BOTTOM_FLOOR).toDoor(q[0], q[1]); if (d > bd) { bd = d; best = q; } }
+    for (const q of c) { const d = nearestStair(q[0], q[1], PEOPLE).toDoor(q[0], q[1]); if (d > bd) { bd = d; best = q; } }
     if (!best) return;
-    this.appear(BOTTOM_FLOOR, best[0], best[1], 0);
+    this.appear(PEOPLE, best[0], best[1], 0);
     this.brain.where = 'floor';
-    this.brain.setPlan('dormant', 'waiting below', { force: true });
+    this.brain.setPlan('dormant', 'waiting above', { force: true });
   }
   update(dt) {
     this.headOff.update(dt);
@@ -939,9 +939,10 @@ export class Monster {
   // it has you: your head snapped round to it, its hands on your shoulders, up off the floor to its face, and it
   // screams, its face coming in until it's all there is. Black at the top of that. What it does then (your head,
   // your body let fall) you only hear
+  // (in the safe room nothing of it reaches you, whatever else is going on)
   kill() {
     if (this.state === 'kill') return;
-    const p = G.player;
+    const p = G.player, sf = p.zone && p.zone.floor && p.zone.floor.safe; if (sf && p.pos.x > sf[0] && p.pos.x < sf[2] && p.pos.z > sf[1] && p.pos.z < sf[3]) return;
     this.brain.onKill('player');
     this.setState('kill', { kind: 'kill' });
     G.state = 'cut';

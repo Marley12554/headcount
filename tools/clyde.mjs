@@ -35,11 +35,11 @@ if (want(1)) verdict('memory', await ev(() => {
   pa.yaw = -Math.PI / 2; pa.headYaw = 0;
   for (let t = 0; t < 2; t += 1 / 30) { mo.pos.x = 28 + t * 1.2; if (mo.state !== 'stand') mo.state = 'stand'; P.frame({}); }
   mo.active = false; mo.pos.set(0, -100, 0);
-  const e = pa.memory.lastOf('seen', 3);
+  const e = pa.memory.lastOf('seen', 1);
   rows.push(`seen: ${e ? `from ${e.x0.toFixed(1)},${e.z0.toFixed(1)} to ${e.x1.toFixed(1)},${e.z1.toFixed(1)}, going ${e.hx.toFixed(2)},${e.hz.toFixed(2)}` : 'nothing'}`);
   if (!e) fails.push('the sighting was not remembered'); else if (e.hx < 0.8) fails.push('the way it was going was not remembered');
   P.idle(10);
-  const est = pa.memory.estimate(3);
+  const est = pa.memory.estimate(1);
   rows.push(`10 s later he thinks it's near ${est ? `${est.x.toFixed(1)},${est.z.toFixed(1)} give or take ${est.r.toFixed(1)} m (sure ${(est.conf * 100).toFixed(0)}%)` : 'nowhere'}`);
   if (!est || est.x < e.x1) fails.push('his guess did not move on the way it was going');
   return { rows, fails };

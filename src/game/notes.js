@@ -92,11 +92,16 @@ export const NOTES = {
   },
   b2_dave: {
     style: 'sticky',
-    html: `<div class="hand">pump room floor drain backing up AGAIN. called it in 3x<br><br>also somebody keeps leaving the B1 stair door open. it's not me</div>`,
+    html: `<div class="hand">bay shutter won't stay up on its own AGAIN. called it in 3x<br><br>also somebody keeps leaving the B1 stair door open. it's not me</div>`,
   },
   b2_camp: {
     style: 'sticky', paper: 'sticky',
     html: `<div class="hand">it listens<br><br>when the generator runs it can't hear you<br>you can't hear it either<br><br>pick one</div>`,
+  },
+  // in the office by the bay, where you start
+  safe_note: {
+    style: 'sticky',
+    html: `<div class="hand">welded the door. it doesn't fit through the gaps, I watched it try<br><br>two ways out. listen first, then pick one</div>`,
   },
   // ---------------- B1 ----------------
   b1_ticket: {
