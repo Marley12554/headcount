@@ -455,7 +455,7 @@ export class Exterior {
     for (const v of [...LAWN, ...VERGES, ...ISLANDS]) B.flat('turf', ...v, 0.003);
     this.plantGrass();
     // each curb sits on the raised side of the step, its face exactly where the asphalt drops
-    { const e = [-17, ...RAMPS.flat(), 43]; for (let i = 0; i < e.length; i += 2) B.box('curb', LOT_E + 0.04, -0.17, (e[i] + e[i + 1]) / 2, 0.08, 0.176, e[i + 1] - e[i]); } // (open at the car park's ramps)
+    { const e = [-17, ...RAMPS.flat(), 43]; for (let i = 0; i < e.length; i += 2) B.box('curb', LOT_E + 0.05, -0.165, (e[i] + e[i + 1]) / 2, 0.06, 0.167, e[i + 1] - e[i] - 0.04); } // (open at the car park's ramps)
     B.box('curb', YARD_W - 0.04, -0.17, -2.5, 0.08, 0.176, 29); B.box('curb', 53.96, -0.17, 27.5, 0.08, 0.176, 31); B.box('curb', 53.65, -0.17, 12.04, 0.54, 0.176, 0.08);
     B.box('curb', (YARD_W - 4) / 2, -0.17, -16.96, YARD_W + 4, 0.176, 0.08);
     B.box('curb', (LOT_W + 19) / 2, -0.17, -29.04, 19 - LOT_W, 0.176, 0.08); B.box('curb', 47, -0.17, -29.04, 36, 0.176, 0.08);
@@ -475,7 +475,7 @@ export class Exterior {
     // the tower at 0.4, through the fountain): the pairs either side of it, the long one at the east end on it. A step high,
     // no more, so you can walk up onto them and through what grows there (ground() has their height, plantGrass the plants)
     for (const [x, z, w, d] of BEDS) {
-      B.box('soil_bed', x, 0, z, w - 0.2, BED_H - 0.012, d - 0.2);
+      B.box('soil_bed', x, 0.02, z, w - 0.2, BED_H - 0.032, d - 0.2);
       for (const e of [-1, 1]) { B.box('granite', x, 0, z + e * (d / 2 - 0.06), w, BED_H, 0.12); B.box('granite', x + e * (w / 2 - 0.06), 0, z, 0.12, BED_H, d - 0.24); }
     }
     this.flagpoles(B);
@@ -532,7 +532,7 @@ export class Exterior {
       }
       // pallets stacked inside, by the east wall
       for (let k = 0; k < 4; k++) {
-        const py = Y + k * 0.112, ry = (k % 2 ? 0.05 : -0.03);
+        const py = Y + 0.035 + k * 0.112, ry = (k % 2 ? 0.05 : -0.03);
         for (const dz of [-0.5, 0, 0.5]) B.box('plywood', 63.6, py, 38.7 + dz, 1.0, 0.09, 0.1, ry);
         for (let j = 0; j < 5; j++) B.box('plywood', 63.6 + (j - 2) * 0.24, py + 0.09, 38.7, 0.14, 0.022, 1.2, ry);
       }
@@ -765,7 +765,7 @@ export class Exterior {
       B.box('paper', x1 - 0.42, Y + 0.95, cz - 0.15, 0.3, 0.012, 0.22, 0.1); // the logbook, open
       B.box('fabric_blue', x1 - 0.42, Y + 0.95, cz - 0.15, 0.31, 0.006, 0.225, 0.1);
       B.cyl('plastic_beige', x1 - 0.25, Y + 0.995, cz - 1.05, 0.04, 0.035, 0.09, 10); // mug
-      for (let k = 0; k < 4; k++) B.box('paper', x1 - 0.45 + k * 0.03, Y + 0.95 + k * 0.004, cz + 0.95 - k * 0.04, 0.21, 0.003, 0.29, k * 0.2);
+      for (let k = 0; k < 4; k++) B.box('paper', x1 - 0.45 + k * 0.03, Y + 0.952 + k * 0.004, cz + 0.95 - k * 0.04, 0.21, 0.003, 0.29, k * 0.2);
       // the chair, pushed back and turned
       const chx = x1 - 1.05, chz = cz - 0.25;
       for (let k = 0; k < 5; k++) { const a = k * Math.PI * 2 / 5; B.box('plastic_dark', chx + Math.cos(a) * 0.14, Y + 0.03, chz + Math.sin(a) * 0.14, 0.28, 0.03, 0.04, -a); B.sphere('rubber', chx + Math.cos(a) * 0.27, Y + 0.025, chz + Math.sin(a) * 0.27, 0.025); }
@@ -808,7 +808,7 @@ export class Exterior {
     B.box('fl_conc_wet', 50.3, -4.2, 31, 5.4, 0.203, 6); // 3 mm over the slab edge it meets
     // garage roll-up door in the building wall below grade
     // (either side of the opening and over it: a hair inside the tower's own wall faces and under its floor, so the two never share a face)
-    B.box('wall_conc', 47.5, -4, 28.5, 0.18, 3.99, 1.0); B.box('wall_conc', 47.5, -4, 33.5, 0.18, 3.99, 1.0); B.box('wall_conc', 47.5, -0.8, 31, 0.18, 0.79, 4.0);
+    B.box('wall_conc', 47.5, -4, 28.5, 0.18, 3.99, 1.0); B.box('wall_conc', 47.5, -4, 33.5, 0.18, 3.99, 1.0); B.box('wall_conc', 47.5, -0.77, 31, 0.14, 0.76, 3.94); // (inside the bay's own lintel, which is 0.2 thick)
     // the frame, seen from the ramp: guide rails, a steel head, and the coil housing over it. The curtain itself moves (levels/bay.js)
     for (const s of [-1, 1]) {
       B.box('steel_dark', 47.66, -4, 31 + s * 2.2, 0.12, 3.4, 0.2); // jamb

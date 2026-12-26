@@ -930,7 +930,7 @@ if (run('facade')) {
     const shown = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
     G.scene.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && shown(o) && !(o.material && o.material.transparent && o.material.opacity < 0.3)) meshes.push(o); });
     // only what can stand between a ray and the tower: anything whose bounds reach the tower's box
-    const tb = new G.THREE.Box3(new G.THREE.Vector3(-1, 3, -1), new G.THREE.Vector3(49, 81, 37)), bb = new G.THREE.Box3();
+    const tb = new G.THREE.Box3(new G.THREE.Vector3(-1, 3, -1), new G.THREE.Vector3(49, G.tower.ROOF_Y + 1, 37)), bb = new G.THREE.Box3();
     for (let i = meshes.length - 1; i >= 0; i--) { bb.setFromObject(meshes[i]); if (!bb.intersectsBox(tb)) meshes.splice(i, 1); }
     const rc = new G.THREE.Raycaster(), V = G.THREE.Vector3;
     const faces = [
@@ -938,7 +938,7 @@ if (run('facade')) {
       { n: [-1, 0], fixed: 0.38, axis: 'z', len: 36 }, { n: [1, 0], fixed: 47.62, axis: 'z', len: 36 },
     ];
     let rays = 0, holes = 0; const where = new Map();
-    for (const f of faces) for (let a = 1.25; a < f.len - 1; a += 1.0) for (let y = 4.3; y < 79.8; y += 0.5) for (const [out, slant] of [[30, 0], [20, 0.5], [20, -0.5]]) {
+    for (const f of faces) for (let a = 1.25; a < f.len - 1; a += 1.0) for (let y = 4.3; y < G.tower.ROOF_Y - 0.2; y += 0.5) for (const [out, slant] of [[30, 0], [20, 0.5], [20, -0.5]]) {
       const tx = f.axis === 'x' ? a : f.fixed, tz = f.axis === 'x' ? f.fixed : a;
       const ox = tx + f.n[0] * out + (f.axis === 'x' ? slant * out : 0), oz = tz + f.n[1] * out + (f.axis === 'z' ? slant * out : 0);
       const o = new V(ox, 1.6, oz), t = new V(tx, y, tz), d = t.clone().sub(o), L = d.length(); d.divideScalar(L);
@@ -947,7 +947,7 @@ if (run('facade')) {
       if (!h || h.distance > L + 0.6) { holes++; const k = `${f.n} face, floor ${Math.floor(y / 4)}, ${f.axis}=${Math.floor(a)}`; where.set(k, (where.get(k) || 0) + 1); }
     }
     for (const [k, n] of where) fail.push(`${k}: ${n} rays go through`);
-    return { fail, summary: `${rays} rays at the four faces, floors 1 to 19, ${holes} pass through` };
+    return { fail, summary: `${rays} rays at the four faces, the storeys over the lobby, ${holes} pass through` };
   });
   report('facade', res);
 }

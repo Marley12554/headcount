@@ -30,7 +30,7 @@ export function buildService(ext, B) {
   // painted on it and laid along its slope: the walk down the tower side, and stripes across at the top
   B.push(0, (TOP + BOT) / 2 + 0.0015, (Z0 + Z1) / 2, 0, ang);
   B.box('paint_yellow', 50.15, 0, 0.1, 0.1, 0.002, run - 0.5);
-  for (let k = 0; k < 4; k++) B.box('paint_yellow', 51.55, 0, -run / 2 + 0.5 + k * 0.55, 2.6, 0.002, 0.22);
+  for (let k = 0; k < 4; k++) B.box('paint_yellow', 51.55, 0.002, -run / 2 + 0.5 + k * 0.55, 2.6, 0.002, 0.22);
   B.pop();
   // -------- the yard's paint --------
   // where people cross to the ramp from the end of the side door's walk: kept clear, hatched, with an edge line

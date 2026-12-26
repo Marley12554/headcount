@@ -1,5 +1,5 @@
 // How smoothly the stair doors open: every frame timed (drawn, and waited for) before and while a door swings, for
-// both stairwells on L, B1 and B2, from the floor's side and from the landing. A short stand-in for audit's "hitch"
+// both stairwells on the lobby, the basement and the floor over the lobby, from the floor's side and from the landing. A short stand-in for audit's "hitch"
 // section, which is too slow for a machine without a graphics card. Software rendering: compare the doors with each
 // other and with the same view standing still, not with a phone.
 // usage: npm run dev && CHROME_PATH=... node tools/dooropen.mjs        (about a minute; run it on its own)
@@ -10,7 +10,7 @@ await ev(() => { const G = __G; window.requestAnimationFrame = () => 0; G.game.s
   const gl = G.renderer.r.getContext(), px = new Uint8Array(4);
   window.__fr = () => { const t = performance.now(); G.game.frame(1 / 30); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return performance.now() - t; }; });
 let bad = 0; const med = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
-for (const id of ['A', 'B']) for (const L of [0, -1, -2]) for (const from of ['floor', 'landing']) {
+for (const id of ['A', 'B']) for (const L of [0, -1, 1]) for (const from of ['floor', 'landing']) {
   const r = await ev(([id, L, from]) => {
     const G = __G, s = G.world.stairs.find((q) => q.id === id), P = s.place, d = s.door(L), info = G.renderer.r.info;
     d.setAngle(0); const [x, z] = from === 'floor' ? [P.floorPt[0] + P.out * 0.6, P.floorPt[1]] : [P.landPt[0] - P.out * 0.5, P.landPt[1]];
