@@ -102,15 +102,16 @@ export class UI {
   }
   // the red X, off whatever you're working on: at its top right corner (nx, ny: where that is on the screen, -1 to 1), or as
   // near to it as keeps clear of the edges, the task and, on a phone, the two sides you look round with. True with the cursor on it
-  workX(dt, nx, ny) {
+  // inn: 1 to sit fully on the thing, inside the corner; 0 to sit astride it
+  workX(dt, nx, ny, inn = 1) {
     const el = this.xEl || (this.xEl = $('workX')), W = window.innerWidth, H = window.innerHeight; let q = this.xs;
     if (!q || (q.t -= dt) <= 0 || q.W !== W || q.H !== H) { // (measured now and then: it's the same for seconds on end)
       const t = $('task'), b = { left: t.offsetLeft, right: t.offsetLeft + t.offsetWidth, bottom: t.offsetTop + t.offsetHeight }, cs = getComputedStyle(el), n = q || {};
       this.xs = q = Object.assign(n, { t: 0.25, W, H, s: el.offsetWidth || 48, top: parseFloat(cs.scrollMarginTop) || 0, b: t.textContent.trim() ? b : null }); // (where it's laid out: not where it's still sliding in from)
     }
-    const h = q.s / 2, side = input.touchMode ? PEEK_W * W : 0, on = (v, a, z) => Math.min(z, Math.max(a, v));
-    const x0 = side + h + 8, x1 = W - side - h - 12, y0 = q.top + h + 12, y1 = H * 0.6; let x = on((nx + 1) / 2 * W, x0, x1), y = on((1 - ny) / 2 * H, y0, y1);
-    if (q.b && x + h + 12 > q.b.left && x - h - 12 < q.b.right && y - h - 10 < q.b.bottom) { const l = q.b.left - 12 - h, d = q.b.bottom + 10 + h; if (l >= x0 && x - l < d - y) x = l; else y = Math.min(d, y1); }
+    const h = q.s / 2, u = q.s / 46, gap = input.touchMode ? 12 : 40 * u, side = input.touchMode ? PEEK_W * W : 0, on = (v, a, z) => Math.min(z, Math.max(a, v));
+    const x0 = side + h + 8, x1 = W - side - h - 12, y0 = q.top + h + (input.touchMode ? 12 : 20 * u), y1 = H * 0.6, k0 = inn * (h + (input.touchMode ? 0 : 8 * u)); let x = on((nx + 1) / 2 * W - k0, x0, x1), y = on((1 - ny) / 2 * H + k0, y0, y1);
+    if (q.b && x + h + gap > q.b.left && x - h - gap < q.b.right && y - h - Math.min(gap, 30 * u) < q.b.bottom) { const l = q.b.left - gap - h, d = q.b.bottom + Math.min(gap, 30 * u) + h; if (l >= x0 && x - l < d - y) x = l; else y = Math.min(d, y1); }
     if (q.x === undefined) { q.x = x; q.y = y; } else { const k = 1 - Math.exp(-9 * dt); q.x += (x - q.x) * k; q.y += (y - q.y) * k; }
     el.style.transform = `translate(${(q.x - h).toFixed(1)}px, ${(q.y - h).toFixed(1)}px)`;
     if (input.touchMode) return false;

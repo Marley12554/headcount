@@ -43,7 +43,7 @@ export function peekPose(k, base, out, { left = 1.45, right = 1.8, front = base.
 // o.eye(dt, out)     where your eyes are, not looking round: x, y, z, yaw, pitch (and front, rise: see peekPose)
 // o.dim, o.dimTo     how far your light is turned down for it, so its hot spot doesn't bleach what you're working on,
 //                    and out to what distance
-// o.corner [x, y, z]  the top right corner of it, for the X (world)
+// o.corner [x, y, z]  the top right corner of it, for the X (world), which sits just inside it (inside: 0, astride it)
 // o.look             { left, right, w }: how far round each look goes, and how briskly (6.2; less is slower)
 // o.work(dt, press, away)  press: the button's held. away: you're looking round
 // o.show()           what the foot of the screen says: { text, bar (0 to 1, or null for none), warn }
@@ -76,7 +76,7 @@ export function handsOn(o) {
     // the red X takes you off it, at once, and nothing else you can press does: walking keys do nothing here. It sits at the
     // top right corner of the thing, where that is when you're facing the work, and stays there while you look round
     o.eye(0, base); lens.fov = c.fov; lens.aspect = c.aspect; lens.updateProjectionMatrix(); lens.position.set(base.x, base.y, base.z); lens.rotation.set(base.pitch, base.yaw, 0, 'YXZ'); lens.updateMatrixWorld(); corner.set(...o.corner).project(lens);
-    const onX = G.ui.workX(dt, corner.x, corner.y); if (onX && input.clicked) input.workBack = true;
+    const onX = G.ui.workX(dt, corner.x, corner.y, o.inside ?? 1); if (onX && input.clicked) input.workBack = true;
     if (input.workBack) { input.workBack = false; input.clicked = false; leave(); return false; }
     if (!input.down('KeyE')) eHeld = false;
     const I = input.workTouch || {}, L = input.down('KeyQ') || I.L, R = (input.down('KeyE') && !eHeld) || I.R;
