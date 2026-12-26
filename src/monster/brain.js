@@ -56,6 +56,8 @@ export function placeOf(pos, zone) {
   return { where: 'outside', level: null };
 }
 
+// the safe room: somewhere it doesn't fit into
+export const inSafe = (p) => { const q = p.zone && p.zone.kind === 'floor' && p.zone.floor && p.zone.floor.safe; return !!q && p.pos.x > q[0] && p.pos.x < q[2] && p.pos.z > q[1] && p.pos.z < q[3]; };
 export class Brain {
   constructor(mo) {
     this.mo = mo;
@@ -351,6 +353,13 @@ export class Brain {
     if (this.plan === 'fed' && G.t < this.fedUntil && !((this.seeP || this.seePa) && Math.hypot(this.prey().pos.x - mo.pos.x, this.prey().pos.z - mo.pos.z) < 6)) return;
     if (this.plan === 'goto') return; // (held: walking where it was sent, for tests)
     const seeing = this.seeP || this.seePa;
+    // you're in the room it can't get into, and it knows: it has a look and a listen at the way in, and then there's nothing for
+    // it there. It goes off, and off that floor. (It doesn't sit outside: nobody would ever come out)
+    if (inSafe(p) && this.where === 'floor' && mo.level === p.zone.level && b && b.who === 'player' && age < 20 && Math.hypot(p.pos.x - mo.pos.x, p.pos.z - mo.pos.z) < 16) {
+      if (G.t < (this.backoffUntil || 0) && this.plan === 'roam') return;
+      K.outsideT = (K.outsideT || 0) + 0.3;
+      if (K.outsideT > (K.outsideFor || 12)) { K.outsideT = 0; K.outsideFor = rand(9, 17); this.leaveFloor(rand(70, 110)); return this.setPlan('roam', 'in there it can not reach them: it goes', { force: true }); }
+    } else if (K.outsideT && !inSafe(p)) K.outsideT = 0;
     // biding its time, and you're coming its way without knowing: it hears that, and is gone from there before you round the
     // corner (there's nothing to earn in being tripped over)
     const near = G.state === 'play' && this.where === 'floor' && p.zone && p.zone.kind === 'floor' && p.zone.level === mo.level ? Math.hypot(p.pos.x - mo.pos.x, p.pos.z - mo.pos.z) : 99, coming = this.pApproach || 0;
