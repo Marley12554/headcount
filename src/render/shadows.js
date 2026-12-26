@@ -59,9 +59,10 @@ export function closeUp() {
   const C = THREE.ShaderChunk, a = 'directLight.color = inSpotLightMap ? directLight.color * spotColor.rgb : directLight.color;';
   if (!C.lights_fragment_begin.includes(a)) { console.warn('spot light shader not found'); return; }
   C.lights_fragment_begin = C.lights_fragment_begin.replace(a, a + `
-			{ float upE = max( directLight.color.r, max( directLight.color.g, directLight.color.b ) );
-			float upX = max( upE - CU_FROM, 0.0 ), upK = ( min( upE, CU_FROM ) + upX / ( 1.0 + upX / CU_OVER ) ) / max( upE, 1e-4 );
-			directLight.color *= mix( upK, 1.0, smoothstep( 1.4, 3.2, distance( spotLight.position, geometryPosition ) ) ); }`.replace(/CU_FROM/g, '4.5').replace('CU_OVER', '5.0'));
+			{ float upA = min( 1.0, pow( 0.45 / max( 0.01, max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ) ), 1.15 ) ); // (paper and dials give back twice what concrete does)
+			float upF = CU_FROM * upA, upO = CU_OVER * upA * upA, upE = max( directLight.color.r, max( directLight.color.g, directLight.color.b ) );
+			float upX = max( upE - upF, 0.0 ), upK = ( min( upE, upF ) + upX / ( 1.0 + upX / upO ) ) / max( upE, 1e-4 );
+			directLight.color *= mix( upK, 1.0, smoothstep( 2.2, 4.6, distance( spotLight.position, geometryPosition ) ) ); }`.replace(/CU_FROM/g, '4.5').replace('CU_OVER', '5.0'));
 }
 
 // everything the light falls on takes shadows, lamps, screens and glass too: a bright panel with no shadow across it

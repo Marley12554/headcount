@@ -267,7 +267,7 @@ export const b2 = {
     B.box('steel_dark', 38, 0, 5, 7.0, 0.25, 3.6); // skid
     B.box('gen_body', 38, 0.25, 5, 6.4, 1.9, 3.0);
     B.box('gen_body', 34.6, 0.25, 5, 0.6, 2.1, 3.2); // radiator
-    for (let k = 0; k < 14; k++) B.box('steel_dark', 34.28, 0.45 + k * 0.13, 5, 0.02, 0.04, 2.8);
+    for (let k = 0; k < 14; k++) B.plane('steel_dark', 34.297, 0.47 + k * 0.13, 5, 2.8, 0.04, -Math.PI / 2); // (flat on it: with any depth, their edges are thinner than a pixel and break up into black dashes)
     B.box('steel_dark', 39.5, 2.15, 5, 2.4, 0.4, 1.2);
     pipeRun(B, 'rust', [[40.2, 2.55, 5], [40.2, H - 0.3, 5], [46.9, H - 0.3, 5], [46.9, H, 5]], 0.14);
     pipeCollar(B, 'rust', [46.9, H, 5], [46.9, H - 0.3, 5], 0.14); // the exhaust goes up: it's all earth on the other side of the wall
