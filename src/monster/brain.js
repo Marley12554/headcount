@@ -9,6 +9,7 @@ import { planRoute, stairDoorSpot } from '../game/route.js';
 import { STAIR as S, STAIRS, stairAt, nearestStair, ELEV as EV } from '../world/mapdraw.js';
 import { clamp, damp, angDiff, dampAngle } from '../util.js';
 import * as Shy from './shy.js';
+import * as Work from './atwork.js';
 import * as Trail from './trail.js';
 
 const SS = 0.2;
@@ -211,7 +212,7 @@ export class Brain {
     for (const n of G.noises) {
       if (n.t <= this.lastNoiseT) continue;
       if (n.src === 'monster' || this.ownDoor(n)) continue;
-      const h = this.hears(n); if (h) this.heard(n);
+      const h = this.hears(n); if (h) this.heard(n); Work.heard(this, n, h);
       if (shy && (h || Shy.faint(this, n))) faint.push(n);
       if (!shy) Trail.hear(this, n);
     }
@@ -352,6 +353,7 @@ export class Brain {
     // come back past the place: it isn't stood there waiting for you)
     if (this.plan === 'fed' && G.t < this.fedUntil && !((this.seeP || this.seePa) && Math.hypot(this.prey().pos.x - mo.pos.x, this.prey().pos.z - mo.pos.z) < 6)) return;
     if (this.plan === 'goto') return; // (held: walking where it was sent, for tests)
+    if (Work.mind(this)) return; // (somebody at work with their back to it)
     const seeing = this.seeP || this.seePa;
     // you're in the room it can't get into, and it knows: it has a look and a listen at the way in, and then there's nothing for
     // it there. It goes off, and off that floor. (It doesn't sit outside: nobody would ever come out)
@@ -577,7 +579,7 @@ export class Brain {
       case 'dormant': this.doDormant(dt); break;
       case 'roam': this.doRoam(dt); break;
       case 'avoid': Shy.doAvoid(this, dt); break;
-      case 'sneakup': Shy.doSneakup(this, dt); break;
+      case 'sneakup': if (this.pd.site) Work.doWork(this, dt); else Shy.doSneakup(this, dt); break;
       case 'investigate': this.doInvestigate(dt); break;
       case 'search': this.doSearch(dt); break;
       case 'ambush': this.doAmbush(dt); break;
@@ -595,6 +597,7 @@ export class Brain {
   }
 
   // ================= getting about =================
+  workSpots(id, side) { return Work.spots(id, side); } // (for tests)
   // walk to a place anywhere in the building. speed in m/s; sneak keeps it out of your sight where it can
   // stairs: { via, cost } says which stairwell to take, or how much it would rather not take each (see planRoute)
   go(dest, { speed = 1.2, sneak = false, stopAt = 0.45, stairs = null } = {}) {

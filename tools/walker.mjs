@@ -51,7 +51,7 @@ export const walk = ([mode, seed, mins, clyde, floor, power, tower, climb, react
     const frame = (keys) => {
       if (until && until(G, mo, B, G.t - t0)) throw new Error('STOP');
       I.keys = keys; I.mdx = 0; I.mdy = 0; G.game.sim(1 / 30, () => G.world.updateVisibility()); I.pressed = {};
-      if (last && mo.state !== 'kill' && mo.state !== 'carry' && mo.pos.distanceTo(last) > 0.6) M.jumps++;
+      if (last && mo.state !== 'kill' && mo.state !== 'carry' && mo.pos.distanceTo(last) > 0.6) { if (G.director.finale) M.staged = (M.staged || 0) + 1; else { M.jumps++; (M.jl || (M.jl = [])).push(`${(G.t - t0).toFixed(1)} s ${B.plan} (${B.why}) ${mo.state} on ${B.where} ${mo.level} ${last.toArray().map((v) => v.toFixed(1))} to ${mo.pos.toArray().map((v) => v.toFixed(1))}, you ${at()}`); } }
       watch(); if (FR) met(); last = (last || mo.pos.clone()).copy(mo.pos);
       const T = G.t - t0, s = mo._s || {}, d = mo.pos.distanceTo(p.pos);
       M.plans[B.plan] = (M.plans[B.plan] || 0) + 1 / 30;
@@ -118,6 +118,26 @@ export const walk = ([mode, seed, mins, clyde, floor, power, tower, climb, react
         frame({}); }
       P.side = undefined; P.hand = undefined; if (ok()) { idle(2.5); if (P.open) P.leave(); } return gen.st >= 4;
     };
+    // the two jobs further up, by hand (first.work === false: neither): through a boarded-up wall on the people floor, and the
+    // platform on the roof. Looking round now and then, more when something's there. See workup.mjs for these by themselves
+    const byHand = (hand, done, secs) => { const a = G.atWork; if (!a) return false; const t9 = G.t, R = (a, b) => a + rnd() * (b - a); let next = G.t + R(2.5, 8), until = 0, side = 0, lastS = rnd() < 0.5 ? 1 : -1, seen = false; FR.at = FR.at || {};
+      while (!done() && a.open && G.t - t9 < secs && G.state === 'play' && mo.state !== 'kill') { FR.working = true;
+        if (!side && G.t > next) { side = lastS = -lastS; until = G.t + R(1, 1.7); FR.wlooks = (FR.wlooks || 0) + 1; seen = false; } a.side = side;
+        if (side) { a.hand = false; if (mo._s && mo._s.noticed && !seen) { seen = true; FR.wshown = (FR.wshown || 0) + 1; } if (G.t > until) { side = 0; next = G.t + R(4.5, 8) * (seen ? 0.4 : 1); } } else a.hand = hand(1 / 30);
+        frame({}); }
+      const ok = done(); if (mo.state === 'kill') FR.wkill = (FR.wkill || 0) + 1; FR.working = false; a.side = undefined; a.hand = undefined; if (G.state === 'play' && a.open) { for (let t = 0; t < 1.6 && G.state === 'play'; t += 1 / 30) frame({}); if (a.open) a.leave(); } return ok; };
+    const jobs = {
+      wall: () => { const it = (n) => G.interact.items.find((q) => q.patch === n && (!q.enabled || q.enabled())), n = it(1) ? 1 : it(2) ? 2 : 0; if (!n) return true; G.give('crowbar', 'Crowbar', ''); if (!goTo(n === 1 ? 10.5 : 14.5, 25.3) || G.state !== 'play' || !it(n)) return false; it(n).use(); if (!G.atWork) return false;
+        const w = 0.3 + rnd() * 0.25, rest = 0.6 + rnd() * 0.8; let t = 0, b = 1.5 + rnd() * 3, hq = 0, hv = [0, 0]; const hurt = () => { if ((hq -= 1) < 0) { hq = 6; const m = JSON.stringify(G.Save.now()).match(/"hurt":(\{[^}]*\})/); hv = (m && JSON.parse(m[1])[n]) || [0, 0]; } return hv; };
+        return byHand((dt) => { if ((b -= dt) > 0) return false; t += dt; return hurt()[0] < 1 ? t % (w + rest) < w : t % 1.35 < 1.05; }, () => !G.interact.items.some((q) => q.patch === n && (q.enabled() || (G.atWork && G.atWork.open))), 90); },
+      roof: () => { const T = G.tower, S = G.roofST, st = G.world.stairs[0], P = st.place, d0 = st.door(T.EXEC), d1 = st.door(T.ROOF), y = T.ROOF * 4, get = (f) => G.interact.items.find((q) => f(q) && (!q.enabled || q.enabled())), idle = (s) => { for (let t = 0; t < s && G.state === 'play'; t += 1 / 30) frame({}); return G.state === 'play'; };
+        const near = (x, yy, z, r) => get((q) => { const o = typeof q.pos === 'function' ? q.pos() : q.pos; return o && Math.hypot(o.x - x, o.y - yy, o.z - z) < r; });
+        if (!goTo(...P.floorPt) || !idle(0.3)) return false; if (d0) { d0.lock = null; d0.open(P.floorPt[0], P.floorPt[1]); } if (!idle(0.6)) return false; const [lx, lz] = P.landPt; G.game.tp(lx, T.EXEC * 4, lz, 0); last = null;
+        for (let k = 0; k < 16; k++) { G.noise(P.X(21), T.EXEC * 4 + k * 0.25, P.Z(24), 6, 'step'); if (!idle(0.45)) return false; } if (d1) { d1.lock = null; d1.open(lx, lz); } G.game.tp(16.9, y, 20.6, 0); if (!idle(0.3)) return false;
+        G.give('bmukey', 'Key', ''); if (!goTo(37.3, 3.1)) return false; const k = get((q) => q.keyFor && q.keyFor() === 'bmukey'); if (k) k.use(); if (!idle(1.5 + rnd() * 1.5)) return false; const c = get((q) => q.platform); if (!S.deployed) { if (!c) return false; c.use(); }
+        const amp = () => Math.hypot(S.q, S.qv / 2.4); let b = 1.5 + rnd() * 3, was = 0, off = 0; if (!S.deployed && !byHand((dt) => { if ((b -= dt) > 0) return false; const k = S.trip ? 0 : S.s < 1.5 ? 1 : S.s < 6.5 ? (S.s < 4.5 || S.w < 0.12 ? 2 : 0) : amp() < 0.08 || S.s > 6.6 ? 3 : 0; if (k !== was) { was = k; off = 0.25; } off -= dt; return k > 0 && off <= 0; }, () => S.deployed, 90)) return false;
+        if (!goTo(39.7, 1.7) || !idle(0.3)) return false; const g = near(40, y + 0.95, 0.69, 0.3); if (g) { g.use(); if (!idle(1.8)) return false; } const o = near(39.5, y + 0.7, -0.25, 0.5); if (!o) return false; o.use(); if (!idle(2.8)) return false; S.dir = -1; for (let t = 0; t < 14 && !G.director.finale && G.state === 'play'; t += 1 / 30) frame({}); return !!G.director.finale; },
+    };
     try { if (first) { for (let guard = 0; FR.i < first.stages.length && guard < 4000; guard++) {
       if (G.t - t0 > mins * 60) break; const Q = first.stages[FR.i];
       if (Q.power && !G.flag('power') && !(FR.gen >= 9) && z_() === -1 && G.state === 'play' && !inSafe()) { FR.gen = (FR.gen || 0) + 1; if (genJob()) FR.genOk = FR.T; else if (G.state === 'play' && FR.gen < 9) { (FR.gwhy = FR.gwhy || []).push(`${p.pos.x.toFixed(0)},${p.pos.z.toFixed(0)}${M.flee ? ' fleeing' : ''} ${(M.wl || []).slice(-1)}`); look(1); if (G.state === 'play' && !(mo.level === -1 && Math.hypot(mo.pos.x - 25, mo.pos.z - 10.5) < 10)) G.game.tp(25, -4, 10.5, -1.57, 0); /* (caught on a stair door's leaf, which people aren't) */ last = null; continue; } if (G.state !== 'play') continue; }
@@ -125,10 +145,11 @@ export const walk = ([mode, seed, mins, clyde, floor, power, tower, climb, react
       if (G.state !== 'play') { for (let k = 0; k < 900 && G.state !== 'play'; k++) frame({}); FR.back.push({ t: +FR.T.toFixed(0), i: FR.i }); FR.wait = first.wait ?? 4; continue; }
       if (inSafe()) { const b = FR.back[FR.back.length - 1]; while (FR.wait > 0 && G.state === 'play') { FR.wait -= 1 / 30; frame({}); } if (leave() || !inSafe()) { if (b && b.out === undefined) { b.out = FR.T; b.d = mo.level === -1 && B.where === 'floor' ? +mo.pos.distanceTo(p.pos).toFixed(0) : 'L' + (mo.level ?? B.where); } } else frame({}); continue; }
       const z0 = p.zone, a = FR.T, L = z0 && z0.kind === 'floor' ? z0.level : null;
+      if (Q.job && first.work !== false && L === Q.L && FR.left < Q.job[1] && !(FR.did || (FR.did = {}))[Q.job[0]]) { const j = Q.job[0]; if (jobs[j]()) FR.did[j] = +FR.T.toFixed(0); else if (G.state === 'play') { FR.jt = (FR.jt || 0) + 1; (FR.jwhy = FR.jwhy || []).push(`${j} ${at()} ${(M.wl || []).slice(-1)}`); if (FR.jt > 8) FR.did[j] = -1; if (p.zone && p.zone.level === G.tower.ROOF) { const P = G.world.stairs[0].place; G.game.tp(...[P.floorPt[0], G.tower.EXEC * 4, P.floorPt[1]], 0); last = null; } look(1); } if (G.director.finale) { FR.i = first.stages.length; break; } continue; }
       if (L !== Q.L) { if (!floorTo(Q.L) && G.state === 'play' && !inSafe() && (FR.lost = (FR.lost || 0) + 1) > 3) { FR.lost = 0; fails++; G.game.tp(16.8, Q.L * 4, Q.L === 0 ? 24 : 20.7, Math.PI / 2, 0); } if (p.zone && p.zone.kind === 'floor' && p.zone.level === Q.L) FR.lost = 0; continue; }
       const g = z0.floor.grid, x = g.X0 + rnd() * (g.X1 - g.X0), z = g.Z0 + rnd() * (g.Z1 - g.Z0), w = g.nearestWalkable(x, z, 0.4); if (!w || Math.hypot(x - p.pos.x, z - p.pos.z) > 26) { if (rnd() < 0.02) frame({}); continue; }
       if (goTo(x, z)) { legs++; if (rnd() < 0.7) look(1 + rnd() * 6); } else frame({});
-      FR.left -= FR.T - a; if (FR.left <= 0) { FR.i++; if (first.stages[FR.i]) FR.left = first.stages[FR.i].secs; }
+      FR.left -= FR.T - a; if (FR.left <= 0 && !(Q.job && first.work !== false && !(FR.did && FR.did[Q.job[0]]))) { FR.i++; if (first.stages[FR.i]) FR.left = first.stages[FR.i].secs; }
     } M.first = FR; M.over = FR.i >= first.stages.length; } else outer: for (const [L, n] of plan) {
       if (p.zone && p.zone.kind === 'floor' && p.zone.level !== L && !floorTo(L)) { fails++; if (G.state === 'play') { G.game.tp(16.8, L * 4, 20.7, Math.PI / 2, 0); skip = G.t - t0 + 5; } }
       const S = SPOTS[L].slice(); if (L !== 0 || legs) S.sort(() => rnd() - 0.5);

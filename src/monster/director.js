@@ -1,8 +1,9 @@
 // Decides when the thing comes to look, how bold it is, and when it is allowed to stop looking.
 // Nothing here is a scripted scare: it only chooses a kind of visit and lets the monster find its own spot.
-import { PEOPLE, EXEC, ROOF } from '../world/tower.js';
+import { PEOPLE, EXEC } from '../world/tower.js';
 import { G } from '../game/state.js';
 import { clamp } from '../util.js';
+import { alarm } from './atwork.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -76,7 +77,7 @@ export class Director {
       this.arm('index', 5, L);
     } else if (name === 'bmu') {
       // the alarm on the roof. it comes up the stairs and out of the door, which it breaks open
-      this.arm('roof', rand(4, 6));
+      this.arm('roof', rand(1, 2.5));
     } else if (name === 'away') {
       // you've gone, not just got on: past where it can be brought back up. Until then it's after you like anywhere else
       this.finale = true; this.pending = null;
@@ -89,10 +90,9 @@ export class Director {
     this.hunts++;
   }
   roofHunt() {
-    const mo = G.monster, p = G.player;
+    const mo = G.monster;
     if (this.finale) return;
     mo.brain.k.roofOpen = true;
-    mo.brain.told({ where: 'floor', level: ROOF, x: p.pos.x, y: p.pos.y, z: Math.max(p.pos.z, 1.25) }, 'hunt', 'the alarm: it knows where that is');
-    this.hunts++;
+    alarm(mo.brain);
   }
 }
