@@ -1,5 +1,5 @@
 // The campus around the tower, in the woods at the end of a private road: the road in and its gate and
-// gatehouse, the plaza, the parking lot (carpark.js), the service drive and garage ramp, the loading dock, a
+// gatehouse, the plaza, the parking lot (carpark.js), the service entrance and its ramp (service.js), the loading dock, a
 // chain-link fence round the clearing with the forest behind it, rain, lightning, and the tower's facade shell above
 // the lobby.
 import { BMU, EXEC, ROOF, ROOF_Y } from './tower.js';
@@ -17,6 +17,7 @@ import { pushBox } from './stair.js';
 import * as P from './props.js';
 import { makePuddle } from './puddle.js';
 import { RAMP_X, RAMPS, buildLot, islandRects, ISLANDS, LOT_E, LOT_W, onIsland, onRampUp, rampY } from './carpark.js';
+import { YARD_W, buildService, rampDown } from './service.js';
 
 // ---------- textures ----------
 function brickTex() {
@@ -61,12 +62,12 @@ const WING = [0.4, 35.0, 29.6, 42.6];
 const VERGES = [[R1[0], -31, 19, -29], [29, -31, 66, -29], [R1[0], -29, LOT_W, 43], [R1[0], 43, -4, 44], [54, 43, 66, 44], [65, -29, 66, 43], [14, -47, 19, -31], [29, -47, 32, -31]];
 // the rest of the ground at that height. LAWN: grass and dirt (the strip between the plaza and the road, the ground along
 // the tower's blind west side and behind the lobby's back wing, where nobody ever had to walk). WALKS: poured concrete, only
-// where the site needs a way: car park to plaza (with a spur to Stair B's exit), plaza to the side door, round the garage
+// where the site needs a way: car park to plaza (with a spur to Stair B's exit), plaza to the side door, round the service
 // ramp and the service lane at the back. The plaza is brick, and runs out to the road in front of the entrance; the car park's
 // two ramps come up through its west edge
-const LAWN = [[-4, -17, 18, -14], [30, -17, 54, -14], [-2.2, 0.4, 0.4, 27.5], [-2.2, 29.5, 0.4, 35.6], [-4, 35.6, 0.4, 42.6], [-4, 42.6, 29.6, 44]];
-const WALKS = [[-4, 0.4, -2.2, 35.6], [-2.2, 27.5, 0.4, 29.5], [47.6, 0.4, 54, 12], [47.6, 12, 49, 28], [53.3, 12, 54, 34.3], [47.6, 34.3, 54, 35.6], [29.6, 35.6, 54, 44]];
-const PLAZA = [[RAMP_X[1], -14, 54, 0.4], [18, -17, 30, -14], ...[-14, ...RAMPS.flat(), 0.4].reduce((o, z, i, a) => (i % 2 ? [...o, [LOT_E, a[i - 1], RAMP_X[1], z]] : o), [])];
+const LAWN = [[-4, -17, 18, -14], [30, -17, YARD_W, -14], [-2.2, 0.4, 0.4, 27.5], [-2.2, 29.5, 0.4, 35.6], [-4, 35.6, 0.4, 42.6], [-4, 42.6, 29.6, 44]];
+const WALKS = [[-4, 0.4, -2.2, 35.6], [-2.2, 27.5, 0.4, 29.5], [47.6, 0.4, YARD_W, 12], [47.6, 12, 49, 28], [53.3, 12, 54, 34.3], [47.6, 34.3, 54, 35.6], [29.6, 35.6, 54, 44]];
+const PLAZA = [[RAMP_X[1], -14, YARD_W, 0.4], [18, -17, 30, -14], ...[-14, ...RAMPS.flat(), 0.4].reduce((o, z, i, a) => (i % 2 ? [...o, [LOT_E, a[i - 1], RAMP_X[1], z]] : o), [])];
 // the garden beds, [middle x, z, width, depth]: a low granite edge you step up over, and soil
 const BEDS = [[3.56, -3, 4, 1.6], [39.5, -3, 4, 1.6], [44.94, -7, 1.6, 5], [3.56, -11, 4, 1.6], [39.5, -11, 4, 1.6]], BED_H = 0.15;
 const inBed = (x, z, m = 0) => BEDS.some(([bx, bz, w, d]) => Math.abs(x - bx) < w / 2 - m && Math.abs(z - bz) < d / 2 - m);
@@ -302,7 +303,7 @@ export class Exterior {
     return h;
   }
   ground(x, z) {
-    if (this.onRamp(x, z)) return -4 * (z - 12) / 16;
+    if (this.onRamp(x, z)) return rampDown(z);
     if (this.onApron(x, z)) return -4;
     const inside = inRect(R1, x, z) || inRect(R2, x, z);
     if (!inside) return this.terrain(x, z);
@@ -310,7 +311,7 @@ export class Exterior {
     if (inBed(x, z)) return BED_H;
     if (onRampUp(x, z)) return rampY(x);
     if (onIsland(x, z)) return 0;
-    if (x > -4 && x < 54 && z > -17 && z < 44) return 0; // plaza, walks, service lane
+    if (x > -4 && x < (z < 12 ? YARD_W : 54) && z > -17 && z < 44) return 0; // plaza, walks, the lane at the back
     return -0.15; // drives, lot, the road in
   }
   surface(x, z) {
@@ -392,10 +393,10 @@ export class Exterior {
       for (let k = 0; k < 14; k++) g.add('lawn', x + (r() - 0.5) * (w - 0.35), BED_H - 0.012, z + (r() - 0.5) * (d - 0.35), 0.5 + r() * 0.5, r() * 6.28, 0.8);
     }
     // in the cracks: [from x, z, to x, z, how many]
-    for (const [x0, z0, x1, z1, n] of [[-3.9, -13.9, -3.9, 35, 46], [53.88, -13.9, 53.88, 34, 34], [0.6, 0.3, 18, 0.3, 26], [30, 0.3, 47, 0.3, 24], [47.7, 1, 47.7, 7.4, 8], [47.7, 9.6, 47.7, 27, 14], [30, 35.75, 53, 35.75, 20], [18, -14, 18, -16.8, 5], [30, -14, 30, -16.8, 5]])
+    for (const [x0, z0, x1, z1, n] of [[-3.9, -13.9, -3.9, 35, 46], [53.88, 12.2, 53.88, 34, 16], [0.6, 0.3, 18, 0.3, 26], [30, 0.3, 47, 0.3, 24], [47.7, 1, 47.7, 7.4, 8], [47.7, 9.6, 47.7, 27, 14], [30, 35.75, 53, 35.75, 20], [18, -14, 18, -16.8, 5], [30, -14, 30, -16.8, 5]])
       for (let k = 0; k < n; k++) { const t = r(), x = x0 + (x1 - x0) * t + (r() - 0.5) * 0.06, z = z0 + (z1 - z0) * t + (r() - 0.5) * 0.06; if (onRampUp(Math.max(x, LOT_E + 0.01), z)) continue; g.add('lawn', x, 0, z, 0.3 + r() * 0.6, r() * 6.28, 0.7 + r() * 0.5); }
     for (let k = 0; k < 90; k++) {
-      const x = -3.5 + r() * 57, z = Math.round((-13.8 + r() * 13.8) * 10) / 10;
+      const x = -3.5 + r() * 52, z = Math.round((-13.8 + r() * 13.8) * 10) / 10;
       if (onRampUp(x, z) || Math.abs(x - 24) < 3 || Math.hypot(x - 11, z + 7) < 3.4 || inBed(x, z, -0.1)) continue;
       g.add('lawn', x, 0, z, 0.22 + r() * 0.35, r() * 6.28, 0.7 + r() * 0.4);
     }
@@ -455,8 +456,8 @@ export class Exterior {
     this.plantGrass();
     // each curb sits on the raised side of the step, its face exactly where the asphalt drops
     { const e = [-17, ...RAMPS.flat(), 43]; for (let i = 0; i < e.length; i += 2) B.box('curb', LOT_E + 0.04, -0.17, (e[i] + e[i + 1]) / 2, 0.08, 0.176, e[i + 1] - e[i]); } // (open at the car park's ramps)
-    B.box('curb', 53.96, -0.17, 13, 0.08, 0.176, 60);
-    B.box('curb', 25, -0.17, -16.96, 58, 0.176, 0.08);
+    B.box('curb', YARD_W - 0.04, -0.17, -2.5, 0.08, 0.176, 29); B.box('curb', 53.96, -0.17, 27.5, 0.08, 0.176, 31); B.box('curb', 53.65, -0.17, 12.04, 0.54, 0.176, 0.08);
+    B.box('curb', (YARD_W - 4) / 2, -0.17, -16.96, YARD_W + 4, 0.176, 0.08);
     B.box('curb', (LOT_W + 19) / 2, -0.17, -29.04, 19 - LOT_W, 0.176, 0.08); B.box('curb', 47, -0.17, -29.04, 36, 0.176, 0.08);
     B.box('curb', LOT_W - 0.04, -0.17, 7, 0.08, 0.176, 72); B.box('curb', 65.04, -0.17, 7, 0.08, 0.176, 72);
     B.box('curb', (LOT_W + LOT_E) / 2, -0.17, 43.04, LOT_E - LOT_W, 0.176, 0.08); B.box('curb', 59.5, -0.17, 43.04, 11, 0.176, 0.08);
@@ -559,7 +560,7 @@ export class Exterior {
       // high-pressure sodium: warm, but its light falls off within a few metres of the pole
       if (on) this.fx({ x: hx, y: gy + 6.3, z: hz, color: 0xffbe85, intensity: 45, dist: 15, flicker: flick || 'steady', on: true });
     };
-    lamp(9, -16.6, -1, true, 'buzz'); lamp(33, -16.6, -1, true); lamp(50.5, -16.6, -1, false);
+    lamp(9, -16.6, -1, true, 'buzz'); lamp(33, -16.6, -1, true); lamp(44.2, -16.6, -1, true);
     lamp(12, -29.8, 1, false); lamp(44, -29.8, 1, true, 'dying'); lamp(-4, -29.8, 1, false);
     lamp(-28, -29.8, 1, false); lamp(64.6, 10, -1, false); lamp(64.6, 34, -1, true, 'buzz');
     lamp(16.6, -38.5, 1, true, 'steady', 'x'); lamp(31.4, -33, -1, false, null, 'x');
@@ -802,9 +803,8 @@ export class Exterior {
     B.box('wall_conc', 53.15, -4, 23.15, 0.3, 5.0, 22.3); B.pipe('steel', [53.15, 1.0, 12], [53.15, 1.0, 34.3], 0.03);
     B.box('wall_conc', 50.3, -4, 34.15, 5.4, 5.0, 0.3); // (stops at the side wall)
     this.box(48.78, 12, 49.02, 28.2); this.box(47.6, 27.98, 49.02, 28.22); this.box(53.0, 12, 53.3, 34.3); this.box(47.6, 34.0, 53.3, 34.3);
-    // ramp surface and apron
-    const rampLen = Math.hypot(16, 4), rampAng = Math.atan2(4, 16);
-    B.box('fl_conc_wet', 51, -2 - 0.12, 20, 4, 0.12, rampLen, 0, rampAng);
+    buildService(this, B); // (the ramp itself, and what's round its mouth)
+    // the apron at the bottom
     B.box('fl_conc_wet', 50.3, -4.2, 31, 5.4, 0.203, 6); // 3 mm over the slab edge it meets
     // garage roll-up door in the building wall below grade
     // (either side of the opening and over it: a hair inside the tower's own wall faces and under its floor, so the two never share a face)

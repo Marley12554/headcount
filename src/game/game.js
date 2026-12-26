@@ -65,7 +65,7 @@ export class Game {
     this.setupPry();
     // exit signs run on battery
     M('em_exit').emissiveIntensity = 1.5;
-    player.setPose(27.5, -0.15, -41.3, Math.PI);
+    player.setPose(27.5, -0.15, -41.3, Math.PI + 0.22); // (a little towards the service entrance's lit sign)
     player.zone = world.zoneFor(player.pos, ext.zone);
     // caught, or starting again: the office by the bay, behind its partition, where nothing can reach you
     G.checkpoint = { L: BASEMENT, x: SAFE.you[0], y: BASEMENT * 4, z: SAFE.you[1], yaw: 0 };
