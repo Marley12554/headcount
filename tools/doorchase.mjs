@@ -12,7 +12,7 @@ const r = await ev((runs) => {
   G.director.insideT = 200; G.director.canHunt = () => true; G.state = 'play'; G.ui.fadeBlack(0, 0); G.checkpoint = { x: 45.6, y: 0, z: 8.5, yaw: Math.PI / 2 };
   const how = { 'in the window': [19.9, 20.4, 0], 'crouched behind the door': [19.15, 20.4, 1], 'stepped aside': [19.1, 18.9, 0], 'in the window, not hunted': [19.9, 20.4, 0], 'crouched, not hunted': [19.15, 20.4, 1] };
   for (const [name, [x, z, low]] of Object.entries(how)) { const o = out[name] = { n: 0, caught: 0, times: [] };
-    for (const L of [-2, -1, 0]) for (let k = 0; k < runs; k++) {
+    for (const L of [-1, 0]) for (let k = 0; k < runs; k++) {
       const f = G.world.floors.get(L), g = f.grid, d = G.world.stair.door(L); d.setAngle(0);
       const w = g.nearestWalkable(12.2 + (k % 3) * 1.4, 20.4 + (k % 2) * 0.6, 0.4); if (!w) continue; const mx = (w[0] + 0.5) * 0.2, mz = (w[1] + 0.5) * 0.2;
       P.place(x, L * 4, z, Math.PI / 2); const cold = /not hunted/.test(name); P.put(L, mx, mz, cold ? 'roam' : 'hunt'); G.flashlight.on = !low; mo.yaw = Math.PI / 2;

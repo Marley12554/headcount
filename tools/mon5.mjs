@@ -4,7 +4,7 @@ await ev(() => { const g = __G.game; g.startHeadless(); g.powerOn(); __G.flashli
 const starts = [[24, 9, Math.PI], [10, 6, 0], [30, 28, 1.2], [8, 26, -1], [40, 20, 2.5], [24, 30, 0]];
 let bad = 0, good = 0;
 for (let trial = 0; trial < 16; trial++) {
-  await ev(() => { const g = __G.world.floors.get(3).grid; __G.monster.vanish(); let x, z; for (;;) { x = 2 + Math.random() * 44; z = 2 + Math.random() * 32; const sx = Math.floor(x * 5), sz = Math.floor(z * 5); if (g.walk[g.si(sx, sz)] && g.clear[g.si(sx, sz)] > 3) break; } __G.game.tp(x, 12, z, Math.random() * 6.28); });
+  await ev(() => { const g = __G.world.floors.get(1).grid; __G.monster.vanish(); let x, z; for (;;) { x = 2 + Math.random() * 44; z = 2 + Math.random() * 32; const sx = Math.floor(x * 5), sz = Math.floor(z * 5); if (g.walk[g.si(sx, sz)] && g.clear[g.si(sx, sz)] > 3) break; } __G.game.tp(x, 4, z, Math.random() * 6.28); });
   await gwait(0.2);
   const ok = await ev(() => __G.monster.startPeek(3, { dmin: 4, dmax: 12, behind: 1 }));
   if (!ok) { console.log(trial, 'no spot'); continue; }

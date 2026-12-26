@@ -653,8 +653,8 @@ if (run('align')) {
       for (let z = 13; z <= 23; z++) { let r = ''; for (let x = 18; x <= 29; x++) { let c = g.ch(x, z); if (c === 'E' || c === 'e') c = 'E'; rows.push && (r += c); } rows.push(r); }
       // the low-rise car serves B2 to 12: above that its door is walled up. the roof only has the stair head
       // the office floors' restroom doorway is open (no door); below ground the same room has a door
-      const norm = (r, i) => (L > 11 && i === 0 ? r.slice(0, 6) + 'E' + r.slice(7) : L >= 0 && L <= 18 && i === 10 && r[9] === '.' ? r.slice(0, 9) + 'D' + r.slice(10) : r);
-      if (L !== 20) {
+      const norm = (r, i) => (L > 11 && i === 0 ? r.slice(0, 6) + 'E' + r.slice(7) : L >= 0 && L <= 2 && i === 10 && r[9] === '.' ? r.slice(0, 9) + 'D' + r.slice(10) : r);
+      if (L !== 3) {
         if (!refRows) { refRows = rows; refL = L; }
         else for (let i = 0; i < rows.length; i++) if (norm(rows[i], i) !== refRows[i]) fail.push(`L${L}: core row z=${13 + i} '${rows[i]}' differs from L${refL} '${refRows[i]}'`);
         // perimeter structural columns on the same 6 m grid

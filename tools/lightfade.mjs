@@ -9,8 +9,8 @@ await ev(() => { const G = __G; G.game.startHeadless(); G.director.cool = 1e9; i
 let bad = 0;
 for (const run of [
   { name: 'side door bulb (outside)', fx: [48.3, 8.5], from: [56, -0.15, -22], to: [49.5, -0.15, 7.5], yaw: Math.PI / 2 },
-  { name: 'floor 4 stair-door exit sign, power off', level: 3, power: false, fx: [18.1, 20.5], from: [3, 12, 20.5], to: [16.5, 12, 20.5], yaw: -Math.PI / 2 },
-  { name: 'floor 4 stair-door exit sign, power on', level: 3, power: true, fx: [18.1, 20.5], from: [3, 12, 20.5], to: [16.5, 12, 20.5], yaw: -Math.PI / 2 },
+  { name: 'floor 4 stair-door exit sign, power off', level: 1, power: false, fx: [18.1, 20.5], from: [3, 4, 20.5], to: [16.5, 4, 20.5], yaw: -Math.PI / 2 },
+  { name: 'floor 4 stair-door exit sign, power on', level: 1, power: true, fx: [18.1, 20.5], from: [3, 4, 20.5], to: [16.5, 4, 20.5], yaw: -Math.PI / 2 },
 ]) {
   const r = await ev((run) => {
     const G = __G, pool = G.lights;

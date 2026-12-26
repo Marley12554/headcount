@@ -62,12 +62,12 @@ if (want(1)) {
     const G = __G, P = __P, mo = G.monster, B = mo.brain, rows = [], fails = [];
     G.director.insideT = 100; G.director.canHunt = () => false;
     P.place(45.4, 0, 8.5, 0);
-    const legs = [[-2, 30, 10, 0, 30, 12], [0, 30, 12, 7, 10, 10], [7, 10, 10, 3, 20, 10], [3, 20, 10, -1, 30, 10]];
+    const legs = [[-1, 30, 26, 0, 30, 12], [0, 30, 12, 2, 10, 10], [2, 10, 10, 1, 20, 10], [1, 20, 10, -1, 30, 26]];
     for (const [L0, x0, z0, L1, x1, z1] of legs) {
       const f0 = G.world.floors.get(L0), w0 = f0.grid.nearestWalkable(x0, z0, 4), f1 = G.world.floors.get(L1), w1 = f1.grid.nearestWalkable(x1, z1, 4);
       P.put(L0, (w0[0] + 0.5) * 0.2, (w0[1] + 0.5) * 0.2, 'goto');
       // the car parked up out of the way (the car in the shaft is a later check)
-      const el = G.world.elev; el.y = 40; el.level = 10; el.state = 'idle'; el.moving = false;
+      const el = G.world.elev; el.y = 8; el.level = 2; el.state = 'idle'; el.moving = false;
       const dest = { where: 'floor', level: L1, x: (w1[0] + 0.5) * 0.2, z: (w1[1] + 0.5) * 0.2 };
       const ok = B.go(dest, { speed: 1.6 });
       if (!ok) { fails.push(`no way from ${L0} to ${L1}`); continue; }
@@ -82,12 +82,12 @@ if (want(1)) {
     // the car between it and where it wants to go: it waits a while, then backs out and finds another way
     {
       const el = G.world.elev; el.y = 0; el.level = 0;
-      const f3 = G.world.floors.get(3), w = f3.grid.nearestWalkable(20, 10, 4);
-      const sd = G.world.stairs[1].door(3); sd.monsterOk = false; // (Stair B would take it there without the shaft)
-      P.put(3, (w[0] + 0.5) * 0.2, (w[1] + 0.5) * 0.2, 'roam');
+      const f3 = G.world.floors.get(1), w = f3.grid.nearestWalkable(20, 10, 4);
+      const sd = G.world.stairs[1].door(1); sd.monsterOk = false; // (Stair B would take it there without the shaft)
+      P.put(1, (w[0] + 0.5) * 0.2, (w[1] + 0.5) * 0.2, 'roam');
       B.k.belief = null;
       // something heard on B1: it'll want to go there
-      B.heard({ x: 30, y: -4, z: 10, r: 30, kind: 'bang', level: -1, src: null });
+      B.heard({ x: 30, y: -4, z: 26, r: 30, kind: 'bang', level: -1, src: null });
       let inShaft = 0, outAgain = false;
       P.run(90, {}, () => { if (B.where === 'shaft') inShaft++; else if (inShaft && B.where === 'floor') outAgain = true; return outAgain && B.where === 'floor'; });
       rows.push(`car parked on the lobby, it on floor 4 wanting B1: in the shaft ${(inShaft / 30).toFixed(0)} s, ${outAgain ? 'came back out onto floor ' + mo.level : 'still in the shaft (' + B.where + ')'}; plan ${B.plan}`);
@@ -106,7 +106,7 @@ const prep = `
   const yawTo = (ax, az, bx, bz) => Math.atan2(-(bx - ax), -(bz - az));
   const fmt = (v) => v.toArray().map((q) => q.toFixed(1)).join(',');
   G.director.insideT = 100; G.flashlight.on = false;
-  const el = G.world.elev; el.y = 40; el.level = 10;
+  const el = G.world.elev; el.y = 4; el.level = 1;
   // a long open stretch of floor with a clear view along it: start x, z and the way along it
   const lane = (L, len) => {
     const g = G.world.floors.get(L).grid;
@@ -147,9 +147,9 @@ await sec(2, 'hearing', `
 // ---- 3. before it hunts: watched, it gets out of sight, and comes back another way; it doesn't vanish ----
 await sec(3, 'stealth', `
   G.director.canHunt = () => false;
-  const ln = lane(3, 14); if (!ln) return { rows, fails: ['no open stretch on floor 4'] };
-  const px = ln.x, pz = ln.z; P.place(px, 12, pz, Math.atan2(ln.dx, ln.dz)); G.flashlight.on = true; // (your back to it)
-  const mx = px + ln.dx * 12, mz = pz + ln.dz * 12; P.put(3, mx, mz, 'roam'); B.pd.pause = 99;
+  const ln = lane(1, 14); if (!ln) return { rows, fails: ['no open stretch on floor 4'] };
+  const px = ln.x, pz = ln.z; P.place(px, 4, pz, Math.atan2(ln.dx, ln.dz)); G.flashlight.on = true; // (your back to it)
+  const mx = px + ln.dx * 12, mz = pz + ln.dz * 12; P.put(1, mx, mz, 'roam'); B.pd.pause = 99;
   mo.yaw = Math.atan2(px - mx, pz - mz);
   P.run(1.5);
   rows.push('it can see you 12 m off, your light on, your back to it: plan ' + B.plan + ' (' + B.why + ')');
@@ -172,8 +172,8 @@ await sec(3, 'stealth', `
 // ---- 4. walk up to it: it takes you or slips away; it never lets you right up to it ----
 await sec(4, 'walk up to it', `
   G.director.canHunt = () => false;
-  const ln = lane(3, 14); const px = ln.x, pz = ln.z; P.place(px, 12, pz, 0); G.flashlight.on = true;
-  const mx = px + ln.dx * 7, mz = pz + ln.dz * 7; P.put(3, mx, mz, 'roam'); B.pd.pause = 99; mo.yaw = Math.atan2(px - mx, pz - mz);
+  const ln = lane(1, 14); const px = ln.x, pz = ln.z; P.place(px, 4, pz, 0); G.flashlight.on = true;
+  const mx = px + ln.dx * 7, mz = pz + ln.dz * 7; P.put(1, mx, mz, 'roam'); B.pd.pause = 99; mo.yaw = Math.atan2(px - mx, pz - mz);
   P.run(1);
   let minD = 99, maxAway = 0, caught = false, t0 = null, blackAt = null;
   const d0 = Math.hypot(mo.pos.x - px, mo.pos.z - pz);
@@ -197,8 +197,8 @@ await sec(4, 'walk up to it', `
 // ---- 5. hunting: it closes in and rushes the last few metres ----
 await sec(5, 'hunt and rush', `
   G.director.canHunt = () => true; G.state = 'play'; G.ui.fadeBlack(0, 0);
-  const ln = lane(3, 14); const px = ln.x, pz = ln.z; P.place(px, 12, pz, Math.atan2(ln.dx, ln.dz)); G.flashlight.on = true;
-  const mx = px + ln.dx * 11, mz = pz + ln.dz * 11; P.put(3, mx, mz, 'roam'); B.pd.pause = 99; mo.yaw = Math.atan2(px - mx, pz - mz);
+  const ln = lane(1, 14); const px = ln.x, pz = ln.z; P.place(px, 4, pz, Math.atan2(ln.dx, ln.dz)); G.flashlight.on = true;
+  const mx = px + ln.dx * 11, mz = pz + ln.dz * 11; P.put(1, mx, mz, 'roam'); B.pd.pause = 99; mo.yaw = Math.atan2(px - mx, pz - mz);
   let top = 0, plans = new Set(), lunged = false, caught = false, shake = 0;
   // (it works its way in first, unseen, and goes for you when it's close enough to pounce: that can take it over a minute)
   const t5 = G.t; P.run(150, {}, () => { plans.add(B.plan); top = Math.max(top, mo.body.speed); if (B.lunge) lunged = true; shake = Math.max(shake, G.player.encShake || 0); if (mo.state === 'kill') caught = true; return caught; });
@@ -214,14 +214,14 @@ await sec(5, 'hunt and rush', `
 // ---- 6. no shake from just being near it; its head stays on its neck ----
 await sec(6, 'shake and head', `
   G.director.canHunt = () => false; G.state = 'play';
-  const [px, pz] = W(3, 20, 18); P.place(px, 12, pz, 0); G.flashlight.on = false;
-  const [mx, mz] = W(3, px, pz + 5); P.put(3, mx, mz, 'dormant'); B.plan = 'goto'; mo.state = 'goto';
+  const [px, pz] = W(1, 20, 18); P.place(px, 4, pz, 0); G.flashlight.on = false;
+  const [mx, mz] = W(1, px, pz + 5); P.put(1, mx, mz, 'dormant'); B.plan = 'goto'; mo.state = 'goto';
   let shake = 0, maxHead = 0;
   P.run(5, {}, () => { shake = Math.max(shake, G.player.shake); maxHead = Math.max(maxHead, Math.abs(mo.body._yaw)); });
   rows.push('standing 5 m from it while it does nothing about you: screen shake ' + shake.toFixed(4));
   if (shake > 0.0005) fails.push('shakes from being near it');
   // look at you from behind its shoulder: the head turns only so far, then the body comes round
-  mo.yaw = Math.atan2(px - mx, pz - mz) + Math.PI; B.setPlan('stalk', 'test', { force: true }); B.k.belief = { who: 'player', where: 'floor', level: 3, x: px, y: 12, z: pz, t: G.t, kind: 'seen' };
+  mo.yaw = Math.atan2(px - mx, pz - mz) + Math.PI; B.setPlan('stalk', 'test', { force: true }); B.k.belief = { who: 'player', where: 'floor', level: 1, x: px, y: 4, z: pz, t: G.t, kind: 'seen' };
   P.run(6, {}, () => { maxHead = Math.max(maxHead, Math.abs(mo.body._yaw)); });
   rows.push('its head turned at most ' + (maxHead * 57.3).toFixed(0) + ' degrees from its body');
   if (maxHead > 1.08) fails.push('head turned past ' + (maxHead * 57.3).toFixed(0) + ' degrees');
@@ -231,11 +231,11 @@ await sec(6, 'shake and head', `
 // ---- 7. hiding: it searches the places out of sight of where it lost you, remembers where it found you ----
 await sec(7, 'search and remember', `
   G.director.canHunt = () => true; G.state = 'play';
-  const [px, pz] = W(3, 20, 18); P.place(px, 12, pz, 0); G.flashlight.on = false; G.player.crouching = true;
-  const [mx, mz] = W(3, px + 14, pz); P.put(3, mx, mz, 'roam');
+  const [px, pz] = W(1, 20, 18); P.place(px, 4, pz, 0); G.flashlight.on = false; G.player.crouching = true;
+  const [mx, mz] = W(1, px + 14, pz); P.put(1, mx, mz, 'roam');
   B.k.belief = null; B.k.hides.length = 0;
   // it last saw you a few metres from where you are now, and lost you
-  B.believe({ who: 'player', where: 'floor', level: 3, x: px + 3, y: 12, z: pz, kind: 'seen', vx: -1, vz: 0 });
+  B.believe({ who: 'player', where: 'floor', level: 1, x: px + 3, y: 4, z: pz, kind: 'seen', vx: -1, vz: 0 });
   B.setPlan('search', 'test', { force: true, from: B.k.belief.t });
   let found = false, spots = null;
   P.run(60, { ControlLeft: true }, () => { if (!spots && B.pd.spots) spots = B.pd.spots.length; if (mo.state === 'kill' || B.plan === 'hunt') found = true; return found; });
@@ -243,7 +243,7 @@ await sec(7, 'search and remember', `
   P.run(4);
   if (G.state !== 'play') { G.state = 'play'; G.ui.fadeBlack(0, 0); }
   // next time it searches from near there, the place it found you comes first
-  B.believe({ who: 'player', where: 'floor', level: 3, x: px + 2, y: 12, z: pz, kind: 'seen', vx: 0, vz: 0 });
+  B.believe({ who: 'player', where: 'floor', level: 1, x: px + 2, y: 4, z: pz, kind: 'seen', vx: 0, vz: 0 });
   const t2 = G.t; B.setPlan('search', 'test', { force: true, from: B.k.belief.t }); P.run(0.2);
   const first = B.pd.spots && B.pd.spots[0];
   const h = B.k.hides[0];
@@ -295,7 +295,7 @@ await sec(9, 'ambush', `
   const [mx, mz] = W(0, 30, 12); P.put(0, mx, mz, 'roam');
   B.believe({ who: 'player', where: 'floor', level: 0, x: 36, y: 0, z: 12, kind: 'seen', vx: 0, vz: 0 });
   B.setPlan('search', 'test', { force: true, from: B.k.belief.t });
-  P.place(30, -4, 10, 0);
+  P.place(30, -4, 26, 0);
   let amb = false;
   P.run(200, {}, () => { if (B.plan === 'ambush' && B.pd.spot && B.arrived()) amb = true; return amb; });
   const sd = { x: 17.55, z: 20.6 };
@@ -311,8 +311,8 @@ await sec(9, 'ambush', `
 await sec(10, 'glimpses', `
   G.director.canHunt = () => false; G.state = 'play';
   G.director.phase; Object.defineProperty(G.director, 'phase', { get: () => 1, configurable: true });
-  const ln = lane(3, 14); const px = ln.x, pz = ln.z; P.place(px, 12, pz, 0); G.flashlight.on = false;
-  const [mx, mz] = W(3, 40, 30); P.put(3, mx, mz, 'roam');
+  const ln = lane(0, 14); const px = ln.x, pz = ln.z; P.place(px, 0, pz, 0); G.flashlight.on = false;
+  const [mx, mz] = W(0, 40, 30); P.put(0, mx, mz, 'roam');
   B.nextGlimpse = G.t + 5;
   const kinds = [], seenStates = new Set();
   let jumps = 0;
@@ -346,8 +346,8 @@ await sec(11, 'chase through the stairwell', `
     }
     return { caught, stairAt, top, lastHunt, wi, py: G.player.pos.y, outAt };
   };
-  // (the stair doors on B2, B1 and the lobby are ordinary doors; you've opened the ones you go through)
-  for (const [dir, L0, L1] of [['up', -2, 0], ['down', 0, -2]]) {
+  // (the stair doors on B1 and the lobby are ordinary doors; you've opened the ones you go through)
+  for (const [dir, L0, L1] of [['up', -1, 0], ['down', 0, -1]]) {
     G.world.stair.door(L0).open(16, 20.7, 3, true); G.world.stair.door(L1).open(19, 20.7, 3, true);
     const [px, pz] = W(L0, 14, 20.7); P.place(px, L0 * 4, pz, Math.PI / 2);
     const [mx, mz] = W(L0, 3, 20.7); P.put(L0, mx, mz, 'roam'); P.run(1);
@@ -356,7 +356,7 @@ await sec(11, 'chase through the stairwell', `
     const r = B.stairLegs({ level: L0, x: 16, z: 20.7, inStair: false }, { level: L1, x: 17.5, z: 20.7 }, () => true);
     const way = [[17.5, 20.7]].concat(r.filter((w) => w.kind === 'stair').map((w) => [w.x, w.z])).concat([[17.5, 20.7], [14, 20.7], [10, 20.7], [6, 20.7]]);
     const o = runRoute(way, 40, L1);
-    rows.push(dir + ': you ran ' + (dir === 'up' ? 'up from B2 to the lobby and out onto it' : 'down from the lobby to B2 and out onto it') + ' with a 2.5 s start; it was in the stairwell at ' + (o.stairAt === null ? 'never' : o.stairAt.toFixed(1) + ' s') + ', top speed ' + o.top.toFixed(1) + ' m/s, ' + (o.caught !== null ? 'caught you at ' + o.caught.toFixed(1) + ' s' : 'did not catch you; came out onto your floor at ' + (o.outAt === null ? 'never' : o.outAt.toFixed(1) + ' s') + ', last hunting at ' + o.lastHunt.toFixed(1) + ' s'));
+    rows.push(dir + ': you ran ' + (dir === 'up' ? 'up from B1 to the lobby and out onto it' : 'down from the lobby to B1 and out onto it') + ' with a 2.5 s start; it was in the stairwell at ' + (o.stairAt === null ? 'never' : o.stairAt.toFixed(1) + ' s') + ', top speed ' + o.top.toFixed(1) + ' m/s, ' + (o.caught !== null ? 'caught you at ' + o.caught.toFixed(1) + ' s' : 'did not catch you; came out onto your floor at ' + (o.outAt === null ? 'never' : o.outAt.toFixed(1) + ' s') + ', last hunting at ' + o.lastHunt.toFixed(1) + ' s'));
     if (o.stairAt === null) fails.push(dir + ': never followed into the stairwell');
     // (it tires now: a runner who keeps going can get away, but it has to come all the way after you, out onto your floor)
     if (o.caught === null && o.outAt === null) { fails.push(dir + ': gave up before it got to your floor (last hunting ' + o.lastHunt.toFixed(1) + ' s)'); rows.push(...B.log.filter((l) => /hunt|wind/.test(l)).slice(-8)); }
@@ -370,7 +370,7 @@ await sec(11, 'chase through the stairwell', `
 await sec(12, 'waits where you will come through', `
   G.director.canHunt = () => true; G.state = 'play'; G.ui.fadeBlack(0, 0);
   G.checkpoint = { L: 0, x: 20.6, y: 0, z: 20.1, yaw: Math.PI / 2 };
-  G.world.stair.door(-2).open(16, 20.7, 3, true); G.world.stair.door(0).open(16, 20.7, 3, true);
+  G.world.stair.door(-1).open(16, 20.7, 3, true); G.world.stair.door(0).open(16, 20.7, 3, true);
   P.place(19.6, 4, 20.6, Math.PI);
   const [mx, mz] = W(0, 10, 20.7); P.put(0, mx, mz, 'roam'); B.pd.pause = 99; P.run(0.5);
   // a row up on the stairs: talking, feet going back and forth
@@ -379,7 +379,7 @@ await sec(12, 'waits where you will come through', `
   const plan0 = B.plan, why0 = B.why;
   let at = null;
   P.run(40, {}, () => { if (B.plan === 'ambush' && B.legs && B.arrived() && !at) at = mo.pos.clone(); return !!at; });
-  const r = B.stairLegs({ level: 1, x: 19.6, z: 20.6, inStair: true }, { level: -2, x: 17.5, z: 20.7 }, () => true);
+  const r = B.stairLegs({ level: 1, x: 19.6, z: 20.6, inStair: true }, { level: -1, x: 17.5, z: 20.7 }, () => true);
   const way = (r || []).filter((w) => w.kind === 'stair').map((w) => [w.x, w.z]);
   let wi = 0, caught = null;
   for (let t = 0; t < 30; t += 1 / 30) {

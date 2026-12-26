@@ -86,13 +86,13 @@ export const NOTES = {
     style: 'email',
     html: `<div class="hdr"><b>From:</b> R. Haverly<br><b>To:</b> Facilities<br><b>Subject:</b> Fuel storage</div>
 <p>Dave,</p>
-<p>After this month's test leave the fuel valve closed and lock the Fuel Storage door from the inside. Nobody goes in from B2. If you need it, use the fill room hatch upstairs.</p>
+<p>After this month's test leave the fuel valve closed, the one in Fuel Storage. If the generator is needed, somebody has to go in there and open it by hand.</p>
 <p>I know it's inconvenient. I'll explain when I can.</p>
 <p>R.</p>`,
   },
   b2_dave: {
     style: 'sticky',
-    html: `<div class="hand">pump room floor drain backing up AGAIN. called it in 3x<br><br>also somebody keeps leaving the B2 stair door open. it's not me</div>`,
+    html: `<div class="hand">pump room floor drain backing up AGAIN. called it in 3x<br><br>also somebody keeps leaving the B1 stair door open. it's not me</div>`,
   },
   b2_camp: {
     style: 'sticky', paper: 'sticky',

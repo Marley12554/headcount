@@ -15,8 +15,8 @@ const r = await ev((DBG) => { const process = { env: { FEETDBG: DBG } };
   const runs = [
     ['floor walk', () => { P.put(0, 14.3, 31, 'goto'); B.go({ where: 'floor', level: 0, x: 30, z: 31 }, { speed: 1.2 }); }, 10],
     ['floor run', () => { P.put(-1, 10, 10, 'goto'); B.go({ where: 'floor', level: -1, x: 40, z: 10 }, { speed: 4.9 }); }, 7],
-    ['stairs up', () => { P.put(-2, 14, 20.7, 'goto'); G.world.stair.door(-2).open(16, 20.7, 3, true); G.world.stair.door(0).open(19, 20.7, 3, true); B.go({ where: 'floor', level: 0, x: 10, z: 20.7 }, { speed: 2 }); }, 16],
-    ['stairs down', () => { P.put(0, 14, 20.7, 'goto'); B.go({ where: 'floor', level: -2, x: 10, z: 20.7 }, { speed: 2 }); }, 16],
+    ['stairs up', () => { P.put(-1, 14, 20.7, 'goto'); G.world.stair.door(-1).open(16, 20.7, 3, true); G.world.stair.door(0).open(19, 20.7, 3, true); B.go({ where: 'floor', level: 0, x: 10, z: 20.7 }, { speed: 2 }); }, 16],
+    ['stairs down', () => { P.put(0, 14, 20.7, 'goto'); B.go({ where: 'floor', level: -1, x: 10, z: 20.7 }, { speed: 2 }); }, 16],
   ];
   const out = [];
   for (const [name, start, secs] of runs) {

@@ -8,11 +8,11 @@ const r = await ev(() => {
   G.game.startHeadless(); G.game.powerOn(); G.monster.reset && G.monster.reset(); G.monster.active = false; G.director.cool = 1e9; G.director.canHunt = () => false;
   const frame = (keys = {}, extra = {}) => { I.keys = keys; I.mdx = 0; I.mdy = 0; Object.assign(I, extra); G.game.sim(1 / 30, () => G.world.updateVisibility()); I.endFrame(); };
   const idle = (s, until) => { for (let t = 0; t < s; t += 1 / 30) { frame(); if (until && until()) return t; } return s; };
-  const place = (x, z, yaw, pitch = 0) => { G.game.tp(x, 12, z, yaw, pitch); G.player.vel.set(0, 0); };
+  const place = (x, z, yaw, pitch = 0) => { G.game.tp(x, 4, z, yaw, pitch); G.player.vel.set(0, 0); };
   const E = -Math.PI / 2; // facing +x along the floor 3 corridor
   const said = []; const s0 = pa.say.bind(pa); pa.say = (k, o) => { said.push(k); return s0(k, o); };
   const cmds = []; const c0 = pa.command.bind(pa); pa.command = (id) => { cmds.push(id); return c0(id); };
-  const fresh = () => { place(16, 25.25, E); pa.enable(true); pa.place(15.2, 12, 25.6, E); pa.setMode('follow'); pa.searchCool = 1e9; (pa.marks || []).slice().forEach((m) => pa.dropMark(m)); said.length = 0; cmds.length = 0; idle(0.5); };
+  const fresh = () => { place(16, 25.25, E); pa.enable(true); pa.place(15.2, 4, 25.6, E); pa.setMode('follow'); pa.searchCool = 1e9; (pa.marks || []).slice().forEach((m) => pa.dropMark(m)); said.length = 0; cmds.length = 0; idle(0.5); };
 
   // Q does nothing to do with marks any more
   fresh(); I.pressed.KeyQ = true; frame({ KeyQ: true }); frame({});
@@ -48,7 +48,7 @@ const r = await ev(() => {
   if (pa.jobMark) fails.push('the watch mark stayed after Stay close');
 
   // Danger: marked down the corridor; a search there is refused, You go first won't go past it, it can be cleared
-  fresh(); G.game.tp(16, 12, 25.25, E, 0); pa.openWheel('Q'); pa.wheelSel = 2; pa.closeWheel(true);
+  fresh(); G.game.tp(16, 4, 25.25, E, 0); pa.openWheel('Q'); pa.wheelSel = 2; pa.closeWheel(true);
   const dm = (pa.marks || []).find((m) => m.kind === 'danger');
   rows.push(`danger: mark at ${dm ? dm.x.toFixed(1) + ',' + dm.z.toFixed(1) : 'none'}, said ${said.join(',')}`);
   if (!dm) fails.push('no danger mark');
@@ -77,14 +77,14 @@ const r = await ev(() => {
     if (pa.wheelOpen) fails.push('Z on the snapped mark opened the wheel');
     if (nEl()) fails.push('the removed mark left its icon on screen');
     // and Q anywhere else still opens the wheel
-    G.game.tp(16, 12, 25.25, E, 0); idle(0.1); I.pressed.KeyZ = true; frame({ KeyZ: true });
+    G.game.tp(16, 4, 25.25, E, 0); idle(0.1); I.pressed.KeyZ = true; frame({ KeyZ: true });
     rows.push(`  Z looking elsewhere: wheel ${pa.wheelOpen ? 'open' : 'shut'}`);
     if (!pa.wheelOpen) fails.push('Z away from any mark did not open the wheel');
     I.pressed.Escape = true; frame({}); frame({});
     if (pa.wheel && pa.wheel.items.some((w) => w.id === 'clear')) fails.push('Clear mark is still on the wheel');
   }
   // three at most, and they lapse
-  for (let k = 0; k < 4; k++) { G.game.tp(16, 12, 25.25, E + (k - 1.5) * 0.15, 0); pa.openWheel('Q'); pa.wheelSel = 2; pa.closeWheel(true); }
+  for (let k = 0; k < 4; k++) { G.game.tp(16, 4, 25.25, E + (k - 1.5) * 0.15, 0); pa.openWheel('Q'); pa.wheelSel = 2; pa.closeWheel(true); }
   const nD = (pa.marks || []).filter((m) => m.kind === 'danger').length;
   idle(92);
   const nD2 = (pa.marks || []).filter((m) => m.kind === 'danger').length;

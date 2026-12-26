@@ -37,33 +37,33 @@ const use = async (label, L, idx, how = 'tap', sec = 0) => {
   return true;
 };
 // ---------------- 19 ----------------
-const Y19 = 72;
-const doorI = await ev(() => { const d = __G.world.floors.get(18).doors.find((x) => x.name === 'haverly'); return __G.itemNear(18, d.mid.x, 73, d.mid.z); });
-const [drawerI, keyI, conI] = await ev(() => { const dI = __G.itemNear(18, 41.5, 72.6, 2.2); const kI = __G.itemNear(18, 41.6, 72.7, 2.5, (it) => it !== __G.interact.items[dI]); return [dI, kI, __G.itemNear(18, 42.4, 73.0, 2.5, (it) => it !== __G.interact.items[dI] && it !== __G.interact.items[kI])]; });
+const Y19 = 8;
+const doorI = await ev(() => { const d = __G.world.floors.get(2).doors.find((x) => x.name === 'haverly'); return __G.itemNear(2, d.mid.x, 9, d.mid.z); });
+const [drawerI, keyI, conI] = await ev(() => { const dI = __G.itemNear(2, 41.5, 8.6, 2.2); const kI = __G.itemNear(2, 41.6, 8.7, 2.5, (it) => it !== __G.interact.items[dI]); return [dI, kI, __G.itemNear(2, 42.4, 9, 2.5, (it) => it !== __G.interact.items[dI] && it !== __G.interact.items[kI])]; });
 console.log('drawer/key/console', drawerI, keyI, conI);
 console.log('haverly door item', doorI);
-await use('knock', 18, doorI);
-console.log(' after knock', JSON.stringify(await ev(() => { const d = __G.world.floors.get(18).doors.find((x) => x.name === 'haverly'); return { open: d.isOpen, pend: __G.director.pending && +__G.director.pending.t.toFixed(1) }; })));
+await use('knock', 2, doorI);
+console.log(' after knock', JSON.stringify(await ev(() => { const d = __G.world.floors.get(2).doors.find((x) => x.name === 'haverly'); return { open: d.isOpen, pend: __G.director.pending && +__G.director.pending.t.toFixed(1) }; })));
 await shot('e_knock');
 await ev(() => { __G.director.pending = null; });
-const btnI = await ev(() => __G.itemNear(18, 44.5, 72.64, 10.35));
-await use('release button', 18, btnI);
+const btnI = await ev(() => __G.itemNear(2, 44.5, 8.64, 10.35));
+await use('release button', 2, btnI);
 await gwait(1.8); await shot('e_kneel');
 await gwait(2.5);
-console.log(' after release', JSON.stringify(await ev(() => { const d = __G.world.floors.get(18).doors.find((x) => x.name === 'haverly'); return { open: d.isOpen, amt: +d.openAmt.toFixed(2), lock: !!d.lock }; })));
+console.log(' after release', JSON.stringify(await ev(() => { const d = __G.world.floors.get(2).doors.find((x) => x.name === 'haverly'); return { open: d.isOpen, amt: +d.openAmt.toFixed(2), lock: !!d.lock }; })));
 await shot('e_dooropen');
-await use('drawer', 18, drawerI);
+await use('drawer', 2, drawerI);
 await gwait(0.6);
 await ev((i) => { const P = __G.interact.items[i].pos(); __G.game.aim(P.x, P.y, P.z); }, keyI);
-await use('bmu key', 18, keyI);
+await use('bmu key', 2, keyI);
 await shot('e_key');
 await gwait(0.8);
 must(await ev(() => __G.has('bmukey')), 'the roof key in hand');
-await use('console login', 18, conI); await gwait(3.0); await shot('e_console');
-await use('console dash', 18, conI); await gwait(0.4);
+await use('console login', 2, conI); await gwait(3.0); await shot('e_console');
+await use('console dash', 2, conI); await gwait(0.4);
 console.log(' console state ok');
 if (INDEX_OFF) {
-  await use('console confirm', 18, conI); await gwait(1.5);
+  await use('console confirm', 2, conI); await gwait(1.5);
   must(await ev(() => __G.flag('indexOff')), 'scoring turned off');
   await shot('e_consoleoff');
   await gwait(5);
@@ -72,18 +72,18 @@ if (INDEX_OFF) {
 }
 // ---------------- roof ----------------
 await ev(() => { __G.director.pending = null; });
-const ksI = await ev(() => __G.itemNear(20, 38.1, 81.1, 3.1));
-const slI = await ev(() => __G.itemNear(20, 38.08, 81.05, 3.33));
-const gateI = await ev(() => __G.itemNear(20, 40.0, 81.0, 0.7));
-const boardI = await ev(() => __G.itemNear(20, 39.5, 80.7, -0.25));
+const ksI = await ev(() => __G.itemNear(3, 38.1, 13.1, 3.1));
+const slI = await ev(() => __G.itemNear(3, 38.08, 13.05, 3.33));
+const gateI = await ev(() => __G.itemNear(3, 40.0, 13, 0.7));
+const boardI = await ev(() => __G.itemNear(3, 39.5, 12.7, -0.25));
 console.log('roof items', ksI, slI, gateI, boardI);
-await use('key switch', 20, ksI);
+await use('key switch', 3, ksI);
 await gwait(1.5);
-await use('slew', 20, slI, 'hold', 8.6);
+await use('slew', 3, slI, 'hold', 8.6);
 await shot('e_slewed');
-await use('gate', 20, gateI); await gwait(2); // it takes 1.5 s to swing round, and only then can you board
+await use('gate', 3, gateI); await gwait(2); // it takes 1.5 s to swing round, and only then can you board
 const tKey = await ev(() => __G.t);
-await use('board', 20, boardI); await gwait(3.2);
+await use('board', 3, boardI); await gwait(3.2);
 console.log(' boarded', JSON.stringify(await ev(() => ({ zone: __G.player.zone && __G.player.zone.kind, fin: __G.director.finale, mon: __G.monster.state, log: __G.log.slice(-4) }))));
 await shot('e_aboard');
 must(await ev(() => __G.player.zone && __G.player.zone.kind === 'gondola'), 'standing on the platform');

@@ -14,7 +14,7 @@ await ev(() => {
   window.requestAnimationFrame = () => 0; const G = __G; G.game.startHeadless(); document.body.classList.add('playing', 'partnerOn'); G.director.canHunt = () => false; G.monster.active = false;
   const st = document.createElement('style'); st.textContent = '#paper{transition:none!important}'; document.head.appendChild(st);
   for (const [i, n] of [['a', 'Elevator card'], ['b', 'BMU key'], ['c', 'Crowbar'], ['d', 'IT access badge'], ['e', 'Fire extinguisher']]) G.give(i, n, 'Floors 8, 11'); G.ui.updateHotbar(0.03);
-  G.game.tp(16, 12, 25.25, -Math.PI / 2, 0);
+  G.game.tp(16, 4, 25.25, -Math.PI / 2, 0);
   // one frame of the game without the slow drawing: the simulation, then the page and buttons, then input is spent
   window.tick = (n = 1) => { for (let i = 0; i < n; i++) { G.game.sim(1 / 30); G.ui.update(1 / 30); G.input.endFrame(); } };
   const vis = (e) => { const c = getComputedStyle(e), r = e.getBoundingClientRect(); return c.visibility !== 'hidden' && c.display !== 'none' && r.width > 0; };

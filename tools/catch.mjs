@@ -12,8 +12,8 @@ const cases = [
   ['front', { L: 0, x: 12, z: 20.7, yaw: -Math.PI / 2, ang: -Math.PI / 2 }],
   ['side', { L: 0, x: 12, z: 20.7, yaw: -Math.PI / 2, ang: 0 }],
   ['behind', { L: 0, x: 12, z: 20.7, yaw: -Math.PI / 2, ang: Math.PI / 2 }],
-  ['stairs', { stair: true, x: 21.65, y: 1.0, z: 16.5, yaw: 0, ang: Math.PI }],
-  ['dark', { L: -2, x: 30, z: 12, yaw: 0, ang: 0, dark: true }],
+  ['stairs', { stair: true, x: 21.65, y: 1, z: 16.5, yaw: 0, ang: Math.PI }],
+  ['dark', { L: -1, x: 30, z: 12, yaw: 0, ang: 0, dark: true }],
   ['exit sign', { L: 0, x: 17.2, z: 20.7, yaw: -Math.PI / 2, ang: -Math.PI / 2, dark: true }],
 ];
 let bad = 0;

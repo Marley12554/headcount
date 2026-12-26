@@ -1,12 +1,12 @@
 import { open } from './harness.mjs';
 const { ev, gwait, shot, close } = await open();
-await ev(() => { const g = __G.game; g.startHeadless(); g.powerOn(); g.tp(24, 12, 9, Math.PI); __G.flashlight.toggle(true); __G.director.cool = 1e9; });
+await ev(() => { const g = __G.game; g.startHeadless(); g.powerOn(); g.tp(24, 4, 9, Math.PI); __G.flashlight.toggle(true); __G.director.cool = 1e9; });
 await gwait(1);
 // fixed test: monster at a known open spot, ask for a head goal and see where the face ends up
 for (const [h, lat, fwd, cr] of [[2.25, 0, 0.06, 0], [2.25, 0.46, 0.1, 0], [1.8, 0.46, 0.1, 0], [1.05, 0.46, 0.1, 1], [1.05, 0.34, 0.1, 1]]) {
   const r = await ev(([h, lat, fwd, cr]) => {
     const G = __G, m = G.monster, b = m.body;
-    m.appear(3, 24, 13, Math.PI); // facing -z, toward the player at z 9
+    m.appear(1, 24, 13, Math.PI); // facing -z, toward the player at z 9
     m.setState('test', {});
     b.crouch = cr;
     const T = __G.THREE;

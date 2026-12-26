@@ -1,6 +1,6 @@
 import { open } from './harness.mjs';
 const { ev, gwait, shot, close } = await open();
-await ev(() => { const g = __G.game; g.startHeadless(); g.powerOn(); g.tp(24, 12, 9, Math.PI); __G.flashlight.toggle(true); __G.director.cool = 1e9; __G.director.insideT = 1e9; });
+await ev(() => { const g = __G.game; g.startHeadless(); g.powerOn(); g.tp(24, 4, 9, Math.PI); __G.flashlight.toggle(true); __G.director.cool = 1e9; __G.director.insideT = 1e9; });
 await gwait(1);
 let ok = false;
 for (let i = 0; i < 8 && !ok; i++) ok = await ev(() => __G.monster.startPeek(3, { dmin: 4, dmax: 12, behind: 1 }));

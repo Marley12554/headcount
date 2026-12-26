@@ -6,7 +6,7 @@ const st = () => ev(() => { const m = __G.monster, p = __G.player; return { st: 
 // ---------- creep ----------
 let crept = false;
 for (let attempt = 0; attempt < 4 && !crept; attempt++) {
-  await ev((a) => { __G.monster.vanish(); const spots = [[24, 9], [10, 6], [30, 28], [40, 20]]; const s = spots[a]; __G.game.tp(s[0], 12, s[1], a * 1.3); }, attempt);
+  await ev((a) => { __G.monster.vanish(); const spots = [[24, 9], [10, 6], [30, 28], [40, 20]]; const s = spots[a]; __G.game.tp(s[0], 4, s[1], a * 1.3); }, attempt);
   await gwait(0.3);
   const ok = await ev(() => { const m = __G.monster, p = __G.player; const r = m.startCreep(3); if (r) { /* face the player away from it */ p.yaw = Math.atan2(-(p.pos.x - m.pos.x), -(p.pos.z - m.pos.z)) + Math.PI; p.pitch = 0; } return r; });
   console.log('creep start', ok, JSON.stringify(await st()));
@@ -36,9 +36,9 @@ for (let attempt = 0; attempt < 4 && !crept; attempt++) {
 }
 console.log('creep reached shoulder:', crept);
 // ---------- hunt -> kill -> respawn ----------
-await ev(() => { __G.monster.vanish(); __G.setFlag && __G.setFlag('maint'); __G.game.tp(24, 12, 9, Math.PI); });
+await ev(() => { __G.monster.vanish(); __G.setFlag && __G.setFlag('maint'); __G.game.tp(24, 4, 9, Math.PI); });
 await gwait(0.3);
-const hs = await ev(() => { const m = __G.monster, g = __G.world.floors.get(3).grid, p = __G.player; let best = null; for (let k = 0; k < 400; k++) { const x = 2 + Math.random() * 44, z = 2 + Math.random() * 32; const sx = Math.floor(x * 5), sz = Math.floor(z * 5); if (!g.walk[g.si(sx, sz)]) continue; const d = Math.hypot(x - p.pos.x, z - p.pos.z); if (d > 9 && d < 13) { const path = g.findPath(x, z, p.pos.x, p.pos.z, 20000); if (path) { best = { x, z, y: 12 }; break; } } } if (!best) return null; m.startHunt(3, best); return best; });
+const hs = await ev(() => { const m = __G.monster, g = __G.world.floors.get(1).grid, p = __G.player; let best = null; for (let k = 0; k < 400; k++) { const x = 2 + Math.random() * 44, z = 2 + Math.random() * 32; const sx = Math.floor(x * 5), sz = Math.floor(z * 5); if (!g.walk[g.si(sx, sz)]) continue; const d = Math.hypot(x - p.pos.x, z - p.pos.z); if (d > 9 && d < 13) { const path = g.findPath(x, z, p.pos.x, p.pos.z, 20000); if (path) { best = { x, z, y: 4 }; break; } } } if (!best) return null; m.startHunt(3, best); return best; });
 console.log('hunt from', JSON.stringify(hs));
 let killedAt = null, shotKill = false;
 for (let i = 0; i < 200; i++) {
@@ -49,7 +49,7 @@ for (let i = 0; i < 200; i++) {
   if (shotKill && s.gs === 'play') { console.log('respawned', JSON.stringify(await ev(() => ({ pos: __G.player.pos, cp: __G.checkpoint, deaths: __G.deaths, mon: __G.monster.active })))); break; }
 }
 // ---------- well ----------
-await ev(() => { __G.monster.vanish(); __G.game.tp(20.5, 14, 14.6, Math.PI); });
+await ev(() => { __G.monster.vanish(); __G.game.tp(20.5, 6, 14.6, Math.PI); });
 await gwait(0.5);
 const w = await ev(() => { const m = __G.monster; const ok = m.startWell(); return ok && { L: m.enc.L, up: m.enc.up, zone: __G.player.zone.kind }; });
 console.log('well', JSON.stringify(w));

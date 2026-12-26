@@ -66,7 +66,7 @@ const prep = `
   const yawTo = (ax, az, bx, bz) => Math.atan2(-(bx - ax), -(bz - az));
   const fmt = (v) => v.toArray().map((q) => q.toFixed(1)).join(',');
   G.director.insideT = 100; G.flashlight.on = false;
-  const el = G.world.elev; el.y = 40; el.level = 10;
+  const el = G.world.elev; el.y = 4; el.level = 1;
   // a long open stretch of floor with a clear view along it: start x, z and the way along it
   const lane = (L, len) => {
     const g = G.world.floors.get(L).grid;
@@ -87,28 +87,28 @@ await sec(1, 'danger through a chase', `
   G.director.canHunt = () => true; G.state = 'play'; G.ui.fadeBlack(0, 0);
   G.checkpoint = { L: 0, x: 20.6, y: 0, z: 20.1, yaw: Math.PI / 2 };
   const H = G.heart; H.reset();
-  const ln = lane(3, 16); const px = ln.x, pz = ln.z; P.place(px, 12, pz, Math.atan2(ln.dx, ln.dz) + Math.PI); G.flashlight.on = true;
+  const ln = lane(1, 16); const px = ln.x, pz = ln.z; P.place(px, 4, pz, Math.atan2(ln.dx, ln.dz) + Math.PI); G.flashlight.on = true;
   // it starts far away on another floor: calm
-  P.put(-2, ...W(-2, 30, 12), 'roam'); B.pd.pause = 99;
+  P.put(-1, ...W(-1, 30, 12), 'roam'); B.pd.pause = 99;
   const log = [], at = (t, tag) => { const i = H.info(); log.push(t.toFixed(1) + 's ' + tag + ' plan=' + B.plan + ' d=' + i.danger.toFixed(2) + ' want=' + i.want.toFixed(2) + ' bpm=' + i.bpm + ' tunnel=' + G.renderer.uniforms.tunnel.value.toFixed(2) + (i.why ? ' (' + i.why + ')' : '')); };
   let calmMax = 0;
   P.run(4, {}, (t) => { calmMax = Math.max(calmMax, H.danger); });
   at(4, 'calm');
   // now it's at the far end of your corridor, facing you, and you face it with your light on
-  const mx = px + ln.dx * 15, mz = pz + ln.dz * 15; P.put(3, mx, mz, 'roam'); mo.yaw = Math.atan2(px - mx, pz - mz);
+  const mx = px + ln.dx * 15, mz = pz + ln.dz * 15; P.put(1, mx, mz, 'roam'); mo.yaw = Math.atan2(px - mx, pz - mz);
   G.player.yaw = Math.atan2(-(mx - px), -(mz - pz));
   let firstAware = null, peak = 0, peakT = 0, caught = false;
   P.run(6, {}, (t) => { if (firstAware === null && H.danger > 0.3) firstAware = t; peak = Math.max(peak, H.danger); if (Math.abs(t - Math.round(t)) < 0.02) at(4 + t, 'seen'); if (mo.state === 'kill') { caught = true; return true; } });
   rows.push('danger rose past 0.3 ' + (firstAware === null ? 'never' : firstAware.toFixed(2) + ' s') + ' after it was put in view; peak ' + peak.toFixed(2));
   // then it comes for you
-  if (!caught) { B.believe({ who: 'player', where: 'floor', level: 3, x: px, y: 12, z: pz, kind: 'seen', vx: 0, vz: 0 }); B.setPlan('hunt', 'test: go', { force: true }); }
+  if (!caught) { B.believe({ who: 'player', where: 'floor', level: 1, x: px, y: 4, z: pz, kind: 'seen', vx: 0, vz: 0 }); B.setPlan('hunt', 'test: go', { force: true }); }
   let huntMax = 0, near = 1e9;
   // (how far off it starts is up to it, so this is until it's nearly on you, not for a set time)
-  P.run(12, {}, (t) => { huntMax = Math.max(huntMax, H.danger); near = Math.min(near, mo.level === 3 ? Math.hypot(mo.pos.x - G.player.pos.x, mo.pos.z - G.player.pos.z) : 1e9); if (Math.abs(t - Math.round(t)) < 0.02) at(10 + t, 'hunt'); if (mo.state === 'kill') { caught = true; return true; } if (near < 3.5) return true; });
+  P.run(12, {}, (t) => { huntMax = Math.max(huntMax, H.danger); near = Math.min(near, mo.level === 1 ? Math.hypot(mo.pos.x - G.player.pos.x, mo.pos.z - G.player.pos.z) : 1e9); if (Math.abs(t - Math.round(t)) < 0.02) at(10 + t, 'hunt'); if (mo.state === 'kill') { caught = true; return true; } if (near < 3.5) return true; });
   if (near > 4 && !caught) fails.push('its charge never reached you (' + near.toFixed(1) + ' m)');
   rows.push('charging: came within ' + near.toFixed(1) + ' m, danger up to ' + huntMax.toFixed(2) + ', heart ' + H.info().bpm + ' bpm');
   // and you get away: it is gone (put on a far floor, as if you shut a door on it and it lost you)
-  P.put(-2, ...W(-2, 30, 12), 'roam'); B.pd.pause = 99; B.k.belief = null; G.player.fear = 0;
+  P.put(-1, ...W(-1, 30, 12), 'roam'); B.pd.pause = 99; B.k.belief = null; G.player.fear = 0;
   const d0 = H.danger; let d5 = null, d15 = null;
   P.run(20, {}, (t) => { if (d5 === null && t >= 5) d5 = H.danger; if (d15 === null && t >= 15) d15 = H.danger; if (Math.abs(t % 2) < 0.02) at(13 + t, 'lost'); });
   rows.push('after losing it: ' + d0.toFixed(2) + ' -> ' + (d5 ?? 0).toFixed(2) + ' at 5 s -> ' + (d15 ?? 0).toFixed(2) + ' at 15 s -> ' + H.danger.toFixed(2) + ' at 20 s');

@@ -4,7 +4,7 @@ const { page, ev, gwait, shot, close } = await open();
 await ev(() => { const g = __G.game; g.startHeadless(); g.powerOn(); __G.flashlight.toggle(true); __G.director.cool = 1e9; __G.director.insideT = 1e9; });
 let n = 0;
 for (let trial = 0; trial < 20 && n < 4; trial++) {
-  await ev(() => { const g = __G.world.floors.get(3).grid; __G.monster.vanish(); let x, z; for (;;) { x = 2 + Math.random() * 44; z = 2 + Math.random() * 32; const sx = Math.floor(x * 5), sz = Math.floor(z * 5); if (g.walk[g.si(sx, sz)] && g.clear[g.si(sx, sz)] > 3) break; } __G.game.tp(x, 12, z, Math.random() * 6.28); });
+  await ev(() => { const g = __G.world.floors.get(1).grid; __G.monster.vanish(); let x, z; for (;;) { x = 2 + Math.random() * 44; z = 2 + Math.random() * 32; const sx = Math.floor(x * 5), sz = Math.floor(z * 5); if (g.walk[g.si(sx, sz)] && g.clear[g.si(sx, sz)] > 3) break; } __G.game.tp(x, 4, z, Math.random() * 6.28); });
   await gwait(0.2);
   const ok = await ev(() => __G.monster.startPeek(3, { dmin: 3, dmax: 8, behind: 1 }));
   if (!ok) continue;

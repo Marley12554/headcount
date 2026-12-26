@@ -4,7 +4,7 @@ import { open } from './harness.mjs';
 const { ev, close } = await open({ w: 844, h: 390 });
 const r = await ev(() => {
   const G = __G, out = []; G.game.startHeadless(); G.state = 'play'; G.input.touchMode = true; document.body.classList.add('touch');
-  G.game.tp(16, 12, 25.25, -Math.PI / 2, 0); const pa = G.partner; pa.enable(true); pa.place(15, 12, 25.6, -Math.PI / 2);
+  G.game.tp(16, 4, 25.25, -Math.PI / 2, 0); const pa = G.partner; pa.enable(true); pa.place(15, 4, 25.6, -Math.PI / 2);
   const cmds = []; const c0 = pa.command.bind(pa); pa.command = (id) => { cmds.push(id); return c0(id); };
   const fire = (type, x, y, id = 7) => { const t = document.elementFromPoint(x, y) || document.body; t.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, pointerId: id, pointerType: 'touch', clientX: x, clientY: y, isPrimary: true })); };
   const centre = (g) => { const b = g.querySelector('.w').getBoundingClientRect(); const t = g.querySelector('text').getBoundingClientRect(); return [t.x + t.width / 2, t.y + t.height / 2]; };

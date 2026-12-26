@@ -138,8 +138,8 @@ if (want(1)) {
 if (want(2)) {
   const r = await ev(() => {
     const G = __G, P = __P, fails = [], rows = [];
-    P.place(21.65, -8, 19.6, Math.PI); G.partner.enable(true); G.partner.place(21.65, -8, 20.6, Math.PI); P.reset(); P.idle(1);
-    for (let L = -2; L < 1; L++) {
+    P.place(21.65, -4, 19.6, Math.PI); G.partner.enable(true); G.partner.place(21.65, -4, 20.6, Math.PI); P.reset(); P.idle(1);
+    for (let L = -1; L < 1; L++) {
       for (const [x, z] of [[21.65, 18.0], [21.65, 14.5], [19.35, 14.5], [19.35, 19.3]]) { const w = P.walkTo(x, z, 0.3, 12); if (!w.ok) { fails.push(`you stuck on the stairs at ${w.at}`); break; } }
       P.idle(3);
       rows.push(`landing ${L + 1}: you at y ${G.player.pos.y.toFixed(2)}, partner ${P.dist().toFixed(1)} m away (${P.pa()})`);
@@ -189,7 +189,7 @@ if (want(3)) {
 if (want(4)) {
   const r = await ev(() => {
     const G = __G, P = __P, fails = [], rows = [], pa = G.partner;
-    const f = G.world.floors.get(3);
+    const f = G.world.floors.get(1);
     // somewhere open on floor 4 to stand: the nearest walkable spot to the middle of the floor
     const g = f.grid, w0 = g.nearestWalkable(30, 20, 6), X = (w0[0] + 0.5) * 0.2, Z = (w0[1] + 0.5) * 0.2;
     P.place(X, f.y, Z, 0); pa.enable(true); pa.place(X + 1.2, f.y, Z + 0.6, 0); P.reset(); P.idle(1);
@@ -246,7 +246,7 @@ if (want(4)) {
 if (want(5)) {
   const r = await ev(() => {
     const G = __G, P = __P, fails = [], rows = [], pa = G.partner, mo = G.monster;
-    const f = G.world.floors.get(3), g = f.grid;
+    const f = G.world.floors.get(1), g = f.grid;
     const w0 = g.nearestWalkable(30, 20, 6), X = (w0[0] + 0.5) * 0.2, Z = (w0[1] + 0.5) * 0.2;
     // you on another floor; it alone on 3; the thing comes up near it
     P.place(21.65, 16, 19.6, Math.PI); pa.enable(true); pa.place(X, f.y, Z, 0); pa.setMode('wait');
@@ -318,7 +318,7 @@ if (want(8)) {
     // searching: you linger on floor 4; it goes and looks on its own (places it has looked at in the sections
     // before don't count: it remembers those for ten minutes, as it should)
     pa.seen.clear(); pa.closeUntil = 0; // (Stay close, from an earlier part, would rightly keep it beside you)
-    const f = G.world.floors.get(3), g = f.grid, w0 = g.nearestWalkable(12, 6.5, 3), X = (w0[0] + 0.5) * 0.2, Z = (w0[1] + 0.5) * 0.2;
+    const f = G.world.floors.get(1), g = f.grid, w0 = g.nearestWalkable(12, 6.5, 3), X = (w0[0] + 0.5) * 0.2, Z = (w0[1] + 0.5) * 0.2;
     P.place(X, f.y, Z, 0); pa.place(X + 1.2, f.y, Z + 0.4, 0); pa.setMode('follow'); pa.searchCool = 0;
     let searched = 0, said = new Set(), far = 0;
     for (let k = 0; k < 30 * 25; k++) { P.frame({}); if (pa.mode === 'check' && pa.auto) searched++; far = Math.max(far, P.dist()); if (pa.cur) said.add(pa.cur.text); }
@@ -328,7 +328,7 @@ if (want(8)) {
     const door = f.doors.find((d) => d.lock); P.idle(0.1);
     if (door) {
       // (it has already pointed out what's on show in there: through the glass it would rightly tell you about that first)
-      for (const it of G.interact.items) if (it.isPickup && it.level === 3) pa.pointed.add(it);
+      for (const it of G.interact.items) if (it.isPickup && it.level === 1) pa.pointed.add(it);
       const ww = g.nearestWalkable(door.mid.x + 1.6, door.mid.z, 1.5) || g.nearestWalkable(door.mid.x - 1.6, door.mid.z, 1.5);
       const sx = (ww[0] + 0.5) * 0.2, sz = (ww[1] + 0.5) * 0.2;
       P.place(sx + 1.2, f.y, sz + 0.8, 0); pa.place(sx, f.y, sz + 0.4, 0); pa.setMode('wait');
@@ -361,7 +361,7 @@ if (want(8)) {
 // ---- 9. a friend ----
 if (want(9)) {
   const r = await ev(() => {
-    const G = __G, P = __P, fails = [], rows = [], pa = G.partner; let f = G.world.floors.get(3), g = f.grid, Y = f.y;
+    const G = __G, P = __P, fails = [], rows = [], pa = G.partner; let f = G.world.floors.get(1), g = f.grid, Y = f.y;
     const ad = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
     const facing = () => pa.yaw + pa.headYaw;
     const toYou = () => Math.atan2(-(G.player.pos.x - pa.pos.x), -(G.player.pos.z - pa.pos.z));
@@ -528,7 +528,7 @@ if (want(10)) {
       if (reached === null) fails.push('after hiding it never came back to you');
     }
     // indoors: you walk off down a corridor beside a wall, Stay close; same checks
-    const f = G.world.floors.get(3), g = f.grid; slide = 0; walkF = 0; win = []; spinMax = 0;
+    const f = G.world.floors.get(1), g = f.grid; slide = 0; walkF = 0; win = []; spinMax = 0;
     const w0 = g.nearestWalkable(38, 12.5, 3), X = (w0[0] + 0.5) * 0.2, Z = (w0[1] + 0.5) * 0.2;
     P.place(X, f.y, Z, Math.PI); pa.place(X + 1.2, f.y, Z - 0.6, Math.PI); P.cmd('follow'); P.idle(0.5); px = pa.pos.x; pz = pa.pos.z; lastYaw = pa.yaw;
     for (const [x, z] of [[X, Z + 9], [X - 6, Z + 9], [X - 6, Z + 3], [X, Z]]) {
@@ -550,7 +550,7 @@ if (want(10)) {
 if (want(12)) {
   const r = await ev(() => {
     const G = __G, P = __P, fails = [], rows = [], pa = G.partner, mo = G.monster;
-    const f = G.world.floors.get(3), g = f.grid;
+    const f = G.world.floors.get(1), g = f.grid;
     P.quiet(); pa.enable(true); pa.mem = null; pa.closeUntil = 0; pa.searchCool = 1e9;
     // (a) you stop, then turn to look at it: it doesn't walk round you
     const w0 = g.nearestWalkable(30, 20, 6), X = (w0[0] + 0.5) * 0.2, Z = (w0[1] + 0.5) * 0.2;
@@ -611,7 +611,7 @@ if (want(12)) {
     }
     const D = Math.min(12, best.t - 1), mx = X - Math.sin(best.a) * D, mz = Z - Math.cos(best.a) * D;
     const mw = g.nearestWalkable(mx, mz, 1.5);
-    mo.appear(3, (mw[0] + 0.5) * 0.2, (mw[1] + 0.5) * 0.2, best.a);
+    mo.appear(1, (mw[0] + 0.5) * 0.2, (mw[1] + 0.5) * 0.2, best.a);
     mo.setState('stand', { kind: 'stand', noticedT: 0, reaction: { kind: 'stare', t: 0, watched: -1e9, away: -1e9, dur: 1e9 }, unseenT: 0, holdT: 1e9, gasped: false });
     G.player.yaw = best.a; pa.headYaw = 0; pa.yaw = best.a;
     { // beside you, somewhere it has a clear view of it too
@@ -645,11 +645,11 @@ if (want(12)) {
     if (runs !== 1) fails.push(`when it came, "run" was said ${runs} times`);
     P.quiet(); pa.seizedBy = null; pa.enable(true); G.state = 'play'; G.player.lockMove = false; G.player.lockLook = false; G.player.camAnim = null; if (G.ui.fadeBlack) G.ui.fadeBlack(0, 0); pa.mem = null; pa.tense = 0; pa.setMode('follow');
     // (c) stairs and landings: up three flights with Stay close asked again and again; it never spins
-    P.place(21.65, -8, 19.6, Math.PI); pa.place(21.65, -8, 20.6, Math.PI); pa.setMode('follow'); P.idle(1);
+    P.place(21.65, -4, 19.6, Math.PI); pa.place(21.65, -4, 20.6, Math.PI); pa.setMode('follow'); P.idle(1);
     const ad = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
     let win = [], spin = 0, lastYaw = pa.yaw, px = pa.pos.x, pz = pa.pos.z, k = 0;
     const watch = () => { const v = Math.hypot(pa.pos.x - px, pa.pos.z - pz) * 30; px = pa.pos.x; pz = pa.pos.z; const dy = Math.abs(ad(lastYaw, pa.yaw)); lastYaw = pa.yaw; win.push(v < 0.4 ? dy : 0); if (win.length > 60) win.shift(); spin = Math.max(spin, win.reduce((a, b) => a + b, 0)); if (++k % 90 === 0) P.cmd('follow'); };
-    for (let L = -2; L < 1; L++) {
+    for (let L = -1; L < 1; L++) {
       for (const [x, z] of [[21.65, 18.0], [21.65, 14.5], [19.35, 14.5], [19.35, 19.3]]) { const p = G.player; let t = 0; while (t < 12) { const dx = x - p.pos.x, dz = z - p.pos.z; if (Math.hypot(dx, dz) < 0.3) break; p.yaw = Math.atan2(-dx, -dz); P.frame({ KeyW: true }); watch(); t += 1 / 30; } }
       for (let i = 0; i < 60; i++) { P.frame({}); watch(); }
     }
@@ -749,7 +749,7 @@ if (want(13)) {
       if (pressing > 20) fails.push(`${shut ? 'shut' : 'open'}: Clyde pushed at a door for ${pressing} frames`);
       if (said.some((q) => q.endsWith('!away'))) fails.push('he talked about where you are from somewhere else');
       // and an order there: he's on your floor (or its landing), so he doesn't ask to be on the same floor
-      said.length = 0; pa.place(19.6, -8, 20.6, Math.PI / 2); P.idle(0.2);
+      said.length = 0; pa.place(19.6, -4, 20.6, Math.PI / 2); P.idle(0.2);
       G.player.yaw = Math.PI / 2; P.frame({}); pa.qAim = null; pa.command('check'); P.idle(0.1);
       rows.push(`  an order with him on the B2 landing: said ${said.join(', ') || 'nothing'}`);
       if (said.some((q) => q.startsWith('checkFar'))) fails.push('on the landing of your floor, he said to get him on the same floor');
@@ -764,8 +764,8 @@ if (want(14)) {
   const r = await ev(() => {
     const G = __G, P = __P, fails = [], rows = [], pa = G.partner;
     const said = []; const s0 = pa.say.bind(pa); pa.say = (k, o) => { said.push(k); return s0(k, o); };
-    const f = G.world.floors.get(3), g = f.grid;
-    P.place(16, 12, 25.25, -Math.PI / 2); pa.enable(true); pa.place(15, 12, 25.6, -Math.PI / 2); pa.setMode('follow'); pa.closeUntil = 0; pa.pending = null; pa.searchCool = 1e9; P.reset(); P.idle(1);
+    const f = G.world.floors.get(1), g = f.grid;
+    P.place(16, 4, 25.25, -Math.PI / 2); pa.enable(true); pa.place(15, 4, 25.6, -Math.PI / 2); pa.setMode('follow'); pa.closeUntil = 0; pa.pending = null; pa.searchCool = 1e9; P.reset(); P.idle(1);
     let rnd = 7; const rand = () => { rnd = (rnd * 1103515245 + 12345) & 0x7fffffff; return rnd / 0x7fffffff; };
     const ds = []; const f0 = P.frame; P.frame = (k) => { f0(k); ds.push(P.dist()); };
     let t0 = G.t, legs = 0;
@@ -855,7 +855,7 @@ if (want(17)) {
     const G = __G, P = __P, fails = [], rows = [], pa = G.partner;
     // plain unlocked hinged doors on the office floors, each with walkable floor both sides
     const picks = [];
-    for (const L of [3, 7, 10, 0]) { const f = G.world.floors.get(L); if (!f) continue; for (const d of f.doors) {
+    for (const L of [1, 2, 0]) { const f = G.world.floors.get(L); if (!f) continue; for (const d of f.doors) {
       if (d.lock || d.w < 0.8 || d.kind === 'glass' || d.kind === 'fire') continue;
       const n = d.axis === 'x' ? [0, 1] : [1, 0], g = f.grid, ok = (q) => g.navOk(Math.floor(q[0] * 5), Math.floor(q[1] * 5));
       const A = [d.mid.x - n[0] * 2.4, d.mid.z - n[1] * 2.4], B = [d.mid.x + n[0] * 3.2, d.mid.z + n[1] * 3.2];
@@ -908,7 +908,7 @@ if (want(7)) {
   // following you up the stairs, looking back down at it
   await ev(() => {
     const G = __G, P = __P, pa = G.partner;
-    P.place(21.65, -8, 19.6, Math.PI); pa.place(21.65, -8, 20.6, Math.PI); pa.setMode('follow');
+    P.place(21.65, -4, 19.6, Math.PI); pa.place(21.65, -4, 20.6, Math.PI); pa.setMode('follow');
     for (const [x, z] of [[21.65, 18.0], [21.65, 14.5], [19.35, 14.5]]) P.walkTo(x, z, 0.3, 12);
     P.walkTo(19.35, 16.6, 0.3, 6);
     for (let i = 0; i < 8; i++) P.frame({});

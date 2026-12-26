@@ -12,7 +12,7 @@ export const walk = ([mode, seed, mins, clyde, floor, power, tower, climb, react
     G.game.tp(45.4, 0, 8.5, Math.PI / 2, 0); } G.flashlight.on = true; G.checkpoint = { x: 45.4, y: 0, z: 8.5, yaw: Math.PI / 2 };
     if (floor < 0) { G.game.tp(16.6, floor * 4, 20.6, Math.PI / 2, 0); if (clyde) G.partner.place(15.4, floor * 4, 21.4, 0); } if (power && !G.flag('power')) G.game.powerOn();
     // the whole tower, later on: every lock off, all its floors in a different order each time, any place on them
-    if (tower) { for (const f of G.world.floors.values()) for (const d of f.doors) d.lock = null; for (const w of G.world.stairs) for (let L = -2; L <= 18; L++) { const d = w.door(L); if (d && d.lock && d.lock.type !== 'blocked' && G.world.floors.has(L)) d.lock = null; /* (4's by Stair A stays barricaded) */ } G.director.insideT = 100; }
+    if (tower) { for (const f of G.world.floors.values()) for (const d of f.doors) d.lock = null; for (const w of G.world.stairs) for (let L = -1; L <= 2; L++) { const d = w.door(L); if (d && d.lock && d.lock.type !== 'blocked' && G.world.floors.has(L)) d.lock = null; /* (4's by Stair A stays barricaded) */ } G.director.insideT = 100; }
     const t0 = G.t, M = { seed, rooms: {}, cgap: 0, clost: 0, csay: [], cstill: 0, eps: [], kills: 0, jumps: 0, hunts: 0, signsT: 0, doors: 0, near: {}, plans: {}, stuck: 0, maxStill: 0, clyde: 0 };
     if (clyde) { const s0 = G.partner.say.bind(G.partner); G.partner.say = (k, o) => { if (k === 'backAlive') M.back = (M.back || 0) + 1; M.csay.push(`${(G.t - t0).toFixed(0)} ${k}`); return s0(k, o); }; }
     let skip = -1, last = null, ep = null, lastPlan = B.plan, was = false, dn = 0;
@@ -86,7 +86,7 @@ export const walk = ([mode, seed, mins, clyde, floor, power, tower, climb, react
     const NEW = { [-1]: [[9, -8], [9, -13.5], [15, -9.6], [24, -7], [40, -7], [28, -10.5], [40, -11], [27, -3], [41, -3.4], [16, -1.5]], [-2]: [[6, -9], [3, -13], [19, -13], [29, -13], [40, -10], [36, -2], [45, -8], [22, -2], [6, -2], [19, -8], [30, -8], [15.5, 5], [38, 31], [20, 31], [6, 18]] };
     const SPOTS = { 0: [[33, 10], [25, 10], [12, 9], [11.5, 17.6], [14, 24], [35, 18], [20, 25], [38, 26], [5, 5]], [-1]: [[14, 20], [14, 10], [24, 10], [33, 14], [36, 25], [20, 26], [8, 25], ...(floor === -1 ? NEW[-1] : [[9, -8], [27, -7]])], [-2]: [[14, 20.7], [14, 10], [27.6, 10], [32, 14], [36, 25], [20, 26.5], [6, 6], [36, 16], [20, 4], ...(floor === -2 ? NEW[-2] : [[6, -9], [22, -2]])] };
     const plan = [[0, 7], [-1, 3], [-2, 7], [0, 4], [-2, 6], [-1, 4], [0, 5], [-2, 9], [-1, 9], [0, 9]]; if (tower) {
-      const Ls = [-2, -1, 0, 3, 7, 10, 14, 18]; for (const L of Ls) { const g = G.world.floors.get(L).grid, from = [L === 0 ? 15 : 16.8, L === 0 ? 24 : 20.7], o = []; for (let k = 0; k < 400 && o.length < 24; k++) { const x = g.X0 + rnd() * (g.X1 - g.X0), z = g.Z0 + rnd() * (g.Z1 - g.Z0), w = g.nearestWalkable(x, z, 0.4); if (w && g.findPath(from[0], from[1], x, z, 200000)) o.push([x, z]); } SPOTS[L] = o; }
+      const Ls = [-1, 0, 1, 2]; for (const L of Ls) { const g = G.world.floors.get(L).grid, from = [L === 0 ? 15 : 16.8, L === 0 ? 24 : 20.7], o = []; for (let k = 0; k < 400 && o.length < 24; k++) { const x = g.X0 + rnd() * (g.X1 - g.X0), z = g.Z0 + rnd() * (g.Z1 - g.Z0), w = g.nearestWalkable(x, z, 0.4); if (w && g.findPath(from[0], from[1], x, z, 200000)) o.push([x, z]); } SPOTS[L] = o; }
       const o = []; while (o.length < 30) { const q = Ls.slice().sort(() => rnd() - 0.5); for (const L of q) if (!o.length || o[o.length - 1][0] !== L) o.push([L, 4]); } plan.splice(0, 99, ...(climb ? [[0, 2], [3, 99], [7, 99], [10, 99], [14, 99], [18, 99], [18, 99]] : o));
     } else if (floor < 0) plan.splice(0, 99, [floor, 14], [floor === -2 ? -1 : -2, 2], [floor, 14], [0, 2], [floor, 30]); let legs = 0, fails = 0;
     try { outer: for (const [L, n] of plan) {
@@ -99,6 +99,6 @@ export const walk = ([mode, seed, mins, clyde, floor, power, tower, climb, react
     M.min = +((G.t - t0) / 60).toFixed(1); M.legs = legs; M.fails = fails; M.rooms = Object.fromEntries(Object.entries(M.rooms).map(([k, v]) => [k, Math.round(v)])); M.cw = Object.entries(M.cw || {}).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `${k} ${v.toFixed(0)} s`); M.stuck = (B.stuckLog || []).length; M.sl = (B.stuckLog || []).slice(-3).map((s) => `${s.level} ${s.x.toFixed(1)},${s.z.toFixed(1)} ${s.plan} ${s.why}`);
     for (const e of M.eps) { e.d = +e.d.toFixed(1); e.dur = +e.dur.toFixed(1); e.end = +e.end.toFixed(0); }
     if (react) M.log2 = M.fled || 0;
-    M.log = B.log.slice(climb ? -400 : -60); if (M.up) M.ueps = M.eps.filter((e) => e.L >= 3).length;
+    M.log = B.log.slice(climb ? -400 : -60); if (M.up) M.ueps = M.eps.filter((e) => e.L >= 1).length;
     return M;
 };

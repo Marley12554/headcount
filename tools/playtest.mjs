@@ -42,8 +42,8 @@ const log = (s) => { out.push(s); console.log(s); };
 // ---- 1. the stairwell, B2 to the top ----
 const climb = await ev(() => {
   const G = __G, P = __P, S = { x0: 18.6, x1: 22.4, land: 18.4, mid: 15.3 }, res = [];
-  P.place(21.65, -8, 19.6, Math.PI);
-  for (let L = -2; L < 20; L++) {
+  P.place(21.65, -4, 19.6, Math.PI);
+  for (let L = -1; L < 3; L++) {
     const legs = [[21.65, 18.0], [21.65, 14.5], [19.35, 14.5], [19.35, 19.3]];
     for (const [x, z] of legs) { const r = P.walkTo(x, z, 0.3, 10); if (!r.ok) { res.push(`L${L}: stuck on the way to ${x},${z} at ${r.at} (${r.left || 'timeout'} m left)`); return res; } }
     const y = G.player.pos.y;

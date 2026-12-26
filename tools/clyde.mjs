@@ -28,10 +28,10 @@ const verdict = (name, r) => { r.rows.forEach((s) => log('  ' + s)); log(`== ${n
 
 if (want(1)) verdict('memory', await ev(() => {
   const G = __G, P = __P, pa = G.partner, mo = G.monster, rows = [], fails = [];
-  const f = G.world.floors.get(3), g = f.grid; P.reset();
+  const f = G.world.floors.get(1), g = f.grid; P.reset();
   // you and Clyde at one end of the floor 3 corridor; it walks across the far end
-  P.place(16, 12, 25.25, -Math.PI / 2); pa.place(16.8, 12, 25.6, -Math.PI / 2); pa.setMode('wait'); P.idle(0.5);
-  mo.appear(3, 28, 25.25, 0); mo.setState('stand', { kind: 'stand', noticedT: 0, reaction: { kind: 'stare', t: 0, watched: -1e9, away: -1e9, dur: 1e9 }, unseenT: 0, holdT: 1e9, gasped: false });
+  P.place(16, 4, 25.25, -Math.PI / 2); pa.place(16.8, 4, 25.6, -Math.PI / 2); pa.setMode('wait'); P.idle(0.5);
+  mo.appear(1, 28, 25.25, 0); mo.setState('stand', { kind: 'stand', noticedT: 0, reaction: { kind: 'stare', t: 0, watched: -1e9, away: -1e9, dur: 1e9 }, unseenT: 0, holdT: 1e9, gasped: false });
   pa.yaw = -Math.PI / 2; pa.headYaw = 0;
   for (let t = 0; t < 2; t += 1 / 30) { mo.pos.x = 28 + t * 1.2; if (mo.state !== 'stand') mo.state = 'stand'; P.frame({}); }
   mo.active = false; mo.pos.set(0, -100, 0);
@@ -75,7 +75,7 @@ if (want(3)) verdict('peek', await ev(() => {
   const G = __G, P = __P, pa = G.partner, rows = [], fails = [];
   P.reset();
   // a shut door on floor 3 with room on both sides; he died just past it
-  const f = G.world.floors.get(3), g = f.grid;
+  const f = G.world.floors.get(1), g = f.grid;
   let pick = null;
   for (const d of f.doors) {
     if (d.lock || d.kind !== 'wood') continue;
@@ -97,9 +97,9 @@ if (want(3)) verdict('peek', await ev(() => {
   if (!pick) return { rows: ['(no door found)'], fails: ['no door to test'] };
   const { d, A, B, away } = pick;
   if (d.isOpen) d.close && d.close();
-  pa.memory.add({ kind: 'died', level: 3, x: B[0], z: B[1], t: G.t - 120 });
-  P.place(away[0], 12, away[1], 0);
-  pa.place(A[0], 12, A[1], 0); pa.startSeek({ level: 3, x: B[0], z: B[1] }, null);
+  pa.memory.add({ kind: 'died', level: 1, x: B[0], z: B[1], t: G.t - 120 });
+  P.place(away[0], 4, away[1], 0);
+  pa.place(A[0], 4, A[1], 0); pa.startSeek({ level: 1, x: B[0], z: B[1] }, null);
   let peeked = false, opened = false, there = false, t = 0;
   for (; t < 20; t += 1 / 30) { P.frame({}); if (pa.peek) peeked = true; if (d.isOpen) opened = true; if (Math.hypot(pa.pos.x - B[0], pa.pos.z - B[1]) < 1) { there = true; break; } }
   rows.push(`door at ${d.mid.x.toFixed(1)},${d.mid.z.toFixed(1)}: peeked ${peeked}, door opened ${opened}, got there ${there} in ${t.toFixed(1)} s, said ${P.said.join(',')}`);
@@ -123,7 +123,7 @@ if (want(4)) verdict('seek another floor', await ev(() => {
     const s = f0.grid.nearestWalkable(30, 12, 6), e = f1.grid.nearestWalkable(36, 20, 6);
     const sx = (s[0] + 0.5) * 0.2, sz = (s[1] + 0.5) * 0.2, ex = (e[0] + 0.5) * 0.2, ez = (e[1] + 0.5) * 0.2;
     P.place(ex - 30, l1 * 4, ez, 0); // you, out of sight
-    { const q = G.world.floors.get(18).grid.nearestWalkable(40, 5, 6); G.game.tp((q[0] + 0.5) * 0.2, 72, (q[1] + 0.5) * 0.2, 0, 0); } // (not anywhere he can see)
+    { const q = G.world.floors.get(2).grid.nearestWalkable(40, 5, 6); G.game.tp((q[0] + 0.5) * 0.2, 8, (q[1] + 0.5) * 0.2, 0, 0); } // (not anywhere he can see)
     pa.place(sx, l0 * 4, sz, 0); pa.startSeek({ level: l1, x: ex, z: ez }, null); pa.lastSawP = null;
     let t = 0, maxStill = 0, still = 0, jumps = 0, last = pa.pos.clone();
     for (; t < 150; t += 1 / 30) {
@@ -185,15 +185,15 @@ if (want(6)) verdict('your death', await ev(() => {
 if (want(7)) verdict('hiding spots', await ev(() => {
   const G = __G, P = __P, pa = G.partner, rows = [], fails = [];
   P.reset();
-  const f = G.world.floors.get(3), w = f.grid.nearestWalkable(30, 20, 6), x = (w[0] + 0.5) * 0.2, z = (w[1] + 0.5) * 0.2;
-  pa.place(x, 12, z, 0); P.place(x + 2, 12, z, 0); P.idle(0.5);
+  const f = G.world.floors.get(1), w = f.grid.nearestWalkable(30, 20, 6), x = (w[0] + 0.5) * 0.2, z = (w[1] + 0.5) * 0.2;
+  pa.place(x, 4, z, 0); P.place(x + 2, 4, z, 0); P.idle(0.5);
   const first = pa.findCover();
-  pa.memory.add({ kind: 'hidFound', level: 3, x: first.x, z: first.z });
+  pa.memory.add({ kind: 'hidFound', level: 1, x: first.x, z: first.z });
   const second = pa.findCover();
   rows.push(`first choice ${first.x.toFixed(1)},${first.z.toFixed(1)}; after being found there: ${second ? second.x.toFixed(1) + ',' + second.z.toFixed(1) : 'none'}`);
   if (second && Math.hypot(second.x - first.x, second.z - first.z) < 1.8) fails.push('he picked the spot where he was found');
   // a spot that worked, a little further off, wins over a closer one
-  pa.memory.add({ kind: 'hidOk', level: 3, x: second.x, z: second.z });
+  pa.memory.add({ kind: 'hidOk', level: 1, x: second.x, z: second.z });
   const third = pa.findCover();
   rows.push(`after it worked at the second spot: ${third.x.toFixed(1)},${third.z.toFixed(1)} (ok ${third.ok || 0})`);
   if (!third.ok) fails.push('he did not go back to the spot that worked');

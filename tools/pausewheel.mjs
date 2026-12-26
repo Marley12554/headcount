@@ -5,7 +5,7 @@ const { ev, close } = await open({ w: 960, h: 540 });
 const r = await ev(() => {
   const G = __G, I = G.input, pa = G.partner, fails = [], rows = [];
   G.game.startHeadless(); G.game.powerOn(); G.monster.active = false; G.director.cool = 1e9; pa.enable(true);
-  const f = G.world.floors.get(3), w = f.grid.nearestWalkable(30, 20, 6); G.game.tp((w[0] + 0.5) * 0.2, f.y, (w[1] + 0.5) * 0.2, 0);
+  const f = G.world.floors.get(1), w = f.grid.nearestWalkable(30, 20, 6); G.game.tp((w[0] + 0.5) * 0.2, f.y, (w[1] + 0.5) * 0.2, 0);
   const step = (keys, extra = {}) => { I.keys = keys; Object.assign(I, extra); G.game.sim(1 / 30); pa.updateWheel(); I.endFrame(); };
   const cmds = []; const c0 = pa.command.bind(pa); pa.command = (id) => { cmds.push(id); return c0(id); };
   const tries = {
