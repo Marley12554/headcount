@@ -434,13 +434,14 @@ export class Partner {
         sh = lerp(sh, sh0, this.lightK); el = lerp(el, el0, this.lightK);
       }
       A.sh.rotation.x = sh + dk * 0.8; A.el.rotation.x = el;
-      A.sh.rotation.z = A.s * (0.08 + c * 0.1);
+      A.sh.rotation.z = A.s * (0.08 + c * 0.1) * (1 - dl * 0.7);
     }
     // standing, it isn't a statue: weight shifts from foot to foot, the torso turns a little with the head
     const st = clamp(1 - sp / 0.6, 0, 1);
     this.hips.rotation.z = Math.sin(G.t * 0.55 + 0.7) * 0.025 * st;
     this.hips.position.x = Math.sin(G.t * 0.55 + 0.7) * 0.012 * st;
-    this.torso.rotation.y = this.headYaw * 0.3 + Math.sin(G.t * 0.31) * 0.03 * st;
+    // (bent over in a low gap it stays square: turned to look at you, his hand swung out through the frame)
+    this.torso.rotation.y = (this.headYaw * 0.3 + Math.sin(G.t * 0.31) * 0.03 * st) * (1 - dl);
     this.head.rotation.y = this.headYaw * 0.7; this.head.rotation.x = this.headPitch + dk * 0.7; this.head.rotation.z = this.headRoll || 0;
     // mood on the chest light: calm blue, tense amber
     const m = this.mats;
