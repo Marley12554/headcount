@@ -33,6 +33,23 @@ svg.kc { stroke: #fffdf4; stroke-width: 2.2; stroke-linejoin: round; width: 1.15
 #hotName { position: absolute; left: 50%; bottom: calc(calc(86px * var(--ui)) + env(safe-area-inset-bottom)); transform: translateX(-50%); font-size: calc(15px * var(--ui)); letter-spacing: .04em; color: #efe6cc; text-shadow: 0 0 calc(4px * var(--ui)) #000, 0 0 calc(2px * var(--ui)) #000; white-space: nowrap; opacity: 0; transition: opacity .5s; }
 #hotName.show { opacity: .95; transition: opacity .1s; }
 body.invOpen #hotbar, body.invOpen #hotName { opacity: 0; }
+/* what to do next (objectives.js), top right: a box, and the words. Done: ticked, a line drawn through every line of it, and
+   greyed; then it goes and the next one comes in */
+#task { position: absolute; right: calc(calc(26px * var(--ui)) + env(safe-area-inset-right)); top: calc(calc(24px * var(--ui)) + env(safe-area-inset-top)); max-width: min(calc(330px * var(--ui)), 34vw); display: flex; align-items: flex-start; gap: calc(10px * var(--ui)); visibility: hidden; opacity: 0; transition: opacity .25s, visibility 0s .25s; font: 500 calc(17px * var(--ui))/1.32 'Helvetica Neue', Arial, sans-serif; letter-spacing: .01em; color: #f1ead6; text-shadow: 0 0 calc(5px * var(--ui)) rgba(0,0,0,.95), 0 0 calc(2px * var(--ui)) #000, 0 calc(1px * var(--ui)) calc(2px * var(--ui)) #000; }
+#task.show { visibility: visible; opacity: 1; transition: opacity .25s; }
+#task b { font-weight: inherit; text-wrap: balance; }
+#task span { background: linear-gradient(currentColor, currentColor) no-repeat 0 54%; background-size: 0 calc(1.6px * var(--ui)); }
+#task i { flex: none; box-sizing: border-box; width: calc(16px * var(--ui)); height: calc(16px * var(--ui)); margin-top: calc(3.4px * var(--ui)); border: calc(1.6px * var(--ui)) solid rgba(243,229,171,.8); border-radius: calc(3.5px * var(--ui)); box-shadow: 0 0 calc(4px * var(--ui)) rgba(0,0,0,.8), inset 0 0 calc(3px * var(--ui)) rgba(0,0,0,.6); }
+#task svg { display: block; width: 100%; height: 100%; overflow: visible; fill: none; stroke: #f3e5ab; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 17; stroke-dashoffset: 17; }
+#task.in { animation: taskIn .5s cubic-bezier(.2,.8,.3,1) both; }
+#task.quiet { animation: none; }
+#task.done { color: rgba(176,171,160,.8); transition: opacity .25s, color .5s .15s; }
+#task.done span { background-size: 100% calc(1.6px * var(--ui)); transition: background-size .42s cubic-bezier(.4,0,.2,1) .06s; }
+#task.done i { border-color: rgba(176,171,160,.7); transition: border-color .5s .3s; }
+#task.done svg { stroke-dashoffset: 0; transition: stroke-dashoffset .2s ease-out; }
+#task.out { opacity: 0; transform: translateX(calc(14px * var(--ui))); transition: opacity .4s, transform .4s ease-in; }
+#task.none { visibility: hidden; }
+@keyframes taskIn { from { opacity: 0; transform: translateX(calc(22px * var(--ui))); } to { opacity: 1; transform: none; } }
 /* on a phone too it sits at the bottom, between the stick and the buttons, clear of the home bar, and takes
    taps: the HUD goes over the touch controls (it lets every other touch through) */
 body.touch #hud { z-index: 6; }
@@ -351,6 +368,10 @@ body.touch #ptalk.whisper { font-size: calc(var(--say) * .9); color: rgba(196,21
 body.touch #ptalk.echo span { letter-spacing: .06em; }
 body.touch #lines > #caption { max-width: 78%; font-size: var(--say); letter-spacing: 0; } /* the top of the pile, up beside the crouch button */
 body.touch #hotName { font-size: 14px; white-space: nowrap; }
+/* on a phone the task sits under the row of small buttons, over the thumb's */
+body.touch #task { right: calc(20px + env(safe-area-inset-right)); top: calc(56px + env(safe-area-inset-top)); max-width: min(230px, 30vw); font-size: 14.5px; line-height: 1.25; gap: 7px; }
+body.touch #task i { width: 13px; height: 13px; margin-top: 2.6px; border-width: 1.4px; border-radius: 3px; }
+body.touch #task.done span { background-size: 100% 1.4px; }
 body.touch #hotbar .hs b { font-size: 9px; left: 3px; top: 2px; }
 body.touch #usePrompt .lbl { font-size: 15px; padding: 4px 9px; border-radius: 5px; }
 body.touch .pmark { font-size: 12px; letter-spacing: .03em; }

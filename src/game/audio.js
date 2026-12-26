@@ -615,6 +615,22 @@ const SOUNDS = {
     this.noiseBurst(d, t, { dur: 0.1, f: 3200, q: 0.6, vol: 0.06, a: 0.004 });
     this.noiseBurst(d, t, { dur: 0.08, f: 240, type: 'lowpass', q: 0.7, vol: 0.18, a: 0.003 });
   },
+  // a task done (objectives.js): a warm chord, rolled up slowly and left to ring. Soft-edged tones with hardly any overtones,
+  // and a lowpass over the lot, so there's no click at the start of it and nothing bright or fizzy in it
+  taskDone(d, t) {
+    const lp = this.filt('lowpass', 1500, 0.4); lp.connect(d);
+    // D, A, D, F sharp, A, and an E over the top: open and settled
+    [[146.83, 0.17, 0], [220, 0.15, 0.05], [293.66, 0.14, 0.1], [369.99, 0.12, 0.155], [440, 0.10, 0.215], [659.26, 0.05, 0.29]].forEach(([f, v, w], i) => {
+      const L = 2.5 - i * 0.16;
+      this.tone(lp, t + w, { f, dur: L, vol: v, a: 0.03 }); this.tone(lp, t + w, { f: f * 1.0025, dur: L * 0.9, vol: v * 0.4, a: 0.05 });
+      this.tone(lp, t + w, { f: f * 2, dur: L * 0.4, vol: v * 0.13, a: 0.02 });
+    });
+  },
+  // a new one: two low notes, felt rather than heard
+  taskNew(d, t) {
+    const lp = this.filt('lowpass', 1200, 0.4); lp.connect(d);
+    [[220, 0.13, 0], [329.63, 0.11, 0.13]].forEach(([f, v, w]) => { this.tone(lp, t + w, { f, dur: 0.75, vol: v, a: 0.025 }); this.tone(lp, t + w, { f: f * 2, dur: 0.3, vol: v * 0.12, a: 0.02 }); });
+  },
   clack(d, t) { this.noiseBurst(d, t, { dur: 0.03, f: 2000, q: 0.6, vol: 0.9 }); this.thump(d, t, { f: 80, vol: 0.9, dur: 0.18 }); this.tone(d, t, { f: 640, dur: 0.12, vol: 0.12, type: 'triangle' }); },
   tubeOn(d, t) { for (let i = 0; i < 5; i++) this.clicks(d, t + i * 0.12 + Math.random() * 0.1, 1, { f: 4000, vol: 0.18 }); this.tone(d, t + 0.6, { f: 120, dur: 1.2, vol: 0.05, type: 'sawtooth', a: 0.1, curve: 'lin' }); },
   ding(d, t) { [1046, 1569, 2093, 2637].forEach((f, i) => this.tone(d, t, { f, dur: 1.8 - i * 0.3, vol: [0.18, 0.08, 0.05, 0.03][i] })); },
