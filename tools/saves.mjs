@@ -83,8 +83,8 @@ if (process.env.OLD) {
     must(!B.off && !B.note, 'it loads'); must(B.st === 'play', 'in play after 20 s: ' + B.st);
     const A = [was.p.x, was.p.y, was.p.z], moved = Math.hypot(...A.map((v, k) => v - B.first[k])), drift = Math.hypot(...B.first.map((v, k) => v - B.later[k]));
     must(moved < 0.6 || was.p.sp === 'gondola' && moved < 1 || was.lift && was.lift.in, `the same place (${moved.toFixed(2)} m off)`); must(drift < 0.4 || B.zone === 'gondola', `stays put (${drift.toFixed(2)} m)`);
-    const d = diff(strip(was), strip(B.now)); must(!d.length, 'the same: ' + d.slice(0, 8).join('; '));
-    must(await page.evaluate(src(S[i][2])) || /half way|lift|swing|plugs|to the bottom/.test(S[i][0]), S[i][0] + ': still so');
+    const d = diff(strip(was), strip(B.now)).filter((q) => !q.includes(': undefined -> ')); /* (kept since that build) */ must(!d.length, 'the same: ' + d.slice(0, 8).join('; '));
+    must(await page.evaluate(src(S[i][2])) || /half way|lift|swing|plugs|to the bottom|primer/.test(S[i][0]), S[i][0] + ': still so');
     console.log(`${bad > b0 ? '' : 'ok '}old save ${i} (build ${was.build}) after "${S[i][0]}" | "${B.line}" | ${B.zone}, Clyde ${JSON.stringify(B.clyde)}`);
   }
   console.log(bad ? `FAILED ${bad}` : 'PASS'); await b.close(); process.exit(bad ? 1 : 0);

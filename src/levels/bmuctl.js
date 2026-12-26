@@ -51,13 +51,14 @@ export function platformControls(floor, B, ST, { BX, BZ, px, onOut }) {
     for (let left = dt; left > 1e-6;) {
       const h = Math.min(left, 1 / 120); left -= h; let acc = 0;
       if (st === 1) {
-        const w0 = ST.w; ST.w = clamp(ST.w + (on ? GO : -(there && !ST.trip ? COAST : HOLD)) * h, 0, FAST); acc = (ST.w - w0) / h; ST.s = Math.min(UP_T + OUT_T, ST.s + ST.w * h * OUT_T / Math.PI);
+        const w0 = ST.w; ST.w = clamp(ST.w + (on ? GO : -(there ? COAST : HOLD)) * h, 0, FAST); acc = (ST.w - w0) / h; ST.s = Math.min(UP_T + OUT_T, ST.s + ST.w * h * OUT_T / Math.PI);
         if (ST.s >= UP_T + OUT_T - 1e-6) { // the end of its travel: gently, if you let go in time
           const k = clamp(ST.w / FAST, 0, 1); ST.qv = clamp(ST.qv + ST.w * R / L, -0.92, 0.92); ST.w = 0; ST.s = UP_T + OUT_T; letGo = true; motorOn(false);
           if (k > 0.3) { knock(k * 0.8, motorPos); at.shake = 0.006 * k; } else G.audio.play('clack', { pos: motorPos, vol: 0.5 }); break;
         }
       } else ST.w = 0;
-      const wind = ST.s > 0.4 ? 0.014 * Math.sin(gust * 1.1) + 0.01 * Math.sin(gust * 2.3 + 1) : 0; gust += h;
+      const wind = ST.s > 0.4 ? 0.012 * Math.sin(gust * 1.1) + 0.012 * Math.sin(gust * 4.1 + 1) : 0; // (nowhere near the rate it swings at, or it never hangs still)
+      gust += h;
       ST.qv += (-W2 * (ST.q - wind) - 2 * DAMP * Math.sqrt(W2) * ST.qv - acc * R / L) * h; ST.q += ST.qv * h;
     }
     if (st === 0 && on) { ST.s = Math.min(UP_T, ST.s + dt); if (ST.s >= UP_T) { letGo = true; motorOn(false); G.audio.play('clack', { pos: motorPos, vol: 0.6 }); } }
