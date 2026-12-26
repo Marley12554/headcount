@@ -204,7 +204,7 @@ export class Stairwell {
 
     }
     // ceiling at top & pit floor
-    B.box('ce_conc', (S.x0 + S.x1) / 2, yt, (S.z0 + S.z1) / 2, S.x1 - S.x0, 0.2, S.z1 - S.z0);
+    B.box('ce_conc', (S.x0 + S.x1) / 2, yt - 0.006, (S.z0 + S.z1) / 2, S.x1 - S.x0, 0.2, S.z1 - S.z0);
     // the bottom of the well: the lowest floor's concrete carries on under the first flights and the well (the
     // landing slab only covers the landing), so looking down over the rail you see a floor, not a black void;
     // a floor drain in the corner under the return flight, and a strip of dust and grit along the walls
