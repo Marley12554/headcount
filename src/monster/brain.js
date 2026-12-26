@@ -598,6 +598,9 @@ export class Brain {
   // walk to a place anywhere in the building. speed in m/s; sneak keeps it out of your sight where it can
   // stairs: { via, cost } says which stairwell to take, or how much it would rather not take each (see planRoute)
   go(dest, { speed = 1.2, sneak = false, stopAt = 0.45, stairs = null } = {}) {
+    // (off the edge of the roof, at the gate: as far as the edge, where it can look over. It stopped some way short, looked at
+    // nothing and went away: you could stand there for good, a little way down)
+    if (dest && dest.where === 'floor' && dest.level === ROOF && dest.z < GATE_Z) { dest = { ...dest, z: GATE_Z }; stopAt = Math.min(stopAt, 0.45); }
     this.goOpts = { speed, sneak, stopAt, stairs };
     this.legs = this.shutOut(dest) ? null : this.planLegs(dest);
     this.li = 0; this.legPath = null; this.dest = dest;
@@ -1381,7 +1384,7 @@ export class Brain {
       if (dA < 1.4 && dA < d && Math.abs(pa.pos.y - mo.pos.y) < 1.2 && !mo.blockedTo(pa.pos)) { mo.takePartner(pa); return; }
     }
     // you're on the way down, or half way on to it: it leans out through the open gate and has you
-    if (prey === p && d < 1.75 && dy < 1.25 && mo.level === ROOF && atTheGate(p.pos) && Math.abs(mo.pos.x - p.pos.x) < 0.7 && G.state === 'play' && !mo.blockedTo(p.pos)) { mo.kill(); return; }
+    if (prey === p && d < 2.1 && dy < 1.25 && mo.level === ROOF && atTheGate(p.pos) && Math.abs(mo.pos.x - p.pos.x) < 0.7 && G.state === 'play' && !mo.blockedTo(p.pos)) { mo.kill(); return; }
     // in reach, nothing between: take them
     if (d < 0.95 && dy < 1.2 && G.state === 'play' && !mo.blockedTo(prey.pos)) { if (prey === p) mo.kill(); else mo.takePartner(prey); return; }
     if (seen && d < 3.2 && dy < 0.8 && this.where === 'floor' && mo.floor && mo.floor.grid.walkLine(mo.pos.x, mo.pos.z, prey.pos.x, prey.pos.z) && !mo.blockedTo(prey.pos)) {
