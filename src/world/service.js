@@ -76,9 +76,25 @@ export function buildService(ext, B) {
     const t = canvasTex(1024, 360, (c, W, H) => { c.fillStyle = '#efe7cc'; c.fillRect(0, 0, W, H); c.fillStyle = '#1b2a3a'; c.fillRect(12, 12, W - 24, H - 24); c.fillStyle = '#f4eeda'; c.beginPath(); c.moveTo(48, 180); c.lineTo(168, 86); c.lineTo(168, 148); c.lineTo(236, 148); c.lineTo(236, 212); c.lineTo(168, 212); c.lineTo(168, 274); c.fill(); c.textAlign = 'left'; c.font = 'bold 108px Arial'; c.fillText('SERVICE', 276, 138); c.fillText('ENTRANCE', 276, 248); c.font = 'bold 44px Arial'; c.fillText('ALL DELIVERIES', 280, 312); });
     B.push(x, 0, z, Math.PI);
     for (const s of [-0.9, 0.9]) B.box('lamp_pole', s, -0.05, -0.02, 0.1, y - h / 2 + 0.1, 0.1);
-    B.box('steel_dark', 0, y - h / 2 - 0.03, 0, w + 0.06, h + 0.06, 0.18); B.plane(new THREE.MeshStandardMaterial({ map: t, color: 0x555555, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 1.25, roughness: 0.5 }), 0, y, 0.09, w, h, 0);
+    B.box('steel_dark', 0, y - h / 2 - 0.03, 0, w + 0.06, h + 0.06, 0.18); B.plane(new THREE.MeshBasicMaterial({ map: t, color: 0xdadada }), 0, y, 0.09, w, h, 0);
     B.pop(); ext.box(x - 1.4, z - 0.12, x + 1.4, z + 0.12, 2.05);
     ext.fx({ x, y: 1.3, z: z - 0.9, color: 0xdfe6f2, intensity: 7, dist: 8, flicker: 'steady', on: true });
+  }
+  // and where the way in from the road meets the front drive, the site's direction sign: deliveries one way, visitors the
+  // other. It's lit from inside (so the flashlight doesn't wash it out: the face takes no light), and it's the first thing in front of you when you get out of the car
+  {
+    const x = 30.55, z = -32.4, w = 1.9, h = 0.86, y = 1.42;
+    const t = canvasTex(1024, 464, (c, W, H) => {
+      c.fillStyle = '#efe7cc'; c.fillRect(0, 0, W, H); c.fillStyle = '#1b2a3a'; c.fillRect(12, 12, W - 24, H - 24); c.fillStyle = '#efe7cc'; c.fillRect(40, 268, W - 80, 6);
+      const arrow = (ax, ay, d) => { c.beginPath(); c.moveTo(ax - 80 * d, ay); c.lineTo(ax, ay - 62); c.lineTo(ax, ay - 22); c.lineTo(ax + 70 * d, ay - 22); c.lineTo(ax + 70 * d, ay + 22); c.lineTo(ax, ay + 22); c.lineTo(ax, ay + 62); c.fill(); };
+      c.fillStyle = '#f4eeda'; c.textAlign = 'left'; c.font = 'bold 92px Arial'; c.fillText('SERVICE', 236, 124); c.fillText('ENTRANCE', 236, 224); arrow(132, 144, 1);
+      c.font = 'bold 72px Arial'; c.fillText('VISITOR PARKING', 56, 384); arrow(870, 360, -1);
+    });
+    const gy = ext.ground(x, z);
+    B.push(x, gy, z, Math.PI + 0.3);
+    for (const s of [-0.72, 0.72]) B.box('lamp_pole', s, -0.1, -0.02, 0.08, y - h / 2 + 0.15, 0.08);
+    B.box('steel_dark', 0, y - h / 2 - 0.03, 0, w + 0.06, h + 0.06, 0.16); B.plane(new THREE.MeshBasicMaterial({ map: t, color: 0xb4b4b4 }), 0, y, 0.082, w, h, 0);
+    B.pop(); for (const s of [-0.72, 0, 0.72]) ext.circles.push({ x: x - Math.cos(0.3) * s, z: z + Math.sin(0.3) * s, r: 0.2 });
   }
   post(48.4, 1.0, Math.PI, board({ w: 256, h: 320, bg: '#d9d3bd', fg: '#7e1712', lines: ['NO', 'PARKING', 'KEEP RAMP', 'CLEAR'], font: 'bold 44px Arial', border: '#7e1712' }), 0.44, 0.55, 1.6);
 }

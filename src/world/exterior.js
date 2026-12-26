@@ -821,13 +821,10 @@ export class Exterior {
     for (const z of [28.85, 33.15]) B.box('steel_dark', 47.79, -0.668, z, 0.38, 0.06, 0.06);
     B.box('yellow_metal', 49.5, -4, 29.4, 0.25, 1.0, 0.25); B.box('yellow_metal', 49.5, -4, 32.6, 0.25, 1.0, 0.25);
     this.circles.push({ x: 49.5, z: 29.4, r: 0.18 }, { x: 49.5, z: 32.6, r: 0.18 });
-    // at the top of the ramp: a clearance bar over it with what's down there, and a post by the entrance pointing round to it
-    for (const x of [48.75, 53.3]) { B.cyl('steel_dark', x, 1.6, 12.3, 0.05, 0.05, 3.2, 12); this.circles.push({ x, z: 12.3, r: 0.1 }); }
-    B.box('yellow_metal', 51.02, 2.95, 12.3, 4.6, 0.12, 0.1);
-    const face = (lines, x, y, z, w, h) => B.plane(new THREE.MeshStandardMaterial({ map: label('', { w: 1024, h: Math.round(1024 * h / w), bg: '#1f2a33', fg: '#e8e4da', lines, font: 'bold 82px Arial', grime: 0.25 }), roughness: 0.6 }), x, y, z, w, h, Math.PI);
-    B.box('steel_dark', 51.02, 2.38, 12.3, 2.6, 0.56, 0.05); face(['SERVICE BAY', 'DELIVERIES AND STAFF'], 51.02, 2.66, 12.27, 2.54, 0.5);
+    // a post by the front entrance pointing round to the ramp (the frame, lights and signs at its top are in service.js)
+    const face = (lines, x, y, z, w, h) => B.plane(new THREE.MeshStandardMaterial({ map: label('', { w: 1024, h: Math.round(1024 * h / w), bg: '#1b2a3a', fg: '#f4eeda', lines, font: 'bold 82px Arial', grime: 0.25 }), roughness: 0.6 }), x, y, z, w, h, Math.PI);
     B.cyl('steel_dark', 42.6, 0.95, -1.6, 0.035, 0.035, 1.9, 12); this.circles.push({ x: 42.6, z: -1.6, r: 0.08 });
-    B.box('steel_dark', 42.6, 1.42, -1.6, 1.3, 0.46, 0.04); face(['\u2190  SERVICE BAY', 'DOWN THE RAMP'], 42.6, 1.65, -1.625, 1.24, 0.4);
+    B.box('steel_dark', 42.6, 1.42, -1.6, 1.3, 0.46, 0.04); face(['\u2190  SERVICE ENTRANCE', 'DOWN THE RAMP'], 42.6, 1.65, -1.625, 1.24, 0.4);
     // -------- back: service lane and loading dock --------
     // dock platform, from the back wing's end wall
     B.box('wall_conc', 36.8, 0, 37.4, 14.4, 1.2, 3.6);

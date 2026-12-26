@@ -1,11 +1,12 @@
 // Clyde left outside, the way it happened in a playtest: you went in through the side door, he ended up in the
 // narrow walk between the tower and the garage ramp wall, pressing at the windows towards you, and an order
 // given right next to him out there got "Get me on the same floor first."
-//   1. stuck in the walk: you're inside; he finds his own way round to the side door and in, on foot
-//   2. off your line outside: from the far end of the plaza, behind the fountain, he walks round to the door and in
+//   (the way in is the ramp and the shutter at its foot now; what's outside is the same)
+//   1. stuck in the walk: you're inside; he finds his own way round to the ramp, down it and in, on foot
+//   2. off your line outside: from the far end of the plaza, behind the fountain, he walks round to the ramp and in
 //   3. an order outside: you're beside him out there; Search somewhere out there is done, not refused, and Stay close
 //      brings him off the wall to you
-//   4. your walk: you go up the walk to its end and back out and in through the side door; he follows you in
+//   4. your walk: you go up the walk to its end and back out and down the ramp and in; he follows you in
 //   5. you go round and round the thin things out there (lights, flagpoles, the car, a fence end), double back and leave
 // usage: npm run dev && CHROME_PATH=... node tools/clydeoutside.mjs [only=1,2,...]
 import { open } from './harness.mjs';
@@ -38,8 +39,8 @@ await ev(() => {
   };
   P.pa = () => { const a = G.partner; return `${a.pos.x.toFixed(2)},${a.pos.z.toFixed(2)} ${a.zone ? a.zone.kind : '-'} ${a.mode}`; };
   P.said = []; const pa = G.partner, s0 = pa.say.bind(pa); pa.say = (k, o) => { P.said.push(k); return s0(k, o); };
-  P.inside = () => { const a = G.partner; return a.zone && a.zone.kind === 'floor' && a.zone.level === 0; };
-  P.reset = () => { P.quiet(); pa.enable(true); pa.searchCool = 1e9; P.said.length = 0; P.W.teleports = 0; };
+  P.inside = () => { const a = G.partner; return a.zone && a.zone.kind === 'floor' && a.zone.level === -1; };
+  P.reset = () => { P.quiet(); G.setFlag('sealed', false); G.world.ext.way.set(1, false); pa.enable(true); pa.searchCool = 1e9; P.said.length = 0; P.W.teleports = 0; };
 });
 const log = (s) => console.log(s);
 let failed = 0;
@@ -48,8 +49,8 @@ const verdict = (name, r) => { r.rows.forEach((s) => log('  ' + s)); if (r.fails
 if (want(1)) verdict('stuck in the walk', await ev(() => {
   const G = __G, P = __P, pa = G.partner, rows = [], fails = [];
   P.reset();
-  // you're in the lobby by the windows, just inside from the walk
-  P.place(45.2, 0, 18, -Math.PI / 2);
+  // you're in the bay, just inside the shutter
+  P.place(43, -4, 31, -Math.PI / 2);
   pa.place(48.25, -0.15, 22, Math.PI / 2); pa.setMode('follow'); pa.map.learnAll(); pa.told(); // (he came this way with you)
   const t = P.idle(45, () => P.inside() && Math.hypot(pa.pos.x - G.player.pos.x, pa.pos.z - G.player.pos.z) < 4);
   rows.push(`after ${t.toFixed(1)} s: Clyde ${P.pa()}, ${P.W.teleports} jumps`);
@@ -58,10 +59,10 @@ if (want(1)) verdict('stuck in the walk', await ev(() => {
   return { rows, fails };
 }));
 
-if (want(2)) verdict('round to the door from the plaza', await ev(() => {
+if (want(2)) verdict('round to the ramp from the plaza', await ev(() => {
   const G = __G, P = __P, pa = G.partner, rows = [], fails = [];
   P.reset();
-  P.place(42, 0, 8.5, -Math.PI / 2);
+  P.place(43, -4, 31, -Math.PI / 2);
   pa.place(8, -0.15, -10, 0); pa.setMode('follow'); pa.map.learnAll(); pa.told();
   const t = P.idle(60, () => P.inside());
   rows.push(`after ${t.toFixed(1)} s: Clyde ${P.pa()}, ${P.W.teleports} jumps`);
@@ -95,11 +96,11 @@ if (want(3)) verdict('an order outside', await ev(() => {
   return { rows, fails };
 }));
 
-if (want(4)) verdict('up the walk and in', await ev(() => {
+if (want(4)) verdict('up the walk, down the ramp and in', await ev(() => {
   const G = __G, P = __P, pa = G.partner, rows = [], fails = [];
   P.reset();
   P.place(50, -0.15, 4, Math.PI); pa.place(50.5, -0.15, 2.5, Math.PI); pa.setMode('follow'); P.idle(1);
-  const legs = [[48.3, 12.5], [48.3, 26.5], [48.3, 12.5], [49.4, 8.5], [46.4, 8.5], [42, 8.5]];
+  const legs = [[48.3, 12.5], [48.3, 26.5], [48.3, 12.5], [48.3, 10.6], [51, 10.6], [51, 20], [50.6, 30.6], [46.2, 31], [41.5, 31]];
   for (const [x, z] of legs) if (!P.walkTo(x, z)) { fails.push(`you got stuck going to ${x},${z}`); break; }
   const t = P.idle(25, () => P.inside() && pa.pos.x < 46);
   rows.push(`${t.toFixed(1)} s after you were in: Clyde ${P.pa()}, ${P.W.teleports} jumps`);
