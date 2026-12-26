@@ -268,13 +268,24 @@ export class Audio {
   setListener(pos, fwd, up) {
     if (!this.ok) return;
     const l = this.listener, t = this.ctx.currentTime;
-    if (l.positionX) {
+    // moved smoothly between frames, the browser works out where every placed sound is afresh for each single sample: with the
+    // crickets all round you that was most of the sound's work outside. Out there, unless something that runs on (an engine, a
+    // motor) is close by, it's put in place once a frame instead, which moves nothing you can hear at those distances
+    const step = !!this.outdoors && !this.nearLoop(pos);
+    if (l.positionX && step) {
+      const v = [[l.positionX, pos.x], [l.positionY, pos.y], [l.positionZ, pos.z], [l.forwardX, fwd.x], [l.forwardY, fwd.y], [l.forwardZ, fwd.z], [l.upX, up.x], [l.upY, up.y], [l.upZ, up.z]];
+      const first = !this.stepping; if (first) for (const [q] of v) q.cancelScheduledValues(0);
+      for (const [q, x] of v) if (first || Math.abs(q.value - x) > 1e-5) q.value = x; // (all of them at first, moved or not: one only cancelled goes on being worked out per sample)
+    } else if (l.positionX) {
       l.positionX.setTargetAtTime(pos.x, t, 0.02); l.positionY.setTargetAtTime(pos.y, t, 0.02); l.positionZ.setTargetAtTime(pos.z, t, 0.02);
       l.forwardX.setTargetAtTime(fwd.x, t, 0.02); l.forwardY.setTargetAtTime(fwd.y, t, 0.02); l.forwardZ.setTargetAtTime(fwd.z, t, 0.02);
       l.upX.setTargetAtTime(up.x, t, 0.02); l.upY.setTargetAtTime(up.y, t, 0.02); l.upZ.setTargetAtTime(up.z, t, 0.02);
     } else { l.setPosition(pos.x, pos.y, pos.z); l.setOrientation(fwd.x, fwd.y, fwd.z, up.x, up.y, up.z); }
-    this.lpos = pos;
+    this.stepping = step; this.lpos = pos; const q = this.lis || (this.lis = { p: {}, f: {}, u: {} }); for (const [a, b] of [[q.p, pos], [q.f, fwd], [q.u, up]]) { a.x = b.x; a.y = b.y; a.z = b.z; }
+    this.farAim();
   }
+  // is a sound that runs on, and is turned up, within 12 m?
+  nearLoop(p) { for (const q of this.running || []) if (q.v > 1e-3 && Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z) < 12) return true; return false; }
   // ---------- building blocks ----------
   src(buf, loop = false, rate = 1) { const s = this.ctx.createBufferSource(); s.buffer = buf; s.loop = loop; s.playbackRate.value = rate; if (!loop) s.loopStart = 0; return s; }
   filt(type, f, q = 1) { const b = this.ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; }
@@ -450,17 +461,36 @@ export class Audio {
     this.cricketOn = this.cricketOn || new Set();
     const ctx = this.ctx, bus = this.loops.crickets.lp;
     const add = (pt, buf, far, i) => {
-      const s = this.src(buf, true, 0.985 + ((i * 37) % 11) * 0.003); // a slightly different speed each: no two loops line up
+      const s = this.src(buf, true, 0.985 + ((i * 37) % 11) * 0.003), g = this.gain(far ? 0.9 : 1); // a slightly different speed each: no two loops line up
+      s.connect(g); s.start(0, (i * 1.37) % buf.duration);
+      if (far) {
+        // the far ring needs no more than how loud in each ear. The browser's own panner worked that out afresh for every single
+        // sample, for each of the sixteen; here it's once a frame, by the same sum, and comes out the same
+        if (!this.farIn) { this.farIn = ctx.createChannelMerger(2); this.farIn.connect(bus); this.farSet = []; }
+        const l = this.gain(0), r = this.gain(0); g.connect(l); g.connect(r); l.connect(this.farIn, 0, 0); r.connect(this.farIn, 0, 1);
+        this.farSet.push({ pt, l: l.gain, r: r.gain, vl: -1, vr: -1 }); this.farAim();
+        return;
+      }
       const p = ctx.createPanner();
-      p.panningModel = far ? 'equalpower' : 'HRTF'; p.distanceModel = 'inverse';
-      p.refDistance = far ? 14 : 4; p.rolloffFactor = 1; p.maxDistance = 400;
+      p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = 4; p.rolloffFactor = 1; p.maxDistance = 400;
       if (p.positionX) { p.positionX.value = pt.x; p.positionY.value = pt.y; p.positionZ.value = pt.z; } else p.setPosition(pt.x, pt.y, pt.z);
-      const g = this.gain(far ? 0.9 : 1);
-      s.connect(g); g.connect(p); p.connect(bus);
-      s.start(0, (i * 1.37) % buf.duration);
+      g.connect(p); p.connect(bus);
     };
     spots.near.forEach((pt, i) => { const j = near[i % near.length]; if (j.buf && !this.cricketOn.has('n' + i)) { this.cricketOn.add('n' + i); add(pt, j.buf, false, i); } });
     spots.far.forEach((pt, i) => { const j = far[i % far.length]; if (j.buf && !this.cricketOn.has('f' + i)) { this.cricketOn.add('f' + i); add(pt, j.buf, true, i + 50); } });
+  }
+  // the far crickets in each ear, for where you are and which way you face: a panner's 'equalpower' and 'inverse' (reference 14 m)
+  farAim() {
+    const L = this.lis; if (!this.farSet || !L || this.loops.crickets.off) return;
+    const t = this.ctx.currentTime, { p, f, u } = L, rx = f.y * u.z - f.z * u.y, ry = f.z * u.x - f.x * u.z, rz = f.x * u.y - f.y * u.x, rl = Math.hypot(rx, ry, rz) || 1;
+    const ux = ry * f.z - rz * f.y, uy = rz * f.x - rx * f.z, uz = rx * f.y - ry * f.x; // up, squared to the way you face
+    for (const s of this.farSet) {
+      let x = s.pt.x - p.x, y = s.pt.y - p.y, z = s.pt.z - p.z; const d = Math.hypot(x, y, z) || 1, n = 1 / (Math.hypot(ux, uy, uz) || 1), k = (x * ux + y * uy + z * uz) * n;
+      x -= k * ux * n; y -= k * uy * n; z -= k * uz * n;
+      const m = Math.hypot(x, y, z) || 1, side = Math.max(-1, Math.min(1, (x * rx + y * ry + z * rz) / (rl * m))), a = (Math.asin(side) / Math.PI + 0.5) * Math.PI / 2, g = 14 / Math.max(14, d), vl = Math.cos(a) * g, vr = Math.sin(a) * g;
+      if (Math.abs(vl - s.vl) > 2e-4 || s.vl < 0) { if (s.vl < 0) s.l.value = vl; else s.l.setTargetAtTime(vl, t, 0.02); s.vl = vl; }
+      if (Math.abs(vr - s.vr) > 2e-4 || s.vr < 0) { if (s.vr < 0) s.r.value = vr; else s.r.setTargetAtTime(vr, t, 0.02); s.vr = vr; }
+    }
   }
   cricketTone(f) { const c = this.ok && this.loops.crickets; if (c && !c.off) c.lp.frequency.setTargetAtTime(f, this.ctx.currentTime, 0.5); }
   // how loud a bed is (called every frame). One that has faded right out is unplugged: turned down to nothing it was still
@@ -501,12 +531,13 @@ export class Audio {
     const L = LOOPS[kind];
     if (L) L.call(this, g, nodes);
     g.gain.setTargetAtTime(vol, ctx.currentTime, 0.3);
+    const me = { v: vol, x: pos.x, y: pos.y, z: pos.z }; (this.running || (this.running = new Set())).add(me);
     return {
-      set: (v, tc = 0.3) => g.gain.setTargetAtTime(v, ctx.currentTime, tc),
-      move: (v) => set(v),
+      set: (v, tc = 0.3) => { me.v = v; g.gain.setTargetAtTime(v, ctx.currentTime, tc); },
+      move: (v) => { me.x = v.x; me.y = v.y; me.z = v.z; set(v); },
       occl: (o) => lp.frequency.setTargetAtTime(20000 - o * 19000, ctx.currentTime, 0.2),
       param: (k, v) => { for (const n of nodes) if (n.key === k) n.apply(v); },
-      stop: (tc = 0.3) => { g.gain.setTargetAtTime(0, ctx.currentTime, tc); setTimeout(() => nodes.forEach((n) => { try { n.stop && n.stop(); } catch (e) {} }), 2000); },
+      stop: (tc = 0.3) => { this.running.delete(me); g.gain.setTargetAtTime(0, ctx.currentTime, tc); setTimeout(() => nodes.forEach((n) => { try { n.stop && n.stop(); } catch (e) {} }), 2000); },
     };
   }
 }

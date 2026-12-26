@@ -28,9 +28,7 @@ const r = await ev(async () => {
     a.placeCrickets(spots); a.buildStep(0, true);
     const lv = G.game.cricketBus(zone);
     a.loops.crickets.g.gain.value = lv; a.loops.crickets.lp.frequency.value = lpf;
-    const l = off.listener;
-    l.positionX.value = P[0]; l.positionY.value = P[1]; l.positionZ.value = P[2];
-    l.forwardX.value = F[0]; l.forwardY.value = 0; l.forwardZ.value = F[1]; l.upX.value = 0; l.upY.value = 1; l.upZ.value = 0;
+    a.outdoors = zone === 'outside'; for (let i = 0; i < 2; i++) a.setListener({ x: P[0], y: P[1], z: P[2] }, { x: F[0], y: 0, z: F[1] }, { x: 0, y: 1, z: 0 });
     if (zone === 'outside') for (let i = 0; i < 4; i++) a.play('step', { surface: 'pavement', v: 1, run: 0, foot: i & 1, vol: 3.2, pos: { x: P[0] + 0.11, y: P[1] - 1.57, z: P[2] }, rev: 0.6, delay: 6.0 + i * 0.5 });
     const buf = await off.startRendering();
     const L = buf.getChannelData(0), R = buf.getChannelData(1);

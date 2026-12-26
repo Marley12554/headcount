@@ -452,7 +452,7 @@ export class Game {
     if (!G.rain) {
       // a clear, still night: no rain anywhere, no wind but a breath of it on the roof, and the crickets out
       // in the trees, loud outside, faint through the glass near the ground, gone higher up and below
-      const out = k === 'outside' || k === 'gondola' || L >= ROOF;
+      const out = k === 'outside' || k === 'gondola' || L >= ROOF; A.outdoors = out && k !== 'stair';
       v.rainHi = 0; v.rainLo = 0; v.rainIn = 0;
       v.wind = L >= ROOF && k !== 'stair' ? 0.12 : k === 'gondola' ? 0.1 : 0;
       // (the loop's own level is 0.12 rms: 0.065 puts them near -42 dB outside, under the footsteps at about -29)

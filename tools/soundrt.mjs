@@ -19,7 +19,7 @@ await ev(async ([slow, notap]) => {
   await ctx.audioWorklet.addModule('data:text/javascript;base64,' + btoa(src));
   const n = new AudioWorkletNode(ctx, 'tap', { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 2, channelCountMode: 'explicit' }); window.__tap = []; n.port.onmessage = (e) => __tap.push(e.data); A.gate.connect(n); window.__tapNode = n; }
   window.__log = []; const sc = A.startCrickets.bind(A); A.startCrickets = () => { const n = A.cricketOn ? A.cricketOn.size : 0; sc(); if (A.cricketOn && A.cricketOn.size > n) __log.push([+ctx.currentTime.toFixed(3), 'crickets+' + (A.cricketOn.size - n)]); }; const p = A.play.bind(A); A.play = (k, o) => { __log.push([+(ctx.currentTime).toFixed(3), k]); return p(k, o); };
-  window.__fr = 0; const r = G.renderer.render; G.renderer.render = (...a) => { __fr++; if (slow) { const e = performance.now() + slow; while (performance.now() < e); } return r(...a); };
+  window.__fr = 0; const r = G.renderer.render.bind(G.renderer); G.renderer.render = (...a) => { __fr++; if (slow) { const e = performance.now() + slow; while (performance.now() < e); } return r(...a); };
 }, [slow, 'notap' in arg]);
 const key = (k, d) => page.keyboard[d ? 'down' : 'up'](k), wait = (s) => new Promise((r) => setTimeout(r, s * 1000));
 const mark = () => ev(() => { const c = __G.audio.ctx, q = c.playbackStats; return { out: c.outputLatency, base: c.baseLatency, t: c.currentTime, w: performance.now() / 1000, fr: __fr, late: q ? q.underrunEvents : -1, lateFor: q ? q.underrunDuration : -1 }; });
