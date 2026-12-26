@@ -266,6 +266,8 @@ body.touch #paper { width: min(calc(560px * var(--ui)), 86vw); padding: calc(26p
 body.working #work { display: flex; }
 #work .ask { display: flex; flex-direction: column; align-items: center; gap: calc(9px * var(--ui)); transition: opacity .15s; }
 #work .ask div { display: flex; align-items: center; gap: calc(10px * var(--ui)); }
+#work .ask { position: relative; isolation: isolate; }
+#work .ask::before { content: ''; position: absolute; z-index: -1; inset: calc(-20px * var(--ui)) calc(-60px * var(--ui)); background: radial-gradient(closest-side, rgba(8,7,5,.72), rgba(8,7,5,.5) 55%, rgba(8,7,5,0)); } /* (readable on a pale wall under the flashlight) */
 #work.none .ask { opacity: 0; }
 #work b { font: 500 calc(18px * var(--ui))/1.25 'Helvetica Neue', Arial, sans-serif; }
 #work.drop b { color: #ffd98a; }

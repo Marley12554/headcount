@@ -162,7 +162,8 @@ export function boarded(floor, wc, X, zc, { opened, knock }) {
   const TIP = new THREE.Vector3(0, -0.105, -0.585); // the claw, from the fist
   function hands() {
     if (arm) return; arm = new THREE.Group(); const fist = buildHand(GRIP.bar); fist.scale.setScalar(1.12);
-    const bar = new THREE.Group(), src = G.viewmodel.model('crowbar'); if (src) bar.add(src.clone(true)); bar.position.set(0, 0, -0.16); bar.rotation.y = -Math.PI / 2; arm.add(fist, bar);
+    const bar = new THREE.Group(), src = G.viewmodel.model('crowbar'); if (src) { const c = src.clone(true); c.position.set(0, 0, 0); c.rotation.set(0, 0, 0); c.visible = true; bar.add(c); } // (without how it sits in your hand elsewhere)
+    bar.position.set(0, 0, -0.16); bar.rotation.y = -Math.PI / 2; arm.add(fist, bar);
     arm.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } }); rig.add(arm);
   }
   // held ready, drawn right back, and (worked out from where it lands) in the board
