@@ -10,7 +10,7 @@ export const walk = ([mode, seed, mins, clyde, floor, power, tower, climb, react
     const G = __G, I = G.input, mo = G.monster, B = mo.brain, p = G.player;
     if (resume) G.debug = true; else {
     if (G.saves) { document.getElementById('startBtn').click(); G.game.settings.partner = clyde; } G.game.startHeadless(); if (G.partner) G.partner.enable(clyde);
-    if (first) { G.world.ext.way.set(0, true); G.world.floors.get(-1).lockdown(); G.game.tp(41, -4, 31, Math.PI / 2, 0); if (clyde) G.partner.place(43, -4, 31, 0); } else G.game.tp(45.4, 0, 8.5, Math.PI / 2, 0); } G.flashlight.on = true; if (!first) G.checkpoint = { x: 45.4, y: 0, z: 8.5, yaw: Math.PI / 2 };
+    if (first) { G.world.ext.way.set(0, true); G.world.floors.get(-1).lockdown(); G.game.tp(41, -4, 31, Math.PI / 2, 0); if (clyde) G.partner.place(43, -4, 31, 0); } else G.game.tp(45.4, 0, 8.5, Math.PI / 2, 0); } G.flashlight.on = true; if (!first) G.checkpoint = { L: -1, x: 32.4, y: -4, z: 34, yaw: 0 };
     if (floor < 0) { G.game.tp(16.6, floor * 4, 20.6, Math.PI / 2, 0); if (clyde) G.partner.place(15.4, floor * 4, 21.4, 0); } if (power && !G.flag('power')) G.game.powerOn();
     // the whole tower, later on: every lock off, all its floors in a different order each time, any place on them
     if (tower) { for (const f of G.world.floors.values()) for (const d of f.doors) d.lock = null; for (const w of G.world.stairs) for (let L = -1; L <= 2; L++) { const d = w.door(L); if (d && d.lock && d.lock.type !== 'blocked' && G.world.floors.has(L)) d.lock = null; /* (4's by Stair A stays barricaded) */ } G.director.insideT = 100; }

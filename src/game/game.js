@@ -13,6 +13,7 @@ import { youSay } from './earshot.js';
 import { hasAudioSession } from './pwa.js';
 import * as Save from './save.js';
 import { keep } from './save.js';
+import { goals } from './goals.js';
 import { makeWay, SAFE } from '../levels/bay.js';
 
 const $ = (id) => document.getElementById(id);
@@ -286,7 +287,7 @@ export class Game {
     // your own first words, in the same caption as anything else you say, once the view has come up
     wait(2.2, () => { if (G.state === 'play') youSay('Okay. In, get the proof, get out.', 4.2); });
   }
-  frontLine() { if (G.flag('saidFront')) return; G.setFlag('saidFront'); youSay('Yeah, front\'s chained. There was a ramp round the side, to the left. Goes down under the building.', 4.6); }
+  frontLine() { if (G.flag('saidFront')) return; G.setFlag('saidFront'); youSay('Yeah, front\'s chained. Service entrance it is. Should be to the left.', 4.6); }
   // debug: teleport
   tp(x, y, z, yaw = G.player.yaw, pitch = 0) {
     const p = G.player;
@@ -417,6 +418,7 @@ export class Game {
     const hh = mm >= 60 ? Math.floor(mm / 60) + ':' + String(mm % 60).padStart(2, '0') : String(mm);
     $('endText').innerHTML = `<div class="tt">HEADCOUNT</div>`
       + `<div class="ecount"><span>IN BUILDING</span><b>${off ? 0 : 1}</b></div>`
+      + `<div class="small">${G.flag('proof') ? 'You got the proof out.' : 'The proof is still in there.'}</div>`
       + `<div class="small">${found} / ${SECRETS.length} &nbsp;·&nbsp; ${hh}:${ss}</div>`
       + `<div id="againBtn" class="btn small hidden">Begin again</div>`;
     G.audio.setDuck(0.0, 2.2);
@@ -598,6 +600,7 @@ export class Game {
   // world events tied to where the player is
   triggers(dt) {
     const p = G.player, z = p.zone;
+    goals();
     // walking up to the chained front doors: your own thought, once a run (the ramp is to your left as you
     // face them)
     if (!G.flag('saidFront') && z && z.kind === 'outside' && p.pos.z > -3.5 && p.pos.z < 0.3 && p.pos.x > 21 && p.pos.x < 27) this.frontLine();

@@ -99,7 +99,7 @@ export const lobby = {
     l: { lock: { type: 'oneway', side: 1 } },
     j: {},
     n: { kind: 'steel', lite: true },
-    h: { kind: 'steel', name: 'side' },
+    h: { kind: 'steel', name: 'side', monsterOk: false },
     y: {}, ...WING_DOORS,
   },
   build(floor, B, g) {
@@ -162,7 +162,6 @@ export const lobby = {
     // the elevator hall: a long planter along the glass at its west end, benches in front, facing the lifts
     P.planterBox(B, g, 11.0, 10.4, R90, { w: 3.2, d: 0.6, seed: 145, plants: 'sws.ws' });
     P.slatBench(B, g, 11.6, 9.5, R90, { w: 1.4 }); P.slatBench(B, g, 11.6, 11.25, R90, { w: 1.4 });
-    B.box('paper', 11.62, 0.4485, 9.25, 0.21, 0.002, 0.297, 0.4); B.box('paper', 12.35, 0.002, 10.5, 0.21, 0.002, 0.297, 2.1);
     P.fallenLeaves(B, 12.1, 10.3, { n: 7, seed: 31, w: 0.5, d: 1.8 });
     // the front windows west of the doors: a planter under the glass and a bench looking in
     P.planterBox(B, g, 14.6, 1.5, 0, { w: 3.4, d: 0.6, seed: 146, plants: 'w.swsw' });
@@ -171,15 +170,10 @@ export const lobby = {
     // east of them, the same again the other way about
     P.planterBox(B, g, 33.4, 1.5, 0, { w: 3.4, d: 0.6, seed: 148, plants: 'sw.wss' });
     P.slatBench(B, g, 34.0, 2.15, 0, { w: 1.8 });
-    B.box('paper', 33.5, 0.4485, 2.12, 0.21, 0.002, 0.297, 1.2);
     P.fallenLeaves(B, 32.5, 2.2, { n: 5, seed: 33, w: 0.9, d: 0.5 });
     // the corner by the east couch: three pots together
     P.lobbyPot(B, g, 46.0, 1.7, { r0: 0.28, h: 0.62, seed: 51, kind: 's' }); P.lobbyPot(B, g, 45.35, 1.55, { r0: 0.23, h: 0.42, seed: 52, kind: 'w' }); P.lobbyPot(B, g, 46.15, 2.4, { r0: 0.22, h: 0.36, seed: 53, kind: 'w' });
     P.fallenLeaves(B, 45.5, 2.3, { n: 6, seed: 34, w: 0.7, d: 0.6 });
-    // wet floor sign and scattered papers
-    B.push(35, 0, 6.2, 0.6); B.box('yellow_metal', 0, 0, 0.12, 0.3, 0.62, 0.02, 0, -0.2); B.box('yellow_metal', 0, 0, -0.12, 0.3, 0.62, 0.02, 0, 0.2); B.pop();
-    P.papers(B, 30, 6, { n: 10, seed: 9, spread: 6 });
-    P.papers(B, 12, 6, { n: 6, seed: 10, spread: 4 });
     // directory board on the core
     B.box('desk_dark', 20.2, 1.1, 13.38, 1.2, 1.2, 0.04);
     note(floor, 'g_directory', 20.2, 1.7, 13.33, { flat: false, ry: Math.PI, w: 1.0, h: 1.0, kind: 'typed' });
@@ -188,7 +182,6 @@ export const lobby = {
     note(floor, 'g_memo', 26.3, 1.45, 13.34, { flat: false, ry: Math.PI + 0.03 });
     // index poster
     P.poster(B, 'smile', 47.398, 1.7, 6.5, 0.7, 1.0, -Math.PI / 2);
-    P.poster(B, 'index', 0.602, 1.7, 6.5, 0.7, 1.0, Math.PI / 2);
     // front doors: chained (static glass doors in the curtain wall)
     for (const x of [22, 23, 24, 25]) {
       B.box('frame', x + 0.5, 0, 0.5, 1.0, 0.1, 0.14); B.box('frame', x + 0.03, 0, 0.5, 0.06, 2.4, 0.14);
@@ -301,7 +294,6 @@ export const lobby = {
     P.filing(B, g, 1.45, 17.9, R90, { h: 1.3 });
     P.lockers(B, g, 3.5, 20.145, R0, { n: 4 }); // back to the wall at z 20.4
     P.bin(B, g, 7.8, 14.0);
-    P.poster(B, 'safety', 0.602, 1.6, 15.4, 0.5, 0.7, Math.PI / 2);
     // ---------------- mail room ----------------
     // two pigeonhole units side by side, west of the back door
     for (const x of [1.75, 4.05]) {
@@ -351,8 +343,6 @@ export const lobby = {
     B.box('plastic_dark', 40.7, 0.76, DZ + 0.35, 0.22, 0.07, 0.2);
     P.papers(B, 37.8, DZ + 0.5, { n: 4, seed: 3, spread: 0.6, y: 0.762 });
     note(floor, 'g_visitor', 36.9, 1.13, DZ - 0.1, { ry: 0.1 });
-    note(floor, 'g_sticky_desk', 35.25, 0.92, DZ + 0.57, { flat: false, ry: Math.PI });
-    note(floor, 'g_cafe', 39.6, 1.13, DZ - 0.08, { ry: 0.2 }); // the Smile Week flyer, left on the desk
     // the back counter and its cupboards along the old café wall
     // (east of the staff door, clear of its swing)
     B.box('desk_dark', 40.2, 0, 22.35, 3.6, 0.9, 0.6); B.box('laminate', 40.2, 0.9, 22.35, 3.7, 0.04, 0.66);

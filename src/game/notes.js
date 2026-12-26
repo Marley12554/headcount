@@ -8,13 +8,10 @@ export const NOTES = {
     style: 'log', paper: 'clip',
     html: `<h1>Visitor Log — 4400 Capstan</h1>
 <table>
-<tr><td><b>Date</b></td><td><b>Name</b></td><td><b>Company</b></td><td><b>Host</b></td><td><b>In</b></td><td><b>Out</b></td></tr>
-<tr><td>10/14</td><td>D. Okafor</td><td>Brightline HVAC</td><td>Facilities</td><td>08:12</td><td>09:40</td></tr>
-<tr><td>10/14</td><td>M. Reyes</td><td>Speedy Courier</td><td>Mail room</td><td>10:03</td><td>10:05</td></tr>
-<tr><td>10/15</td><td>J. Whitlock</td><td>Kessler &amp; D.</td><td>P&amp;C, ${P}</td><td>07:55</td><td>18:20</td></tr>
-<tr><td>10/16</td><td>J. Whitlock</td><td>Kessler &amp; D.</td><td>P&amp;C, ${P}</td><td>07:50</td><td>12:05</td></tr>
-<tr><td>10/16</td><td>Carla Brandt</td><td>—</td><td>Wellbeing</td><td>13:30</td><td></td></tr>
-<tr><td>10/17</td><td>Tom Brandt</td><td>(husband)</td><td>"Carla"</td><td>09:15</td><td></td></tr>
+<tr><td><b>Date</b></td><td><b>Name</b></td><td><b>Host</b></td><td><b>In</b></td><td><b>Out</b></td></tr>
+<tr><td>10/16</td><td>J. Whitlock, Kessler &amp; D.</td><td>P&amp;C, ${P}</td><td>07:50</td><td>12:05</td></tr>
+<tr><td>10/16</td><td>Carla Brandt</td><td>Wellbeing, ${P}</td><td>13:30</td><td></td></tr>
+<tr><td>10/17</td><td>Tom Brandt (husband)</td><td>"Carla"</td><td>09:15</td><td></td></tr>
 </table>
 <p style="margin-top:14px" class="hand">Mr. Brandt was told she left at 5. He is upset. Please don't sign him in again — Deb</p>`,
   },
@@ -22,18 +19,16 @@ export const NOTES = {
     style: 'log', paper: 'clip',
     html: `<h1>Night Log — Desk 1</h1>
 <p>22:10 &nbsp;Rounds done. Four people still badged in on ${P}. Called up, no answer. Facilities says those rooms are "in session."</p>
-<p>23:40 &nbsp;Badge 00000 through the garage gate. Nothing on camera. Ticket to IT.</p>
-<p>01:15 &nbsp;00000 again. Both stairs, every floor, 01:15:04 to 01:15:06. That's two seconds, basement to roof.</p>
-<p>02:02 &nbsp;Lockdown engaged from EXEC ${X}. Haverly's credentials. Shutters down. Tried his cell twice.</p>
-<p>02:30 &nbsp;Power off at the main. Generator didn't start. Fuel's been shut off at the valve since the last test. Key's in the cabinet.</p>
+<p>23:40 &nbsp;Badge 00000 through the service entrance. Nothing on camera.</p>
+<p>01:15 &nbsp;00000 again. Both stairs, every floor, in two seconds.</p>
+<p>02:02 &nbsp;Lockdown from EXEC ${X}. Haverly's credentials. Shutters down.</p>
+<p>02:30 &nbsp;Power out. Elevator's recalled to the lobby. The switch in here lets it go.</p>
 <p>02:31 &nbsp;Somebody standing on camera 6. Not moving. Going to look.</p>`,
   },
   g_memo: {
     style: 'email',
     html: `<div class="hdr"><b>From:</b> People &amp; Culture<br><b>To:</b> All Haverly Staff<br><b>Subject:</b> Index changes for Q4</div>
-<p>Team,</p>
-<p>From Monday the Positive Affect Index updates every 30 seconds instead of every 10 minutes. Your desk camera does all the work, so there's nothing to change. Just be yourself!</p>
-<p>Reminder: the eye region is excluded from scoring. There's no need to look at your camera.</p>
+<p>From Monday your desk camera updates your Positive Affect Index every 30 seconds. There's nothing to change. Just be yourself!</p>
 <p>Scores under 60 for three days in a row will be followed by a short Wellbeing Conversation on Floor ${P}. These are supportive, not disciplinary.</p>
 <p>Smile, it's contagious!</p>
 <p>— P&amp;C</p>`,
@@ -42,7 +37,7 @@ export const NOTES = {
     style: 'print',
     html: `<h1>Building Directory</h1>
 <table>
-<tr><td>R</td><td>Roof · BMU · Mechanical</td></tr>
+<tr><td>R</td><td>Roof · Window platform (BMU)</td></tr>
 <tr><td>${X}</td><td>Executive Offices</td></tr>
 <tr><td>${P}</td><td>People &amp; Culture <i>(renovation)</i></td></tr>
 <tr><td>L</td><td>Lobby · Security</td></tr>
@@ -54,23 +49,10 @@ export const NOTES = {
     style: 'email',
     html: `<div class="hdr"><b>From:</b> People &amp; Culture<br><b>To:</b> Mail Room<br><b>Subject:</b> Returned mail</div>
 <p>Hi Gary,</p>
-<p>Anything addressed to the people below should go back to sender marked NO LONGER AT THIS ADDRESS. Please don't forward it to ${P} and please don't hand it to family members who come to the desk.</p>
+<p>Send back anything addressed to the people below. Please don't forward it to ${P}, and don't hand it to family members who come to the desk.</p>
 <p>A. Kowalczyk · C. Brandt · D. Ferreira · H. Imbert · J. Oyelaran · L. Marsh · M. Szabo · P. Natarajan · R. Delacroix-Hume · S. Tran · T. Gill</p>
-<p>The list will get longer. I'll send updates.</p>
+<p>The list will get longer.</p>
 <p>Thanks!</p>`,
-  },
-  g_cafe: {
-    style: 'print',
-    html: `<h1 style="text-align:center">Smile Week!</h1>
-<p style="text-align:center">Mon–Fri · All floors</p>
-<p>Top Index score on each floor gets a $50 gift card and lunch with leadership.</p>
-<p>Floor with the highest average wins the coffee bar for a week.</p>
-<p style="text-align:center;font-size:24px">:)</p>
-<p style="font-size:11px;text-align:center">Your camera is always on so you never miss a moment.</p>`,
-  },
-  g_sticky_desk: {
-    style: 'sticky',
-    html: `<div class="hand">Desk phone dead since the 15th. Use the one in security.<br><br>The kiosk keeps saying good morning to nobody.</div>`,
   },
   // ---------------- B2 ----------------
   b2_panel: {
@@ -86,13 +68,9 @@ export const NOTES = {
     style: 'email',
     html: `<div class="hdr"><b>From:</b> R. Haverly<br><b>To:</b> Facilities<br><b>Subject:</b> Fuel storage</div>
 <p>Dave,</p>
-<p>After this month's test leave the fuel valve closed, the one in Fuel Storage. If the generator is needed, somebody has to go in there and open it by hand.</p>
-<p>I know it's inconvenient. I'll explain when I can.</p>
+<p>After this month's test leave the fuel valve closed, the one in Fuel Storage. If the generator is ever needed, somebody has to go in there and open it by hand.</p>
+<p>I'll explain when I can.</p>
 <p>R.</p>`,
-  },
-  b2_dave: {
-    style: 'sticky',
-    html: `<div class="hand">bay shutter won't stay up on its own AGAIN. called it in 3x<br><br>also somebody keeps leaving the B1 stair door open. it's not me</div>`,
   },
   b2_camp: {
     style: 'sticky', paper: 'sticky',
@@ -102,22 +80,6 @@ export const NOTES = {
   safe_note: {
     style: 'sticky',
     html: `<div class="hand">welded the door. it doesn't fit through the gaps, I watched it try<br><br>two ways out. listen first, then pick one</div>`,
-  },
-  // ---------------- B1 ----------------
-  b1_ticket: {
-    style: 'print', paper: 'card',
-    html: `<h1>Haverly Parking</h1>
-<p>Validated · Employee</p>
-<p>IN &nbsp;10/16 &nbsp;07:41</p>
-<p>OUT &nbsp;—</p>
-<p style="font-size:12px">This vehicle has been parked over 72 hours and may be towed.</p>`,
-  },
-  b1_fill: {
-    style: 'print', paper: 'card',
-    html: `<h1>Fuel Fill</h1>
-<p>Diesel only. Fill line runs to the day tank in Fuel Storage, B2, directly below.</p>
-<p>Access hatch to Fuel Storage in this room. Ladder is fixed. Lift with two hands.</p>
-<p style="font-size:12px">No smoking. Ground the truck before filling.</p>`,
   },
   // ---------------- 2: CLAIMS ----------------
   f4_board: {
@@ -170,35 +132,6 @@ export const NOTES = {
 <p>battery 4%. if someone finds this dont make noise up here. it hears the grid creak</p>`,
   },
   // ---------------- 3: RECORDS ----------------
-  f8_log: {
-    style: 'log', paper: 'clip',
-    html: `<h1>Records Transfer Log</h1>
-<table>
-<tr><td>Box</td><td>Contents</td><td>Location</td></tr>
-<tr><td>CL-2207</td><td>Claims 2016 Q1</td><td>Unit 2 · Bay A</td></tr>
-<tr><td>CL-2212</td><td>Claims 2016 Q2</td><td>Unit 2 · Bay B</td></tr>
-<tr><td>HR-0931</td><td>Benefits enrollment</td><td>Unit 4 · Bay A</td></tr>
-<tr><td>LG-0050</td><td>Litigation hold</td><td>Unit 5 · Bay B</td></tr>
-<tr><td><b>SS-114</b></td><td><b>Separated staff — badges / ID</b></td><td><b>Unit 8 · Bay B</b></td></tr>
-<tr><td>SS-115</td><td>Separated staff — personal effects</td><td>Unit 8 · Bay B</td></tr>
-<tr><td>SS-116</td><td>Separated staff — personal effects</td><td><i>see ${P}</i></td></tr>
-</table>
-<p class="hand" style="margin-top:10px">SS boxes come down from ${P} every Friday now. Why so many?</p>`,
-  },
-  f8_plate: {
-    style: 'print', paper: 'card',
-    html: `<h1>Mobile Shelving</h1>
-<p>Turn a unit's handwheel to open the aisle beside it. Units between move together.</p>
-<p>Units will not move while an aisle is occupied.</p>
-<p style="font-size:12px">Bay A faces the windows. Bay B faces the core.</p>`,
-  },
-  f8_box: {
-    style: 'print',
-    html: `<h1>SS-114</h1>
-<p>Badges, ID, lanyards. Separated staff.</p>
-<p>Kowalczyk · Brandt · Ferreira · Imbert · Oyelaran · Marsh · Szabo · Natarajan · Delacroix-Hume · Tran · Gill · Pruitt</p>
-<p style="font-size:12px">IT access badges to be destroyed — <span class="strike">done</span> <span class="hand">not done, no time</span></p>`,
-  },
   f8_letter: {
     style: 'print',
     html: `<p class="hand">To whoever finds this,</p>
@@ -256,23 +189,6 @@ export const NOTES = {
     style: 'sticky',
     html: `<div class="hand">Ray's crowbar is on the scaffold by the stairs if you need the stair door, it's jammed again. Elevator's fine.</div>`,
   },
-  // ---------------- 5: DATA CENTER ----------------
-  f15_noc: {
-    style: 'print',
-    html: `<h1>Data Center · Rack Map</h1>
-<table>
-<tr><td>Row A</td><td>Storage</td></tr>
-<tr><td>Row B</td><td>Compute (claims)</td></tr>
-<tr><td>Row C</td><td>Index ingest · camera feeds</td></tr>
-<tr><td>Row D</td><td>Index scoring · <b>D07: Access control (ACX)</b></td></tr>
-<tr><td>Row E</td><td>Reference model</td></tr>
-</table>
-<p style="font-size:12px;margin-top:10px">ACX controls all card readers and stair re-entry. If it locks up see the note on the rack.</p>`,
-  },
-  f15_sticky: {
-    style: 'sticky',
-    html: `<div class="hand">ACX frozen? pull BOTH PSUs, count to 10, plug back in. it boots into MAINT = every stair door unlocked.<br>DON'T leave it like that. — Priya</div>`,
-  },
   f15_ref: {
     style: 'print', selfLit: false,
     html: `<h1>Reference Face · v41</h1><div id="refface"></div>
@@ -297,18 +213,6 @@ export const NOTES = {
     style: 'sticky',
     html: `<div class="hand">If he won't answer, the release is under my desk. Don't knock. He doesn't like knocking anymore.<br>— M.</div>`,
   },
-  f19_slips: {
-    style: 'log', paper: 'card',
-    html: `<h1>While You Were Out</h1>
-<table>
-<tr><td>10/17 09:20</td><td>Tom Brandt</td><td>Re: his wife. Please call.</td></tr>
-<tr><td>10/17 11:05</td><td>Tom Brandt</td><td>Same.</td></tr>
-<tr><td>10/17 14:40</td><td>Tom Brandt</td><td>Says he is coming in.</td></tr>
-<tr><td>10/18 08:02</td><td>D. Ames</td><td>Urgent. Will come up.</td></tr>
-<tr><td>10/18 08:15</td><td>Security</td><td>Badge 00000 on ${X}.</td></tr>
-<tr><td>10/18 08:16</td><td>—</td><td>Your extension. No one on the line, only breathing.</td></tr>
-</table>`,
-  },
   f19_ames: {
     style: 'email',
     html: `<div class="hdr"><b>From:</b> Dana Ames<br><b>To:</b> R. Haverly<br><b>Subject:</b> Re: turn it off</div>
@@ -322,16 +226,17 @@ export const NOTES = {
     style: 'print',
     html: `<p class="hand">I built it to measure us. Then we started building ourselves to fit the measurement, and it started building itself out of what fit.</p>
 <p class="hand">I can turn the scoring off from here. I haven't, because when I sit at the console I can hear it in the hall outside, smiling.</p>
-<p class="hand">It doesn't hurt the ones who score well. It only wants us to be the face. I locked the building so it stays inside with me.</p>
-<p class="hand">If you are reading this I'm sorry. Take the gondola key. Go down the outside. Don't look in the windows.</p>
+<p class="hand">I locked the building so it stays inside with me.</p>
+<p class="hand">If you are reading this I'm sorry. Take the green key. The platform's on the roof. Go down the outside. Don't look in the windows.</p>
 <p class="hand">— R.H.</p>`,
     secret: 'haverly',
   },
   // ---------------- ROOF ----------------
   r_bmu: {
     style: 'print', paper: 'card',
-    html: `<h1>BMU — Building Maintenance Unit</h1>
-<p>Key switch to ON. Hold DOWN to lower. Release to stop.</p>
-<p>Platform rated 2 persons / 500 lb. Do not operate in high wind.</p>`,
+    html: `<h1>BMU — Window Platform</h1>
+<p>Green key to ON. Hold DOWN to lower. Release to stop.</p>
+<p>Key is kept in the Executive Office, floor ${X}.</p>
+<p>2 persons / 500 lb. Do not operate in high wind.</p>`,
   },
 };

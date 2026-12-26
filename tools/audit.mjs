@@ -911,21 +911,8 @@ if (run('swing')) {
       }
       rows.push(L + ':' + r.join('/'));
     }
-    // a door held open by something on the floor: the thing touches the leaf, on the side the door would
-    // close toward (anywhere else it couldn't hold it)
-    const sd = W.ext && W.ext.sideDoor, br = G.game.sideBrick;
-    if (sd && br) {
-      // judged where the door stands propped (an earlier section walking in through it lets the story shut it)
-      const d = sd.door, pa = d.base + d.angleAway(-1), tip = { x: d.hx + Math.cos(pa) * d.w, y: d.hz - Math.sin(pa) * d.w };
-      const ux = (tip.x - d.hx) / d.w, uz = (tip.y - d.hz) / d.w, nx = -uz, nz = ux;
-      const dist = (br.position.x - d.hx) * nx + (br.position.z - d.hz) * nz;
-      const cTip = { x: d.hx + Math.cos(d.base) * d.w, z: d.hz - Math.sin(d.base) * d.w };
-      const closeSide = Math.sign((cTip.x - tip.x) * nx + (cTip.z - tip.y) * nz);
-      const gap = Math.abs(dist) - 0.045 / 2 - 0.05;
-      rows.push(`side-door brick ${gap.toFixed(3)} m off the leaf, ${Math.sign(dist) === closeSide ? 'closing side' : 'WRONG side'}`);
-      if (Math.sign(dist) !== closeSide) fail.push('the brick holding the side door open is on the side it opens toward, so it holds nothing');
-      if (gap > 0.01 || gap < -0.005) fail.push(`the brick holding the side door open is ${gap.toFixed(3)} m off the leaf`);
-    }
+    // (nothing props a door open any more: the side door is a fire exit, shut)
+    { const sd = W.floors.get(0).doors.find((d) => d.name === 'side'); if (sd && sd.isOpen) fail.push('the side door stands open'); }
     return { fail, summary: rows.join(' ') };
   });
   report('swing', res);

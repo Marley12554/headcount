@@ -3,7 +3,7 @@
 //   2. route: told nothing, he goes round where he last saw it, not past it
 //   3. peek: before a door where he died, he stops, eases it open, looks and says why, then goes on
 //   4. seek: he finds his own way to another floor (corridor, stair door, flights) and arrives
-//   5. death: taken, he's back up by the side door after a while and makes his own way back
+//   5. death: taken, he's back up in the safe room after a while and makes his own way back
 //   6. your death: you respawn and he isn't moved with you; he comes to you on foot
 //   7. hiding: a spot where he was found is never used again; a spot that worked is preferred
 // usage: npm run dev && CHROME_PATH=... node tools/clyde.mjs [only=1,2,...]
@@ -29,11 +29,13 @@ const verdict = (name, r) => { r.rows.forEach((s) => log('  ' + s)); log(`== ${n
 if (want(1)) verdict('memory', await ev(() => {
   const G = __G, P = __P, pa = G.partner, mo = G.monster, rows = [], fails = [];
   const f = G.world.floors.get(1), g = f.grid; P.reset();
-  // you and Clyde at one end of the floor 3 corridor; it walks across the far end
-  P.place(16, 4, 25.25, -Math.PI / 2); pa.place(16.8, 4, 25.6, -Math.PI / 2); pa.setMode('wait'); P.idle(0.5);
-  mo.appear(1, 28, 25.25, 0); mo.setState('stand', { kind: 'stand', noticedT: 0, reaction: { kind: 'stare', t: 0, watched: -1e9, away: -1e9, dur: 1e9 }, unseenT: 0, holdT: 1e9, gasped: false });
+  // you and Clyde at one end of a long open run on that floor; it walks across the far end
+  let ln = null; for (let z = g.Z0 + 2; z < g.Z1 - 2 && !ln; z += 0.5) for (let x = g.X0 + 2; x < g.X1 - 18 && !ln; x += 0.5) if ([0, 0.5].every((o) => g.walkLine(x, z + o, x + 15, z + o)) && !g.losBlocked(x + 0.8, 1.6, z + 0.35, x + 12, 1.6, z) && !g.losBlocked(x + 0.8, 1.6, z + 0.35, x + 14.4, 1.6, z)) ln = { x, z };
+  if (!ln) return { rows, fails: ['no long open run on floor 1 to test on'] };
+  P.place(ln.x, 4, ln.z, -Math.PI / 2); pa.place(ln.x + 0.8, 4, ln.z + 0.35, -Math.PI / 2); pa.setMode('wait'); P.idle(0.5);
+  mo.appear(1, ln.x + 12, ln.z, 0); mo.setState('stand', { kind: 'stand', noticedT: 0, reaction: { kind: 'stare', t: 0, watched: -1e9, away: -1e9, dur: 1e9 }, unseenT: 0, holdT: 1e9, gasped: false });
   pa.yaw = -Math.PI / 2; pa.headYaw = 0;
-  for (let t = 0; t < 2; t += 1 / 30) { mo.pos.x = 28 + t * 1.2; if (mo.state !== 'stand') mo.state = 'stand'; P.frame({}); }
+  for (let t = 0; t < 2; t += 1 / 30) { mo.pos.x = ln.x + 12 + t * 1.2; if (mo.state !== 'stand') mo.state = 'stand'; P.frame({}); }
   mo.active = false; mo.pos.set(0, -100, 0);
   const e = pa.memory.lastOf('seen', 1);
   rows.push(`seen: ${e ? `from ${e.x0.toFixed(1)},${e.z0.toFixed(1)} to ${e.x1.toFixed(1)},${e.z1.toFixed(1)}, going ${e.hx.toFixed(2)},${e.hz.toFixed(2)}` : 'nothing'}`);
@@ -61,7 +63,7 @@ if (want(2)) verdict('route round it', await ev(() => {
     if (!round || len(round) > len(p0) * 1.5) continue;
     best = { ax, az, bx, bz, mx: mid[0], mz: mid[1], p0 };
   }
-  if (!best) return { rows: ['(no open place found)'], fails: [] };
+  if (!best) return { rows, fails: ['no open place found to test it in'] };
   pa.place(best.ax, 0, best.az, 0);
   pa.memory.add({ kind: 'seen', level: 0, x0: best.mx, z0: best.mz, x1: best.mx, z1: best.mz, tLast: G.t, hx: 0, hz: 0, t: G.t });
   const p1 = g.findPath(best.ax, best.az, best.bx, best.bz, 25000, pa.avoidCost(best.bx, best.bz));
@@ -113,17 +115,17 @@ if (want(4)) verdict('seek another floor', await ev(() => {
   const G = __G, P = __P, pa = G.partner, rows = [], fails = [];
   P.reset();
   const out = [];
-  const L = [...G.world.floors.keys()].filter((k) => k >= 0).sort((a, b) => a - b); rows.push('floors: ' + L.join(','));
+  const L = [...G.world.floors.keys()].filter((k) => k >= -1).sort((a, b) => a - b); rows.push('floors: ' + L.join(','));
   // the stair doors as the game has them shut most of these floors off; for the walking test, every door is passable
   const st = G.world.stair, saved = new Map(); for (const [k, d] of st.doors) { saved.set(d, d.lock); d.lock = null; if (d.barricade) d.barricade = false; }
   const cfgB = new Map(); for (const k in st.cfg.doors) { cfgB.set(k, st.cfg.doors[k].barricade); st.cfg.doors[k].barricade = false; }
-  const legs = [[3, 10], [10, 7], [7, 0], [0, 14]];
+  const legs = [[-1, 1], [1, 0], [0, 2], [2, -1]];
   for (const [l0, l1] of legs) {
     const f0 = G.world.floors.get(l0), f1 = G.world.floors.get(l1);
     const s = f0.grid.nearestWalkable(30, 12, 6), e = f1.grid.nearestWalkable(36, 20, 6);
     const sx = (s[0] + 0.5) * 0.2, sz = (s[1] + 0.5) * 0.2, ex = (e[0] + 0.5) * 0.2, ez = (e[1] + 0.5) * 0.2;
     P.place(ex - 30, l1 * 4, ez, 0); // you, out of sight
-    { const q = G.world.floors.get(2).grid.nearestWalkable(40, 5, 6); G.game.tp((q[0] + 0.5) * 0.2, 8, (q[1] + 0.5) * 0.2, 0, 0); } // (not anywhere he can see)
+    { const q = G.world.floors.get([-1, 0, 1, 2].find((k) => k !== l0 && k !== l1)).grid.nearestWalkable(40, 5, 6); G.game.tp((q[0] + 0.5) * 0.2, [-1, 0, 1, 2].find((k) => k !== l0 && k !== l1) * 4, (q[1] + 0.5) * 0.2, 0, 0); } // (not anywhere he can see)
     pa.place(sx, l0 * 4, sz, 0); pa.startSeek({ level: l1, x: ex, z: ez }, null); pa.lastSawP = null;
     let t = 0, maxStill = 0, still = 0, jumps = 0, last = pa.pos.clone();
     for (; t < 150; t += 1 / 30) {
@@ -154,7 +156,7 @@ if (want(5)) verdict('his death and return', await ev(() => {
   let t = 0; for (; t < 30; t += 1 / 30) { P.frame({}); if (pa.alive) break; }
   rows.push(`back up after ${t.toFixed(0)} s at ${pa.pos.x.toFixed(1)},${pa.pos.y.toFixed(1)},${pa.pos.z.toFixed(1)}, mode ${pa.mode}, going to ${pa.seekTo ? pa.seekTo.level + ':' + pa.seekTo.x.toFixed(1) + ',' + pa.seekTo.z.toFixed(1) : '-'}`);
   if (!pa.alive) fails.push('he never came back');
-  if (pa.alive && (pa.pos.y > 0.5 || Math.hypot(pa.pos.x - 45.5, pa.pos.z - 8.5) > 2)) fails.push('he did not come back at the side door');
+  const C = G.checkpoint; if (pa.alive && (Math.abs(pa.pos.y - C.y) > 0.5 || Math.hypot(pa.pos.x - C.x, pa.pos.z - C.z) > 3)) fails.push('he did not come back in the safe room');
   // he walks back up; you wait where he died
   G.game.tp(x + 2, Y, z, 0, 0);
   let seen = false; for (t = 0; t < 120; t += 1 / 30) { P.frame({}); if (pa.mode === 'follow' && Math.hypot(pa.pos.x - G.player.pos.x, pa.pos.z - G.player.pos.z) < 18 && Math.abs(pa.pos.y - Y) < 1) { seen = true; break; } }
@@ -167,7 +169,7 @@ if (want(5)) verdict('his death and return', await ev(() => {
 if (want(6)) verdict('your death', await ev(() => {
   const G = __G, P = __P, pa = G.partner, rows = [], fails = [];
   P.reset();
-  const LV = 3, Y = LV * 4, f = G.world.floors.get(LV), w = f.grid.nearestWalkable(30, 20, 6), x = (w[0] + 0.5) * 0.2, z = (w[1] + 0.5) * 0.2;
+  const LV = 2, Y = LV * 4, f = G.world.floors.get(LV), w = f.grid.nearestWalkable(30, 20, 6), x = (w[0] + 0.5) * 0.2, z = (w[1] + 0.5) * 0.2;
   P.place(x + 2, Y, z, 0); pa.place(x, Y, z, 0); P.idle(1);
   const before = pa.pos.clone();
   G.state = 'dead'; P.frame({}); G.game.respawn(true);
@@ -176,7 +178,7 @@ if (want(6)) verdict('your death', await ev(() => {
   const moved = pa.pos.distanceTo(before);
   rows.push(`you respawned; he moved ${moved.toFixed(2)} m with you (should be 0), mode ${pa.mode}`);
   if (moved > 1.5) fails.push('he was moved with you');
-  let t = 0; for (; t < 120; t += 1 / 30) { P.frame({}); if (pa.mode === 'follow' && pa.pos.y < 0.5 && Math.hypot(pa.pos.x - G.player.pos.x, pa.pos.z - G.player.pos.z) < 18) break; }
+  let t = 0; for (; t < 120; t += 1 / 30) { P.frame({}); if (pa.mode === 'follow' && Math.abs(pa.pos.y - G.player.pos.y) < 1 && Math.hypot(pa.pos.x - G.player.pos.x, pa.pos.z - G.player.pos.z) < 18) break; }
   rows.push(`he came to you on foot in ${t.toFixed(0)} s; said ${P.said.join(',')}`);
   if (t >= 120) fails.push('he never came to you');
   return { rows, fails };

@@ -1,7 +1,7 @@
 // The lobby's back wing: a one-storey block behind the tower (z 36 to 42, x 0 to 29) and the rooms that open off it.
 // Service corridor along the front, kitchen and staff cafe in the middle, a back hall behind them, lockers in the
 // corner by Stair B, and a cross hall at each end, so there's always a second way round.
-import { FLOORS_WORD } from '../world/tower.js';
+import { FLOORS_WORD, ROOF as TOP_STOREYS } from '../world/tower.js';
 import * as THREE from 'three';
 import * as P from '../world/props.js';
 import { R90, R180 } from '../world/props.js';
@@ -132,11 +132,9 @@ function kitchen(floor, B, g) {
   for (let i = 0; i < 9; i++) B.cyl(i % 3 ? 'steel' : 'painted_metal', -0.7 + (i % 5) * 0.16, 1.12 + 0.06, -0.1 + Math.floor(i / 5) * 0.17, 0.05, 0.05, 0.12, 12);
   for (let i = 0; i < 4; i++) B.cyl('plastic_beige', 0.2 + i * 0.16, 0.64 + 0.09, 0.02 * (i % 2), 0.06, 0.06, 0.18, 12);
   B.pop(); g.rasterBox(14.85, 35.45, 15.4, 37.15, 1.9);
-  // rubber mats along the line, a drain, a tray and its plates where they were dropped
+  // rubber mats along the line, a drain
   for (const z of [33.6, 35.2]) { B.box('mat_rubber', 10.0, 0.001, z, 0.8, 0.012, 1.45); }
   B.box('steel_dark', 10.75, 0.001, 35.0, 0.24, 0.004, 0.24); for (let i = 0; i < 5; i++) B.box('black', 10.67 + i * 0.04, 0.0065, 35.0, 0.012, 0.001, 0.18);
-  B.box('plastic_gray', 13.65, 0.003, 35.2, 0.42, 0.018, 0.32, 0.7);
-  for (const [x, z, a] of [[13.45, 35.75, 0.2], [13.90, 35.72, 1.4], [13.68, 35.95, 2.6]]) B.add('plate_white', new THREE.CylinderGeometry(0.11, 0.08, 0.012, 12, 1, false, a, 3.6), new THREE.Matrix4().makeTranslation(x, 0.008, z));
   sign(B, 'NOW WASH YOUR HANDS', 10.2, 1.55, 38.398, R180, 0.5, 0.12, { bg: '#e6e2d4', fg: '#27517a', font: 'bold 24px Arial' });
   B.cyl('door_fire', 13.2, 1.1, 31.72, 0.075, 0.075, 0.46, 12); B.cyl('plastic_dark', 13.2, 1.36, 31.72, 0.03, 0.05, 0.08, 8); B.box('steel_dark', 13.2, 1.08, 31.625, 0.1, 0.06, 0.05);
 }
@@ -159,12 +157,11 @@ function cafe(floor, B, g) {
     const q = mulberry32(5); for (let i = 0; i < 260; i++) { c.fillStyle = `rgba(${q() < 0.5 ? '200,196,180' : '10,12,10'},${q() * 0.07})`; c.fillRect(q() * w, q() * h, q() * 90, 1 + q() * 3); }
   });
   B.box('desk_dark', 17.6, 1.35, 31.62, 1.36, 0.88, 0.03); B.plane(new THREE.MeshStandardMaterial({ map: menu, roughness: 0.85 }), 17.6, 1.79, 31.637, 1.28, 0.8, 0);
-  // three tables, chairs pushed about, one on its back
+  // three tables, chairs pushed about
   for (const [tx, tz, n, s] of [[17.7, 36.0, 3, 5], [20.9, 35.8, 4, 8], [24.0, 34.6, 3, 12]]) {
     roundTable(B, g, tx, tz);
     P.tableChairs(B, g, tx, tz, { n, dist: 0.76, seed: s, start: s * 0.7, mess: 0.6, chair: (B2, g2, x, z, ry) => cafeChair(B2, g2, x, z, ry) });
   }
-  B.push(19.1, 0.2115, 33.6, 0.9, -Math.PI / 2); B.box('plastic_dark', 0, -0.03, 0, 0.42, 0.04, 0.42); B.box('plastic_dark', 0, 0.01, 0.2, 0.42, 0.38, 0.03); for (const [lx, lz] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) B.box('steel_dark', lx, -0.47, lz, 0.025, 0.44, 0.025); B.pop();
   mug(B, 17.55, 0.7375, 35.85); mug(B, 24.15, 0.7375, 34.4); plates(B, 21.05, 0.7375, 36.0, 2); B.box('plastic_gray', 20.8, 0.7375, 35.6, 0.42, 0.018, 0.3, 0.5); B.box('paper', 23.8, 0.738, 34.75, 0.21, 0.002, 0.297, 0.5);
   // where the trays go back, by the kitchen door
   B.push(16.0, 0, 36.75, FE); P.wallReg(B, 'tray return', 1.1, 0.7, 1.0);
@@ -174,8 +171,9 @@ function cafe(floor, B, g) {
   P.vending(B, g, 25.98, 37.1, FW);
   floor.fixture({ x: 25.1, y: 1.25, z: 37.0, color: 0xbcd2ff, intensity: 3.0, dist: 5, on: () => G.flag('power'), flicker: 'buzz' });
   P.poster(B, 'smile', 26.398, 1.6, 35.2, 0.5, 0.7, -Math.PI / 2);
+  P.poster(B, 'index', 5.398, 1.55, 36.9, 0.45, 0.6, -Math.PI / 2); // (by the staff lockers: nobody hangs that where visitors walk in)
   B.box('cork_board', 20.4, 1.05, 38.385, 1.5, 0.9, 0.02); for (let i = 0; i < 6; i++) B.plane('paper', 19.9 + (i % 4) * 0.34, 1.28 + Math.floor(i / 4) * 0.4 + r() * 0.04, 38.373, 0.2, 0.27, Math.PI, 0, (r() - 0.5) * 0.2);
-  P.papers(B, 21.8, 37.4, { n: 5, seed: 41, spread: 1.1 }); P.bin(B, g, 26.1, 32.6);
+  P.bin(B, g, 26.1, 32.6);
   P.lobbyPot(B, g, 16.0, 32.1, { r0: 0.22, h: 0.42, seed: 61, kind: 'w' });
 }
 
@@ -192,8 +190,7 @@ function lockers(floor, B, g) {
   for (const [z, k] of [[37.9, 1], [38.8, 0.94]]) { B.push(0.672, 1.735, z, R90); B.add('uniform', coatG, new THREE.Matrix4().makeScale(k, k, 1)); for (let i = 0; i < 4; i++) B.box('black', 0.012, -0.3 - i * 0.16, 0.077, 0.014, 0.014, 0.004); B.box('steel_dark', 0.1, -0.24, 0.0765, 0.09, 0.006, 0.004); B.pop(); }
   for (const [z, a] of [[37.85, 0.2], [38.02, -0.1]]) { B.box('rubber', 0.86, 0.0, z, 0.28, 0.08, 0.1, a); B.box('rubber', 0.78, 0.08, z, 0.11, 0.16, 0.1, a); }
   B.box('uniform', 3.2, 0.448, 38.92, 0.44, 0.05, 0.3, 0.2);
-  P.papers(B, 3.0, 39.4, { n: 3, seed: 12, spread: 0.7 }); P.bin(B, g, 5.1, 38.2);
-  P.poster(B, 'safety', 4.98 + 0.418, 1.55, 36.9, 0.45, 0.6, -Math.PI / 2);
+  P.bin(B, g, 5.1, 38.2);
 }
 
 // ---------- the halls ----------
@@ -205,16 +202,12 @@ function halls(floor, B, g) {
   // the time clock and its rack of cards, by the lockers
   B.box('plastic_gray', 5.66, 1.25, 37.0, 0.12, 0.32, 0.26); B.box('screen_off', 5.722, 1.43, 37.0, 0.006, 0.08, 0.18); B.box('black', 5.722, 1.3, 37.0, 0.006, 0.012, 0.14);
   B.box('painted_metal', 5.62, 1.05, 37.7, 0.03, 0.8, 0.56); for (let j = 0; j < 6; j++) for (let i = 0; i < 4; i++) { B.box('steel_dark', 5.645, 1.09 + j * 0.125, 37.505 + i * 0.13, 0.02, 0.05, 0.11); if ((i * 5 + j * 3) % 7 > 2) B.box('plastic_beige', 5.65, 1.1 + j * 0.125, 37.505 + i * 0.13, 0.004, 0.09, 0.085); }
-  // stores along the halls, out of the way of the doors
+  // the kitchen's rubbish, waiting by the way out to the dock
   const cart = (x, z, ry) => { B.push(x, 0, z, ry); B.box('plastic_gray', 0, 0.12, 0, 0.62, 0.82, 0.58); B.box('plastic_dark', 0, 0.94, 0, 0.66, 0.05, 0.64); for (const s of [-1, 1]) B.cyl('rubber', s * 0.27, 0.1, 0.27, 0.1, 0.1, 0.06, 14, 0, 0, Math.PI / 2); for (const s of [-1, 1]) B.box('plastic_gray', s * 0.27, 0, -0.24, 0.05, 0.12, 0.05); B.cyl('plastic_dark', 0, 0.93, 0.35, 0.016, 0.016, 0.5, 8, 0, 0, Math.PI / 2); B.pop(); g.rasterBox(x - 0.35, z - 0.35, x + 0.35, z + 0.35, 1.0); };
-  cart(20.2, 42.0, 0.04); cart(21.05, 42.0, -0.03); cart(6.05, 41.95, 0.02);
-  P.boxes(B, g, 26.2, 41.95, { n: 5, seed: 22, spread: 0.9 });
-  P.boxes(B, g, 14.4, 41.95, { n: 4, seed: 27, spread: 0.8 });
+  cart(27.2, 42.0, 0.04); cart(28.05, 42.0, -0.03);
   P.boxes(B, g, 29.75, 34.7, { n: 4, seed: 24, spread: 0.4 });
-  // a stack of cafe chairs, a mop and bucket by the kitchen's back door
-  B.push(9.4, 0, 42.05, 0.06); for (let k = 0; k < 5; k++) { const y = k * 0.075; B.box('plastic_dark', 0, 0.44 + y, 0, 0.42, 0.03, 0.42); B.box('plastic_dark', 0, 0.47 + y, 0.2, 0.42, 0.36, 0.022, 0, -0.08); } for (const [lx, lz] of [[-0.19, -0.18], [0.19, -0.18], [-0.19, 0.18], [0.19, 0.18]]) B.box('steel_dark', lx, 0, lz, 0.03, 0.78, 0.025); B.pop(); g.rasterBox(9.15, 41.8, 9.65, 42.3, 1.1);
+  // a mop and bucket by the kitchen's back door
   P.bucket(B, g, 10.6, 38.95); B.push(10.72, 0.05, 38.86, 0, -0.13); B.cyl('desk', 0, 0.75, 0, 0.012, 0.012, 1.4, 8); B.cyl('plastic_beige', 0, 0.06, 0, 0.05, 0.07, 0.12, 10); B.pop();
-  P.papers(B, 8.4, 40.2, { n: 4, seed: 55, spread: 1.2 }); P.papers(B, 21.5, 29.9, { n: 4, seed: 56, spread: 1.4 });
   P.extinguisher(B, 26.71, 0.95, 33.4, [-1, 0]);
   // pipes and a cable tray along the back hall's ceiling
   B.pipe('painted_metal', [5.5, 3.6, 42.2], [29.5, 3.6, 42.2], 0.06, 10); B.pipe('steel_dark', [5.5, 3.66, 42.0], [29.5, 3.66, 42.0], 0.035, 8);
@@ -244,11 +237,11 @@ function displays(floor, B) {
     c.fillStyle = '#d8d1be'; c.fillRect(0, 0, w, h);
     const q = mulberry32(44); for (let i = 0; i < 500; i++) { c.fillStyle = `rgba(90,74,48,${q() * 0.05})`; c.fillRect(q() * w, q() * h, 20 + q() * 160, 1 + q() * 4); }
     c.strokeStyle = '#2f3a40'; c.fillStyle = '#2f3a40'; c.lineWidth = 2;
-    const bx = 610, bw = 250, by = 70, bh = 480, n = 20; c.strokeRect(bx, by, bw, bh);
+    const n = TOP_STOREYS, bh = 62 * n, bw = 400, bx = 540, by = 550 - bh; c.strokeRect(bx, by, bw, bh);
     c.lineWidth = 1; for (let k = 1; k < n; k++) { c.beginPath(); c.moveTo(bx, by + k * bh / n); c.lineTo(bx + bw, by + k * bh / n); c.stroke(); }
-    for (let k = 1; k < 8; k++) { c.beginPath(); c.moveTo(bx + k * bw / 8, by); c.lineTo(bx + k * bw / 8, by + bh); c.stroke(); }
-    c.lineWidth = 3; c.beginPath(); c.moveTo(540, by + bh); c.lineTo(960, by + bh); c.stroke(); c.lineWidth = 1.5;
-    for (const [tx, tr] of [[565, 22], [905, 28], [940, 18]]) { c.beginPath(); c.moveTo(tx, by + bh); c.lineTo(tx, by + bh - tr * 2); c.stroke(); c.beginPath(); c.arc(tx, by + bh - tr * 2.6, tr, 0, 7); c.stroke(); }
+    for (let k = 1; k < 12; k++) { c.beginPath(); c.moveTo(bx + k * bw / 12, by); c.lineTo(bx + k * bw / 12, by + bh); c.stroke(); }
+    c.lineWidth = 3; c.beginPath(); c.moveTo(470, by + bh); c.lineTo(1000, by + bh); c.stroke(); c.lineWidth = 1.5;
+    for (const [tx, tr] of [[500, 24], [968, 30]]) { c.beginPath(); c.moveTo(tx, by + bh); c.lineTo(tx, by + bh - tr * 2); c.stroke(); c.beginPath(); c.arc(tx, by + bh - tr * 2.6, tr, 0, 7); c.stroke(); }
     c.font = '300 74px Helvetica Neue, Arial'; c.fillText('4400', 64, 150); c.fillText('CAPSTAN', 64, 226); c.fillRect(66, 252, 120, 3);
     c.font = '24px Helvetica Neue, Arial'; ['Home of Haverly Mutual.', FLOORS_WORD + ' floors, one family.'].forEach((s, i) => c.fillText(s, 66, 304 + i * 36));
   });

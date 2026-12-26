@@ -134,11 +134,6 @@ export const b2 = {
     for (let z = 16.0; z < 25; z += 3) sprinklerHead(B, [18.25, SY, z], 0.08);
     pipeLabel(B, 'SPRINKLER', 24, SY, 26.0, Math.PI, { r: 0.08, color: '#8a1f17', fg: '#eee' });
     pipeLabel(B, 'CHW RETURN', 15, H - 0.25, 10.0, Math.PI, { r: 0.07, color: '#2f4a33', fg: '#eee' });
-    P.papers(B, 15, 18, { n: 3, seed: 51, spread: 2 });
-    B.box('cardboard', 13.6, 0, 22, 0.6, 0.45, 0.5, 0.2); B.box('cardboard', 13.5, 0.45, 22.05, 0.5, 0.35, 0.45, -0.1);
-    g.rasterBox(13.2, 21.65, 14.0, 22.35, 0.8, { occ: false });
-    P.bucket(B, g, 16.6, 13.6);
-    B.box('yellow_metal', 16.8, 0, 24.6, 0.5, 0.9, 0.4); g.rasterBox(16.5, 24.35, 17.1, 24.85, 0.9, { occ: false }); // mop cart
     P.extinguisher(B, 11.71, 0.9, 16, [-1, 0]);
 
     // ---------------- electrical ----------------
@@ -158,7 +153,6 @@ export const b2 = {
     B.box('plastic_beige', 7.2, 0, 10.6, 0.14, 0.1, 0.14);
     // empty cans: lying ones rest on their side, standing ones on their base
     for (let k = 0; k < 6; k++) { const cx = 6.8 + r() * 0.8, cz = 9.6 + r() * 0.9, lie = r() < 0.4; B.cyl('steel', cx, lie ? 0.04 : 0.055, cz, 0.04, 0.04, 0.11, 8, lie ? Math.PI / 2 : 0, r() * 3); }
-    P.boxes(B, g, 9.8, 10.8, { n: 3, seed: 52, spread: 0.5 });
     B.box('plastic_dark', 8.05, 0.08, 7.65, 0.18, 0.06, 0.05, 0.6); // dead flashlight, on the end of the mattress
     P.papers(B, 8.5, 9.5, { n: 5, seed: 53, spread: 0.8 });
     note(floor, 'b2_camp', 8.0, 0.13, 9.1, { ry: 0.5 });
@@ -240,7 +234,6 @@ export const b2 = {
     P.desk(B, g, 25.6, 3.2, R0, { seed: 54, w: 1.6 });
     P.chair(B, g, 25.5, 2.4, Math.PI + 0.5);
     note(floor, 'b2_memo', 25.3, 0.76, 3.1, { ry: 0.25 });
-    note(floor, 'b2_dave', 25.42, 1.05, 3.33, { flat: false, ry: Math.PI });
     P.filing(B, g, 27.6, 0.91, R180, { h: 1.3 });
     P.filing(B, g, 28.02, 0.91, R180, { h: 1.3 }); // side by side, backs to the wall
     P.lockers(B, g, 16.855, 6.0, R270, { n: 4 }); // back to the wall at x 16.6
@@ -276,9 +269,9 @@ export const b2 = {
     B.box('gen_body', 34.6, 0.25, 5, 0.6, 2.1, 3.2); // radiator
     for (let k = 0; k < 14; k++) B.box('steel_dark', 34.28, 0.45 + k * 0.13, 5, 0.02, 0.04, 2.8);
     B.box('steel_dark', 39.5, 2.15, 5, 2.4, 0.4, 1.2);
-    pipeRun(B, 'rust', [[40.2, 2.55, 5], [40.2, H - 0.3, 5], [47.4, H - 0.3, 5]], 0.14);
-    pipeCollar(B, 'rust', [47.4, H - 0.3, 5], [40.2, H - 0.3, 5], 0.14); // the exhaust goes out through the wall
-    pipeHangers(B, [40.2, H - 0.3, 5], [47.4, H - 0.3, 5], 0.14, H, { step: 2.4, from: 1.2 });
+    pipeRun(B, 'rust', [[40.2, 2.55, 5], [40.2, H - 0.3, 5], [46.9, H - 0.3, 5], [46.9, H, 5]], 0.14);
+    pipeCollar(B, 'rust', [46.9, H, 5], [46.9, H - 0.3, 5], 0.14); // the exhaust goes up: it's all earth on the other side of the wall
+    pipeHangers(B, [40.2, H - 0.3, 5], [46.6, H - 0.3, 5], 0.14, H, { step: 2.4, from: 1.2 });
     sign(B, 'DANGER · AUTOMATIC START', 38, 1.6, 3.48, Math.PI, 1.4, 0.16, { bg: '#c9a227', fg: '#111' });
     g.rasterBox(34.2, 3.1, 41.6, 6.9, 2.3);
     // day tank and gauge
@@ -400,7 +393,7 @@ export const b2 = {
         }, () => { lever.rotation.x = REST; gen.pulling = false; });
         G.audio.play('pump', { pos: p, vol: gen.fuel > 0.5 ? 0.9 : 0.55, delay: T_DOWN });
         if (gen.fuel > 0.5) { gen.primes++; if (gen.primes === 5) G.audio.play('clack', { pos: p, vol: 0.35, delay: 0.25 }); }
-        else { gen.primes = 0; }
+        else { gen.primes = 0; if (!G.flag('fuelValve')) G.setFlag('noFuel'); }
       },
     });
     keep('b2.gen', {
@@ -434,7 +427,7 @@ export const b2 = {
           });
         } else {
           G.audio.play('sputter', { pos: p, vol: 0.7 });
-          if (gen.fuel > 0.6) gen.primes = Math.max(0, gen.primes - 2);
+          if (gen.fuel > 0.6) { gen.primes = Math.max(0, gen.primes - 2); G.setFlag('noPrime'); } else if (!G.flag('fuelValve')) G.setFlag('noFuel');
         }
       },
     });
@@ -442,15 +435,26 @@ export const b2 = {
     B.box('painted_metal', 31, 0.4, 0.95, 1.6, 1.9, 0.7); g.rasterBox(30.2, 0.6, 31.8, 1.3, 2.3);
     sign(B, 'AUTOMATIC TRANSFER SWITCH', 31, 2.05, 1.31, 0, 1.0, 0.1, { bg: '#c9a227', fg: '#111' });
     pipeRun(B, 'steel_dark', [[31.6, 2.3, 0.9], [31.6, H - 0.15, 0.9], [29.6, H - 0.15, 0.9]], 0.05);
-    P.bucket(B, g, 45.5, 1.4); B.box('plastic_dark', 46.0, 0, 2.3, 0.5, 0.6, 0.35); g.rasterBox(45.75, 2.1, 46.25, 2.5, 0.6, { occ: false });
-    P.boxes(B, g, 45.6, 11.3, { n: 2, seed: 55, spread: 0.3 });
 
-    // ---------------- chiller plant (open area east of core) ----------------
+    // ---------------- air handlers (open area east of core): they push the air for the lobby and the floors above, cooled
+    // by the chilled water that comes to them from the cooling plant ----------------
     for (const [x, z, w, d] of [[33.4, 17.0, 3.0, 1.8], [36.6, 21.0, 3.4, 1.6]]) {
       B.box('painted_metal', x, 0, z, w, 1.9, d);
-      for (let k = 0; k < 6; k++) B.box('steel_dark', x - w / 2 + 0.25 + k * (w - 0.5) / 5, 1.9, z, 0.08, 0.2, d * 0.8);
+      B.box('steel_dark', x, 0, z, w + 0.04, 0.1, d + 0.04); // its base rail
+      // sections bolted together: fan, coil, filters. A door into each, with two latches; the filters' end is a louvre
+      for (const q of [-1, 1]) {
+        const f = z + q * d / 2;
+        for (const e of [-1, 0, 1]) { const cx = x + e * w / 3; B.box('steel_dark', cx + w / 6, 0.1, f, 0.014, 1.8, 0.012); if (e === -1) B.box('steel_dark', cx - w / 6, 0.1, f, 0.014, 1.8, 0.012); B.box('steel_dark', cx, 0.28, f, w / 3 - 0.2, 0.012, 0.008); B.box('steel_dark', cx, 1.42, f, w / 3 - 0.2, 0.012, 0.008);
+          for (const e2 of [-1, 1]) B.box('steel_dark', cx + e2 * (w / 6 - 0.1), 0.28, f, 0.012, 1.15, 0.008); for (const yy of [0.5, 1.15]) B.box('steel', cx + w / 6 - 0.17, yy, f + q * 0.015, 0.025, 0.12, 0.03); }
+        B.box('steel_dark', x, 1.89, f, w, 0.02, 0.012);
+      }
+      for (let k = 0; k < 11; k++) B.box('steel_dark', x + w / 2 + 0.006, 0.3 + k * 0.13, z, 0.012, 0.05, d - 0.3);
+      // the supply duct, up into the slab
+      B.box('steel', x - w / 3, 1.9, z, 0.9, H - 1.9, 0.6); for (const yy of [1.9, 2.6, H - 0.05]) B.box('steel_dark', x - w / 3, yy, z, 0.96, 0.05, 0.66);
+      g.rasterBox(x - w / 3 - 0.45, z - 0.3, x - w / 3 + 0.45, z + 0.3, H);
       g.rasterBox(x - w / 2, z - d / 2, x + w / 2, z + d / 2, 1.9);
     }
+    sign(B, 'AIR HANDLER 1', 33.4, 1.55, 16.09, Math.PI, 0.6, 0.1, { bg: '#e6e0cc', fg: '#111' }); sign(B, 'AIR HANDLER 2', 36.6, 1.55, 20.19, Math.PI, 0.6, 0.1, { bg: '#e6e0cc', fg: '#111' });
     // chilled water supply and return risers, up into the slab
     pipeRun(B, 'pipe_green', [[31.9, 1.4, 17.0], [30.4, 1.4, 17.0], [30.4, H - 0.6, 17.0], [30.4, H - 0.6, 13.0], [30.4, H, 13.0]], 0.09);
     pipeRun(B, 'pipe_green', [[38.3, 1.2, 21.0], [39.4, 1.2, 21.0], [39.4, H - 0.6, 21.0], [39.4, H - 0.6, 13.0], [39.4, H, 13.0]], 0.09);
@@ -463,9 +467,7 @@ export const b2 = {
     // a steel sleeve wherever it goes through a wall, both sides, so it reads as one pipe from room to room
     for (const [p, q] of [[[32.2, 2.95, 12.4], [32.2, 2.95, 11.6]], [[32.2, 2.95, 12.6], [32.2, 2.95, 14.5]], [[40.4, 2.95, 14.5], [39, 2.95, 14.5]], [[40.6, 2.95, 14.5], [42, 2.95, 14.5]]]) pipeCollar(B, 'steel_dark', p, q, 0.05);
     for (let x = 33; x < 40; x += 2.5) B.box('steel_dark', x, 3.0, 14.5, 0.04, H - 3.0, 0.04);
-    P.toolChest(B, g, 31.2, 22.2, R90);
     P.ladder(B, g, 38.8, 16.2, 0.4);
-    P.papers(B, 35, 19, { n: 4, seed: 56, spread: 2 });
 
     // ---------------- fuel storage ----------------
     B.cyl('painted_metal', 43.4, 0.95, 16.8, 0.85, 0.85, 4.4, 20, 0, 0, Math.PI / 2);
@@ -477,9 +479,12 @@ export const b2 = {
     // and goes into the tank's end. The valve is on the drop, its wheel facing you as you come in
     const VX = 40.75, VZ = 16.8, VY = 1.25;
     pipeRun(B, 'pipe_yellow', [[40.3, 2.95, 14.5], [VX, 2.95, 14.5], [VX, 2.95, VZ], [VX, 0.95, VZ], [41.25, 0.95, VZ]], 0.045);
-    pipeRun(B, 'pipe_yellow', [[43.4, 1.8, 16.8], [43.4, H, 16.8]], 0.05); // up through the slab, out to the fill point in the yard
-    pipeCollar(B, 'pipe_yellow', [43.4, H, 16.8], [43.4, 1.8, 16.8], 0.05);
-    pipeLabel(B, 'FILL ▲ FROM YARD', 43.4, 2.6, 16.8, Math.PI / 2, { w: 0.5, r: 0.05, axis: 'y' });
+    // the fill line: up out of the tank, south through the riser room, over the corridor, into the service bay, where the truck
+    // couples on (bay.js). Bare steel, not yellow: the yellow one is the supply to the generator
+    const FY = H - 0.45;
+    pipeRun(B, 'steel_dark', [[43.4, 1.8, 16.8], [43.4, FY, 16.8], [43.4, FY, 28.9], [46.4, FY, 28.9], [46.4, 1.05, 28.9]], 0.05);
+    for (const [z, to] of [[18.4, 16.8], [18.6, 24], [24.4, 19], [24.6, 28], [28.4, 25], [28.6, 28.9]]) pipeCollar(B, 'steel_dark', [43.4, FY, z], [43.4, FY, to], 0.05);
+    pipeHangers(B, [43.4, FY, 18.8], [43.4, FY, 28.2], 0.05, H, { step: 2.8, from: 1.0 });
     // valve wheel on the supply line: the body on the drop, the stem out toward the room, the wheel facing north
     const WZ = VZ - 0.18;
     const wheel = new THREE.Group(); wheel.position.set(VX, VY, WZ); // (the floor's group sits at the floor's height)
@@ -511,7 +516,6 @@ export const b2 = {
         pts.forEach((q, i) => G.audio.play('gurgle', { pos: { x: q[0], y: floor.y + q[1], z: q[2] }, dur: 2.2, delay: i * 1.1, vol: 0.9 - i * 0.1 }));
       },
     });
-    P.boxes(B, g, 41.9, 13.4, { n: 3, seed: 57, spread: 0.5 });
 
     // ---------------- riser room ----------------
     // the fire pump on its skid, with the city water coming up through the floor into it; its discharge
@@ -583,11 +587,7 @@ export const b2 = {
     pipeRun(B, 'pipe_green', [[2.0, H - 0.4, 12.6], [2.0, H - 0.4, 26.4]], 0.08);
     for (const z of [12.6, 26.4]) pipeCollar(B, 'pipe_green', [2.0, H - 0.4, z], [2.0, H - 0.4, 20], 0.08);
     pipeHangers(B, [2.0, H - 0.4, 12.6], [2.0, H - 0.4, 26.4], 0.08, H, { step: 3, from: 1.4 });
-    B.box('painted_metal', 1.1, 0, 25.6, 1.0, 1.8, 1.2); g.rasterBox(0.6, 25.0, 1.6, 26.2, 1.8);
-    P.toolChest(B, g, 9.95, 29.2, R270);
-    B.box('desk', 9.8, 0, 33.4, 1.2, 0.9, 0.6); g.rasterBox(9.2, 33.05, 10.4, 33.75, 0.95);
     P.ladder(B, g, 1.8, 20.5, 1.2);
-    P.bucket(B, g, 8.6, 14.0);
     sign(B, 'BOILER 1', 5.0, 1.15, 15.847, Math.PI, 0.4, 0.1, { bg: '#e6e0cc', fg: '#111' });
     sign(B, 'BOILER 2', 5.0, 1.15, 22.347, Math.PI, 0.4, 0.1, { bg: '#e6e0cc', fg: '#111' });
 

@@ -16,7 +16,7 @@ const r = await ev((mode, noDoors) => {
   let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const trials = [];
   for (const L of [0, 3, -1, -2]) for (let k = 0; k < 4; k++) trials.push(L);
-  let esc = 0, n = 0, rows = [];
+  let esc = 0, missed = 0, n = 0, rows = [];
   for (const L of trials) {
     const f = G.world.floors.get(L), g = f.grid, C = mo.candidates(L).all;
     // a start with room to run, it 8 m behind you
@@ -28,7 +28,7 @@ const r = await ev((mode, noDoors) => {
       if (Math.hypot(wx - c[0], wz - c[1]) < 6 || g.losBlocked(wx, 1.5, wz, c[0], 1.5, c[1])) continue;
       st = { px: c[0], pz: c[1], mx: wx, mz: wz };
     }
-    if (!st) continue;
+    if (!st) { rows.push(`L${L}: NO START FOUND, not run`); missed++; continue; }
     for (const d of f.doors) if (!d.lock && d.setAngle) { d.setAngle(0); }
     P.place(st.px, L * 4, st.pz, 0); P.put(L, st.mx, st.mz, 'hunt');
     B.k.dodges = 0; B.k.stares = 0;
@@ -104,8 +104,8 @@ const r = await ev((mode, noDoors) => {
     rows.push(`L${L} (${trace.join(' ')}): ${caught ? 'caught at ' + t.toFixed(1) + ' s' : 'got away' + (lostAt !== null ? ' (it lost you at ' + lostAt.toFixed(0) + ' s)' : ' (still after you)')}, winded ${winded.toFixed(1)} s`);
     P.run(15, {}, () => G.state === 'play' && mo.state !== 'kill' && mo.state !== 'carry');
   }
-  return { rows, esc, n };
+  return { rows, esc, n, missed };
 }, mode, noDoors);
 r.rows.forEach((x) => console.log('  ' + x));
-console.log(`${mode}: got away ${r.esc} of ${r.n}`);
+console.log(`${mode}: got away ${r.esc} of ${r.n}${r.missed ? `, FAIL: ${r.missed} not run` : ''}`); if (r.missed || !r.n) process.exitCode = 1;
 await close();

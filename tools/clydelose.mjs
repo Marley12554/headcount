@@ -91,9 +91,9 @@ const stayClose = () => ev(() => {
   return { rows, fails };
 });
 if (want(9)) { ({ ev, close } = await open({ w: 640, h: 360 })); await setup(); verdict('Stay close says where he is', await stayClose()); await close(); }
-for (const [k, name, L, side, shut, cx, cz, seek] of [[1, 'B1, out of the stair door and left', -1, 1], [2, 'B1, out of the stair door and right', -1, -1], [3, 'B2, out of the stair door and left', -2, 1],
+for (const [k, name, L, side, shut, cx, cz, seek] of [[1, 'B1, out of the stair door and left', -1, 1], [2, 'B1, out of the stair door and right', -1, -1], [3, 'floor 3, out of the stair door and left', 2, 1],
   [4, 'B1, out and left, the door swinging shut behind you', -1, 1, true], [5, 'B1, the door shut behind you, Clyde at the back of the landing', -1, 1, true, 21.7, 19.2],
-  [6, 'B1, Clyde making his way to where you went out, you walk on', -1, 1, true, 21.7, 19.2, true], [7, 'B2 the same', -2, 1, true, 21.7, 19.2, true]]) {
+  [6, 'B1, Clyde making his way to where you went out, you walk on', -1, 1, true, 21.7, 19.2, true], [7, 'floor 3 the same', 2, 1, true, 21.7, 19.2, true]]) {
   if (!want(k)) continue;
   ({ ev, close } = await open({ w: 640, h: 360 })); await setup();
   verdict(name, await walkOut(L, side, shut, cx, cz, seek));

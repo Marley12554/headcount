@@ -7,6 +7,7 @@
 import { open } from './harness.mjs';
 const only = (process.argv.find((a) => a.startsWith('only=')) || '').slice(5).split(',').filter(Boolean).map(Number);
 const { ev, close } = await open({ w: 320, h: 180 }); let failed = 0;
+{ const n = await ev(() => [...__G.world.floors.values()].reduce((s, f) => s + (f.lows || []).filter((q) => !q.hole).length, 0)); if (!n) { console.log('NOT RUN: there are no jammed fire shutters in the building any more (the low ways of the safe room are in start.mjs)'); await close(); process.exit(0); } }
 const part = async (n, name, fn) => { if (only.length && !only.includes(n)) return; const r = await ev(fn); for (const l of r.rows) console.log('  ' + l); for (const f of r.fails) console.log('  FAIL ' + f); console.log(`== ${n} ${name}: ${r.fails.length ? 'FAIL' : 'ok'}`); if (r.fails.length) failed++; };
 await ev(() => {
   const G = __G; window.requestAnimationFrame = () => 0; G.game.startHeadless(); G.game.powerOn(); G.monster.active = false; if (G.partner) G.partner.enable(false);
