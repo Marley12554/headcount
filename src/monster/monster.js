@@ -1107,14 +1107,14 @@ export class Monster {
     const F = this.finale, b = this.body, p = G.player;
     const py = F.py ?? p.pos.y;
     b.look.copy(this.eye(tv2)); b.lookW = 1;
-    // next beat comes up as the platform nears its floor, provided the last one isn't in sight
-    while (F.beats[F.i] !== undefined && py < F.beats[F.i] * 4 - 1) F.i++; // (gone by while it was still about)
-    const next = F.beats[F.i];
-    if (next !== undefined && py < next * 4 + 5.2 && py > next * 4 - 1) {
-      // (the floors are one above the other: from 2 m under the last one's floor its window sill hides it from the deck, and
-      // the next one's window is still down past the edge of the deck)
-      const curOn = F.cur !== null && this.view(b.headWorld(this.face)).on && py > F.cur * 4 - 2;
-      if (!curOn) { this.placeBeat(next, F.i); F.cur = next; F.i++; }
+    // One window after another, a floor apart. It's in the next one by the time the deck is 1.9 m over that floor: the head of
+    // the window still hides it there, and the last one's sill has all but hidden it above. Sooner, if you aren't looking
+    // at either. (One that it missed, because it was still about up here: it isn't there)
+    while (F.beats[F.i] !== undefined && py < F.beats[F.i] * 4 + 1.2) F.i++;
+    const next = F.beats[F.i], over = next === undefined ? 9 : py - next * 4;
+    if (over < 2.8) {
+      const seen = (L) => this.view(tv2.set(39.5, L * 4 + 1.7, 0.8)).on;
+      if (over <= 1.9 || !((F.cur !== null && seen(F.cur)) || seen(next))) { this.placeBeat(next, F.i); F.cur = next; F.i++; }
     }
     if (F.lobbyOn) this.placeLobbyPose();
     b.root.position.copy(this.pos); b.root.rotation.y = this.yaw;

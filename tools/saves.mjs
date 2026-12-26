@@ -15,6 +15,7 @@ const load = async () => {
   await page.goto(FILE); await page.waitForFunction(() => window.__G && document.getElementById('loading').classList.contains('hidden'), null, { timeout: 170000 });
   await page.evaluate(() => {
     window.requestAnimationFrame = () => 0; const G = __G;
+    G.monster.kill = () => {}; // (it comes and goes as it likes, but it can't end the run here: that has its own tests)
     // the nearest thing to use to a point that can be used now; hold: held down for that long
     window.useAt = (x, y, z, { r = 1.2, hold = 0, pred = null } = {}) => {
       const p = G.player, zone = p.zone; let best = null, bd = r;

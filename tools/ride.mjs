@@ -15,19 +15,20 @@ const lib = () => {
     sim(sec, stop) { for (let t = 0; t < sec; t += 1 / 30) { G.game.sim(1 / 30); const a = mo.pos, l = T.last, held = mo.state === 'kill' || mo.finale;
       if (!mo.active && !mo.finale) T.off += 1 / 30; if (l && !held && !l.held) { const d = Math.hypot(a.x - l.x, a.y - l.y, a.z - l.z); if (d > 0.7) T.jumps.push([+G.t.toFixed(1), +d.toFixed(1), mo.state]); } T.last = { x: a.x, y: a.y, z: a.z, held };
       if (stop && stop()) return t; } return null; },
-    begin() { document.getElementById('startBtn').click(); G.game.startHeadless(); G.partner.enable(false); G.game.tp(40, 0, 8.5, 1.57); G.game.sim(4); G.game.powerOn(); G.flags.maint = true; for (const L of [3, 7, 10, 14, 18]) G.director.visited.add(L);
-      Object.assign(G.roofST, { on: true, s: 8, deployed: true, gateOpen: true }); G.roofST.pose(); B.k.roofOpen = true; G.game.tp(39.5, 80, 1.4, 0); G.game.sim(0.2); },
+    begin() { document.getElementById('startBtn').click(); G.game.startHeadless(); G.partner.enable(false); G.game.tp(40, 0, 8.5, 1.57); G.game.sim(4); G.game.powerOn(); for (const L of G.tower.UPPER) G.director.visited.add(L);
+      Object.assign(G.roofST, { on: true, s: 8, deployed: true, gateOpen: true }); G.roofST.pose(); B.k.roofOpen = true; G.game.tp(39.5, G.tower.ROOF_Y, 1.4, 0); G.game.sim(0.2); },
     put(where, L, x, z, y) { mo.putBack({ where, L, x, z, y: y ?? L * 4, yaw: 0 }); T.last = null; },
-    chase() { B.told({ where: 'floor', level: 20, x: G.player.pos.x, y: 80, z: Math.max(1.25, G.player.pos.z) }, 'hunt', 'test'); },
-    on() { const i = find(39.5, 80.7, -0.25); if (!i) return false; i.use(); return true; },
-    off_() { const i = find(39.5, 80.9, 0.55); if (!i) return false; i.use(); return true; },
+    chase() { B.told({ where: 'floor', level: G.tower.ROOF, x: G.player.pos.x, y: G.tower.ROOF_Y, z: Math.max(1.25, G.player.pos.z) }, 'hunt', 'test'); },
+    on() { const i = find(39.5, G.tower.ROOF_Y + 0.7, -0.25); if (!i) return false; i.use(); return true; },
+    off_() { const i = find(39.5, G.tower.ROOF_Y + 0.9, 0.55); if (!i) return false; i.use(); return true; },
     go(dir, sec, stop) { G.roofST.dir = dir; const t = T.sim(sec, stop); G.roofST.dir = 0; T.sim(0.5); return t; },
     look() { const R = G.roofST; return { where: B.where, L: mo.level, x: +mo.pos.x.toFixed(2), y: +mo.pos.y.toFixed(2), z: +mo.pos.z.toFixed(2), plan: B.plan, state: mo.state, active: mo.active, riding: R.riding, away: R.away, py: +R.py.toFixed(2), fin: G.director.finale, mf: !!mo.finale, d: +mo.pos.distanceTo(G.player.pos).toFixed(1), st: G.state, zone: G.player.zone && G.player.zone.kind, me: G.player.pos.toArray().map((v) => +v.toFixed(1)), deaths: G.deaths }; } };
 };
 const fresh = async () => { await ev(() => { __G.saves = false; localStorage.clear(); }); await page.reload(); await ready(); await ev(() => localStorage.clear()); await ev(lib); await ev(() => T.begin()); };
 const cont = async () => { const ok = await ev(() => { window.dispatchEvent(new Event('pagehide')); return !!localStorage.getItem('headcount.run'); }); if (!ok) return null; await page.reload(); await ready(); await ev(lib); return ev(() => { document.getElementById('contBtn').click(); return T.look(); }); };
 // where it is when you get on
-const SPOTS = [['close by on the roof', 'floor', 20, 36, 4], ['far across the roof', 'floor', 20, 6, 30], ['on the stairs', 'stair', 17, 17.4, 24.5, 68], ['two floors down', 'floor', 18, 24, 6], ['low in the building', 'floor', 3, 24, 6]];
+const { ROOF: RF, ROOF_Y: RY, TOP, UPPER } = await ev(() => ({ ROOF: __G.tower.ROOF, ROOF_Y: __G.tower.ROOF_Y, TOP: __G.tower.TOP, UPPER: __G.tower.UPPER }));
+const SPOTS = [['close by on the roof', 'floor', RF, 36, 4], ['far across the roof', 'floor', RF, 6, 30], ['on the stairs', 'stair', TOP, 17.4, 24.5, RY - 4], ['a floor down', 'floor', TOP, 24, 6], ['low in the building', 'floor', UPPER[0], 24, 6]];
 const place = (s) => ev(([, w, L, x, z, y]) => { let at = [x, z]; if (w === 'floor') { const g = __G.world.floors.get(L).grid, n = g.nearestWalkable(x, z, 8); at = [(n[0] + 0.5) / 5, (n[1] + 0.5) / 5]; } else { const q = __G.world.stairs[0].place.landPt; at = Array.isArray(q) ? q : [q.x, q.z]; } T.put(w, L, at[0], at[1], y); }, s);
 let first = true; const start = async () => { if (first) { first = false; await ev(lib); await ev(() => T.begin()); } else await fresh(); };
 
@@ -39,24 +40,24 @@ if (want('onoff')) for (const [s, chase] of mine(SPOTS.flatMap((s) => [[s, false
   console.log(`    ${r.n} times on, ${r.caught ? 'caught ' + r.caught : 'not caught'} (${r.after} s), it's ${r.plan} on ${r.where} ${r.L}, ${r.d} m away`);
   must(r.off === 0 && !r.jumps.length && !r.mf && !r.fin, `always there, and only ever walked ${r.jumps.length ? JSON.stringify(r.jumps) : ''}`);
 }
-if (want('stood')) for (const [s, low] of mine([[SPOTS[0], 0], [SPOTS[1], 0], [['in the roof\'s far corner', 'floor', 20, 44, 30], 0], [SPOTS[1], 0.8]])) {
+if (want('stood')) for (const [s, low] of mine([[SPOTS[0], 0], [SPOTS[1], 0], [['in the roof\'s far corner', 'floor', RF, 44, 30], 0], [SPOTS[1], 0.8]])) {
   await start(); console.log(`stood on it, ready to go${low ? ', a little way down' : ''}, ${s[0]}, coming for you:`); await place(s);
-  const r = await ev((low) => { T.on(); T.sim(3); if (low) T.go(-1, 5, () => __G.roofST.py < 80 - low); T.chase(); const t = T.sim(120, () => __G.monster.state === 'kill'); return { t, ...T.look(), jumps: T.jumps, off: T.off }; }, low);
+  const r = await ev((low) => { T.on(); T.sim(3); if (low) T.go(-1, 5, () => __G.roofST.py < __G.tower.ROOF_Y - low); T.chase(); const t = T.sim(120, () => __G.monster.state === 'kill'); return { t, ...T.look(), jumps: T.jumps, off: T.off }; }, low);
   if (r.t === null) console.log((await ev(() => __G.monster.brain.log.slice(-25))).join('\n'));
   must(r.t !== null, `it gets you: ${r.t === null ? JSON.stringify(r) : 'after ' + r.t.toFixed(1) + ' s'}`); must(!r.off && !r.jumps.length, 'having walked there ' + JSON.stringify(r.jumps));
   if (r.t === null) continue;
   const q = await ev(() => { T.sim(20, () => __G.state === 'play'); T.sim(3); return { ...T.look(), off: T.off, step: __G.roofST.stepping, lock: __G.player.lockMove, sp: !!__G.world.special, plat: +__G.roofST.plat.position.y.toFixed(2) }; });
   must(q.st === 'play' && !q.riding && !q.away && !q.step && !q.lock && !q.sp && !q.fin && !q.mf && q.active && q.me[1] < 1 && q.zone !== 'gondola', 'you come back at the side door, it stays about ' + JSON.stringify(q));
-  const w = await ev(() => { const mo = __G.monster, x = mo.pos.x, z = mo.pos.z; T.sim(25); return { gone: +Math.hypot(mo.pos.x - x, mo.pos.z - z).toFixed(1), stuck: mo.brain.where === 'floor' && mo.level === 20 && mo.pos.z < 1 }; }); must(w.gone > 3 && !w.stuck, `it walks off from there (${w.gone} m)`);
+  const w = await ev(() => { const mo = __G.monster, x = mo.pos.x, z = mo.pos.z; T.sim(25); return { gone: +Math.hypot(mo.pos.x - x, mo.pos.z - z).toFixed(1), stuck: mo.brain.where === 'floor' && mo.level === __G.tower.ROOF && mo.pos.z < 1 }; }); must(w.gone > 3 && !w.stuck, `it walks off from there (${w.gone} m)`);
   const c = await cont(); must(c && c.st === 'play' && c.active && !c.riding && c.me[1] < 1 && !c.fin, 'Continue after that ' + JSON.stringify(c));
-  const again = await ev(() => { __G.game.tp(39.5, 80, 1.4, 0); T.sim(0.3); const ok = T.on(); T.sim(3.2); return { ok, ...T.look() }; });
+  const again = await ev(() => { __G.game.tp(39.5, G.tower.ROOF_Y, 1.4, 0); T.sim(0.3); const ok = T.on(); T.sim(3.2); return { ok, ...T.look() }; });
   must(again.ok && (again.riding || again.state === 'kill'), 'and it can be got on again');
 }
 if (want('saved')) {
   const M = [['about to get on', 0], ['stood on it', 1], ['a little way down', 2], ['just before it is too late to go back', 3], ['going back up', 4]];
   for (const [s, m, i] of mine(SPOTS.flatMap((s, i) => M.map((m, j) => [s, m, i, j]).filter((q) => q[3] && (i + q[3]) % 2 === 0)))) {
     // (off the ride, the ordinary rule for Continue holds)
-    await start(); console.log(`closed ${m[0]}, ${s[0]}:`); await ev(() => { T.on(); T.sim(2.8); }); await ev((k) => { if (k === 2) T.go(-1, 1.2); if (k === 3) T.go(-1, 9, () => __G.roofST.py < 77.9); if (k === 4) { T.go(-1, 1.4); T.go(1, 0.6); } }, m[1]);
+    await start(); console.log(`closed ${m[0]}, ${s[0]}:`); await ev(() => { T.on(); T.sim(2.8); }); await ev((k) => { if (k === 2) T.go(-1, 1.2); if (k === 3) T.go(-1, 9, () => __G.roofST.py < __G.tower.ROOF_Y - 1.84); if (k === 4) { T.go(-1, 1.4); T.go(1, 0.6); } }, m[1]);
     await place(s); if (i < 3) await ev(() => T.chase()); const a = await ev(() => { T.sim(0.4); return T.look(); });
     if (a.state === 'kill') { console.log('    (it already had you)'); continue; }
     const b = await cont(); if (!b) { must(false, 'nothing was saved'); continue; }
@@ -71,9 +72,9 @@ const down = () => ev(() => { const G = __G, mo = G.monster; const o = { seen: n
 const finish = async () => { const r = await ev(() => { const p = __G.player.pos; const G = __G; let b = null; for (const it of G.interact.items) if (it.radius === 0.55 && (!it.enabled || it.enabled()) && it.anyLevel) b = it; if (!b) return { no: true }; b.use(); T.sim(3); for (let t = 0; t < 60 && G.state === 'play'; t += 1 / 30) { G.game.sim(1 / 30); } return T.look(); }); must(r.st === 'end', 'off it, and it ends ' + (r.st === 'end' ? '' : JSON.stringify(r))); };
 if (want('leave')) for (const s of mine([...SPOTS, ['low in the building, closed on the way', ...SPOTS[4].slice(1)]])) {
   await start(); console.log(`leaving, ${s[0]}:`); await ev(() => { T.on(); T.sim(2.8); }); await place(s); if (s === SPOTS[1]) await ev(() => T.chase());
-  if (/closed/.test(s[0])) { await ev(() => { __G.roofST.dir = -1; T.sim(6); __G.roofST.dir = 0; T.sim(1); }); const b = await cont(); must(b && b.fin && b.riding && b.away, 'closed half way and continued ' + JSON.stringify(b)); const up = await ev(() => { T.go(1, 30); return T.look(); }); must(up.py <= 77.01, `it won't go back up past there (${up.py})`); }
+  if (/closed/.test(s[0])) { await ev(() => { __G.roofST.dir = -1; T.sim(6); __G.roofST.dir = 0; T.sim(1); }); const b = await cont(); must(b && b.fin && b.riding && b.away, 'closed half way and continued ' + JSON.stringify(b)); const up = await ev(() => { T.go(1, 30); return T.look(); }); must(up.py <= RY - 1.89, `it won't go back up past there (${up.py})`); }
   const r = await down(); console.log('    ' + JSON.stringify({ handed: r.handed, seen: r.seen, beats: r.beats, was: r.real && [r.real.where, r.real.L] }));
-  must(r.land && !r.caught && r.beats.length >= 3 && r.lobby, 'down, and all of it plays'); must(!r.seen && !r.jumps.length, 'it wasn\'t in your sight when it went ' + JSON.stringify(r.jumps)); await finish();
+  must(r.land && !r.caught && r.beats.length === 2 && r.lobby, 'down, and all of it plays'); must(!r.seen && !r.jumps.length, 'it wasn\'t in your sight when it went ' + JSON.stringify(r.jumps)); await finish();
 }
 if (want('restart')) for (const s of mine([SPOTS[1], SPOTS[2], SPOTS[4]])) {
   await start(); console.log(`begun again from the menu half way down, ${s[0]}:`); await ev(() => { T.on(); T.sim(2.8); }); await place(s);

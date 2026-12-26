@@ -37,8 +37,8 @@ const BX = 39.5, BZ = 3.0, PIV_Y = 3.2;  // slew pivot
 const JIB = 3.25;                          // pivot to hoist beam
 const STOW_Y = 0.35, LIFT_Y = 2.05, DECK_Y = 0.0; // platform floor heights (roof local)
 const SLEW_T = 8.0;                        // seconds of SLEW held to get it out
-const DOWN = 0.8, UP = 0.5;                // the platform's speeds, m/s
-const AWAY = ROOF_Y - 3;                           // below this it won't come back up past here: you've left
+const DOWN = 0.5, UP = 0.4;                // the platform's speeds, m/s
+const AWAY = ROOF_Y - 1.9;                           // below this it won't come back up past here: you've left
 const BOTTOM = 0.12;                       // platform floor world y at the plaza
 
 // all moving state for the roof (rebuilt with the floor)

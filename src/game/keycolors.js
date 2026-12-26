@@ -9,7 +9,6 @@ import { G } from './state.js';
 export const KEYS = {
   genkey: { color: 'red', noun: 'key', css: '#e2231a', shape: 'circle' },
   card2: { color: 'blue', noun: 'card', css: '#1f6bff', shape: 'square' },
-  badge3: { color: 'yellow', noun: 'badge', css: '#ffc400', shape: 'triangle', ink: '#17150c' },
   bmukey: { color: 'green', noun: 'key', css: '#12a84a', shape: 'diamond' },
 };
 // like the glow-in-the-dark plates on stair doors: enough to find by, not to see by. The paint itself is dull and dark, so
