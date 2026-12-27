@@ -98,6 +98,7 @@ export function carry(ear, E, src, S, A = null) {
     }
   } else if (E.k !== 'stair' && S.k !== 'stair') {
     // another floor. The slab carries a footfall well and a voice badly
+    if (E.L === S.L) return { ...NONE, d: D, g: DB(-14), fc: 400, x: src.x, y: src.y, z: src.z, how: 'wall', voice: { g: DB(-20), fc: 500, d: D, x: src.x, y: src.y, z: src.z } }; // (off the edge of the plan)
     const n = Math.abs(E.L - S.L);
     cands.push({ g: DB(-8 - 11 * (n - 1)), d: D, fc: n > 1 ? 170 : 330, x: src.x, y: src.y, z: src.z, echo: 0, how: S.L > E.L ? 'above' : 'below', voice: { g: DB(-22 - 14 * (n - 1)), fc: 380 } });
     for (const st of STAIRS) {

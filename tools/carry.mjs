@@ -3,11 +3,11 @@
 import { open } from './harness.mjs';
 const { ev, close } = await open({ w: 320, h: 180 });
 console.log(await ev(() => {
-  const G = __G, out = []; G.game.startHeadless(); G.setFlag('sealed'); const { carry, placeAt } = G.carry, db = (x) => +(20 * Math.log10(x)).toFixed(1);
+  const G = __G, out = []; G.game.startHeadless(); G.setFlag('sealed'); const { carry, placeAt, STAIRS } = G.carry, db = (x) => +(20 * Math.log10(x)).toFixed(1);
   // how loud it arrives, as mosound.js has it fall off, and how bright
   const at = (e, el, ew, s, sl, sw) => { const ear = { x: e[0], y: el * 4 + 1.6, z: e[1] }, src = { x: s[0], y: sl * 4 + 0.2, z: s[1] }; if (e.length > 2) ear.y = e[2]; if (s.length > 2) src.y = s[2]; const c = carry(ear, ew === 'out' ? { k: 'outside', L: el } : placeAt(ear, ew, el), src, sw === 'out' ? { k: 'outside', L: sl } : placeAt(src, sw, sl)); return { ...c, lv: db(c.g / Math.max(1, c.d) ** 0.85), ear }; };
   const show = (n, c) => `${n}: ${c.lv} dB, up to ${Math.round(c.fc)} Hz, ${c.how}`; const ok = (t, s) => out.push((t ? 'ok   ' : 'FAIL ') + s);
-  const S = G.world.stairs[0], [ax, az] = S.floorPt, land = S.landPt || [ax, az], D = S.door(1), set = (d, k) => { if (d) { d.lock = null; d.target = k; d.setAngle(k); } };
+  const S = STAIRS[0], [ax, az] = S.floorPt, land = S.landPt || [ax, az], D = S.door(1), set = (d, k) => { if (d) { d.lock = null; d.target = k; d.setAngle(k); } };
   const a = at([20, 25.5], 1, 'floor', [26, 25.5], 1, 'floor'), b = at([20, 25.5], 1, 'floor', [26, 25.5], 2, 'floor'), c = at([20, 25.5], 0, 'floor', [26, 25.5], 2, 'floor');
   ok(a.how === 'clear' && a.lv > b.lv && b.lv > c.lv, `${show('6 m off', a)}; ${show('a floor up', b)}; ${show('two up', c)}`);
   const L = at([20, 25.5], 1, 'floor', [23, 25.5], 1, 'floor'), R = at([20, 25.5], 1, 'floor', [17, 25.5], 1, 'floor'); ok(L.x > 20 && R.x < 20, 'comes from the side it is on');

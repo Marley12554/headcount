@@ -9,6 +9,7 @@
 import { CLIPS, LOOPS_LEN } from './moClips.js';
 import { HeavySteps } from './mstep.js';
 import { carry, field, placeOf, placeAt } from './carry.js';
+import { STAIRS } from '../world/mapdraw.js';
 import { on, emit } from './events.js';
 import { G } from './state.js';
 
@@ -17,7 +18,7 @@ const REF = 3.5, ROLL = 0.85;
 export const fall = (d) => REF / (REF + ROLL * Math.max(0, d - REF)); // how it falls off with distance (the panner's own law)
 const BPM = 150;
 
-if (typeof window !== 'undefined') { G.emit = emit; G.carry = { carry, placeAt }; } // (for the tools)
+if (typeof window !== 'undefined') { G.emit = emit; G.carry = { carry, placeAt, STAIRS }; } // (for the tools)
 export class MoSound {
   constructor(audio) {
     const A = this.A = audio, ctx = this.ctx = A.ctx;
