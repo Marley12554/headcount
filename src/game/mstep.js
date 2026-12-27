@@ -1,23 +1,13 @@
-// The monster's footfalls: one sound for every hand or foot it actually puts down, fired by its gait the moment a
-// limb lands (Sprawler.onPlant), at the spot it lands. Heavy padded hands and feet, not shoes: a soft-edged pad landing,
-// the weight going in behind it, the digits settling a beat later. How hard it lands follows how fast it is
-// moving: creeping, a soft muffled pat you can barely pick out; charging, a heavy slam with a skid after it.
-// Dry on purpose: nothing rings (a ringing mode is what made earlier sounds read as hollow or as a drum).
-// Pure sample math, like steps.js, so the same code renders the in-game sounds and the offline previews.
-import { Biquad } from './steps.js';
-import { emit } from './events.js';
-const rnd = (a, b) => a + Math.random() * (b - a);
-const lerp = (a, b, t) => a + (b - a) * t;
-const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-
-// what each surface does with a limb tip coming down.
-//  crack: the hard point striking   [band Hz, Q, decay ms, level]   (none: a soft floor)
-//  body:  the surface taking it     [band Hz, decay ms, level]
-//  weight: the mass going in        [low-pass Hz, level]
-//  grit: grains in a skid (0..)  air: the top end rolls off above this
-//  rattle: something loose settling (ceiling tile, raised floor panel)
-//  wet/water/shards: as for the player's steps
-const MS = {
+// The monster's footfalls. It's a great weight on two feet, one of them bad, and when it runs it comes down on its fists
+// as well: every one of those lands with its own sound, on the frame it lands (the monster says so: 'mon:step', events.js), and is
+// heard from where it is through whatever's between (carry.js, mosound.js).
+//
+// What makes one: something broad and soft slapping down; the weight going in behind it, a deep push driven till it has
+// overtones, because a phone's speaker plays nothing under about 150 Hz and it has to be frightening there too; the floor
+// taking it; then, on the bad side, the joint working as it straightens. Nothing in it rings (a ringing mode is what
+// made earlier steps read as hollow, or as a drum).
+// Pure sample math, whole in itself (its text is run in a worker), so nothing stutters while they're made.
+const TABLE = {
   tile:     { crack: [2300, 0.9, 2.2, 1.0], body: [950, 6, 0.7], weight: [120, 1.0], grit: 0.002, air: 9000 },
   stone:    { crack: [2700, 1.0, 2.0, 1.0], body: [1150, 5, 0.65], weight: [120, 1.0], grit: 0.002, air: 9500 },
   conc:     { crack: [1800, 0.9, 2.4, 0.85], body: [780, 7, 0.75], weight: [110, 1.1], grit: 0.007, air: 7500 },
@@ -43,137 +33,95 @@ const MS = {
   concwall: { crack: [1700, 0.9, 2.2, 0.75], body: [760, 6, 0.75], weight: [140, 0.45], grit: 0.006, air: 7000 },
   ceiling:  { body: [400, 9, 0.65], weight: [170, 0.35], rattle: 0.55, grit: 0.002, air: 3500, swish: 1500 }, // drop ceiling tile
 };
-export const MSTEP_SURFACES = Object.keys(MS);
+export const MSTEP_SURFACES = Object.keys(TABLE);
 
-// force: 0 (barely moving) .. 1 (a full charge), up to 1.15 for its last lunge. limb: 'hand' | 'foot'.
-// stair: the edge of a step (concrete nosing) under the limb
-export function renderMStep(sr, surface, { force = 0.5, limb = 'foot', stair = false } = {}) {
-  const S = MS[surface] || MS.conc, F = clamp(force, 0, 1.2);
-  const len = Math.ceil(sr * 0.42), out = new Float32Array(len);
-  const add = (i, x) => { if (i >= 0 && i < len) out[i] += x; };
-  const noise = () => Math.random() * 2 - 1;
-  const t0 = Math.floor(0.004 * sr);
-  // the strikes: the main point, then the digits settling. A hand spreads its fingers, so a short clatter; a
-  // foot just a toe after the heel. Charging, they all come down nearly at once
-  const taps = [[0, 1]];
-  const nDig = limb === 'hand' ? 2 + Math.floor(Math.random() * 2) : 1;
-  const spread = lerp(1, 0.35, Math.min(1, F));
-  for (let d = 0; d < nDig; d++) taps.push([rnd(0.006, limb === 'hand' ? 0.03 : 0.022) * spread, rnd(0.18, 0.42) * (limb === 'hand' ? 1 : 0.8)]);
-  // creeping, the top end is gone: a pad, not a click
-  const crackL = Math.pow(Math.min(1, F), 0.9);
-  for (const [dt, lv] of taps) {
-    const i0 = t0 + Math.floor(dt * sr);
-    if (S.crack && crackL > 0.01) {
-      const [cf, cq, cms, cl] = S.crack;
-      const bp = new Biquad('bp', cf * 0.6 * rnd(0.85, 1.15) * (lv < 1 ? 1.1 : 1), cq * 0.7, sr), hp = new Biquad('hp', 300, 0.7, sr);
-      const tau = cms / 1000 * sr * lerp(1.2, 1.8, Math.min(1, F)), n = Math.ceil(tau * 7), g = cl * lv * crackL * (stair && lv === 1 ? 1.3 : 1) * 0.38;
-      for (let k = 0; k < n; k++) { const env = Math.exp(-k / tau) * Math.min(1, k / (0.0016 * sr)); add(i0 + k, hp.run(bp.run(noise() * env)) * g); }
-    }
-    // the surface taking it: two broad bands placed fresh each time, so it never sits on one pitch
-    {
-      const [bf, bms, bl] = S.body;
-      const b1 = new Biquad('bp', bf * rnd(0.75, 1.25), 0.55, sr), b2 = new Biquad('bp', bf * rnd(1.7, 2.3), 0.6, sr);
-      const att = 0.0028 * sr * lerp(1.5, 1, Math.min(1, F)), tau = bms / 1000 * sr * lerp(1.0, 1.5, Math.min(1, F));
-      const n = Math.ceil(tau * 7 + att), g = bl * lv * lerp(0.55, 1.2, Math.min(1, F)) * 2.6;
-      for (let k = 0; k < n; k++) { const env = (1 - Math.exp(-k / att)) * Math.exp(-k / tau), w = noise() * env; add(i0 + k, (b1.run(w) + b2.run(w) * 0.15) * g); }
-    }
+// what each surface does: crack: the hard point striking [band Hz, Q, decay ms, level]; body: the surface taking it [band Hz,
+// decay ms, level]; weight [low-pass Hz, level]; grit, rattle (something loose settling), wet, water, shards, clank; air: the
+// top end rolls off above this
+// gait: 'walk' (roaming) | 'stalk' (looking for something) | 'run' (coming). limb: 'foot' | 'fist'. bad: the bad leg
+export function heavyKit(sr, MS) {
+  const TAU = Math.PI * 2, rnd = (a, b) => a + Math.random() * (b - a), noise = () => Math.random() * 2 - 1;
+  function BQ(type, f, q) {
+    const w = TAU * Math.min(f, sr * 0.45) / sr, c = Math.cos(w), al = Math.sin(w) / (2 * q), a0 = 1 + al; let b0, b1, b2, x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    if (type === 'lp') { b0 = (1 - c) / 2; b1 = 1 - c; b2 = b0; } else if (type === 'hp') { b0 = (1 + c) / 2; b1 = -(1 + c); b2 = b0; } else { b0 = al; b1 = 0; b2 = -al; }
+    b0 /= a0; b1 /= a0; b2 /= a0; const a1 = -2 * c / a0, a2 = (1 - al) / a0;
+    return (x) => { const y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; return y; };
   }
-  // the weight going in behind the main strike: low-passed noise, no tone. Creeping, a short soft press; charging,
-  // a long heavy slam with a deeper layer under it (the whole body coming down on that limb)
-  {
-    const [wf, wl] = S.weight;
-    const fb = wf * lerp(1.25, 0.8, Math.min(1, F)) * rnd(0.9, 1.1);
-    const b1 = new Biquad('lp', fb, 0.9, sr), b2 = new Biquad('lp', fb * 1.3, 0.7, sr);
-    const att = lerp(0.005, 0.0028, Math.min(1, F)) * sr, tau = lerp(14, 44, Math.min(1, F)) / 1000 * sr * rnd(0.9, 1.1);
-    const n = Math.ceil(tau * 6 + att), g = wl * lerp(0.4, 1.7, Math.min(1, F)) * 6;
-    for (let k = 0; k < n; k++) { const env = (1 - Math.exp(-k / att)) * Math.exp(-k / tau); add(t0 + k, b2.run(b1.run(noise() * env)) * g); }
-    if (F > 0.45) {
-      const s1 = new Biquad('lp', 62 * rnd(0.9, 1.1), 0.8, sr), s2 = new Biquad('lp', 80, 0.7, sr);
-      const tau2 = lerp(18, 42, Math.min(1, (F - 0.45) / 0.6)) / 1000 * sr, n2 = Math.ceil(tau2 * 6);
-      const g2 = wl * Math.pow((F - 0.45) / 0.6, 1.3) * 8;
-      for (let k = 0; k < n2; k++) { const env = (1 - Math.exp(-k / (0.002 * sr))) * Math.exp(-k / tau2); add(t0 + k, s2.run(s1.run(noise() * env)) * g2); }
-    }
+  // noise in a band, starting at i0, dying away over tau s, at a level that doesn't depend on how wide the band is
+  function burst(out, i0, lo, hi, tau, level, att = 0.0015, len = 6) {
+    const n = Math.min(out.length - i0, Math.ceil(tau * len * sr)); if (n < 8) return; const a = BQ('hp', lo, 0.7), b = BQ('lp', hi, 0.7), t = new Float32Array(n); let e = 0, w = 0;
+    for (let k = 0; k < 200; k++) b(a(noise()));
+    for (let k = 0; k < n; k++) { const x = b(a(noise())), v = Math.min(1, k / (att * sr)) * Math.exp(-k / (tau * sr)); t[k] = x * v; e += x * x; w++; }
+    const g = level / Math.sqrt(e / w + 1e-9); for (let k = 0; k < n; k++) out[i0 + k] += t[k] * g;
   }
-  // a metal grating or plate: a short dull clank under the tip, damped at once (no ring)
-  if (S.clank) {
-    const bp = new Biquad('bp', rnd(420, 620), 2.5, sr), tau = 0.012 * sr;
-    for (let k = 0; k < tau * 6; k++) add(t0 + k, bp.run(noise() * Math.exp(-k / tau)) * 0.9 * lerp(0.4, 1.2, Math.min(1, F)));
+  // the weight: a low push that falls as it goes in, driven
+  function push(out, i0, f0, f1, tf, dec, drive, level) {
+    const n = Math.min(out.length - i0, Math.ceil(dec * 7 * sr)), dn = Math.tanh(drive); let ph = 0;
+    for (let k = 0; k < n; k++) { const t = k / sr; ph += TAU * (f1 + (f0 - f1) * Math.exp(-t / tf)) / sr; out[i0 + k] += Math.tanh(Math.sin(ph) * Math.exp(-t / dec) * Math.min(1, t / 0.003) * drive) / dn * level; }
   }
-  // charging, the limb skids as it pushes off: grit dragged across the surface (a fabric swish on carpet)
-  if (F > 0.5) {
-    const sk = Math.pow((F - 0.5) / 0.6, 1.2);
-    const j = t0 + Math.floor(rnd(0.012, 0.03) * sr), n = Math.floor(rnd(0.05, 0.11) * sr);
-    const bp = new Biquad('bp', (S.swish || 2300) * rnd(0.85, 1.15), 0.8, sr), gb = new Biquad('bp', rnd(2600, 3400), 1.3, sr);
-    for (let k = 0; k < n; k++) {
-      const u = k / n, env = Math.sin(Math.PI * Math.min(1, u * 1.8)) ** 1.4 * (1 - u) ** 0.6;
-      let x = bp.run(noise()) * 0.45;
-      if (S.grit) x += gb.run(Math.random() < S.grit * 2 ? noise() * 3 : 0) * 1.1;
-      add(j + k, x * env * sk * 0.28);
-    }
-  }
-  // something loose settling a beat after (a ceiling tile lifting in its grid, a raised floor panel)
-  if (S.rattle) {
-    const j = t0 + Math.floor(rnd(0.012, 0.03) * sr), bp = new Biquad('bp', rnd(1300, 2100), 1.2, sr), tau = 0.003 * sr;
-    const g = S.rattle * lerp(0.3, 1.2, Math.min(1, F));
-    for (let r = 0; r < 1 + Math.floor(F * 2.5); r++) {
-      const jr = j + Math.floor(r * rnd(0.009, 0.02) * sr);
-      for (let k = 0; k < tau * 6; k++) add(jr + k, bp.run(noise() * Math.exp(-k / tau)) * g * (r ? 0.5 : 1));
-    }
-  }
-  if (S.shards) {
-    for (let s = 0; s < 3 + Math.floor(F * 4); s++) {
-      const j = Math.floor(rnd(0.006, 0.08) * sr), bp = new Biquad('bp', rnd(3500, 7500), 4, sr), tau = rnd(0.002, 0.006) * sr, g = rnd(0.15, 0.4) * lerp(0.4, 1, Math.min(1, F));
-      for (let k = 0; k < tau * 6; k++) add(j + k, bp.run(noise() * Math.exp(-k / tau)) * g);
-    }
-  }
-  if (S.wet) {
-    const j = t0 + Math.floor(rnd(0.03, 0.06) * sr), hp = new Biquad('hp', 2600, 0.7, sr), bp = new Biquad('bp', rnd(3500, 5000), 0.9, sr);
-    const n = Math.floor(rnd(0.012, 0.022) * sr), g = S.wet * 0.5 * lerp(0.5, 1.3, Math.min(1, F));
-    for (let k = 0; k < n; k++) add(j + k, bp.run(hp.run(noise())) * Math.sin(Math.PI * k / n) * g);
-  }
-  if (S.water) {
-    const depth = S.water * lerp(0.5, 1.4, Math.min(1, F)), n = Math.floor(lerp(0.06, 0.2, Math.min(1, depth)) * sr), bp = new Biquad('bp', 500, 0.9, sr);
-    const f0 = rnd(380, 520), f1 = rnd(1100, 1500);
-    for (let k = 0; k < n; k++) {
-      if ((k & 63) === 0) bp.set('bp', f0 + (f1 - f0) * Math.sqrt(k / n), 0.9, sr);
-      add(t0 + k, bp.run(noise()) * Math.min(1, k / (0.006 * sr)) * (1 - k / n) ** 2.2 * depth * 0.6);
-    }
-  }
-  // the top end rolls off, more so the softer it lands; overall level follows the force steeply, so a creep is
-  // far quieter than a charge, not just duller
-  const air = lerp(Math.min(1500, S.air), Math.min(4200, S.air), Math.pow(Math.min(1, F), 0.6));
-  const a1 = new Biquad('lp', air, 0.6, sr), a2 = new Biquad('lp', air * 1.3, 0.6, sr), dcb = new Biquad('hp', 32, 0.7, sr);
-  const g = 0.3 * lerp(0.5, 1, Math.pow(Math.min(1, F), 1.1)) * (F > 1 ? 1 + (F - 1) * 1.5 : 1) * rnd(0.88, 1.08);
-  const fade = Math.floor(0.012 * sr);
-  for (let i = 0; i < len; i++) out[i] = dcb.run(a2.run(a1.run(out[i]))) * g * (i > len - fade ? (len - i) / fade : 1);
-  return out;
+  return function render(surface, gait = 'walk', limb = 'foot', bad = false) {
+    const S = MS[surface] || MS.conc, run = gait === 'run', soft = gait === 'stalk', fist = limb === 'fist', len = Math.ceil(sr * (run ? 0.6 : soft ? 0.7 : 0.95)), out = new Float32Array(len), i0 = Math.ceil(0.003 * sr), at = (s) => i0 + Math.ceil(s * sr);
+    const [bf, bms, bl] = S.body, W = S.weight[1], j = () => rnd(0.88, 1.13), hard = S.crack ? S.crack[3] : 0;
+    // the slap of it, and the floor under it
+    burst(out, i0, bf * 0.45 * j(), bf * 1.9 * j(), (bms / 1000) * (run ? 2.0 : 1.6), bl * (soft ? 0.62 : run ? 1.45 : 1.2), 0.002);
+    if (hard) burst(out, i0, S.crack[0] * 0.45, S.crack[0] * 1.15 * j(), S.crack[2] / 1000 * (fist ? 1.6 : 1.1), hard * (soft ? 0.24 : fist ? 1.15 : run ? 0.95 : 0.75), 0.0008);
+    // the weight
+    if (soft) push(out, i0, 92 * j(), 47, 0.05, 0.085, 1.7, 0.5 * W);
+    else if (run) push(out, i0, (fist ? 158 : 132) * j(), fist ? 58 : 49, 0.028, fist ? 0.085 : 0.115, 3.2, 1.0 * W);
+    else push(out, i0, 118 * j(), bad ? 45 : 41, 0.045, bad ? 0.13 : 0.17, 2.8, (bad ? 0.88 : 1.05) * W);
+    // the part of it a phone can play: a broad knock through the floor and whatever stands on it
+    burst(out, i0, 130, 520 * j(), soft ? 0.03 : run ? 0.045 : 0.06, (soft ? 0.42 : run ? 0.95 : 0.92) * Math.max(0.8, W), 0.002);
+    if (!soft) burst(out, at(0.012), 45, 150, run ? 0.05 : 0.09, 0.5 * W, 0.006);
+    // walking, it rolls down onto the front of the foot: a second, smaller landing behind the first
+    if (!run && !fist) { const d = rnd(0.085, 0.12) * (soft ? 1.5 : 1); burst(out, at(d), 110, 420, 0.028, soft ? 0.14 : 0.32, 0.004); if (!soft) push(out, at(d), 84, 50, 0.03, 0.05, 1.8, 0.34 * W); burst(out, at(d), bf * 0.5, bf * 1.6, bms / 1000, bl * (soft ? 0.2 : 0.42), 0.003); }
+    // the knuckles, one after another
+    if (fist) for (let k = 0; k < 3; k++) burst(out, at(rnd(0.004, 0.026)), 420, 1900, 0.005, rnd(0.2, 0.5) * (soft ? 0.4 : 1), 0.0008);
+    // the bad leg takes the weight: the joint, grinding as it straightens. A handful of dull, uneven cracks, never a run of ticks
+    if (bad && !run) { let t = rnd(0.17, 0.24); const n = 5 + Math.floor(Math.random() * 5); for (let k = 0; k < n && t < len / sr - 0.08; k++) { burst(out, at(t), 260, 1250 * j(), rnd(0.003, 0.009), rnd(0.09, 0.3) * (soft ? 0.7 : 1), 0.0008); t += rnd(0.012, 0.075); } }
+    if (S.clank) burst(out, i0, 330, 780, 0.014, 0.55 * (soft ? 0.4 : 1));
+    if (run && !fist) burst(out, at(rnd(0.03, 0.05)), (S.swish || 1900) * 0.55, (S.swish || 1900) * 1.6, 0.05, S.swish ? 0.13 : 0.17, 0.02); // tearing away again
+    if (S.rattle) for (let k = 0; k < (soft ? 1 : 3); k++) burst(out, at(rnd(0.015, 0.09)), 900, 2300, 0.006, S.rattle * rnd(0.2, 0.55) * (soft ? 0.5 : 1));
+    if (S.shards) for (let k = 0; k < 6; k++) burst(out, at(rnd(0.004, 0.12)), 3000, 7500, 0.004, rnd(0.08, 0.25));
+    if (S.wet) burst(out, at(0.05), 2400, 5200, 0.012, S.wet * 0.3, 0.006);
+    if (S.water) burst(out, i0, 380, 1700, 0.09, S.water * 0.6, 0.012);
+    // everything together: rounded over rather than cut off, and the top rolled away
+    const air = soft ? Math.min(2600, S.air) : Math.min(run ? 6500 : 5200, S.air), l1 = BQ('lp', air, 0.65), h1 = BQ('hp', 30, 0.7), fade = Math.floor(0.03 * sr), jv = rnd(0.9, 1.06) * (soft ? 0.8 : 1);
+    for (let k = 0; k < len; k++) out[k] = h1(l1(Math.tanh(out[k] * 0.55 * jv) * 0.98)) * (k > len - fade ? (len - k) / fade : 1);
+    return out;
+  };
 }
 
-// sound for one landing, played through the game's positional audio. Each kind (surface, limb, how hard) keeps a
-// small pool of buffers, rendered the first few times it comes up, then drawn from at random, never the same one
-// twice running, each nudged in pitch and level
-function playMPlant(d, t, o) {
-  const F = clamp(o.force ?? 0.5, 0, 1.2), lvl = Math.min(5, Math.round(F * 4)), key = `${o.surface}|${o.limb}|${o.stair ? 1 : 0}|${lvl}`;
-  const pools = this.mPools || (this.mPools = new Map());
-  let p = pools.get(key); if (!p) pools.set(key, p = { bufs: [], last: -1 });
-  let i;
-  if (p.bufs.length < 5) {
-    const sr = this.ctx.sampleRate, x = renderMStep(sr, o.surface, { force: lvl / 4, limb: o.limb, stair: o.stair });
-    const b = this.ctx.createBuffer(1, x.length, sr); b.copyToChannel(x, 0);
-    i = p.bufs.push(b) - 1;
-  } else { i = Math.floor(Math.random() * (p.bufs.length - 1)); if (i >= p.last) i++; }
-  p.last = i;
-  // the bucket's level, eased toward this landing's own force
-  const k = lvl ? Math.pow(Math.max(0.03, F) / (lvl / 4), 1.35) : 1;
-  const s = this.src(p.bufs[i], false, rnd(0.95, 1.05)), g = this.gain((o.v ?? 1) * clamp(k, 0.5, 1.6) * rnd(0.9, 1.05));
-  s.connect(g); g.connect(d); s.start(t);
+// ---------- in the game ----------
+// which of the surfaces a limb came down on (they come from the floor it's on), folded into the few that sound different
+const FOLD = { stone: 'tile', pavement: 'conc', asphalt: 'conc', brick: 'conc', roof: 'conc', soil: 'carpet', grass: 'carpet', crop: 'carpet', plenum: 'raised', gravel: 'conc', puddle: 'wet', water: 'wet', wall: 'wood', concwall: 'conc', ceiling: 'raised', glass: 'glass' };
+export const foldSurface = (s) => FOLD[s] || (TABLE[s] ? s : 'conc');
+const KINDS = [['walk', 'foot', 0], ['walk', 'foot', 1], ['stalk', 'foot', 0], ['stalk', 'foot', 1], ['stalk', 'fist', 0], ['run', 'foot', 0], ['run', 'fist', 0]], EACH = 4;
+export class HeavySteps {
+  constructor(ctx) { this.ctx = ctx; this.sr = 32000; this.pools = new Map(); this.last = new Map(); this.r = null; }
+  key(surface, gait, limb, bad) { return `${surface}|${gait}|${limb}|${bad ? 1 : 0}`; }
+  put(key, x) { const b = this.ctx.createBuffer(1, x.length, this.sr); b.copyToChannel(x, 0); if (!this.pools.has(key)) this.pools.set(key, []); this.pools.get(key).push(b); return b; }
+  // the ones it'll want, made ahead in a worker
+  make(surfaces) {
+    const want = surfaces.map(foldSurface).filter((s, i, a) => a.indexOf(s) === i && !this.pools.has(this.key(s, 'walk', 'foot', 0))); if (!want.length) return Promise.resolve();
+    return new Promise((ok) => {
+      const url = URL.createObjectURL(new Blob([`const R=(${heavyKit})(${this.sr},${JSON.stringify(TABLE)});for(const s of ${JSON.stringify(want)})for(const [g,l,b] of ${JSON.stringify(KINDS)})for(let i=0;i<${EACH};i++){const x=R(s,g,l,!!b);postMessage([s+'|'+g+'|'+l+'|'+b,x],[x.buffer])}postMessage(0)`], { type: 'text/javascript' }));
+      const w = new Worker(url), end = () => { w.terminate(); URL.revokeObjectURL(url); ok(); };
+      w.onmessage = (e) => (e.data ? this.put(e.data[0], e.data[1]) : end()); w.onerror = (e) => { e.preventDefault(); end(); };
+    });
+  }
+  get(surface, gait, limb, bad) {
+    const s = foldSurface(surface), g = gait === 'lunge' ? 'run' : gait, k = this.key(s, g, limb, bad && g !== 'run' && limb === 'foot'); let p = this.pools.get(k);
+    if (!p || !p.length) { if (!this.r) this.r = heavyKit(this.sr, TABLE); return this.put(k, this.r(s, g, limb, !!bad && g !== 'run' && limb === 'foot')); }
+    let i = Math.floor(Math.random() * p.length); if (p.length > 1 && i === this.last.get(k)) i = (i + 1) % p.length; this.last.set(k, i); return p[i];
+  }
 }
 
-// hook the monster's gait: called once its body exists. Every hand or foot it puts down plays where it lands
+import { emit } from './events.js';
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+// (the old monster's gait told as the new one's events; goes when the new body is in)
 export function hookMonsterSteps(mo, G) {
   const s = mo.body && mo.body.s;
   if (!s || s.onPlant || !G.audio) return !!(s && s.onPlant);
-  const S = G.audio.sounds; if (!S.mplant) S.mplant = playMPlant;
   s.onPlant = (L, plant) => {
     if (!G.audio || !mo.active || !plant) return;
     const B = mo.brain, where = B && B.where, f = mo.floor;
@@ -193,13 +141,8 @@ export function hookMonsterSteps(mo, G) {
     else if (face === 'floor') surface = (f && ((f.def.surface && f.def.surface(p.x, p.z)) || f.surfaceAt(p.x, p.z))) || 'conc';
     else if (face === 'wall') surface = hard ? 'concwall' : 'wall';
     else surface = hard ? 'concwall' : 'ceiling';
-    if (!MS[surface]) surface = 'conc';
+    if (!TABLE[surface]) surface = 'conc';
     emit('mon:step', { x: p.x, y: p.y, z: p.z, n: { x: n.x, y: n.y, z: n.z }, limb: L.end === 'hand' ? 'fist' : 'foot', side: L.side || 1, drag: 0, gait: sp > 4 ? 'run' : 'walk', speed: sp, force, where: where || 'floor', level: mo.level, surface });
-    // a hard landing carries much further than a soft one
-    G.audio.play('mplant', {
-      pos: { x: p.x, y: p.y, z: p.z }, surface, force, limb: L.end === 'hand' ? 'hand' : 'foot',
-      stair: onStair && face === 'floor', ref: lerp(1.5, 3.2, Math.min(1, force)), rev: 0.65,
-    });
   };
   return true;
 }

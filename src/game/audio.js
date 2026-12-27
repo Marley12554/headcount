@@ -8,6 +8,7 @@ import { TURNSTILE_CLIPS } from './turnstileClips.js';
 import { BLARE } from './blareClip.js';
 import { renderBreath } from './breath.js';
 import { cricketPatch } from './crickets.js';
+import { MoSound } from './mosound.js';
 import { audioSessionType } from './pwa.js';
 import { HEARTBEAT_ON } from './heartbeat.js';
 
@@ -161,14 +162,21 @@ export class Audio {
     // straight to the limiter. Your volume setting still turns it down
     this.loud = this.gain(this.vol); this.loud.connect(quarter);
     this.duck = ctx.createGain(); this.duck.connect(this.master); // death/silence duck for everything but the kill's blare
-    // ambience bus with presence filter
+    // the building and everything in it that isn't the monster goes through here (and the monster through a way of its own), so that
+    // shut in a locker it all goes dull and close (shutIn), and drops away when it has seen you (dip). Your own breath in there: own
+    const bq = (type, f, q) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.gain.value = 0; return b; };
+    this.box = this.gain(1); this.boxHi = bq('highshelf', 900, 0.7); this.boxLo = bq('peaking', 230, 0.9); this.boxG = this.gain(1);
+    this.box.connect(this.boxHi); this.boxHi.connect(this.boxLo); this.boxLo.connect(this.boxG); this.boxG.connect(this.duck);
+    this.mbox = this.gain(1); this.mboxHi = bq('highshelf', 1500, 0.7); this.mbox.connect(this.mboxHi); this.mboxHi.connect(this.duck);
+    this.own = this.gain(1); this.own.connect(this.duck);
+    // ambience bus
     this.ambF = ctx.createBiquadFilter(); this.ambF.type = 'lowpass'; this.ambF.frequency.value = 18000;
     this.amb = ctx.createGain(); this.amb.gain.value = 1;
     // always two channels. Left to itself it went from one to two and back as the crickets came and went, and a browser starts a
     // filter afresh when that changes: a tick, in whatever else was playing
     for (const n of [this.amb, this.ambF]) { n.channelCount = 2; n.channelCountMode = 'explicit'; }
-    this.amb.connect(this.ambF); this.ambF.connect(this.duck);
-    this.sfx = ctx.createGain(); this.sfx.connect(this.duck);
+    this.amb.connect(this.ambF); this.ambF.connect(this.box);
+    this.sfx = ctx.createGain(); this.sfx.connect(this.box);
     // the player's own heartbeat (heart.js): dry, in both ears, no room
     this.heartBus = ctx.createGain(); this.heartBus.gain.value = 0.9; this.heartBus.connect(this.duck);
     // reverb (two convolvers crossfaded)
@@ -177,7 +185,7 @@ export class Audio {
     this.revSend = ctx.createGain(); this.revSend.gain.value = 1;
     this.revSend.connect(this.revA); this.revSend.connect(this.revB);
     this.revA.connect(this.revAg); this.revB.connect(this.revBg);
-    this.revAg.connect(this.duck); this.revBg.connect(this.duck);
+    this.revAg.connect(this.box); this.revBg.connect(this.box);
     this.irs = {
       outside: makeIR(ctx, 0.6, 6, 0.4), office: makeIR(ctx, 0.9, 4, 0.35), small: makeIR(ctx, 0.45, 5, 0.4),
       stair: makeIR(ctx, 3.4, 2.4, 0.6), garage: makeIR(ctx, 2.6, 2.6, 0.45), hall: makeIR(ctx, 1.6, 3, 0.4), server: makeIR(ctx, 1.0, 4, 0.3),
@@ -187,6 +195,7 @@ export class Audio {
     this.curRev = 'outside'; this.revSide = 0; this.revWet = 0.25;
     this.listener = ctx.listener;
     this.startAmbience();
+    this.mo = new MoSound(this);
   }
   // the sound running again, if it isn't and the game is in view
   wake() { if (this.ok && !this.away && !document.hidden && this.ctx.state !== 'running' && this.ctx.state !== 'closed') this.ctx.resume().catch(() => {}); }
@@ -405,7 +414,7 @@ export class Audio {
     if (!this.ok) return;
     const ctx = this.ctx;
     const t = ctx.currentTime + (o.delay || 0);
-    const d = this.out({ pos: o.pos, vol: o.vol ?? 1, occl: o.occl || 0, rev: o.rev ?? 1, ref: o.ref ?? 1.2, roll: o.roll ?? 1.1 });
+    const d = this.out({ pos: o.pos, vol: o.vol ?? 1, occl: o.occl || 0, rev: o.rev ?? 1, ref: o.ref ?? 1.2, roll: o.roll ?? 1.1, bus: o.bus ? this[o.bus] : null });
     const fn = this.sounds[name];
     if (fn) fn.call(this, d, t, o);
   }
@@ -451,16 +460,6 @@ export class Audio {
     // server fans
     this.loops.fans = mk(this.pink, [this.filt('lowpass', 3200, 0.6), this.filt('peaking', 410, 2)], 0);
     this.loops.fans.f[1].gain.value = 6;
-    // dread drone (presence)
-    const dr = this.gain(0); dr.connect(this.duck);
-    const o1 = this.osc('sine', 38), o2 = this.osc('sine', 38.7), o3 = this.osc('triangle', 57);
-    const g3 = this.gain(0.15); o3.connect(g3); g3.connect(dr);
-    o1.connect(dr); o2.connect(dr); o1.start(); o2.start(); o3.start();
-    this.loops.drone = { g: dr };
-    const tin = this.gain(0); tin.connect(this.duck);
-    const ot = this.osc('sine', 7350), ot2 = this.osc('sine', 7410);
-    const tg = this.gain(0.5); ot.connect(tg); ot2.connect(tg); tg.connect(tin); ot.start(); ot2.start();
-    this.loops.tin = { g: tin };
     // water drip / basement water ambience
     this.loops.water = mk(this.pink, [this.filt('bandpass', 1500, 0.8)], 0);
   }
@@ -543,13 +542,17 @@ export class Audio {
     else if (vol < 1e-5 && g.value < 1e-4 && this.ctx.state === 'running') { l.off = true; l.g.disconnect(); g.cancelScheduledValues(0); g.value = 0; return; }
     g.setTargetAtTime(vol, t, tc);
   }
-  setPresence(p) {
-    if (!this.ok) return;
-    const t = this.ctx.currentTime;
-    this.ambF.frequency.setTargetAtTime(18000 - p * 16800, t, 0.8);
-    this.amb.gain.setTargetAtTime(1 - p * 0.45, t, 0.8);
-    this.loops.drone.g.gain.setTargetAtTime(p * p * 0.22, t, 1.0);
-    this.loops.tin.g.gain.setTargetAtTime(Math.max(0, p - 0.55) * 0.018, t, 1.2);
+  // (it used to bring up a drone as the monster came near, wherever you were: that told you what you couldn't have heard. What
+  // you hear of it now is what it makes: mosound.js)
+  setPresence() {}
+  // the room round you, turned down while it's after you
+  worldTo(v, tc = 0.6) { if (!this.ok || Math.abs((this.worldV ?? 1) - v) < 0.01) return; this.worldV = v; this.amb.gain.setTargetAtTime(v, this.ctx.currentTime, tc); }
+  // everything but the monster drops to v at once, stays there, and comes back
+  dip(v, tc, hold, back) { if (!this.ok) return; const g = this.boxG.gain, t = this.ctx.currentTime, up = 1 - 0.3 * (this.shutK || 0); g.cancelScheduledValues(t); g.setTargetAtTime(v, t, tc); g.setTargetAtTime(up, t + hold, back); }
+  // shut in somewhere: 0 not, 1 in steel with the door to
+  shutIn(k) {
+    if (!this.ok) return; this.shutK = k; const t = this.ctx.currentTime, to = (q, v) => q.setTargetAtTime(v, t, 0.09);
+    to(this.boxHi.gain, -21 * k); to(this.boxLo.gain, 4.5 * k); to(this.mboxHi.gain, -9 * k); this.boxG.gain.cancelScheduledValues(t); to(this.boxG.gain, 1 - 0.3 * k);
   }
   // global duck (death etc). v: 1 normal, 0 silent
   setDuck(v, tc = 0.05) { if (this.ok) this.duck.gain.setTargetAtTime(v, this.ctx.currentTime, tc); }
