@@ -33,9 +33,10 @@ if (want(1)) verdict('memory', await ev(() => {
   let ln = null; for (let z = g.Z0 + 2; z < g.Z1 - 2 && !ln; z += 0.5) for (let x = g.X0 + 2; x < g.X1 - 18 && !ln; x += 0.5) if ([0, 0.5].every((o) => g.walkLine(x, z + o, x + 15, z + o)) && !g.losBlocked(x + 0.8, 1.6, z + 0.35, x + 12, 1.6, z) && !g.losBlocked(x + 0.8, 1.6, z + 0.35, x + 14.4, 1.6, z)) ln = { x, z };
   if (!ln) return { rows, fails: ['no long open run on floor 1 to test on'] };
   P.place(ln.x, 4, ln.z, -Math.PI / 2); pa.place(ln.x + 0.8, 4, ln.z + 0.35, -Math.PI / 2); pa.setMode('wait'); P.idle(0.5);
-  mo.appear(1, ln.x + 12, ln.z, 0); mo.setState('stand', { kind: 'stand', noticedT: 0, reaction: { kind: 'stare', t: 0, watched: -1e9, away: -1e9, dur: 1e9 }, unseenT: 0, holdT: 1e9, gasped: false });
+  mo.update = () => {}; mo.appear(1, ln.x + 12, ln.z, 0); mo.setState('stand', { kind: 'stand', noticedT: 0, reaction: { kind: 'stare', t: 0, watched: -1e9, away: -1e9, dur: 1e9 }, unseenT: 0, holdT: 1e9, gasped: false });
   pa.yaw = -Math.PI / 2; pa.headYaw = 0;
   for (let t = 0; t < 2; t += 1 / 30) { mo.pos.x = ln.x + 12 + t * 1.2; if (mo.state !== 'stand') mo.state = 'stand'; P.frame({}); }
+  delete mo.update;
   mo.active = false; mo.pos.set(0, -100, 0);
   const e = pa.memory.lastOf('seen', 1);
   rows.push(`seen: ${e ? `from ${e.x0.toFixed(1)},${e.z0.toFixed(1)} to ${e.x1.toFixed(1)},${e.z1.toFixed(1)}, going ${e.hx.toFixed(2)},${e.hz.toFixed(2)}` : 'nothing'}`);

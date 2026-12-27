@@ -254,8 +254,7 @@ if (want(5)) {
     G.director.canHunt = () => true; G.director.cool = 0;
     // (close: it's quick enough now to get away from one that starts across the room, which isn't what's tested)
     const sp = g.nearestWalkable(X + 2.2, Z, 1.5) || g.nearestWalkable(X - 2.2, Z, 1.5);
-    mo.startHunt(1, { x: (sp[0] + 0.5) * 0.2, y: f.y, z: (sp[1] + 0.5) * 0.2 });
-    mo.enc.windup = 0;
+    mo.appear(1, (sp[0] + 0.5) * 0.2, (sp[1] + 0.5) * 0.2, Math.atan2((sp[0] + 0.5) * 0.2 - X, (sp[1] + 0.5) * 0.2 - Z)); mo.brain.where = 'floor'; mo.brain.k.tookT = -999; mo.brain.hunt('clyde', 'test');
     // it makes a sound: a few steps
     pa.footstep(); pa.footstep();
     const seen = new Set();
@@ -452,7 +451,7 @@ if (want(9)) {
     if (sawAt === null) fails.push('it never saw the thing standing in front of it');
     else {
       if (!said2.includes('spotted')) fails.push('it saw it and said nothing to warn you');
-      if (!(pa.seizedBy || pa.dead) && d1 > d0 - 2) fails.push(`it didn't come back to you (${d0.toFixed(1)} m to ${d1.toFixed(1)} m)`);
+      if (minToMo < 5 || pa.seizedBy || pa.dead) fails.push(`it let the thing come within ${minToMo.toFixed(1)} m before it was away`); // (it looks after itself, its own way: it needn't come by you)
       if (maxSp < 3) fails.push(`it didn't run (top speed ${maxSp.toFixed(1)} m/s)`);
     }
     P.quiet(); pa.enable(true);
@@ -615,6 +614,8 @@ if (want(12)) {
     const D = Math.min(12, best.t - 1), mx = X - Math.sin(best.a) * D, mz = Z - Math.cos(best.a) * D;
     const mw = g.nearestWalkable(mx, mz, 1.5);
     mo.appear(1, (mw[0] + 0.5) * 0.2, (mw[1] + 0.5) * 0.2, best.a);
+    pa.danger.reset();
+    mo.update = () => {}; // (only standing there: the real one would come for you)
     mo.setState('stand', { kind: 'stand', noticedT: 0, reaction: { kind: 'stare', t: 0, watched: -1e9, away: -1e9, dur: 1e9 }, unseenT: 0, holdT: 1e9, gasped: false });
     G.player.yaw = best.a; pa.headYaw = 0; pa.yaw = best.a;
     { // beside you, somewhere it has a clear view of it too
@@ -630,6 +631,7 @@ if (want(12)) {
     const s0 = pa.say.bind(pa), said = []; pa.say = (k, o) => { said.push(k); return s0(k, o); };
     let maxSp = 0, fled = false, maxT = 0, saw = false;
     for (let t = 0; t < 20; t += 1 / 30) { P.frame({}); G.player.yaw = best.a; mo.pos.set(mo.pos.x, mo.pos.y, mo.pos.z); if (mo.state !== 'stand') mo.state = 'stand'; maxSp = Math.max(maxSp, pa.speed); maxT = Math.max(maxT, pa.tense); if (pa.mode === 'flee') fled = true; if (pa.seeing) saw = true; }
+    delete mo.update;
     pa.say = s0;
     if (!saw) fails.push('(test) it never saw the thing standing there');
     const warn = said.filter((k) => /spotted|seenAway|suspicious|heard|backOut/.test(k));
@@ -640,7 +642,7 @@ if (want(12)) {
     if (maxT > 0.6) fails.push(`it was frantic (tense ${maxT.toFixed(2)})`);
     // now it comes: one "run", then no more of it
     const said2 = []; pa.say = (k, o) => { said2.push(k); return s0(k, o); };
-    mo.startHunt(3); mo.enc.windup = 0;
+    mo.state = 'patrol'; mo.brain.where = 'floor'; mo.brain.hunt('player', 'test');
     for (let t = 0; t < 4; t += 1 / 30) { P.frame({}); G.player.yaw = best.a; if (G.state !== 'play' || said2.includes('spotted')) break; }
     pa.say = s0;
     const runs = said2.filter((k) => k === 'spotted').length;

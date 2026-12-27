@@ -20,7 +20,7 @@ const rr = (a, b) => a + Math.random() * (b - a), dist = (a, b) => Math.hypot(a.
 
 export class Danger {
   constructor(pa) { this.pa = pa; this.reset(); }
-  reset() { this.last = null; this.chaseT = -1e9; this.who = null; this.on = false; this.low = null; this.youHid = null; this.drewT = this.drewT ?? -1e9; this.goal = null; this.planT = 0; this.stepT = 0; this.elseT = this.elseT ?? -1e9; }
+  reset() { this.last = null; this.chaseT = -1e9; this.who = null; this.on = false; this.low = null; this.youHid = null; this.drewT = this.drewT ?? -1e9; this.goal = null; this.planT = 0; this.stepT = 0; this.elseT = this.elseT ?? -1e9; this.nearT = -1e9; this.shoutN = null; }
   get up() { const pa = this.pa; return pa.enabled && pa.alive && !pa.dead && !pa.seizedBy && !!pa.zone; }
   // how well he hears something made there, 0..1
   hear(e, r, air = false) {
@@ -30,6 +30,7 @@ export class Danger {
   // something of it reached him. h: how clearly. threat: how bad it sounds
   sensed(e, h, threat) {
     const pa = this.pa, L = e.level ?? Math.round(e.y / 4), off = (1 - h) * 6;
+    if (h > 0.42 || threat >= 0.8) this.nearT = G.t;
     this.last = { t: G.t, x: e.x + rr(-off, off), z: e.z + rr(-off, off), level: L, h, threat };
     if (!pa.onFloor || L !== pa.level) { // on another floor: he knows that much, and it's nothing to run from
       if (h > 0.12 && threat < 0.9 && G.t - this.elseT > 110 && pa.tense < 0.3) { this.elseT = G.t; pa.say(L > pa.pos.y / 4 ? 'aboveUs' : 'belowUs'); }
@@ -57,7 +58,8 @@ export class Danger {
     const pa = this.pa; if (this.on || G.state !== 'play') return; if (pa.mode === 'flee' || pa.mode === 'hide' || pa.hideHere) { /* already seeing to it */ }
     pa.coverFailed = []; this.on = true; this.low = null; this.goal = null; this.planT = 0; this.t0 = G.t; this.was = null; void who;
     pa.endCheckQuiet(); pa.resumeSeek = null; pa.fleeUrgent = true; pa.setMode('flee'); pa.fleeT = 0; pa.fleeGoal = null; pa.pauseT = 0; pa.mapT = 0;
-    const p = G.player; if (!this.youHid && !pa.warnedRun && p.zone === pa.zone && dist(p.pos, pa.pos) < 13) { pa.warnedRun = true; pa.say('spotted', { now: true }); }
+    // (once for each time it comes. Whether he'd shouted the time before has nothing to do with it)
+    const p = G.player, n = G.monster.encounter; if (!this.youHid && (this.shoutN !== n || G.t - this.shoutT > 40) && p.zone === pa.zone && dist(p.pos, pa.pos) < 13) { this.shoutN = n; this.shoutT = G.t; pa.warnedRun = true; pa.say('spotted', { now: true }); }
   }
   // where it is, as far as he knows
   it() { const pa = this.pa, m = pa.threatAt() || (pa.mem && G.t - pa.mem.t < 12 ? pa.mem : null) || (this.last && this.last.level === pa.level && G.t - this.last.t < 12 ? this.last : null); return m; }
@@ -111,7 +113,8 @@ export class Danger {
     if (this.youHid && G.t - this.youHid.t > 240) this.youHid = null;
     if (!this.low) return;
     if (!pa.hideHere || pa.mode !== 'wait') { this.low = null; return; } // (you told him something else)
-    const ago = Math.min(G.t - (this.last ? this.last.t : -1e9), pa.mem && pa.mem.kind === 'seen' ? G.t - pa.mem.t : 1e9);
+    // (its steps a good way off, on their own, don't keep him down for ever: half a minute of nothing nearer, and he goes)
+    const seenAgo = pa.mem && pa.mem.kind === 'seen' ? G.t - pa.mem.t : 1e9, near = Math.min(G.t - (this.nearT ?? -1e9), seenAgo), ago = near > 26 && G.t - this.low.t > 20 ? near : Math.min(G.t - (this.last ? this.last.t : -1e9), seenAgo);
     // it's coming his way and he's as good as found: off again
     const m = pa.threatAt(); if (m && pa.seeing && dist(m, pa.pos) < 5 && G.monster.prey === 'clyde') { this.start('clyde'); return; }
     this.draw(H, p); if (!this.low) return;

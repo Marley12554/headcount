@@ -886,7 +886,12 @@ export class Partner {
     }
     const pk = this.peekAhead(dt, w.x, w.z); if (pk) return pk;
     const out = this.steer(w.x, w.z, dt, { run: !wary && this.tense < 0.3 });
-    if (Math.abs(out.mz) > 0.1 && this.speed < 0.3) { this.stuckT += dt; if (this.stuckT > 0.25) this.openDoorAhead(); if (this.stuckT > 4) { this.stuckT = 0; this.route = null; } } else this.stuckT = 0;
+    if (Math.abs(out.mz) > 0.1 && this.speed < 0.3) { this.stuckT += dt; if (this.stuckT > 0.25) this.openDoorAhead();
+      // (that stair door doesn't open, and what holds it stands in front of it: he can't even get his hand to it. Now he knows, and
+      // goes and looks for another way. He used to try it four times over and give up)
+      const st = this.stuckT > 1 && nearestStair(w.x, w.z, w.level), sd = st && st.door && st.door(w.level);
+      if (sd && sd.lock && !sd.isOpen && !(this.lockedDoors && this.lockedDoors.has(sd)) && Math.hypot(sd.mid.x - this.pos.x, sd.mid.z - this.pos.z) < 2.6) { (this.lockedDoors = this.lockedDoors || new Set()).add(sd); this.stuckT = 0; this.route = null; this.replans = 0; this.map.tried.clear(); }
+      if (this.stuckT > 4) { this.stuckT = 0; this.route = null; } } else this.stuckT = 0;
     return out;
   }
   // Before a door it has a reason to be wary of, it stops short, eases it open, looks through and listens, the way
@@ -1735,7 +1740,9 @@ export class Partner {
       if (this.edgeNo > 4) { this.edgeNo = 0; this.map.give(E.key); this.edgeAt = null; this.path = null; this.backT = 0.4; return { mx: 0, mz: 0, crouch, run: false }; }
     }
     const P = this.path;
-    while (this.pi < P.length - 1 && Math.hypot(P[this.pi][0] - this.pos.x, P[this.pi][1] - this.pos.z) < 0.4) this.pi++;
+    // on to the next point of it once he's as good as at this one, and the next is a straight walk from where he is. (Cutting the
+    // corner of a doorway, he walked into the jamb and stood there pushing at it)
+    for (let d; this.pi < P.length - 1 && (d = Math.hypot(P[this.pi][0] - this.pos.x, P[this.pi][1] - this.pos.z)) < 0.4 && (d < 0.13 || this.stuckT > 0.6 || this.kg.walkLine(this.pos.x, this.pos.z, P[this.pi + 1][0], P[this.pi + 1][1]));) this.pi++;
     const w = P[Math.min(this.pi, P.length - 1)];
     const pk = this.peekAhead(dt, w[0], w[1]); if (pk) return pk;
     const by = this.sidestep(w[0], w[1], crouch); if (by) return by;
