@@ -940,6 +940,8 @@ if (run('facade')) {
     ];
     let rays = 0, holes = 0; const where = new Map();
     for (const f of faces) for (let a = 1.25; a < f.len - 1; a += 1.0) for (let y = 4.3; y < G.tower.ROOF_Y - 0.2; y += 0.5) for (const [out, slant] of [[30, 0], [20, 0.5], [20, -0.5]]) {
+      // (the one lit office at the front corner has real glass, and a real room behind it: litroom.js)
+      if (Math.floor(y / 4) === 2 && y > 8.8 && y < 10.6 && (f.n[1] === -1 && a > 36 && a < 48 || f.n[0] === 1 && a < 9)) continue;
       const tx = f.axis === 'x' ? a : f.fixed, tz = f.axis === 'x' ? f.fixed : a;
       const ox = tx + f.n[0] * out + (f.axis === 'x' ? slant * out : 0), oz = tz + f.n[1] * out + (f.axis === 'z' ? slant * out : 0);
       const o = new V(ox, 1.6, oz), t = new V(tx, y, tz), d = t.clone().sub(o), L = d.length(); d.divideScalar(L);

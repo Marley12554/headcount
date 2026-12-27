@@ -756,11 +756,11 @@ export class Exterior {
       B.box('glass_int', cx, Y + H - 0.065, cz, 0.94, 0.015, 0.2);
       B.box('plastic_beige', x0 + 0.45, Y, z0 + 0.45, 0.35, 0.45, 0.18, 0.4); // space heater
       B.box('steel_dark', x0 + 0.45, Y + 0.12, z0 + 0.45, 0.28, 0.22, 0.185, 0.4);
-      // the notice by the window, for whoever drives in
+      // the notice by the window, for whoever drives in: the guard signs them in the log
       const nt = canvasTex(256, 176, (c, w, h) => {
         c.fillStyle = '#1d3a2c'; c.fillRect(0, 0, w, h); c.strokeStyle = '#d8d4c4'; c.lineWidth = 4; c.strokeRect(8, 8, w - 16, h - 16);
-        c.fillStyle = '#e4e0d0'; c.textAlign = 'center'; c.font = 'bold 30px Arial'; c.fillText('NO CELL', w / 2, 58); c.fillText('SERVICE', w / 2, 94);
-        c.font = 'bold 18px Arial'; c.fillText('BEYOND THIS POINT', w / 2, 132);
+        c.fillStyle = '#e4e0d0'; c.textAlign = 'center'; c.font = 'bold 40px Arial'; c.fillText('STOP', w / 2, 56); c.font = 'bold 22px Arial'; c.fillText('ALL VISITORS', w / 2, 90);
+        c.fillText('SIGN IN HERE', w / 2, 120); c.font = '16px Arial'; c.fillText('Photo ID required', w / 2, 150);
         const r = mulberry32(5); for (let i = 0; i < 300; i++) { c.fillStyle = `rgba(0,0,0,${r() * 0.25})`; c.fillRect(r() * w, r() * h, 1 + r() * 4, 1 + r() * 8); }
       });
       B.plane(new THREE.MeshStandardMaterial({ map: nt, roughness: 0.5, metalness: 0.2 }), x1 + 0.006, Y + 0.5, cz - 0.75, 0.56, 0.385, Math.PI / 2);
@@ -796,10 +796,10 @@ export class Exterior {
       B.cyl('yellow_metal', x, -3.5, z, r, r, 1.0, 16); B.cyl('yellow_metal', x, -2.99, z, r * 0.6, r, 0.03, 16);
       this.circles.push({ x, z, r: r + 0.01 });
     }
-    // a post by the front entrance pointing round to the ramp (the frame, lights and signs at its top are in service.js)
+    // a post by the front entrance sending couriers round to the ramp instead of the front desk (the frame, lights and signs at its top are in service.js)
     const face = (lines, x, y, z, w, h) => B.plane(new THREE.MeshStandardMaterial({ map: label('', { w: 1024, h: Math.round(1024 * h / w), bg: '#1b2a3a', fg: '#f4eeda', lines, font: 'bold 82px Arial', grime: 0.25 }), roughness: 0.6 }), x, y, z, w, h, Math.PI);
     B.cyl('steel_dark', 42.6, 0.95, -1.6, 0.035, 0.035, 1.9, 12); this.circles.push({ x: 42.6, z: -1.6, r: 0.08 });
-    B.box('steel_dark', 42.6, 1.42, -1.6, 1.3, 0.46, 0.04); face(['\u2190  SERVICE ENTRANCE', 'DOWN THE RAMP'], 42.6, 1.65, -1.625, 1.24, 0.4);
+    B.box('steel_dark', 42.6, 1.42, -1.656, 1.3, 0.46, 0.04); face(['\u2190  ALL DELIVERIES', 'SERVICE ENTRANCE'], 42.6, 1.65, -1.681, 1.24, 0.4); // (on the front of its post: the post used to stand across the words)
     // -------- back: service lane and loading dock --------
     // dock platform, from the back wing's end wall
     B.box('wall_conc', 36.8, 0, 37.4, 14.4, 1.2, 3.6);
