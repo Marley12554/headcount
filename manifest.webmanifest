@@ -1,6 +1,6 @@
 {
-  "name": "HEADCOUNT",
-  "short_name": "HEADCOUNT",
+  "name": "Headcount",
+  "short_name": "Headcount",
   "description": "A first-person horror game in an abandoned office tower at night.",
   "start_url": "./",
   "scope": "./",

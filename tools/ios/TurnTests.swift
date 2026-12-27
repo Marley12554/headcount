@@ -59,12 +59,12 @@ final class TurnTests: XCTestCase {
     if find(["Add to Home Screen"]) == nil { find(["View More", "More", "Edit Actions…"])?.tap(); safari.swipeUp(); wait(2); shot("add-3") }
     find(["Add to Home Screen"])?.tap(); wait(3); shot("add-4")
     find(["Add"])?.tap(); wait(4); shot("add-5")
-    let icon = home.icons["HEADCOUNT"].firstMatch
+    let icon = home.icons["Headcount"].firstMatch
     if !icon.waitForExistence(timeout: 10) { try? (safari.debugDescription + "\n\n" + home.debugDescription).write(toFile: out + "/screen.txt", atomically: true, encoding: .utf8); XCTFail("the icon isn't on the home screen"); return }
     for s in [1.0, 5, 12] {
       XCUIDevice.shared.press(.home); wait(1); XCUIDevice.shared.press(.home); wait(1)
       closeAll(); XCUIDevice.shared.orientation = .portrait; wait(1)
-      note("home screen app, turned after \(s) s"); home.icons["HEADCOUNT"].firstMatch.tap()
+      note("home screen app, turned after \(s) s"); home.icons["Headcount"].firstMatch.tap()
       turning("app-\(Int(s))", after: s)
     }
   }
