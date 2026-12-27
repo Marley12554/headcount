@@ -301,7 +301,9 @@ export class Brain extends Nav {
     for (const L of levels) {
       const s = K.floorSeen.get(L), last = K.floorDone && K.floorDone.get(L);
       let sc = rand(0, 1.6) - Math.abs(L - here) * 0.25 + (L === here ? 0.4 : 0) - (last !== undefined ? 1.8 * Math.exp(-(G.t - last) / 150) : 0) + (s !== undefined ? 0.9 * Math.exp(-(G.t - s) / 160) : 0);
-      if (L === yours) sc += pull * 4 - 1.4 - (G.t < K.reliefT ? 4 : 0); // (left to itself, a little less often where you are) if (L === ROOF && L !== yours) sc -= 3;
+      if (L === yours) sc += pull * 4 - 1.4 - (G.t < K.reliefT ? 4 : 0); // (left to itself, a little less often where you are)
+      if (L === ROOF && L !== yours) sc -= 3;
+      if (L !== here) sc += 2.3 * (1 - Math.exp(-(last === undefined ? 999 : G.t - last) / 350)); // (where it hasn't been in a while)
       if (L === yours && !K.met && G.director && G.director.insideT > 90) sc += 3; // (the first time, it comes to find out)
       if (sc > bs) { bs = sc; best = L; }
     }
