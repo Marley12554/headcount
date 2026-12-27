@@ -17,7 +17,7 @@ const REF = 3.5, ROLL = 0.85;
 export const fall = (d) => REF / (REF + ROLL * Math.max(0, d - REF)); // how it falls off with distance (the panner's own law)
 const BPM = 150;
 
-if (typeof window !== 'undefined') G.emit = emit; // (for the tools)
+if (typeof window !== 'undefined') { G.emit = emit; G.carry = { carry, placeAt }; } // (for the tools)
 export class MoSound {
   constructor(audio) {
     const A = this.A = audio, ctx = this.ctx = A.ctx;
