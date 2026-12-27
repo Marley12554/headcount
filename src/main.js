@@ -25,6 +25,7 @@ import { updateTweens, wait, tween } from './game/things.js';
 import { clamp, damp, lerp } from './util.js';
 import { Game } from './game/game.js';
 import * as Save from './game/save.js';
+import { on, emit } from './game/events.js';
 import { Monster } from './monster/monster.js';
 import { planRoute } from './game/route.js';
 import { Director } from './monster/director.js';
@@ -151,7 +152,7 @@ async function boot() {
     game.frame(dt);
   };
   requestAnimationFrame(loop);
-  window.__G = G; G.tower = tower; // (the list of floors: the tests go by it)
+  window.__G = G; G.on = on; G.emit = emit; G.tower = tower; // (the list of floors: the tests go by it)
   window.__route = planRoute; // (for the test tools: a way on foot between floors)
 }
 

@@ -107,18 +107,18 @@ function director() {
   return { ...plain(D), visited: [...D.visited], pending: D.pending ? { what: D.pending.what, t: r2(D.pending.t), L: D.pending.L } : null };
 }
 // nothing of it is lost by closing the game: where it is, what it's doing, what it knows and what it's on its way to
-const HEAD = ['mo', 'k', 'log', 'legs', 'legPath', 'goOpts', 'stuck', 'stuckLog', 'lunge', 'openM', 'where', 'carWait'], MIND = ['opened', 'openedT', 'doors', 'patrol', 'belief', 'pin', 'near', 'hides', 'react', 'kills'];
+const HEAD = ['mo', 'k', 'log', 'legs', 'legPath', 'goOpts', 'stuck', 'stuckLog', 'lunge', 'rip', 'openM', 'where', 'carWait', '_la'], MIND = ['opened', 'openedT', 'doors', 'patrol', 'belief', 'kills'];
 const without = (o, l) => { const q = {}; for (const k in o) if (!l.includes(k)) q[k] = o[k]; return q; };
 function monster(all = doors()) {
   const mo = G.monster, B = mo && mo.brain; if (!mo || !mo.spawned) return null;
   const F = mo.finale, K = B.k;
   return {
     where: B.where, L: mo.level ?? Math.round(mo.pos.y / 4), x: r2(mo.pos.x), y: r2(mo.pos.y), z: r2(mo.pos.z), yaw: r2(mo.yaw), active: mo.active,
-    plan: B.plan, hot: B.plan === 'hunt' || B.plan === 'approach' || B.plan === 'stare' || B.plan === 'ground' || mo.state === 'take' || !!B.seeP,
-    k: pack(without(K, MIND)), belief: pack(K.belief), pin: pack(K.pin), hides: pack(K.hides), react: { ...K.react }, kills: K.kills.slice(-10),
-    b: pack(without(B, HEAD)), go: B.legs ? { there: !!B.arrived(), speed: B.goOpts && r2(B.goOpts.speed), sneak: B.goOpts && B.goOpts.sneak, stopAt: B.goOpts && B.goOpts.stopAt, via: B.goOpts && B.goOpts.stairs && pack(B.goOpts.stairs.via) } : null,
+    plan: B.plan, hot: B.plan === 'hunt' || mo.state === 'take' || !!B.seeP, prey: mo.prey || null, enc: mo.encounter || 0,
+    k: pack(without(K, MIND)), belief: pack(K.belief), kills: K.kills.slice(-10),
+    b: pack(without(B, HEAD)), go: B.legs ? { there: !!B.arrived(), speed: B.goOpts && r2(B.goOpts.speed), run: !!(B.goOpts && B.goOpts.run), stopAt: B.goOpts && B.goOpts.stopAt, via: B.goOpts && B.goOpts.stairs && pack(B.goOpts.stairs.via) } : null,
     took: mo.state === 'take' || undefined, v: r2(mo.body.speed), wait: r2(mo.waitT || 0), at: mo.doorWait ? nameOf(all, mo.doorWait) : null,
-    rush: B.lunge ? { t: r2(B.lunge.t), him: B.lunge.prey !== G.player, x0: r2(B.lunge.x0), z0: r2(B.lunge.z0) } : null, // (half way through a rush at you)
+    rush: B.lunge ? { t: r2(B.lunge.t), him: B.lunge.prey !== G.player, ux: r2(B.lunge.ux || 0), uz: r2(B.lunge.uz || 0) } : null, // (half way through a rush at you)
    
     opened: K.opened.size ? [...all].filter(([, d]) => K.opened.has(d)).map(([k]) => k) : [], held: mo.held ? [...mo.held].map(([d, h]) => [nameOf(all, d), r2(d.target), h.side, r2(h.t), !!h.quiet]) : [],
     finale: F ? { variant: F.variant, i: F.i, cur: F.cur, lobbyOn: !!F.lobbyOn, done: !!F.done, real: F.real || null } : null,
@@ -287,7 +287,7 @@ function putMonster(m, s, all) {
   const mo = G.monster, p = G.player; if (!mo || !m) return;
   const B = mo.brain, K = B.k, w = G.world;
   mo.spawned = true;
-  Object.assign(K, unpack(m.k)); K.hides = m.hides || []; Object.assign(K.react, m.react); K.kills = m.kills || [];
+  { const k = unpack(m.k) || {}; for (const q in k) if (q in K || q === 'floorDone' || q === 'himT' || q === 'tookT' || q === 'roofOpen' || q === 'carBlockT') K[q] = k[q]; } K.kills = m.kills || []; // (only what it still keeps: runs saved when its mind was another one hold more)
   if (m.finale && G.director.finale) {
     const F = m.finale; mo.finaleStart(F.variant); Object.assign(mo.finale, { i: F.i, cur: F.cur, done: F.done, py: p.pos.y, real: F.real || null });
     if (F.lobbyOn) mo.finaleLand(); else if (F.cur !== null && F.cur !== undefined && !F.done) mo.placeBeat(F.cur, F.i - 1);
@@ -297,7 +297,7 @@ function putMonster(m, s, all) {
   mo.putBack(at); mo.body.speed = m.v || 0; // (at a run, if it was)
   const b = unpack(m.b) || {}, { plan, why, pd, planT, dest } = b;
   for (const k of ['plan', 'why', 'pd', 'planT', 'dest']) delete b[k];
-  Object.assign(B, b); K.belief = unpack(m.belief) || null; if (m.pin) K.pin = m.pin;
+  Object.assign(B, b); K.belief = unpack(m.belief) || null; mo.prey = m.prey || null; mo.encounter = m.enc || 0;
   for (const k of m.opened || []) if (all.has(k)) K.opened.add(all.get(k));
   for (const [k, a, side, t, quiet] of m.held || []) { const d = all.get(k); if (d && d.lock && a) { d.setAngle(a); (mo.held || (mo.held = new Map())).set(d, { t, side, quiet }); } }
   if (m.fed) {
@@ -306,17 +306,19 @@ function putMonster(m, s, all) {
     if (at.where === 'floor' && at.L === (G.checkpoint.L ?? 0) && Math.hypot(at.x - p.pos.x, at.z - p.pos.z) < 24) { const to = mo.farFrom(p.pos); if (to && B.go(to, { speed: 2.4 })) for (let i = 0; i < 1200 && B.walk(1 / 30); i++); }
     return;
   }
-  if (!plan || mo.moved || !PLANS.has(plan)) { if (K.belief) B.setPlan('search', 'where it was', { force: true, from: K.belief.t }); return; }
-  const q = pd || {}; delete q.gl; delete q.lastTgt;
+  if (!plan || mo.moved || !PLANS.has(plan) && !WAS[plan]) { if (K.belief) B.setPlan('search', 'where it was', { force: true, from: K.belief.t }); return; }
+  // (what it used to do before it was made again: coming for you is still that, and everything else is walking the building)
+  if (WAS[plan]) { if (WAS[plan] === 'hunt' && K.belief) { B.enc = true; mo.prey = 'player'; B.setPlan('hunt', 'it was after you', { force: true, phase: 'chase', t0: G.t }); } else B.setPlan('patrol', 'where it was', { force: true }); return; }
+  const q = pd || {}; delete q.lastTgt; if (plan === 'search') { delete q.at; }
   B.setPlan(plan, why, { ...q, force: true }); B.planT = planT || 0;
   if (m.go && dest) {
-    if (m.go.there) { B.legs = []; B.li = 0; B.dest = dest; } else B.go(dest, { speed: m.go.speed ?? 1.2, sneak: m.go.sneak || false, stopAt: m.go.stopAt ?? 0.45, stairs: m.go.via ? { via: unpack(m.go.via) } : null });
+    if (m.go.there) { B.legs = []; B.li = 0; B.dest = dest; } else B.go(dest, { speed: m.go.speed ?? 1.2, run: !!m.go.run, stopAt: m.go.stopAt ?? 0.45, stairs: m.go.via ? { via: unpack(m.go.via) } : null });
   }
-  if (m.rush && plan === 'hunt') B.lunge = { t: m.rush.t, prey: m.rush.him && G.partner ? G.partner : p, x0: m.rush.x0, z0: m.rush.z0 };
+  if (m.rush && plan === 'hunt') B.lunge = { t: m.rush.t, prey: m.rush.him && G.partner ? G.partner : p, ux: m.rush.ux || 0, uz: m.rush.uz || 0 };
   mo.waitT = m.wait || 0; if (m.at && all.has(m.at)) mo.doorWait = all.get(m.at);
   if (m.took) B.tookHim();
 }
-const PLANS = new Set(['dormant', 'roam', 'avoid', 'sneakup', 'investigate', 'search', 'ambush', 'stalk', 'approach', 'retreat', 'watch', 'hunt', 'stare', 'ground', 'fed']);
+const PLANS = new Set(['dormant', 'patrol', 'investigate', 'search', 'hunt', 'fed']), WAS = { roam: 'patrol', avoid: 'patrol', sneakup: 'patrol', ambush: 'patrol', stalk: 'patrol', retreat: 'patrol', watch: 'patrol', goto: 'patrol', approach: 'hunt', stare: 'hunt', ground: 'hunt' };
 // where it was, to the step. Only if nobody could stand there (the building has changed under it) the nearest place on that
 // floor where it could, and it's noted
 function spot(m) {

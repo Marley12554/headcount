@@ -1,9 +1,8 @@
 // Decides when the thing comes to look, how bold it is, and when it is allowed to stop looking.
 // Nothing here is a scripted scare: it only chooses a kind of visit and lets the monster find its own spot.
-import { PEOPLE, EXEC } from '../world/tower.js';
+import { PEOPLE, EXEC, ROOF, ROOF_Y } from '../world/tower.js';
 import { G } from '../game/state.js';
 import { clamp } from '../util.js';
-import { alarm } from './atwork.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -70,7 +69,7 @@ export class Director {
       const near = Math.hypot(p.pos.x - pos.x, p.pos.z - pos.z) < 3;
       const at = near ? { x: p.pos.x, y: pos.y, z: p.pos.z } : pos;
       const n = { x: at.x, y: L * 4, z: at.z, r: 26, kind: 'knock', level: L, src: null };
-      if (B.hears(n) || B.myPlace().level === L) B.heard(n);
+      n.t = G.t; if (B.hears(n) || B.myPlace().level === L) B.heard(n);
     } else if (name === 'indexOff') {
       // it knows what was just done to it, and where: it comes for you, from wherever it is
       const L = p.zone && p.zone.level;
@@ -86,13 +85,12 @@ export class Director {
   forceHunt(L) {
     const mo = G.monster, p = G.player;
     if (!p.zone || p.zone.kind !== 'floor' || p.zone.level !== L) return;
-    mo.brain.told({ where: 'floor', level: L, x: p.pos.x, y: p.pos.y, z: p.pos.z }, 'hunt', 'it knows what you did, and where');
-    this.hunts++;
+    mo.brain.alarm({ where: 'floor', level: L, x: p.pos.x, y: p.pos.y, z: p.pos.z }, 'it knows what you did, and where');
   }
   roofHunt() {
-    const mo = G.monster;
+    const mo = G.monster, p = G.player;
     if (this.finale) return;
     mo.brain.k.roofOpen = true;
-    alarm(mo.brain);
+    mo.brain.alarm({ where: 'floor', level: ROOF, x: p.pos.x, y: ROOF_Y, z: Math.max(p.pos.z, 1.25) }, 'the alarm on the roof');
   }
 }
