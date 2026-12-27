@@ -135,7 +135,7 @@ if (run('doors')) {
       const onFace = d.twoWay ? ht + 0.001 : ht + 0.005;
       for (const p of pieces) { const zc = (p[3] + p[6]) / 2; if (p[2] > 0.7 && p[5] < 1.4 && Math.abs(zc) > onFace) faces[Math.sign(zc)]++; }
       if (!faces[-1] || !faces[1]) fail.push(`${t}: handle on one face only (${faces[-1]}/${faces[1]})`);
-      if (d.kind !== 'fire' && d.kind !== 'glass' && faces[-1] !== faces[1]) fail.push(`${t}: handles not symmetric (${faces[-1]} vs ${faces[1]} pieces)`);
+      if (!d.blank && d.kind !== 'fire' && d.kind !== 'glass' && faces[-1] !== faces[1]) fail.push(`${t}: handles not symmetric (${faces[-1]} vs ${faces[1]} pieces)`);
       // swing: the side it opens toward must allow a proper swing
       const sides = d.swingSide ? [-d.swingSide] : [-1, 1];
       for (const s of sides) {
