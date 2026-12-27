@@ -395,8 +395,8 @@ export class Monster {
       if (d.lock && (d.monsterOk === false || !d.stairDoor && !(this.floor && this.floor.penned))) continue;
       const ox = d.mid.x - this.pos.x, oz = d.mid.z - this.pos.z;
       const dist = Math.hypot(ox, oz);
-      if (dist > 1.05) continue;
-      if ((ox * nx + oz * nz) / (dist || 1) < 0.3) continue;
+      if (dist > 1.4) continue; const to = (ox * nx + oz * nz) / (dist || 1);
+      if (to < (dist > 1.05 ? 0.86 : 0.3)) continue; // (its head's a good way out in front of it: it stops short of a door it's going through)
       return d;
     }
     return null;
