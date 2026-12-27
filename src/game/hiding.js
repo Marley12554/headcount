@@ -179,7 +179,7 @@ export function update(dt) {
   if (!fill && G.lights) fill = G.lights.add({ level: 0, pos: new THREE.Vector3(0, -99, 0), color: 0xa9b8c8, intensity: 0, dist: 9, on: () => HIDING.k > 0.01 && !!HIDING.last, flicker: 'steady' });
   if (s) HIDING.last = s;
   if (fill && HIDING.last) {
-    const q = HIDING.last, a = q.fillYaw ?? q.yaw; fill.level = q.level; fill.intensity = 11 * HIDING.k;
+    const q = HIDING.last, a = q.fillYaw ?? q.yaw; fill.level = q.level; fill.intensity = 7 * HIDING.k; fill.strike = 0; // (your eyes, not a lamp: no stutter as it comes up)
     fill.pos.set(q.at.x - Math.sin(a) * 2.2, q.y + 2.3, q.at.z - Math.cos(a) * 2.2);
   }
   if (G.renderer) G.renderer.uniforms.gamma.value = (G.game.gammaBase || 1) * (1 - 0.26 * HIDING.k);
