@@ -12,6 +12,7 @@ import { note, pickup, sign, tween, wait } from '../game/things.js';
 import { coreDressing, emergency, powerTroffers, exitFixture, screen } from './common.js';
 import { pushBox } from '../world/stair.js';
 import { mulberry32 } from '../util.js';
+import { boxHide, deskHide } from './hideouts.js';
 for (const [n, c] of [['black', 0x2b2c2d], ['grey', 0x7d8080], ['white', 0xd8d8d0]]) defineMat('keytag_' + n, () => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6 }));
 import { Door } from '../game/doors.js';
 import { recallSwitch } from './recall.js';
@@ -197,8 +198,11 @@ export const lobby = {
       floor.interact({ pos: new THREE.Vector3(xc, 1.0, 0.65), radius: 0.4, reach: 1.8, use() { G.audio.play('chain', { pos: { x: xc, y: 1, z: 0.6 } }); G.audio.play('rattle', { pos: { x: xc, y: 1, z: 0.6 }, vol: 0.4 }); if (G.game && G.game.frontLine) G.game.frontLine(); } });
     }
     // ---------------- security office (x1..9, z13..19) ----------------
-    B.box('desk', 4.5, 0, 13.55, 5, 0.9, 0.6); B.box('laminate', 4.5, 0.9, 13.5, 5.1, 0.04, 0.7);
+    // (drawers either side of a knee hole, a panel along the back of it)
+    for (const [a, b] of [[2.0, 5.05], [6.15, 7.0]]) B.box('desk', (a + b) / 2, 0, 13.55, b - a, 0.9, 0.6);
+    B.box('desk', 5.6, 0, 13.27, 1.12, 0.9, 0.03); B.box('desk', 5.6, 0.78, 13.55, 1.12, 0.12, 0.6); B.box('laminate', 4.5, 0.9, 13.5, 5.1, 0.04, 0.7);
     g.rasterBox(2.0, 13.2, 7.0, 13.9, 0.94);
+    deskHide(floor, g, { id: 'l-security', x: 5.6, z: 13.56, rot: R180, w: 1.1, d: 0.58, gap: 0, eye: 0.55, stand: 0.7 });
     const monitors = [];
     for (let i = 0; i < 4; i++) {
       const x = 2.8 + i * 1.1;
@@ -339,6 +343,7 @@ export const lobby = {
     for (const x of [35.2, 37.5, 39.8]) {
       B.box('plastic_dark', x, 0.76, DZ + 0.6, 0.5, 0.32, 0.03); B.box('screen_off', x, 0.79, DZ + 0.581, 0.47, 0.27, 0.004); B.box('plastic_dark', x, 0.76, DZ + 0.7, 0.18, 0.02, 0.14);
     }
+    deskHide(floor, g, { id: 'l-reception', x: 37.75, z: DZ + 0.45, rot: R180, w: 1.2, d: 0.8, gap: 0, eye: 0.5, stand: 0.75 });
     P.chair(B, g, 36.2, DZ + 1.3, 0.4); P.chair(B, g, 39.0, DZ + 1.5, -2.6);
     B.box('plastic_dark', 40.7, 0.76, DZ + 0.35, 0.22, 0.07, 0.2);
     P.papers(B, 37.8, DZ + 0.5, { n: 4, seed: 3, spread: 0.6, y: 0.762 });
@@ -383,6 +388,10 @@ export const lobby = {
     // pallets squared up in front of the dock doors
     P.pallet(B, g, 34, 32.6, 0.04); P.boxes(B, g, 34, 32.6, { n: 6, seed: 31, spread: 0.9, y: 0.13, ry: 0.04 });
     P.pallet(B, g, 40, 32.4, Math.PI / 2 - 0.03);
+    // a tall crate that never got unpacked, stood on end against the wall: one side's been levered off and leans in place
+    boxHide(floor, B, g, { id: 'l-crate', kind: 'crate', sound: 'wood', x: 44.7, z: 34.9, rot: R0, w: 1.12, d: 0.98, h: 2.1, base: 0.12, mat: 'plywood', t: 0.022, stand: 0.8, swing: 1.6, az: -0.3, handle: null, rest: 0.05,
+      vent: { type: 'v', u0: 0.03, u1: 1.08, y0: 0.2, y1: 1.98, n: 7, b: 0.108 }, trim: [[0.02, 1.09, 0.06, 0.16], [0.02, 1.09, 0.92, 1.02], [0.02, 1.09, 1.8, 1.9]], look: { range: 0.9, lean: 0.16 },
+      extra: (b) => { for (const s of [-1, 1]) for (const y of [0.2, 1.05, 1.9]) b.box('plywood', s * 0.575, y, 0, 0.025, 0.1, 0.98); b.box('cardboard', 0.3, 0.12, 0.3, 0.34, 0.24, 0.3); } });
     B.box('yellow_metal', 42.5, 0, 33.2, 0.6, 0.15, 1.2); B.box('yellow_metal', 42.5, 0.15, 33.85, 0.5, 1.1, 0.1); g.rasterBox(42.1, 32.5, 42.9, 34, 1.2);
     // ---------------- lights ----------------
     // exit signs only over real ways out, each with its own green glow: the side door, the front doors (chained),

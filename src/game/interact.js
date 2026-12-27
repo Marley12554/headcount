@@ -32,7 +32,7 @@ export class Interact {
           const hit = G.world.raycast(eye, fwd, tHit + 0.01, it.door || null);
           if (hit && hit.t < tHit - 0.03) continue;
         }
-        const score = 0.15 * tHit;
+        const score = 0.15 * tHit + (it.bias || 0); // (bias: something lying on it goes first)
         if (score < bestT) { bestT = score; best = it; }
         continue;
       }

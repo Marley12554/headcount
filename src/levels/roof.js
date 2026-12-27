@@ -13,6 +13,7 @@ import { note, plate, sign, tween, wait } from '../game/things.js';
 import { emergency, camPath } from './common.js';
 import { mulberry32, clamp, damp, lerp, smooth } from '../util.js';
 import { makePuddle } from '../world/puddle.js';
+import { boxHide } from './hideouts.js';
 import { platformControls, angleAt, UP_T, OUT_T, ALL as SLEW_T } from './bmuctl.js';
 
 const FN = 0, FS = Math.PI, FE = -Math.PI / 2, FW = Math.PI / 2;
@@ -153,12 +154,18 @@ function buildParapet(floor, B, g) {
 function buildPlant(floor, B, g) {
   const r = mulberry32(2020);
   const fans = [];
-  const unit = (x0, z0, x1, z1, h, nFans) => {
+  // bay: its near end is an empty filter section with a door in it, 1.2 m square
+  const unit = (x0, z0, x1, z1, h, nFans, bay = 0) => {
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
     B.box('steel_dark', cx, 0, cz, w + 0.2, 0.25, d + 0.2); // curb
-    B.box('unit_paint', cx, 0.25, cz, w, h - 0.25, d);
+    if (!bay) B.box('unit_paint', cx, 0.25, cz, w, h - 0.25, d);
+    else {
+      B.box('unit_paint', cx + bay / 2, 0.25, cz, w - bay, h - 0.25, d); B.box('unit_paint', x0 + bay / 2, 0.25, cz - bay / 2, bay, h - 0.25, d - bay);
+      boxHide(floor, B, g, { id: 'r-unit', kind: 'cabinet', reg: 'roof unit', x: x0 + bay / 2, z: z1 - bay / 2, rot: FS, w: bay, d: bay, h, base: 0.25, mat: 'unit_paint', stand: 0.85, swing: 1.7, az: -0.32, eye: 1.62, handle: 'steel_dark',
+        vent: { type: 'h', u0: 0.18, u1: bay - 0.2, y0: 1.42, y1: 1.84, n: 9, b: 0.021, d: 0.02, tilt: 0.6 }, look: { range: 0.9, lean: 0.14 } });
+    }
     B.box('louver', cx, 0.45, z0 - 0.005, w - 0.4, h * 0.45, 0.01);
-    B.box('louver', cx, 0.45, z1 + 0.005, w - 0.4, h * 0.45, 0.01);
+    B.box('louver', cx + bay / 2, 0.45, z1 + 0.005, w - 0.4 - bay, h * 0.45, 0.01);
     B.box('painted_metal', cx, h, cz, w + 0.06, 0.05, d + 0.06);
     for (let i = 0; i < nFans; i++) {
       const fx = x0 + (i + 0.5) * w / nFans;
@@ -175,11 +182,11 @@ function buildPlant(floor, B, g) {
       fans.push({ g: blades, w: 0.2 + r() * 0.3, ph: r() * 6 });
     }
     // service panel with a data plate
-    B.box('steel', x0 + 0.8, 0.7, z1 + 0.012, 0.5, 0.3, 0.012);
+    B.box('steel', x0 + bay + 0.8, 0.7, z1 + 0.012, 0.5, 0.3, 0.012);
     g.rasterBox(x0 - 0.1, z0 - 0.1, x1 + 0.1, z1 + 0.1, h + 0.25);
   };
   unit(3, 9, 9, 13, 1.9, 2);
-  unit(31, 25.5, 36, 30, 2.1, 2);
+  unit(31, 25.5, 36, 30, 2.1, 2, 1.2);
   unit(10, 28, 13, 30.5, 1.4, 1);
   // duct from RTU-1 turning down into the roof
   B.box('duct', 6, 0.25, 14.0, 1.0, 0.8, 2.0); B.box('duct', 6, 0.0, 15.2, 1.1, 1.05, 0.5); B.box('steel_dark', 6, 0, 15.2, 1.3, 0.12, 0.7);

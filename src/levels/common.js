@@ -12,6 +12,8 @@ import { mulberry32, easeInOut, lerp, clamp, angDiff } from '../util.js';
 import { canvasTex } from '../render/textures.js';
 import { K, SUB } from '../world/grid.js';
 import { HEAD } from '../game/doors.js';
+import { Builder } from '../world/builder.js';
+import { hide } from '../game/hiding.js';
 
 defineMat('mirror', () => new THREE.MeshStandardMaterial({ color: 0x9aa0a4, roughness: 0.04, metalness: 1.0 }));
 defineMat('porcelain', () => new THREE.MeshStandardMaterial({ color: 0xd8d6cf, roughness: 0.25 }));
@@ -201,12 +203,17 @@ export function unisexRestroom(floor, B, g, { seed = 1, tile = 'wall_rest' } = {
     const s = k === 0 ? -1 : 1; // hinge on the outer side of each opening, so the pair mirrors
     const hx = s < 0 ? opens[k][0] : opens[k][1];
     const a = (88 * Math.PI) / 180;
-    // the leaf lies from the hinge back into the stall, just off the pilaster's edge
-    B.push(hx, PB, SF, s < 0 ? a : Math.PI - a);
-    B.box('stall_wc', (DW - 0.02) / 2, 0, 0, DW - 0.02, 1.7, 0.025);
-    B.box('steel', DW - 0.06, 0.82, 0.02, 0.06, 0.03, 0.012); // latch
-    B.box('steel', 0.02, 0.12, 0.0, 0.03, 0.06, 0.035); B.box('steel', 0.02, 1.52, 0.0, 0.03, 0.06, 0.035); // hinges
-    B.pop();
+    // the leaf rests open, back into the stall, just off the pilaster's edge; it shuts (you can sit up on the pan behind it)
+    const pv = new THREE.Group(), DB = new Builder(); pv.position.set(hx, PB, SF);
+    DB.box('stall_wc', (DW - 0.02) / 2, 0, 0, DW - 0.02, 1.7, 0.025);
+    DB.box('steel', DW - 0.06, 0.82, 0.02, 0.06, 0.03, 0.012); // latch
+    DB.box('steel', 0.02, 0.12, 0.0, 0.03, 0.06, 0.035); DB.box('steel', 0.02, 1.52, 0.0, 0.03, 0.06, 0.035); // hinges
+    DB.finish(pv); floor.group.add(pv);
+    hide(floor, {
+      id: `wc${floor.level}${k ? 'e' : 'w'}`, kind: 'stall', mat: 'metal', front: { x: c, z: SF + 0.75 }, at: { x: c, y: 0, z: Z0 + 0.42 }, eye: 1.17, yaw: Math.PI, door: true, rest: 1, obj: pv,
+      look: { range: 0.95, up: 0.6, down: 0.85, lean: 0 }, hit: [c - DW / 2, PB, SF - 0.06, c + DW / 2, PB + 1.7, SF + 0.06],
+      set(q) { const u = a * Math.min(1, q); pv.rotation.y = s < 0 ? u : Math.PI - u; }, tilt(q) { pv.rotation.z = -0.07 * q; },
+    });
     g.rasterBox(s < 0 ? hx - 0.12 : hx - 0.03, SF - DW, s < 0 ? hx + 0.03 : hx + 0.12, SF - 0.03, 2.0);
     // toilet: a floor-mounted bowl with an open-front seat and a flush valve, no tank
     B.push(c, 0, Z0, 0);

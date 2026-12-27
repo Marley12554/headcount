@@ -6,6 +6,7 @@ import { R0, R90, R180, R270 } from '../world/props.js';
 import { sign, pipeLabel } from '../game/things.js';
 import { emergency, powerTroffers, pipeRun, pipeCap, pipeCollar, pipeFlange, pipeValve, pipeHangers, pipeHelpCyl } from './common.js';
 import { mulberry32 } from '../util.js';
+import { wardrobeHide } from './hideouts.js';
 
 const YEL = { bg: '#c9a227', fg: '#111' }, CARD = { bg: '#e6e0cc', fg: '#111' };
 
@@ -159,6 +160,7 @@ export function b2North(floor, B, g) {
   for (const [x, z, a] of [[36.2, -15.11, R180], [36.62, -15.11, R180], [37.04, -15.11, R180], [44.4, -15.11, R180], [44.82, -15.11, R180]]) P.filing(B, g, x, z, a, { h: 1.3 });
   P.desk(B, g, 40.6, -14.6, R180, { seed: 235, w: 1.6, clutter: false, monitor: false });
   for (const [x, z, a] of [[39.0, -14.4, 0.7], [42.3, -14.7, 2.4], [45.3, -5.2, 1.2], [46.2, -4.7, 4.0], [45.6, -6.2, 5.3]]) P.chair(B, g, x, z, a);
+  wardrobeHide(floor, B, g, { id: 'b-wardrobe', x: 45.75, z: -15.08, rot: R180, mat: 'desk', handle: 'steel', coats: false });
   P.boxes(B, g, 34.6, -5.0, { n: 7, seed: 236, spread: 1.1 }); P.boxes(B, g, 41.6, -9.0, { n: 4, seed: 237, spread: 0.7 });
   P.boxes(B, g, 44.4, -8.4, { n: 5, seed: 238, spread: 0.9 });
 

@@ -370,7 +370,23 @@ export class Door {
         G.noise(pos.x, this.y, pos.z, this.quietClose ? 3 : 8, 'door');
       }
     }
+    if (this.theta === this.target && Math.abs(this.theta) > 0.3) this.shove(dt);
     if (prev !== this.theta) { this.pivot.rotation.y = this.base + this.theta; this.updateTip(); this.updateArm(); }
+  }
+  // a door standing open gives when somebody walks into it: it swings on round out of your way, or shut if that's the way you
+  // push it, and never stops you dead in a narrow place (a stair landing with something behind you)
+  shove(dt) {
+    for (const b of [G.player, G.partner && G.partner.enabled && G.partner.alive !== false ? G.partner : null]) {
+      if (!b || !b.pos || !b.vel || Math.abs(b.pos.y - this.y) > 0.8 || b.tucked) continue;
+      const dx = this.tip.x - this.hx, dz = this.tip.y - this.hz, ex = b.pos.x - this.hx, ez = b.pos.z - this.hz, u = (ex * dx + ez * dz) / (this.w * this.w);
+      if (u < 0.12 || u > 1.25) continue;
+      const off = (ex * -dz + ez * dx) / this.w, into = -(b.vel.x * -dz + b.vel.y * dx) / this.w * (Math.sign(off) || 1), reach = (b.r || 0.3) + 0.085;
+      if (Math.abs(off) > reach || into < 0.25) continue;
+      // (off > 0: they're on the side the leaf turns toward as theta grows less)
+      const way = off > 0 ? 1 : -1, th = clamp(this.theta + way * Math.min(3, into / Math.max(0.3, u * this.w)) * dt, -this.maxNeg, this.maxPos);
+      this.theta = this.target = Math.abs(th) < 0.12 ? 0 : th; if (!this.target) this.closing = true;
+      return;
+    }
   }
   // set the leaf to an angle right away (scripts, tests)
   setAngle(th) { this.theta = this.target = th; this.pivot.rotation.y = this.base + th; this.updateTip(); this.updateArm(); }

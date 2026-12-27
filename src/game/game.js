@@ -1,5 +1,5 @@
 // Game flow: title, play, pause, power, checkpoints, ambience, death and respawn.
-import './hiding.js';
+import { HIDING } from './hiding.js';
 import { BASEMENT, PEOPLE, ROOF, ROOF_Y } from '../world/tower.js';
 import { lampTick } from '../world/litroom.js';
 import * as THREE from 'three';
@@ -42,6 +42,7 @@ const SHADOW_MAP = { low: 512, high: 1024, ultra: 2048 };
 // the crickets' bus level outside (see cricketBus)
 const CRICKETS = 0.14;
 const SECRETS = ['tran', 'cred', 'transcript', 'ref', 'haverly']; // the notes the ending counts
+const UP_NIGHT = 7; // how much more of the night sky's light there is on the floors with windows all round
 const HOLD = 4.4; // seconds after Continue before anything moves: the view coming up, then three, two, one
 export class Game {
   constructor() {
@@ -139,7 +140,7 @@ export class Game {
     // what decides whether you can see into shadows. Multiplying exposure, as before, hardly moved them.
     const gm = brightGamma(s.bright2);
     G.renderer.uniforms.exposure.value = 1;
-    G.renderer.uniforms.gamma.value = gm;
+    G.renderer.uniforms.gamma.value = this.gammaBase = gm; // (hiding.js bends it a little while you're shut in)
     // the calibration square is drawn with the same curve: its inner square is a dark tone from the game,
     // so it vanishes when the slider is low and shows when it's high, exactly as the shadows do
     const sq = document.querySelectorAll('.calibbox span');
@@ -410,6 +411,7 @@ export class Game {
     const p = G.player, c = G.checkpoint;
     G.ui.fadeBlack(1, fromMenu ? 300 : 0);
     const go = () => {
+      HIDING.release();
       G.world.special = null; if (G.roofST && G.roofST.back) G.roofST.back();
       p.camAnim = null; p.lockMove = false; p.lockLook = false; p.lookLimit = null; p.forced = null;
       p.setPose(c.x, c.y, c.z, c.yaw);
@@ -533,6 +535,7 @@ export class Game {
     if (G.heart) G.heart.update(dt);
     if (G.audio.mo) G.audio.mo.update(dt);
     interact.update(dt);
+    HIDING.update(dt);
     this.triggers(dt);
     this.updateCheckpoint();
     if (G.saves) Save.tick(dt);
@@ -593,6 +596,9 @@ export class Game {
     M('em_emerg').emissiveIntensity = pw ? 2.2 : 0;
     M('em_screen').emissiveIntensity = pw ? 0.55 : 0;
     M('em_vend').emissiveIntensity = pw ? 0.9 * (0.92 + Math.random() * 0.08) : 0;
+    // a clear night gets in through the windows of the upper floors: enough to see where the walls are, not what's by them. (They were
+    // near black on a phone wherever the flashlight wasn't)
+    { const z = player.zone, up = z && z.kind === 'floor' && z.level > 0 && z.floor && !z.floor.def.noWindows ? 1 : 0; this.nightK = damp(this.nightK ?? up, up, 2.5, dt); G.ambient.intensity = 0.022 * (1 + UP_NIGHT * this.nightK) * (1 + 1.6 * HIDING.k); }
     // lightning only reaches spaces with windows
     const ext = world.ext;
     if (ext) {

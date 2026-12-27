@@ -58,7 +58,7 @@ export class Highlight {
   }
   update(dt) {
     const it = G.interact ? G.interact.target : null;
-    const show = !!it && G.state === 'play' && !(G.ui && (G.ui.reading || G.ui.invOpen));
+    const show = !!it && !(it.quiet && it.quiet()) && G.state === 'play' && !(G.ui && (G.ui.reading || G.ui.invOpen));
     if (show) this.setTarget(it);
     this.k = damp(this.k, show ? 1 : 0, show ? 18 : 14, dt);
     if (!show && this.k < 0.02) this.setTarget(null);
@@ -107,15 +107,16 @@ export class Highlight {
     const el = this.el; if (!el) return;
     const on = this.k > 0.02 && this.cur;
     el.style.opacity = on ? this.k.toFixed(3) : '0';
-    if (this.frame) this.frame.style.opacity = on && !(this.obj && this.meshes.length) ? (this.k * 0.9).toFixed(3) : '0';
+    if (this.frame) this.frame.style.opacity = on && !this.cur.low && !(this.obj && this.meshes.length) ? (this.k * 0.9).toFixed(3) : '0';
     if (!on) return;
     const it = this.cur;
     const text = (it.hold ? 'Hold · ' : '') + hlVerb(it);
     if (text !== this.lblText) { this.lblText = text; this.lbl.innerHTML = keySvg(hlKey(it) || it.keyId) + esc(text.trim()); }
     if (this.key) this.key.textContent = input.touchMode ? '' : 'E';
     el.classList.toggle('touchy', !!input.touchMode);
-    const r = this.rect(); if (!r) return;
     const W = view.w, H = view.h;
+    if (it.low) { el.style.transform = `translate(${((W - (el.offsetWidth || 120)) / 2).toFixed(1)}px, ${(H * 0.86 - (el.offsetHeight || 40) / 2).toFixed(1)}px)`; return; } // (nothing to point at: low down, out of the way)
+    const r = this.rect(); if (!r) return;
     const midY = (r.y0 + r.y1) / 2;
     // the E key sits on the outline's right edge, half over it; if that's off the screen, the left edge
     const ew = el.offsetWidth || 120, eh = el.offsetHeight || 40;

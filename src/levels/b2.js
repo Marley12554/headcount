@@ -17,6 +17,7 @@ import { drawBay, buildBay } from './bay.js';
 import { controlCabinet } from './genpanel.js';
 import { generatorSet, fuelFeed } from './genset.js';
 import { makePuddle } from '../world/puddle.js';
+import { boxHide, lockerHide, cupboardHide } from './hideouts.js';
 
 defineMat('pipe_red', () => new THREE.MeshStandardMaterial({ color: 0x8a1f17, roughness: 0.55, metalness: 0.3 }));
 defineMat('pipe_green', () => new THREE.MeshStandardMaterial({ color: 0x2f4a33, roughness: 0.6, metalness: 0.3 }));
@@ -41,6 +42,21 @@ defineMat('lamp_off_amber', () => new THREE.MeshStandardMaterial({ color: 0x3a24
 // water with sharp edges, the length of the corridor)
 const LEAK = { x: 37.85, z: 26.6 };
 let corridorPuddle = null;
+
+// an empty switchgear section: a full-height door with a vent, a deep steel cubicle, the bus stubs still at the back
+function cubicle(floor, B, g) {
+  B.box('painted_metal', 7.92, 0, 1.3, 0.94, 2.2, 0.9); B.box('steel_dark', 7.92, 1.3, 1.76, 0.8, 0.02, 0.02);
+  for (const x of [7.62, 8.2]) B.cyl('glass_int', x, 1.6, 1.76, 0.08, 0.08, 0.02, 12, Math.PI / 2);
+  boxHide(floor, B, g, { id: 'b-switchgear', kind: 'cabinet', reg: 'switchgear', x: 8.87, z: 1.3, rot: R180, w: 0.96, d: 0.9, h: 2.2, base: 0.1, stand: 0.8, swing: 1.7, az: -0.17, eye: 1.6, handle: 'steel_dark',
+    vent: { type: 'h', u0: 0.2, u1: 0.75, y0: 1.46, y1: 1.78, n: 9, b: 0.015, d: 0.018, tilt: 0.45 }, slots: [{ type: 'h', u0: 0.2, u1: 0.75, y0: 0.24, y1: 0.42, n: 5, b: 0.016, d: 0.018, tilt: 0.45 }],
+    look: { range: 0.85, lean: 0.12 }, extra: (b) => { for (const k of [-0.2, 0, 0.2]) { b.box('brass', k, 0.7, 0.4, 0.05, 1.2, 0.012); b.cyl('plastic_dark', k, 1.0, 0.41, 0.025, 0.025, 0.05, 8, Math.PI / 2); } } });
+}
+// the filter section of an air handler, its racks out: you'd service the filters from in here
+function filterBay(floor, B, g, x, z, w, d) {
+  boxHide(floor, B, g, { id: 'b-airhandler', kind: 'cabinet', reg: 'air handler', x, z, rot: R180, w, d, h: 1.9, base: 0.1, stand: 0.8, swing: 1.7, az: -0.62, eye: 1.56, handle: 'steel_dark',
+    vent: { type: 'h', u0: 0.16, u1: w - 0.18, y0: 1.36, y1: 1.72, n: 8, b: 0.02, d: 0.02, tilt: 0.6 }, look: { range: 0.85, lean: 0.12 },
+    extra: (b) => { for (const k of [-w / 2 + 0.06, w / 2 - 0.06]) b.box('steel', k, 0.1, -0.05, 0.03, 1.75, 0.04); b.box('steel', 0, 1.0, -0.05, w - 0.1, 0.03, 0.04); } });
+}
 
 export const b2 = {
   // the basement runs 16 m out under the front plaza (see b2north.js)
@@ -69,7 +85,7 @@ export const b2 = {
     m.rect(16, 0, 29, 8); m.set(20, 8, 'r'); // the office, and a hall past its west end to the tunnels
     m.rect(29, 0, 47, 12); m.set(29, 10, 'g'); m.set(34, 12, 'h');
     m.rect(40, 12, 47, 18); m.set(40, 15, 'u');
-    m.rect(40, 18, 47, 24); m.set(40, 21, 'i');
+    m.rect(40, 18, 47, 24); m.set(40, 21, 'i'); m.set(42, 18, 'a'); // (a second way out of fuel storage, through the riser room)
     m.rect(0, 12, 11, 35); m.set(11, 18, 'y');
     // under the plaza
     m.hline(0, 47, 0); m.set(10, 0, 'a'); m.set(14, 0, 'b'); m.set(40, 0, 'c');
@@ -139,7 +155,9 @@ export const b2 = {
     P.extinguisher(B, 11.71, 0.9, 16, [-1, 0]);
 
     // ---------------- electrical ----------------
-    for (let i = 0; i < 4; i++) {
+    // (the last section's right half was never fitted out: a door on an empty cubicle, the bus stubs at its back)
+    cubicle(floor, B, g);
+    for (let i = 0; i < 3; i++) {
       const x = 2.4 + i * 2.0;
       B.box('painted_metal', x, 0, 1.3, 1.9, 2.2, 0.9);
       B.box('steel_dark', x, 1.3, 1.76, 1.7, 0.02, 0.02);
@@ -237,7 +255,8 @@ export const b2 = {
     note(floor, 'b2_memo', 25.3, 0.76, 3.1, { ry: 0.25 });
     P.filing(B, g, 27.6, 0.91, R180, { h: 1.3 });
     P.filing(B, g, 28.02, 0.91, R180, { h: 1.3 }); // side by side, backs to the wall
-    P.lockers(B, g, 16.855, 6.0, R270, { n: 4 }); // back to the wall at x 16.6
+    P.lockers(B, g, 16.855, 5.75, R270, { n: 3 }); // back to the wall at x 16.6
+    lockerHide(floor, B, g, { id: 'b-lockers', x: 16.866, z: 6.6, rot: R270 });
     // key board. The generator room's key is on its own, on a big red tag
     B.box('desk_dark', 29.38, 1.3, 4.5, 0.04, 0.6, 1.0);
     const tags = ['GEN RM', 'ELEC', 'BOILER', 'FUEL STOR', 'BAY', 'CAGES'];
@@ -288,12 +307,15 @@ export const b2 = {
     // ---------------- air handlers (open area east of core): they push the air for the lobby and the floors above, cooled
     // by the chilled water that comes to them from the cooling plant ----------------
     for (const [x, z, w, d] of [[33.4, 17.0, 3.0, 1.8], [36.6, 21.0, 3.4, 1.6]]) {
-      B.box('painted_metal', x, 0, z, w, 1.9, d);
+      // (the first one's filter section stands empty: a hollow bay with its access door)
+      const bay = x < 35 ? w / 3 : 0;
+      B.box('painted_metal', x - bay / 2, 0, z, w - bay, 1.9, d);
+      if (bay) filterBay(floor, B, g, x + w / 3, z, bay, d);
       B.box('steel_dark', x, 0, z, w + 0.04, 0.1, d + 0.04); // its base rail
       // sections bolted together: fan, coil, filters. A door into each, with two latches; the filters' end is a louvre
       for (const q of [-1, 1]) {
         const f = z + q * d / 2;
-        for (const e of [-1, 0, 1]) { const cx = x + e * w / 3; B.box('steel_dark', cx + w / 6, 0.1, f, 0.014, 1.8, 0.012); if (e === -1) B.box('steel_dark', cx - w / 6, 0.1, f, 0.014, 1.8, 0.012); B.box('steel_dark', cx, 0.28, f, w / 3 - 0.2, 0.012, 0.008); B.box('steel_dark', cx, 1.42, f, w / 3 - 0.2, 0.012, 0.008);
+        for (const e of [-1, 0, 1]) { if (bay && e === 1 && q === 1) continue; const cx = x + e * w / 3; B.box('steel_dark', cx + w / 6, 0.1, f, 0.014, 1.8, 0.012); if (e === -1) B.box('steel_dark', cx - w / 6, 0.1, f, 0.014, 1.8, 0.012); B.box('steel_dark', cx, 0.28, f, w / 3 - 0.2, 0.012, 0.008); B.box('steel_dark', cx, 1.42, f, w / 3 - 0.2, 0.012, 0.008);
           for (const e2 of [-1, 1]) B.box('steel_dark', cx + e2 * (w / 6 - 0.1), 0.28, f, 0.012, 1.15, 0.008); for (const yy of [0.5, 1.15]) B.box('steel', cx + w / 6 - 0.17, yy, f + q * 0.015, 0.025, 0.12, 0.03); }
         B.box('steel_dark', x, 1.89, f, w, 0.02, 0.012);
       }
@@ -435,6 +457,8 @@ export const b2 = {
     B.sphere('rust', BF, BY, 20.25, 0.24);
     pipeCollar(B, 'rust', [BF, H, 20.25], [BF, BY, 20.25], 0.22);
     pipeHangers(B, [BF, BY, 16.6], [BF, BY, 23.9], 0.2, H, { step: 2.4, from: 1.2 });
+    // the water treatment cupboard, by the door
+    cupboardHide(floor, B, g, { id: 'b-boiler', x: 11.1, z: 14.6, rot: R90 });
     // expansion tank hung off the return header's end
     pipeRun(B, 'rust', [[8.6, HWR, 24.3], [8.6, HWR - 0.3, 24.3]], 0.03);
     pipeHelpCyl(B, 'painted_metal', [8.6, HWR - 0.3, 24.3], [8.6, HWR - 0.95, 24.3], 0.2, 16);

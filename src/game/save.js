@@ -72,7 +72,7 @@ export function progress() {
 // is this a moment to keep?
 function settled() {
   const p = G.player, mo = G.monster;
-  if (G.state !== 'play' || (p.camAnim && !p.camAnim.keeps) || p.lockMove || p.lockLook) return false;
+  if (G.state !== 'play' || (p.camAnim && !p.camAnim.keeps) || (p.lockMove && G.hiding.state !== 'in') || p.lockLook) return false; // (shut in a hiding place is as good a moment as any)
   if (mo && (mo.state === 'kill' || mo.state === 'carry')) return false; // (having Clyde is: see clyde)
   for (const q of parts.values()) if (q.busy && q.busy()) return false;
   return true;
@@ -245,7 +245,7 @@ export function apply(s) {
     }
     if (e && e.drawInd) { e.drawInd(floorName(e.shownLevel ?? e.level)); e.recall(); }
     G.flashlight.on = !!s.light;
-    putPlayer(s, U);
+    putPlayer(s, U); G.hiding.restore();
     G.noises.length = 0;
     try { putDirector(s.dir); putMonster(s.mo, s, all); } catch (q) { odd('monster', q); }
     try { putClyde(s.pa, all); } catch (q) { odd('clyde', q); }

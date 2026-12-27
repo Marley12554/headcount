@@ -16,6 +16,8 @@ import { jamDoor } from './jam.js';
 import { mulberry32, clamp, easeInOut } from '../util.js';
 import { boarded, brokenOut } from './patch.js';
 import { STAIRS } from '../world/mapdraw.js';
+import { lockerHide, cupboardHide, deskHide } from './hideouts.js';
+import { hide } from '../game/hiding.js';
 
 const FN = 0, FS = Math.PI, FE = -Math.PI / 2, FW = Math.PI / 2;
 const H = 2.8;
@@ -132,7 +134,8 @@ export const f11 = {
     floor.fixture({ x: 27.6, y: 1.55, z: 9.45, color: 0xfff0d8, intensity: 5, dist: 7, on: () => G.flag('power'), flicker: 'buzz' });
     cord(B, [[27.62, 1.0, 9.6], [27.62, 0.02, 9.62], [28.4, 0.01, 10.6], [28.4, 0.01, 12.2]]); strip(B, 28.4, 12.33, 0);
     // ---------------- north: framed offices ----------------
-    for (const [x, z, ry] of [[0.64, 3.0, FW], [11.41, 3.4, FE], [16.36, 2.0, FE]]) leanBoards(B, x, z, ry);
+    for (const [x, z, ry] of [[11.41, 3.4, FE], [16.36, 2.0, FE]]) leanBoards(B, x, z, ry);
+    boardsHide(floor, B, g, 0.6, 2.75);
     P.drywallStack(B, g, 8.6, 3.2, 0, { n: 9 });
     P.ladder(B, g, 3.6, 2.2, 0.4);
     P.bucket(B, g, 7.2, 1.3);
@@ -189,6 +192,8 @@ export const f11 = {
     // ---------------- east: demolished office ----------------
     for (const z of [14.2, 14.65, 15.1]) P.filing(B, g, 29.93, z, FE, { h: 1.35 }); // what was left when they cleared it, against the core
     B.box('painted_metal', 30.31, 0.75, 14.65, 0.5, 0.14, 0.36); // a drawer left out
+    // where the tent's crew changed: their lockers, against the core on this side
+    P.lockers(B, g, 29.855, 18.4, FE, { n: 4 }); lockerHide(floor, B, g, { id: 'p-lockers', x: 29.866, z: 19.46, rot: FE });
     tilePile(B, g, 42.6, 21.3, r);
     for (let i = 0; i < 5; i++) bag(B, g, 41.0 - (i % 3) * 0.62 + r() * 0.08, 21.0 + Math.floor(i / 3) * 0.6 + r() * 0.08, r); // by the tiles they were filled from
     hepa(B, g, 33.0, 11.4);
@@ -221,6 +226,7 @@ export const f11 = {
     note(floor, 'f11_clip', 33.1, 0.745, 27.05, { ry: 0.15 });
     for (const [x, z, ry] of [[32.2, 26.15, FS + 0.4], [33.4, 27.9, 0.2], [35.4, 27.95, -0.5]]) P.chair(B, g, x, z, ry);
     P.toolChest(B, g, 30.4, 25.6, FW);
+    cupboardHide(floor, B, g, { id: 'p-site', x: 41.4, z: 24.886, rot: FS });
     P.cooler(B, g, 30.3, 34.6);
     // whiteboard schedule on the north wall
     P.whiteboard(B, 38.5, 1.0, 24.62, FS, 2.0, 1.1);
@@ -417,6 +423,15 @@ function leanBoards(B, x, z, ry) {
   B.push(x, 0, z, ry);
   for (let i = 0; i < 3; i++) B.box('wall_reno_fin', 0, 0, 0.06 + i * 0.018, 1.2, 2.38, 0.015, 0, -0.07);
   B.pop();
+}
+// a whole order of wallboard stood against the end wall, feet well out: there's a space behind it, open at the near end
+function boardsHide(floor, B, g, wx, z) {
+  const foot = 0.74;
+  for (const [dz, n] of [[-0.62, 5], [0.6, 4]]) for (let i = 0; i < n; i++) { B.push(wx + foot + i * 0.017, 0, z + dz + (i % 2) * 0.03, FE); B.box('wall_reno_fin', 0, 0.004, 0, 1.2, 2.4, 0.014, 0, 0.27); B.pop(); }
+  B.box('plywood', wx + foot + 0.16, 0, z, 0.09, 0.09, 2.5); // the batten that keeps their feet
+  g.rasterBox(wx, z - 1.3, wx + 0.95, z + 1.25, 2.3);
+  hide(floor, { id: 'p-boards', kind: 'boards', mat: 'cloth', front: { x: wx + 0.72, z: z + 2.0 }, at: { x: wx + 0.33, y: 0, z: z + 0.35 }, eye: 0.82, yaw: Math.PI, inYaw: 0, outYaw: Math.PI, door: false, markR: 0.3, reach: 1.9,
+    look: { range: 0.95, up: 0.3, down: 0.4, lean: 0.07 }, hit: [wx, 0.05, z + 1.0, wx + 0.75, 1.7, z + 1.4] });
 }
 function hardHat(B, x, y, z, mat, ry) {
   const geo = new THREE.SphereGeometry(0.13, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2);

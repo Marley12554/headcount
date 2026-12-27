@@ -77,7 +77,7 @@ export class Player {
     const runHeld = (shift && !this.shiftSpent) || input.runLatch;
     const wasOut = this.exhausted;
     stepBody(this, dt, { mx, mz, crouch: wantCrouch, run: runHeld });
-    if (G.partner) G.partner.keepOff(this, dt); // (Clyde's as solid as you are)
+    if (G.partner && !this.tucked) G.partner.keepOff(this, dt); // (Clyde's as solid as you are)
     if (this.exhausted && !wasOut) {
       if (shift) this.shiftSpent = true;
       if (input.runLatch) { input.runLatch = false; const rb = document.getElementById('tbRun'); if (rb) rb.classList.remove('on'); }
@@ -175,6 +175,10 @@ export class Player {
 // and footsteps. The player drives it from the controls, the AI partner from its own wants; same numbers.
 // intent: { mx, mz } (local: -z forward, +x right, each -1..1), crouch, run
 export function stepBody(b, dt, { mx = 0, mz = 0, crouch = false, run = false } = {}) {
+  if (b.tucked) { // in a hiding place (hiding.js): still, and getting your breath back
+    b.vel.set(0, 0); b.speed = 0; b.sprinting = false; b.stillT += dt; b.crouchT = damp(b.crouchT, b.crouching ? 1 : 0, 10, dt);
+    b.stamina = Math.min(1, b.stamina + dt / 3); if (b.exhausted && b.stamina >= 0.25) b.exhausted = false; return;
+  }
   const zone = b.zone;
   const forceCrouch = zone && (zone.forceCrouch || (zone.crouchAt && zone.crouchAt(b.pos, b)));
   b.crouching = crouch || forceCrouch;

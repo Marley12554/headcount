@@ -297,6 +297,10 @@ body.touch #paper { width: min(calc(560px * var(--ui)), 86vw); padding: calc(26p
 
 /* ---------- at work done by hand (handson.js) ---------- */
 body.working #hotbar, body.working #hotName, body.working #stam, body.working #stamIcon, body.working #usePrompt, body.working #useFrame, body.working #reticle, body.working #crouchInd { opacity: 0 !important; pointer-events: none !important; }
+/* shut in a hiding place: nothing on the screen but what you can see through the gap (and the way out) */
+#task { transition: opacity .5s; }
+body.hid #task, body.hid #hotbar, body.hid #hotName, body.hid #stam, body.hid #stamIcon, body.hid #crouchInd, body.hid #reticle, body.hid #useFrame { opacity: 0 !important; }
+body.hid #joy, body.hid .tb:not(#tbPause):not(#tbUse) { display: none !important; }
 body.working #joy, body.working .tb:not(#tbPause) { display: none !important; }
 /* off it: a red X at its top right corner, like any window's (placed by ui.js, workX) */
 #workX { position: absolute; left: 0; top: 0; width: calc(46px * var(--ui)); height: calc(46px * var(--ui)); box-sizing: border-box; border-radius: calc(9px * var(--ui)); background: #b51f1a; border: calc(1.6px * var(--ui)) solid rgba(255,225,215,.75); box-shadow: 0 0 0 1px rgba(0,0,0,.55), 0 calc(2px * var(--ui)) calc(10px * var(--ui)) rgba(0,0,0,.6); display: none; scroll-margin: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }

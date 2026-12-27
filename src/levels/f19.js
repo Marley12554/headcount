@@ -13,6 +13,7 @@ import { note, sign, plate, tween, wait, readNote, takeIntoHand } from '../game/
 import { heldModel } from '../game/viewmodel.js';
 import { coreDressing, emergency, screen, camPath } from './common.js';
 import { mulberry32, clamp, easeInOut } from '../util.js';
+import { deskHide, wardrobeHide } from './hideouts.js';
 import { OFFICE_LIGHTS } from '../world/officelights.js';
 
 const FN = 0, FS = Math.PI, FE = -Math.PI / 2, FW = Math.PI / 2;
@@ -105,13 +106,14 @@ export const f19 = {
     m.stairB();
     // doors last: a wall drawn later would cover them
     m.set(5, 10, 'i'); m.set(13, 12, 'j'); m.set(5, 20, 'l'); m.set(13, 21, 't');
+    m.set(6, 4, 'y'); m.set(24, 4, 'y'); m.set(30, 31, 'y'); // offices that share a door
     m.set(33, 13, 'r'); m.set(36, 28, 'u'); m.set(39, 13, 'w'); m.set(12, 32, 'g');
   },
   doors: {
     n: { kind: 'glass' }, x: { kind: 'glass', hinge: 0 }, // (x opens back against the side wall: the guest chairs stand close on the other hand)
     a: { kind: 'glass' }, b: { kind: 'glass' },
     h: { kind: 'exec', name: 'haverly', monsterOk: false, hinge: 0, hooks: { before: () => haverlyDoorBefore() } },
-    d: { kind: 'exec' }, c: { kind: 'wood' }, m: { kind: 'wood' },
+    d: { kind: 'exec' }, y: { kind: 'exec' }, c: { kind: 'wood' }, m: { kind: 'wood' },
     i: { kind: 'wood' }, j: { kind: 'wood' }, g: { kind: 'wood' }, l: { kind: 'glass' }, t: { kind: 'glass' },
     r: { kind: 'exec' }, u: { kind: 'exec' }, w: { kind: 'exec' },
   },
@@ -125,14 +127,14 @@ export const f19 = {
     records(floor, B, g);
     meetingRoom(floor, B, g);
     // ---------------- north offices ----------------
-    execOffice(floor, B, g, { x0: 0, x1: 6, wz: 0, fz: 5, door: 3, name: 'W. OKONKWO', title: 'CHIEF FINANCIAL OFFICER', seed: 1, mess: 'boxes' });
+    execOffice(floor, B, g, { x0: 0, x1: 6, wz: 0, fz: 5, door: 3, name: 'W. OKONKWO', title: 'CHIEF FINANCIAL OFFICER', seed: 1, mess: 'boxes', hide: 'desk' });
     execOffice(floor, B, g, { x0: 6, x1: 12, wz: 0, fz: 5, door: 9, name: 'K. LINDQVIST', title: 'CHIEF OPERATING OFFICER', seed: 2, mess: 'wrecked' });
     conference(floor, B, g, r);
-    execOffice(floor, B, g, { x0: 18, x1: 24, wz: 0, fz: 5, door: 20, name: 'H. BAPTISTE', title: 'GENERAL COUNSEL', seed: 4, mess: 'neat' });
+    execOffice(floor, B, g, { x0: 18, x1: 24, wz: 0, fz: 5, door: 20, name: 'H. BAPTISTE', title: 'GENERAL COUNSEL', seed: 4, mess: 'neat', hide: 'desk' });
     execOffice(floor, B, g, { x0: 24, x1: 30, wz: 0, fz: 5, door: 28, name: 'R. SATO', title: 'COMMUNICATIONS', seed: 5, mess: 'left' });
-    execOffice(floor, B, g, { x0: 30, x1: 36, wz: 0, fz: 5, door: 33, name: 'P. VANCE', title: 'CHIEF TECHNOLOGY OFFICER', seed: 6, mess: 'neat' });
+    execOffice(floor, B, g, { x0: 30, x1: 36, wz: 0, fz: 5, door: 33, name: 'P. VANCE', title: 'CHIEF TECHNOLOGY OFFICER', seed: 6, mess: 'neat', hide: 'closet' });
     // ---------------- south offices ----------------
-    execOffice(floor, B, g, { x0: 24, x1: 30, wz: 35, fz: 29, door: 27, name: 'L. ODUYA', title: 'STRATEGY', seed: 7, mess: 'left' });
+    execOffice(floor, B, g, { x0: 24, x1: 30, wz: 35, fz: 29, door: 27, name: 'L. ODUYA', title: 'STRATEGY', seed: 7, mess: 'left', hide: 'desk' });
     execOffice(floor, B, g, { x0: 30, x1: 36, wz: 35, fz: 29, door: 33, name: 'M. GRANT', title: 'INVESTOR RELATIONS', seed: 8, mess: 'boxes' });
     execOffice(floor, B, g, { x0: 36, x1: 47, wz: 35, fz: 29, door: 39, name: 'D. AMES', title: 'CHIEF PEOPLE OFFICER', seed: 9, mess: 'ames' });
     haverlyOffice(floor, B, g, r);
@@ -199,7 +201,7 @@ function execDesk(B, g, x, z, rot, { w = 1.9, d = 0.92, mat = 'walnut', drawer =
     B.box(mat, s * (w / 2 - 0.24), 0, 0.02, 0.44, 0.71, d - 0.08);
     for (let k = 0; k < 3; k++) B.box('brass', s * (w / 2 - 0.24), 0.16 + k * 0.2, -d / 2 + 0.054, 0.1, 0.012, 0.012);
   }
-  B.box(mat, 0, 0.18, d / 2 - 0.05, w - 0.9, 0.5, 0.03); // modesty panel
+  B.box(mat, 0, 0.32, d / 2 - 0.05, w - 0.9, 0.36, 0.03); // modesty panel
   if (!drawer) B.box(mat, 0, 0.58, -d / 2 + 0.06, w - 0.94, 0.12, 0.04);
   B.pop();
   P.foot(g, x, z, w, d, rot, 0.76);
@@ -265,7 +267,7 @@ function execOffice(floor, B, g, o) {
   const xa = o.x0 + 0.6, xb = o.x1 + 0.4;
   const cx = (xa + xb) / 2 + (o.x1 - o.x0 > 7 ? 1.2 : 0);
   const wall = dir > 0 ? o.wz + 0.6 : o.wz + 0.4, front = dir > 0 ? o.fz + 0.4 : o.fz + 0.6;
-  const deskZ = wall + dir * 1.85;
+  const deskZ = wall + dir * (o.hide === 'desk' ? 2.05 : 1.85); // (room to get down behind it)
   const rot = dir > 0 ? FN : FS;
   const wrecked = o.mess === 'wrecked';
   const deskRot = wrecked ? rot + 0.42 : rot;
@@ -281,7 +283,8 @@ function execOffice(floor, B, g, o) {
     for (let i = 0; i < 4; i++) B.box(sc, cx - 0.55 + i * 0.07, 0.756, deskZ + dir * 0.35, 0.008, 0.002, 0.55, deskRot + 0.15);
   } else {
     execDesk(B, g, cx, deskZ, rot);
-    execChair(B, g, cx + (r() - 0.5) * 0.4, deskZ - dir * 0.75, (dir > 0 ? FS : FN) + (r() - 0.5) * 0.8);
+    if (o.hide === 'desk') deskHide(floor, g, { id: 'e-desk' + o.seed, x: cx, z: deskZ, rot: rot, w: 0.98, d: 0.9, gap: 0.32, stand: 0.56 });
+    execChair(B, g, cx + (o.hide === 'desk' ? 1.35 : (r() - 0.5) * 0.4), deskZ - dir * (o.hide === 'desk' ? 0.62 : 0.75), (dir > 0 ? FS : FN) + (r() - 0.5) * 0.8);
     webcamMonitor(B, cx + 0.45, deskZ + dir * 0.1, rot);
     if (r() < 0.7) B.box('plastic_dark', cx - 0.7, 0.756, deskZ + dir * 0.15, 0.2, 0.07, 0.18, rot + 0.2); // phone
     B.box('walnut_dark', cx - 0.4, 0.756, deskZ + dir * 0.32, 0.18, 0.14, 0.02, rot, dir * -0.25); // frame
@@ -296,7 +299,8 @@ function execOffice(floor, B, g, o) {
   // bookshelf against a solid side wall, art on the other one (the facade side walls are glass)
   const midZ = (wall + front) / 2;
   const westSolid = o.x0 > 0, eastSolid = o.x1 < 47;
-  if (westSolid) P.bookshelf(B, g, o.x0 + 0.82, midZ - dir * 0.6, FE, { w: 1.5, h: 2.0, d: 0.4, mat: 'walnut', seed: o.seed + 11 });
+  if (o.hide === 'closet') wardrobeHide(floor, B, g, { id: 'e-closet' + o.seed, x: o.x0 + 0.92, z: midZ - dir * 0.6, rot: FE });
+  else if (westSolid) P.bookshelf(B, g, o.x0 + 0.82, midZ - dir * 0.6, FE, { w: 1.5, h: 2.0, d: 0.4, mat: 'walnut', seed: o.seed + 11 });
   else P.bookshelf(B, g, o.x1 + 0.18, midZ - dir * 0.6, FW, { w: 1.5, h: 2.0, d: 0.4, mat: 'walnut', seed: o.seed + 11 });
   if (eastSolid && westSolid) P.frame(B, o.x1 + 0.375, 1.62, midZ, FW, 1.1, 0.8, ['art1', 'art2', 'art3'][o.seed % 3]);
   else if (westSolid) P.frame(B, o.x0 + 0.625, 1.62, front - dir * 0.9, FE, 0.8, 0.6, ['art1', 'art2', 'art3'][o.seed % 3]);
@@ -797,6 +801,8 @@ function mediaRoom(floor, B, g, r) {
     });
     tp.on(0.9);
   });
+  // the wardrobe: what they were filmed in
+  wardrobeHide(floor, B, g, { id: 'e-media', x: 24.08, z: 33.3, rot: FW, mat: 'desk' });
   // two softboxes on stands, aimed at the stool, dead
   for (const [x, ry] of [[15.6, 0.7], [20.4, -0.7]]) {
     B.cyl('steel_dark', x, 0.85, 31.4, 0.015, 0.015, 1.7, 6);

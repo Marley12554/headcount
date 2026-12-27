@@ -12,6 +12,7 @@ import { G } from '../game/state.js';
 import { sign } from '../game/things.js';
 import { exitFixture, emergency } from './common.js';
 import { mulberry32 } from '../util.js';
+import { lockerHide } from './hideouts.js';
 
 const FN = 0, FS = Math.PI, FE = -Math.PI / 2, FW = Math.PI / 2; // which way a prop's front faces
 export const WING = { x0: 0.4, z0: 35.4, x1: 29.6, z1: 42.6 };
@@ -180,7 +181,8 @@ function cafe(floor, B, g) {
 
 // ---------- the lockers ----------
 function lockers(floor, B, g) {
-  P.lockers(B, g, 2.3, 35.88, R180, { n: 8 }); P.lockers(B, g, 2.3, 42.12, 0, { n: 8 });
+  P.lockers(B, g, 1.9, 35.88, R180, { n: 6 }); P.lockers(B, g, 1.5, 42.12, 0, { n: 4 }); P.lockers(B, g, 3.24, 42.12, 0, { n: 2 }); // six and a wide one each side
+  lockerHide(floor, B, g, { id: 'l-lockers-n', x: 3.36, z: 35.892, rot: R180 }); lockerHide(floor, B, g, { id: 'l-lockers-s', x: 2.57, z: 42.108, rot: 0, hinge: -1 });
   P.slatBench(B, g, 2.5, 38.9, 0, { w: 2.4, d: 0.4 });
   // pegs on the west wall with two overalls still on them, boots under
   B.box('desk', 0.625, 1.7, 38.5, 0.03, 0.12, 2.2); for (let i = 0; i < 7; i++) B.box('steel', 0.675, 1.74, 37.6 + i * 0.3, 0.08, 0.015, 0.015);
