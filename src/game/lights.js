@@ -126,6 +126,15 @@ export class Flashlight {
       this.bounce.intensity = lv * b * 1.6;
       this.bounce.distance = 4 + d * 0.8;
     } else this.bounce.intensity = 0;
+    if (mo && mo.state === 'kill' && player.camAnim) this.grabbed(cam, mo, dt); else this.grabT = 0;
+  }
+  // it has you: the torch is knocked up against your chest, and all it lights now is what's in front of your face, from
+  // underneath. With the torch off, what little light there is, the same way
+  grabbed(cam, mo, dt) {
+    this.grabT = (this.grabT || 0) + dt; const k = Math.min(1, this.grabT / 0.25), f = mo.face, up = (this._up || (this._up = new THREE.Vector3())).set(0, 1, 0).applyQuaternion(cam.quaternion), rt = (this._rt || (this._rt = new THREE.Vector3())).set(1, 0, 0).applyQuaternion(cam.quaternion);
+    const b = this.bounce, sh = Math.sin(this.grabT * 47) * 0.012; b.position.copy(cam.position).lerp(f, -0.15).addScaledVector(up, -0.26 + sh).addScaledVector(rt, 0.10);
+    const d2 = b.position.distanceToSquared(f); b.distance = 6; b.intensity = k * (this.on ? 3.3 : 1.7) * Math.min(1, d2 * 1.9);
+    this.spot.intensity *= 1 - k; this.spill.intensity *= 1 - k * 0.5;
   }
 }
 

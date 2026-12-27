@@ -34,11 +34,7 @@ export class Heart {
     // it sees you
     if (B.seeP) up(0.45 + 0.45 * close, 'it sees you');
     // it's coming for you (or charging), seeing you or only just lost sight of you
-    if ((plan === 'hunt' || mo.state === 'hunt') && (B.seeP || age < 6)) up(0.8 + 0.2 * close, 'it is coming for you');
-    // it's coming on under your stare
-    if (plan === 'stare') up(0.6 + 0.35 * close, 'it comes on while you look');
-    // it knows where you are and is working its way in
-    if (plan === 'stalk' && age < 5 && same) up(0.25 + 0.4 * close, 'it is creeping in on you');
+    if (plan === 'hunt' && (B.seeP || age < 6)) up(0.8 + 0.2 * close, 'it is coming for you');
     // it's hunting around where it last had you, close by
     if ((plan === 'search' || plan === 'investigate') && age < 12 && same) up(0.2 + 0.35 * close, 'it is looking for you');
     // close, whatever it knows

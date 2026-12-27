@@ -19,7 +19,7 @@ const lib = () => {
     begin() { document.getElementById('startBtn').click(); G.game.startHeadless(); G.partner.enable(false); G.game.tp(40, 0, 8.5, 1.57); G.game.sim(4); G.game.powerOn(); for (const L of G.tower.UPPER) G.director.visited.add(L);
       Object.assign(G.roofST, { on: true, s: 8, deployed: true, gateOpen: true }); G.roofST.pose(); B.k.roofOpen = true; G.game.tp(39.5, G.tower.ROOF_Y, 1.4, 0); G.game.sim(0.2); },
     put(where, L, x, z, y) { mo.putBack({ where, L, x, z, y: y ?? L * 4, yaw: 0 }); T.last = null; },
-    chase() { B.told({ where: 'floor', level: G.tower.ROOF, x: G.player.pos.x, y: G.tower.ROOF_Y, z: Math.max(1.25, G.player.pos.z) }, 'hunt', 'test'); },
+    chase() { B.k.roofOpen = true; B.believe({ who: 'player', where: 'floor', level: G.tower.ROOF, x: G.player.pos.x, y: G.tower.ROOF_Y, z: Math.max(1.25, G.player.pos.z), kind: 'seen', vx: 0, vz: 0 }); B.lastSee = G.t; B.hunt('player', 'test'); },
     on() { const i = find(39.5, G.tower.ROOF_Y + 0.7, -0.25); if (!i) return false; i.use(); return true; },
     off_() { const i = find(39.5, G.tower.ROOF_Y + 0.9, 0.55); if (!i) return false; i.use(); return true; },
     // really on it: standing on the platform, not still stepping across (or never having pressed anything)

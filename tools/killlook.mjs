@@ -8,15 +8,15 @@ const r = await ev(() => {
   G.game.startHeadless(); G.director.cool = 1e9; if (G.partner) G.partner.enable(false);
   const f = new T.Vector3(), n = new T.Vector3(), q = new T.Vector3();
   const go = (name, { ang = 0, fps = 60, at = [36, -4, 10.4], keys = {}, setup, drag = 0, dist = 0.9 } = {}) => {
-    G.state = 'play'; G.game.paused = false; mo.state = 'roam'; G.ui.fadeBlack(0, 0); G.game.tp(at[0], at[1], at[2], 0, 0); G.input.keys = {}; p.vel.set(0, 0); mo.brain.update = () => {}; mo.appear(-1, at[0] + 9, at[2], 0); mo.brain.where = 'floor';
+    G.state = 'play'; G.game.paused = false; mo.state = 'patrol'; G.ui.fadeBlack(0, 0); G.game.tp(at[0], at[1], at[2], 0, 0); G.input.keys = {}; p.vel.set(0, 0); mo.brain.update = () => {}; mo.appear(-1, at[0] + 9, at[2], 0); mo.brain.where = 'floor';
     if (setup) setup(); G.input.keys = keys; for (let i = 0; i < 30; i++) G.game.sim(1 / 60, () => {});
     const mx = p.pos.x - Math.sin(p.yaw + ang) * dist, mz = p.pos.z - Math.cos(p.yaw + ang) * dist; mo.appear(-1, mx, mz, Math.atan2(p.pos.x - mx, p.pos.z - mz)); mo.brain.where = 'floor'; mo.kill(); if (mo.state !== 'kill') { rows.push('FAIL ' + name + ': no catch'); bad++; return; }
-    const st = mo.body.s; let t = 0, on = null, worst = 0, worstS = 0, fill = 0, wall = 0, px = 0;
+    let t = 0, on = null, worst = 0, worstS = 0, fill = 0, wall = 0, px = 0;
     while (mo.state === 'kill' && t < 3) { G.input.dx = (G.input.dx || 0) + drag; G.input.dy = (G.input.dy || 0) + drag * 0.5; G.game.sim(1 / fps, () => {}); t += 1 / fps; if (mo.state !== 'kill') break;
-      const c = G.cam; c.updateMatrixWorld(true); st.face.getWorldPosition(f); q.copy(f).sub(c.position); const d = q.length(); q.normalize(); n.set(0, 0, -1).applyQuaternion(c.quaternion); const a = Math.acos(Math.min(1, q.dot(n))) * 57.3;
-      if (on === null && a < 12) on = t; if (t > 0.35) worst = Math.max(worst, a); if (t > 0.75) worstS = Math.max(worstS, a); px = Math.atan(0.1875 * st.face.scale.y / d) * 2 * 57.3 / c.fov; fill = Math.max(fill, px);
+      const c = G.cam; c.updateMatrixWorld(true); mo.body.faceWorld(f); q.copy(f).sub(c.position); const d = q.length(); q.normalize(); n.set(0, 0, -1).applyQuaternion(c.quaternion); const a = Math.acos(Math.min(1, q.dot(n))) * 57.3;
+      if (on === null && a < 12) on = t; if (t > 0.35) worst = Math.max(worst, a); if (t > 0.75) worstS = Math.max(worstS, a); px = Math.atan(0.2 / d) * 2 * 57.3 / c.fov; fill = Math.max(fill, px);
       const g = G.world.floors.get(-1).grid; if (t > 0.35 && g.losBlocked(c.position.x, c.position.y + 4, c.position.z, f.x, f.y + 4, f.z)) wall++; }
-    const ok = on !== null && on < 0.35 && worst < 11 && !wall && fill > 0.9; if (!ok) bad++;
+    const ok = on !== null && on < 0.35 && worst < 11 && !wall && fill > 0.9 && fill < 1.9; if (!ok) bad++;
     rows.push(`${ok ? 'ok  ' : 'FAIL'} ${name}: on it after ${on === null ? 'never' : on.toFixed(2) + ' s'}, off by at most ${worst.toFixed(1)} deg (scream ${worstS.toFixed(1)}), face ${fill.toFixed(2)} of the view's height, wall between in ${wall} frames`);
     for (let i = 0; i < 400 && G.state !== 'play'; i++) G.game.sim(1 / 30, () => {});
   };

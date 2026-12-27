@@ -184,6 +184,12 @@ export class Monster {
     for (const o of [0.35, 0.7, 1.05, 1.4, 1.75, 2.1, 2.5, 2.9]) for (const s of [1, -1]) { const r = room(yaw + o * s); if (r >= 1.1) return o * s; if (r > br + 0.15) { br = r; best = o * s; } }
     return best;
   }
+  // how far back from someone its feet are while it has them: its head and shoulders hang a long way out ahead of it, so it needs
+  // the room, and where there isn't any it stands up straighter over them
+  standOff(e, yaw) {
+    const f = this.brain.where === 'floor' && this.floor, h = f && f.grid.raycast(e.x, e.y - f.y, e.z, -Math.sin(yaw), 0, -Math.cos(yaw), 1.9);
+    return clamp((h ? h.t : 1.9) - 0.4, 0.8, 1.42);
+  }
   // its first place: up above, well away from the bay you come in by, before anyone is inside. From then on it only ever walks
   spawn() {
     this.spawned = true;
@@ -217,7 +223,7 @@ export class Monster {
       if (Math.abs(angDiff(this.yaw, want)) > 0.9) this.yaw = dampAngle(this.yaw, want, 2.2, dt);
     }
     b.root.position.copy(this.pos); b.root.rotation.y = this.yaw; b.mode = this.mode; b.hunting = B.plan === 'hunt' || this.state === 'kill' || this.state === 'take';
-    b.update(dt, false);
+    b.update(dt, false); b.headWorld(this.face);
     // drawn only where it could be seen from where you are (it's still there either way)
     const w = G.world, where = B.where;
     // (going through the stair door or into the shaft it isn't gone the moment its middle is through: what's still this side is)
@@ -265,8 +271,9 @@ export class Monster {
     b.speed = 0; b.gait = 'walk';
     const dx = this.pos.x - pa.pos.x, dz = this.pos.z - pa.pos.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
     if (!e.held) {
-      this.pos.x = pa.pos.x + ux * lerp(d, 0.85, Math.min(1, dt * 12));
-      this.pos.z = pa.pos.z + uz * lerp(d, 0.85, Math.min(1, dt * 12));
+      if (e.dist === undefined) { const h = pa.headPos(tv3); e.dist = this.standOff(h, Math.atan2(-dx, -dz)); }
+      this.pos.x = pa.pos.x + ux * lerp(d, e.dist, Math.min(1, dt * 12));
+      this.pos.z = pa.pos.z + uz * lerp(d, e.dist, Math.min(1, dt * 12)); b.closeIn = clamp((1.42 - e.dist) / 0.62, 0, 1);
       this.yaw = Math.atan2(-dx, -dz);
       if (e.up === undefined) { const h = pa.headPos(tv3); e.up = this.headroom(h.x, h.y, h.z, K_RAISE); if (G.audio) G.audio.play('hit', { pos: { x: h.x, y: h.y, z: h.z }, vol: 0.5 }); }
       pa.lift = e.up * smooth((t - C_LIFT) / (C_SCREAM - C_LIFT));
@@ -428,7 +435,7 @@ export class Monster {
     const yaw0 = p.yaw, pitch0 = p.pitch;
     const tgtYaw = Math.atan2(-(this.pos.x - p.pos.x), -(this.pos.z - p.pos.z));
     let t = 0; const c0 = G.cam.position.clone(), fov0 = p.baseFov;
-    this.enc.turn = this.openWay(e, tgtYaw);
+    this.enc.turn = this.openWay(e, tgtYaw); this.enc.dist = this.standOff(e, tgtYaw + this.enc.turn);
     this.enc.up = this.headroom(e.x, e.y, e.z, K_RAISE); this.enc.lift = 0;
     const enc = this.enc; enc.from = this.pos.clone(); enc.where = this.brain.where;
     p.camAnim = (dt) => {
@@ -471,16 +478,16 @@ export class Monster {
     // no room for its face where it is (it had you up against a wall): it swings round to where there is
     if (E.turn) { const w = E.turn * Math.min(1, dt * 14), c = Math.cos(w), n = Math.sin(w), x = dx * c + dz * n; dz = dz * c - dx * n; dx = x; E.turn -= w; }
     const ux = dx / d, uz = dz / d;
-    this.pos.x = p.pos.x + ux * lerp(d, 0.72, Math.min(1, dt * 22));
-    this.pos.z = p.pos.z + uz * lerp(d, 0.72, Math.min(1, dt * 22));
+    this.pos.x = p.pos.x + ux * lerp(d, E.dist, Math.min(1, dt * 22));
+    this.pos.z = p.pos.z + uz * lerp(d, E.dist, Math.min(1, dt * 22)); b.closeIn = clamp((1.42 - E.dist) / 0.62, 0, 1);
     this.yaw = Math.atan2(-dx, -dz);
     // its face: held off, shut, while it lifts you; then the jaw goes, and it comes in faster and faster
     const z = clamp((t - K_SCREAM - 0.05) / (K_BLACK - K_SCREAM - 0.17), 0, 1), sc = t > K_SCREAM;
-    const goal = e.clone(); goal.x += ux * lerp(0.6, 0.2, z * z); goal.z += uz * lerp(0.6, 0.2, z * z); goal.y -= 0.02;
+    const goal = e.clone(); goal.x += ux * lerp(0.62, 0.34, z * z); goal.z += uz * lerp(0.62, 0.34, z * z); goal.y -= 0.02;
     if (sc) { goal.x += (Math.random() - 0.5) * 0.02; goal.y += (Math.random() - 0.5) * 0.02; goal.z += (Math.random() - 0.5) * 0.02; }
     b.headGoal = this.headGoalFor(goal, e, b.headGoal || new THREE.Vector3());
     b.bite = sc ? lerp(0.9, -1, clamp((t - K_SCREAM) / 0.08, 0, 1)) : 0.9 * smooth(t / 0.22);
-    b.tilt = damp(b.tilt, 0.3, 6, dt);
+    b.tilt = damp(b.tilt, 0.3, 6, dt); b.look.copy(e); b.lookW = 1;
         if (t > K_SCREAM - 0.13 && !E.hush) { E.hush = true; G.audio.setDuck(0, 0.02); } // everything stops for a moment
     if (sc && !E.screamed) { E.screamed = true; emit('mon:kill', { who: 'player' }); G.audio.blare(); }
     const rx = uz, rz = -ux; // right of the line from it to the player

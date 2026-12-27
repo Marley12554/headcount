@@ -220,7 +220,7 @@ export class Hulk {
     // ---- the trunk, hung off that. Every footfall goes up through it
     k.dipV += (-k.dip * 160 - k.dipV * 16) * dt; k.dip = clamp(k.dip + k.dipV * dt, -0.16, 0.08); const ph = this.cyc * Math.PI * 2, gal = run * ss(2, 5, sp);
     const br = Math.sin(t * (run > 0.4 ? 7 : 1.55)) * (0.5 + 0.5 * (this.voice || 0)), roll = D1('roll', moving && !running ? sup * 0.085 : 0, 6);
-    let lean = lerp(0.36, 1.02, run) - roar * 0.55 + sn * 0.30 + (this.stoop * 0.30 + low * 0.75) * (1 - run * 0.7) + reach * 0.25 + rip * 0.2 + (caught ? -0.05 : 0); lean = D1('lean', lean, roar > 0.1 ? 16 : 8) + gal * 0.13 * Math.sin(ph + 0.6);
+    let lean = lerp(0.36, 1.02, run) - roar * 0.55 + sn * 0.30 + (this.stoop * 0.30 + low * 0.75) * (1 - run * 0.7) + reach * 0.25 + rip * 0.2 + (caught ? 0.04 - (this.closeIn || 0) * 0.5 : 0); lean = D1('lean', lean, roar > 0.1 ? 16 : 8) + gal * 0.13 * Math.sin(ph + 0.6);
     const hy = D1('hy', J.hips[1] * lerp(0.955, 0.80, run) + roar * 0.05 - sn * 0.10 - low * 0.42 - this.stoop * 0.10 * (1 - run), 9) + k.dip + gal * 0.07 * Math.sin(ph + 2.2) + br * 0.006;
     const tw = sq * 0.95 + (running ? 0 : -(this.limbs.footL.down ? 0 : 0.10) + (this.limbs.footR.down ? 0 : 0.10)) + gal * 0.10 * Math.sin(ph), Qh = this.Qh || (this.Qh = q1.clone()), Qc = this.Qc || (this.Qc = q1.clone()), Qs = this.Qs || (this.Qs = q1.clone());
     const Q = (o, y, x, z) => o.setFromAxisAngle(Y1, y).multiply(q1.setFromAxisAngle(X1, x)).multiply(q1.setFromAxisAngle(Z1, z));
