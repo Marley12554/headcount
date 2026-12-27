@@ -14,7 +14,7 @@ const RAYS = 9, RAYS_OUT = 4; // looks per frame
 
 export class ClydeMap {
   constructor(pa) { this.pa = pa; this.forget(); }
-  forget() { this.floors = new Map(); this.out = null; this.read = new Set(); this.k = 0; this.tried = new Map(); this.boardT = 0; this.n = 0; this.again = 0; this.wait = 0; }
+  forget() { this.floors = new Map(); this.out = null; this.read = new Set(); this.k = 0; this.tried = new Map(); this.off = new Map(); this.boardT = 0; this.n = 0; this.again = 0; this.wait = 0; }
   bits(L) { let b = this.floors.get(L); if (!b) { const f = G.world.floors.get(L); if (!f || !f.grid) return null; b = new Uint8Array(f.grid.W * f.grid.Hc); this.floors.set(L, b); } return b; }
   mark(L, g, b, cx, cz) { if (!g.inC(cx, cz)) return; const i = g.ci(cx, cz); if (!b[i]) { b[i] = 1; this.n++; } }
   knows(L, x, z) { const b = this.floors.get(L), f = G.world.floors.get(L); if (!b || !f) return false; const cx = Math.floor(x), cz = Math.floor(z); return f.grid.inC(cx, cz) && !!b[f.grid.ci(cx, cz)]; }

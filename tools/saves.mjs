@@ -1,6 +1,7 @@
 // The saved run, all the way through: plays the story step by step and, after every step, puts the page in the
 // background, throws it away, loads it again and presses Continue, then checks that everything is as it was and goes
 // on from there, to the ending. usage: node tools/saves.mjs [from] [to]   (steps by number; Clyde comes along)
+// QUICK=<n>: play the steps before n straight through, without closing the game after each, and start the checks at n
 // KEEP_ALL=<dir>: keep the save of every step there. OLD=<dir>: instead of playing, load the saves kept there by another
 // build one by one and check that this one brings each back as it was, and carries on from it
 import { createRequire } from 'module';
@@ -34,7 +35,7 @@ const load = async () => {
     // through a boarded-up doorway by hand: so many full swings, so many pulls (all of it, without them)
     window.breakIn = (n, hits = 9, pulls = 9) => { const it = G.interact.items.find((q) => q.patch === n), f = () => G.Save.now(), at = () => G.atWork; go(T.PEOPLE, n === 1 ? 10.5 : 14.5, 25.2, Math.PI); it.use(); G.game.sim(0.7); const P = at(), d = () => { const m = JSON.stringify(f()).match(/"hurt":(\{[^}]*\})/); return JSON.parse(m[1])[n]; }; P.side = 0; for (let i = 0; i < hits && d()[0] < 1; i++) { P.hand = true; G.game.sim(0.6); P.hand = false; G.game.sim(0.5); } for (let i = 0; i < pulls && P.open && d()[1] < 3; i++) { P.hand = true; G.game.sim(0.95); P.hand = false; G.game.sim(0.45); } if (hits < 9) P.leave(); else G.game.sim(1.5); P.hand = P.side = undefined; return d(); };
     // the platform on the roof, as far as s
-    window.swingOut = (s) => { const R = G.roofST, P = R.ctl; go(T.ROOF, 37.3, 3.1, -Math.PI / 2); G.interact.items.find((q) => q.platform).use(); G.game.sim(0.7); P.side = 0; let was = 0; for (let t = 0; t < 60 && !R.deployed && R.s < s; t += 1 / 30) { const w = R.s < 1.5 ? 1 : R.s < 6.5 ? (R.s < 4.5 || R.w < 0.12 ? 2 : 0) : Math.hypot(R.q, R.qv / 2.4) < 0.08 || R.s > 6.6 ? 3 : 0; P.hand = w > 0 && w === was; was = w; G.game.sim(1 / 30); } P.hand = P.side = undefined; if (R.deployed) G.game.sim(2); else P.leave(); G.game.sim(0.6); };
+    window.swingOut = (s) => { const R = G.roofST, P = R.ctl; go(T.ROOF, 37.3, 3.1, -Math.PI / 2); G.interact.items.find((q) => q.platform).use(); G.game.sim(0.7); P.side = 0; let was = 0; for (let t = 0; t < 60 && !R.deployed && R.s < s; t += 1 / 30) { const w = R.s < 1.5 ? 1 : R.s < 6.5 ? (R.s < 4.5 || R.w < 0.12 ? 2 : 0) : Math.hypot(R.q, R.qv / 2.4) < 0.08 || R.s > 6.6 ? 3 : 0; P.hand = w > 0 && w === was && !R.trip; was = R.trip ? 0 : w; G.game.sim(1 / 30); } P.hand = P.side = undefined; if (R.deployed) G.game.sim(2); else P.leave(); G.game.sim(0.6); };
     window.state = () => { const s = JSON.parse(JSON.stringify(G.Save.now())); return s; };
   });
 };
@@ -66,6 +67,8 @@ const S = [
 ];
 const src = (f) => `(() => { const G = __G; return (${f})(); })()`;
 await load();
+// (a start from step N needs the save that step N-1 left: any other fails for no reason of the game's)
+if (FROM && fs.existsSync(KEEP + '.step') && +fs.readFileSync(KEEP + '.step', 'utf8') !== FROM - 1) { console.log(`NOT RUN: ${KEEP} was left by step ${fs.readFileSync(KEEP + '.step', 'utf8')}, and step ${FROM} starts from what step ${FROM - 1} leaves`); await b.close(); process.exit(2); }
 if (FROM) { await page.evaluate((s) => localStorage.setItem('headcount.run', s), fs.readFileSync(KEEP, 'utf8')); await load(); await page.evaluate(() => { document.getElementById('contBtn').click(); while (__G.game.holdT > 0) __G.game.sim(1 / 30); }); }
 else await page.evaluate(() => document.getElementById('startBtn').click());
 const strip = (s) => { const o = JSON.parse(JSON.stringify(s)); for (const k of ['at', 't', 'playT', 'mo', 'dir', 'build', 'light', 'held']) delete o[k]; const p = o.p; o.p = { sp: p.sp, forced: p.forced }; if (o.lift) { delete o.lift.open; if (o.lift.now) { delete o.lift.now.openTimer; delete o.lift.now.doorT; } } /* (its doors' clock runs on) */ if (o.pa) o.pa = { dead: o.pa.dead, locked: o.pa.locked.length, marks: o.pa.marks.length, ev: o.pa.ev.length }; return o; };
@@ -92,12 +95,13 @@ if (process.env.OLD) {
 }
 for (let i = FROM; i < S.length && i <= TO; i++) {
   const [what, act, after] = S[i], t0 = Date.now();
+  if (i < +(process.env.QUICK || 0)) { try { await page.evaluate(src(act)); } catch (e) { must(false, `${what}: ${e.message.split('\n')[0]}`); break; } must(await page.evaluate(src(after)), what + ': it worked'); console.log(`played ${i} ${what}`); continue; }
   try { await page.evaluate(src(act)); } catch (e) { must(false, `${what}: ${e.message.split('\n')[0]}`); break; }
   must(await page.evaluate(src(after)), what + ': it worked');
   // away, and gone
   const A = await page.evaluate(() => { const ok = __G.state; window.dispatchEvent(new Event('pagehide')); const raw = localStorage.getItem('headcount.run'); return { ok, raw, pos: __G.player.pos.toArray(), now: state() }; });
   if (!must(!!A.raw, 'saved')) break;
-  size = Math.max(size, A.raw.length); fs.writeFileSync(KEEP, A.raw); if (process.env.KEEP_ALL) fs.writeFileSync(`${process.env.KEEP_ALL}/${i}.json`, A.raw);
+  size = Math.max(size, A.raw.length); fs.writeFileSync(KEEP, A.raw); fs.writeFileSync(KEEP + '.step', String(i)); if (process.env.KEEP_ALL) fs.writeFileSync(`${process.env.KEEP_ALL}/${i}.json`, A.raw);
   await load();
   const B = await page.evaluate(() => {
     const G = __G, off = document.getElementById('contBtn').classList.contains('off'), line = document.getElementById('contInfo').textContent; document.getElementById('contBtn').click();

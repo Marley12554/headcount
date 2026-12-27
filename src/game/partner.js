@@ -14,7 +14,7 @@ import { nearLow } from '../world/shutter.js';
 import { inFoot } from '../world/world.js';
 import { STAIRS, nearestStair } from '../world/mapdraw.js';
 import { startOutsideLook, doOutsideLook } from './clydeoutside.js';
-import { followYou, wayOpts } from './clydefollow.js';
+import { followYou, wayOpts, stepOff } from './clydefollow.js';
 import { ClydeMap } from './clydemap.js';
 import { told, noticeYou, heardYouSpeak, withYou, youAsKnown, findYou, lookAgain, offDoorway } from './clydefind.js';
 import { stairLeadWanted, startStairLead, doStairLead } from './clydestairs.js';
@@ -835,6 +835,7 @@ export class Partner {
     if (!this.route && this.replanT > G.t) { this.lookSweep = Math.sin((this.replanT - G.t) * 4.5) * 1.1; return this.idle(dt, false); }
     if (!this.route) {
       this.lookSweep = 0; this.route = planRoute({ level: lvl, x: this.pos.x, z: this.pos.z, inStair: here.kind === 'stair' }, this.seekTo, wayOpts(this)); this.ri = 0;
+      this.offStairs = false; if (!this.route && here.kind === 'stair') { this.route = stepOff(this, here.stair); this.offStairs = !!this.route; }
       // it hasn't found the stairs here: it looks for them
       if (!this.route && here.kind === 'floor') { const o = this.explore(null, null, dt, { run: this.tense < 0.3 }); if (o) return o; }
       // (nothing it can make out from where it stands: another look round, from here and with the door open, before it gives up)
@@ -852,6 +853,7 @@ export class Partner {
       if (this.memory.badNear(this.seekTo.level, this.seekTo.x, this.seekTo.z, 8) && !this.seekSaidCareful) { this.seekSaidCareful = true; this.say('seekCareful'); }
     }
     const w = this.route[this.ri];
+    if (!w && this.offStairs) { this.offStairs = false; this.route = null; return this.idle(dt, false); } // (off the stairs that were no good: now it looks for others)
     if (!w) {
       // there, and you're not: a look round, then on to wherever it last saw you, if that's somewhere else
       this.seekLookT += dt; this.lookSweep = Math.sin(this.seekLookT * 1.4) * 1.1;

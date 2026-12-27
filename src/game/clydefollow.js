@@ -7,7 +7,7 @@
 //   between floors, or in from outside and back out: a way he works out himself (route.js)
 //   the lift: in beside you if it's standing open, and out again after you
 import { G } from './state.js';
-import { STAIR, ELEV } from '../world/mapdraw.js';
+import { STAIR, STAIRS, ELEV } from '../world/mapdraw.js';
 import { planRoute, enterLegs, canPass } from './route.js';
 import { wayIn, outRoute, nearYouOutside } from './clydeoutside.js';
 
@@ -62,12 +62,31 @@ function steerOn(pa, x, z, dt, opt) {
 export const zkey = (z) => (z.kind === 'floor' ? 'f' + z.level : z.kind === 'stair' ? 's' + z.stair.id : z.kind);
 // it can only plan on stairs it has found. A stair door it hasn't tried, it takes to be open until it finds out
 export const wayOpts = (pa) => ({ cost: (s) => pa.memory.stairRisk(s), knows: (s, L) => pa.map.knowsStair(L, s), pass: (d, x, z) => canPass(d, x, z) || !(pa.lockedDoors && pa.lockedDoors.has(d)) && !d.barricade });
+// In a stairwell, and no way on from it that it knows (the door it wanted is jammed, say): back off the stairs at the
+// nearest floor it can get out on where there might be another way up that it hasn't found, and it looks for that. It doesn't
+// know there is one. null: it has been round all those lately
+export function stepOff(pa, st) {
+  const L0 = Math.round(pa.pos.y / 4), o = wayOpts(pa), out = [], been = pa.map.off;
+  for (let L = Math.max(st.min, L0 - 1); L <= Math.min(st.max, L0 + 1); L++) { // (a floor up or down from here, not the whole building)
+    if (!G.world.floors.has(L) || G.t - (been.get(L) ?? -1e9) < 150 || !o.pass(st.door(L), ...st.landPt)) continue;
+    if (STAIRS.some((s) => s !== st && s.has(L) && pa.map.knowsStair(L, s))) continue; // (it has found others there: it has already thought of them)
+    out.push(L);
+  }
+  out.sort((a, b) => Math.abs(a - L0) - Math.abs(b - L0));
+  for (const L of out) {
+    const e = enterLegs(st, L); if (!e) continue; const w = e[e.length - 1];
+    const r = planRoute({ level: L0, x: pa.pos.x, z: pa.pos.z, inStair: true }, { level: L, x: w.x, z: w.z }, { ...o, via: st }); if (r) { been.set(L, G.t); return r; }
+  }
+  return null;
+}
 // one frame of the way to {level, x, z} or {level, stair}
 function goTo(pa, to, dt, opt) {
   const here = pa.zone, inStair = here.kind === 'stair', lvl = inStair ? Math.round(pa.pos.y / 4) : here.level;
   const key = zkey(here) + '>' + to.level + (to.stair ? to.stair.id : '');
   if (!pa.way || pa.way.key !== key || G.t - pa.way.t > 4) {
-    pa.way = { key, t: G.t, r: planRoute({ level: lvl, x: pa.pos.x, z: pa.pos.z, inStair }, to, wayOpts(pa)) };
+    const off = pa.way && pa.way.key === key && pa.way.off; // (on its way off these stairs: it sees that through)
+    let r2 = planRoute({ level: lvl, x: pa.pos.x, z: pa.pos.z, inStair }, to, wayOpts(pa)), o2 = null; if (!r2 && inStair) r2 = o2 = off || stepOff(pa, here.stair);
+    pa.way = { key, t: G.t, r: r2, off: o2 };
   }
   const r = pa.way.r;
   if (!r || !r.length) {

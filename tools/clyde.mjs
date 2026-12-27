@@ -118,6 +118,7 @@ if (want(4)) verdict('seek another floor', await ev(() => {
   const L = [...G.world.floors.keys()].filter((k) => k >= -1).sort((a, b) => a - b); rows.push('floors: ' + L.join(','));
   // the stair doors as the game has them shut most of these floors off; for the walking test, every door is passable
   const st = G.world.stair, saved = new Map(); for (const s of G.world.stairs) for (const [k, d] of s.doors) { saved.set(d, d.lock); d.lock = null; if (d.barricade) d.barricade = false; }
+  for (const f of G.world.floors.values()) for (const q of Object.values(f.jams || {})) q.free(); // (and what fell on floor 2's is shifted, as the bar does: an unlocked door with it still leaning there opens a hand's width)
   const cfgB = new Map(); for (const k in st.cfg.doors) { cfgB.set(k, st.cfg.doors[k].barricade); st.cfg.doors[k].barricade = false; }
   const legs = [[-1, 1], [1, 0], [0, 2], [2, -1]];
   for (const [l0, l1] of legs) {
