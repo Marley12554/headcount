@@ -1,4 +1,5 @@
 // Game flow: title, play, pause, power, checkpoints, ambience, death and respawn.
+import './hiding.js';
 import { BASEMENT, PEOPLE, ROOF, ROOF_Y } from '../world/tower.js';
 import { lampTick } from '../world/litroom.js';
 import * as THREE from 'three';

@@ -5,6 +5,7 @@
 import { BOTTOM_FLOOR, LIFT, LIFT_TOP, TOP, ROOF, ROOF_Y , PEOPLE } from '../world/tower.js';
 import * as THREE from 'three';
 import { G } from '../game/state.js';
+import { emit } from '../game/events.js';
 import { planRoute, stairDoorSpot } from '../game/route.js';
 import { STAIR as S, STAIRS, stairAt, nearestStair, ELEV as EV } from '../world/mapdraw.js';
 import { clamp, damp, angDiff, dampAngle } from '../util.js';
@@ -132,6 +133,14 @@ export class Brain {
     if (p === 'search' || p === 'investigate') this.foundThis = false;
     const mo = this.mo;
     mo.state = p; mo.t = 0; mo.enc = { kind: p };
+    { // (a stand-in until the new one lands: its old plans told as the new modes)
+      const M = { hunt: 'chase', search: 'search', investigate: 'investigate', fed: 'fed' }, to = M[p] || 'patrol', from = mo.mode || 'patrol';
+      if (to !== from) {
+        mo.mode = to; emit('mon:mode', { from, to, why }); const at = { x: mo.pos.x, y: mo.pos.y, z: mo.pos.z, level: mo.level };
+        if (to === 'chase') { mo.encounter = (mo.encounter || 0) + 1; mo.prey = this.k.belief && this.k.belief.who === 'partner' ? 'clyde' : 'player'; emit('mon:spot', { who: mo.prey, first: true, d: Math.hypot(G.player.pos.x - at.x, G.player.pos.z - at.z), ...at }); emit('mon:chase', { who: mo.prey }); }
+        else if (to === 'search') emit('mon:search', at); else if (from === 'search' || from === 'chase') { mo.prey = null; emit('mon:giveup', at); }
+      }
+    }
     // it comes on two long legs and its knuckles. Once in a long while, from far enough off, it comes along the walls
     mo.body.climb = p === 'hunt' && this.where === 'floor' && G.t - (this.k.climbT ?? -1e9) > 400 && Math.hypot(G.player.pos.x - mo.pos.x, G.player.pos.z - mo.pos.z) > 5.5 && Math.random() < (G.tune && G.tune.climb !== undefined ? G.tune.climb : 0.25) ? 1 : 0; if (mo.body.climb) this.k.climbT = G.t;
     mo.body.crouch = 0; mo.body.headGoal = null; for (const a of mo.body.arms) a.mode = 'hang';

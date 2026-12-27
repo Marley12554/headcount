@@ -5,6 +5,7 @@
 // Dry on purpose: nothing rings (a ringing mode is what made earlier sounds read as hollow or as a drum).
 // Pure sample math, like steps.js, so the same code renders the in-game sounds and the offline previews.
 import { Biquad } from './steps.js';
+import { emit } from './events.js';
 const rnd = (a, b) => a + Math.random() * (b - a);
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -193,6 +194,7 @@ export function hookMonsterSteps(mo, G) {
     else if (face === 'wall') surface = hard ? 'concwall' : 'wall';
     else surface = hard ? 'concwall' : 'ceiling';
     if (!MS[surface]) surface = 'conc';
+    emit('mon:step', { x: p.x, y: p.y, z: p.z, n: { x: n.x, y: n.y, z: n.z }, limb: L.end === 'hand' ? 'fist' : 'foot', side: L.side || 1, drag: 0, gait: sp > 4 ? 'run' : 'walk', speed: sp, force, where: where || 'floor', level: mo.level, surface });
     // a hard landing carries much further than a soft one
     G.audio.play('mplant', {
       pos: { x: p.x, y: p.y, z: p.z }, surface, force, limb: L.end === 'hand' ? 'hand' : 'foot',
