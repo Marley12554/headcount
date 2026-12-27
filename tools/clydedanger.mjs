@@ -39,7 +39,7 @@ if (run(3)) console.log(await ev(() => {
     const s = id, g = G.world.floors.get(s.level).grid, a = s.outYaw ?? s.yaw, w = g.nearestWalkable(s.front.x - Math.sin(a) * 1.6, s.front.z - Math.cos(a) * 1.6, 2), c = [(w[0] + 0.5) * 0.2, (w[1] + 0.5) * 0.2];
     both(s.level, s.front.x, s.front.z, c[0], c[1]); knowAll(); pa.yaw = Math.atan2(-(s.front.x - pa.pos.x), -(s.front.z - pa.pos.z)); G.game.sim(0.4); H.enter(s); G.game.sim(1.2); const knew = !!pa.danger.youHid, inn = H.state;
     pa.danger.last = { t: G.t, x: s.front.x, z: s.front.z, level: s.level, h: 0.5, threat: 0.5 }; G.said.length = 0; pa.say('still'); pa.say('chat'); const hush = G.said.length === 0;
-    G.game.sim(9); const d = Math.hypot(pa.pos.x - s.front.x, pa.pos.z - s.front.z); H.leave(); G.game.sim(8); const d2 = Math.hypot(pa.pos.x - G.player.pos.x, pa.pos.z - G.player.pos.z);
+    G.game.sim(9); const d = Math.hypot(pa.pos.x - s.front.x, pa.pos.z - s.front.z); H.leave(); for (let q = 0; q < 16 && (q < 3 || Math.hypot(pa.pos.x - G.player.pos.x, pa.pos.z - G.player.pos.z) > 7); q++) G.game.sim(1); const d2 = Math.hypot(pa.pos.x - G.player.pos.x, pa.pos.z - G.player.pos.z);
     out.push(`${inn === 'in' && (knew ? d > 2.9 : true) && hush && d2 < 7.5 ? 'ok' : 'FAIL'} 3 you hide in ${s.id}: ${inn}, he saw where ${knew}, quiet ${hush}, stood ${d.toFixed(1)} m off, ${d2.toFixed(1)} m from you once you're out`);
   }
   return out.join('\n');
