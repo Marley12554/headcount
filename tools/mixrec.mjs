@@ -14,6 +14,7 @@ const SCENES = {
   quiet: [6, `G.game.tp(26, L*4, 25.5, Math.PI/2)`, `G.monster.active=false`],
   below: [8, `G.game.tp(12, L*4, 25.5, 0)`, `const x=6+t*1.6, n=Math.floor(t/0.62); mon(x,25.5,1.6,L-1); if(n!==G.sn){G.sn=n; step('walk',n&1?1:-1,0.7,L-1)}`],
   locker: [16, `G.game.tp(26, L*4, 25.5, Math.PI/2); G.hiding.inside={door:true}; G.hiding.state='in'`, `const x=2+t*1.75, n=Math.floor(t/0.7); mode(G.monster.mode=='x'?'':'search'); mon(x,25.5,1.6); if(n!==G.sn){G.sn=n; step('stalk',n&1?1:-1,0.6)}`],
+  hidein: [12, `G.game.tp(26, L*4, 25.5, Math.PI/2)`, `G.monster.active=false; const c=[['Open','metal',1],['Shut','metal',1],['Open','metal',0],['Shut','metal',0],['Open','plywood',1],['Shut','plywood',1],['Open','plywood',0],['Shut','plywood',0],['Open','desk',1],['Shut','desk',1]], n=Math.floor(t); if(n!==G.sn&&n>0&&c[n-1]){G.sn=n; const p=G.player.pos; G.audio.play('hide'+c[n-1][0],{mat:c[n-1][1],hard:!!c[n-1][2],pos:{x:p.x-0.5,y:p.y+1.1,z:p.z},occl:0})}`],
   round: [8, `G.game.tp(24.5, L*4, 25.5, 0)`, `const x=27-t*0.5, n=Math.floor(t/0.62); mon(26,34.5-0,1.6); if(n!==G.sn){G.sn=n; step('walk',n&1?1:-1,0.7)}`],
   you: [6, `G.game.tp(26, L*4, 25.5, Math.PI/2)`, `G.monster.active=false; const n=Math.floor(t/0.5); if(n!==G.sn){G.sn=n; G.audio.play('step',{surface:'carpet',v:0.8,run:0,foot:n&1,vol:3.2,pos:{x:30,y:G.player.pos.y+0.05,z:25.5},rev:0.6})}`],
 };

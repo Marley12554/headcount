@@ -684,6 +684,28 @@ const SOUNDS = {
     this.thump(d, t, { f: heavy ? 65 : 85, vol: heavy ? 0.9 : 0.55, dur: heavy ? 0.35 : 0.2 });
     this.clicks(d, t + 0.01, heavy ? 3 : 2, { spread: 0.02, f: heavy ? 1800 : 2800, vol: 0.4 });
   },
+  // getting into somewhere to hide, and out (hiding.js). mat: what it's made of; hard: in a hurry
+  hideOpen(d, t, o) {
+    const v = o.hard ? 1.05 : 0.62, r = () => 0.92 + Math.random() * 0.16;
+    if (o.kind === 'desk' || o.mat === 'cloth' || o.mat === 'couch' || o.mat === 'desk') { // clothes and carpet, a knee, a knock on the underside
+      for (let i = 0; i < 3; i++) this.noiseBurst(d, t + 0.02 + i * 0.13 * r(), { dur: 0.16, f: 700 * r(), q: 0.6, vol: 0.42 * v * r(), a: 0.05, curve: 'lin', buf: this.pink });
+      this.thump(d, t + 0.16, { f: 95 * r(), vol: 0.3 * v, dur: 0.09 }); if (o.mat !== 'cloth' && o.mat !== 'couch') this.noiseBurst(d, t + 0.3 * r(), { dur: 0.06, f: 380, q: 1.2, vol: 0.6 * v }); return;
+    }
+    const metal = o.mat === 'metal';
+    this.clicks(d, t, 2, { spread: 0.03, f: metal ? 2300 * r() : 1500 * r(), vol: 0.4 * v });
+    if (metal) { this.noiseBurst(d, t + 0.02, { dur: 0.11, f: 420 * r(), q: 2.2, vol: 0.5 * v }); this.noiseBurst(d, t + 0.03, { dur: 0.16, f: 900 * r(), q: 1.6, vol: 0.18 * v, buf: this.pink }); }
+    else this.noiseBurst(d, t + 0.02, { dur: 0.07, f: 420 * r(), q: 1, vol: 0.75 * v });
+    this.creak(d, t + 0.05, { dur: o.hard ? 0.22 : 0.42, f: (metal ? 210 : 130) * r(), vol: 0.09 * (o.hard ? 1 : 0.7), jitter: 0.6, bp: (metal ? 1500 : 800) * r() });
+  },
+  hideShut(d, t, o) {
+    const v = o.hard ? 1.05 : 0.6, r = () => 0.92 + Math.random() * 0.16;
+    if (o.kind === 'desk' || o.mat === 'cloth' || o.mat === 'couch' || o.mat === 'desk') { this.noiseBurst(d, t, { dur: 0.22, f: 600 * r(), q: 0.6, vol: 0.34 * v, a: 0.06, curve: 'lin', buf: this.pink }); return; }
+    const metal = o.mat === 'metal';
+    this.thump(d, t, { f: (metal ? 105 : 80) * r(), vol: 0.55 * v, dur: 0.13 });
+    if (metal) { this.noiseBurst(d, t, { dur: 0.13, f: 380 * r(), q: 2, vol: 0.6 * v }); this.noiseBurst(d, t + 0.01, { dur: 0.2, f: 820 * r(), q: 1.6, vol: 0.22 * v, buf: this.pink }); for (let i = 1; i < (o.hard ? 4 : 2); i++) this.noiseBurst(d, t + 0.05 * i * r(), { dur: 0.04, f: 640 * r(), q: 2, vol: 0.24 * v / i }); }
+    else this.noiseBurst(d, t, { dur: 0.09, f: 400 * r(), q: 0.9, vol: 0.9 * v });
+    this.clicks(d, t + 0.02, 1, { f: metal ? 2000 : 1500, vol: 0.3 * v });
+  },
   locked(d, t) {
     for (let i = 0; i < 3; i++) { this.clicks(d, t + i * 0.11, 2, { spread: 0.02, f: 2200, vol: 0.4 }); this.thump(d, t + i * 0.11 + 0.02, { f: 110, vol: 0.25, dur: 0.06 }); }
   },

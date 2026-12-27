@@ -10,6 +10,7 @@
 // another way out, he makes a noise.
 import { G } from './state.js';
 import { on } from './events.js';
+import { told } from './clydefind.js';
 import { hears, placeOf, placeAt } from './carry.js';
 
 const CARRY = { run: 34, lunge: 34, walk: 19, stalk: 10 };       // m its steps carry in the open, by how it's moving
@@ -154,5 +155,7 @@ export function wireDanger() {
   on('mon:spot', to((d, e) => d.scream(e)));
   on('mon:door', to((d, e) => { if (d.up && e.how !== 'open') { const q = { ...e, level: G.monster.level }, h = d.hear(q, 34); if (h > 0.05) d.sensed(q, h, 0.6); } }));
   on('hide:enter', to((d, e) => { const pa = d.pa, s = e.spot, L = pa.lastSawP; if (!s || !d.up || !L || G.t - L.t > 0.6) return; d.youHid = { t: G.t, level: s.level, at: s.front || s.at, spot: s }; }));
+  // (he knows where you were, and he hears you getting out of it: no need to go looking)
+  on('hide:leave', to((d) => { const y = d.youHid, pa = d.pa; if (y && y.level === pa.level && dist(y.at, pa.pos) < 11) told(pa); }));
   on('hide:out', to((d) => { if (d.pa.lastSawP && G.t - d.pa.lastSawP.t < 1) d.youHid = null; }));
 }

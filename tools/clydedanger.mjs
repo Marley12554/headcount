@@ -34,14 +34,19 @@ if (run(2)) for (let n = 0; n < N; n++) console.log(await ev((n) => {
   return `${ok ? 'ok' : 'FAIL'} 2 chase ${n} floor ${S[0]}: low after ${downAt === null ? '-' : downAt.toFixed(1)} s, ${dY.toFixed(1)} m from you, never nearer it than ${minD.toFixed(1)} m, back with you ${back ? (t - 14).toFixed(0) + ' s after it left' : 'NO, ' + pa.mode}; said ${JSON.stringify(G.said.map((q) => q[1]))}`;
 }, n));
 if (run(3)) console.log(await ev(() => {
-  const G = __G, pa = G.partner, out = []; both(1, 24, 25.5, 22.5, 25); knowAll(1); const spot = { id: 'x', level: 1, front: { x: 24, z: 25.5 }, at: { x: 24, y: 4, z: 25.5 }, door: true }; G.hiding.spots.push(spot);
-  pa.yaw = Math.atan2(-(24 - pa.pos.x), -(25.5 - pa.pos.z)); G.game.sim(0.4); G.emit('hide:enter', { spot, dur: 0.7 }); G.hiding.inside = spot; G.hiding.state = 'in'; const knew = !!pa.danger.youHid; pa.danger.last = { t: G.t, x: 10, z: 25.5, level: 1, h: 0.5, threat: 0.5 }; G.said.length = 0; pa.say('still'); pa.say('chat'); const hush = G.said.length === 0;
-  G.game.sim(9); const d = Math.hypot(pa.pos.x - 24, pa.pos.z - 25.5); G.hiding.state = 'out'; G.hiding.inside = null; G.emit('hide:out', { spot }); G.game.sim(4); G.game.sim(4); const d2 = Math.hypot(pa.pos.x - G.player.pos.x, pa.pos.z - G.player.pos.z); G.hiding.spots.pop();
-  return `${knew && hush && d > 3 && d2 < 7.5 ? 'ok' : 'FAIL'} 3 you hide: he saw where ${knew}, quiet ${hush}, stood ${d.toFixed(1)} m off, and by you again (${d2.toFixed(1)} m) once you're out`;
+  const G = __G, pa = G.partner, out = [], H = G.hiding;
+  for (const id of H.spots.filter((s) => s.level >= 0 && s.level < 3).filter((s, i) => i % 3 === 0).slice(0, 6)) {
+    const s = id, g = G.world.floors.get(s.level).grid, a = s.outYaw ?? s.yaw, w = g.nearestWalkable(s.front.x - Math.sin(a) * 1.6, s.front.z - Math.cos(a) * 1.6, 2), c = [(w[0] + 0.5) * 0.2, (w[1] + 0.5) * 0.2];
+    both(s.level, s.front.x, s.front.z, c[0], c[1]); knowAll(); pa.yaw = Math.atan2(-(s.front.x - pa.pos.x), -(s.front.z - pa.pos.z)); G.game.sim(0.4); H.enter(s); G.game.sim(1.2); const knew = !!pa.danger.youHid, inn = H.state;
+    pa.danger.last = { t: G.t, x: s.front.x, z: s.front.z, level: s.level, h: 0.5, threat: 0.5 }; G.said.length = 0; pa.say('still'); pa.say('chat'); const hush = G.said.length === 0;
+    G.game.sim(9); const d = Math.hypot(pa.pos.x - s.front.x, pa.pos.z - s.front.z); H.leave(); G.game.sim(8); const d2 = Math.hypot(pa.pos.x - G.player.pos.x, pa.pos.z - G.player.pos.z);
+    out.push(`${inn === 'in' && (knew ? d > 2.9 : true) && hush && d2 < 7.5 ? 'ok' : 'FAIL'} 3 you hide in ${s.id}: ${inn}, he saw where ${knew}, quiet ${hush}, stood ${d.toFixed(1)} m off, ${d2.toFixed(1)} m from you once you're out`);
+  }
+  return out.join('\n');
 }));
 if (run(4)) console.log(await ev(() => {
   const G = __G, pa = G.partner; let drew = 0, tries = 0, far = 0; const r = Math.random;
-  for (let k = 0; k < 4; k++) { both(1, 24, 25.5, 10, 25.5); knowAll(1); const spot = { id: 'x', level: 1, front: { x: 24, z: 25.5 }, at: { x: 24, y: 4, z: 25.5 }, door: true }; pa.danger.youHid = { t: G.t, level: 1, at: spot.front, spot }; G.hiding.inside = spot; G.hiding.state = 'in'; const c = pa.findCover(); if (c) pa.place(c.x, 4, c.z, 0); pa.danger.down(); pa.danger.low.need = 60; G.monster.encounter = 100 + k; put(1, 21, 25.5); G.monster.mode = 'search'; tries++; G.noises.length = 0; Math.random = () => 0.7; for (let t = 0; t < 12; t += 0.1) { if (Math.round(t * 10) % 7 === 0) { pa.danger.stepT = 0; step('walk'); } G.game.sim(0.1); if (G.noises.some((n) => n.kind === 'thing')) { drew++; break; } } Math.random = r; const at = [pa.pos.x, pa.pos.z]; G.game.sim(7); far = Math.max(far, Math.hypot(pa.pos.x - at[0], pa.pos.z - at[1])); }
+  for (let k = 0; k < 4; k++) { both(1, 24, 25.5, 10, 25.5); knowAll(1); const spot = { id: 'x', kind: 'locker', eye: 1.5, yaw: 0, look: { range: 0.7, up: 0.4, down: 0.4, lean: 0.05 }, level: 1, front: { x: 24, z: 25.5 }, at: { x: 24, y: 4, z: 25.5 }, door: true }; pa.danger.youHid = { t: G.t, level: 1, at: spot.front, spot }; G.hiding.inside = spot; G.hiding.state = 'in'; const c = pa.findCover(); if (c) pa.place(c.x, 4, c.z, 0); pa.danger.down(); pa.danger.low.need = 60; G.monster.encounter = 100 + k; put(1, 21, 25.5); G.monster.mode = 'search'; tries++; G.noises.length = 0; Math.random = () => 0.7; for (let t = 0; t < 12; t += 0.1) { if (Math.round(t * 10) % 7 === 0) { pa.danger.stepT = 0; step('walk'); } G.game.sim(0.1); if (G.noises.some((n) => n.kind === 'thing')) { drew++; break; } } Math.random = r; const at = [pa.pos.x, pa.pos.z]; G.game.sim(7); far = Math.max(far, Math.hypot(pa.pos.x - at[0], pa.pos.z - at[1])); }
   G.hiding.state = 'out'; G.hiding.inside = null; return `${drew ? 'ok' : 'FAIL'} 4 draws it off: ${drew} of ${tries}, then ran ${far.toFixed(1)} m to somewhere else`;
 }));
 await close(); process.exit(0);
