@@ -370,13 +370,13 @@ export class Door {
         G.noise(pos.x, this.y, pos.z, this.quietClose ? 3 : 8, 'door');
       }
     }
-    if (this.theta === this.target && Math.abs(this.theta) > 0.3) this.shove(dt);
+    if (this.theta === this.target && Math.abs(this.theta) > 0.3 && !this.shove(dt) && this.loose > 0) this.settle(dt);
     if (prev !== this.theta) { this.pivot.rotation.y = this.base + this.theta; this.updateTip(); this.updateArm(); }
   }
   // a door standing open gives when somebody walks into it: it swings on round out of your way, or shut if that's the way you
-  // push it, and never stops you dead in a narrow place (a stair landing with something behind you)
+  // push it, and never stops you dead in a narrow place (a stair landing with something behind you). Clyde has his own way round one
   shove(dt) {
-    for (const b of [G.player, G.partner && G.partner.enabled && G.partner.alive !== false ? G.partner : null]) {
+    for (const b of [G.player]) {
       if (!b || !b.pos || !b.vel || Math.abs(b.pos.y - this.y) > 0.8 || b.tucked) continue;
       const dx = this.tip.x - this.hx, dz = this.tip.y - this.hz, ex = b.pos.x - this.hx, ez = b.pos.z - this.hz, u = (ex * dx + ez * dz) / (this.w * this.w);
       if (u < 0.12 || u > 1.25) continue;
@@ -384,9 +384,17 @@ export class Door {
       if (Math.abs(off) > reach || into < 0.25) continue;
       // (off > 0: they're on the side the leaf turns toward as theta grows less)
       const way = off > 0 ? 1 : -1, th = clamp(this.theta + way * Math.min(3, into / Math.max(0.3, u * this.w)) * dt, -this.maxNeg, this.maxPos);
-      this.theta = this.target = Math.abs(th) < 0.12 ? 0 : th; if (!this.target) this.closing = true;
-      return;
+      this.theta = th; this.target = Math.abs(th) < 0.12 ? 0 : th; this.speed = 0.6; if (!this.target) this.closing = true; else this.loose = 0.7;
+      return true;
     }
+    return false;
+  }
+  // left part way by a shove, it doesn't stay there half across the way through: once nobody's by it, it goes on open, or shut
+  settle(dt) {
+    for (const b of [G.player, G.partner && G.partner.enabled ? G.partner : null, G.monster && G.monster.active ? G.monster : null]) if (b && b.pos && Math.abs(b.pos.y - this.y) < 1.5 && Math.hypot(b.pos.x - this.mid.x, b.pos.z - this.mid.z) < 1.7) return;
+    if ((this.loose -= dt) > 0) return;
+    const s = Math.sign(this.theta), max = s > 0 ? this.maxPos : this.maxNeg; this.loose = 0; this.speed = 0.4;
+    if (Math.abs(this.theta) > max * 0.5) this.target = s * max; else { this.target = 0; this.closing = true; this.quietClose = true; }
   }
   // set the leaf to an angle right away (scripts, tests)
   setAngle(th) { this.theta = this.target = th; this.pivot.rotation.y = this.base + th; this.updateTip(); this.updateArm(); }
