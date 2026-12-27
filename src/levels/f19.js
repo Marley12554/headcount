@@ -335,9 +335,6 @@ function reception(floor, B, g, r) {
   B.box('walnut', 24.5, 0, 7.62, 6.1, H - 0.02, 0.02);
   sign(B, 'HAVERLY', 24.5, 1.95, 7.64, FN, 2.4, 0.38, { bg: null, fg: '#a08048', font: 'bold 52px Georgia', grime: 0 });
   sign(B, 'THE HAPPIEST COMPANY IN AMERICA', 24.5, 1.6, 7.64, FN, 1.6, 0.1, { bg: null, fg: '#8a7650', font: '28px Georgia', grime: 0 });
-  // who's where on this floor, for a visitor: beside the desk facing the elevators, and across from Stair A's door
-  const who = (x, z, ry, w = 0.86) => plate(B, ['R. HAVERLY', 'CHIEF EXECUTIVE'], x, 1.62, z, ry, w, 0.32, { bg: '#1a120c', fg: '#c9a860', cap: 0.07, arrow: 'right' });
-  who(27.0, 7.645, FN); who(13.63, 18.0, FW);
   // desk
   B.box('walnut', 24.5, 0, 9.1, 4.0, 1.08, 0.12);
   B.box('marble', 24.5, 1.08, 9.0, 4.1, 0.04, 0.42);
@@ -655,6 +652,10 @@ function anteroom(floor, B, g, r) {
   floor.updaters.push(() => { led.material.color.setHex((G.t * 1.2 % 1) < 0.5 ? 0xff2a10 : 0x220000); });
   note(floor, 'f19_assist', dx - 0.13, 1.06, dz + 0.36, { flat: false, ry: FW, w: 0.075, h: 0.075, kind: 'sticky', radius: 0.24, reach: 2.2 }); // (the one paper that says how: easy to pick out with a thumb)
   B.box('walnut_dark', dx + 0.1, 0.758, dz + 0.65, 0.16, 0.12, 0.02, FE, 0.2); // photo frame
+  // her desk lamp, left on: the one light at that end of the floor, through the glass from the hall
+  { const lx = dx - 0.1, lz = dz - 0.74; B.cyl('brass', lx, 0.768, lz, 0.075, 0.085, 0.02, 20); B.cyl('brass', lx, 0.93, lz, 0.009, 0.009, 0.32, 8);
+    const m = new THREE.MeshStandardMaterial({ color: 0xd8c9a0, emissive: 0xffb868, emissiveIntensity: 0, roughness: 0.7, side: THREE.DoubleSide }), s = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 0.17, 24, 1, true), m); s.position.set(lx, 1.13, lz); floor.group.add(s);
+    floor.fixture({ x: lx, y: 1.2, z: lz, color: 0xffb870, intensity: 5, dist: 11, on: () => G.flag('power'), flicker: 'steady', mat: m, matInt: 1.6 }); }
   // the release: a black box screwed under the top, a red button
   const bx = dx + 0.34, bz = dz - 0.45;
   B.box('plastic_dark', bx, 0.65, bz, 0.08, 0.06, 0.1);
@@ -697,8 +698,8 @@ function anteroom(floor, B, g, r) {
   B.box('coat2', 46.3, 1.0, 12.62, 0.4, 0.7, 0.12, 0.3);
   g.rasterBox(46.05, 12.45, 46.55, 12.95, 1.8, { occ: false });
   P.plant(B, g, 46.3, 9.3, { seed: 1981, h: 1.4 });
-  // his name by his own door, and on the end of the wall as you come along the hall to the outer office
-  for (const [x, z, ry] of [[40.05 - 0.55, 8.63, FN], [36.37, 8.5, FE]]) plate(B, ['R. HAVERLY', 'CHIEF EXECUTIVE'], x, 1.62, z, ry, 0.72, 0.28, { bg: '#1a120c', fg: '#c9a860', cap: 0.06 });
+  // his name by his own door
+  for (const [x, z, ry] of [[40.05 - 0.55, 8.63, FN]]) plate(B, ['R. HAVERLY', 'CHIEF EXECUTIVE'], x, 1.62, z, ry, 0.72, 0.28, { bg: '#1a120c', fg: '#c9a860', cap: 0.06 });
   rug(B, 41.5, 10.8, 5.0, 2.6, 'rug2');
 }
 

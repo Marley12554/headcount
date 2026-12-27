@@ -1,5 +1,5 @@
 // What you say when a door won't open. Nobody puts up a sign saying a door has no key, so it's you who works it out: one that
-// takes a key is "locked"; one bolted from the far side has a deadbolt; one that's sealed isn't worth coming back to. What it is,
+// takes a key is "locked"; one bolted from the far side has a deadbolt; one that's sealed is sealed. What it is,
 // never what to fetch or where to go. (The key's colour is on the door itself: see keycolors.js.)
 import { G } from './state.js';
 import { youSay } from './earshot.js';
@@ -8,11 +8,11 @@ export const DOOR_LINES = {
   key: ['I think it\'s locked.', 'Must be locked.', 'Locked.', 'Yeah, that\'s locked.'],
   badge: ['It\'s locked. There\'s a badge reader.', 'The reader isn\'t having it.', 'Locked.'],
   released: ['That reader isn\'t taking anything.', 'It\'s locked, and that reader\'s no help.'],
-  far: ['I think there\'s a deadbolt. Need to go around.', 'It\'s bolted from the other side.', 'Deadbolt.', 'Bolted from the inside.'],
-  pry: ['It\'s jammed.', 'Jammed. It won\'t budge.', 'That\'s stuck fast.'],
+  far: ['I think there\'s a deadbolt.', 'It\'s bolted from the other side.', 'Deadbolt.', 'Bolted from the inside.'],
+  pry: ['It\'s stuck.', 'Stuck fast.', 'It gives, then it\'s stuck.'],
   chain: ['It\'s chained.', 'That chain\'s not coming off by hand.'],
   exit: ['No handle on this side.', 'Fire exit. No handle.'],
-  sealed: ['That\'s sealed for good. Forget it.', 'That\'s never opening. Not worth it.', 'Nope. Nobody\'s getting through there.', 'Sealed up. No point coming back to this one.'],
+  sealed: ['That\'s sealed for good.', 'That\'s never opening.', 'Nope. Nobody\'s getting through there.', 'Sealed up.'],
 };
 // which kind of shut it is, from the side you're on
 export function shutKind(lock, side) {

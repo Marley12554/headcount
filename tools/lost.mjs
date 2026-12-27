@@ -64,7 +64,7 @@ for (const seed of arg('seeds', '1,2,3').split(',').map(Number)) {
     const E = Math.PI / 2, item = (f) => { const it = G.interact.items.find(f), o = typeof it.pos === 'function' ? it.pos() : it.pos; return { x: o.x, y: o.y - Math.round((o.y - 1) / 4) * 4, z: o.z }; };
     const nw = W.floors.get(-1).doors.find((d) => d.name === 'fuel').hinge === 0; // (the build with the clues in the building)
     const N = (L, g) => Object.assign(g, { L });
-    const GEN = [{ t: 'GENERATOR', x: 29.4, y: 2.42, z: 10.5, ry: -E, cap: 0.15 }, { t: 'GENERATOR >', x: 18.4, y: 2.32, z: 14, ry: -E, cap: 0.12, flag: true, to: [24, 10.5] }], gen = { x: 32.1, y: 1.2, z: 5 }, room = { t: 'map: GENERATOR', x: 28.4, z: 10.5, to: [28.4, 10.5] };
+    const GEN = [{ t: 'GENERATOR', x: 29.4, y: 2.42, z: 10.5, ry: -E, cap: 0.15 }], gen = { x: 32.1, y: 1.2, z: 5 }, room = { t: 'map: GENERATOR', x: 28.4, z: 10.5, to: [28.4, 10.5] };
     const valve = { x: 44.7, y: 1.25, z: 14.5 };
     const SEC = { t: 'SECURITY', x: 8.5, y: 2.42, z: 12.4, ry: Math.PI, cap: 0.1 };
     const wall = { x: 14.5, y: 1.1, z: 26.3 }, two = item((q) => q.patch === 2), one = item((q) => q.patch === 1);
@@ -81,7 +81,7 @@ for (const seed of arg('seeds', '1,2,3').split(',').map(Number)) {
       N(2, { name: 'his door', x: hd.mid.x, y: 1.2, z: hd.mid.z + 0.3, at: [hd.mid.x, hd.mid.z + 1.1], far: 8, signs: [{ t: 'R. HAVERLY', x: 39.3, y: 1.6, z: 8.62, ry: 0, cap: 0.05 }], stand: [hd.mid.x, 8, hd.mid.z + 1.1] }),
       N(2, { name: 'the note about the release', x: 43.97, y: 1.06, z: 11.06, at: [43.2, 11.3], far: 3.2, stand: [43.2, 8, 11.3] }),
       N(2, { name: 'his green key', x: 41.6, y: 0.75, z: 2.5, at: [41.6, 3.5], far: 5, stand: [41.6, 8, 3.5] }),
-      N(3, { name: 'the platform', x: 38.0, y: 1.2, z: 3.0, at: [37.2, 3.1], far: 12, signs: nw ? [{ t: 'WINDOW PLATFORM', x: 14.95, y: 1.37, z: 19, ry: Math.PI / 2, cap: 0.085, to: [30, 6] }] : [], stand: [37.2, 12, 3.1] }),
+      N(3, { name: 'the platform', x: 38.0, y: 1.2, z: 3.0, at: [37.2, 3.1], far: 12, signs: [], stand: [37.2, 12, 3.1] }),
     );
     // ---- the basement
     G.game.tp(38.5, -4, 30.5, 0, 0); M.see(floor(), 60);

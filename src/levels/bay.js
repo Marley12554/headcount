@@ -181,7 +181,6 @@ export function buildBay(floor, B, g) {
     B.pop();
   }
   floor.fixture({ x: 37.2, y: 2.5, z: 28.95, color: 0xffeccc, intensity: 6, dist: 10, on: true, flicker: 'buzz' });
-  note(floor, 'safe_note', 31.4, 1.45, 35.385, { flat: false, ry: N });
 
   floor.safe = [SAFE.x0, SAFE.z0, SAFE.x1, SAFE.z1];
   // ---- the lockdown: the shutter drops behind you, and every other way out of the building with it

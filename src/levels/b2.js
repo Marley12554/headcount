@@ -8,7 +8,7 @@ import { M, defineMat } from '../render/materials.js';
 import { canvasTex, label } from '../render/textures.js';
 import { G } from '../game/state.js';
 import { keep } from '../game/save.js';
-import { note, pickup, plate, sign, pipeLabel, tween } from '../game/things.js';
+import { note, pickup, sign, pipeLabel, tween } from '../game/things.js';
 import { coreDressing, serviceRooms, emergency, powerTroffers, exitFixture, screen, pipeRun, pipeCap, pipeCollar, pipeFlange, pipeValve, pipeHangers, pipeTrapeze, pipeHelpCyl, sprinklerHead } from './common.js';
 import { mulberry32, clamp } from '../util.js';
 import { keyMat, plateMat } from '../game/keycolors.js';
@@ -157,7 +157,6 @@ export const b2 = {
     for (let k = 0; k < 6; k++) { const cx = 6.8 + r() * 0.8, cz = 9.6 + r() * 0.9, lie = r() < 0.4; B.cyl('steel', cx, lie ? 0.04 : 0.055, cz, 0.04, 0.04, 0.11, 8, lie ? Math.PI / 2 : 0, r() * 3); }
     B.box('plastic_dark', 8.05, 0.08, 7.65, 0.18, 0.06, 0.05, 0.6); // dead flashlight, on the end of the mattress
     P.papers(B, 8.5, 9.5, { n: 5, seed: 53, spread: 0.8 });
-    note(floor, 'b2_camp', 8.0, 0.13, 9.1, { ry: 0.5 });
 
     // ---------------- maintenance office ----------------
     B.box('desk', 19.7, 0, 1.0, 5.6, 0.92, 0.75); B.box('laminate', 19.7, 0.92, 1.0, 5.7, 0.05, 0.8);
@@ -259,8 +258,6 @@ export const b2 = {
         for (const d of [-1, 1]) { const f = new THREE.Mesh(new THREE.PlaneGeometry(0.038, 0.07), plateMat('genkey', 0.038, 0.07, 'GEN RM')); f.rotation.y = d * Math.PI / 2; f.position.set(-0.002 + d * 0.0024, -0.056, 0.023); f.userData.flipHeld = true; grp.add(f); }
       },
     });
-    // by the generator room's door: where its key is kept, as plant rooms say
-    B.box('steel', 29.39, 1.36, 11.45, 0.012, 0.28, 0.46); plate(B, ['KEY HELD IN', 'FACILITIES OFFICE'], 29.382, 1.5, 11.45, -Math.PI / 2, 0.44, 0.26, { bg: '#5a1510', fg: '#f2ead8', cap: 0.045 });
     P.bin(B, g, 21.5, 6.8);
     P.poster(B, 'safety', 29.395, 1.6, 9.45, 0.5, 0.7, -Math.PI / 2);
     P.whiteboard(B, 18.2, 1.1, 8.38, 0, 2.2, 1.0);

@@ -45,7 +45,6 @@ const PUT = {
     w.sign({ text: 'STAIR B', icon: 'stair', x: 4.6, y: 2.32, z: 29.45, ry: E, bg: GREEN, flag: true });
     w.sign({ text: 'GENERATOR', x: 29.4, y: 2.42, z: 10.5, ry: W, cap: 0.15, bg: SIGN_RED });
     w.sign({ text: ['FACILITIES', 'OFFICE'], x: 20.5, y: 2.45, z: 8.6, ry: S, cap: 0.11 }); // (the key board's in there)
-    w.sign({ text: 'GENERATOR', arrow: 'right', x: 18.4, y: 2.32, z: 14.0, ry: W, bg: SIGN_RED, flag: true });
     w.sign({ text: ['FUEL', 'STORAGE'], x: 40.4, y: 2.5, z: 15.5, ry: W, cap: 0.16, bg: '#94700c', fg: '#000', heavy: 0.018, worn: 0.35 }); // the pipe's yellow; big and black, it's how you know the room
     w.sign({ text: 'ELECTRICAL', x: 12.6, y: 2.42, z: 10.5, ry: E });
     w.sign({ text: ['BOILER ROOM', 'STAIR B'], icon: 'stair', x: 11.6, y: 2.48, z: 18.5, ry: E, cap: 0.09 });

@@ -8,7 +8,7 @@ import { M, defineMat } from '../render/materials.js';
 import { canvasTex, label } from '../render/textures.js';
 import { G } from '../game/state.js';
 import { keep } from '../game/save.js';
-import { note, pickup, plate, sign, tween, wait } from '../game/things.js';
+import { note, pickup, sign, tween, wait } from '../game/things.js';
 import { coreDressing, emergency, powerTroffers, exitFixture, screen } from './common.js';
 import { pushBox } from '../world/stair.js';
 import { mulberry32 } from '../util.js';
@@ -196,8 +196,6 @@ export const lobby = {
       B.box('yellow_metal', xc, 0.874, 0.62, 0.06, 0.07, 0.025);
       floor.interact({ pos: new THREE.Vector3(xc, 1.0, 0.65), radius: 0.4, reach: 1.8, use() { G.audio.play('chain', { pos: { x: xc, y: 1, z: 0.6 } }); G.audio.play('rattle', { pos: { x: xc, y: 1, z: 0.6 }, vol: 0.4 }); if (G.game && G.game.frontLine) G.game.frontLine(); } });
     }
-    // the notice on the outside of the chained doors: the way in for anybody who comes to the front
-    B.box('steel', 23.53, 1.39, 0.43, 0.86, 0.56, 0.012); plate(B, ['ENTRANCE CLOSED', 'USE SERVICE', 'ENTRANCE'], 23.53, 1.67, 0.423, Math.PI, 0.84, 0.54, { cap: 0.08, arrow: 'left' });
     // ---------------- security office (x1..9, z13..19) ----------------
     B.box('desk', 4.5, 0, 13.55, 5, 0.9, 0.6); B.box('laminate', 4.5, 0.9, 13.5, 5.1, 0.04, 0.7);
     g.rasterBox(2.0, 13.2, 7.0, 13.9, 0.94);

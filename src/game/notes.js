@@ -24,7 +24,7 @@ export const NOTES = {
 <p>23:40 &nbsp;Badge 00000 through the service entrance. Nothing on camera.</p>
 <p>01:15 &nbsp;00000 again. Both stairs, every floor, in two seconds.</p>
 <p>02:02 &nbsp;Lockdown from EXEC ${X}. Haverly's credentials. Shutters down.</p>
-<p>02:30 &nbsp;Power out. Elevator's recalled to the lobby. The switch in here lets it go.</p>
+<p>02:30 &nbsp;Power out. Elevator's recalled to the lobby.</p>
 <p>02:31 &nbsp;Somebody standing on camera 6. Not moving. Going to look.</p>`,
   },
   g_memo: {
@@ -39,7 +39,7 @@ export const NOTES = {
     style: 'print',
     html: `<h1>Building Directory</h1>
 <table>
-<tr><td>R</td><td>Roof · Window platform (BMU)</td></tr>
+<tr><td>R</td><td>Roof</td></tr>
 <tr><td>${X}</td><td>Executive Offices</td></tr>
 <tr><td>${P}</td><td>People &amp; Culture <i>(renovation)</i></td></tr>
 <tr><td>L</td><td>Lobby · Security</td></tr>
@@ -64,18 +64,9 @@ export const NOTES = {
     style: 'email',
     html: `<div class="hdr"><b>From:</b> R. Haverly<br><b>To:</b> Facilities<br><b>Subject:</b> Fuel storage</div>
 <p>Dave,</p>
-<p>After this month's test leave the fuel valve closed, the one in Fuel Storage. If the generator is ever needed, somebody has to go in there and open it by hand.</p>
+<p>After this month's test leave the fuel valve closed. Fully closed, every time.</p>
 <p>I'll explain when I can.</p>
 <p>R.</p>`,
-  },
-  b2_camp: {
-    style: 'sticky', paper: 'sticky',
-    html: `<div class="hand">it listens<br><br>when the generator runs it can't hear you<br>you can't hear it either<br><br>pick one</div>`,
-  },
-  // in the office by the bay, where you start
-  safe_note: {
-    style: 'sticky',
-    html: `<div class="hand">welded the door. it doesn't fit through the gaps, I watched it try<br><br>two ways out. listen first, then pick one</div>`,
   },
   // ---------------- 2: CLAIMS ----------------
   f4_board: {
@@ -130,8 +121,7 @@ export const NOTES = {
   // ---------------- 3: RECORDS ----------------
   f8_letter: {
     style: 'print',
-    html: `<p class="hand">To whoever finds this,</p>
-<p class="hand">I did the conversation. It's not a conversation. There is a monitor and a chair and you sit and it watches you smile and if you stop it waits.</p>
+    html: `<p class="hand">I did the conversation. It's not a conversation. There is a monitor and a chair and you sit and it watches you smile and if you stop it waits.</p>
 <p class="hand">They let me go because I was good at it. I smiled for six hours. My face still hurts.</p>
 <p class="hand">The others are still in there. Nobody comes out the same way they went in, and some of them don't come out.</p>
 <p class="hand">— S. Tran</p>`,
@@ -165,7 +155,7 @@ export const NOTES = {
   },
   f11_cred: {
     style: 'sticky',
-    html: `<div class="hand">INDEX ADMIN<br>wb-admin<br>Sm1leAlways!<br><br>(console on ${X} only)</div>`,
+    html: `<div class="hand">INDEX ADMIN<br>wb-admin<br>Sm1leAlways!</div>`,
     secret: 'cred',
   },
   f11_transcript: {
@@ -180,10 +170,6 @@ export const NOTES = {
 <p>2:10:01 Session complete. Participant marked for reference set.</p>
 <p style="font-size:12px">Do not remove participant. Do not open door.</p>`,
     secret: 'transcript',
-  },
-  f11_list: {
-    style: 'sticky',
-    html: `<div class="hand">Ray's crowbar is on the scaffold by the stairs if you need the stair door, it's jammed again. Elevator's fine.</div>`,
   },
   f15_ref: {
     style: 'print', selfLit: false,
@@ -223,7 +209,7 @@ export const NOTES = {
     html: `<p class="hand">I built it to measure us. Then we started building ourselves to fit the measurement, and it started building itself out of what fit.</p>
 <p class="hand">I can turn the scoring off from here. I haven't, because when I sit at the console I can hear it in the hall outside, smiling.</p>
 <p class="hand">I locked the building so it stays inside with me.</p>
-<p class="hand">If you are reading this I'm sorry. Take the green key. The platform's on the roof. Go down the outside. Don't look in the windows.</p>
+<p class="hand">If you are reading this I'm sorry.</p>
 <p class="hand">— R.H.</p>`,
     secret: 'haverly',
   },

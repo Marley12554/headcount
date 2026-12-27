@@ -12,6 +12,7 @@ import { note, paperMaterial, pickup, sign, tween, wait, takeIntoHand } from '..
 import { heldModel } from '../game/viewmodel.js';
 import { Builder } from '../world/builder.js';
 import { coreDressing, emergency, tileHole, camPath } from './common.js';
+import { jamDoor } from './jam.js';
 import { mulberry32, clamp, easeInOut } from '../util.js';
 import { boarded, brokenOut } from './patch.js';
 import { STAIRS } from '../world/mapdraw.js';
@@ -42,7 +43,7 @@ const WC = [
   { n: 3, cx: 18, x0: 16.6, x1: 20.4, broken: true },
 ];
 const WCZ = 26, WCE = WCZ + 7; // (WCE: their back wall)
-const HOLES = [[5, 9], [9, 15], [2, 21], [14, 11], [21, 3], [27, 5], [31, 15], [36, 18], [41, 20], [44, 14], [16, 24], [24, 30], [22, 34], [6, 25], [11, 2]];
+const HOLES = [[5, 9], [9, 15], [2, 21], [14, 11], [21, 3], [27, 5], [31, 15], [36, 18], [41, 20], [44, 14], [16, 24], [24, 30], [22, 34], [6, 25], [11, 2], [17, 20], [5, 28]]; // (the last two: over the stair doors, where what jams them came down)
 
 function blindsMat() {
   const t = canvasTex(64, 256, (c, w, h) => {
@@ -122,12 +123,11 @@ export const f11 = {
     // carpet protection, taped seams
     B.box('plywood', 23.5, 0.003, 10.5, 8.0, 0.006, 3.4);
     for (const x of [21.1, 23.5, 25.9]) B.box('yellow_metal', x, 0.007, 10.5, 0.05, 0.002, 3.4);
-    // site board: permit, sign-in, the note about the stair door
+    // site board: permit, sign-in
     B.box('plywood', 18.613, 0.95, 10.4, 0.025, 1.15, 1.7);
     sign(B, 'BUILDING PERMIT', 18.628, 1.75, 9.95, FW, 0.42, 0.56, { bg: '#a39e8e', fg: '#111', lines: ['CITY OF —', 'BUILDING PERMIT', 'INTERIOR ALT.', 'FLOOR ' + floorName(PEOPLE), 'KESSLER & DAUGHTERS', 'PERMIT # 23-0417'], font: 'bold 18px Arial' });
     sign(B, 'SIGN IN', 18.628, 1.35, 10.75, FW, 0.3, 0.4, { bg: '#a39e8e', fg: '#161616', lines: ['SITE SIGN-IN', 'R. OKAFOR   7:02', 'D. KESSLER  7:15', 'R. OKAFOR   7:01', 'R. OKAFOR   6:58', '—', '—'], font: '16px Courier New' });
     sign(B, 'HARD HAT AREA', 18.628, 1.25, 9.85, FW, 0.34, 0.22, { bg: '#c9a227', fg: '#111', lines: ['HARD HAT', 'AREA'], font: 'bold 26px Arial' });
-    note(floor, 'f11_list', 18.632, 1.66, 10.95, { flat: false, ry: FW });
     P.workLight(B, 27.6, 9.6, 1.7);
     floor.fixture({ x: 27.6, y: 1.55, z: 9.45, color: 0xfff0d8, intensity: 5, dist: 7, on: () => G.flag('power'), flicker: 'buzz' });
     cord(B, [[27.62, 1.0, 9.6], [27.62, 0.02, 9.62], [28.4, 0.01, 10.6], [28.4, 0.01, 12.2]]); strip(B, 28.4, 12.33, 0);
@@ -163,18 +163,8 @@ export const f11 = {
     for (let i = 0; i < 7; i++) B.box('steel', 15.8 + r() * 0.8, 1.945, 21.6 + r() * 0.6, 0.006, 0.006, 0.04, r() * 3);
     P.bucket(B, g, 14.6, 20.2);
     leanBoards(B, 18.36, 15.2, FE);
-    // what keeps the stair doors shut from this side: shims driven into the latch gap, a wedge at the sill
-    floor.stairWedges = {};
-    for (const st of STAIRS) {
-      const wedges = new THREE.Group();
-      const wedgeM = M('steel_dark');
-      for (const [y, x] of [[0.82, 18.385], [1.42, 18.4]]) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.045, 0.014), wedgeM); s.position.set(x, y, 20.012); wedges.add(s); } // (their ends between the leaf's edge and the jamb)
-      const w2 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.035, 0.12), M('plywood')); w2.position.set(18.405, 0.02, 20.6); w2.rotation.z = 0.12; wedges.add(w2);
-      wedges.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-      if (st.turn) { wedges.position.set(st.turn[0], 0, st.turn[1]); wedges.rotation.y = Math.PI; }
-      floor.group.add(wedges);
-      floor.stairWedges[st.id] = wedges;
-    }
+    // what holds the stair doors shut (jam.js)
+    floor.jams = Object.fromEntries(STAIRS.map((st) => [st.id, jamDoor(floor, g, st)]));
     buildCrowbar(floor);
     // ---------------- the south corridor and the closed-in rooms ----------------
     sign(B, 'WELLBEING CONVERSATIONS', 14.5, 2.3, WCZ + 0.38, FS, 1.6, 0.12, { bg: '#26292c', fg: '#d8d2c2', font: 'bold 24px Arial' });
@@ -261,24 +251,13 @@ export const f11 = {
     keep('f11.rooms', {
       save: () => ({ open: WC.filter((w) => w.isOpen && !w.broken).map((w) => w.n), knocked: !!floor.knockedBack, hurt: Object.fromEntries(WC.filter((w) => w.hurt).map((w) => [w.n, w.hurt()])) }),
       load(v) { floor.knockedBack = v.knocked; for (const w of WC) if (w.mend) w.mend(v.open.includes(w.n) ? [1, 3] : (v.hurt && v.hurt[w.n]) || [0, 0]); floor.grid.buildNav(0.3); }, // (runs saved before you did it by hand have no `hurt`)
-      // the shims a forced stair door let go of, on the floor
-      after() {
-        for (const s of STAIRS) {
-          const d = s.well && s.well.door(PEOPLE), wd = floor.stairWedges[s.id]; if (!d || d.lock || !wd) continue;
-          for (const q of wd.children) { q.position.y = 0.012; q.position.x -= 0.1; q.rotation.z += 1.6; }
-        }
-      },
+      after() { for (const q of Object.values(floor.jams)) q.put(); },
     });
   },
   onDoorPried(floor, st = STAIRS[0]) {
     // the stairwell pulls the air: every sheet on the floor breathes in once
     const f = floor || G.world.floors.get(PEOPLE);
-    const wd = f.stairWedges && f.stairWedges[st.id];
-    if (wd) {
-      const parts = wd.children.slice();
-      parts.forEach((p, i) => { const y0 = p.position.y; tween(0.35 + i * 0.08, (k) => { p.position.y = y0 + (0.012 - y0) * k * k; p.position.x -= 0.004; p.rotation.z += 0.08; }); });
-      G.audio.play('clack', { pos: { x: st.X(18.3), y: f.y + 0.1, z: st.Z(20.8) }, vol: 0.4, delay: 0.35 });
-    }
+    if (f.jams && f.jams[st.id]) f.jams[st.id].free();
     for (const fl of f.flaps || []) {
       const cx = fl.axis === 'x' ? fl.a0 + 0.5 : fl.c, cz = fl.axis === 'x' ? fl.c : fl.a0 + 0.5;
       const d = Math.hypot(cx - st.doorX, cz - st.doorZ);

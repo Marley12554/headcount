@@ -351,6 +351,9 @@ export class Door {
       const s = this.angleAway(G.player ? this.sideOf(G.player.pos.x, G.player.pos.z) : 1) > 0 ? 1 : -1;
       this.theta = Math.sin(Math.min(1, p * 1.6) * Math.PI) * 0.035 * s;
       if (this.bump <= 0) this.theta = 0;
+    } else if (this.give > 0) {
+      this.give -= dt; const p = 1 - Math.max(0, this.give) / 0.42, s = this.angleAway(G.player ? this.sideOf(G.player.pos.x, G.player.pos.z) : 1) > 0 ? 1 : -1;
+      this.theta = this.give <= 0 ? 0 : 0.013 * s * (p < 0.14 ? p / 0.14 : p < 0.5 ? 1 - Math.sin((p - 0.14) * 40) * 0.12 * (0.5 - p) : 1 - (p - 0.5) / 0.5);
     } else if (this.jiggle > 0) {
       this.jiggle -= dt;
       this.theta = Math.sin(this.jiggle * 60) * 0.008 * (this.jiggle * 4) + (this.chainGap || 0);
@@ -527,7 +530,9 @@ function tryLock(door, lock, side) {
       rattle(); return false;
     case 'jammed':
       if (G.has('crowbar') && lock.crowbar) { lock.crowbar(); return false; }
-      door.jiggle = 0.15; A && A.play('rattle', { pos }); return false;
+      // it gives half an inch, meets what's against it and stops
+      door.give = 0.42; A && A.play('bang', { pos, vol: 0.55 }); A && A.play('creak', { pos, vol: 0.3, dur: 0.4, f: 150, delay: 0.06 }); G.noise(pos.x, door.y, pos.z, 6, 'rattle');
+      if (door.onGive) door.onGive(); return false;
     case 'never':
     default:
       rattle(); return false;

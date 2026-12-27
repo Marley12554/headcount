@@ -76,9 +76,16 @@ export const roof = {
     buildPlant(floor, B, g);
     buildBulkhead(floor, B, g);
     buildBMU(floor, B, g);
+    walkway(B, g);
   },
 };
 
+// the pavers a flat roof has wherever people walk it for work, so they don't wear through the membrane: from the stair door round
+// to the elevator machine room, and to the window platform
+function walkway(B, g) {
+  const r = mulberry32(88), lay = (x0, z0, x1, z1) => { const n = Math.round(Math.hypot(x1 - x0, z1 - z0) / 0.66); for (let k = 0; k <= n; k++) { const x = x0 + (x1 - x0) * k / n, z = z0 + (z1 - z0) * k / n; if (g.boxFree(x - 0.31, z - 0.31, x + 0.31, z + 0.31)) B.box('wall_conc', x + (r() - 0.5) * 0.02, 0, z + (r() - 0.5) * 0.02, 0.6, 0.022, 0.6, (r() - 0.5) * 0.035); } };
+  lay(17.6, 20.5, 16.4, 20.5); lay(16.4, 19.84, 16.4, 11.4); lay(17.06, 11.4, 32.9, 11.4); lay(32.9, 10.74, 32.9, 3.6); lay(33.56, 3.6, 36.4, 3.6); lay(31.0, 12.06, 31.0, 15.4);
+}
 const ROOF_PUDDLES = [];
 const PUDDLES = [[12, 16, 2.2, 1.3], [26, 5, 1.6, 0.9], [33, 33, 2.4, 1.1], [44, 12, 1.2, 2.0], [16, 26, 1.4, 0.8], [6, 5, 1.0, 1.6]];
 
@@ -259,10 +266,6 @@ function buildBulkhead(floor, B, g) {
   B.box('black', 17.9, 2.92, 23.3, 0.06, 0.06, 0.03, 0.5);
   B.box('led_red', 17.88, 2.97, 23.31, 0.008, 0.008, 0.008);
   sign(B, 'ROOF  ·  STAIR A', 18.395, 2.62, 20.5, FE, 0.6, 0.1, { bg: '#d8d3c2', fg: '#1a1a1a', font: 'bold 26px Arial', grime: 0.4 });
-  // the window cleaners' notice, on a weighted post where the crew comes out of the stair
-  B.box('wall_conc', 14.9, 0, 19.0, 0.4, 0.12, 0.4); B.box('steel', 14.9, 0.12, 19.0, 0.05, 1.5, 0.05); B.box('steel', 14.93, 1.12, 19.0, 0.012, 0.5, 0.92);
-  plate(B, ['WINDOW', 'PLATFORM'], 14.938, 1.37, 19.0, FW, 0.9, 0.48, { bg: '#94700c', fg: '#000', cap: 0.125, arrow: 'right' });
-  g.rasterBox(14.7, 18.55, 15.1, 19.45, 1.6, { occ: false });
   // machine room door on the east face (dead, chained from inside)
   B.box('steel_dark', 29.615, 0, 15.5, 0.03, 2.18, 1.03);
   B.box('door_steel', 29.635, 0, 15.5, 0.05, 2.1, 0.95);
