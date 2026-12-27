@@ -106,7 +106,7 @@ export const f19 = {
     m.stairB();
     // doors last: a wall drawn later would cover them
     m.set(5, 10, 'i'); m.set(13, 12, 'j'); m.set(5, 20, 'l'); m.set(13, 21, 't');
-    m.set(6, 4, 'y'); m.set(24, 4, 'y'); m.set(30, 31, 'y'); // offices that share a door
+    m.set(6, 4, 'y'); m.set(24, 4, 'y'); m.set(30, 31, 'y'); m.set(36, 31, 'y'); // offices that share a door
     m.set(33, 13, 'r'); m.set(36, 28, 'u'); m.set(39, 13, 'w'); m.set(12, 32, 'g');
   },
   doors: {
@@ -134,9 +134,9 @@ export const f19 = {
     execOffice(floor, B, g, { x0: 24, x1: 30, wz: 0, fz: 5, door: 28, name: 'R. SATO', title: 'COMMUNICATIONS', seed: 5, mess: 'left' });
     execOffice(floor, B, g, { x0: 30, x1: 36, wz: 0, fz: 5, door: 33, name: 'P. VANCE', title: 'CHIEF TECHNOLOGY OFFICER', seed: 6, mess: 'neat', hide: 'closet' });
     // ---------------- south offices ----------------
-    execOffice(floor, B, g, { x0: 24, x1: 30, wz: 35, fz: 29, door: 27, name: 'L. ODUYA', title: 'STRATEGY', seed: 7, mess: 'left', hide: 'desk' });
-    execOffice(floor, B, g, { x0: 30, x1: 36, wz: 35, fz: 29, door: 33, name: 'M. GRANT', title: 'INVESTOR RELATIONS', seed: 8, mess: 'boxes' });
-    execOffice(floor, B, g, { x0: 36, x1: 47, wz: 35, fz: 29, door: 39, name: 'D. AMES', title: 'CHIEF PEOPLE OFFICER', seed: 9, mess: 'ames' });
+    execOffice(floor, B, g, { x0: 24, x1: 30, wz: 35, fz: 29, door: 27, name: 'L. ODUYA', title: 'STRATEGY', seed: 7, mess: 'left', hide: 'desk', past: 1.15 });
+    execOffice(floor, B, g, { x0: 30, x1: 36, wz: 35, fz: 29, door: 33, name: 'M. GRANT', title: 'INVESTOR RELATIONS', seed: 8, mess: 'boxes', past: 1.15 });
+    execOffice(floor, B, g, { x0: 36, x1: 47, wz: 35, fz: 29, door: 39, name: 'D. AMES', title: 'CHIEF PEOPLE OFFICER', seed: 9, mess: 'ames', past: 1.15 });
     haverlyOffice(floor, B, g, r);
     anteroom(floor, B, g, r);
     boardroom(floor, B, g, r);
@@ -290,7 +290,7 @@ function execOffice(floor, B, g, o) {
     B.box('walnut_dark', cx - 0.4, 0.756, deskZ + dir * 0.32, 0.18, 0.14, 0.02, rot, dir * -0.25); // frame
   }
   // guest chairs
-  if (!wrecked) for (const s of [-1, 1]) armchair(B, g, cx + s * 0.62, deskZ + dir * 1.35, (dir > 0 ? FN : FS) + s * 0.2 + Math.PI);
+  if (!wrecked) for (const s of [-1, 1]) armchair(B, g, cx + s * 0.62, deskZ + dir * (o.hide === 'desk' ? 1.14 : 1.35), (dir > 0 ? FN : FS) + s * 0.2 + Math.PI);
   // low credenza under the window, a lamp on it
   const crz = wall + dir * 0.26;
   B.box('walnut', cx, 0, crz, 2.0, 0.66, 0.46);
@@ -298,11 +298,14 @@ function execOffice(floor, B, g, o) {
   B.cyl('brass', cx + 0.7, 0.67, crz, 0.07, 0.08, 0.02, 10); B.cyl('brass', cx + 0.7, 0.85, crz, 0.01, 0.01, 0.36, 6); B.cyl('paper', cx + 0.7, 1.08, crz, 0.1, 0.15, 0.2, 12);
   // bookshelf against a solid side wall, art on the other one (the facade side walls are glass)
   const midZ = (wall + front) / 2;
+  // past: clear of a door in the side wall, this much nearer the window
+  const past = o.past || 0, shelfZ = midZ - dir * (0.6 + (past ? 0.45 : 0)), artZ = midZ - dir * past;
   const westSolid = o.x0 > 0, eastSolid = o.x1 < 47;
   if (o.hide === 'closet') wardrobeHide(floor, B, g, { id: 'e-closet' + o.seed, x: o.x0 + 0.92, z: midZ - dir * 0.6, rot: FE });
-  else if (westSolid) P.bookshelf(B, g, o.x0 + 0.82, midZ - dir * 0.6, FE, { w: 1.5, h: 2.0, d: 0.4, mat: 'walnut', seed: o.seed + 11 });
+  else if (o.mess === 'ames') P.whiteboard(B, o.x0 + 0.62, 1.0, midZ - dir * 1.35, FE, 1.6, 1.0);
+  else if (westSolid) P.bookshelf(B, g, o.x0 + 0.82, shelfZ, FE, { w: 1.5, h: 2.0, d: 0.4, mat: 'walnut', seed: o.seed + 11 });
   else P.bookshelf(B, g, o.x1 + 0.18, midZ - dir * 0.6, FW, { w: 1.5, h: 2.0, d: 0.4, mat: 'walnut', seed: o.seed + 11 });
-  if (eastSolid && westSolid) P.frame(B, o.x1 + 0.375, 1.62, midZ, FW, 1.1, 0.8, ['art1', 'art2', 'art3'][o.seed % 3]);
+  if (eastSolid && westSolid) P.frame(B, o.x1 + 0.375, 1.62, artZ, FW, 1.1, 0.8, ['art1', 'art2', 'art3'][o.seed % 3]);
   else if (westSolid) P.frame(B, o.x0 + 0.625, 1.62, front - dir * 0.9, FE, 0.8, 0.6, ['art1', 'art2', 'art3'][o.seed % 3]);
   P.plant(B, g, o.x1 - 0.1, wall + dir * 0.15, { seed: o.seed + 40, h: 1.5 });
   rug(B, cx, deskZ + dir * 0.6, 3.0, 2.4, o.seed % 2 ? 'rug' : 'rug2');
@@ -317,7 +320,6 @@ function execOffice(floor, B, g, o) {
   if (o.mess === 'ames') {
     P.boxes(B, g, o.x1 - 1.6, front - dir * 1.0, { n: 3, seed: 977, spread: 0.5 });
     note(floor, 'f19_ames', cx - 0.15, 0.758, deskZ - dir * 0.18, { ry: dir > 0 ? 0.15 : Math.PI + 0.15 });
-    P.whiteboard(B, o.x0 + 0.62, 1.0, front - dir * 1.0, FE, 1.6, 1.0);
   }
 }
 
@@ -481,6 +483,8 @@ function haverlyOffice(floor, B, g, r) {
   g.rasterBox(37.6, 6.7, 38.4, 7.3, 0.7);
   P.plant(B, g, 46.9, 7.8, { seed: 1977, h: 1.6 });
   P.frame(B, 36.625, 1.65, 1.8, FE, 1.0, 1.3, 'team');
+  // a wardrobe for his coats, against the wall he shares with the anteroom
+  wardrobeHide(floor, B, g, { id: 'e-coats', x: 44.3, z: 8.08, rot: 0 });
   // the window: hand marks on the inside of the glass, too high and too long
   handprints(floor, B);
   // index console on the desk, facing his side

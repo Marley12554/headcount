@@ -162,7 +162,7 @@ function buildPlant(floor, B, g) {
     else {
       B.box('unit_paint', cx + bay / 2, 0.25, cz, w - bay, h - 0.25, d); B.box('unit_paint', x0 + bay / 2, 0.25, cz - bay / 2, bay, h - 0.25, d - bay);
       boxHide(floor, B, g, { id: 'r-unit', kind: 'cabinet', reg: 'roof unit', x: x0 + bay / 2, z: z1 - bay / 2, rot: FS, w: bay, d: bay, h, base: 0.25, mat: 'unit_paint', stand: 0.85, swing: 1.7, az: -0.32, eye: 1.62, handle: 'steel_dark',
-        vent: { type: 'h', u0: 0.18, u1: bay - 0.2, y0: 1.42, y1: 1.84, n: 9, b: 0.021, d: 0.02, tilt: 0.6 }, look: { range: 0.9, lean: 0.14 } });
+        vent: { type: 'h', u0: 0.18, u1: bay - 0.2, y0: 1.42, y1: 1.84, n: 6, b: 0.02, d: 0.02, tilt: 0.3 }, look: { range: 0.9, lean: 0.14 } });
     }
     B.box('louver', cx, 0.45, z0 - 0.005, w - 0.4, h * 0.45, 0.01);
     B.box('louver', cx + bay / 2, 0.45, z1 + 0.005, w - 0.4 - bay, h * 0.45, 0.01);

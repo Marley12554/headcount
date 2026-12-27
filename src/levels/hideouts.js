@@ -41,7 +41,7 @@ export function boxHide(floor, B, g, o) {
   const at = place(x, z, rot), H2 = d / 2;
   B.push(x, 0, z, rot); wallReg(B, reg, w, d, h);
   const s = 0.018;
-  if (back) B.box(side, 0, base, H2 - s / 2, w - 0.004, h - base, s, 0, 0, 0, 1);
+  if (back) B.box(side, 0, base, H2 - s / 2, w - 0.004, h - base - 0.003, s, 0, 0, 0, 1);
   for (const q of [-1, 1]) B.box(side, q * (w / 2 - s / 2), 0, 0, s, h, d, 0, 0, 0, 1);
   if (top) B.box(side, 0, h - s, 0, w, s, d, 0, 0, 0, 1);
   B.box(side, 0, 0, 0.01, w - 0.01, base, d - 0.03, 0, 0, 0, 1);

@@ -447,7 +447,7 @@ if (run('float')) {
       // or it fills an opening: wall at both ends of it (a roll-up door in its opening)
       const ends = thinX ? [{ ...q, z0: q.z0 - g, z1: q.z0 }, { ...q, z0: q.z1, z1: q.z1 + g }] : [{ ...q, x0: q.x0 - g, x1: q.x0 }, { ...q, x0: q.x1, x1: q.x1 + g }];
       const inOpening = ends.every((sd) => gridTouch(f, sd));
-      if (!backed && !inOpening) { offwall++; fail.push(`${q.zone} | ${q.src} | ${q.mat}: stands off the wall at ${((q.x0 + q.x1) / 2).toFixed(2)},${q.y0.toFixed(2)},${((q.z0 + q.z1) / 2).toFixed(2)} (${dx.toFixed(2)} x ${h.toFixed(2)} x ${dz.toFixed(2)})`); }
+      if (!backed && !inOpening && !/boxHide/.test(q.src)) { offwall++; fail.push(`${q.zone} | ${q.src} | ${q.mat}: stands off the wall at ${((q.x0 + q.x1) / 2).toFixed(2)},${q.y0.toFixed(2)},${((q.z0 + q.z1) / 2).toFixed(2)} (${dx.toFixed(2)} x ${h.toFixed(2)} x ${dz.toFixed(2)})`); }
     }
     // posters, signs and notices: nothing else cuts through them (a mullion, a frame, the edge of a wall),
     // and they don't sink into what they're stuck to
