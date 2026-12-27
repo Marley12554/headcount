@@ -11,6 +11,7 @@ import { BASEMENT, CLAIMS, TOP, ROOF, ROOF_Y, STACK_ID } from '../world/tower.js
 import { G, floorName } from './state.js';
 import { BUILD } from './pwa.js';
 import { nearestStair, STAIRS } from '../world/mapdraw.js';
+import { K } from '../world/grid.js';
 
 // FORMAT 2: the building without its sealed storeys. A run from the 20-storey one, or from any other stack of floors than
 // tower.js has now, doesn't fit (floors, doors and heights have all moved), so it's cleared, not read (the user's call, Dec 2026)
@@ -263,7 +264,9 @@ function putPlayer(s, U) {
   if (Z && Z.kind === 'floor') {
     const g = Z.floor.grid, c = Z.collide(x, z, p.r);
     if (!g.in(Math.floor(x * 5), Math.floor(z * 5)) || Math.hypot(c[0] - x, c[1] - z) > 0.12 || Z.stuck()) {
-      const n = g.nearestWalkable(x, z, 6);
+      // the same room, if there's any of it: not through a wall into one that may be locked, nor into the strip of nothing past the outside
+      const open = (a, b) => { if (!Z.floor.inside(a, b)) return false; for (let k = 0, m = Math.ceil(Math.hypot(a - x, b - z) * 10); k <= m; k++) { const c = [Math.floor((x + (a - x) * k / m) * 5), Math.floor((z + (b - z) * k / m) * 5)]; if (!g.in(...c) || (g.k[g.si(...c)] !== K.EMPTY && g.k[g.si(...c)] !== K.PROP)) return false; } return true; };
+      const n = g.nearestWalkable(x, z, 6, open) || g.nearestWalkable(x, z, 6, (a, b) => Z.floor.inside(a, b));
       if (n) p.pos.set((n[0] + 0.5) / 5, y, (n[1] + 0.5) / 5); else home(p);
     }
   }

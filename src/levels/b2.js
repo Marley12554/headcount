@@ -92,7 +92,7 @@ export const b2 = {
     t: { kind: 'steel' }, x: { kind: 'steel' }, r: {},
     g: { kind: 'steel', lock: { type: 'key', id: 'genkey' }, name: 'gen' },
     h: { kind: 'steel', lock: { type: 'oneway', side: -1 } },
-    u: { kind: 'steel', name: 'fuel', hinge: 0 }, // (opens away from the shut-off valve, not over it)
+    u: { kind: 'steel', name: 'fuel', hinge: 0 },
     i: { kind: 'steel' }, y: { kind: 'steel' }, w: { kind: 'steel' }, z: { kind: 'steel', lite: true }, n: { kind: 'steel' }, m: { kind: 'steel' },
   },
   build(floor, B, g) {
@@ -330,35 +330,43 @@ export const b2 = {
     P.ladder(B, g, 38.8, 16.2, 0.4);
 
     // ---------------- fuel storage ----------------
-    B.cyl('painted_metal', 43.4, 0.95, 16.8, 0.85, 0.85, 4.4, 20, 0, 0, Math.PI / 2);
-    for (const x of [41.6, 45.2]) B.box('steel_dark', x, 0, 16.8, 0.2, 0.3, 1.4);
-    g.rasterBox(41.1, 15.9, 45.7, 17.6, 1.8);
-    sign(B, 'DIESEL · 2000 GAL', 43.4, 1.0, 15.93, Math.PI, 0.9, 0.14, { bg: '#c9a227', fg: '#111' });
-    // the supply line comes through the wall over the door, runs along the wall above the door head (it used to
-    // drop beside the door and cross the doorway at chest height), comes down in the corner past the south jamb
-    // and goes into the tank's end. The valve is on the drop, its wheel facing you as you come in
-    const VX = 40.75, VZ = 16.8, VY = 1.25;
-    pipeRun(B, 'pipe_yellow', [[40.3, 2.95, 14.5], [VX, 2.95, 14.5], [VX, 2.95, VZ], [VX, 0.95, VZ], [41.25, 0.95, VZ]], 0.045);
+    // the tank lies along the back wall, broadside to you as you come in, with the whole front of the room clear (it used to lie across
+    // it, its end almost against the door wall, and the valve was down that gap: "cramped", the user, Dec 2026)
+    const TX = 46.3, TZ = 15.1, TR = 0.85; // its middle; 2.2 m each way from there, and 25 cm off the wall behind
+    B.cyl('painted_metal', TX, 0.95, TZ, TR, TR, 4.4, 48, Math.PI / 2);
+    for (const z of [TZ - 1.5, TZ + 1.5]) B.box('steel_dark', TX, 0, z, 1.4, 0.3, 0.2);
+    g.rasterBox(TX - TR, TZ - 2.2, 47.4, TZ + 2.2, 1.8);
+    sign(B, 'DIESEL · 2000 GAL', TX - TR - 0.02, 1.0, TZ + 1.05, -Math.PI / 2, 0.9, 0.14, { bg: '#c9a227', fg: '#111' });
+    // the supply line comes through the wall over the door, crosses straight over the room, and comes down in front of the tank and
+    // into its side. The valve is on the drop, in the open, its wheel facing you as you come in
+    const VX = 44.9, VZ = 14.5, VY = 1.25;
+    pipeRun(B, 'pipe_yellow', [[40.3, 2.95, VZ], [VX, 2.95, VZ], [VX, 0.95, VZ], [TX - TR + 0.12, 0.95, VZ]], 0.045);
+    pipeHangers(B, [40.6, 2.95, VZ], [VX, 2.95, VZ], 0.045, H, { step: 2, from: 1.2 });
+    pipeCollar(B, 'pipe_yellow', [TX - TR - 0.01, 0.95, VZ], [VX, 0.95, VZ], 0.045);
+    B.box('steel_dark', VX, 0, VZ, 0.05, 0.9, 0.05); B.box('steel_dark', VX, 0, VZ, 0.18, 0.015, 0.18); // the stand under its elbow
+    g.rasterBox(VX - 0.1, VZ - 0.1, TX - TR, VZ + 0.1, 1.4);
     // the fill line: up out of the tank, south through the riser room, over the corridor, into the service bay, where the truck
     // couples on (bay.js). Bare steel, not yellow: the yellow one is the supply to the generator
-    const FY = H - 0.45;
-    pipeRun(B, 'steel_dark', [[43.4, 1.8, 16.8], [43.4, FY, 16.8], [43.4, FY, 28.9], [46.4, FY, 28.9], [46.4, 1.05, 28.9]], 0.05);
+    const FY = H - 0.45, FZ = TZ + 1.6;
+    pipeRun(B, 'steel_dark', [[TX, 1.75, FZ], [TX, FY, FZ], [43.4, FY, FZ], [43.4, FY, 28.9], [46.4, FY, 28.9], [46.4, 1.05, 28.9]], 0.05);
+    pipeCollar(B, 'steel_dark', [TX, 1.8, FZ], [TX, FY, FZ], 0.05);
     for (const [z, to] of [[18.4, 16.8], [18.6, 24], [24.4, 19], [24.6, 28], [28.4, 25], [28.6, 28.9]]) pipeCollar(B, 'steel_dark', [43.4, FY, z], [43.4, FY, to], 0.05);
     pipeHangers(B, [43.4, FY, 18.8], [43.4, FY, 28.2], 0.05, H, { step: 2.8, from: 1.0 });
-    // valve wheel on the supply line: the body on the drop, the stem out toward the room, the wheel facing north
-    const WZ = VZ - 0.18;
-    const wheel = new THREE.Group(); wheel.position.set(VX, VY, WZ); // (the floor's group sits at the floor's height)
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.017, 8, 24), M('pipe_red')); wheel.add(rim);
+    pipeHangers(B, [TX, FY, FZ], [43.4, FY, FZ], 0.05, H, { step: 2.8, from: 1.4 });
+    // valve wheel on the supply line: the body on the drop, the stem out toward the door, the wheel on its end
+    const WX = VX - 0.2;
+    const mount = new THREE.Group(), wheel = new THREE.Group(); mount.position.set(WX, VY, VZ); mount.rotation.y = -Math.PI / 2; mount.add(wheel); // (the floor's group sits at the floor's height)
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.017, 10, 40), M('pipe_red')); wheel.add(rim);
     for (let k = 0; k < 3; k++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.3, 0.02), M('pipe_red')); sp.rotation.z = (k / 3) * Math.PI; wheel.add(sp); }
-    floor.group.add(wheel);
-    B.box('pipe_yellow', VX, VY - 0.1, VZ, 0.16, 0.2, 0.12);
-    B.cyl('steel', VX, VY, VZ - 0.115, 0.015, 0.015, 0.11, 8, Math.PI / 2); // stem out to the wheel
-    sign(B, 'FUEL SUPPLY VALVE · NORMALLY OPEN', 40.502, 1.65, 17.45, Math.PI / 2, 0.55, 0.06, { bg: '#e6e0cc', fg: '#111', font: 'bold 18px Arial' });
-    B.box('steel_dark', VX + 0.115, VY - 0.25, VZ - 0.05, 0.07, 0.18, 0.02); // tag, wired to the valve body
+    floor.group.add(mount);
+    B.box('pipe_yellow', VX, VY - 0.1, VZ, 0.12, 0.2, 0.16);
+    B.cyl('steel', VX - 0.125, VY, VZ, 0.015, 0.015, 0.15, 8, 0, 0, Math.PI / 2); // stem out to the wheel
+    sign(B, 'FUEL SUPPLY VALVE · NORMALLY OPEN', TX - TR - 0.02, 1.0, TZ + 0.12, -Math.PI / 2, 0.55, 0.06, { bg: '#e6e0cc', fg: '#111', font: 'bold 18px Arial' });
+    B.box('steel_dark', VX - 0.05, VY - 0.27, VZ + 0.115, 0.02, 0.18, 0.07); // tag, wired to the valve body
     let turnS = 0;
     keep('b2.valve', { save: () => null, load() {}, after: () => { if (G.flag('fuelValve')) wheel.rotation.z = Math.PI * 3; } });
     floor.interact({
-      pos: new THREE.Vector3(VX, floor.y + VY, WZ), radius: 0.3, reach: 1.9, verb: 'Turn the valve',
+      pos: new THREE.Vector3(WX, floor.y + VY, VZ), radius: 0.3, reach: 1.9, verb: 'Turn the valve',
       enabled: () => !G.flag('fuelValve'),
       hold: 2.4,
       onHoldStart() { turnS = 0; },
@@ -373,7 +381,7 @@ export const b2 = {
         wheel.rotation.z = Math.PI * 3;
         // fuel moves: gurgle runs along the pipe toward the generator, and the lines knock all the way up the building
         G.noise(VX, floor.y, VZ, 22, 'pipes');
-        const pts = [[VX, 2.9, 15.6], [36, 2.9, 14.5], [32.2, 2.9, 13], [38, 2.9, 11.6], [44.5, 2.5, 9.5]];
+        const pts = [[VX, 2.4, VZ], [36, 2.9, 14.5], [32.2, 2.9, 13], [38, 2.9, 11.6], [44.5, 2.5, 9.5]];
         pts.forEach((q, i) => G.audio.play('gurgle', { pos: { x: q[0], y: floor.y + q[1], z: q[2] }, dur: 2.2, delay: i * 1.1, vol: 0.9 - i * 0.1 }));
       },
     });

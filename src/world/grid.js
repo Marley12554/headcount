@@ -429,13 +429,14 @@ export class FloorGrid {
     else if (this.navBlock && this.navBlock(sx, sz)) return false;
     return true;
   }
-  nearestWalkable(x, z, maxR = 8) {
+  // ok(x, z), if given: only somewhere it says yes to
+  nearestWalkable(x, z, maxR = 8, ok = null) {
     const sx = Math.floor(x * SUB), sz = Math.floor(z * SUB);
     if (this.navOk(sx, sz)) return [sx, sz];
     for (let r = 1; r < maxR * SUB; r++) {
       for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
         if (Math.abs(dx) !== r && Math.abs(dz) !== r) continue;
-        if (this.navOk(sx + dx, sz + dz)) return [sx + dx, sz + dz];
+        if (this.navOk(sx + dx, sz + dz) && (!ok || ok((sx + dx + 0.5) / SUB, (sz + dz + 0.5) / SUB))) return [sx + dx, sz + dz];
       }
     }
     return null;

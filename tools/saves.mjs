@@ -41,7 +41,7 @@ const load = async () => {
 const S = [
   ['lift the shutter and walk in, the building shuts', () => { G.game.settings.partner = true; G.partner.enable(true); go(0, 51, 8, Math.PI); G.game.tp(49.2, -4, 31, 1.57); G.partner.place(50.4, -4, 30, 0); G.game.sim(0.2); const it = G.interact.items.find((q) => q.verb === 'Lift'); it.onHoldStart(); for (let t = 0; t < 1.7; t += 1 / 30) { it.onHold(t / 1.7, 1 / 30); G.game.sim(1 / 30); } it.use(); G.game.sim(1.5); if (!G.world.ext.way.open) throw new Error('it did not lift'); go(T.BASEMENT, 40, 31, 1.57); G.partner.place(41, -4, 32, 0); G.game.sim(9); }, () => G.flag('sealed') && G.world.ext.way.k === 0 && G.world.floors.get(0).shutterDoor.k === 1],
   ['take the generator key', () => { const it = G.interact.items.find((q) => q.keyId === 'genkey'); go(T.BASEMENT, 28.2, 4.2); it.use(); G.game.sim(1); }, () => G.has('genkey')],
-  ['open the fuel valve', () => { go(T.BASEMENT, 41.5, 15.8); at(T.BASEMENT, 40.75, 1.25, 16.62); G.game.sim(14); }, () => G.flag('fuelValve')],
+  ['open the fuel valve', () => { go(T.BASEMENT, 43.5, 14.9); at(T.BASEMENT, 44.7, 1.25, 14.5); G.game.sim(14); }, () => G.flag('fuelValve')],
   ['unlock the generator room', () => { openDoor(door(T.BASEMENT, 'gen')); }, () => !G.has('genkey') && door(T.BASEMENT, 'gen').isOpen && !door(T.BASEMENT, 'gen').lock],
   ['three pulls on the primer', () => { const gen = panelAt(); pump(3); gen.panel.leave(); G.game.sim(0.2); if (!(gen.p > 0.3 && gen.st === 0)) throw new Error('pressure ' + gen.p); }, () => !G.flag('power') && G.world.floors.get(T.BASEMENT).gen.p > 0.3],
   ['prime it the rest of the way, still at the panel', () => { panelAt(); pump(9); }, () => G.world.floors.get(T.BASEMENT).gen.st === 1],

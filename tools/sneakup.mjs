@@ -36,7 +36,7 @@ for (let seed = s0; seed <= (s1 || s0); seed++) {
     const use = () => { const q = G.interact.items.find((o) => o.verb === 'Start the generator'); if (q && q.enabled()) q.use(); };
     const go = () => {
       G.game.tp(27, T.BASEMENT * 4, 10.5, -1.57); if (clyde) G.partner.place(26, T.BASEMENT * 4, 10.8, 0); if (!walk(30.9, 5.3)) return; use(); if (!wait(1)) return; for (let k = 0; k < 2; k++) { P.hand = true; if (!wait(0.7)) return; P.hand = false; if (!wait(0.6)) return; } P.leave(); if (!wait(R(1, 3))) return;
-      if (!walk(40.7, 15.9)) return; if (!wait(2.4)) return; const v = G.interact.items.find((o) => o.pos && Math.hypot(o.pos.x - 40.75, o.pos.z - 16.6) < 0.4 && (!o.enabled || o.enabled())); if (v) v.use(); else out.novalve = true; if (!wait(R(1, 4))) return;
+      if (!walk(43.6, 14.7)) return; if (!wait(2.4)) return; const v = G.interact.items.find((o) => o.pos && o.verb === 'Turn the valve' && (!o.enabled || o.enabled())); if (v) v.use(); else out.novalve = true; if (!wait(R(1, 4))) return;
       if (!walk(30.9, 5.3)) return; use(); if (!wait(0.6)) return; working = true; t0 = G.t;
       const gap = () => kind === 'often' ? R(3, 6) : kind === 'never' ? 1e9 : R(6, 12); let rd = pad ? R(13, 20) : 0, nextPeek = G.t + (kind === 'never' ? 1e9 : rd) + gap() * R(0.2, 0.7), until = 0, side = 0, shown = false, hist = [], tt = 0, was = -1, lift = 0;
       const delay = 5 + ((Math.random() * 3) | 0), quick = kind2 === 'quick', aim = R(59, 60.5), pull = quick ? R(1, 1.3) : R(1.3, 1.9), read = [0, 1, 2, 3].map(() => (quick ? 0.35 : R(0.8, 4))), slip = quick ? 0 : Math.random() < 0.5 ? 1 : 0; let slips = 0; // a first timer reads each control before touching it, and half of them let it die once

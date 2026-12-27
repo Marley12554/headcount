@@ -65,14 +65,14 @@ for (const seed of arg('seeds', '1,2,3').split(',').map(Number)) {
     const nw = W.floors.get(-1).doors.find((d) => d.name === 'fuel').hinge === 0; // (the build with the clues in the building)
     const N = (L, g) => Object.assign(g, { L });
     const GEN = [{ t: 'GENERATOR', x: 29.4, y: 2.42, z: 10.5, ry: -E, cap: 0.15 }, { t: 'GENERATOR >', x: 18.4, y: 2.32, z: 14, ry: -E, cap: 0.12, flag: true, to: [24, 10.5] }], gen = { x: 32.1, y: 1.2, z: 5 }, room = { t: 'map: GENERATOR', x: 28.4, z: 10.5, to: [28.4, 10.5] };
-    const valve = { x: 41.1, y: 1.25, z: 16.6 };
+    const valve = { x: 44.7, y: 1.25, z: 14.5 };
     const SEC = { t: 'SECURITY', x: 8.5, y: 2.42, z: 12.4, ry: Math.PI, cap: 0.1 };
     const wall = { x: 14.5, y: 1.1, z: 26.3 }, two = item((q) => q.patch === 2), one = item((q) => q.patch === 1);
     const hd = W.floors.get(2).doors.find((d) => d.before || d.name === 'haverly') || { mid: { x: 41.5, z: 8.5 } };
     ALL.push(
       N(-1, { name: 'the generator', ...gen, at: [31.2, 5], signs: GEN.slice(), room, door: [29.5, 10.5], stand: [28.4, -4, 10.5] }),
       N(-1, { name: 'its red key', ...item((q) => q.keyId === 'genkey'), x: 28.8, far: 5, signs: nw ? [{ t: 'FACILITIES OFFICE', x: 20.5, y: 2.42, z: 8.6, ry: 0, cap: 0.1, to: [20.5, 7.2] }] : [], stand: [28, -4, 5] }),
-      N(-1, { name: 'the fuel valve', ...valve, at: [41.6, 16.4], far: 5, clear: nw ? (o) => o.x > 40.6 && o.x < 44 && o.z > 13 && o.z < 16 : (o) => o.x > 41.9 && o.x < 44 && o.z > 15.4 && o.z < 17, signs: nw ? [{ t: 'FUEL STORAGE', x: 40.4, y: 2.5, z: 15.5, ry: -E, cap: 0.16, to: [39.6, 15.4] }] : [], stand: [41.6, -4, 16.4] }),
+      N(-1, { name: 'the fuel valve', ...valve, at: [43.6, 14.7], far: 5, clear: nw ? (o) => o.x > 40.6 && o.x < 44 && o.z > 13 && o.z < 17 : (o) => o.x > 41.9 && o.x < 44 && o.z > 15.4 && o.z < 17, signs: nw ? [{ t: 'FUEL STORAGE', x: 40.4, y: 2.5, z: 15.5, ry: -E, cap: 0.16, to: [39.6, 15.4] }] : [], stand: [43.6, -4, 14.7] }),
       N(-1, { name: 'the elevator', x: 24.5, y: 1.2, z: 13.4, at: [24.6, 12.4], far: 9, signs: [], stand: [24.6, -4, 12.4] }),
       N(-1, { name: 'a stair door up', x: 18.4, y: 1.2, z: 20.5, at: [17.2, 20.6], far: 8, signs: [{ t: 'STAIR A', x: 18.4, y: 2.32, z: 19.7, ry: -E, cap: 0.12, flag: true, to: [17.2, 20.6] }], stand: [17.2, -4, 20.6] }),
       N(0, { name: 'the switch in security', ...item((q) => q.verb === 'Turn' && q.level === 0), at: [9.4, 16.2], far: 5, signs: [SEC], stand: [9.4, 0, 16.2] }),
