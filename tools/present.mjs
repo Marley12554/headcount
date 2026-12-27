@@ -45,17 +45,17 @@ const cont = async (closes = 1) => {
 // told where you are, can it get to you? Then everything is put back as it was. (You stand where you are)
 const reach = async () => {
   const r = await ev(() => {
-    const G = __G, mo = G.monster, B = mo.brain, p = G.player; for (let k = 0; k < 1200 && G.state !== 'play'; k++) G.game.sim(1 / 30); if (G.state !== 'play') return { skip: 'state ' + G.state };
+    const G = __G, mo = G.monster, B = mo.brain, p = G.player, TOLD = (w) => { B.believe({ who: 'player', kind: 'seen', vx: 0, vz: 0, ...w, ...(w.where === 'stair' ? { stair: G.world.stairs.find((q) => q.place && q.place.has) } : {}) }); B.lastSee = G.t; if (B.plan !== 'hunt') B.hunt('player', 'test'); }; for (let k = 0; k < 1200 && G.state !== 'play'; k++) G.game.sim(1 / 30); if (G.state !== 'play') return { skip: 'state ' + G.state };
     window.dispatchEvent(new Event('pagehide')); window.__raw = localStorage.getItem('headcount.run'); G.saves = false;
     // in the safe room nothing gets to you: a minute of it knowing exactly where you are. Then the same, out in the bay
     const sf = p.zone && p.zone.floor && p.zone.floor.safe; if (sf && p.pos.x > sf[0] && p.pos.x < sf[2] && p.pos.z > sf[1] && p.pos.z < sf[3]) {
-      if (G.partner) G.partner.enable(false); B.backoffUntil = 0; B.fedUntil = 0; for (let t = 0; t < 60; t += 1 / 30) { if (t % 8 < 1 / 30) B.told({ where: 'floor', level: p.zone.level, x: p.pos.x, y: p.pos.y, z: p.pos.z }, 'hunt', 'test'); G.game.sim(1 / 30); if (mo.state === 'kill' || mo.pos.distanceTo(p.pos) < 1.6) return { breach: true, at: mo.pos.toArray() }; }
+      if (G.partner) G.partner.enable(false); B.backoffUntil = 0; B.fedUntil = 0; for (let t = 0; t < 60; t += 1 / 30) { if (t % 8 < 1 / 30) TOLD({ where: "floor", level: p.zone.level, x: p.pos.x, y: p.pos.y, z: p.pos.z }); G.game.sim(1 / 30); if (mo.state === 'kill' || mo.pos.distanceTo(p.pos) < 1.6) return { breach: true, at: mo.pos.toArray() }; }
       G.game.tp(40, -4, 31); G.game.sim(0.1);
     }
     const z = p.zone; if (!z || (z.kind !== 'floor' && z.kind !== 'stair')) return { skip: z ? z.kind : 'nowhere' };
     if (G.partner) G.partner.enable(false); G.player.collideOff = false; const from = `${B.where} ${mo.level ?? (mo.pos.y / 4).toFixed(1)}`, L = Math.round(p.pos.y / 4); p.vel.set(0, 0); G.input.keys = {};
     if (B.plan === 'dormant') G.director.insideT = 1e4; B.backoffUntil = 0; B.fedUntil = 0; let t = 0, best = 1e9; const at = () => ({ where: z.kind, level: z.kind === 'floor' ? z.level : L, x: p.pos.x, y: p.pos.y, z: p.pos.z });
-    while (t < 420) { if (t % 8 < 1 / 30 && mo.state !== 'kill') B.told(at(), 'hunt', 'test'); G.game.sim(1 / 30); t += 1 / 30; const d = mo.pos.distanceTo(p.pos); best = Math.min(best, d); if (mo.state === 'kill' || d < 1.6) return { t, from, you: `${z.kind} ${L}` }; }
+    while (t < 420) { if (t % 8 < 1 / 30 && mo.state !== 'kill') TOLD(at()); G.game.sim(1 / 30); t += 1 / 30; const d = mo.pos.distanceTo(p.pos); best = Math.min(best, d); if (mo.state === 'kill' || d < 1.6) return { t, from, you: `${z.kind} ${L}` }; }
     return { t: null, best, from, you: `${z.kind} ${L} ${p.pos.x.toFixed(1)},${p.pos.z.toFixed(1)}`, now: `${B.where} ${mo.level} ${mo.pos.x.toFixed(1)},${mo.pos.y.toFixed(1)},${mo.pos.z.toFixed(1)}`, log: B.log.slice(-8) };
   });
   if (r.breach) fail('it got to you in the safe room, at ' + r.at.map((v) => v.toFixed(1)));

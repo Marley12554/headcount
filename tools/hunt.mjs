@@ -1,9 +1,9 @@
 // The monster's rounds, eyes, ears and chases, each checked in the real game run fast.
 //   (clyde: with Clyde along, by your side when it starts, and how often it takes him)
-//   node tools/hunt.mjs patrol|sight|sound|chase|hide|search|touch  (all of them with nothing named)     seed=N mins=N log
+//   node tools/hunt.mjs patrol|sight|sound|chase|hide|search|touch|doors  (all of them with nothing named)     seed=N mins=N log
 import { open } from './harness.mjs';
 const A = process.argv.slice(2), has = (k) => A.includes(k), num = (k, d) => { const q = A.find((a) => a.startsWith(k + '=')); return q ? +q.split('=')[1] : d; };
-const parts = A.filter((a) => /^[a-z]+$/.test(a) && a !== 'log' && a !== 'clyde' && a !== 'hides'), all = ['patrol', 'sight', 'sound', 'chase', 'hide', 'search', 'touch'], run = parts.length ? parts : all;
+const parts = A.filter((a) => /^[a-z]+$/.test(a) && a !== 'log' && a !== 'clyde' && a !== 'hides'), all = ['patrol', 'sight', 'sound', 'chase', 'hide', 'search', 'touch', 'doors'], run = parts.length ? parts : all;
 const { ev, close } = await open({ w: 320, h: 180 });
 await ev(([seed, CLYDE]) => {
   window.requestAnimationFrame = () => 0; let s = seed; Math.random = () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -108,6 +108,15 @@ const T = {
       return { res, n, thru };
     });
     const miss = r.res.filter((q) => q[2] === null); console.log(`${miss.length ? 'FAIL' : 'ok  '} walked into: taken ${r.res.length - miss.length} of ${r.res.length} ${JSON.stringify(miss)}`); console.log(`${r.thru.length ? 'FAIL' : 'ok  '} through a wall, a pane or a shut door: ${r.thru.length} of ${r.n} ${r.thru.slice(0, 6).join(' | ')}`);
+  },
+  // a door shut between you: it comes through it, never while it's shut, and it takes it a moment
+  async doors() {
+    const r = await ev(() => { const G = __G, mo = G.monster, B = mo.brain, rows = [];
+      for (const L of [-1, 0, 1, 2]) { const f = G.world.floors.get(L), g = f.grid; let n = 0; for (const d of f.doors) { if (n >= 5 || d.lock || d.monsterOk === false || d.barred) continue; const u = d.axis === 'x' ? [0, 1] : [1, 0]; let ok = null; for (const [ux, uz] of [u, [u[1], u[0]]]) { const a = g.nearestWalkable(d.mid.x + ux * 2.5, d.mid.z + uz * 2.5, 0.5), b = g.nearestWalkable(d.mid.x - ux * 2.5, d.mid.z - uz * 2.5, 0.5); if (!a || !b) continue; const A2 = [(a[0] + .5) / 5, (a[1] + .5) / 5], B2 = [(b[0] + .5) / 5, (b[1] + .5) / 5]; d.setAngle(d.maxPos || -d.maxNeg); const thr = g.findPath(...A2, ...B2, 20000); d.setAngle(0); if (thr && thr.length && thr.length * 1 && g.losBlocked(A2[0], 1.4, A2[1], B2[0], 1.4, B2[1])) { ok = [A2, B2]; break; } } if (!ok) continue; n++;
+        const [m, y] = ok; fresh(L, ...y); put(L, ...m, Math.atan2(y[0] - m[0], y[1] - m[1])); d.setAngle(0); d.target = 0; B.believe({ who: 'player', where: 'floor', level: L, x: y[0], y: L * 4, z: y[1], kind: 'seen', vx: 0, vz: 0 }); B.lastSee = G.t; B.hunt('player', 'test'); B.pd.dur = 0.1; const side = (q) => Math.sign((q.x - d.mid.x) * (y[0] - m[0]) + (q.z - d.mid.z) * (y[1] - m[1])); let t = 0, thru = null, shut = false, open = null; while (t < 15 && mo.state !== 'kill') { G.game.sim(1 / 30); t += 1 / 30; if (open === null && Math.abs(d.theta) > 0.3) open = t; if (thru === null && side(mo.pos) > 0) { thru = t; if (open === null && Math.hypot(mo.pos.x - d.mid.x, mo.pos.z - d.mid.z) < 1) shut = true; } }
+        rows.push({ L, at: `${d.mid.x.toFixed(1)},${d.mid.z.toFixed(1)}`, kind: d.kind, open: open && +open.toFixed(1), t: +t.toFixed(1), got: mo.state === 'kill', shut }); } }
+      return rows; });
+    const bad = r.filter((q) => q.shut || !q.got); for (const q of bad) console.log('FAIL door ' + JSON.stringify(q)); console.log(`${bad.length ? 'FAIL' : 'ok  '} doors: through ${r.length - bad.length} of ${r.length}; open after ${r.map((q) => q.open).join(' ')} s, on you after ${r.map((q) => q.t).join(' ')} s`);
   },
 };
 for (const k of run) { if (!T[k]) continue; const t = Date.now(); await T[k](); console.log(`(${k}: ${((Date.now() - t) / 1000).toFixed(0)} s)${has('clyde') ? '  Clyde taken ' + (await ev(() => CC)) + ' times' + (await ev(() => '\n   ' + (window.CW || []).splice(0).slice(0, 14).join('\n   '))) : ''}`); if (has('log')) console.log((await ev(() => __G.monster.brain.log.slice(-60))).join('\n')); }

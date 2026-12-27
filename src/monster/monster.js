@@ -343,7 +343,9 @@ export class Monster {
     if (door) {
       // eased open when it's being quiet; in a rush it slams into the door first and then rips it open, so a door
       // you shut behind you buys you a second, and you hear it hit
-      emit('mon:door', { x: door.mid.x, y: (door.y ?? this.pos.y) + 1, z: door.mid.z, how: quietDoors ? 'open' : 'bang', door }); b.push = 1; door.monT = G.t;
+      const at = { x: door.mid.x, y: (door.y ?? this.pos.y) + 1, z: door.mid.z, door }; b.push = 1; door.monT = G.t;
+      if (!quietDoors && !(G.t - (door.hitT ?? -9) < 2.5) && !door.isOpen && (door.openAmt ?? 1) < 0.1) { door.hitT = G.t; door.bump = 0.3; emit('mon:door', { ...at, how: 'bang' }); this.waitT = 0.45; b.speed *= 0.2; return; }
+      emit('mon:door', { ...at, how: 'open' });
       G.noiseSrc = 'monster'; door.open(this.pos.x, this.pos.z, quietDoors ? 0.6 : 2.4, quietDoors); G.noiseSrc = null; this.holdOpen(door, quietDoors);
       this.brain.k.opened.add(door); this.brain.k.openedT.set(door, G.t);
       this.waitT = quietDoors ? 0.8 : 0.32;
