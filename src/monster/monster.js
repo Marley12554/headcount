@@ -602,21 +602,21 @@ export class Monster {
   }
   placeBeat(L, i) {
     const b = this.body, F = this.finale;
-    const x = 39.5 + [0.25, -0.55, 0.45, -0.2][i % 4], z = F.variant === 'gone' ? 3.2 : 1.08;
+    const x = 39.5 + [0.25, -0.55, 0.45, -0.2][i % 4], z = F.variant === 'gone' ? 3.2 : 1.62;
     this.level = L; this.active = true;
     this.pos.set(x, L * 4, z); this.yaw = Math.PI;
     b.place(x, L * 4, z, Math.PI);
     b.show(true); b.speed = 0; b.stoop = 0; b.tilt = [0.1, 0.4, -0.15, 0.28][i % 4];
     b.crouch = i === 2 ? 0.75 : 0;
     b.jaw = F.variant === 'gone' ? 0 : [0.3, 0.5, 0.35, 0.8][i % 4];
-    b.headGoal = F.variant === 'gone' ? null : new THREE.Vector3(0, (i === 2 ? 1.2 : FACE_H + 0.15), 0.35 + (i === 1 ? 0.18 : 0));
+    b.headGoal = F.variant === 'gone' ? null : new THREE.Vector3(0, [1.62, 1.72, 1.12, 1.66][i % 4], i === 1 ? 0.72 : 0.80);
     // hands flat on the glass
     for (const a of b.arms) {
       if (F.variant === 'gone' || i === 1) { a.mode = 'hang'; continue; }
       a.mode = 'ik'; a.w = 1; a.grip = 0.15;
-      const hh = i === 2 ? 1.05 : 1.75 + a.sx * 0.12;
-      a.target.set(x + a.sx * 0.38, L * 4 + hh, 0.66);
-      a.pole.set(x + a.sx * 0.9, L * 4 + hh - 0.6, z + 0.3);
+      const hh = i === 2 ? 0.95 : 1.45 + a.sx * 0.16;
+      a.target.set(x + a.sx * 0.62, L * 4 + hh, 0.66);
+      a.pole.set(x + a.sx * 1.2, L * 4 + hh - 0.4, z + 0.1);
     }
     for (let k = 0; k < 5; k++) b.update(0.1, true);
   }
@@ -630,11 +630,11 @@ export class Monster {
     // the last of it: behind the lobby grille, right where the platform touches down
     const b = this.body;
     this.level = 0; this.active = true;
-    this.pos.set(39.35, 0, 1.55); this.yaw = Math.PI;
-    b.place(39.35, 0, 1.55, Math.PI); b.show(true);
+    this.pos.set(39.35, 0, 1.95); this.yaw = Math.PI;
+    b.place(39.35, 0, 1.95, Math.PI); b.show(true);
     b.crouch = 0; b.stoop = 0.1; b.tilt = 0.22; b.jaw = 0.6;
-    b.headGoal = new THREE.Vector3(0, FACE_H + 0.155, 0.4);
-    for (const a of b.arms) { a.mode = 'ik'; a.w = 1; a.grip = 0.75; a.target.set(39.35 + a.sx * 0.42, 1.55 + a.sx * 0.1, 0.95); a.pole.set(39.35 + a.sx, 1.0, 1.5); }
+    b.headGoal = new THREE.Vector3(0, 1.64, 0.80);
+    for (const a of b.arms) { a.mode = 'ik'; a.w = 1; a.grip = 0.75; a.target.set(39.35 + a.sx * 0.62, 1.4 + a.sx * 0.14, 0.95); a.pole.set(39.35 + a.sx * 1.2, 1.0, 1.9); }
     F.lobbyOn = true;
     G.audio.play('mjaw', { pos: { x: 39.35, y: 2.2, z: 1.4 }, vol: 0.6, delay: 0.6 });
     for (let k = 0; k < 5; k++) b.update(0.1, true);
