@@ -483,8 +483,15 @@ export class Brain extends Nav {
         pd.fail = 0;
       }
     }
+    // held up, with you in plain sight (a door you're stood in the way of, a leaf at an awkward angle): past whatever it is by another
+    // way, and if all there is between you is a door that's ajar, round the edge of it
+    if (vis && this.where === 'floor' && !(mo.waitT > 0)) { const q = pd.held || (pd.held = { x: mo.pos.x, z: mo.pos.z, t: 0 }); q.t += dt; if (Math.hypot(mo.pos.x - q.x, mo.pos.z - q.z) > 0.25) { q.x = mo.pos.x; q.z = mo.pos.z; q.t = 0; } }
+    if (pd.held && pd.held.t > 1.4) {
+      const dr = mo.doors().find((o) => Math.hypot(o.mid.x - mo.pos.x, o.mid.z - mo.pos.z) < 1.8 && (o.openAmt ?? 0) > 0.12); this.note(`held up at ${mo.pos.x.toFixed(1)},${mo.pos.z.toFixed(1)} on ${mo.level}, ${d.toFixed(1)} m off${dr ? ', a door ajar' : ''}`);
+      pd.held.t = 0; if (dr) { dr.monT = G.t; if (free && d < 2 && dy < 0.8 && near && !(isP && inSafe(p))) { if (isP) mo.kill(); else mo.takePartner(prey); return; } } mo.doorWait = null; this.legs = null; pd.reT = 0; pd.round = G.t + 2;
+    }
     // nothing in between: straight at you, not from point to point
-    if (vis && this.where === 'floor' && mo.floor && dy < 0.8 && d < 12 && placeOf(prey.pos, prey.zone).where === 'floor' && mo.floor.grid.walkLine(mo.pos.x, mo.pos.z, prey.pos.x, prey.pos.z)) { mo.path = [[mo.pos.x, mo.pos.z], [prey.pos.x, prey.pos.z]]; mo.pi = 1; mo.doorWait = null; bd.gait = 'run'; mo.followPath(dt, this.speed(), { stopAt: 0.2, quietDoors: false }); this.legPath = null; return; }
+    if (vis && !(pd.round > G.t) && this.where === 'floor' && mo.floor && dy < 0.8 && d < 12 && placeOf(prey.pos, prey.zone).where === 'floor' && mo.floor.grid.walkLine(mo.pos.x, mo.pos.z, prey.pos.x, prey.pos.z)) { mo.path = [[mo.pos.x, mo.pos.z], [prey.pos.x, prey.pos.z]]; mo.pi = 1; mo.doorWait = null; bd.gait = 'run'; mo.followPath(dt, this.speed(), { stopAt: 0.2, quietDoors: false }); this.legPath = null; return; }
     if (this.goOpts) this.goOpts.speed = this.speed(); this.walk(dt);
   }
   speed() { const T = G.tune || {}; return (T.huntSpeed || SPEED.chase) * (this.mo.level === ROOF ? 0.9 : this.mo.level === EXEC ? 0.955 : 1); }
