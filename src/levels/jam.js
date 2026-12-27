@@ -11,7 +11,7 @@ import { tween } from '../game/things.js';
 import { PEOPLE } from '../world/tower.js';
 import { SD } from '../world/stair.js';
 
-const FOOT = [17.5, 0.055, 20.62], TOP = [18.36, 2.1, 20.38], BOX = [17.4, 20.3, 18.4, 20.75]; // (stairwell A's own coordinates)
+const FOOT = [17.5, 0.055, 20.62], TOP = [18.36, 2.1, 20.38], DUCT_TOP = [18.25, 2.1, 20.38], BOX = [17.4, 20.3, 18.4, 20.75]; // (stairwell A's own coordinates)
 
 // water that's come down a wall for years: brown at the top, thinning as it runs
 function stain(seed, { w = 256, h = 512, runs = 26, foot = false } = {}) {
@@ -26,10 +26,9 @@ function stain(seed, { w = 256, h = 512, runs = 26, foot = false } = {}) {
   }, { srgb: true });
   return new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.95, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 }
-const D = new THREE.Vector3(TOP[0] - FOOT[0], TOP[1] - FOOT[1], TOP[2] - FOOT[2]), LEN = D.length();
 
 // the thing itself, along +y from its foot: an old iron drain, or a length of duct
-function fallen(duct) {
+function fallen(duct, LEN) {
   const B = new Builder();
   if (duct) {
     B.box('steel', 0, 0, 0, 0.3, LEN, 0.16); for (const y of [0.0, 0.94, LEN - 0.04]) B.box('steel_dark', 0, y, 0, 0.34, 0.04, 0.2); // sheet metal, its flanges
@@ -68,10 +67,10 @@ export function jamDoor(floor, g, st) {
   for (const [x, ry, up] of [[S0 + 0.004, Math.PI / 2, 3.72], [18.4 - 0.004, -Math.PI / 2, H]]) { const h = up - 2.21, m = new THREE.Mesh(new THREE.PlaneGeometry(1.35, h), wall); m.position.set(x, 2.21 + h / 2, 20.55); m.rotation.y = ry; m.receiveShadow = true; (x > 18.5 ? stairs : root).add(m); }
   let painted = false; const paint = () => { const d = door(); if (!d || painted) return; painted = true; stairs.position.y = floor.y; st.well.group.add(stairs); d.onGive = () => jam.knock(); for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(d.w - 0.01, d.h - 0.02), leaf); m.position.set(d.w / 2, d.h / 2, s * 0.0262); if (s < 0) m.rotation.y = Math.PI; m.receiveShadow = true; d.pivot.add(m); } };
   // it, leaning; and where it ends up: along the wall, clear of the door
-  const it = fallen(duct), up = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), D.clone().normalize()), flat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, -1));
+  const top = duct ? DUCT_TOP : TOP, D = new THREE.Vector3(top[0] - FOOT[0], top[1] - FOOT[1], top[2] - FOOT[2]), it = fallen(duct, D.length()), up = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), D.clone().normalize()), flat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, -1));
   const P0 = new THREE.Vector3(...FOOT), P1 = new THREE.Vector3(18.4 - (duct ? 0.19 : 0.1), duct ? 0.1 : 0.079, 19.86);
   root.add(it);
-  const pose = (k) => { it.position.lerpVectors(P0, P1, k); it.quaternion.slerpQuaternions(up, flat, k); it.position.y += Math.sin(k * Math.PI) * 0.12; for (const q of bent) q.visible = k === 0; for (const q of freed) q.visible = k > 0; };
+  const pose = (k) => { it.position.lerpVectors(P0, P1, k); it.quaternion.slerpQuaternions(up, flat, k); it.position.y += Math.sin(k * Math.PI) * 0.12; [root, stairs].forEach((o, i) => { o.add(k ? freed[i] : bent[i]); o.remove(k ? bent[i] : freed[i]); }); };
   pose(0);
   const clear = () => { g.clearBox(...bx); g.buildNav(0.3); };
   const jam = {

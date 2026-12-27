@@ -31,7 +31,7 @@ import fs from 'fs';
 const want = new Set(process.argv.slice(2));
 const run = (name) => !want.size || want.has(name);
 const { ev, close, page } = await open({ w: 640, h: 360, query: 'trace' });
-await ev(() => { const G = __G; G.game.startHeadless(); G.game.powerOn(); G.director.cool = 1e9; if (G.monster) { G.monster.active = false; G.monster.update = () => {}; } });
+await ev(() => { const G = __G; G.game.startHeadless(); G.game.powerOn(); for (const f of G.world.floors.values()) for (const [id, j] of Object.entries(f.jams || {})) { const w = G.world.stairs.find((q) => q.id === id); w.door(f.level).lock = null; j.put(); } /* (the jammed stair doors, forced) */ G.director.cool = 1e9; if (G.monster) { G.monster.active = false; G.monster.update = () => {}; } });
 // the page's own source lines, so a floating piece can be traced to the line that built it
 await page.evaluate((txt) => { window.__SRCLINES = txt.split('\n'); }, fs.readFileSync('index.html', 'utf8'));
 if (process.env.PDBG) await page.evaluate((v) => { window.__PDBG = JSON.parse(v); }, process.env.PDBG);

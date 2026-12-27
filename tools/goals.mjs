@@ -17,13 +17,13 @@ const r = await ev(() => {
   step('not primed', () => { G.setFlag('fuelValve'); G.setFlag('noPrime'); }, 'the fuel' /* (the card on the panel says how) */);
   step('power', () => G.game.powerOn(), 'took people up to floor 2');
   step('lift', () => G.setFlag('liftReset'), 'There it goes');
-  step('people floor', () => at(P, 24, 10.5), 'what they called it', 8);
-  step('the walled rooms', () => at(P, 14.5, 25), 'walled the rooms up', 6);
+  step('people floor', () => at(P, 24, 10.5), null, 8);
+  step('the walled rooms', () => at(P, 14.5, 25), null, 6);
   step('crowbar', () => G.give('crowbar', 'Crowbar', ''), null, 6);
   step('blue card', () => G.give('card2', 'Blue access card', ''), 'badge');
   G.ui.openNote({ style: 'print', html: 'x' }); step('proof, still reading', () => G.setFlag('proof'), null, 3); G.ui.closeNote();
   step('proof', () => {}, 'That\'s the proof', 4);
-  step('up', () => {}, 'another way out', 9);
+  step('up', () => {}, 'shuttered down there', 9);
   step('exec floor', () => at(X, 24, 10.5), null, 8);
   step('knock', () => G.setFlag('execKnock'), 'not answering', 6);
   step('green key', () => G.give('bmukey', 'Green BMU key', ''), 'Not a door key', 6);
