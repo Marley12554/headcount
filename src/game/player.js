@@ -40,7 +40,7 @@ export class Player {
   look() {
     const sens = 0.0022 * (input.sens || 1);
     if (!this.lockLook && !this.invLook && !this.wheelLook && !this.camAnim) {
-      this.yaw -= input.mdx * sens;
+      const turn = input.mdx * sens; this.yaw -= this.lookLimit ? clamp(turn, -1.5, 1.5) : turn; // (held to a side, a flick mustn't come out on the other)
       this.pitch -= input.mdy * sens * (input.invert ? -1 : 1);
       this.pitch = clamp(this.pitch, -1.45, 1.42);
       if (this.lookLimit) {

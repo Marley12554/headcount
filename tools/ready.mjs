@@ -1,5 +1,5 @@
-// The 3, 2, 1 before play carries on. A phone that switches app, locks or takes a call and comes back without a reload; the
-// pause menu; what mustn't have it. While it counts nothing moves, you can look about, and it costs nothing afterwards.
+// The 3, 2, 1 before play carries on, after Continue on the title and only then. While it counts nothing moves, the view included, and
+// nothing pressed or dragged does anything. A phone that switches app, locks or takes a call, and every menu: straight on.
 // usage: npm run dev && CHROME_PATH=... node tools/ready.mjs
 import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
@@ -17,18 +17,31 @@ await ev(() => { const G = __G, g = G.game; window.requestAnimationFrame = () =>
   let hid = false; Object.defineProperty(document, 'hidden', { get: () => hid }); window.away = (v) => { hid = v; document.dispatchEvent(new Event('visibilitychange')); if (v) window.dispatchEvent(new Event('pagehide')); else window.dispatchEvent(new Event('pageshow')); }; });
 const St = () => window.S(), same = (a, c) => JSON.stringify([a.t, a.me, a.it, a.plan, a.planT, a.pa, a.playT]) === JSON.stringify([c.t, c.me, c.it, c.plan, c.planT, c.pa, c.playT]);
 const WAYS = { 'switched to another app and back': () => { away(true); }, 'screen locked, for ten minutes': () => { away(true); }, 'a call taken': () => { window.dispatchEvent(new Event('blur')); away(true); }, 'a call over the game, still in sight': () => { window.dispatchEvent(new Event('blur')); } };
+const put = () => ev(() => { const G = __G; G.game.paused = false; G.game.holdT = 0; G.game.goT = undefined; G.game.tp(20, 0, 9, 0); G.monster.putBack({ where: 'floor', L: 0, x: 33, z: 9.5, y: 0, yaw: -1.5 }); G.monster.brain.told({ where: 'floor', level: 0, x: 20, y: 0, z: 9 }, 'hunt', 'test'); G.input.letGo(); F(12); });
+// closing a menu, or coming back to the app: straight on, no count and no tape
 for (const [name, f] of Object.entries(WAYS)) {
-  await ev(() => { __G.input.keys = { KeyW: true, ShiftLeft: true }; F(10); }); const a = await ev(St); await ev(f); await ev(() => F(3)); const m = await ev(St); must(m.paused && same(a, m), `${name}: it waits`);
+  await put(); const a = await ev(St); await ev(f); await ev(() => F(3)); const m = await ev(St); must(m.paused && Math.abs(m.t - a.t) < 0.001, `${name}: it waits`);
   await ev(() => { away(false); F(3); }); must((await ev(St)).paused, '  back, and still waiting for you');
-  await page.evaluate(() => document.getElementById('resumeBtn').click()); await page.waitForTimeout(60);
-  const seen = []; let q; for (let i = 0; i < 6; i++) { await ev(() => { __G.input.keys = { KeyW: true, ShiftLeft: true, KeyE: true }; __G.input.pressed = { KeyE: true }; __G.input.mdx = 20; F(14); }); q = await ev(St); if (q.hold > 0) { seen.push(q.digit); if (!same(a, q)) must(false, '  something moved ' + JSON.stringify([a, q])); } }
-  must(seen.join('') === '332211' || new Set(seen).size === 3, `  three, two, one (${seen.join(' ')}), nothing moves, you can look about (${a.yaw} to ${q.yaw})`);
-  must(q.yaw !== a.yaw, '  looking works'); await ev(() => { while (__G.game.holdT > 0) F(1); F(12); }); const z = await ev(St);
-  const ran = Math.hypot(z.me[0] - a.me[0], z.me[1] - a.me[1]), came = Math.hypot(z.it[0] - a.it[0], z.it[1] - a.it[1]); must(!z.paused && z.t > a.t && z.t - a.t < 1 && ran > 0.3 && came > 0.3, `  then both go on at once: you ${ran.toFixed(1)} m, it ${came.toFixed(1)} m in ${(z.t - a.t).toFixed(2)} s`);
-  await ev(() => { const G = __G; G.game.tp(20, 0, 9, 0); G.monster.putBack({ where: 'floor', L: 0, x: 33, z: 9.5, y: 0, yaw: -1.5 }); G.monster.brain.told({ where: 'floor', level: 0, x: 20, y: 0, z: 9 }, 'hunt', 'test'); G.input.keys = {}; F(12); });
+  await ev(() => { document.getElementById('resumeBtn').click(); F(2); }); const q = await ev(St); must(!q.paused && !q.hold && !q.digit && q.t > m.t && q.it.join() !== m.it.join(), '  Resume, and it goes straight on');
 }
-// crouched when it was paused: still crouched when it goes on
-{ await ev(() => { __G.input.crouchLatch = true; F(20); __G.game.pause(); F(2); __G.game.resume(); F(30); }); const q = await ev(St); must(q.me[2] > 0.9 && q.hold > 0, `crouched, and still crouched while it counts (${q.me[2]})`); await ev(() => { __G.input.crouchLatch = false; __G.game.holdT = 0; F(3); }); }
-{ await ev(() => { __G.ui.showNote ? 0 : 0; __G.ui.reading = true; __G.game.pause(); __G.game.resume(); }); const q = await ev(St); must(q.hold === 0, 'not with a note open'); await ev(() => { __G.ui.reading = false; }); }
-{ const q = await ev(() => { window.draw = true; const G = __G; G.game.pause(); F(1); G.game.resume(); F(3); const on = !!G.renderer.tape.rt; window.draw = false; while (G.game.holdT > 0) F(1); F(16); window.draw = true; F(1); return { on, off: !G.renderer.tape.rt && !G.renderer.tape.on, cls: document.body.className }; }); must(q.on && q.off && !/tape/.test(q.cls), 'the tape look is there while it counts, and wholly gone after ' + JSON.stringify(q)); }
+for (const [name, open, shut] of [['the pause menu', () => { __G.game.pause(); }, () => { __G.game.resume(); }], ['the controls (H)', () => { __G.game.openControls(); }, () => { __G.game.closeControls(); }], ['your pockets', () => { __G.ui.toggleInv(); }, () => { __G.ui.toggleInv(); }]]) {
+  await put(); await ev(open); await ev(() => F(4)); await ev(shut); const a = await ev(St); await ev(() => F(2)); const q = await ev(St); must(!q.paused && !q.hold && !q.digit && q.t > a.t && !/tape/.test(await ev(() => document.body.className)), `${name}: closed, and straight on`);
+}
+// the count itself (after Continue on the title: that it comes then is saves.mjs's and quit.mjs's). Real keys, mouse and fingers
+const cdp = await page.context().newCDPSession(page), T = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, id]) => ({ x, y, id })) });
+const R = () => ev(() => { const G = __G, p = G.player, I = G.input; return { yaw: p.yaw, pitch: p.pitch, light: G.flashlight.on, crouch: I.crouchLatch, run: I.runLatch, inv: G.ui.invOpen, wheel: !!G.partner.wheelOpen, hot: G.ui.hotSel, hand: G.viewmodel ? 1 : 0, cam: G.cam.matrixWorld.elements.map((v) => +v.toFixed(5)).join() }; });
+await put(); await ev(() => { document.body.classList.add('playing'); __G.game.holdT = 3; F(1); }); const a = await ev(St), a2 = await R();
+const spots = await ev(() => Object.fromEntries([...document.querySelectorAll('#touch .tb')].map((e) => { const r = e.getBoundingClientRect(); return [e.id || e.dataset.act, r.width ? [r.x + r.width / 2, r.y + r.height / 2] : null]; }).filter((e) => e[1])));
+await T('touchStart', [[400, 60, 1]]); await T('touchMove', [[330, 90, 1]]); await ev(() => F(5));
+for (const [id, p] of Object.entries(spots)) if (!/pause/i.test(id)) { await T('touchStart', [[330, 90, 1], [...p, 2]]); await ev(() => F(1)); await T('touchEnd', [[330, 90, 1]]); await ev(() => F(1)); }
+await ev(() => { __G.input.locked = true; }); await page.keyboard.down('KeyW'); await page.keyboard.down('KeyE'); for (const k of ['KeyF', 'KeyI', 'KeyC', 'KeyZ', 'Digit1', 'KeyT']) { await page.keyboard.press(k); await ev(() => F(1)); }
+await ev(() => { for (let i = 0; i < 4; i++) { window.dispatchEvent(new MouseEvent('mousemove', { movementX: 60, movementY: 25, clientX: 200, clientY: 100 })); window.dispatchEvent(new WheelEvent('wheel', { deltaY: 120 })); window.dispatchEvent(new MouseEvent('mousedown', { button: 0 })); F(1); } });
+const b1 = await ev(St), b2 = await R(); must(b1.hold > 0 && same(a, b1), `counting (${b1.hold} s left), with ${Object.keys(spots).length} buttons, a drag, keys, the mouse and its wheel: nothing moves`); must(JSON.stringify(a2) === JSON.stringify(b2), '  the view, the flashlight, crouch, run, your pockets, his wheel and the hotbar neither ' + (JSON.stringify(a2) === JSON.stringify(b2) ? '' : JSON.stringify([a2, b2])));
+await T('touchMove', [[240, 120, 1]]);
+await ev(() => { while (__G.game.holdT > 0) F(1); }); const c2 = await R(); await ev(() => F(3)); const c1 = await ev(St), c3 = await R();
+must(Math.abs(c3.yaw - a2.yaw) < 0.001 && Math.abs(c3.pitch - a2.pitch) < 0.001 && c3.light === a2.light && !c3.inv && !c3.wheel && c3.crouch === a2.crouch, '  it ends: no jump of the view, and nothing goes off'); must(Math.hypot(c1.me[0] - a.me[0], c1.me[1] - a.me[1]) > 0.05 && c1.t > a.t, '  W held down all along walks'); void c2;
+await page.keyboard.up('KeyW'); await page.keyboard.up('KeyE'); await T('touchMove', [[200, 120, 1]]); await ev(() => F(1)); must(Math.abs((await R()).yaw - c3.yaw) > 0.05, '  and the finger still down turns the view from there'); await T('touchEnd', []);
+// pause while it counts, and back: what's left of the count
+{ await put(); const q = await ev(async () => { const g = __G.game; g.holdT = 3; F(30); __G.input.onPauseButton(); const p = g.paused; F(10); const h = g.holdT; g.resume(); F(1); return { p, h, go: g.holdT, digit: !!__G.renderer.tape.on }; }); must(q.p && q.h > 1.9 && q.go > 1.8 && q.go < q.h && q.digit, `the pause button works through it, and Resume counts what was left (${q.h.toFixed(1)} s)`); }
+{ await put(); const q = await ev(() => { window.draw = true; const G = __G; G.game.holdT = 3; F(3); const on = !!G.renderer.tape.rt; window.draw = false; while (G.game.holdT > 0) F(1); F(16); window.draw = true; F(1); return { on, off: !G.renderer.tape.rt && !G.renderer.tape.on, cls: document.body.className }; }); must(q.on && q.off && !/tape/.test(q.cls), 'the tape look is there while it counts, and wholly gone after'); }
 console.log(bad ? `FAILED ${bad}` : 'PASS'); await b.close(); process.exit(bad ? 1 : 0);

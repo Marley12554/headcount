@@ -74,6 +74,10 @@ export const input = {
   // cuts counts them, for something that does its work when you let go: this wasn't you letting go
   cuts: 0,
   letGo() { this.keys = {}; this.pressed = {}; this.mouseDown = this.clicked = this.rclicked = false; this.workBack = this.workPad = this.workFresh = false; this.padTap = null; this.cuts++; if (this.releaseTouches) this.releaseTouches(); if (this.onLetGo) this.onLetGo(); },
+  // the countdown after Continue is over (game.js, holding): what was held down through it does nothing, but for walking,
+  // which goes on from where the thumb or the keys are
+  still: () => false,
+  onlyWalk() { for (const k in this.keys) if (!/^(Key[WASDC]|Arrow|Shift|Control)/.test(k)) this.keys[k] = false; this.mouseDown = false; },
   // at the generator's controls (genpanel.js) the whole screen is something else on a phone: hold either side to look over that
   // shoulder, hold the middle to work. Held by finger, so one thumb can do each. workTouch is null anywhere else
   workTouch: null, workBack: false, workPad: false, workFresh: false, padUp: false, padTap: null, workIds: new Map(),
@@ -99,6 +103,8 @@ export const input = {
   lockKeys() {
     try { const k = navigator.keyboard; if (k && k.lock) k.lock(['KeyW', 'KeyT', 'KeyN']).catch(() => {}); } catch (e) { /* not in this browser */ }
   },
+  // the cursor over the hands-on jobs goes by the look setting too, but no faster than 10 did: past that you can't stop on anything
+  curSens() { return Math.min(4, this.sens || 1); },
   down(c) { return !!this.keys[c]; },
   hit(c) { return !!this.pressed[c]; },
   setTouchMode() {
@@ -127,7 +133,7 @@ export const input = {
       base.classList.remove('active'); base.classList.toggle('placed', placed); setKnob(0, 0);
     };
     const press = (b, down) => {
-      const k = b.dataset.k;
+      const k = b.dataset.k; if (down && b.dataset.act !== 'pause' && this.still()) return;
       b.classList.toggle('down', down);
       if (k) {
         if (down) { if (!this.keys[k]) this.pressed[k] = true; this.keys[k] = true; } else this.keys[k] = false;

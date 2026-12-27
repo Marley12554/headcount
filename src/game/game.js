@@ -231,7 +231,7 @@ export class Game {
     $('controlsBack').addEventListener('click', () => this.closeControls());
     $('controlsBtn').addEventListener('click', () => { $('pause').classList.add('hidden'); this.controlsFromPause = true; this.openControls(); });
     input.onLockChange = (locked) => {
-      if (locked) { $('clickcatch').classList.add('hidden'); $('pause').classList.add('hidden'); if (this.paused) this.ready(); this.paused = false; G.audio.setDuck(this.duck ?? 1, 0.1); return; }
+      if (locked) { $('clickcatch').classList.add('hidden'); $('pause').classList.add('hidden'); this.paused = false; this.sound(0.1); return; }
       if (this.controlsOpen) return;
       if (G.state === 'play' || G.state === 'cut') this.pause();
     };
@@ -241,6 +241,7 @@ export class Game {
     window.addEventListener('blur', () => { if (input.touchMode && (G.state === 'play' || G.state === 'cut') && !this.paused && this.started && !G.debug) this.pause(); });
     // Ctrl+W: the run is kept whatever they answer, and the game waits behind the question
     input.onLeaveAsked = () => { Save.saveNow(); this.pause(); };
+    input.still = () => this.holdT > 0 && G.state === 'play'; // (the countdown: nothing you press does anything, but pause)
     input.onPauseButton = () => { if ((G.state === 'play' || G.state === 'cut') && !this.paused) this.pause(); };
     // the page going out of sight may be the last it hears: keep the run first
     document.addEventListener('visibilitychange', () => { if (document.hidden) Save.saveNow(); });
@@ -300,7 +301,7 @@ export class Game {
     G.ui.fadeBlack(1, 0);
     G.state = 'play';
     if (saved) {
-      this.holdT = HOLD;
+      this.holdT = HOLD; this.sound(0.01);
     }
     this.duck = 1;
     G.player.updateCamera(0);
@@ -350,9 +351,8 @@ export class Game {
     $('controls').classList.add('hidden');
     // opened from the pause menu: back to it; otherwise straight back into the game
     if (this.controlsFromPause || this.settingsFromTitle) { this.controlsFromPause = false; $('pause').classList.remove('hidden'); return; }
-    if (this.paused) this.ready();
     this.paused = false;
-    G.audio.setDuck(this.duck ?? 1, 0.2);
+    this.sound(0.2);
     input.lock();
   }
   // a first play gets one line, no box: how to find the controls. It fades on its own
@@ -377,9 +377,8 @@ export class Game {
       return;
     }
     $('pause').classList.add('hidden');
-    if (this.paused) this.ready();
     this.paused = false;
-    G.audio.setDuck(this.duck ?? 1, 0.2);
+    this.sound(0.2);
     input.lock();
   }
   // ---------------- power ----------------
@@ -498,22 +497,22 @@ export class Game {
     }
   }
   // ---------------- per-frame ----------------
-  // after Continue, every time: once the view is up, three, two, one. Until then nothing moves, you, it, Clyde, the doors and
-  // the clocks included; you can only look about. So closing and opening the game again gains nobody a step, and where it is
+  // after Continue on the title, every time, and only then (closing a menu goes straight on: the user, Dec 2026): once the view is
+  // up, three, two, one. Until then it's a still picture: nothing moves, you, it, Clyde, the doors, the clocks and the view
+  // included, and what's pressed or dragged meanwhile is thrown away. So closing and opening the game again gains nobody a step, and where it is
   // when you come back is where it was
   holding(dt) {
     if (!(this.holdT > 0)) return false;
-    this.holdT -= dt; this.held = (this.held || 0) + dt;
-    if (this.holdT <= 0) { this.holdT = 0; this.goT = 0; return false; }
+    this.holdT -= dt; this.held = (this.held || 0) + dt; input.endFrame();
+    if (this.holdT <= 0) { this.holdT = 0; this.goT = 0; input.onlyWalk(); this.sound(0.15); return false; }
     G.t -= dt; // (its clocks stand still too)
     const p = G.player; p.zone = G.world.zoneFor(p.pos, p.zone);
-    if (!p.camAnim) { const k = p.shake; p.shake = 0; p.look(); p.updateCamera(0); p.shake = k; }
-    updateTweens(dt); if (G.monster) G.monster.rest(dt);
+    if (!p.camAnim) { const k = p.shake; p.shake = 0; p.updateCamera(0); p.shake = k; }
+    updateTweens(dt); if (G.monster) G.monster.rest(this.holdT > 3 ? dt : 0);
     return true;
   }
-  // three, two, one before play goes on from a pause. Not with a note or your things open (you're still reading, and the
-  // number would be behind it), and not in the middle of being caught
-  ready() { this.holdT = G.state === 'play' && this.started && !G.debug && !G.ui.reading && !G.ui.invOpen ? 3 : 0; }
+  // the building's sounds, back to where they should be: none of them while it counts (its own hush goes round this)
+  sound(tc) { G.audio.setDuck(this.holdT > 0 ? 0 : this.duck ?? 1, tc); }
   step(dt) {
     if (this.holding(dt)) return;
     const { world, player, flashlight, interact } = G;
@@ -568,9 +567,10 @@ export class Game {
     renderer.tape.set(tape ? this.holdT || 0 : 0, tape && !(this.holdT > 0) ? this.goT : 9);
     audio.tapeStatic(tape ? this.holdT || 0 : 0, tape);
     if (tape && this.holdT > 0 !== !!this.tapeOn) { this.tapeOn = this.holdT > 0; document.body.classList.toggle('tape', this.tapeOn); } else if (!tape && this.tapeOn) { this.tapeOn = false; document.body.classList.remove('tape'); }
+    const count = tape && this.holdT > 0 && this.holdT <= 3; // (the numbers are up: hands and lamps still too. Before that they're settling, behind the black)
     world.updateVisibility();
     ui.update(dt);
-    if (G.viewmodel) G.viewmodel.update(frozen ? 0 : dt);
+    if (G.viewmodel) G.viewmodel.update(frozen || count ? 0 : dt);
     if (G.highlight) G.highlight.update(dt);
     if (input.touchMode) {
       const playing = running && G.state === 'play';
@@ -597,12 +597,12 @@ export class Game {
       if (!lit) ext.hemi.intensity = 0.0;
       else if (zk === 'floor') ext.hemi.intensity = ext.hemi.intensity * (player.zone.floor.def.lightningMul ?? 0.5);
     }
-    lights.update(dt, cam.position, (fx) => world.fixtureVisible(fx));
+    lights.update(count ? 0 : dt, cam.position, (fx) => world.fixtureVisible(fx));
     if (audio.ok) {
       _up.set(0, 1, 0).applyQuaternion(cam.quaternion);
       audio.setListener(cam.position, player.fwd, _up);
       audio.buildStep(4); // the night insects, a few ms a frame until they are all made
-      this.ambience(dt);
+      this.ambience(count ? 0 : dt);
     }
     renderer.render(G.scene, cam, G.t + (this.held || 0));
     input.endFrame();

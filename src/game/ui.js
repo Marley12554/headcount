@@ -142,7 +142,7 @@ export class UI {
       this.hotKey = key;
       hb.innerHTML = items.map((it, i) => `<div class="hs${KEYS[it.id] ? ' keyed' : ''}" data-i="${i}"${KEYS[it.id] ? ` style="--kc:${KEYS[it.id].css}"` : ''}><b>${i + 1}</b>${this.slotPic(it)}${keySvg(it.id)}</div>`).join('');
       hb.classList.toggle('empty', !items.length);
-      if (!this.hotWired) { this.hotWired = true; hb.addEventListener('click', (e) => { const s = e.target.closest('.hs'); if (s) this.pickHot(+s.dataset.i); }); }
+      if (!this.hotWired) { this.hotWired = true; hb.addEventListener('click', (e) => { const s = e.target.closest('.hs'); if (s && !input.still()) this.pickHot(+s.dataset.i); }); }
       // keep what's in hand where it now sits; if it got used up, hands go back to just the flashlight
       let sel = G.held ? items.findIndex((i) => i.id === G.held) : -1;
       if (items.length > prev.length && this.hotPrimed) sel = items.length - 1; // what you just took
@@ -269,14 +269,14 @@ export class UI {
   }
   // where the work cursor is this instant (px): where it's drawn, and what the mouse has moved since
   cursorAt() {
-    const W = view.w, H = view.h, k = (input.sens || 1) / 2.4, on = (v) => Math.min(1, Math.max(0, v)); if (!input.locked && input.cx !== undefined) return [input.cx, input.cy];
+    const W = view.w, H = view.h, k = input.curSens() / 2.4, on = (v) => Math.min(1, Math.max(0, v)); if (!input.locked && input.cx !== undefined) return [input.cx, input.cy];
     return [on(this.vcx + input.mdx / W * k) * W, on(this.vcy + input.mdy / H * k) * H];
   }
   showCursor(on) { this.vc.style.display = on ? 'block' : 'none'; if (on) { this.vcx = 0.5; this.vcy = 0.55; } }
   moveCursor(k = 1) {
     if (!input.locked && input.cx !== undefined) { this.vcx = input.cx / view.w; this.vcy = input.cy / view.h; } // (the page couldn't take the mouse)
-    else this.vcx = Math.min(1, Math.max(0, this.vcx + input.mdx / view.w * (input.sens || 1) * k));
-    if (input.locked || input.cx === undefined) this.vcy = Math.min(1, Math.max(0, this.vcy + input.mdy / view.h * (input.sens || 1) * k));
+    else this.vcx = Math.min(1, Math.max(0, this.vcx + input.mdx / view.w * input.curSens() * k));
+    if (input.locked || input.cx === undefined) this.vcy = Math.min(1, Math.max(0, this.vcy + input.mdy / view.h * input.curSens() * k));
     this.vc.style.left = this.vcx * 100 + '%'; this.vc.style.top = this.vcy * 100 + '%';
   }
   fadeBlack(v, ms = 200) { this.black.style.transition = `opacity ${ms}ms`; this.black.style.opacity = v; }
