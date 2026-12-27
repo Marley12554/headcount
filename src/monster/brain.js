@@ -437,7 +437,9 @@ export class Brain extends Nav {
     if (spot && K.saw) {
       if (HIDING.state === 'in' || !this.vis) {
         const st = this.ripFrom(spot);
-        if (mo.level === spot.level && Math.hypot(st.x - mo.pos.x, st.z - mo.pos.z) < 0.5) { this.rip = { t: 0, spot }; return this.doRip(dt); }
+        // (there, or as near as it's going to get: it has come for you, and it isn't going to stand about outside)
+        const far = mo.level === spot.level ? Math.hypot(st.x - mo.pos.x, st.z - mo.pos.z) : 9; pd.atIt = far < 1.6 ? (pd.atIt || 0) + dt : 0;
+        if (far < 0.5 || far < 0.9 && this.legs && this.arrived() || pd.atIt > 1.6 && !mo.doorWait) { this.rip = { t: 0, spot }; return this.doRip(dt); }
         if (!this.legs || this.arrived() || (pd.reT -= dt) <= 0) { pd.reT = 0.6; if (!this.go({ where: 'floor', level: spot.level, x: st.x, z: st.z }, { speed: this.speed(), stopAt: 0.3, run: true })) { K.saw = null; return; } }
         this.goOpts.speed = this.speed() * (Math.hypot(spot.front.x - mo.pos.x, spot.front.z - mo.pos.z) < 3 ? 0.6 : 1); this.walk(dt); return;
       }
