@@ -432,8 +432,9 @@ export class Brain extends Nav {
     if (this.rip) return this.doRip(dt);
     if (spot && K.saw) {
       if (HIDING.state === 'in' || !this.vis) {
-        if (mo.level === spot.level && Math.hypot(spot.front.x - mo.pos.x, spot.front.z - mo.pos.z) < 0.55) { this.rip = { t: 0, spot }; return this.doRip(dt); }
-        if (!this.legs || this.arrived() || (pd.reT -= dt) <= 0) { pd.reT = 0.6; if (!this.go({ where: 'floor', level: spot.level, x: spot.front.x, z: spot.front.z }, { speed: this.speed(), stopAt: 0.3, run: true })) { K.saw = null; return; } }
+        const st = this.ripFrom(spot);
+        if (mo.level === spot.level && Math.hypot(st.x - mo.pos.x, st.z - mo.pos.z) < 0.5) { this.rip = { t: 0, spot }; return this.doRip(dt); }
+        if (!this.legs || this.arrived() || (pd.reT -= dt) <= 0) { pd.reT = 0.6; if (!this.go({ where: 'floor', level: spot.level, x: st.x, z: st.z }, { speed: this.speed(), stopAt: 0.3, run: true })) { K.saw = null; return; } }
         this.goOpts.speed = this.speed() * (Math.hypot(spot.front.x - mo.pos.x, spot.front.z - mo.pos.z) < 3 ? 0.6 : 1); this.walk(dt); return;
       }
     }
@@ -443,7 +444,7 @@ export class Brain extends Nav {
     if (isP && d < 2.1 && dy < 1.25 && mo.level === ROOF && atTheGate(p.pos) && Math.abs(mo.pos.x - p.pos.x) < 0.7 && near && !mo.blockedTo(p.pos)) { mo.kill(); return; }
     const free = !hidden() || !isP;
     if (free && d < 1.05 && dy < 1.2 && near && !(isP && inSafe(p)) && !mo.blockedTo(prey.pos)) { if (isP) mo.kill(); else mo.takePartner(prey); return; }
-    if (free && vis && d < 2.7 && dy < 0.8 && G.t - (this.lungeT ?? -9) > 2.6 && this.where === 'floor' && mo.floor && mo.floor.grid.walkLine(mo.pos.x, mo.pos.z, prey.pos.x, prey.pos.z) && !mo.blockedTo(prey.pos)) { this.lunge = { t: 0, prey }; this.lungeT = G.t; emit('mon:lunge', { who: mo.prey }); return; }
+    if (free && vis && d < 2.95 && dy < 0.8 && G.t - (this.lungeT ?? -9) > 2.6 && this.where === 'floor' && mo.floor && mo.floor.grid.walkLine(mo.pos.x, mo.pos.z, prey.pos.x, prey.pos.z) && !mo.blockedTo(prey.pos)) { this.lunge = { t: 0, prey }; this.lungeT = G.t; emit('mon:lunge', { who: mo.prey }); return; }
     // gone into the one place it can't follow: it knows where that is, and that's all the good it does it
     if (isP && inSafe(p) && !this.vis && (pd.safeT = (pd.safeT || 0) + dt) > 0.8 && this.where === 'floor' && mo.level === p.zone.level && (this.arrived() || d < 4.5)) {
       this.stand(dt); mo.yaw = dampAngle(mo.yaw, Math.atan2(p.pos.x - mo.pos.x, p.pos.z - mo.pos.z), 5, dt); if (!pd.out) { pd.out = G.t; this.sniff(); }
@@ -489,12 +490,18 @@ export class Brain extends Nav {
     const mo = this.mo, L = this.lunge, bd = mo.body, prey = L.prey, p = G.player, dx = prey.pos.x - mo.pos.x, dz = prey.pos.z - mo.pos.z, d = Math.hypot(dx, dz) || 1;
     L.t += dt; this.encShake = 0.014; bd.gait = 'run'; bd.lunge = clamp(L.t / 0.12, 0, 1);
     const end = () => { this.lunge = null; bd.lunge = 0; this.pd.reT = 0; this.legs = null; };
-    if (d < 1.0 && Math.abs(prey.pos.y - mo.pos.y) < 1.2 && G.state === 'play' && !(prey === p && (hidden() || inSafe(p))) && !mo.blockedTo(prey.pos)) { end(); if (prey === p) mo.kill(); else mo.takePartner(prey); return; }
+    if (d < 1.28 && Math.abs(prey.pos.y - mo.pos.y) < 1.2 && G.state === 'play' && !(prey === p && (hidden() || inSafe(p))) && !mo.blockedTo(prey.pos)) { end(); if (prey === p) mo.kill(); else mo.takePartner(prey); return; }
     if (L.t < 0.12) { mo.yaw = dampAngle(mo.yaw, Math.atan2(dx, dz), 16, dt); L.ux = dx / d; L.uz = dz / d; mo.move(L.ux * bd.speed * dt * 0.8, L.uz * bd.speed * dt * 0.8); return; }
     // (it can bend its way a little after you, no more)
     const k = 1 - Math.exp(-3 * dt); L.ux += (dx / d - L.ux) * k; L.uz += (dz / d - L.uz) * k; const l = Math.hypot(L.ux, L.uz) || 1, sp = 8.4, x0 = mo.pos.x, z0 = mo.pos.z;
     mo.move(L.ux / l * sp * dt, L.uz / l * sp * dt); mo.yaw = dampAngle(mo.yaw, Math.atan2(L.ux, L.uz), 12, dt); bd.speed = sp;
     if (L.t > 0.5 || Math.hypot(mo.pos.x - x0, mo.pos.z - z0) < sp * dt * 0.3) { end(); bd.speed = 2; mo.waitT = 0.25; }
+  }
+  // where it stands to get at a hiding place: back from it by the length of its neck, as far as there's floor
+  ripFrom(s) {
+    if (s.ripAt) return s.ripAt; const g = G.world.floors.get(s.level).grid, ux = s.front.x - s.at.x, uz = s.front.z - s.at.z, l = Math.hypot(ux, uz) || 1; let b = { x: s.front.x, z: s.front.z };
+    for (let k = 0.1; k <= 0.85; k += 0.1) { const x = s.front.x + ux / l * k, z = s.front.z + uz / l * k; if (!g.walkLine(s.front.x, s.front.z, x, z)) break; b = { x, z }; }
+    return (s.ripAt = b);
   }
   // the door of the place it saw you get into, torn open; and you with it
   doRip(dt) {
@@ -504,7 +511,7 @@ export class Brain extends Nav {
     if (HIDING.inside !== s && R.t < 0.3 && this.vis) { this.rip = null; bd.rip = 0; this.k.saw = null; this.pd.reT = 0; return; }
     if (R.t < 0.62) return;
     this.rip = null; bd.rip = 0; this.k.saw = null;
-    if (HIDING.inside === s && G.state === 'play') { HIDING.release && HIDING.release(); mo.kill(); } else { this.pd.reT = 0; if (!this.vis) this.lost('nobody in there'); }
+    if (HIDING.inside === s && G.state === 'play') mo.kill(); else { this.pd.reT = 0; if (!this.vis) this.lost('nobody in there'); }
   }
 
   // ================= after =================

@@ -38,13 +38,14 @@ function skinTexture() {
 function skinMaterial() {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.5, metalness: 0 }), tex = skinTexture();
   m.onBeforeCompile = (s) => {
-    s.uniforms.uSkin = { value: tex };
+    s.uniforms.uSkin = { value: tex }; s.uniforms.uHead = { value: new THREE.Vector3(...J.head) };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBP; varying vec3 vBN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBP = position; vBN = normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D uSkin; varying vec3 vBP; varying vec3 vBN; float skinH; float skinB;
+      uniform sampler2D uSkin; uniform vec3 uHead; varying vec3 vBP; varying vec3 vBN; float skinH; float skinB;
       float triSkin(vec3 p, vec3 n) { vec3 w = pow(abs(n), vec3(4.0)); w /= w.x + w.y + w.z; return texture2D(uSkin, p.zy).r * w.x + texture2D(uSkin, p.xz).r * w.y + texture2D(uSkin, p.xy).r * w.z; }`)
       .replace('#include <color_fragment>', `float hA = triSkin(vBP * 3.1, vBN); skinB = hA; skinH = hA * 0.6 + triSkin(vBP * 9.7 + 0.37, vBN) * 0.4;
-        diffuseColor.rgb *= vColor.rgb * mix(0.62, 1.38, skinH);`)
+        diffuseColor.rgb *= vColor.rgb * mix(0.62, 1.38, skinH);
+        diffuseColor.rgb *= mix(0.46, 1.0, smoothstep(0.42, 0.20, distance(vBP, uHead)));  // (the face is what catches the light: the rest of it is years of dirt)`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vColor.a + (0.5 - skinH) * 0.35, 0.2, 1.0);')
       .replace('#include <normal_fragment_maps>', `{ vec3 sX = dFdx(vViewPosition), sY = dFdy(vViewPosition); vec3 R1 = cross(sY, normal), R2 = cross(normal, sX); float det = dot(sX, R1) * faceDirection;
         vec2 dH = vec2(dFdx(skinB), dFdy(skinB)) * 0.0065; vec3 gr = sign(det) * (dH.x * R1 + dH.y * R2); normal = normalize(abs(det) * normal + gr); }`);

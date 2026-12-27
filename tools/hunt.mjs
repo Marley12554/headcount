@@ -64,6 +64,36 @@ const T = {
       out.push({ L, how, n, caught, tc, lost, away, still: +still.toFixed(1), why, bug, hid: how === 'runs, hides' ? `; hid ${hidN}, caught there ${hidC} (seen going in ${hidSeen}, of them caught ${hidSC})` : '', slow: Math.round(100 * slow / Math.max(1, mv)) }); } return out; }, [num('n', 6), num("d", 9), has("floor0") ? [0] : [-1, 0, 1, 2]]);
     for (const r of rows) console.log(`${(r.how === 'stands there' && r.caught < r.n) || r.still > 2 ? 'FAIL ' : ''}chase floor ${r.L}, ${r.how}: caught ${r.caught} of ${r.n} (${r.tc.join(' ')} s), gave up ${r.lost}, still going ${r.away} ${r.why.join(' | ')}${r.hid}; stood longest ${r.still} s; runner slow ${r.slow}%${r.bug ? '\n   STOOD ' + r.bug : ''}`);
   },
+  // hiding: seen getting in, it comes and opens that one. Not seen, it never does, however close it searches
+  async hide() {
+    const list = await ev(() => { for (const [, f] of __G.world.floors) for (const d of f.doors) if (d.lock && d.lock.type !== 'jammed') { d.lock = null; d.monsterOk = true; } else if (!d.lock) d.monsterOk = true; return __G.hiding.spots.map((s) => s.id); }); let bad = 0; const res = [];
+    const slice = (A.find((a) => a.startsWith('part=')) || 'part=1/1').slice(5).split('/').map(Number);
+    for (const [i, id] of list.entries()) { if (A.some((a) => a.startsWith('id=') && !a.slice(3).split(',').includes(id))) continue; if (i % slice[1] !== slice[0] - 1) continue;
+      const r = await ev((id) => {
+        const G = __G, mo = G.monster, B = mo.brain, H = G.hiding, s = H.spots.find((q) => q.id === id), g = G.world.floors.get(s.level).grid, C = mo.candidates(s.level).all, f = s.front, out = {};
+        const los = (c) => !g.losBlocked(c[0], 1.6, c[1], f.x, 1.2, f.z), at = (c) => Math.hypot(c[0] - f.x, c[1] - f.z), pick = (lo, hi, sees) => { const o = C.filter((c) => at(c) > lo && at(c) < hi && los(c) === sees); return o.length ? o[Math.floor(Math.random() * o.length)] : null; };
+        const go = (c, kind) => { if (s.broken && s.mend) s.mend(); fresh(s.level, f.x, f.z, s.yaw); put(s.level, c[0], c[1], Math.atan2(f.x - c[0], f.z - c[1])); };
+        const a = pick(3, 9, true); out.seen = 'no view of it';
+        if (a) { go(a); B.believe({ who: 'player', where: 'floor', level: s.level, x: f.x, y: s.y, z: f.z, kind: 'seen', vx: 0, vz: 0 }); B.lastSee = G.t; B.hunt('player', 'test'); G.game.sim(0.15); const ok = H.enter(s), t0 = G.t; let t = 0; while (t < 25 && mo.state !== 'kill') { G.game.sim(1 / 30); t += 1 / 30; } out.seen = !ok ? 'would not let you in' : mo.state === 'kill' ? +(G.t - t0).toFixed(1) : 'NOT TAKEN'; out.how = EV.some((e) => e.n === 'mon:rip') ? 'opened' : 'grabbed'; G.game.sim(8); }
+        const n = pick(6, 14, false); out.unseen = 'nowhere out of view'; s.broken = false;
+        if (n) { const D = G.deaths; go(n); G.game.sim(0.1); const ok = H.enter(s); G.game.sim(1.3); put(s.level, n[0], n[1], 0); const sx = (n[0] + f.x) / 2, sz = (n[1] + f.z) / 2; B.believe({ who: 'player', where: 'floor', level: s.level, x: sx, y: s.y, z: sz, kind: 'seen', vx: f.x - sx, vz: f.z - sz }); B.setPlan('search', 'test', { force: true }); let near = 99, t = 0, end = null; while (t < 60 && mo.state !== 'kill') { G.game.sim(1 / 30); t += 1 / 30; if (mo.level === s.level) near = Math.min(near, Math.hypot(mo.pos.x - f.x, mo.pos.z - f.z)); if (end === null && B.plan === 'patrol') end = +t.toFixed(0); }
+          out.unseen = !ok ? 'would not let you in' : mo.state === 'kill' || G.deaths !== D ? 'TAKEN' : 'safe'; out.near = +near.toFixed(1); out.end = end; if (H.inside) H.release(); }
+        return out;
+      }, id);
+      const f = r.seen === 'NOT TAKEN' || r.unseen === 'TAKEN' || /would/.test(r.seen + r.unseen); bad += f; res.push(r); console.log(`${f ? 'FAIL' : 'ok  '} ${id}: seen getting in: ${typeof r.seen === 'number' ? `${r.how} after ${r.seen} s` : r.seen}; not seen: ${r.unseen}, it came as near as ${r.near} m, gave up after ${r.end} s`); }
+    console.log(`== hide: ${bad ? bad + ' FAILED' : 'all ok'}; searched right by you in ${res.filter((r) => r.near < 1.6).length} of ${res.length}`);
+  },
+  // out of a hiding place while it's about: with it in plain view, it's on you; and it looks where it last had you
+  async search() {
+    const r = await ev(() => {
+      const G = __G, mo = G.monster, B = mo.brain, H = G.hiding; let n = 0, got = 0, ends = [], far = [];
+      for (const s of H.spots) { const g = G.world.floors.get(s.level).grid, f = s.front, c = mo.candidates(s.level).all.find((c, i) => i % 3 === n % 3 && Math.hypot(c[0] - f.x, c[1] - f.z) > 2.5 && Math.hypot(c[0] - f.x, c[1] - f.z) < 7 && !g.losBlocked(c[0], 1.6, c[1], f.x, 1.2, f.z)); if (!c) continue;
+        fresh(s.level, f.x, f.z, s.yaw); s.broken = false; put(s.level, ...[...mo.candidates(s.level).all].sort((a, b) => Math.hypot(b[0] - f.x, b[1] - f.z) - Math.hypot(a[0] - f.x, a[1] - f.z))[0], 0); if (!H.enter(s)) continue; G.game.sim(1.2);
+        put(s.level, c[0], c[1], Math.atan2(f.x - c[0], f.z - c[1])); B.setPlan('patrol', 'test', { force: true, pause: 60 }); n++; H.leave(); let t = 0; while (t < 6 && B.plan !== 'hunt' && mo.state !== 'kill') { G.game.sim(1 / 30); t += 1 / 30; } if (B.plan === 'hunt' || mo.state === 'kill') got++; if (H.inside) H.release(); }
+      return { n, got };
+    });
+    console.log(`${r.got >= r.n * 0.8 ? 'ok  ' : 'FAIL'} out of a hiding place in front of it: on to you ${r.got} of ${r.n}`);
+  },
 };
 for (const k of run) { if (!T[k]) continue; const t = Date.now(); await T[k](); console.log(`(${k}: ${((Date.now() - t) / 1000).toFixed(0)} s)`); if (has('log')) console.log((await ev(() => __G.monster.brain.log.slice(-60))).join('\n')); }
 await close(); process.exit();

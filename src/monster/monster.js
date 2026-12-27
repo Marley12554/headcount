@@ -188,7 +188,7 @@ export class Monster {
   // the room, and where there isn't any it stands up straighter over them
   standOff(e, yaw) {
     const f = this.brain.where === 'floor' && this.floor, h = f && f.grid.raycast(e.x, e.y - f.y, e.z, -Math.sin(yaw), 0, -Math.cos(yaw), 1.9);
-    return clamp((h ? h.t : 1.9) - 0.4, 0.8, 1.42);
+    return clamp((h ? h.t : 1.9) - 0.25, 1.2, 1.42);
   }
   // its first place: up above, well away from the bay you come in by, before anyone is inside. From then on it only ever walks
   spawn() {
@@ -424,7 +424,7 @@ export class Monster {
   kill() {
     if (this.state === 'kill' || this.state === 'carry') return;
     const p = G.player, sf = p.zone && p.zone.floor && p.zone.floor.safe; if (sf && p.pos.x > sf[0] && p.pos.x < sf[2] && p.pos.z > sf[1] && p.pos.z < sf[3]) return;
-    if (G.hiding.inside && G.hiding.release) G.hiding.release();
+    const hid = G.hiding.inside; if (hid && G.hiding.release) G.hiding.release();
     this.brain.onKill('player');
     this.setState('kill', { kind: 'kill' });
     G.state = 'cut';
@@ -433,7 +433,9 @@ export class Monster {
     const b = this.body;
     const e = this.eye(new THREE.Vector3());
     const yaw0 = p.yaw, pitch0 = p.pitch;
-    const tgtYaw = Math.atan2(-(this.pos.x - p.pos.x), -(this.pos.z - p.pos.z));
+    // out of a hiding place: hauled out of it, to where you'd have stood in front of it
+    if (hid) { this.enc.drag = { x0: p.pos.x, z0: p.pos.z, e0: p.eye, x: hid.front.x, z: hid.front.z }; e.set(hid.front.x, p.pos.y + 1.55, hid.front.z); }
+    const tx = hid ? hid.front.x : p.pos.x, tz = hid ? hid.front.z : p.pos.z, tgtYaw = hid && Math.hypot(this.pos.x - tx, this.pos.z - tz) < 0.3 ? Math.atan2(p.pos.x - tx, p.pos.z - tz) : Math.atan2(-(this.pos.x - tx), -(this.pos.z - tz));
     let t = 0; const c0 = G.cam.position.clone(), fov0 = p.baseFov;
     this.enc.turn = this.openWay(e, tgtYaw); this.enc.dist = this.standOff(e, tgtYaw + this.enc.turn);
     this.enc.up = this.headroom(e.x, e.y, e.z, K_RAISE); this.enc.lift = 0;
@@ -473,6 +475,7 @@ export class Monster {
     // a jolt as it takes hold, steady while it lifts you, and then the scream shakes everything
     p.encShake = t < 0.2 ? 0.03 : t < K_SCREAM ? 0.005 : lerp(0.02, 0.05, clamp((t - K_SCREAM) / (K_BLACK - K_SCREAM), 0, 1));
     E.lift = E.up * smooth((t - K_LIFT) / (K_SCREAM - K_LIFT));
+    if (E.drag) { const D = E.drag, k = smooth(t / 0.26); p.pos.x = lerp(D.x0, D.x, k); p.pos.z = lerp(D.z0, D.z, k); p.eye = lerp(D.e0, 1.55, k); }
     const e = this.eye(new THREE.Vector3()); e.y += E.lift;
     let dx = this.pos.x - p.pos.x, dz = this.pos.z - p.pos.z; const d = Math.hypot(dx, dz) || 1;
     // no room for its face where it is (it had you up against a wall): it swings round to where there is
