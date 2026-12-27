@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Builder } from '../world/builder.js';
 import { hide } from '../game/hiding.js';
 import { foot, wallReg } from '../world/props.js';
-import { defineMat } from '../render/materials.js';
+import { M, defineMat } from '../render/materials.js';
 
 const place = (x, z, rot) => { const c = Math.cos(rot), s = Math.sin(rot); return (lx, lz) => ({ x: x + lx * c + lz * s, z: z - lx * s + lz * c }); };
 // the box [x0, y0, z0, x1, y1, z1] round a local one
@@ -57,11 +57,13 @@ export function boxHide(floor, B, g, o) {
     if (o.leafExtra) o.leafExtra(LB, q, lw, dh);
     LB.finish(pv); root.add(pv); leaves.push([pv, q]);
   }
+  // the inside of a door, its handle: not drawn from across the building
+  const small = []; for (const [pv] of leaves) pv.traverse((m) => { if (m.isMesh && m.material === M('hide_in')) { m.castShadow = false; small.push(m); } else if (m.isMesh && handle && m.material === M(handle) && handle !== mat) small.push(m); });
   floor.group.add(root);
   foot(g, x, z, w, d + 0.06, rot, h);
   const F = at(0, -H2 - stand), A = at(o.ax || 0, o.az ?? -0.06);
   return hide(floor, {
-    id, kind, mat: o.sound || 'metal', front: { x: F.x, z: F.z }, at: { x: A.x, y: 0, z: A.z }, eye, yaw: wrap(rot), door: true, rest: o.rest ?? 0.09, obj: root, reach: o.reach || 1.95,
+    id, kind, mat: o.sound || 'metal', front: { x: F.x, z: F.z }, at: { x: A.x, y: 0, z: A.z }, eye, yaw: wrap(rot), door: true, rest: o.rest ?? 0.09, obj: root, small, reach: o.reach || 1.95,
     look: { range: 0.75, up: 0.45, down: 0.5, lean: 0.07, ...(o.look || {}) },
     hit: boxOf(at, -w / 2, -H2 - 0.09, w / 2, H2, 0.05, h),
     set(k) { leaves.forEach(([pv, q], i) => { pv.rotation.y = q * swing * (two && k < 0.12 ? k * (i ? 0.35 : 1) : k); }); },

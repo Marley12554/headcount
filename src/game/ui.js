@@ -185,7 +185,7 @@ export class UI {
       if (this.readT > 0.35 && (input.hit('KeyE') || input.clicked || input.hit('Escape') || moved)) this.closeNote();
     }
     // inventory: I (or the bag button) opens and closes it; the game keeps running behind it
-    if (input.hit('KeyI') && G.state === 'play' && !G.atWork) this.toggleInv();
+    if (input.hit('KeyI') && G.state === 'play' && !G.atWork && !G.player.hiding) this.toggleInv();
     if (this.invOpen) {
       if (G.state !== 'play' || G.game.paused) this.toggleInv(false);
       else if (!input.touchMode) {

@@ -152,6 +152,7 @@ let fill = null; const _r = new THREE.Vector3();
 export function update(dt) {
   const p = G.player, s = HIDING.inside;
   for (const q of HIDING.spots) {
+    if (q.small && p) { const near = Math.abs(p.pos.y - q.y) < 3 && Math.hypot(p.pos.x - q.mid.x, p.pos.z - q.mid.z) < 9; if (near !== q.near) { q.near = near; for (const m of q.small) m.visible = near; } }
     if (q.tearing) {
       q.tearing += dt; const u = clamp(q.tearing / 0.33, 0, 1);
       q.set(lerp(q.k0, 1.12, u * u * (3 - 2 * u)) + (u < 1 ? Math.sin(u * 50) * 0.02 : 0)); if (q.tilt) q.tilt(clamp((u - 0.4) / 0.6, 0, 1));
