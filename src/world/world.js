@@ -1,6 +1,7 @@
 // World: owns floors, stairwell, elevator, exterior. Picks the zone the player is in,
 // decides what gets drawn, and answers raycasts / sight checks in world coordinates.
-import { ROOF } from './tower.js';
+import { ROOF, EXEC } from './tower.js';
+import { lampLit } from './litroom.js';
 import { catchShadows } from '../render/shadows.js';
 import * as THREE from 'three';
 import { G } from '../game/state.js';
@@ -190,7 +191,8 @@ export class World {
     if (this.ext) {
       this.ext.setVisible(extVis, shellVis);
       // a floor's gondola opening shows that floor's rooms when they're drawn, and a pane when they aren't
-      if (this.ext.plugs) for (const [m, L] of this.ext.plugs) m.visible = !vis.has(L);
+      const lit = !!this.ext.room && lampLit(); if (this.ext.room) this.ext.room.visible = lit && !vis.has(EXEC); // (the one lit window: the room itself)
+      if (this.ext.plugs) for (const [m, L] of this.ext.plugs) m.visible = L === 'room' ? !lit || vis.has(EXEC) : !vis.has(L) && !(lit && L === EXEC);
     }
     this.stairVis = this.stairs.some((s) => s.vis); this.carVis = carVis; this.extVis = extVis; this.shellVis = shellVis;
   }

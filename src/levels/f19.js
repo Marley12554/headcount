@@ -1,5 +1,5 @@
 // 19: Executive. Carpet, walnut and glass. Every office looks onto the corridor and the corridor looks into
-// every office. Haverly's corner office is the only room with solid walls, and the only one with a light on.
+// every office. Haverly's corner office is the only room with solid walls, and the only one with a light on when you first see the place from the road (world/litroom.js).
 import { EXEC, floorName } from '../world/tower.js';
 import * as THREE from 'three';
 import { keyMat, plateMat } from '../game/keycolors.js';
@@ -13,6 +13,7 @@ import { note, sign, plate, tween, wait, readNote, takeIntoHand } from '../game/
 import { heldModel } from '../game/viewmodel.js';
 import { coreDressing, emergency, screen, camPath } from './common.js';
 import { mulberry32, clamp, easeInOut } from '../util.js';
+import { OFFICE_LIGHTS } from '../world/officelights.js';
 
 const FN = 0, FS = Math.PI, FE = -Math.PI / 2, FW = Math.PI / 2;
 const H = 3.0;
@@ -33,6 +34,7 @@ defineMat('bottle_c', () => new THREE.MeshStandardMaterial({ color: 0x9a9890, ro
 defineMat('backdrop', () => new THREE.MeshStandardMaterial({ color: 0x77797b, roughness: 0.95, side: THREE.DoubleSide }));
 defineMat('softbox', () => new THREE.MeshStandardMaterial({ color: 0xcfcfcf, roughness: 0.9 }));
 defineMat('lantern', () => new THREE.MeshStandardMaterial({ color: 0xffe2b0, emissive: 0xffa850, emissiveIntensity: 2.2, roughness: 0.3, transparent: true, opacity: 0.92 }));
+defineMat('opal_dead', () => new THREE.MeshStandardMaterial({ color: 0x9a968c, roughness: 0.45 }));
 defineMat('fireglass', () => new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.05, metalness: 0.2 }));
 defineMat('polo', () => new THREE.MeshStandardMaterial({ color: 0x1d3e6a, roughness: 0.9 }));
 defineMat('cake_old', () => new THREE.MeshStandardMaterial({ color: 0x8a8264, roughness: 0.95 }));
@@ -64,7 +66,7 @@ export const f19 = {
     const inCEO = p.x > 36.5 && p.z < 8.5;
     return { room: inCEO ? 0.05 : 0.09, hum: G.flag('power') ? 0.008 : 0, wind: inCEO ? 0.16 : 0.12 };
   },
-  // Haverly's door has frosted sidelights; the lantern behind them is the only warm light on the floor
+  // Haverly's door has frosted sidelights
   frosted: (cx, cz) => cz === 8 && (cx === 40 || cx === 42),
   // the COO's glass front was put through from the corridor side
   breakable: (cx, cz) => cz === 5 && (cx === 10 || cx === 11),
@@ -448,13 +450,16 @@ function haverlyOffice(floor, B, g, r) {
   // his jacket over the chair back
   B.push(41.3, 0, 1.55, 0.35); B.box('coat', 0, 0.62, 0.32, 0.6, 0.62, 0.06, 0, 0.12); B.box('coat', 0.3, 0.3, 0.3, 0.12, 0.55, 0.05, 0, 0.1, 0.1); B.pop();
   rug(B, 41.5, 3.6, 4.6, 3.6);
-  // the lantern: battery, warm, his only light. It is what the street sees.
+  // the lantern: battery, warm. It went out with the ceiling lights, as you walked up to the building (world/litroom.js)
   const lx = 40.62, lz = 2.6;
   B.cyl('steel_dark', lx, 0.79, lz, 0.07, 0.08, 0.06, 12);
   B.cyl('lantern', lx, 0.9, lz, 0.055, 0.055, 0.16, 12);
   B.cyl('steel_dark', lx, 1.0, lz, 0.06, 0.05, 0.04, 12);
   B.geo('steel_dark', new THREE.TorusGeometry(0.05, 0.006, 6, 14, Math.PI), lx, 1.02, lz, 0);
   floor.fixture({ x: lx, y: 0.98, z: lz, color: 0xffa860, intensity: 2.4, dist: 8.5, on: () => !G.flag('lampOut'), flicker: 'steady', mat: M('lantern'), matInt: 2.2 });
+  // his ceiling lights: opal bowls on brass rims. On when you first see the place from the road, and out before you're
+  // in (world/litroom.js lights them there); up here they're always dead
+  for (const [cx, cz] of OFFICE_LIGHTS) { B.cyl('brass', cx, 2.985, cz, 0.25, 0.25, 0.03, 28); B.cyl('opal_dead', cx, 2.94, cz, 0.215, 0.15, 0.08, 28); }
   // the letter, the console, empty bottles, a blanket on the couch
   note(floor, 'f19_letter', 41.2, 0.758, 2.45, { ry: Math.PI - 0.12 });
   // what it is: the face they made, and the badge nobody has

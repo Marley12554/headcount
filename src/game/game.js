@@ -1,5 +1,6 @@
 // Game flow: title, play, pause, power, checkpoints, ambience, death and respawn.
 import { BASEMENT, PEOPLE, ROOF, ROOF_Y } from '../world/tower.js';
+import { lampTick } from '../world/litroom.js';
 import * as THREE from 'three';
 import { G, floorName } from './state.js';
 import { input } from './input.js';
@@ -284,7 +285,7 @@ export class Game {
     this.started = true;
     if (!saved) { Save.clearSave(); this.firstHint(); } else this.settings.partner = !!saved.pa;
     G.audio.init(); G.audio.theme(false);
-    if (G.world.ext) G.audio.placeCrickets(G.world.ext.cricketSpots);
+    if (G.world.ext) { G.audio.placeCrickets(G.world.ext.cricketSpots); G.audio.cricketsUp(); }
     this.applySettings();
     if (input.touchMode) {
       // phones: take the whole screen, sideways, where the browser allows it
@@ -620,7 +621,7 @@ export class Game {
   // world events tied to where the player is
   triggers(dt) {
     const p = G.player, z = p.zone;
-    goals(); objectives(dt);
+    goals(); objectives(dt); lampTick(dt);
     // walking up to the chained front doors: your own thought, once a run (the ramp is to your left as you
     // face them)
     if (!G.flag('saidFront') && z && z.kind === 'outside' && p.pos.z > -3.5 && p.pos.z < 0.3 && p.pos.x > 21 && p.pos.x < 27) this.frontLine();

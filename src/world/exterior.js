@@ -137,7 +137,7 @@ defineMat('grate', () => {
   return new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.5, metalness: 0.7 });
 });
 
-// facade window atlas: 4 variants, each one 1m wide window unit, one storey (4m) tall
+// facade window atlas: 3 variants (the fourth column is spare), each one 1m wide window unit, one storey (4m) tall
 function bayAtlas() {
   return canvasTex(512, 512, (c, w, h) => {
     const r = mulberry32(303);
@@ -150,9 +150,7 @@ function bayAtlas() {
       // window band (floor-local 0.85..2.55 of 4m) -> canvas y from top
       const yTop = h * (1 - 2.55 / 4), yBot = h * (1 - 0.85 / 4);
       const g = c.createLinearGradient(0, yTop, 0, yBot);
-      const lit = v === 3;
-      if (lit) { g.addColorStop(0, '#d79a52'); g.addColorStop(0.6, '#a86a33'); g.addColorStop(1, '#5a3418'); }
-      else { g.addColorStop(0, '#16191d'); g.addColorStop(0.5, '#0b0d10'); g.addColorStop(1, '#090a0c'); }
+      g.addColorStop(0, '#16191d'); g.addColorStop(0.5, '#0b0d10'); g.addColorStop(1, '#090a0c');
       c.fillStyle = g; c.fillRect(x0 + 4, yTop, cw - 8, yBot - yTop);
       if (v === 1) { // blinds half down
         for (let y = yTop; y < yTop + (yBot - yTop) * 0.55; y += 4) { c.fillStyle = 'rgba(90,88,80,.7)'; c.fillRect(x0 + 4, y, cw - 8, 2); }
@@ -160,10 +158,9 @@ function bayAtlas() {
       if (v === 2) { // something leaning against the glass
         c.fillStyle = 'rgba(40,38,34,.9)'; c.fillRect(x0 + cw * 0.3, yBot - 40, cw * 0.4, 40);
       }
-      if (lit) { c.fillStyle = 'rgba(40,20,8,.8)'; c.fillRect(x0 + cw * 0.55, yBot - 46, 30, 46); c.fillRect(x0 + cw * 0.15, yBot - 22, cw * 0.4, 6); }
       // mullions and reflections
       c.fillStyle = '#232527'; c.fillRect(x0, yTop - 6, cw, 6); c.fillRect(x0, yBot, cw, 6); c.fillRect(x0, yTop, 4, yBot - yTop); c.fillRect(x0 + cw - 4, yTop, 4, yBot - yTop);
-      if (!lit) { c.fillStyle = 'rgba(120,130,140,.05)'; c.beginPath(); c.moveTo(x0 + 10, yTop); c.lineTo(x0 + 50, yTop); c.lineTo(x0 + 20, yBot); c.lineTo(x0 + 4, yBot); c.fill(); }
+      c.fillStyle = 'rgba(120,130,140,.05)'; c.beginPath(); c.moveTo(x0 + 10, yTop); c.lineTo(x0 + 50, yTop); c.lineTo(x0 + 20, yBot); c.lineTo(x0 + 4, yBot); c.fill();
     }
   }, { wrap: false });
 }
@@ -912,10 +909,7 @@ export class Exterior {
     const atlas = bayAtlas();
     const mat = new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.35, metalness: 0.2, emissive: 0xffffff, emissiveMap: atlas, emissiveIntensity: 0 });
     this.shellMat = mat;
-    const litMat = new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.4, emissive: 0xffffff, emissiveMap: atlas, emissiveIntensity: 1.1 });
-    this.litMat = litMat;
     const pos = [], uv = [], nrm = [], idx = [];
-    const pos2 = [], uv2 = [], nrm2 = [], idx2 = [];
     // the gondola openings on the built floors: a window pane that fills the gap whenever that floor's rooms
     // aren't drawn (from the ground, every floor but the lobby is hidden, so the bare gap showed straight
     // through the building to the sky)
@@ -937,19 +931,20 @@ export class Exterior {
           if (c.col) continue;
           const variant0 = r(), variant1 = variant0 < 0.12 ? 0 : r(); // (drawn for every bay, so blanking some doesn't shuffle the rest)
           if (c.blank) continue;
-          const variant = variant0 < 0.12 ? 1 : variant1 < 0.06 ? 2 : 0;
-          const lit = L === EXEC && axis === 'z' && fixed < 1 && c.x >= 37 && c.x < 43;
+          // the lit room's own windows, two bays on the front and round the corner: the real room shows there while its light's on (litroom.js)
+          const lit = L === EXEC && (axis === 'z' ? fixed < 1 && c.x >= 37 && c.x < 47 : fixed > 1 && c.x < 8);
+          const variant = lit ? 0 : variant0 < 0.12 ? 1 : variant1 < 0.06 ? 2 : 0;
           const gondola = axis === 'z' && fixed < 1 && c.x >= 37 && c.x < 42 && built.has(L);
-          const u0 = ((lit ? 3 : variant) + 0.0) / 4, u1 = ((lit ? 3 : variant) + 1) / 4;
-          const parts = gondola ? [[y0, L * 4 + 0.85, vy0, 0.85 / 4], [L * 4 + 2.55, y1, 2.55 / 4, vy1]] : [[y0, y1, vy0, vy1]];
-          if (gondola) {
-            const key = L + (lit ? ':lit' : '');
-            if (!plugs.has(key)) plugs.set(key, { L, lit, P: [], U: [], N: [], I: [] });
+          const u0 = variant / 4, u1 = (variant + 1) / 4;
+          const parts = gondola || lit ? [[y0, L * 4 + 0.85, vy0, 0.85 / 4], [L * 4 + 2.55, y1, 2.55 / 4, vy1]] : [[y0, y1, vy0, vy1]];
+          if (gondola || lit) {
+            const key = gondola ? L : 'room'; if (!plugs.has(key)) plugs.set(key, { L: key, P: [], U: [], N: [], I: [] });
             const g = plugs.get(key), ya = L * 4 + 0.85, yb = L * 4 + 2.55, x0 = flip ? c.x + 1 : c.x, x1 = flip ? c.x : c.x + 1;
-            quad(g.P, g.U, g.N, g.I, [x0, ya, fixed], [x1, ya, fixed], [x1, yb, fixed], [x0, yb, fixed], normal, u0, u1, 0.85 / 4, 2.55 / 4);
+            const at = axis === 'z' ? (x, y) => [x, y, fixed] : (x, y) => [fixed, y, x];
+            quad(g.P, g.U, g.N, g.I, at(x0, ya), at(x1, ya), at(x1, yb), at(x0, yb), normal, u0, u1, 0.85 / 4, 2.55 / 4);
           }
           for (const [ya, yb, va, vb] of parts) {
-            const P = lit ? pos2 : pos, U = lit ? uv2 : uv, N = lit ? nrm2 : nrm, I = lit ? idx2 : idx;
+            const P = pos, U = uv, N = nrm, I = idx;
             if (axis === 'z') {
               const x0 = flip ? c.x + 1 : c.x, x1 = flip ? c.x : c.x + 1;
               quad(P, U, N, I, [x0, ya, fixed], [x1, ya, fixed], [x1, yb, fixed], [x0, yb, fixed], normal, u0, u1, va, vb);
@@ -978,9 +973,8 @@ export class Exterior {
       this.shell.add(mesh);
     };
     mk(pos, uv, nrm, idx, mat);
-    mk(pos2, uv2, nrm2, idx2, litMat);
     this.plugs = new Map();
-    for (const g of plugs.values()) { mk(g.P, g.U, g.N, g.I, g.lit ? litMat : mat); this.plugs.set(this.shell.children[this.shell.children.length - 1], g.L); }
+    for (const g of plugs.values()) { mk(g.P, g.U, g.N, g.I, mat); this.plugs.set(this.shell.children[this.shell.children.length - 1], g.L); }
     const up = ROOF_Y + 0.002 - 3.898; // from the lobby's top to the roof
     // structural columns (pilasters) and corners, full height above the lobby
     const B = new Builder(); B.zstep = 0.0012; B.zsteps = 4;
@@ -998,7 +992,7 @@ export class Exterior {
     }
     B.finish(this.shell, { shadow: false });
     // a warm glow spilling from the lit office, visible from outside
-    this.fx({ x: 39.5, y: EXEC * 4 + 1.6, z: -0.6, color: 0xffa860, intensity: 3.0, dist: 9, on: () => !G.flag('lampOut'), flicker: 'steady' });
+    this.fx({ x: 39.8, y: EXEC * 4 + 1.6, z: -1.5, color: 0xffdfb4, intensity: 1.6, dist: 8, on: () => !G.flag('lampOut'), flicker: 'steady' });
   }
   buildRain() {
     const N = 4200;

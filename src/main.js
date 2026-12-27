@@ -14,6 +14,7 @@ import { warmSheets } from './render/sheets.js';
 import { breathe } from './game/inpieces.js';
 import { World } from './world/world.js';
 import { Exterior } from './world/exterior.js';
+import { buildLitRoom } from './world/litroom.js';
 import { Stairwell } from './world/stair.js';
 import { STAIRS } from './world/mapdraw.js';
 import { Elevator } from './world/elevator.js';
@@ -97,6 +98,7 @@ async function boot() {
     for (const fx of f.fixtures) G.lights.add(fx);
     for (const it of f.items) G.interact.add(it);
   }
+  buildLitRoom(ext, world.floors.get(tower.EXEC));
   await step('stairs', 0.75 * BUILT);
   for (const place of STAIRS) {
     const stair = new Stairwell(scene, stairConfig(place), place);

@@ -1,5 +1,6 @@
 // Procedural audio: everything is synthesized. No assets.
 import { THEME, themeInWorker } from './theme.js';
+const THEME_OUT = 6; // s: how long the title's theme takes to go once a run starts (the crickets come up under it: cricketsUp)
 import { HUSH, hush, thump } from './tapesound.js';
 import { clamp, rr } from '../util.js';
 import { renderStep } from './steps.js';
@@ -261,7 +262,7 @@ export class Audio {
       const s = this.src(b, true, 1), g = this.gain(0); s.connect(g); g.connect(this.master); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 5); s.start(); this.themeSrc = { s, g };
     } else if (!on) {
       this.themePcm = null; this.themeOver = true;
-      if (this.themeSrc) { const { s, g } = this.themeSrc, v = g.gain.value; this.themeSrc = null; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(v, t); g.gain.linearRampToValueAtTime(0, t + 2.5); s.stop(t + 2.6); }
+      if (this.themeSrc) { const { s, g } = this.themeSrc, v = g.gain.value; this.themeSrc = null; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(v, t); for (let i = 1; i <= 16; i++) g.gain.linearRampToValueAtTime(v * (0.5 + 0.5 * Math.cos(Math.PI * i / 16)), t + THEME_OUT * i / 16); s.stop(t + THEME_OUT + 0.1); }
     }
   }
   setVolume(v) { this.vol = v; if (this.ok) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
@@ -424,6 +425,7 @@ export class Audio {
       const lp = this.filt('lowpass', 20000, 0.6), g = this.gain(0);
       lp.connect(g); g.connect(this.amb);
       this.loops.crickets = { g, lp, f: [lp] };
+      this.crFar = this.gain(1); this.crNear = this.gain(1); this.crFar.connect(lp); this.crNear.connect(lp); // (see cricketsUp)
     }
     // building air / room tone
     this.loops.room = mk(this.brown, [this.filt('lowpass', 180, 0.7)], 0.0);
@@ -469,18 +471,27 @@ export class Audio {
     this.cricketSpots = spots;
     this.startCrickets();
   }
+  // a run beginning: the night comes up from nothing as the title's theme goes down, the far ones first and then the near
+  // (each starts very slowly: a straight line up from silence is heard as a sound switched on)
+  cricketsUp() {
+    if (!this.ok || !this.crFar) return; const t = this.ctx.currentTime;
+    for (const [g, at, long] of [[this.crFar.gain, 0.3, 5], [this.crNear.gain, 1.5, 5.5]]) {
+      g.cancelScheduledValues(0); g.setValueAtTime(0, t); g.setValueAtTime(0, t + at);
+      for (let i = 1; i <= 20; i++) g.linearRampToValueAtTime((i / 20) ** 2.2, t + at + long * i / 20);
+    }
+  }
   startCrickets() {
     const spots = this.cricketSpots; if (!spots || !this.cricketJobs) return;
     const near = this.cricketJobs.filter((j) => !j.far), far = this.cricketJobs.filter((j) => j.far);
     this.cricketOn = this.cricketOn || new Set();
-    const ctx = this.ctx, bus = this.loops.crickets.lp;
+    const ctx = this.ctx, bus = this.crNear, t = ctx.currentTime;
     const add = (pt, buf, far, i) => {
-      const s = this.src(buf, true, 0.985 + ((i * 37) % 11) * 0.003), g = this.gain(far ? 0.9 : 1); // a slightly different speed each: no two loops line up
+      const s = this.src(buf, true, 0.985 + ((i * 37) % 11) * 0.003), g = this.gain(0); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(far ? 0.9 : 1, t + 2.5); // (one whose patch is ready late comes in gently too) a slightly different speed each: no two loops line up
       s.connect(g); s.start(0, (i * 1.37) % buf.duration);
       if (far) {
         // the far ring needs no more than how loud in each ear. The browser's own panner worked that out afresh for every single
         // sample, for each of the sixteen; here it's once a frame, by the same sum, and comes out the same
-        if (!this.farIn) { this.farIn = ctx.createChannelMerger(2); this.farIn.connect(bus); this.farSet = []; }
+        if (!this.farIn) { this.farIn = ctx.createChannelMerger(2); this.farIn.connect(this.crFar); this.farSet = []; }
         const l = this.gain(0), r = this.gain(0); g.connect(l); g.connect(r); l.connect(this.farIn, 0, 0); r.connect(this.farIn, 0, 1);
         this.farSet.push({ pt, l: l.gain, r: r.gain, vl: -1, vr: -1 }); this.farAim();
         return;
