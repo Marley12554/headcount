@@ -76,7 +76,7 @@ export class Director {
       this.arm('index', 5, L);
     } else if (name === 'bmu') {
       // the alarm on the roof. it comes up the stairs and out of the door, which it breaks open
-      this.arm('roof', rand(1, 2.5));
+      this.arm('roof', rand(9, 15)); // (it has the building to come up through; time to get it swinging, not to get it done)
     } else if (name === 'away') {
       // you've gone, not just got on: past where it can be brought back up. Until then it's after you like anywhere else
       this.finale = true; this.pending = null;

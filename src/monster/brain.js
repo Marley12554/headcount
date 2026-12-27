@@ -201,7 +201,7 @@ export class Brain extends Nav {
     const mo = this.mo, K = this.k, p = G.player, b = K.belief;
     if (this.plan === 'hunt' || this.plan === 'goto') return;
     // it has just had someone: it's off away from there, unless they come right by it
-    if (this.plan === 'fed' && G.t < this.fedUntil && !(this.seeP && Math.hypot(p.pos.x - mo.pos.x, p.pos.z - mo.pos.z) < 7)) return;
+    if (this.plan === 'fed' && G.t < this.fedUntil && !(this.seeP && Math.hypot(p.pos.x - mo.pos.x, p.pos.z - mo.pos.z) < 6)) return;
     if (this.seeP) return this.hunt('player', 'it sees you');
     // Clyde: if he's near enough to be worth it, and not over and over
     if (this.seePa && G.t > (K.himT ?? 0) && G.partner && Math.hypot(G.partner.pos.x - mo.pos.x, G.partner.pos.z - mo.pos.z) < 13) { K.himT = G.t + rand(70, 120); if (Math.random() < 0.6) return this.hunt('clyde', 'it sees Clyde'); }
@@ -226,7 +226,7 @@ export class Brain extends Nav {
   // it has given up on you
   giveUp(why) {
     const K = this.k, mo = this.mo, was = this.enc; this.enc = false; mo.prey = null; K.saw = null; K.belief = null; K.contactT = G.t; this.seen = 0;
-    if (was) { K.reliefT = G.t + rand(110, 170); K.deafT = G.t + 45; emit('mon:giveup', this.at()); }
+    if (was) { K.reliefT = G.t + rand(150, 220); K.deafT = G.t + 45; emit('mon:giveup', this.at()); }
     this.setPlan('patrol', why, { force: true, leave: was });
   }
   // where its attention is, for its head
@@ -281,7 +281,7 @@ export class Brain extends Nav {
   // ================= patrol =================
   doDormant(dt) {
     // up where it starts until someone has been in the building a while
-    const D = G.director; if (D && D.insideT > (G.tune && G.tune.wakeAt !== undefined ? G.tune.wakeAt : 60)) { this.k.contactT = G.t - 100; this.setPlan('patrol', 'someone is in the building'); return; }
+    const D = G.director; if (D && D.insideT > (G.tune && G.tune.wakeAt !== undefined ? G.tune.wakeAt : 60)) { this.k.contactT = G.t - 140; this.setPlan('patrol', 'someone is in the building'); return; }
     this.doPatrol(dt, [EXEC]);
   }
   // It isn't told where you are. But the longer it has been without any sign of anyone, the more its rounds take in the floor
@@ -290,7 +290,7 @@ export class Brain extends Nav {
     const K = this.k, D = G.director, p = G.player; if (K.contactT === null) K.contactT = G.t;
     if (!p.zone || p.zone.kind === 'outside' || inSafe(p) || G.t < K.reliefT) return 0;
     const quiet = D && D.insideT < 150 && !G.flag('power') ? 0.4 : 1, T = G.tune && G.tune.pull !== undefined ? G.tune.pull : 1;
-    return clamp((G.t - K.contactT - 150) / 180, 0, 1) * quiet * T;
+    return clamp((G.t - K.contactT - 190) / 180, 0, 1) * quiet * T;
   }
   yourFloor() { const p = G.player, z = p.zone; return z ? (z.kind === 'floor' || z.kind === 'plenum' ? z.level : Math.round(p.pos.y / 4)) : null; }
   floors() { return [...G.world.floors.keys()].filter((L) => L >= BOTTOM_FLOOR && (L <= TOP || (L === ROOF && this.k.roofOpen))); }
@@ -299,7 +299,7 @@ export class Brain extends Nav {
     for (const L of levels) {
       const s = K.floorSeen.get(L), last = K.floorDone && K.floorDone.get(L);
       let sc = rand(0, 1.6) - Math.abs(L - here) * 0.25 + (L === here ? 0.4 : 0) - (last !== undefined ? 1.8 * Math.exp(-(G.t - last) / 150) : 0) + (s !== undefined ? 0.9 * Math.exp(-(G.t - s) / 160) : 0);
-      if (L === yours) sc += pull * 4 - 1.4 - (G.t < K.reliefT ? 2.5 : 0); // (left to itself, a little less often where you are) if (L === ROOF && L !== yours) sc -= 3;
+      if (L === yours) sc += pull * 4 - 1.4 - (G.t < K.reliefT ? 4 : 0); // (left to itself, a little less often where you are) if (L === ROOF && L !== yours) sc -= 3;
       if (L === yours && !K.met && G.director && G.director.insideT > 90) sc += 3; // (the first time, it comes to find out)
       if (sc > bs) { bs = sc; best = L; }
     }
@@ -322,7 +322,7 @@ export class Brain extends Nav {
       let sc = stale * 2.2 - Math.abs(d - 17) * 0.07 + rand(0, 1.2);
       if (bl) sc += pull * 2.4 * (1 - Math.min(1, Math.hypot(c[0] - bl.x, c[1] - bl.z) / 20));
       if (safe) { const q = Math.hypot(c[0] - (safe[0] + safe[2]) / 2, c[1] - (safe[1] + safe[3]) / 2); if (q < 12) sc -= G.t < K.reliefT || inSafe(p) ? 6 : 1.5; } // (it doesn't hang about outside there)
-      if (level === yours && G.t < K.reliefT) sc += Math.min(20, Math.hypot(c[0] - p.pos.x, c[1] - p.pos.z)) * 0.12;
+      if (level === yours && G.t < K.reliefT) sc += Math.min(24, Math.hypot(c[0] - p.pos.x, c[1] - p.pos.z)) * 0.2;
       if (sc > bs) { bs = sc; best = c; }
     }
     return best && { where: 'floor', level, x: best[0], z: best[1] };
@@ -526,7 +526,7 @@ export class Brain extends Nav {
   }
   // you came back (at your checkpoint). It knows nothing of that: it was busy where it took you
   afterRespawn(ck) {
-    const K = this.k; K.belief = null; K.saw = null; this.seen = 0; this.vis = this.seeP = false; this.enc = false; this.mo.prey = null; K.contactT = G.t + 30; K.reliefT = G.t + rand(130, 190); this.fedUntil = G.t + 20; K.floorSeen.clear(); { const L = this.lastAt ? this.lastAt.level : this.mo.level; if (L !== null && L !== undefined) (K.floorDone || (K.floorDone = new Map())).set(L, G.t); }
+    const K = this.k; K.belief = null; K.saw = null; this.seen = 0; this.vis = this.seeP = false; this.enc = false; this.mo.prey = null; K.contactT = G.t + 30; K.reliefT = G.t + rand(170, 240); this.fedUntil = G.t + 45; K.deafT = G.t + 75; K.floorSeen.clear(); { const L = this.lastAt ? this.lastAt.level : this.mo.level; if (L !== null && L !== undefined) (K.floorDone || (K.floorDone = new Map())).set(L, G.t); }
     this.setPlan('fed', 'it has had you', { force: true, at: this.lastAt || { x: this.mo.pos.x, z: this.mo.pos.z }, alsoAway: ck ? { level: ck.L, x: ck.x, z: ck.z } : null });
   }
   // it has just taken Clyde. If you're about it goes on looking for you
@@ -536,5 +536,5 @@ export class Brain extends Nav {
     else this.giveUp('it has him');
   }
   // something it can't miss, and knows the place of: it comes, at a run
-  alarm(at, why) { if (this.plan === 'hunt' || this.mo.state === 'kill' || this.mo.state === 'carry') return; const b = { who: 'player', kind: 'alarm', vx: 0, vz: 0, ...at, t: G.t }; this.believe(b); this.setPlan('investigate', why, { force: true, from: G.t, b, rush: true, speed: 4.6 }); }
+  alarm(at, why) { if (this.plan === 'hunt' || this.mo.state === 'kill' || this.mo.state === 'carry') return; const b = { who: 'player', kind: 'alarm', vx: 0, vz: 0, ...at, t: G.t }; this.believe(b); this.setPlan('investigate', why, { force: true, from: G.t, b, rush: true, speed: 4.1 }); }
 }
