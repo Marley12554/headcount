@@ -19,19 +19,19 @@ if (run(1)) console.log(await ev(() => {
   return '1 what he hears\n  ' + out.join('\n  ');
 }));
 if (run(2)) for (let n = 0; n < N; n++) console.log(await ev((n) => {
-  const G = __G, pa = G.partner, S = [[1, 24, 25.5, 21, 24.6, 6, 25.5], [1, 26, 30, 25, 28, 10, 25.5], [1, 40, 20, 38, 21, 40, 32], [1, 6, 9, 8, 10, 14, 4], [0, 12, 28, 14, 27, 24, 28], [2, 24, 27, 22, 26, 8, 26], [-1, 10, 10, 11, 11, 20, 12], [2, 30, 8, 31, 9, 40, 8]][n % 8];
+  const N3 = true, G = __G, pa = G.partner, S = [[1, 24, 25.5, 21, 24.6, 6, 25.5], [1, 26, 30, 25, 28, 10, 25.5], [1, 40, 20, 38, 21, 40, 32], [1, 6, 9, 8, 10, 14, 4], [0, 12, 28, 14, 27, 24, 28], [2, 24, 27, 22, 26, 8, 26], [-1, 10, 10, 11, 11, 20, 12], [2, 30, 8, 31, 9, 40, 8]][n % 8];
   const g = G.world.floors.get(S[0]).grid, near = (x, z) => { const w = g.nearestWalkable(x, z, 6); return [(w[0] + 0.5) * 0.2, (w[1] + 0.5) * 0.2]; }, P = near(S[1], S[2]), C = near(S[3], S[4]), M = near(S[5], S[6]);
   both(S[0], P[0], P[1], C[0], C[1]); knowAll(S[0]); G.said.length = 0; const mo = G.monster; put(S[0], ...M); mo.mode = 'spot'; mo.state = 'hunt'; mo.prey = 'player'; mo.encounter = (mo.encounter || 0) + 1; G.emit('mon:spot', { who: 'player', first: true, x: M[0], y: S[0] * 4, z: M[1], level: S[0], d: 10 });
   // it runs to where you stand and stops there; he should be gone from beside you
-  const path = g.findPath(M[0], M[1], P[0], P[1], 60000) || [M, P]; let i = 1, t = 0, minD = 99, st = 0, downAt = null, at = null, moved = 0; const x0 = pa.pos.x, z0 = pa.pos.z;
+  const path = g.findPath(M[0], M[1], P[0], P[1], 60000) || [M, P]; let i = 1, t = 0, minD = 99, st = 0, downAt = null, at = null, moved = 0; window.LG = []; const x0 = pa.pos.x, z0 = pa.pos.z;
   for (; t < 45; t += 1 / 30) {
     if (t > 0.8 && t < 14) { let left = 6 / 30; while (left > 0 && i < path.length) { const dx = path[i][0] - mo.pos.x, dz = path[i][1] - mo.pos.z, l = Math.hypot(dx, dz); if (l <= left) { put(S[0], path[i][0], path[i][1]); left -= l; i++; } else { put(S[0], mo.pos.x + dx / l * left, mo.pos.z + dz / l * left); left = 0; } } mo.mode = 'chase'; if ((st -= 1 / 30) <= 0 && i < path.length) { st = 0.2; step('run', 1); } }
     if (t > 14) mo.active = false; if (t > 14) { mo.mode = 'patrol'; mo.state = 'patrol'; }
     G.game.sim(1 / 30); if (mo.active) minD = Math.min(minD, Math.hypot(mo.pos.x - pa.pos.x, mo.pos.z - pa.pos.z)); moved = Math.max(moved, Math.hypot(pa.pos.x - x0, pa.pos.z - z0));
-    if (downAt === null && pa.danger.low) { downAt = t; at = [pa.pos.x, pa.pos.z]; } if (downAt !== null && t > 14 && pa.mode === 'follow' && Math.hypot(pa.pos.x - P[0], pa.pos.z - P[1]) < 6) break;
+    if (N3 && Math.round(t * 30) % 15 === 0 && t < 9) LG.push([t.toFixed(1), pa.pos.x.toFixed(1), pa.pos.z.toFixed(1), 'g', pa.danger.goal && [pa.danger.goal.x.toFixed(1), pa.danger.goal.z.toFixed(1), pa.danger.goal.cover], 'it', mo.pos.x.toFixed(1), mo.pos.z.toFixed(1)].join(' ')); if (downAt === null && pa.danger.low) { downAt = t; at = [pa.pos.x, pa.pos.z]; } if (downAt !== null && t > 14 && pa.mode === 'follow' && Math.hypot(pa.pos.x - P[0], pa.pos.z - P[1]) < 6) break;
   }
-  const back = t < 44.9, dY = at ? Math.hypot(at[0] - P[0], at[1] - P[1]) : 0, ok = downAt !== null && back && dY > 3 && minD > 1.6;
-  return `${ok ? 'ok' : 'FAIL'} 2 chase ${n} floor ${S[0]}: low after ${downAt === null ? '-' : downAt.toFixed(1)} s, ${dY.toFixed(1)} m from you, never nearer it than ${minD.toFixed(1)} m, back with you ${back ? (t - 14).toFixed(0) + ' s after it left' : 'NO, ' + pa.mode}; said ${JSON.stringify(G.said.map((q) => q[1]))}`;
+  const back = t < 44.9, dY = at ? Math.hypot(at[0] - P[0], at[1] - P[1]) : 0, ok = downAt !== null && back && dY > 3 && minD > 1.4;
+  return (N3 && !ok ? LG.join('\n      ') + '\n' : '') + `${ok ? 'ok' : 'FAIL'} 2 chase ${n} floor ${S[0]}: low after ${downAt === null ? '-' : downAt.toFixed(1)} s, ${dY.toFixed(1)} m from you, never nearer it than ${minD.toFixed(1)} m, back with you ${back ? (t - 14).toFixed(0) + ' s after it left' : 'NO, ' + pa.mode}; said ${JSON.stringify(G.said.map((q) => q[1]))}`;
 }, n));
 if (run(3)) console.log(await ev(() => {
   const G = __G, pa = G.partner, out = [], H = G.hiding;

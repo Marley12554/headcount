@@ -1790,19 +1790,35 @@ export class Partner {
     return this.sidestep(tx, tz, crouch);
   }
   // somewhere out of the way near it: tight against walls and furniture, away from doorways, reachable
+  // how far it is on foot to everywhere within max metres of him, in 1/25 m: one spread out from where he stands. Not through a door
+  // that's locked, and not past the thing (from): nearer it than he is now he won't go. d is 0 where he can't get to
+  spread(g, locked, from, max) {
+    const r = Math.ceil(max / SS), w = 2 * r + 1, d = this.reachD && this.reachD.length === w * w ? this.reachD.fill(0) : (this.reachD = new Uint16Array(w * w)), X = Math.floor(this.pos.x / SS) - r, Z = Math.floor(this.pos.z / SS) - r;
+    const near = locked.filter((q) => Math.hypot(q.mid.x - this.pos.x, q.mid.z - this.pos.z) < max + 1), B = Array.from({ length: 8 }, () => []), top = max * 25; let c = 1, left = 1;
+    const off = (i) => { const x = (X + i % w + 0.5) * SS, z = (Z + ((i / w) | 0) + 0.5) * SS; return from ? (x - from.x) ** 2 + (z - from.z) ** 2 : 1e9; };
+    d[r * w + r] = 1; B[1].push(r * w + r);
+    for (; left && c < top; c++) { const q = B[c & 7]; for (let k = 0; k < q.length; k++) { const i = q[k]; left--; if (d[i] !== c) continue; const x = i % w, z = (i / w) | 0, o = off(i);
+      for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { if (!u && !v) continue; const x2 = x + u, z2 = z + v; if (x2 < 0 || z2 < 0 || x2 >= w || z2 >= w) continue; const j = z2 * w + x2, n = c + (u && v ? 7 : 5); if (d[j] && d[j] <= n || !g.navOk(X + x2, Z + z2)) continue;
+        if (from) { const o2 = off(j); if (o2 < 10.2 && o2 < o) continue; }
+        if (near.length) { const ax = (X + x + 0.5) * SS, az = (Z + z + 0.5) * SS; if (near.some((q) => Math.abs(q.mid.x - ax) < 1.2 && Math.abs(q.mid.z - az) < 1.2 && this.crossesDoor(q, ax, az, ax + u * SS, az + v * SS))) continue; }
+        d[j] = n; B[n & 7].push(j); left++; } } q.length = 0; }
+    return { d, w, r };
+  }
   // opt: { from: where it is, clear: at least this far from it, avoid: {x, z, r} }
   findCover(opt = {}) {
     const g = this.kg, fy = this.zone.floor.y;
     const sx0 = Math.floor(this.pos.x / SS), sz0 = Math.floor(this.pos.z / SS);
     let best = null, bs = -1e9; const cands = [];
     const R = 70; // subcells, 14 m
+    const locked = [...this.doors()].filter((d) => d.lock && !d.isOpen), far = this.spread(g, locked, opt.from, 18), fw = far.w;
     for (let dz = -R; dz <= R; dz += 3) for (let dx = -R; dx <= R; dx += 3) {
       const sx = sx0 + dx, sz = sz0 + dz;
       if (!g.navOk(sx, sz)) continue;
+      const way = far.d[(dz + far.r) * fw + dx + far.r]; if (!way) continue; // (nowhere he can get to)
       const c = g.clear[g.si(sx, sz)];
       if (c === undefined || c < 1.7 || c > 4) continue;
       const x = (sx + 0.5) * SS, z = (sz + 0.5) * SS, d = Math.hypot(x - this.pos.x, z - this.pos.z);
-      if (d > 14) continue;
+      if (d > 14 || way * 0.04 > Math.min(18, d * 3 + 3)) continue;
       if (opt.from && opt.clear && Math.hypot(opt.from.x - x, opt.from.z - z) < opt.clear) continue;
       if (opt.avoid && Math.hypot(opt.avoid.x - x, opt.avoid.z - z) < opt.avoid.r) continue;
       if (G.hiding && G.hiding.spots.some((h) => h.level === this.level && h.front && Math.hypot(h.front.x - x, h.front.z - z) < 1.2)) continue; // (not in front of somewhere you might want)
@@ -1811,7 +1827,7 @@ export class Partner {
       for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; if (g.losBlocked(x, 0.6, z, x + Math.cos(a) * 1.5, 0.6, z + Math.sin(a) * 1.5)) shut++; }
       let nearDoor = false;
       for (const dd of this.doors()) if (Math.hypot(dd.mid.x - x, dd.mid.z - z) < 1.6) nearDoor = true;
-      const s = shut * 1.0 - d * 0.18 - (nearDoor ? 4 : 0) + (opt.from ? Math.min(12, Math.hypot(opt.from.x - x, opt.from.z - z)) * 0.3 : 0);
+      const s = shut * 1.0 - d * 0.18 - (nearDoor ? 4 : 0) + (opt.from ? Math.min(12, Math.hypot(opt.from.x - x, opt.from.z - z)) * 0.3 - (Math.hypot(opt.from.x - x, opt.from.z - z) < way * 0.04 + 2 ? 8 : 0) : 0); // (it'd be there first)
       // (a nook with things round it on three sides or more; failing that, against a wall or a big piece of
       // furniture, out of the open)
       // what happened the last times it hid near here: it found us there (never again), it walked past (good)
@@ -1823,25 +1839,11 @@ export class Partner {
     // the best few it can actually get to: a path there, not much longer than the straight line, and not
     // through a door that's locked (or a spot it already failed to reach)
     cands.sort((a, b) => b.s - a.s);
-    const locked = [...this.doors()].filter((d) => d.lock && !d.isOpen);
-    // does a stretch of path go through a door's opening (the line of the doorway, between its jambs)
-    const through = (d, ax, az, bx, bz) => this.crossesDoor(d, ax, az, bx, bz);
     let tries = 0;
     for (const c of cands) {
       if (this.coverFailed && this.coverFailed.some((f) => Math.hypot(f.x - c.x, f.z - c.z) < 1)) continue;
-      // (cheap first: somewhere straight through a locked door, or round in a room it can't get into)
-      if (locked.some((d) => through(d, this.pos.x, this.pos.z, c.x, c.z))) continue;
-      if (++tries > 30) break;
-      const path = g.findPath(this.pos.x, this.pos.z, c.x, c.z, 40000); if (!path) continue;
-      let len = 0, bad = false;
-      for (let i = 1; i < path.length; i++) {
-        const ax = path[i - 1][0], az = path[i - 1][1], bx = path[i][0], bz = path[i][1], vx = bx - ax, vz = bz - az, ll = vx * vx + vz * vz;
-        len += Math.sqrt(ll);
-        for (const d of locked) if (through(d, ax, az, bx, bz)) bad = true;
-        if (opt.from && i > 1 && segDist(opt.from.x, opt.from.z, ax, az, bx, bz) < 3.2) bad = true; // (not past it)
-      }
-      if (bad || len > Math.hypot(c.x - this.pos.x, c.z - this.pos.z) * 3 + 3 || len > 18) continue;
-      return { x: c.x, z: c.z, ok: c.ok };
+      if (++tries > 5) break;
+      if (g.findPath(this.pos.x, this.pos.z, c.x, c.z, 40000)) return { x: c.x, z: c.z, ok: c.ok };
     }
     return null;
   }

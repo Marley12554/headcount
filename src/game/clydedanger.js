@@ -71,6 +71,8 @@ export class Danger {
   escape(dt) {
     const pa = this.pa, m = this.it(), me = pa.pos; if (!pa.onFloor) return this.lowOnStairs(dt);
     this.planT -= dt; const near = m ? dist(m, me) : 99;
+    // it has come round between him and where he was going
+    if (this.goal && m && near < 11 && (this.lookT = (this.lookT || 0) - dt) <= 0) { this.lookT = 0.35; if (near > 1.5 && pa.path && this.past(pa.path, m, 2.8)) { this.goal = null; this.planT = 0; } }
     if (!this.goal || (this.planT <= 0 && m && (dist(this.goal, m) < 5 || (near < 9 && this.toward(m))))) {
       this.planT = 1.2; const c = this.pickCover();
       this.goal = c || this.away(m) || null; pa.path = null; if (!this.goal) { this.down(); return pa.idle(dt, true); }
