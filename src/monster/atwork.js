@@ -13,6 +13,7 @@ import { G } from '../game/state.js';
 import { nearestStair } from '../world/mapdraw.js';
 import { damp } from '../util.js';
 import { faint } from './shy.js';
+import { drawBack } from './leave.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 // stand: where you are. right, left: ways in that a look over that shoulder shows, each from out of sight to close behind you
@@ -109,7 +110,7 @@ export function doWork(B, dt) {
   const walk = () => { if (B.legs && !B.arrived()) { bd.crouch = damp(bd.crouch, 0.15, 2, dt); return B.walk(dt) || !!B.legs; } bd.speed = damp(bd.speed, 0, 8, dt); return false; };
   const to = (q, speed) => B.go({ where: 'floor', level: W.L, x: q[0], z: q[1] }, { speed, sneak: false, stopAt: 0.3 });
   const still = () => { bd.speed = damp(bd.speed, 0, 8, dt); bd.lookW = 1; bd.look.copy(p.eyePos(B._sv || (B._sv = mo.pos.clone()))); };
-  const leave = (why, quick) => { d.phase = 'out'; d.quick = quick; d.set = false; over(B, S, why); };
+  const leave = (why, quick, wait = 0) => { d.phase = 'out'; d.quick = quick; d.set = false; d.back = quick ? {} : null; d.wait = wait; over(B, S, why); };
   const held = grace(now);
 
   // you've stepped away from it, or finished
@@ -119,7 +120,7 @@ export function doWork(B, dt) {
       // off it with the job half done (they saw it, or heard it, and thought better of it): that's what it wanted. It draws
       // back, and it's about up there as it is anywhere; they'll have to come back to it
       if (d.away > (S.arrived ? 0.5 : 12) && d.phase !== 'out') {
-        B.rest(60, 100); if (in_ && dist < 16) leave('they have got off it', true); else { S.over = true; B.setPlan('roam', 'nobody at it', { force: true }); return; } }
+        B.rest(60, 100); if (in_ && dist < 16) leave('they have got off it', true, 2.5); else { S.over = true; B.setPlan('roam', 'nobody at it', { force: true }); return; } }
     } else if (roof) {
       // it isn't stood right at your shoulder when you turn round: it's gone from there first, and then it comes
       const R = G.roofST; if (d.away > (S.arrived || R.deployed ? 0.5 : 5) && in_ && d.phase !== 'out') { leave('they are leaving it', dist < 14); d.go = G.t + rand(...W.then); }
@@ -128,12 +129,12 @@ export function doWork(B, dt) {
       // it has had its look at them: a while before it's after them again, wherever they go next. (They've their hands full)
       if (B.k.dueAt !== undefined) B.k.dueAt = Math.max(B.k.dueAt, G.t + rand(90, 150));
       if (S.arrived && Math.random() < 0.7) d.off = true;
-      if (dist < 10) leave('they left it: so does it', true); else { S.over = true; if (d.off) B.leaveFloor(rand(50, 80)); B.setPlan('roam', 'they are done there', { force: true }); return; } }
+      if (dist < 10) leave('they left it: so does it', true, 2.5); else { S.over = true; if (d.off) B.leaveFloor(rand(50, 80)); B.setPlan('roam', 'they are done there', { force: true }); return; } }
   } else d.away = 0;
 
   if (d.phase === 'out') {
     if (!d.set) { d.set = true; let c = null; for (let i = 0; i < 5 && !c; i++) { const q = corner(B, id); if (!in_ || clear(B, [mo.pos.x, mo.pos.z], q, id, Math.min(3.6, dist - 0.3)) !== null) c = q; } c = c || (d.way && d.way[0]) || W.back; if (!to(c, d.quick ? 3.8 : 2)) { if (now) d.phase = 'hold'; else B.setPlan('roam', 'no corner to go to', { force: true }); return; } }
-    if (walk()) return;
+    if ((d.back && drawBack(B, dt, d.back, { wait: d.wait })) || walk()) return;
     if (now) { d.phase = 'hold'; d.set = true; d.there = true; } else if (!roof || !G.roofST.deployed) { if (d.off) B.leaveFloor(rand(50, 80)); B.setPlan('roam', 'back to its own business', { force: true }); } else still();
     return;
   }
@@ -171,10 +172,12 @@ export function doWork(B, dt) {
   }
   // at your back, and you've not looked round for all that: one last thing to hear, a moment to do something about it, and then
   if (S.warn > 0) { S.warn -= busy ? dt * 0.6 : dt; if (S.warn <= 0) { S.had = true; over(B, S, 'they would not look round'); B.believe({ who: 'player', where: 'floor', level: W.L, x: p.pos.x, y: p.pos.y, z: p.pos.z, kind: 'seen', vx: 0, vz: 0 }); B.setPlan('hunt', 'they had every warning'); } return; }
+  // he has shouted that it's there: it stays as it is, eyes on you, to see if you'll look (once a visit)
+  { const J = G.partner && G.partner.jobWarn; if (J && J.n && G.t - J.t < 2.5 && !S.called) { S.called = true; d.dwell = Math.max(d.dwell, 4.5); } }
   if (!now || (d.dwell -= busy ? dt * 0.4 : dt) > 0) return;
   if (d.i < last) { d.i++; const far = d.i ? flat(d.way[d.i], [mo.pos.x, mo.pos.z]) : 99; if (!to(d.way[d.i], d.i === 0 || far > 9 ? W.quick[0] : W.quick[1] * (far > 6 ? 1.5 : 1))) leave('no way in', false); return; }
-  if (busy && S.mood !== 'far' && S.bold && S.signs === 2) { S.signs++; say('mbreath', 4.5); d.dwell = rand(1.6, 2.6); return; } // (they're reading: one more thing to hear first)
-  if (S.mood !== 'far' && S.bold && S.signs >= (busy ? 3 : 2) && G.t - S.t0 - (S.slack || 0) > 5 && G.t - (S.lastLook ?? -1e9) - (S.slack || 0) > 6) { S.warn = rand(3.2, 4.4); say('mjaw', 3.2); say('mbreath', 4); say('mjaw', 3.2, { delay: 1.3, dur: 0.8 }); S.signs++; return; }
+  if (S.mood !== 'far' && S.bold && S.signs === 2) { S.signs++; say('mbreath', 4.5); d.dwell = rand(1.6, 2.6); return; } // (one more thing to hear first)
+  if (S.mood !== 'far' && S.bold && S.signs >= 3 && G.t - S.t0 - (S.slack || 0) > 7 && G.t - (S.lastLook ?? -1e9) - (S.slack || 0) > 6) { S.warn = rand(3.4, 4.6); say('mjaw', 3.2); say('mbreath', 4); say('mjaw', 3.2, { delay: 1.3, dur: 0.8 }); S.signs++; return; }
   if (S.mood !== 'far' && S.bold && G.t - (S.lastLook ?? -1e9) - (S.slack || 0) <= 6 && !(S.stood > 2)) { S.stood = (S.stood || 0) + 1; d.dwell = 2; return; } // (looked round a moment ago: it waits a bit)
   leave('long enough', false);
 }

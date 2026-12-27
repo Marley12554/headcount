@@ -48,6 +48,16 @@ const LIMBS = [
   { name: 'legOut', at: 'pelvis', len: [0.8, 0.7, 1.6], r: [0.066, 0.038], end: 'foot', pref: [0.8, -0.75, -0.1], pole: [0.3, 1, 0] },
 ];
 
+const PALE_NEAR = 0.32, PALE_FAR = 7;
+// How it goes about, most of the time: tall and stooped, on the floor, its long arms put down ahead of it like a second pair
+// of legs. side: which side of it the limb comes down on (m), at: how far ahead of where it's attached it stands at rest,
+// pole: the way its joints bend (right, up, ahead), len: how much of its length it uses, held in like this
+const WALK = {
+  overhead: { side: 0.34, at: 0.5, pole: [0.5, 0.1, -0.85], len: 0.78 },
+  wallArm: { side: -0.34, at: 0.5, pole: [-0.5, 0.1, -0.85], len: 1 },
+  legIn: { side: -0.2, at: -0.05, pole: [-0.2, 0, 1], len: 1 },
+  legOut: { side: 0.24, at: -0.05, pole: [0.2, 0, 1], len: 0.62 },
+};
 export class Sprawler {
   constructor(scene) {
     this.scene = scene;
@@ -129,11 +139,14 @@ export class Sprawler {
   bodyPoints() {
     const { f, r, u } = this.frame(), H = this.pos;
     const sw = this.sway || 0;
-    const shoulder = V().copy(H).addScaledVector(u, -0.12).addScaledVector(f, -0.1).addScaledVector(r, 0.02);
-    const shoulderL = V().copy(H).addScaledVector(u, -0.2).addScaledVector(r, -0.12).addScaledVector(f, -0.05);
+    const hk = this.headK || 1; // (a big head sits further out from the shoulders)
+    const shoulder = V().copy(H).addScaledVector(u, -0.12 * hk).addScaledVector(f, -0.1 * hk).addScaledVector(r, 0.02);
+    const shoulderL = V().copy(H).addScaledVector(u, -0.2 * hk).addScaledVector(r, -0.12).addScaledVector(f, -0.05 * hk);
     // the hips out to one side, as far as the room allows (spread 1: the picture's sprawl; 0: drawn in under it)
     const sp = this.spread ?? 1, sd = this.side ?? 1;
     const pelvis = V().copy(H).addScaledVector(f, -0.5 + (1 - sp) * 0.2).addScaledVector(u, -0.5 - (1 - sp) * 0.45 + sw * 0.1).addScaledVector(r, -0.8 * sp * sd);
+    // on the floor and upright: the hips high behind it, the back bent over
+    const wd = this.wild ?? 1; if (wd < 1) pelvis.lerp(V().copy(H).addScaledVector(f, -0.5).addScaledVector(u, -0.62 - (this.dip || 0)).addScaledVector(r, -0.05 * sd), 1 - wd);
     // the hips trail where they were a moment ago (they swing out on a turn, drag behind when it starts)
     if (this.lag) pelvis.add(this.lag);
     // right down under something low, its hips come up off the floor behind it instead of through it
@@ -141,7 +154,10 @@ export class Sprawler {
     // and it breathes: slow, uneven
     const br = Math.sin(this.t * 1.7) * 0.025 + Math.sin(this.t * 0.63) * 0.02;
     shoulder.addScaledVector(u, br); shoulderL.addScaledVector(u, br * 0.8);
-    const mid = V().lerpVectors(shoulder, pelvis, 0.45).addScaledVector(u, -0.12).addScaledVector(r, 0.08);
+    const mid = V().lerpVectors(shoulder, pelvis, 0.45).addScaledVector(u, -0.12 + 0.24 * (1 - wd)).addScaledVector(r, 0.08 * wd);
+    if (wd < 1) { pelvis.y = Math.max(pelvis.y, this.fy + 0.42); shoulder.addScaledVector(u, -(this.dip || 0) * 0.6); }
+    // none of it in a wall, whichever way it has turned: drawn in to this side of it
+    if (this.grid && this.root0) { const c = V().set(this.root0.x, Math.min(H.y, this.fy + 1.7), this.root0.z); for (const q of [pelvis, mid, shoulder, shoulderL]) this.keepOut(q, c, 0.13); }
     return { shoulder, shoulderL, pelvis, mid };
   }
   // a hold for a limb: a ray from where it's attached, out its preferred way (turned a little at random),
@@ -162,6 +178,78 @@ export class Sprawler {
     }
     return best;
   }
+  // where a foot or a hand comes down next, walking: on the floor, lead metres ahead of where it stands at rest, on its own
+  // side; nearer if there's a wall or a door in the way
+  // (on: how far the rest of it will have gone by the time it lands)
+  findFloor(L, A0, lead, on = 0) {
+    const w = WALK[L.name], { f, r } = this.frame(), d = this.goDir || f, A = on ? V().copy(A0).addScaledVector(d, on) : A0; if (on && this.cutOff(A0, A)) return this.findFloor(L, A0, lead, on > 0.3 ? on * 0.5 : 0);
+    for (const k of [1, 0.75, 0.5, 0.25, 0]) for (const s of [1, 0.5, 0]) {
+      const p = V(A.x + r.x * w.side * s + f.x * w.at * (k + 0.3) / 1.3 + d.x * lead * k, this.fy, A.z + r.z * w.side * s + f.z * w.at * (k + 0.3) / 1.3 + d.z * lead * k), low = V(p.x, this.fy + 0.35, p.z);
+      if (A.distanceTo(p) > this.far(L) * 0.97 || this.cutOff(A, p) || this.cutOff(V(this.pos.x, this.fy + 0.9, this.pos.z), low) || this.cutOff(low, V(p.x, this.fy + 0.05, p.z))) continue;
+      return { p, n: V(0, 1, 0) };
+    }
+    { for (const s of [1, 0.4, 0]) { const p = V(A.x + r.x * w.side * s, this.fy, A.z + r.z * w.side * s); if (!this.cutOff(A0, p)) return { p, n: V(0, 1, 0) }; } }
+    return null;
+  }
+  far(L) { return L.reach * WALK[L.name].len * 0.97; }
+  poleOf(L) { return this.toWorld(!L.held && !L.elbow && (this.wild ?? 1) < 0.5 && WALK[L.name] ? WALK[L.name].pole : L.pole).normalize(); }
+  // where the way from where it's attached (A) to its hand (T) turns: the last place the shoulder or hip has been, these last few
+  // steps, with a clear line both ways
+  // the whole way back along where it has been (its newest places first), from A to the first of them with a clear way to T: each
+  // turn on it. Null when there isn't one
+  // (or when the way round is longer than the limb is)
+  route(L, A, T) {
+    const P = this.wayTo(L, A, T); if (!P) return null;
+    let l = 0, q = A; for (const c of P) { l += c.distanceTo(q); q = c; } return l + q.distanceTo(T) > L.reach * 1.05 ? null : P;
+  }
+  wayTo(L, A, T) {
+    const W = L.way || [], P = []; let Q = A, i = W.length - 1;
+    for (let k = 0; k < 4; k++) {
+      let b = -1;
+      for (let j = i; j >= 0; j--) { if (this.cutOff(Q, W[j])) break; b = j; if (!this.cutOff(W[j], T)) { P.push(V().copy(W[j])); return P; } }
+      if (b < 0) return null;
+      P.push(V().copy(W[b])); Q = W[b]; i = b - 1;
+    }
+    return null;
+  }
+  turn(L, A, T) {
+    const R = this.route(L, A, T); if (R) return R[R.length - 1];
+    return L.saw && A.distanceTo(L.saw) + L.saw.distanceTo(T) < L.reach * 1.05 ? L.saw : A;
+  }
+  // walking: its joints put where they go, from where it's attached (A) to where the hand or foot is (T). An arm: a short piece
+  // out from the shoulder, then upper arm and forearm with the elbow out and back. A leg: a knee ahead; the long one with a hock
+  stride(L, A, T, dt) {
+    const w = WALK[L.name], J = L.J, l = L.len.map((x) => x * w.len), n = l.length, pole = this.poleOf(L), was = J.map((q) => V().copy(q)), P = [V().copy(A)];
+    // two pieces, a then b long, from S to E, bent toward the pole: where the bend is
+    const bend = (S, E, a, b) => { const u = V().subVectors(E, S), d0 = u.length() || 1e-4; u.multiplyScalar(1 / d0); const d = Math.min(Math.max(d0, Math.abs(a - b) + 0.02), (a + b) * 0.998), c = Math.max(-1, Math.min(1, (d * d + a * a - b * b) / (2 * d * a))), o = V().copy(pole).addScaledVector(u, -pole.dot(u)); if (o.lengthSq() < 1e-5) o.copy(this.fwd).addScaledVector(u, -this.fwd.dot(u)); o.normalize(); return V().copy(S).addScaledVector(u, a * c * Math.min(1, d0 / d)).addScaledVector(o, a * Math.sqrt(1 - c * c)); };
+    const reach = (S, m) => { const d = S.distanceTo(T); return d > m ? V().lerpVectors(S, T, m / d) : T; };
+    if (n === 2) { const E = reach(A, (l[0] + l[1]) * 0.998); P.push(bend(A, E, l[0], l[1]), V().copy(E)); }
+    else if (L.end === 'foot') {
+      // hip to knee, knee back to hock, hock down to the foot: first and last run alongside each other
+      const E = reach(A, (l[0] + l[1] + l[2]) * 0.98), K = bend(A, E, l[0] + l[2], l[1]), u = V().subVectors(K, A).normalize(); P.push(V().copy(A).addScaledVector(u, l[0]), V().copy(E).addScaledVector(u, -l[2]), V().copy(E));
+    } else {
+      const out = V().copy(pole).setY(0.35).normalize(), S = V().copy(A).addScaledVector(out, l[0]); if (this.grid) this.keepOut(S, A, 0.09); P.push(S);
+      const fore = l[n - 1], up = l.slice(1, n - 1).reduce((x, y) => x + y, 0), E = reach(S, (up + fore) * 0.998), M = bend(S, E, up, fore); let k = 0;
+      for (let i = 1; i < n - 1; i++) { k += l[i]; P.push(V().lerpVectors(S, M, k / up)); } P.push(V().copy(E));
+    }
+    // (changing over from the other way of going, it comes in over a moment)
+    L.mix = Math.min(1, (L.mix ?? 0) + dt / 0.35); for (let i = 1; i <= n; i++) { if (L.mix < 1 && i < n) P[i].lerpVectors(was[i], P[i], L.mix); J[i].copy(P[i]); } J[0].copy(A);
+    if (this.grid) for (let i = 1; i <= n; i++) this.keepOut(J[i], J[i - 1], i === n && L.tipM != null ? L.tipM : 0.06);
+    L.init = true;
+  }
+  // its arm or leg still trailing round a corner behind it: laid along the way round (from A by C to T), not through the wall
+  trail(L, A, C, T) {
+    // (by every turn there is on the way back to it. No way back to it at all: the hand is drawn in to as far as it goes)
+    const n = L.len.length, R = this.grid && this.cutOff(A, T) ? this.route(L, A, T) : null; let P = [V().copy(A), V().copy(C)]; T = V().copy(T);
+    if (R) P = [V().copy(A), ...R.slice(-(n - 1))];
+    else if (this.grid) { if (P[1].distanceTo(A) > 0.05) this.keepOut(P[1], A, 0.05); if (P[1].distanceTo(A) < 0.05) P.pop(); const q = V().copy(T); this.keepOut(q, P[P.length - 1], 0.04); const d = L.tip ? L.tip.distanceTo(q) : 0; if (d > (L.lim || 0.4)) T.lerpVectors(L.tip, q, (L.lim || 0.4) / d); else T.copy(q); }
+    P.push(T);
+    // (with a joint right at each turn, or the piece across it would cut the corner)
+    const at = [0]; let tot = 0; for (let i = 1; i < P.length; i++) at.push(tot += P[i].distanceTo(P[i - 1]));
+    const m = P.length - 1, J = [0]; for (let i = 1; i < m; i++) J.push(Math.max(J[i - 1] + 1, Math.min(n - (m - i), Math.round(n * at[i] / (tot || 1))))); J.push(n);
+    for (let k = 0; k < m; k++) for (let i = J[k]; i <= J[k + 1]; i++) L.J[i].copy(V().lerpVectors(P[k], P[k + 1], (i - J[k]) / (J[k + 1] - J[k] || 1)));
+    L.init = true;
+  }
   // FABRIK, anchored at A, reaching for T; the inner joints start from last frame's and are pulled a little
   // toward the limb's bend direction, so knees and elbows keep bending the same way
   solve(L, A, T) {
@@ -178,7 +266,7 @@ export class Sprawler {
   }
   solveChain(L, A, T) {
     const J = L.J, n = L.len.length;
-    const pole = this.toWorld(L.pole).normalize();
+    const pole = L.name ? this.poleOf(L) : this.toWorld(L.pole).normalize();
     if (!L.init) { let p = V().copy(A); for (let i = 0; i <= n; i++) { J[i].copy(p); if (i < n) p.addScaledVector(V().subVectors(T, A).normalize().add(V().copy(pole).multiplyScalar(0.4)).normalize(), L.len[i]); } L.init = true; }
     const dist = A.distanceTo(T);
     if (dist > L.reach * 0.995) T = V().copy(A).addScaledVector(V().subVectors(T, A).normalize(), L.reach * 0.995);
@@ -249,12 +337,12 @@ export class Sprawler {
   // for the test: how many short pieces of its limbs are inside something
   // (a limb that bends round a door frame is fine: each bone is checked from the joint before it, and the
   // shoulder or hip from the middle of the body)
-  clipCount() {
+  clipCount(why = null) {
     let n = 0; const B = this.bodyPoints(), c = B.mid;
     const hit = (a, q) => { const d = V().subVectors(q, a), l = d.length(); if (l < 1e-3) return false; d.multiplyScalar(1 / l); const h = this.ray(this.grid, this.fy, a.x, a.y, a.z, d.x, d.y, d.z, l); return !!(h && h.t < l - 0.02); };
     for (const L of this.limbs) {
-      if (hit(c, L.J[0])) n++;
-      for (let i = 0; i < L.len.length; i++) for (let k = 1; k <= 4; k++) if (hit(L.J[i], V().lerpVectors(L.J[i], L.J[i + 1], k / 5))) n++;
+      if (hit(c, L.J[0])) { n++; if (why) why.push(L.name + ' root'); }
+      for (let i = 0; i < L.len.length; i++) for (let k = 1; k <= 4; k++) if (hit(L.J[i], V().lerpVectors(L.J[i], L.J[i + 1], k / 5))) { n++; if (why && k === 4) why.push(`${L.name} ${i}${L.step ? ' step' : ''}${L.tuck ? ' tuck' : ''}${this.cutOff(L.J[0], L.J[L.len.length]) ? ' cut' : ''}`); }
     }
     return n;
   }
@@ -283,11 +371,14 @@ export class Sprawler {
   // place it: head at pos, heading fwd. With fresh=true every limb finds a new hold
   set(pos, fwd, grid, fy, fresh = false) {
     this.pos.copy(pos); this.fwd.copy(fwd).setY(0).normalize();
-    if (fresh) this.lagP = null;
+    this.grid = grid; this.fy = fy;
+    if (fresh) { this.lagP = null; for (const L of this.limbs) { L.tip = L.tuck = L.way = null; } }
     const B = this.bodyPoints();
     for (const L of this.limbs) {
       const A = B[L.at];
-      if (fresh || !L.plant) { L.plant = this.findHold(L, A, grid, fy, 0) || L.plant; L.step = null; L.init = false; }
+      if (fresh) { L.plant = (this.wild < 0.5 && this.findFloor(L, A, 0)) || this.findHold(L, A, grid, fy, 0) || L.plant; L.step = null; L.init = false; }
+      // (let go of everything a moment ago: the hand goes from where it is to the new hold)
+      else if (!L.plant && !L.step) { const to = (this.wild < 0.5 && this.findFloor(L, A, 0.2)) || this.findHold(L, A, grid, fy, 0); if (to) { if (L.tip) L.step = { from: { p: V().copy(L.tip), n: to.n }, to, t: 0, dur: 0.3 }; L.plant = to; } }
     }
     this.grid = grid; this.fy = fy;
   }
@@ -307,19 +398,33 @@ export class Sprawler {
     this.lag.subVectors(this.lagP, this.pos).setY(this.lag.y * 0.5).clampLength(0, 0.4);
     const B = this.bodyPoints();
     // fast, it takes quicker, longer strides, more limbs moving at once, each hold further ahead
-    const sp = this.speed || 0, fast = sp > 2.5, maxStep = fast ? 3 : 2;
+    const sp = this.speed || 0, fast = sp > 2.5, walk = (this.wild ?? 1) < 0.5, maxStep = walk ? (sp > 0.8 ? 2 : 1) : fast ? 3 : 2;
+    // the weight of it: each time a hand or a foot comes down, the rest of it sinks a little on to it
+    this.dip = (this.dip || 0) * Math.exp(-5 * dt);
+    // walking: a few long strides. How far ahead a foot goes, and how far behind it's left, by how fast it's going
+    const stride = walk ? Math.min(1.9, 0.85 + sp * 0.28) : 0, stepT = Math.max(0.23, 0.66 - sp * 0.13), late = [];
+    if (walk) for (const L of this.limbs) if (L.plant && !L.step && !L.held) { const w = WALK[L.name], A = B[L.at], { f } = this.frame(), d = this.goDir || f, bk = -((L.plant.p.x - A.x - f.x * w.at) * d.x + (L.plant.p.z - A.z - f.z * w.at) * d.z), off = Math.hypot(L.plant.p.x - A.x - f.x * w.at, L.plant.p.z - A.z - f.z * w.at), up = L.plant.p.y - this.fy > 0.1; L.behind = sp > 0.15 ? bk : off * 0.6; if (L.behind > (sp > 0.15 ? stride * 0.45 : 0.75) || up || A.distanceTo(L.plant.p) > this.far(L)) late.push(L); }
+    late.sort((a, b) => b.behind - a.behind);
     let stepping = this.limbs.filter((L) => L.step).length;
     for (const L of this.limbs) {
       const A = B[L.at];
       if (L.step) {
         L.via = null;
         L.step.t += dt / L.step.dur;
-        if (L.step.t >= 1) { L.plant = L.step.to; L.step = null; if (this.onPlant) this.onPlant(L, L.plant); }
+        if (L.step.t >= 1) { L.plant = L.step.to; L.step = null; if (walk) this.dip = Math.min(0.09, (this.dip || 0) + 0.035 + Math.min(0.03, sp * 0.008)); if (this.onPlant) this.onPlant(L, L.plant); }
       } else if (this.grid && L.plant && !L.held && this.cutOff(A, L.plant.p)) {
         // a hold it can no longer reach without going through a wall (it has gone through a doorway, round a
         // corner): it lets go at once and takes a new one on this side, or hangs in close till it finds one
-        const to = this.findHold(L, A, this.grid, this.fy, 0.5);
-        if (to) { L.step = { from: { p: this.inside(A, L.plant.p), n: L.plant.n }, to, t: 0, dur: 0.3 }; stepping++; } else L.plant = null;
+        const to = (walk && this.findFloor(L, A, stride * 0.4)) || this.findHold(L, A, this.grid, this.fy, 0.5);
+        // (the hand comes after it the way the rest of it went: back to the corner, round it, and on. It's never just there)
+        L.tuck = L.saw ? V().copy(this.turn(L, A, L.plant.p)) : null;
+        if (to) { L.step = { from: L.plant, to, t: 0, dur: 0.3 }; stepping++; } else L.plant = null;
+      } else if (walk && this.grid && L.plant && !L.held) {
+        // (at a walk one hand and one foot, never both hands or both feet; at a run it bounds)
+        if (late.includes(L) && (stepping < maxStep && L === late[0] && (sp > 2.4 || !this.limbs.some((q) => q !== L && q.end === L.end && q.step)) || A.distanceTo(L.plant.p) > this.far(L) * 1.03)) {
+          const to = this.findFloor(L, A, sp > 0.15 ? stride * 0.55 : 0, sp * stepT); late.splice(late.indexOf(L), 1);
+          if (to && to.p.distanceTo(L.plant.p) > 0.2) { L.step = { from: L.plant, to, t: 0, dur: stepT, high: Math.min(0.42, 0.14 + sp * 0.07) }; stepping++; }
+        }
       } else if (this.grid && L.plant && (stepping < maxStep || A.distanceTo(L.plant.p) > L.reach * 0.99)) {
         // (a hold left out of reach is let go of at once, however many others are moving: no foot hangs in the air)
         const d = A.distanceTo(L.plant.p), behind = V().subVectors(L.plant.p, A).dot(this.fwd);
@@ -336,19 +441,40 @@ export class Sprawler {
       }
       let T;
       if (L.step) {
-        const s = L.step.t, e = s * s * (3 - 2 * s);
+        // (walking: lifted slowly, carried over, and put down with its weight on it)
+        const s = L.step.t, e = L.step.high ? Math.pow(s, 1.6) * (2.6 - 1.6 * s) : s * s * (3 - 2 * s);
         T = V().lerpVectors(L.step.from.p, L.step.to.p, e).addScaledVector(V().subVectors(A, T || A).normalize(), 0);
         // lifted off the surface and drawn in toward the body on the way
         const lift = Math.sin(Math.PI * s);
-        T.lerp(A, lift * 0.28);
-      } else T = L.plant ? V().copy(L.plant.p).addScaledVector(L.plant.n, L.r[L.r.length - 1] * 0.85) : V().copy(A).addScaledVector(this.toWorld(L.pref).normalize(), L.reach * 0.7);
+        if (L.step.high) T.y += Math.sin(Math.PI * Math.pow(s, 0.8)) * L.step.high; else T.lerp(A, lift * 0.28);
+      } else T = L.plant ? V().copy(L.plant.p).addScaledVector(L.plant.n, L.r[L.r.length - 1] * 0.85) : walk ? V(A.x, Math.max(this.fy + 0.05, A.y - L.reach * 0.7), A.z).addScaledVector(this.fwd, 0.3) : V().copy(A).addScaledVector(this.toWorld(L.pref).normalize(), L.reach * 0.7);
       // a planted hand or foot sits on its hold, touching it: its last joint is let come right up to the surface
       // (every other joint is still kept off it)
       L.tipM = L.plant && !L.step ? L.r[L.r.length - 1] * 0.5 : null;
-      if (L.elbow) this.fold(L, A, T, dt); else { L.foldK = 0; this.solve(L, A, T); }
+      // Wherever it's meant to be, a hand or a foot only ever gets there by going there: no faster than a quick snatch, and
+      // round the corner the body went round, not through to the other side of it
+      L.lim = (13 + sp) * Math.min(Math.max(dt, 0.004), 0.05);
+      if (L.held || !L.tip || !(dt > 0)) { if (L.held) L.tuck = null; } else {
+        let goal = T, left = Math.max(13, sp * 1.3 + 3) * (L.tuck ? 1.35 : 1) * Math.min(dt, 0.05);
+        const P = V().copy(L.tip);
+        if (!L.tuck && this.grid && this.cutOff(P, T)) L.tuck = V().copy(this.turn(L, A, P)); // (something between its hand and where that's going: by way of the turn)
+        if (L.tuck) { const d = P.distanceTo(L.tuck); if (d <= left || !this.cutOff(P, T)) { if (d <= left) { P.copy(L.tuck); left -= d; } L.tuck = null; } else goal = L.tuck; }
+        const d = P.distanceTo(goal); T = d > left ? P.lerp(goal, left / d) : V().copy(goal);
+      }
+      const pole0 = this.poleOf(L);
+      if (this.grid && !L.held && !L.elbow && L.saw && this.cutOff(A, T)) this.trail(L, A, this.turn(L, A, T), T);
+      else if (L.elbow) this.fold(L, A, T, dt); else if (walk) { L.foldK = 0; this.stride(L, A, T, dt); } else { L.foldK = L.mix = 0; this.solve(L, A, T); }
+      // (and if the way it's bent has put the end of it somewhere else at a stroke all the same, it's laid out again to where it can be by now)
+      if (L.tip && !L.held && dt > 0) {
+        const n = L.len.length, lim = (Math.max(13, sp * 1.3 + 3) + sp) * Math.min(dt, 0.05) * 1.15, d = L.tip.distanceTo(L.J[n]);
+        if (d > lim) { const t = V().lerpVectors(L.tip, L.J[n], lim / d); this.trail(L, A, this.grid && L.saw && this.cutOff(A, t) ? this.turn(L, A, t) : V().lerpVectors(A, t, 0.5).addScaledVector(pole0, 0.1), t); }
+      }
+      L.tip = (L.tip || V()).copy(L.J[L.len.length]);
+      if (!this.grid || !this.cutOff(A, L.tip)) L.saw = (L.saw || V()).copy(A);
+      { const W = L.way || (L.way = []); if (!W.length || W[W.length - 1].distanceTo(A) > 0.18) { W.push(V().copy(A)); if (W.length > 26) W.shift(); } }
       if (L.tipM !== null) { const n = L.len.length, d = L.J[n].distanceTo(T); if (d > 1e-3 && d < 0.06) L.J[n].copy(T); }
       // each bone a little bowed (two pieces, the middle pushed out the way the limb bends), thinner toward its end
-      const pole = this.toWorld(L.pole).normalize();
+      const pole = this.poleOf(L);
       L.meshes.forEach((m, i) => {
         const a = L.J[i], b = L.J[i + 1], l = a.distanceTo(b), r0 = m.seg.userData.r, r1 = (L.meshes[i + 1] || m).seg.userData.r;
         const mid = V().lerpVectors(a, b, 0.5).addScaledVector(pole, l * 0.035);
@@ -363,21 +489,28 @@ export class Sprawler {
     // the head and its face, turned the way its head is turned (only as far round as its neck goes: from behind
     // you see the back of its skull); updateJaw puts the skull on it
     const fd = tmp2.copy(this.faceDir || this.fwd).normalize();
-    this.face.position.copy(this.pos).addScaledVector(fd, 0.06);
+    this.face.position.copy(this.pos).addScaledVector(fd, 0.06 * (this.headK || 1));
     this.face.lookAt(tmp.copy(this.face.position).add(fd));
     // while it has you, nothing of it comes between its face and your eye: any piece of a limb across that line isn't
     // drawn (the camera is inside its reach, where a limb can't help crossing the view)
     if (camPos && this.glow > 0.05) this.clearView(camPos);
     else if (this.cleared) { for (const m of this.cleared) m.visible = true; this.cleared = null; }
     // lit from within only while it has you (so its face reads whatever light is near); otherwise only by the room
-    this.face.material.emissiveIntensity = this.glow || 0;
-    this.eyes[0].w.material.emissiveIntensity = (this.glow || 0) * 0.8;
+    // The picture is nearly black (its skin is about a fortieth as bright as paint), so a few steps off a flashlight on it
+    // showed nothing at all. The further off you are the more of the light it gives back, till it's as pale as the wall behind
+    // it; close to, it's the picture as it is. And in the dark there's the least bit of it to be seen, over a few metres only
+    {
+      const d = camPos ? camPos.distanceTo(this.face.position) : 0, far = Math.min(1, Math.max(0, (d - 1.2) / 6)), g = this.glow || 0, pale = PALE_NEAR + (PALE_FAR - PALE_NEAR) * Math.pow(far, 0.85);
+      this.face.material.color.setRGB(pale, pale * 0.96, pale * 0.9); const w = Math.min(1.7, 0.32 + far * 1.4); this.eyes[0].w.material.color.setRGB(w, w * 0.97, w * 0.92);
+      const dim = Math.min(1, Math.max(0, (d - 0.8) / 2.5)) * Math.min(1, Math.max(0, (17 - d) / 6));
+      this.face.material.emissiveIntensity = Math.max(g, dim * 0.3); this.eyes[0].w.material.emissiveIntensity = Math.max(g * 0.8, dim * 0.045);
+    }
     this.updateEyes(dt);
     this.updateJaw(dt);
     updateJaw(this);
     // the neck: from the shoulders into the middle of the head, so the head is on the body wherever the jaw is
     {
-      const h = V(0, 0.015, -0.075).applyQuaternion(this.face.quaternion).add(this.face.position), m = V().lerpVectors(B.shoulder, h, 0.5), n = this.neck;
+      const h = V(0, 0.015, -0.075).multiplyScalar(this.face.scale.x).applyQuaternion(this.face.quaternion).add(this.face.position), m = V().lerpVectors(B.shoulder, h, 0.5), n = this.neck;
       this.bone(n.seg, B.shoulder, m, 0.105, 0.09); this.bone(n.seg.userData.seg2, m, h, 0.09, 0.08); n.kn.scale.setScalar(0.1); n.kn.position.copy(B.shoulder);
       const c = this.collar, cm = V().lerpVectors(B.shoulder, B.shoulderL, 0.5);
       this.bone(c.seg, B.shoulder, cm, 0.095, 0.09); this.bone(c.seg.userData.seg2, cm, B.shoulderL, 0.09, 0.085); c.kn.scale.setScalar(0.088); c.kn.position.copy(B.shoulderL);

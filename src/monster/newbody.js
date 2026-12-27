@@ -13,6 +13,7 @@ export const FACE_OFF = new THREE.Vector3(0, 0, 0); // the face is the head here
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const tv = V(), tv2 = V();
 const DUCK = 0.88;                  // and with a shutter to go under
+const HEAD = 1.5;                   // its head, against the size the face was drawn at (when it has you it fills your view anyway)
 const STAND = 2.0;                  // face height standing
 const ARM_LIMB = ['overhead', 'wallArm'];
 
@@ -81,10 +82,12 @@ export class NewBody {
     } else {
       // running, it drops low and pushes its head out ahead, like something running you down
       const rn = run ? clamp((sp - 2) / 3, 0, 1) : 0;
-      const lift = STAND - this.crouch * 0.85 - this.stoop * 0.45 - rn * 0.55 + Math.sin(this.phase) * 0.05 * rn;
+      const lift = STAND - this.crouch * 0.85 - this.stoop * 0.45 - rn * 0.3;
       const ahead = 0.1 + this.stoop * 0.25 + rn * 0.4;
       hx = R.position.x + fx * ahead; hz = R.position.z + fz * ahead; hy = R.position.y + lift;
     }
+    // its head not in a wall either (unless it's been told to put it round an edge)
+    { const S0 = !this.headGoal && this.s.grid && !this.fresh; if (S0) { const q = V(hx, hy, hz); this.s.keepOut(q, V(R.position.x, hy, R.position.z), 0.24); hx = q.x; hz = q.z; } }
     hy = Math.min(hy, R.position.y + STAND + 1 - this.duck * (STAND + 1 - DUCK));
     if (this.fresh) this.head.set(hx, hy, hz);
     else { const k = 1 - Math.exp(-12 * dt); this.head.x += (hx - this.head.x) * k; this.head.y += (hy - this.head.y) * k; this.head.z += (hz - this.head.z) * k; }
@@ -114,7 +117,12 @@ export class NewBody {
       const moveK = run && sp > 2.5 ? 0.3 : sp > 0.3 ? 0.7 : 0.85 + Math.sin(this.t * 0.23) * 0.15;
       this.wantSpread = clamp((Math.max(fl, fr) - 0.3) / 0.8, 0, 1) * (1 - this.crouch * 0.4) * moveK;
     }
-    this.s.spread = damp(this.s.spread, this.wantSpread ?? 1, 3, dt);
+    // up on the walls and the ceiling, all of it spread: only now and then (climb: 0 or 1, the monster's to say)
+    this.s.wild = this.fresh ? (this.climb ? 1 : 0) : damp(this.s.wild ?? 0, this.climb ? 1 : 0, 1.6, dt);
+    this.s.spread = damp(this.s.spread, (this.wantSpread ?? 1) * this.s.wild, 3, dt);
+    this.s.root0 = R.position;
+    // which way it's going, whichever way it's turned
+    { const g = this.go0 || (this.go0 = R.position.clone()), dx = R.position.x - g.x, dz = R.position.z - g.z, l = Math.hypot(dx, dz); if (l > 0.004 && l < 1) { const G0 = this.s.goDir || (this.s.goDir = V(fx, 0, fz)); G0.lerp(V(dx / l, 0, dz / l), 1 - Math.exp(-10 * dt)); if (G0.lengthSq() > 1e-4) G0.normalize(); } else if (sp < 0.1) this.s.goDir = null; g.copy(R.position); }
     // its hands: where it's been told to put them (a door frame, you), else wherever they find a hold
     const fwd = tv.set(fx, 0, fz);
     if (S) {
@@ -141,13 +149,14 @@ export class NewBody {
     if (caught && G.cam) this.s.faceDir.subVectors(G.cam.position, this.head).normalize();
     this.s.glow = damp(this.s.glow || 0, caught ? (mo.enc && mo.enc.screamed ? 1.05 : 0.65) : 0, caught ? 8 : 3, dt);
     // its jaw: dropping as your stare loses its hold, wide open when it runs at you or has you
-    { const B = mo && mo.brain, pl = B && B.plan; this.s.jawDrop = caught || (mo && mo.state === 'take' && mo.enc.screamed) || pl === 'hunt' ? 1 : pl === 'stare' ? (this.stareJaw || 0) : 0; }
+    { const B = mo && mo.brain, pl = B && B.plan; this.s.jawDrop = caught || (mo && mo.state === 'take' && mo.enc.screamed) || pl === 'hunt' ? 1 : pl === 'stare' || pl === 'ground' ? (this.stareJaw || 0) : 0; }
     // what its eyes are on: what it's looking at; else you, if it can see you; else nothing in particular
     { const B = G.monster && G.monster.brain; this.s.gaze = caught && G.cam ? G.cam.position : this.lookW > 0.2 ? this.look : B && B.seeP && G.player ? G.player.eyePos(this._gz || (this._gz = V())) : null; }
     if (G.cam && G.cam.fov) { const el = G.renderer && G.renderer.domElement, h = (el && el.height) || innerHeight; this.s.pxK = Math.tan((G.cam.fov * Math.PI) / 360) / Math.max(200, h / 2); }
     this.s.update(dt, G.cam ? G.cam.position : null);
     // the face a little bigger as it lunges or opens on you
-    const sc = 1 + clamp(this.jaw - 0.85, 0, 0.5) * 0.5;
+    this.headK = damp(this.headK ?? HEAD, caught ? 1 : HEAD, 12, dt); this.s.headK = this.headK;
+    const sc = this.headK + clamp(this.jaw - 0.85, 0, 0.5) * 0.5;
     this.s.face.scale.setScalar(sc);
     this.s.root.visible = this.root.visible;
     this.face.position.set(0, 0, 0);

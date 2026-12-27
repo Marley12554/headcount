@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { G } from '../game/state.js';
 import { HIP } from './body.js';
 import { NewBody, FACE_OFF } from './newbody.js';
+import { frontToYou } from './leave.js';
 import { STAIR as S, STAIRS, nearestStair } from '../world/mapdraw.js';
 import { clamp, damp, lerp, angDiff, dampAngle } from '../util.js';
 import { Brain, stairSolid, placeOf, whereabouts, SEES_THROUGH_DOOR_GLASS } from './brain.js';
@@ -443,6 +444,14 @@ export class Monster {
   }
 
   // ================= per frame =================
+  // which way round from there (yaw, from you to it) there's the room to hold you in front of its face: how far it has to turn
+  openWay(e, yaw) {
+    const f = this.brain.where === 'floor' && this.floor, S = f && f.grid; if (!S) return 0;
+    const room = (a) => { const h = S.raycast(e.x, e.y - f.y, e.z, -Math.sin(a), 0, -Math.cos(a), 1.6); return h ? h.t : 1.6; };
+    if (room(yaw) >= 1.1) return 0; let best = 0, br = room(yaw);
+    for (const o of [0.35, 0.7, 1.05, 1.4, 1.75, 2.1, 2.5, 2.9]) for (const s of [1, -1]) { const r = room(yaw + o * s); if (r >= 1.1) return o * s; if (r > br + 0.15) { br = r; best = o * s; } }
+    return best;
+  }
   // its first place: up above, well away from the bay you come in by, before anyone is inside. From then on it only ever walks
   spawn() {
     this.spawned = true;
@@ -466,7 +475,9 @@ export class Monster {
     // its head and eyes go to what it's paying attention to (see brain.attention); a plan may point them itself after
     { const at = B.attention(tv2); if (at) { b.look.copy(at); b.lookW = 1; } else b.lookW = 0; }
     const s = this.state === 'kill' || this.state === 'take' || this.state === 'carry' ? null : (this.state === 'well' ? this.senseWell() : this.sense());
+    const yaw0 = this.yaw, x0 = this.pos.x, z0 = this.pos.z;
     B.update(dt);
+    frontToYou(this, s, yaw0, x0, z0, dt);
     switch (this.state) {
       case 'peek': this.doPeek(dt, s); break;
       case 'creep': this.doCreep(dt, s); break;
@@ -490,7 +501,9 @@ export class Monster {
     b.update(dt, still);
     // drawn only where it could be seen from where you are (it's still there either way)
     const w = G.world, where = B.where;
-    b.root.visible = where === 'floor' ? !!(w.visLevels && w.visLevels.has(this.level)) : where === 'stair' ? w.stairSeen(B.stair) : false;
+    // (going through the stair door or into the shaft it isn't gone the moment its middle is through: what's still this side is)
+    const onF = where === 'floor' && !!(w.visLevels && w.visLevels.has(this.level)); if (onF) this.onFloorT = this.t;
+    b.root.visible = onF || (where === 'stair' && w.stairSeen(B.stair)) || (where !== 'floor' && this.t - (this.onFloorT ?? -9) < 2.5 && this.t >= (this.onFloorT ?? 0) && !!(w.visLevels && w.visLevels.has(Math.round(this.pos.y / 4))));
     this.updateAudio(dt, s);
   }
   // nothing of it moves: only drawn, if it could be seen from where you are
@@ -562,7 +575,8 @@ export class Monster {
     const r = e.reaction; r.t += dt;
     if (r.kind === 'withdraw') {
       if (r.t < r.delay) return;
-      e.out = Math.max(0, e.out - dt * (r.slow ? 0.7 : 4.5));
+      // seen: slowly, its eyes on you till the edge takes them. (You're coming at it, or haven't seen it: quicker)
+      e.out = Math.max(0, e.out - dt * (this.tooClose(4) || this.brain.pApproach > 1.6 ? 4.5 : r.slow || s.noticed ? 0.7 : 1.6));
       this.poseLean(e.out);
       if (e.out <= 0) this.goneWhenUnseen(e.relocate < 2 && !s.noticed && Math.random() < 0.5 ? 'relocate' : null);
     } else if (r.kind === 'stare') {
@@ -872,7 +886,8 @@ export class Monster {
     const T = G.tune || {};
     let cap = speed;
     if (speed > 2 && T.corner !== false) {
-      const turn = Math.abs(angDiff(this.yaw, Math.atan2(dx, dz)));
+      // (going backwards, its eyes on you: what counts is which way it was going, not which way it's turned)
+      const turn = Math.abs(angDiff(G.t - (this.backT ?? -9) < 0.6 ? this.trav ?? this.yaw : this.yaw, Math.atan2(dx, dz)));
       cap = speed * (1 - clamp((turn - 0.2) / 1.1, 0, 0.6));
       if (this.nearDoorway()) cap = Math.min(cap, speed * 0.6);
     }
@@ -882,6 +897,7 @@ export class Monster {
     const st = Math.min(d, v * dt);
     this.move(dx / (d || 1) * st, dz / (d || 1) * st);
     this.yaw = dampAngle(this.yaw, Math.atan2(dx, dz), speed > 2 ? 7 : 4, dt);
+    this.trav = G.t - (this.backT ?? -9) < 0.6 ? dampAngle(this.trav ?? this.yaw, Math.atan2(dx, dz), 7, dt) : this.yaw;
     b.speed = v;
     b.gait = speed > 2 ? 'run' : 'walk';
     this.footsteps(dt, speed > 2 ? 1 : 0.12);
@@ -958,27 +974,36 @@ export class Monster {
     const e = this.eye(new THREE.Vector3());
     const yaw0 = p.yaw, pitch0 = p.pitch;
     const tgtYaw = Math.atan2(-(this.pos.x - p.pos.x), -(this.pos.z - p.pos.z));
-    let t = 0;
+    let t = 0; const c0 = G.cam.position.clone(), fov0 = p.baseFov;
+    this.enc.turn = this.openWay(e, tgtYaw);
     this.enc.up = this.headroom(e.x, e.y, e.z, K_RAISE); this.enc.lift = 0;
     const enc = this.enc;
     p.camAnim = (dt) => {
       t += dt;
-      const k = clamp(t / 0.09, 0, 1), kk = 1 - (1 - k) * (1 - k);
+      // your head wrenched round to it: fast, a touch past, and then held there. Nothing you do has any say in it (this sets
+      // the whole of where you look, every frame), and it's worked out from where your eyes are now, not where they were
+      const k = clamp(t / 0.2, 0, 1), q = k - 1, kk = 1 + 1.45 * q * q * q + 0.45 * q * q, eyeY = p.pos.y + p.eye + enc.lift;
       // held on its face (the middle of it, not its skull), so the whole face is what you see
       const f = b.faceWorld ? b.faceWorld(new THREE.Vector3()) : b.headWorld(new THREE.Vector3());
-      const fy = Math.atan2(-(f.x - e.x), -(f.z - e.z));
-      p.yaw = yaw0 + angDiff(yaw0, fy) * kk;
-      const pt = Math.atan2(f.y - (p.pos.y + p.eye + enc.lift), Math.hypot(f.x - e.x, f.z - e.z));
+      const fx = f.x - p.pos.x, fz = f.z - p.pos.z, fl = Math.hypot(fx, fz) || 1, fy = Math.atan2(-fx, -fz);
+      // the way round, picked once: from right behind you it mustn't change its mind half way
+      const turn = angDiff(yaw0, fy); if (enc.way === undefined) enc.way = Math.sign(turn) || 1; const by = Math.abs(turn) > 2.6 && Math.sign(turn) !== enc.way ? turn + enc.way * Math.PI * 2 : turn;
+      p.yaw = yaw0 + by * kk;
+      // and pulled in toward it as you're lifted
+      const pull = 0.035 * smooth(t / 0.3), pt = Math.atan2(f.y - eyeY, Math.max(0.05, fl - pull));
       p.pitch = lerp(pitch0, pt, kk);
+      // the view closing in on the face, hard as the scream starts
+      const zoom = 1 - 0.1 * smooth(t / 0.25) - 0.16 * smooth((t - K_SCREAM) / 0.12), cf = fov0 * zoom; if (Math.abs(G.cam.fov - cf) > 0.01) { G.cam.fov = cf; G.cam.updateProjectionMatrix(); }
       const cam = G.cam, sh = p.shake || 0;
-      cam.position.set(p.pos.x + (Math.random() - 0.5) * sh, p.pos.y + p.eye + enc.lift + (Math.random() - 0.5) * sh, p.pos.z + (Math.random() - 0.5) * sh);
+      cam.position.set(p.pos.x + fx / fl * pull, eyeY, p.pos.z + fz / fl * pull); if (k < 1) cam.position.lerp(c0, (1 - k) * (1 - k)); // (from wherever they were: over a panel, a note)
+      cam.position.x += (Math.random() - 0.5) * sh; cam.position.y += (Math.random() - 0.5) * sh; cam.position.z += (Math.random() - 0.5) * sh;
       cam.rotation.order = 'YXZ';
-      cam.rotation.set(p.pitch + (Math.random() - 0.5) * sh * 1.5, p.yaw + (Math.random() - 0.5) * sh * 1.5, (Math.random() - 0.5) * sh);
+      cam.rotation.set(p.pitch + (Math.random() - 0.5) * sh * 1.5, p.yaw + (Math.random() - 0.5) * sh * 1.5, (Math.random() - 0.5) * sh + Math.sin(Math.PI * k) * 0.16 * enc.way);
       cam.updateMatrixWorld();
       p.fwd.set(0, 0, -1).applyQuaternion(cam.quaternion);
       return true;
     };
-    p.shake = 0.035; p.encShake = 0.03;
+    p.vel.set(0, 0); p.shake = 0.035; p.encShake = 0.03;
     G.audio.play('hit', { vol: 0.6 });
     if (G.director) G.director.onKill();
   }
@@ -989,7 +1014,10 @@ export class Monster {
     p.encShake = t < 0.2 ? 0.03 : t < K_SCREAM ? 0.005 : lerp(0.02, 0.05, clamp((t - K_SCREAM) / (K_BLACK - K_SCREAM), 0, 1));
     E.lift = E.up * smooth((t - K_LIFT) / (K_SCREAM - K_LIFT));
     const e = this.eye(new THREE.Vector3()); e.y += E.lift;
-    const dx = this.pos.x - p.pos.x, dz = this.pos.z - p.pos.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
+    let dx = this.pos.x - p.pos.x, dz = this.pos.z - p.pos.z; const d = Math.hypot(dx, dz) || 1;
+    // no room for its face where it is (it had you up against a wall): it swings round to where there is
+    if (E.turn) { const w = E.turn * Math.min(1, dt * 14), c = Math.cos(w), n = Math.sin(w), x = dx * c + dz * n; dz = dz * c - dx * n; dx = x; E.turn -= w; }
+    const ux = dx / d, uz = dz / d;
     this.pos.x = p.pos.x + ux * lerp(d, 0.72, Math.min(1, dt * 22));
     this.pos.z = p.pos.z + uz * lerp(d, 0.72, Math.min(1, dt * 22));
     this.yaw = Math.atan2(-dx, -dz);
@@ -1000,7 +1028,9 @@ export class Monster {
     b.headGoal = this.headGoalFor(goal, e, b.headGoal || new THREE.Vector3());
     b.s.bite = sc ? lerp(0.9, -1, clamp((t - K_SCREAM) / 0.08, 0, 1)) : 0.9 * smooth(t / 0.22);
     b.tilt = damp(b.tilt, 0.3, 6, dt);
-    if (sc && !E.screamed) { E.screamed = true; G.audio.play('mjaw', { pos: this.face, vol: 1 }); G.audio.blare(); }
+    if (t > K_SCREAM - 0.3 && !E.creak) { E.creak = true; G.audio.play('mjaw', { pos: this.face, vol: 1.2, dur: 0.2 }); }
+    if (t > K_SCREAM - 0.13 && !E.hush) { E.hush = true; G.audio.setDuck(0, 0.02); } // everything stops for a moment
+    if (sc && !E.screamed) { E.screamed = true; G.audio.blare(); }
     const rx = uz, rz = -ux; // right of the line from it to the player
     // its hands on your shoulders, at the edges of what you can see, its arms coming round from either side
     for (const a of b.arms) {

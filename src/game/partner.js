@@ -32,7 +32,9 @@ const tv = new THREE.Vector3(), tv2 = new THREE.Vector3(), tq = new THREE.Quater
 
 // lines it keeps to itself while the thing is right there, and warnings it says out loud anyway
 const CHATTER = new Set(['what', 'peekStairs', 'peekBad', 'peekDied', 'avoidRoute', 'seekYou', 'seekCareful', 'backAlive', 'scoutGo', 'clear', 'clearAuto', 'clearOut', 'goodFind', 'lockedHint', 'lockedBadge', 'lockedFar', 'lockedPry', 'lockedSealed', 'board', 'suggest', 'newFloor', 'breath', 'stairs', 'chat', 'still', 'outside', 'early', 'mid', 'late', 'item', 'itemGone', 'reunion', 'relief', 'calm', 'closeEnd', 'separated']);
-const LOUD = new Set(['spotted', 'behind', 'thing']);
+const LOUD = new Set(['spotted', 'behind', 'thing', 'jobSeen', 'jobClose', 'jobHeard']);
+// shouted, over an engine if need be, at somebody with both hands busy and their back to it: big on the screen, too
+const SHOUT = new Set(['jobSeen', 'jobClose']);
 // what it says. Plain lines, picked at random, never the same one twice running
 const LINES = {
   follow: ['Right behind you.', 'Okay. Lead the way.', 'With you.', 'Go on, I\'m here.', 'Sticking with you.'],
@@ -43,6 +45,9 @@ const LINES = {
   spotted: ['Run!', 'Go, go, go!', 'It\'s here. Move!', 'Back! Get back!', 'Run. Now.'],
   spottedNear: ['Don\'t move.', 'It\'s right there.', 'Slowly. Back away.'],
   seenAway: ['Saw it. Coming back to you.', 'It\'s up there. I\'m coming back.', 'Something\'s down there. Coming to you.'],
+  jobSeen: ['Behind you!', 'Turn around! Behind you!', 'It\'s here! Behind you!'],
+  jobClose: ['Get off that! Now!', 'It\'s right behind you! Move!', 'Leave it! Turn around!'],
+  jobHeard: ['Something\'s coming. Listen.', 'I hear it. It\'s close.', 'Hey. Something\'s moving out there.'],
   suspicious: ['Hold on.', 'Wait.', 'Did you hear that?', 'Something moved.', 'Shh.'],
   backOut: ['Not that way.', 'I\'m not going over there.', 'Let\'s not.', 'Nope. Coming back.'],
   refuse: ['Not a chance.', 'No. It\'s over there.', 'I\'m not going in there.', 'Absolutely not.'],
@@ -459,6 +464,9 @@ export class Partner {
       this.tone(d, t, { f: o.f, f2: o.f * (0.9 + Math.random() * 0.25), dur: o.dur || 0.045, vol: 0.2 * (o.v ?? 1), type: 'triangle', a: 0.006 });
       this.tone(d, t, { f: o.f * 2.01, dur: (o.dur || 0.045) * 0.7, vol: 0.04 * (o.v ?? 1), type: 'sine', a: 0.004 });
     };
+    S.pshout = function (d, t, o) {
+      const f = o.f || 700, v = o.v ?? 1; this.tone(d, t, { f, f2: f * 1.06, dur: 0.085, vol: 0.3 * v, type: 'square', a: 0.004 }); this.tone(d, t, { f: f * 1.5, dur: 0.07, vol: 0.16 * v, type: 'sawtooth', a: 0.004 }); this.noiseBurst(d, t, { dur: 0.03, f: 2400, q: 1.2, vol: 0.12 * v, a: 0.002 });
+    };
     S.pfall = function (d, t) { this.thump(d, t, { f: 85, vol: 0.6, dur: 0.22 }); this.clicks(d, t + 0.04, 4, { spread: 0.14, f: 1800, vol: 0.22 }); };
     S.pwhisper = function (d, t, o) { this.noiseBurst(d, t, { dur: o.dur || 0.05, f: o.f || 3200, q: 2.2, vol: 0.12 * (o.v ?? 1), a: 0.01 }); };
     // caught: a crackle of static that cuts out
@@ -473,12 +481,14 @@ export class Partner {
     // the small talk and the "this is where it found us" lines wait, and anything it does say comes as a whisper
     const live = this.threatNow();
     if (live && CHATTER.has(kind)) return;
+    // nothing talks over a warning he's shouting, but "run"
+    if (SHOUT.has(kind)) this.shoutAt = G.t; else if (kind !== 'spotted' && G.t - (this.shoutAt ?? -99) < 2.6 && G.t >= (this.shoutAt ?? 0)) return;
     const all = LINES[kind]; if (!all) return;
     const list = all.filter((t) => !FITS[t] || FITS[t](this)); if (!list.length) return;
     let i = Math.floor(Math.random() * list.length);
     if (list.length > 1 && list[i] === this.lastLine[kind]) i = (i + 1) % list.length;
     this.lastLine[kind] = list[i];
-    const line = { text: list[i], whisper: this.tense > 0.5 || (live && !LOUD.has(kind)), fast: this.tense > 0.85 };
+    const line = { text: list[i], whisper: this.tense > 0.5 || (live && !LOUD.has(kind)), fast: this.tense > 0.85, shout: SHOUT.has(kind) }; if (line.shout || kind === 'jobHeard') line.whisper = false;
     if (now) { this.talkQ = [line]; this.cur = null; } else if (this.talkQ.length < 2) this.talkQ.push(line);
   }
   // the nearest map on the wall of the floor you're on, within r of you (at: looking at it, close enough to read)
@@ -515,13 +525,25 @@ export class Partner {
     const m = this.mem;
     return m && m.kind === 'seen' && G.t - m.t < 5 ? m : null;
   }
+  // which way to watch while you work: the nearest way in he can see from where he is, or else down the longest view
+  watchOver(h) {
+    const f = this.onFloor ? this.zone.floor : null; if (!f) return false; const g = this.guard; if (g && G.t - g.t < 1.5) return true;
+    // (more than one: a few seconds on each, and the one he has heard something by first)
+    const m = this.mem && G.t - this.mem.t < 9 ? this.mem : null, ways = []; let best = null;
+    for (const d of this.doors()) { const dx = d.mid.x - h.x, dz = d.mid.z - h.z, l = Math.hypot(dx, dz); if (l > 12 || l < 0.6) continue; const k = (l - 0.35) / l; if (f.grid.losBlocked(h.x, h.y - f.y, h.z, h.x + dx * k, 1.6, h.z + dz * k)) continue; ways.push({ yaw: Math.atan2(-dx, -dz), sweep: 0.4, l: m ? Math.hypot(d.mid.x - m.x, d.mid.z - m.z) : l }); }
+    if (ways.length) { ways.sort((a, b) => a.l - b.l); best = ways[m ? 0 : Math.floor(G.t / 3.5) % ways.length]; }
+    if (!best) { let far = 0; for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, r = f.grid.raycast(h.x, h.y - f.y, h.z, -Math.sin(a), 0, -Math.cos(a), 18), t = r ? r.t : 18; if (t > far) { far = t; best = { yaw: a, sweep: 0.8 }; } } }
+    this.guard = { ...best, t: G.t }; return true;
+  }
   updateTalk(dt) {
     const el = this.ui.talk;
     if (!this.cur && this.talkQ.length && !(G.t < (this.replyAfter || 0))) {
       this.cur = this.talkQ.shift(); this.cur.n = 0; this.cur.acc = 0; this.cur.hold = 0; this.cur.audT = 0;
       // talking carries: a whisper hardly at all, an ordinary line well down a corridor or a stairwell
-      { const at = this.headPos(tv); G.noiseSrc = 'partner'; G.noise(at.x, this.pos.y, at.z, this.cur.whisper ? 2.5 : 8, 'voice'); G.noiseSrc = null; }
-      el.classList.toggle('whisper', this.cur.whisper);
+      { const at = this.headPos(tv); G.noiseSrc = 'partner'; G.noise(at.x, this.pos.y, at.z, this.cur.whisper ? 2.5 : this.cur.shout ? 14 : 8, 'voice'); G.noiseSrc = null; }
+      el.classList.toggle('whisper', !!this.cur.whisper); el.classList.toggle('shout', !!this.cur.shout);
+      // a hard, rising two-note bark before the words, so you look up even with the engine going
+      if (this.cur.shout && G.audio) { const at = this.headPos(tv), pos = { x: at.x, y: at.y, z: at.z }; for (const [i, f] of [[0, 620], [1, 930], [2, 620], [3, 930]]) G.audio.play('pshout', { pos, f, vol: 1, delay: i * 0.105, rev: 0.35, ref: 5, roll: 0.6 }); }
       this.ui.text.textContent = '';
       el.classList.add('show');
     }
@@ -546,7 +568,7 @@ export class Partner {
           const at = this.headPos(tv);
           const pos = { x: at.x, y: at.y, z: at.z };
           if (c.whisper) G.audio.play('pwhisper', { pos, vol: 0.9, f: 2600 + Math.random() * 1400, dur: 0.04 + Math.random() * 0.03, rev: 0.3, ref: 2, roll: 0.8 });
-          else G.audio.play('pchirp', { pos, vol: 0.9, f: (c.fast ? 640 : 470) * (0.92 + Math.random() * 0.22), dur: 0.035 + Math.random() * 0.02, rev: 0.3, ref: 3, roll: 0.8 });
+          else G.audio.play(c.shout ? 'pshout' : 'pchirp', { pos, vol: c.shout ? 0.6 : 0.9, f: (c.shout ? 760 : c.fast ? 640 : 470) * (0.92 + Math.random() * 0.22), dur: 0.035 + Math.random() * 0.02, rev: 0.3, ref: 3, roll: 0.8 });
         }
       }
       this.ui.text.textContent = c.lost ? garble(c.text.slice(0, c.n), c.lost) : c.text.slice(0, c.n);
@@ -2218,13 +2240,16 @@ export class Partner {
     // sight: in front of its cameras (about 150 degrees across), within 24 m, nothing solid between
     const look = this.yaw + this.headYaw;
     const a = Math.abs(angDiff(look, Math.atan2(-(mo.pos.x - h.x), -(mo.pos.z - h.z))));
-    if (d < 24 && (a < 1.3 || d < 1.6) && !f.grid.losBlocked(h.x, h.y - f.y, h.z, mo.pos.x, mo.pos.y + 1.7 - f.y, mo.pos.z)) {
+    // (all of it, or only its head round the edge of a doorway)
+    const hd = mo.body && mo.body.s && mo.body.s.face ? mo.body.s.face.position : null, leaning = hd && Math.hypot(hd.x - mo.pos.x, hd.z - mo.pos.z) < 2.5;
+    if (d < 24 && (a < 1.3 || d < 1.6) && (!f.grid.losBlocked(h.x, h.y - f.y, h.z, mo.pos.x, mo.pos.y + 1.7 - f.y, mo.pos.z) || (leaning && !f.grid.losBlocked(h.x, h.y - f.y, h.z, hd.x, hd.y - f.y, hd.z)))) {
       this.seeing = true;
       // how much of a threat it is, from what it can see: coming for someone, close, or only there
       const threat = mo.state === 'hunt' || mo.state === 'kill' ? 1 : d < 4 ? 0.75 : d < 9 ? 0.5 : 0.35;
       this.mem = { x: mo.pos.x, z: mo.pos.z, t: G.t, kind: 'seen', level: this.level, threat };
       this.memory.sighting(this.level, mo.pos.x, mo.pos.z, mo.state);
       if (!was) this.onSighting();
+      else if (G.atWork) this.warnJob(true);
       else if (!this.warnedRun && (mo.state === 'hunt' || mo.state === 'kill')) this.onSighting(true);
       return;
     }
@@ -2245,6 +2270,7 @@ export class Partner {
     const p = G.player, mo = G.monster, enc = mo && mo.enc;
     // (out of his sight for a good while is a new encounter too, though it's still about the same thing it was)
     if (enc !== this.warnEnc || G.t - (this.sawTill ?? -99) > 25) { this.warnEnc = enc; this.warnedCalm = false; this.warnedRun = false; }
+    if (G.atWork) { this.warnJob(true); return; }
     const dMo = mo ? Math.hypot(mo.pos.x - this.pos.x, mo.pos.z - this.pos.z) : 99;
     const dPMo = mo ? Math.hypot(mo.pos.x - p.pos.x, mo.pos.z - p.pos.z) : 99;
     // coming for someone, or right on top of one of you; or it has gone on ahead alone and the thing is there in
@@ -2273,7 +2299,16 @@ export class Partner {
       quiet('seenAway');
     } else quiet('spottedNear');
   }
+  // you're at a job with your back to the room, and he has seen it, or heard it: he says so, loud enough. Again if it's still
+  // there and nearer, or it's a while later. (Only ever from what he sees and hears himself: perceive)
+  warnJob(seen) {
+    const mo = G.monster, p = G.player, J = this.jobWarn && this.jobWarn.at === G.atWork ? this.jobWarn : (this.jobWarn = { at: G.atWork, n: 0, t: -99, d: 99, heard: -99 }), d = Math.hypot(mo.pos.x - p.pos.x, mo.pos.z - p.pos.z);
+    if (Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) > 16) return;
+    if (!seen) { if (G.t - J.t > 8 && G.t - J.heard > 14) { J.heard = G.t; this.say('jobHeard', { now: true }); } return; }
+    if (!J.n || (G.t - J.t > 3.2 && (d < J.d - 1.2 || G.t - J.t > 9))) { J.n++; J.t = G.t; J.d = d; this.say(J.n > 1 || d < 4 ? 'jobClose' : 'jobSeen', { now: true }); }
+  }
   onHeard() {
+    if (G.atWork) { this.warnJob(false); return; }
     if (this.seeing || (this.heardAt && G.t - this.heardAt < 7)) return;
     this.heardAt = G.t;
     const m = this.mem;
@@ -2461,6 +2496,8 @@ export class Partner {
     const m = this.mem, threat = m && m.level === this.level && (this.seeing || G.t - m.t < 3);
     if (this.mode === 'flee') { const v = Math.hypot(this.vel.x, this.vel.y); if (v > 0.3) want = Math.atan2(-this.vel.x, -this.vel.y); if (this.seeing) at(G.monster.pos.x, G.monster.pos.y + 1.7, G.monster.pos.z); strong = true; }
     else if (threat) { at(m.x, h.y, m.z); strong = true; }
+    // you're busy with your back to the room: he keeps an eye on it for you, the way in most of all
+    else if (G.atWork && this.mode === 'follow' && !this.cur && Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) < 9 && this.watchOver(h)) { const w = this.guard; want = w.yaw + Math.sin(G.t * 0.55) * w.sweep; pitch = 0; strong = true; }
     else if (this.gagT > 0 && this.gag === 'behind') { want = this.yaw + Math.PI * 0.6 * (this.side || 1); pitch = 0; }
     else if (this.cur && dl < 10) { at(e.x, e.y, e.z); strong = true; if (this.cur) pitch += Math.sin(G.t * 9) * 0.015; }
     else if (this.stareT > this.stareDelay) { at(e.x, e.y, e.z); strong = true; }

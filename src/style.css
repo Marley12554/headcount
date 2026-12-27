@@ -259,6 +259,9 @@ body.partnerOn #tbMark { display: flex; }
 #ptalk.show { opacity: var(--aud, 1); transition: opacity .15s; }
 #ptalk .who { font-weight: 600; color: rgba(255,170,110,.85); letter-spacing: .08em; }
 #ptalk.whisper { font-size: calc(13px * var(--ui)); color: rgba(196,214,232,.6); font-style: italic; }
+#ptalk.shout { font-size: calc(24px * var(--ui)); font-weight: 700; color: #fff; animation: shout .32s ease-out 2; }
+#ptalk.shout span { color: #ffd9c2; text-shadow: 0 0 calc(10px * var(--ui)) rgba(255,90,40,.55), 0 1px 2px #000; }
+@keyframes shout { 0% { transform: translateX(-50%) scale(1.16); } 30% { transform: translateX(calc(-50% - 5px)) scale(1.08); } 60% { transform: translateX(calc(-50% + 4px)) scale(1.03); } 100% { transform: translateX(-50%); } }
 #ptalk svg { width: calc(16px * var(--ui)); height: calc(16px * var(--ui)); flex: none; fill: none; stroke: rgba(150,190,230,.75); stroke-width: 1.5; }
 /* Clyde's wheels: a radial menu, sized with the rest of the HUD (and never more than about two thirds of the
    screen's height, on a phone) */
@@ -408,6 +411,8 @@ body.touch #youtalk .who, body.touch #ptalk .who { letter-spacing: .02em; margin
 body.touch #lines > #ptalk { text-wrap: wrap; }
 body.touch #ptalk svg { width: 1em; height: 1em; margin-right: .35em; vertical-align: -.14em; }
 body.touch #ptalk.whisper { font-size: calc(var(--say) * .9); color: rgba(196,214,232,.75); }
+body.touch #ptalk.shout { font-size: calc(var(--say) * 1.5); animation: shoutT .32s ease-out 2; }
+@keyframes shoutT { 0% { transform: scale(1.14); } 100% { transform: none; } }
 body.touch #ptalk.echo span { letter-spacing: .06em; }
 body.touch #lines > #youtalk { max-width: 82%; } /* over his line, it can reach the crouch button too */
 body.touch #lines > #caption { max-width: 78%; font-size: var(--say); letter-spacing: 0; } /* the top of the pile, up beside the crouch button */

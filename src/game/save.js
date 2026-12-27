@@ -114,7 +114,7 @@ function monster(all = doors()) {
   const F = mo.finale, K = B.k;
   return {
     where: B.where, L: mo.level ?? Math.round(mo.pos.y / 4), x: r2(mo.pos.x), y: r2(mo.pos.y), z: r2(mo.pos.z), yaw: r2(mo.yaw), active: mo.active,
-    plan: B.plan, hot: B.plan === 'hunt' || B.plan === 'approach' || B.plan === 'stare' || mo.state === 'take' || !!B.seeP,
+    plan: B.plan, hot: B.plan === 'hunt' || B.plan === 'approach' || B.plan === 'stare' || B.plan === 'ground' || mo.state === 'take' || !!B.seeP,
     k: pack(without(K, MIND)), belief: pack(K.belief), pin: pack(K.pin), hides: pack(K.hides), react: { ...K.react }, kills: K.kills.slice(-10),
     b: pack(without(B, HEAD)), go: B.legs ? { there: !!B.arrived(), speed: B.goOpts && r2(B.goOpts.speed), sneak: B.goOpts && B.goOpts.sneak, stopAt: B.goOpts && B.goOpts.stopAt, via: B.goOpts && B.goOpts.stairs && pack(B.goOpts.stairs.via) } : null,
     took: mo.state === 'take' || undefined, v: r2(mo.body.speed), wait: r2(mo.waitT || 0), at: mo.doorWait ? nameOf(all, mo.doorWait) : null,
@@ -316,7 +316,7 @@ function putMonster(m, s, all) {
   mo.waitT = m.wait || 0; if (m.at && all.has(m.at)) mo.doorWait = all.get(m.at);
   if (m.took) B.tookHim();
 }
-const PLANS = new Set(['dormant', 'roam', 'avoid', 'sneakup', 'investigate', 'search', 'ambush', 'stalk', 'approach', 'retreat', 'watch', 'hunt', 'stare', 'fed']);
+const PLANS = new Set(['dormant', 'roam', 'avoid', 'sneakup', 'investigate', 'search', 'ambush', 'stalk', 'approach', 'retreat', 'watch', 'hunt', 'stare', 'ground', 'fed']);
 // where it was, to the step. Only if nobody could stand there (the building has changed under it) the nearest place on that
 // floor where it could, and it's noted
 function spot(m) {

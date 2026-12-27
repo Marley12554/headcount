@@ -157,6 +157,9 @@ export class Audio {
     const lim = ctx.createWaveShaper(), quarter = this.gain(0.25), c = new Float32Array(8193);
     for (let i = 0; i < c.length; i++) { const x = (i / 4096 - 1) * 4, m = Math.abs(x); c[i] = m <= 0.85 ? x : Math.sign(x) * (0.85 + 0.13 * Math.tanh((m - 0.85) / 0.13)); }
     lim.curve = c; comp.connect(quarter); quarter.connect(lim); lim.connect(this.gate);
+    // the kill has a way out of its own, past the compressor (which held it down to about the level of everything else) and
+    // straight to the limiter. Your volume setting still turns it down
+    this.loud = this.gain(this.vol); this.loud.connect(quarter);
     this.duck = ctx.createGain(); this.duck.connect(this.master); // death/silence duck for everything but the kill's blare
     // ambience bus with presence filter
     this.ambF = ctx.createBiquadFilter(); this.ambF.type = 'lowpass'; this.ambF.frequency.value = 18000;
@@ -218,15 +221,26 @@ export class Audio {
   // came (0.6 s in, later if the frames are slow), and it stops 0.55 s after that; by itself, 1.66 s in
   blare({ pos = null, vol = 0.9, rev = 0.35 } = {}) {
     const buf = this.ok && this.tsBufs.blare; if (!buf) return;
-    const ctx = this.ctx, s = this.src(buf, false), g = this.gain(1), d = this.gain(vol); s.connect(g); g.connect(d); let last = d;
+    const ctx = this.ctx, s = this.src(buf, false), g = this.gain(1), d = this.gain(vol); s.connect(g); let last = d; const mine = !pos;
+    if (mine) {
+      // weight in the low middle, an edge where a phone's speaker is loudest, and driven till it's all one wall of sound; with
+      // the attack of a door slammed under it: a deep drop, a knock a phone can play, and a crack of noise
+      const bq = (type, f, q, dB) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.gain.value = dB; return b; };
+      const lo = bq('peaking', 260, 0.7, 6), hi = bq('peaking', 2400, 0.8, 4), dr = this.gain(1.9), sh = ctx.createWaveShaper(), c = new Float32Array(2049); for (let i = 0; i < 2049; i++) c[i] = Math.tanh((i / 1024 - 1) * 4) * 0.93;
+      sh.curve = c; const q4 = this.gain(0.25); g.connect(lo); lo.connect(hi); hi.connect(dr); dr.connect(q4); q4.connect(sh); sh.connect(d); d.gain.value = vol * 1.1;
+      const t = ctx.currentTime, hit = this.gain(1); hit.connect(g);
+      for (const [f0, f1, v, len] of [[120, 42, 0.9, 0.4], [420, 170, 0.6, 0.13]]) { const o = ctx.createOscillator(), a = this.gain(0); o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len * 0.6); a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(v, t + 0.003); a.gain.exponentialRampToValueAtTime(0.001, t + len); o.connect(a); a.connect(hit); o.start(t); o.stop(t + len + 0.02); }
+      const n = this.src(this.white, false), na = this.gain(0), nf = bq('lowpass', 5200, 0.5, 0); na.gain.setValueAtTime(0, t); na.gain.linearRampToValueAtTime(0.7, t + 0.002); na.gain.exponentialRampToValueAtTime(0.001, t + 0.09); n.connect(nf); nf.connect(na); na.connect(hit); n.start(t); n.stop(t + 0.12);
+    } else g.connect(d);
     if (pos) {
       last = ctx.createPanner(); last.panningModel = 'HRTF'; last.distanceModel = 'inverse'; last.refDistance = 2.4; last.rolloffFactor = 1; last.maxDistance = 80;
       if (last.positionX) { last.positionX.value = pos.x; last.positionY.value = pos.y; last.positionZ.value = pos.z; } else last.setPosition(pos.x, pos.y, pos.z);
       d.connect(last);
     }
-    last.connect(this.master);
+    last.connect(mine ? this.loud : this.master);
     const c = ctx.createConvolver(), w = this.gain(rev * 0.6 * (pos ? this.revWet : 0.25)); c.buffer = this.irs[pos ? this.curRev : 'outside']; last.connect(c); c.connect(w); w.connect(this.master);
-    s.start(); this.blaring = { s, g, w, wet: w.gain.value, ring: pos ? 0.5 : 0 }; this.blareEnd(1.6);
+    if (mine) s.start(0, 0.035); else s.start(); // (in at full height, not rising to it)
+    this.blaring = { s, g, w, wet: w.gain.value, ring: pos ? 0.5 : 0 }; this.blareEnd(1.6);
   }
   blareEnd(wait = 0.49, fade = 0.06) {
     const B = this.blaring; if (!B) return;
@@ -265,7 +279,7 @@ export class Audio {
       if (this.themeSrc) { const { s, g } = this.themeSrc, v = g.gain.value; this.themeSrc = null; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(v, t); for (let i = 1; i <= 16; i++) g.gain.linearRampToValueAtTime(v * (0.5 + 0.5 * Math.cos(Math.PI * i / 16)), t + THEME_OUT * i / 16); s.stop(t + THEME_OUT + 0.1); }
     }
   }
-  setVolume(v) { this.vol = v; if (this.ok) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
+  setVolume(v) { this.vol = v; if (this.ok) { this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); this.loud.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); } }
   setReverb(name, wet = 0.3) {
     if (!this.ok || !this.irs[name]) return;
     const t = this.ctx.currentTime;

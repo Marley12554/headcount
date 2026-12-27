@@ -10,6 +10,8 @@ import { LIFT as LIFT_FLOORS, LIFT_TOP, TOP, BASEMENT } from '../world/tower.js'
 import { G } from '../game/state.js';
 import { STAIRS, stairAt, nearestStair } from '../world/mapdraw.js';
 import { clamp, damp } from '../util.js';
+import { drawBack, fresh, leanTo } from './leave.js';
+import { ground } from './ground.js';
 
 const SS = 0.2, LAND = [24.5, 12.85];
 const LIFT = new Set(LIFT_FLOORS);
@@ -270,12 +272,10 @@ export function decide(B) {
   if (B.plan === 'hunt') {
     // it was made to go for you (you had it cornered, or something set it off): it sees that through, then it's gone again
     if (B.seeP || B.seePa || B.planT < 5 || (K.belief && G.t - K.belief.t < 6)) return true;
-  } else if (B.seeP && mo.level !== null) {
-    const d = Math.hypot(p.pos.x - mo.pos.x, p.pos.z - mo.pos.z);
-    // right up to it, with nowhere to go: that's not safe, now or ever
-    if (d < 3 && B.noticed && (B.pApproach || 0) > 0.35 && (B.plan !== 'avoid' || B.pd.cornered || B.planT < 0.6 || B.planT > 4)) { B.setPlan('hunt', 'cornered: it goes for them'); return true; }
   }
   if (sneaking(B)) return true;
+  // right in front of each other: it stops hiding (ground.js)
+  if (ground(B)) return true;
   // how long it has been lying low in about the same place
   { const n = K.pin; if (!n || B.where !== 'floor' || n.level !== mo.level || Math.hypot(mo.pos.x - n.x, mo.pos.z - n.z) > 6) K.pin = { level: mo.level, x: mo.pos.x, z: mo.pos.z, t: G.t, wait: rand(35, 65) }; }
   const q = threats(B)[0];
@@ -286,7 +286,7 @@ export function decide(B) {
   return true;
 }
 export function doAvoid(B, dt) {
-  const mo = B.mo, bd = mo.body, d = B.pd, Q = threats(B), q = Q[0];
+  const mo = B.mo, bd = mo.body, d = B.pd, Q = threats(B), q = Q[0], p = G.player;
   d.look = (d.look || 0) - dt;
   if (B.where === 'floor' && q && d.look <= 0) {
     d.look = B.seeP ? 0.3 : 0.5;
@@ -305,7 +305,9 @@ export function doAvoid(B, dt) {
         // nearer than it thought: quicker
         if (here < 28 || B.seeP) B.goOpts.speed = Math.max(B.goOpts.speed, here < 18 || B.seeP ? 4.2 : 3);
         d.re = (d.re || 0) - 0.5;
-        if (d.re <= 0) {
+        // it has picked its way out and it goes by it. (Only if you've got across it does it think again, and not twice in a moment)
+        const across = (mo.path || []).slice(mo.pi, mo.pi + 26).some((w) => Math.hypot(w[0] - p.pos.x, w[1] - p.pos.z) < 2.2);
+        if (d.re <= 0 && (!B.seeP && !B.noticed || across) && G.t - (d.pickT ?? -9) > 3) {
           if (!d.off && B.dest) go = at(f, D, B.dest.x, B.dest.z) < 8 || exposure(f, E, B.dest.x, B.dest.z) > 0.3;
           else { const w = B.legs[B.li]; go = !!w && w.kind === 'floor' && w.level === mo.level && at(f, D, w.x, w.z) < Math.hypot(w.x - mo.pos.x, w.z - mo.pos.z) + 3; }
         }
@@ -318,7 +320,7 @@ export function doAvoid(B, dt) {
       if (bored && !w) pin.wait += 12;
       if (w) {
         if (d.why !== w.why) B.note('avoid: ' + w.why); d.why = w.why; d.cornered = !!w.cornered; d.off = w.dest.level !== mo.level; d.held = false; d.re = 1.5;
-        const speed = w.near < 18 || B.seeP ? 4.2 : w.near < 28 ? 3 : 1.8;
+        d.pickT = G.t; const speed = w.near < 18 || B.seeP ? 4.2 : w.near < 28 ? 3 : 1.8;
         if (B.go(w.dest, { speed, sneak: 2, stopAt: 0.4, stairs: w.via ? { via: w.via } : { cost: shun(B) } }) && w.legs) { B.legs = w.legs; B.li = 0; }
       }
     }
@@ -332,6 +334,8 @@ export function doAvoid(B, dt) {
       if (to && B.go(to, { speed: 3, sneak: 2, stopAt: 0.4, stairs: { via: st } })) { d.off = true; d.up = up; B.note('avoid: off the stairs, onto ' + L); }
     }
   }
+  if (B.noticed && !d.back && B.where === 'floor' && B.legs && !B.arrived() && fresh(B) && Math.hypot(p.pos.x - mo.pos.x, p.pos.z - mo.pos.z) > 5) d.back = {};
+  if (d.back && drawBack(B, dt, d.back, d.calm ? { stare: [0.1, 0.3], slow: 0.7, max: 6, quick: 2.4, calm: true } : { stare: [0.25, 0.6], max: 1.8 })) return;
   if (B.legs && !B.arrived()) { bd.crouch = damp(bd.crouch, 0.2, 2, dt); if (!B.walk(dt) && !B.legs) d.held = false; return; }
   // there: down, still, listening toward them
   bd.speed = damp(bd.speed, 0, 8, dt); bd.crouch = damp(bd.crouch, 0.45, 1.5, dt);
@@ -368,18 +372,19 @@ export function roamDest(B, only) {
 // ---------- somebody at the generator ----------
 // Getting the generator going is slow, loud work with your back to the room, and it hears that: the fuel knocking in the
 // lines first, then the pump, then the engine. Some nights it comes to see. It waits near by, and while you work it comes in
-// the way anyone would, by the door, a stage at a time, and stands; step off and turn round and there it is, or it's nearer than it was,
-// or it's going. Stepping off is what keeps it off: it doesn't stay to be looked at. Only somebody who has had it breathing down
+// the way anyone would, by the door, a stage at a time: first only its head, round the frame, and it stands there and looks.
+// Get off it and turn round, and there it is, staring, and it draws its head back and is gone (leave.js). That's what keeps it
+// off: it doesn't stay to be looked at. You hear it at every stage, and Clyde says so if he sees it. Only somebody who has had it breathing down
 // their neck for a while and still won't look round is taken, once at most; and some nights it never comes at all.
 // (the places: levels/b2.js for the room, levels/genpanel.js for where you stand)
-const GEN = { door: [28.6, 10.5], stand: [31.4, 5], right: [[28.1, 10.5], [29.7, 10.4], [30.5, 9.2], [30.9, 7.7]], left: [[44.8, 4.6], [37.6, 1.6], [32.3, 1.5], [31.6, 2.4]] };
+const GEN = { door: [28.6, 10.5], stand: [31.4, 5], right: [[28.1, 10.5], [29.12, 10.62], [30.5, 9.2], [30.9, 7.7]], lean: [30.05, 1.84, 10.42], left: [[44.8, 4.6], [37.6, 1.6], [32.3, 1.5], [31.6, 2.4]] };
 const genFloor = () => { const f = G.world.floors.get(BASEMENT); return f && f.gen && f.gen.panel ? f : null; };
 const inRoom = (x, z) => x > 29.6 && z > 0.6 && z < 12.4;
 // what it's like tonight
 function drawn(B, n) {
   const K = B.k, S = K.sneak; if (S) { S.heardAt = G.t; if (n.kind === 'generator') S.loud = (S.loud || 0) + 1; if (!S.over || S.again === undefined || G.t < S.again) return; }
   const had = S && S.had, r = Math.random();
-  K.sneak = { mood: had ? (r < 0.6 ? 'none' : 'door') : S ? (r < 0.4 ? 'door' : 'right') : r < 0.2 ? 'none' : r < 0.44 ? 'door' : r < 0.76 ? 'right' : 'left', bold: !had && Math.random() < 0.55, heardAt: G.t, had, times: S ? S.times + 1 : 1, signs: 0, seen: 0 };
+  K.sneak = { mood: had ? (r < 0.6 ? 'none' : 'door') : S ? (r < 0.4 ? 'door' : 'right') : r < 0.2 ? 'none' : r < 0.56 ? 'door' : r < 0.88 ? 'right' : 'left', bold: !had && Math.random() < 0.55, heardAt: G.t, had, times: S ? S.times + 1 : 1, signs: 0, seen: 0 };
   B.note(`the generator: ${K.sneak.mood}${K.sneak.bold ? ', bold' : ''}`);
 }
 const over = (B, S, why) => { S.over = true; if (S.again === undefined && S.times < 3 && !S.had && Math.random() < 0.6) S.again = G.t + rand(9, 22); B.note('the generator: ' + why); };
@@ -406,6 +411,7 @@ export function sneaking(B) {
   if (!S.over && (G.flag('power') || S.mood === 'none' || G.t - S.heardAt > 150)) over(B, S, S.mood === 'none' ? 'not tonight' : 'that was that');
   if (S.over && !(on && B.pd.phase === 'out' && !G.flag('power'))) return false;
   if (B.where === 'shaft') return false;
+  if (on && (B.pd.phase === 'out' || (B.pd.phase === 'come' && B.pd.i >= 1))) return true; // (in the doorway, or going: it sees that through)
   if (on && B.pd.phase === 'come' && grace(f) && d > 2.2) return true; if (at_) seat.used = true;
   // you're about, and not at it: it keeps out of your way like any other time, and comes back to this
   if (!at_ && (d < 8 || (here && B.seeP) || (B.where === 'stair' && !on && threats(B).length))) { S.off = G.t + 4; return false; }
@@ -420,12 +426,13 @@ export function doSneakup(B, dt) {
   const st = GEN[side], last = S.mood === 'door' ? 1 : st.length - 1, say = (k, v = 1, o = {}) => { if (G.audio) G.audio.play(k, { pos: mo.face, vol: v * (f.gen.running || f.gen.cranking ? 1 : 0.45), ...o }); }; // (you have to be able to hear it over the engine)
   const walk = () => { if (B.legs && !B.arrived()) { bd.crouch = damp(bd.crouch, 0.15, 2, dt); return B.walk(dt) || !!B.legs; } bd.speed = damp(bd.speed, 0, 8, dt); return false; };
   const to = (q, speed, o = {}) => B.go(q.where ? q : { where: 'floor', level: BASEMENT, x: q[0], z: q[1] }, { speed, sneak: false, stopAt: 0.3, stairs: { cost: shun(B) }, ...o });
-  const leave = (why, quick) => { d.phase = 'out'; d.quick = quick; d.set = false; over(B, S, why); };
+  const leave = (why, quick, wait = 0) => { d.phase = 'out'; d.quick = quick; d.set = false; d.back = quick ? {} : null; d.wait = wait; over(B, S, why); };
   if (d.phase === 'out') {
+    const back = () => d.back && drawBack(B, dt, d.back, { wait: d.wait });
     // away, by the door, and off to somewhere quiet
-    if (!d.set && side === 'left' && inRoom(mo.pos.x, mo.pos.z) && mo.pos.x < 43 && mo.pos.z < 3.6) { if (!d.round) { d.round = true; to(st[0], d.quick ? 3.4 : 1.8); } if (walk()) return; }
+    if (!d.set && side === 'left' && inRoom(mo.pos.x, mo.pos.z) && mo.pos.x < 43 && mo.pos.z < 3.6) { if (!d.round) { d.round = true; to(st[0], d.quick ? 3.4 : 1.8); } if (back() || walk()) return; }
     if (!d.set) { d.set = true; const q = waitNear(B, f) || nook(B, BASEMENT); if (!q || !to(q, d.quick ? 3.6 : 1.9)) { B.setPlan('avoid', 'the generator: no way off but the usual'); return; } }
-    if (!walk()) B.setPlan('roam', 'back to its own business', { force: true });
+    if (!back() && !walk()) B.setPlan('roam', 'back to its own business', { force: true });
     return;
   }
   // stepping off it is the only way to look round: it can't tell what you'll see, so that holds it off for a while
@@ -469,17 +476,20 @@ export function doSneakup(B, dt) {
   }
   // you've stepped away from it: that's that, for now (what it does about you is for the rest of it: decide)
   if (!P.open && d.phase === 'come' && grace(f)) { bd.speed = damp(bd.speed, 0, 8, dt); return; }
-  if (!P.open && !(d.i < 1 && dist > 9 && inRoom(p.pos.x, p.pos.z))) { bd.speed = damp(bd.speed, 0, 8, dt); d.away = (d.away || 0) + dt; if (d.away > 0.35) { d.away = 0; if (dist < 9) leave('they left it: so does it', true); else { d.phase = 'wait'; d.set = false; } } return; }
+  if (!P.open && !(d.i < 1 && dist > 9 && inRoom(p.pos.x, p.pos.z))) { bd.speed = damp(bd.speed, 0, 8, dt); d.away = (d.away || 0) + dt; if (d.i >= 1 || d.away > 0.35) { d.away = 0; if (dist < 9) leave('they left it: so does it', true, d.i >= 1 ? 3.5 : 0); else { d.phase = 'wait'; d.set = false; } } return; }
   if (B.legs && !B.arrived()) { if (!walk() && !B.legs) d.dwell = 0.5; return; }
   // stood there
   bd.speed = damp(bd.speed, 0, 8, dt); bd.crouch = damp(bd.crouch, 0, 1.5, dt); bd.lookW = 1; bd.look.copy(p.eyePos(B._sv || (B._sv = mo.pos.clone())));
-  if (d.i >= 0 && d.on !== d.i) { d.on = d.i; d.dwell = !d.i ? rand(0.3, 1.8) : d.i === last ? (S.mood === 'door' ? rand(8, 17) : rand(5, 10)) : rand(2.5, 6);
+  if (d.i === 1 && side === 'right') leanTo(B, { x: GEN.lean[0], y: f.y + GEN.lean[1], z: GEN.lean[2] }, dt); else bd.headGoal = null;
+  if (d.i >= 0 && d.on !== d.i) { d.on = d.i; d.dwell = !d.i ? rand(0.3, 1.8) : d.i === 1 && last > 1 && side === 'right' ? rand(5, 9) : d.i === last ? (S.mood === 'door' ? rand(8, 17) : rand(5, 10)) : rand(2.5, 6);
     if (d.i >= 1) { S.signs++; if (S.t0 === undefined) S.t0 = G.t; if (d.i === 1 || Math.random() < 0.6) say('mjaw', d.i === 1 ? 2.8 : 2.5, { dur: rand(0.6, 1.1) }); else say('mbreath', 4); } }
   // at your back, and you've not looked round for all that: one last thing to hear, a moment to do something about it, and then
   if (S.warn > 0) { S.warn -= busy ? dt * 0.6 : dt; if (S.warn <= 0) { S.had = true; over(B, S, 'they would not look round'); B.believe({ who: 'player', where: 'floor', level: BASEMENT, x: p.pos.x, y: p.pos.y, z: p.pos.z, kind: 'seen', vx: 0, vz: 0 }); B.setPlan('hunt', 'they had every warning'); } return; }
+  // he has shouted that it's there: it stays as it is, eyes on you, to see if you'll look (once a visit)
+  { const J = G.partner && G.partner.jobWarn; if (J && J.n && G.t - J.t < 2.5 && !S.called) { S.called = true; d.dwell = Math.max(d.dwell, 4.5); } }
   if (!P.open || (d.dwell -= busy ? dt * 0.4 : dt) > 0) return;
-  if (d.i < last) { d.i++; if (!to(st[d.i], d.i === 0 ? (side === 'left' ? 2.9 : dist > 12 ? 2.6 : 1.7) : side === 'left' && d.i === 1 ? 1.6 : 1.15, { stopAt: 0.25 })) leave('no way in', false); return; }
-  if (busy && S.mood !== 'door' && S.bold && S.signs === 3) { S.signs++; say('mbreath', 4.5); d.dwell = rand(1.6, 2.6); return; } // (they're reading: one more thing to hear first)
-  if (S.mood !== 'door' && S.bold && S.signs >= (busy ? 4 : 3) && G.t - S.t0 - (S.slack || 0) > 8 && G.t - (S.lastLook ?? -1e9) - (S.slack || 0) > 7) { S.warn = rand(3.2, 4.4); say('mjaw', 3.2); say('mbreath', 4); say('mjaw', 3.2, { delay: 1.3, dur: 0.8 }); S.signs++; return; }
+  if (d.i < last) { d.i++; bd.headGoal = null; if (!to(st[d.i], d.i === 0 ? (side === 'left' ? 2.9 : dist > 12 ? 2.6 : 1.7) : side === 'left' && d.i === 1 ? 1.6 : 1.15, { stopAt: 0.25 })) leave('no way in', false); return; }
+  if (S.mood !== 'door' && S.bold && S.signs === 3) { S.signs++; say('mbreath', 4.5); d.dwell = rand(1.6, 2.6); return; } // (one more thing to hear first)
+  if (S.mood !== 'door' && S.bold && S.signs >= 4 && G.t - S.t0 - (S.slack || 0) > 12 && G.t - (S.lastLook ?? -1e9) - (S.slack || 0) > 7) { S.warn = rand(3.4, 4.6); say('mjaw', 3.2); say('mbreath', 4); say('mjaw', 3.2, { delay: 1.3, dur: 0.8 }); S.signs++; return; }
   leave('long enough', false);
 }
