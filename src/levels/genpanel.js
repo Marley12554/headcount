@@ -14,10 +14,11 @@ import { G } from '../game/state.js';
 import { M } from '../render/materials.js';
 import { canvasTex } from '../render/textures.js';
 import { keep } from '../game/save.js';
-import { sign, wait } from '../game/things.js';
+import { sign, plate as plaque, wait } from '../game/things.js';
 import { jotter } from '../game/jotter.js';
 import { handsOn } from '../game/handson.js';
-import { pipeRun } from './common.js';
+import { pipeRun, pipeCollar } from './common.js';
+import { GX } from './genset.js';
 import { clamp, damp, lerp } from '../util.js';
 
 const HZ = [57, 63], NEED = 6, PULLS = 6; // the green, how long it has to be held there (s), and full pulls to prime it
@@ -104,9 +105,9 @@ export function controlCabinet(floor, B, g, needle) {
   { const c = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.022, 0.05), M('steel')); c.position.x = -0.014; brk.add(c); bar(brk, 0, 0, 0.1, 'door_fire'); }
   // how whoever looks after it does it, on a pad hung under the lever; and the warning, on the side you see as you come in
   const pad = jotter(floor, 'b2_panel', FX - 0.004, 0.897, 4.655, { ry: -Math.PI / 2, w: 0.2, h: 0.142 });
-  sign(B, 'WARNING · MAY START AUTOMATICALLY', 32.55, 1.38, 5.477, 0, 0.36, 0.09, { bg: '#c9a227', fg: '#111', font: 'bold 22px Arial' });
-  // conduit from the cabinet's top over to the generator
-  pipeRun(B, 'steel_dark', [[32.6, 1.7, 4.8], [32.6, 2.6, 4.8], [35.5, 2.6, 4.8], [35.5, 2.15, 4.8]], 0.022);
+  plaque(B, ['WARNING', 'THIS SET MAY START', 'BY ITSELF'], 32.45, 1.36, 5.477, 0, 0.42, 0.2, { bg: '#c9a227', fg: '#141414', cap: 0.032 });
+  // its cables: two short conduits out of the top and straight across to the box on the alternator, a gland at each end
+  for (const z of [4.74, 4.9]) { pipeRun(B, 'steel', [[32.5, 1.7, z], [32.5, 1.86, z], [33.3, 1.86, z]], 0.024); pipeCollar(B, 'steel_dark', [32.5, 1.705, z], [32.5, 1.86, z], 0.024); pipeCollar(B, 'steel_dark', [33.295, 1.86, z], [32.5, 1.86, z], 0.024); }
 
   // ---------------- what you can take hold of ----------------
   const W = (v, x, y, z) => v.set(x, floor.y + y, z), handleY = () => LP.y - Math.sin(lever.rotation.x) * ARM;
@@ -115,12 +116,12 @@ export function controlCabinet(floor, B, g, needle) {
   const cSpeed = { id: 'speed', r: 0.05, at: (v) => W(v, FX - 0.08, stick.position.y, TZ) }, cBrk = { id: 'breaker', r: 0.05, at: (v) => W(v, FX - 0.085, brk.position.y, BZ) };
 
   // ---------------- how it runs ----------------
-  const eng = { x: 38, y: floor.y + 1, z: 5 }, at = { x: FX, y: floor.y + 1.15, z: 4.85 };
+  const eng = { x: GX, y: floor.y + 1, z: 5 }, at = { x: FX, y: floor.y + 1.15, z: 4.85 };
   let blink = 0, leverV = 0, armed = true, tick = 0, crankT = 0, catchAt = 3.2, coughed = false, sndT = 0, bk = 0, bkV = 0, bk0 = 0, noiseT = 0, thr0 = 0, thrT = 0, y0 = 0, wob = 0, ran = 0, shake = 0;
-  const loud = (r, dt) => { noiseT -= dt; if (noiseT <= 0) { noiseT = 1.1; G.noise(38, floor.y, 5, r, 'generator'); } };
-  const loopOn = (v) => { if (!floor.genLoop) floor.genLoop = G.audio.loop('generator', { x: 38, y: floor.y + 1.2, z: 5 }, v); };
+  const loud = (r, dt) => { noiseT -= dt; if (noiseT <= 0) { noiseT = 1.1; G.noise(GX, floor.y, 5, r, 'generator'); } };
+  const loopOn = (v) => { if (!floor.genLoop) floor.genLoop = G.audio.loop('generator', { x: GX, y: floor.y + 1.2, z: 5 }, v); };
   const loopOff = () => { if (floor.genLoop) { floor.genLoop.stop(0.25); floor.genLoop = null; } };
-  function stall(bang) { gen.running = false; gen.st = 1; gen.good = 0; crankT = 0; catchAt = 1.5; coughed = true; loopOff(); G.audio.play('sputter', { pos: eng, vol: bang ? 1.2 : 0.8 }); if (bang) { G.audio.play('leverClunk', { pos: eng, vol: 1.1, delay: 0.1 }); G.noise(38, floor.y, 5, 34, 'generator'); } }
+  function stall(bang) { gen.running = false; gen.st = 1; gen.good = 0; crankT = 0; catchAt = 1.5; coughed = true; loopOff(); G.audio.play('sputter', { pos: eng, vol: bang ? 1.2 : 0.8 }); if (bang) { G.audio.play('leverClunk', { pos: eng, vol: 1.1, delay: 0.1 }); G.noise(GX, floor.y, 5, 34, 'generator'); } }
   // away: you're reading the pad, or not at it
   function work(dt, away) {
     const primed = gen.st >= 1;
@@ -151,7 +152,7 @@ export function controlCabinet(floor, B, g, needle) {
         gen.dryT = (gen.dryT || 0) + dt; if (gen.fuel < 0.5 && gen.dryT > 3 && !G.flag('fuelValve')) G.setFlag('noFuel');
       } else {
         if (!coughed && crankT > catchAt * 0.52) { coughed = true; G.audio.play('sputter', { pos: eng, vol: 0.75 }); shake = 0.006; }
-        if (crankT > catchAt) { gen.st = 2; gen.running = true; gen.hz = 57; gen.good = 0; ran = 0; wob = 0; G.audio.play('sputter', { pos: eng, vol: 1.1 }); loopOn(1.6); G.noise(38, floor.y, 5, 30, 'generator'); shake = 0.009; }
+        if (crankT > catchAt) { gen.st = 2; gen.running = true; gen.hz = 57; gen.good = 0; ran = 0; wob = 0; G.audio.play('sputter', { pos: eng, vol: 1.1 }); loopOn(1.6); G.noise(GX, floor.y, 5, 30, 'generator'); shake = 0.009; }
       }
     } else if (!gen.running) { crankT = Math.max(0, crankT - dt * 1.4); sndT = Math.min(sndT, 0.05); }
     // --- STOP
@@ -184,9 +185,9 @@ export function controlCabinet(floor, B, g, needle) {
       else { bkV = Math.min(9, bkV + dt * 40); bk = Math.max(0, bk - bkV * dt); if (!bk && q > 0) G.audio.play('leverClunk', { pos: at, vol: 0.3 + 0.4 * Math.min(1, bkV / 9), light: true }); }
       if (bk >= 1) {
         G.audio.play('leverClunk', { pos: at, vol: 0.8 }); const p = gen.panel;
-        if (gen.st === 3) { gen.st = 4; G.audio.play('clack', { pos: { x: 31, y: floor.y + 2, z: 0.9 }, vol: 0.8, delay: 0.16 }); G.noise(38, floor.y, 5, 40, 'generator'); gen.doneT = 0; wait(0.42, () => G.game.powerOn()); }
+        if (gen.st === 3) { gen.st = 4; G.audio.play('clack', { pos: { x: 31, y: floor.y + 2, z: 0.9 }, vol: 0.8, delay: 0.16 }); G.noise(GX, floor.y, 5, 40, 'generator'); gen.doneT = 0; wait(0.42, () => G.game.powerOn()); }
         else { // it won't stay: out of your grip, and back down
-          p.letGo(cBrk); bk = 0.99; bkV = 3; if (gen.st === 2) { gen.hz -= 6; gen.good *= 0.5; shake = 0.012; G.audio.play('sputter', { pos: eng, vol: 0.9 }); G.noise(38, floor.y, 5, 30, 'generator'); } }
+          p.letGo(cBrk); bk = 0.99; bkV = 3; if (gen.st === 2) { gen.hz -= 6; gen.good *= 0.5; shake = 0.012; G.audio.play('sputter', { pos: eng, vol: 0.9 }); G.noise(GX, floor.y, 5, 30, 'generator'); } }
       }
     }
   }
@@ -237,7 +238,7 @@ export function controlCabinet(floor, B, g, needle) {
   keep('b2.gen', {
     save: () => ({ fuel: gen.fuel, st: gen.st === 2 ? 1 : gen.st, p: Math.round(gen.p * 100) / 100, thr: Math.round(gen.thr * 100) / 100 }), busy: () => gen.st === 4 && !G.flag('power'),
     load: (v) => { gen.fuel = v.fuel || 0; gen.st = Math.min(3, v.st || 0); gen.p = v.p || 0; gen.thr = v.thr || 0; if (gen.st === 3) { gen.running = true; gen.hz = 60; } if (gen.st >= 1) { crankT = 0; } },
-    after: () => { if (G.flag('power')) { gen.st = 4; gen.p = 1; bk = 1; gen.running = true; gen.hz = 60; gen.gk = 1; floor.genLoop = G.audio.loop('generator', { x: 38, y: floor.y + 1.2, z: 5 }, 0); } },
+    after: () => { if (G.flag('power')) { gen.st = 4; gen.p = 1; bk = 1; gen.running = true; gen.hz = 60; gen.gk = 1; floor.genLoop = G.audio.loop('generator', { x: GX, y: floor.y + 1.2, z: 5 }, 0); } },
   });
   return gen;
 }

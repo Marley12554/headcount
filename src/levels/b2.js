@@ -15,6 +15,7 @@ import { keyMat, plateMat } from '../game/keycolors.js';
 import { b2North } from './b2north.js';
 import { drawBay, buildBay } from './bay.js';
 import { controlCabinet } from './genpanel.js';
+import { generatorSet, fuelFeed } from './genset.js';
 import { makePuddle } from '../world/puddle.js';
 
 defineMat('pipe_red', () => new THREE.MeshStandardMaterial({ color: 0x8a1f17, roughness: 0.55, metalness: 0.3 }));
@@ -266,16 +267,7 @@ export const b2 = {
 
     // ---------------- generator room ----------------
     // its door had no sign, so it read as one more plant-room door; a plate over it on the corridor side
-    B.box('steel_dark', 38, 0, 5, 7.0, 0.25, 3.6); // skid
-    B.box('gen_body', 38, 0.25, 5, 6.4, 1.9, 3.0);
-    B.box('gen_body', 34.6, 0.25, 5, 0.6, 2.1, 3.2); // radiator
-    for (let k = 0; k < 14; k++) B.plane('steel_dark', 34.297, 0.47 + k * 0.13, 5, 2.8, 0.04, -Math.PI / 2); // (flat on it: with any depth, their edges are thinner than a pixel and break up into black dashes)
-    B.box('steel_dark', 39.5, 2.15, 5, 2.4, 0.4, 1.2);
-    pipeRun(B, 'rust', [[40.2, 2.55, 5], [40.2, H - 0.3, 5], [46.9, H - 0.3, 5], [46.9, H, 5]], 0.14);
-    pipeCollar(B, 'rust', [46.9, H, 5], [46.9, H - 0.3, 5], 0.14); // the exhaust goes up: it's all earth on the other side of the wall
-    pipeHangers(B, [40.2, H - 0.3, 5], [46.6, H - 0.3, 5], 0.14, H, { step: 2.4, from: 1.2 });
-    sign(B, 'DANGER · AUTOMATIC START', 38, 1.6, 3.48, Math.PI, 1.4, 0.16, { bg: '#c9a227', fg: '#111' });
-    g.rasterBox(34.2, 3.1, 41.6, 6.9, 2.3);
+    generatorSet(B, g, H);
     // day tank and gauge
     B.cyl('painted_metal', 44.5, 0.8, 9.5, 0.7, 0.7, 1.6, 18);
     g.rasterBox(43.7, 8.7, 45.3, 10.3, 1.6);
@@ -286,7 +278,7 @@ export const b2 = {
     needle.position.set(44.5, 1.0, 8.765); needle.rotation.z = 1.2;
     floor.group.add(needle);
     // supply line: day tank -> generator, and the long run out to Fuel Storage
-    pipeRun(B, 'pipe_yellow', [[44.5, 1.6, 9.5], [44.5, 2.7, 9.5], [41.0, 2.7, 9.5], [41.0, 2.7, 6.0], [41.0, 1.5, 6.0]], 0.04);
+    fuelFeed(B, H);
     pipeRun(B, 'pipe_yellow', [[44.5, 2.7, 9.5], [44.5, 2.95, 9.5], [44.5, 2.95, 11.6], [32.2, 2.95, 11.6], [32.2, 2.95, 12.7]], 0.045);
     pipeLabel(B, 'FUEL SUPPLY ▶ DAY TANK', 38, 2.95, 11.6, Math.PI, { w: 0.9, r: 0.045 });
     // its control cabinet, and starting it (genpanel.js)
