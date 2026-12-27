@@ -11,7 +11,7 @@ const { ev, close } = await open({ w: 480, h: 270 });
 let failed = 0;
 const part = async (k, name, fn) => { if (!want(k)) return; const r = await ev(fn).catch((e) => ({ rows: [], fails: ['threw: ' + e.message.slice(0, 600)] })); r.rows.forEach((s) => console.log('  ' + s)); if (r.fails.length) failed++; console.log(`== ${k} ${name}: ${r.fails.length ? 'FAIL\n  - ' + r.fails.join('\n  - ') : 'ok'}`); };
 await ev(() => {
-  const G = __G; G.game.startHeadless(); G.game.powerOn(); G.world.floors.get(0).sealInstant();
+  const G = __G; G.game.startHeadless(); G.game.sim(0.1); for (const f of G.world.floors.values()) for (const q of Object.values(f.jams || {})) q.free(); G.game.sim(1); /* (what fell on floor 2's stair doors has been shifted: jam.mjs) */ G.game.powerOn(); G.world.floors.get(0).sealInstant();
   const P = window.__P = {}, [A, B] = G.world.stairs.map((s) => s.place); P.A = A; P.B = B;
   P.quiet = () => { G.monster.reset(); G.monster.active = false; G.director.cool = 1e9; G.director.canHunt = () => false; };
   P.quiet(); if (G.partner) G.partner.enable(false);

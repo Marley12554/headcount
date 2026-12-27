@@ -72,7 +72,8 @@ export function jamDoor(floor, g, st) {
   root.add(it);
   const pose = (k) => { it.position.lerpVectors(P0, P1, k); it.quaternion.slerpQuaternions(up, flat, k); it.position.y += Math.sin(k * Math.PI) * 0.12; [root, stairs].forEach((o, i) => { o.add(k ? freed[i] : bent[i]); o.remove(k ? bent[i] : freed[i]); }); };
   pose(0);
-  const clear = () => { g.clearBox(...bx); g.buildNav(0.3); };
+  // (the door's swing was measured with the thing leaning in its way: measured again without it, or it opens a hand's width from the stairs)
+  const clear = () => { g.clearBox(...bx); g.buildNav(0.3); const d = door(); if (d) d.limitSwingSide(g, st.out); };
   const jam = {
     // somebody's shoulder against the door, from either side: it knocks, and grit comes off it
     knock() { let t = 0; tween(0.35, (u) => { t = Math.sin(u * 30) * (1 - u) * 0.006; if (!jam.off) it.position.x = P0.x + t; }); },
