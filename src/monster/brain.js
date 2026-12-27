@@ -228,7 +228,7 @@ export class Brain extends Nav {
   ease() { return 1 + 0.18 * Math.min(5, G.deaths || 0); }
   giveUp(why) {
     const K = this.k, mo = this.mo, was = this.enc; this.enc = false; mo.prey = null; K.saw = null; K.belief = null; K.contactT = G.t; this.seen = 0;
-    if (was) { K.reliefT = G.t + rand(170, 240) * this.ease(); K.deafT = G.t + 45; emit('mon:giveup', this.at()); }
+    if (was) { K.reliefT = G.t + rand(170, 240) * this.ease(); K.deafT = G.t + 75; emit('mon:giveup', this.at()); }
     this.setPlan('patrol', why, { force: true, leave: was });
   }
   // where its attention is, for its head
@@ -528,7 +528,11 @@ export class Brain extends Nav {
       for (const L of Ls) { const c = pickOne(mo.candidates(L).all); if (c && this.go({ where: 'floor', level: L, x: c[0], z: c[1] }, { speed: SPEED.cross })) { ok = true; break; } }
       if (!ok) { const away = this.pd.at && this.awayFrom(this.pd.at, this.pd.alsoAway); if (!away || !this.go(away, { speed: SPEED.cross })) this.legs = []; }
     }
-    if (this.legs && this.legs.length && !this.arrived()) this.walk(dt); else this.stand(dt, 6);
+    if (this.legs && this.legs.length && !this.arrived()) this.walk(dt);
+    else { // about up there on its own, slowly, till it's hungry again
+      const pd = this.pd, mo = this.mo; pd.idle = (pd.idle ?? rand(3, 7)) - dt; this.stand(dt, 6); this.lookAround(dt, 0.6);
+      if (pd.idle <= 0 && G.t < this.fedUntil && mo.level !== null && mo.level !== this.yourFloor()) { pd.idle = undefined; const c = pickOne(mo.candidates(mo.level).all); if (c) this.go({ where: 'floor', level: mo.level, x: c[0], z: c[1] }, { speed: SPEED.patrol }); }
+    }
     if (G.t >= this.fedUntil && (!this.legs || this.arrived() || !this.legs.length)) this.setPlan('patrol', 'done there', { force: true });
   }
   onKill(who) {
@@ -537,7 +541,7 @@ export class Brain extends Nav {
   }
   // you came back (at your checkpoint). It knows nothing of that: it was busy where it took you
   afterRespawn(ck) {
-    const K = this.k; K.belief = null; K.saw = null; this.seen = 0; this.vis = this.seeP = false; this.enc = false; this.mo.prey = null; K.contactT = G.t + 30; K.reliefT = G.t + rand(200, 270) * this.ease(); this.fedUntil = G.t + 45; K.deafT = G.t + 75; K.floorSeen.clear(); { const L = this.lastAt ? this.lastAt.level : this.mo.level; if (L !== null && L !== undefined) (K.floorDone || (K.floorDone = new Map())).set(L, G.t); }
+    const K = this.k; K.belief = null; K.saw = null; this.seen = 0; this.vis = this.seeP = false; this.enc = false; this.mo.prey = null; K.contactT = G.t + 30; K.reliefT = G.t + rand(200, 270) * this.ease(); this.fedUntil = G.t + 105; K.deafT = G.t + 135; K.floorSeen.clear(); { const L = this.lastAt ? this.lastAt.level : this.mo.level; if (L !== null && L !== undefined) (K.floorDone || (K.floorDone = new Map())).set(L, G.t); }
     this.setPlan('fed', 'it has had you', { force: true, at: this.lastAt || { x: this.mo.pos.x, z: this.mo.pos.z }, alsoAway: ck ? { level: ck.L, x: ck.x, z: ck.z } : null });
   }
   // it has just taken Clyde. If you're about it goes on looking for you
