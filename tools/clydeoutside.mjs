@@ -100,7 +100,7 @@ if (want(4)) verdict('up the walk, down the ramp and in', await ev(() => {
   const G = __G, P = __P, pa = G.partner, rows = [], fails = [];
   P.reset();
   P.place(50, -0.15, 4, Math.PI); pa.place(50.5, -0.15, 2.5, Math.PI); pa.setMode('follow'); P.idle(1);
-  const legs = [[48.3, 12.5], [48.3, 26.5], [48.3, 12.5], [48.3, 10.6], [51, 10.6], [51, 20], [50.6, 30.6], [46.2, 31], [41.5, 31]];
+  const legs = [[48.25, 8], [48.2, 12.5], [48.2, 24.8], [48.2, 12.5], [48.25, 8], [51, 7.8], [51, 20], [50.6, 30.6], [46.2, 31], [41.5, 31]];
   for (const [x, z] of legs) if (!P.walkTo(x, z)) { fails.push(`you got stuck going to ${x},${z}`); break; }
   const t = P.idle(25, () => P.inside() && pa.pos.x < 46);
   rows.push(`${t.toFixed(1)} s after you were in: Clyde ${P.pa()}, ${P.W.teleports} jumps`);

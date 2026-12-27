@@ -1,4 +1,5 @@
 // Shared dressing for the core (stair door side, elevator lobby face, restrooms) and small helpers.
+import { floorDrain } from '../world/drain.js';
 import { LIFT_TOP, LIFT_SIGN } from '../world/tower.js';
 import { STAIRS } from '../world/mapdraw.js';
 import * as THREE from 'three';
@@ -178,7 +179,7 @@ export function unisexRestroom(floor, B, g, { seed = 1, tile = 'wall_rest' } = {
     g.rasterBox(s < 0 ? x0 : x1 - 0.2, 20.75, s < 0 ? x0 + 0.2 : x1, 21.05, 1.32, { occ: false });
   }
   // floor drain in the middle
-  B.box('steel', cx, 0.003, 20.5, 0.14, 0.003, 0.14);
+  floorDrain(B, cx, 0, 20.5);
 
   // ---- two stalls along the north wall, the partition on the centre line. Floor-anchored pilasters with
   // steel shoes, a headrail across the top, panels and doors 30 cm off the floor, doors resting open inward

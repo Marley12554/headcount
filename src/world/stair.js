@@ -2,6 +2,7 @@ import { BASEMENT, PEOPLE, ROOF } from './tower.js';
 import * as THREE from 'three';
 import { Builder } from './builder.js';
 import * as P from './props.js';
+import { floorDrain } from './drain.js';
 import { STAIR as S } from './mapdraw.js';
 import { M, defineMat } from '../render/materials.js';
 import { canvasTex } from '../render/textures.js';
@@ -210,8 +211,7 @@ export class Stairwell {
     // a floor drain in the corner under the return flight, and a strip of dust and grit along the walls
     const yp = STAIR_MIN * 4;
     B.box('stair_conc', (S.x0 + S.x1) / 2, yp - 0.3, (S.z0 + S.land) / 2, S.x1 - S.x0, 0.3, S.land - S.z0, 0, 0, 0, 0.5);
-    B.box('steel_dark', S.x0 + 0.45, yp, S.z0 + 0.45, 0.22, 0.004, 0.22);
-    for (let k = 0; k < 6; k++) B.box('black', S.x0 + 0.37 + k * 0.032, yp + 0.0005, S.z0 + 0.45, 0.012, 0.0045, 0.18);
+    floorDrain(B, S.x0 + 0.62, yp, S.z0 + 0.62);
     B.finish(this.group);
     // make wall material double-check: planes face inward already
     // doors for each level

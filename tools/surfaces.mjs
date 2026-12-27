@@ -20,6 +20,7 @@ const keys = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(ALL);
 const entry = `
 import * as THREE from 'three';
 import { M } from ${JSON.stringify(src + '/render/materials.js')};
+import ${JSON.stringify(src + '/world/facade.js')};
 const r = new THREE.WebGLRenderer(); r.outputColorSpace = THREE.SRGBColorSpace; document.body.append(r.domElement);
 window.bad = null; r.debug.onShaderError = (gl, p, v, f) => { window.bad = gl.getShaderInfoLog(f) || gl.getProgramInfoLog(p); };
 window.shot = (key, kind, m, px, x, y) => {

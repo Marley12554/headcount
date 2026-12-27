@@ -1,6 +1,7 @@
 // The lobby's back wing: a one-storey block behind the tower (z 36 to 42, x 0 to 29) and the rooms that open off it.
 // Service corridor along the front, kitchen and staff cafe in the middle, a back hall behind them, lockers in the
 // corner by Stair B, and a cross hall at each end, so there's always a second way round.
+import { floorDrain } from '../world/drain.js';
 import { FLOORS_WORD, ROOF as TOP_STOREYS } from '../world/tower.js';
 import * as THREE from 'three';
 import * as P from '../world/props.js';
@@ -134,7 +135,7 @@ function kitchen(floor, B, g) {
   B.pop(); g.rasterBox(14.85, 35.45, 15.4, 37.15, 1.9);
   // rubber mats along the line, a drain
   for (const z of [33.6, 35.2]) { B.box('mat_rubber', 10.0, 0.001, z, 0.8, 0.012, 1.45); }
-  B.box('steel_dark', 10.75, 0.001, 35.0, 0.24, 0.004, 0.24); for (let i = 0; i < 5; i++) B.box('black', 10.67 + i * 0.04, 0.0065, 35.0, 0.012, 0.001, 0.18);
+  floorDrain(B, 10.75, 0, 35.0);
   sign(B, 'NOW WASH YOUR HANDS', 10.2, 1.55, 38.398, R180, 0.5, 0.12, { bg: '#e6e2d4', fg: '#27517a', font: 'bold 24px Arial' });
   B.cyl('door_fire', 13.2, 1.1, 31.72, 0.075, 0.075, 0.46, 12); B.cyl('plastic_dark', 13.2, 1.36, 31.72, 0.03, 0.05, 0.08, 8); B.box('steel_dark', 13.2, 1.08, 31.625, 0.1, 0.06, 0.05);
 }

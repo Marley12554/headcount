@@ -3,6 +3,7 @@
 // chain-link fence round the clearing with the forest behind it, rain, lightning, and the tower's facade shell above
 // the lobby.
 import { BMU, EXEC, ROOF, ROOF_Y } from './tower.js';
+import './facade.js';
 import * as THREE from 'three';
 import { Builder } from './builder.js';
 import { M, defineMat } from '../render/materials.js';
@@ -17,7 +18,8 @@ import { pushBox } from './stair.js';
 import * as P from './props.js';
 import { makePuddle } from './puddle.js';
 import { RAMP_X, RAMPS, buildLot, islandRects, ISLANDS, LOT_E, LOT_W, onIsland, onRampUp, rampY } from './carpark.js';
-import { YARD_W, buildService, rampDown } from './service.js';
+import { YARD_W, buildService } from './service.js';
+import { RAMP, APRON, rampDown } from './ramp.js';
 
 // ---------- textures ----------
 function brickTex() {
@@ -66,7 +68,7 @@ const VERGES = [[R1[0], -31, 19, -29], [29, -31, 66, -29], [R1[0], -29, LOT_W, 4
 // ramp and the service lane at the back. The plaza is brick, and runs out to the road in front of the entrance; the car park's
 // two ramps come up through its west edge
 const LAWN = [[-4, -17, 18, -14], [30, -17, YARD_W, -14], [-2.2, 0.4, 0.4, 27.5], [-2.2, 29.5, 0.4, 35.6], [-4, 35.6, 0.4, 42.6], [-4, 42.6, 29.6, 44]];
-const WALKS = [[-4, 0.4, -2.2, 35.6], [-2.2, 27.5, 0.4, 29.5], [47.6, 0.4, YARD_W, 12], [47.6, 12, 49, 28], [53.3, 12, 54, 34.3], [47.6, 34.3, 54, 35.6], [29.6, 35.6, 54, 44]];
+const WALKS = [[-4, 0.4, -2.2, 35.6], [-2.2, 27.5, 0.4, 29.5], [47.6, 0.4, YARD_W, RAMP.z0], [47.6, RAMP.z0, 49, APRON.n - 0.1], [53.3, RAMP.z0, 54, 34.3], [47.6, 34.3, 54, 35.6], [29.6, 35.6, 54, 44]];
 const PLAZA = [[RAMP_X[1], -14, YARD_W, 0.4], [18, -17, 30, -14], ...[-14, ...RAMPS.flat(), 0.4].reduce((o, z, i, a) => (i % 2 ? [...o, [LOT_E, a[i - 1], RAMP_X[1], z]] : o), [])];
 // the garden beds, [middle x, z, width, depth]: a low granite edge you step up over, and soil
 const BEDS = [[3.56, -3, 4, 1.6], [39.5, -3, 4, 1.6], [44.94, -7, 1.6, 5], [3.56, -11, 4, 1.6], [39.5, -11, 4, 1.6]], BED_H = 0.15;
@@ -136,34 +138,6 @@ defineMat('grate', () => {
   }, { wrap: true });
   return new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.5, metalness: 0.7 });
 });
-
-// facade window atlas: 3 variants (the fourth column is spare), each one 1m wide window unit, one storey (4m) tall
-function bayAtlas() {
-  return canvasTex(512, 512, (c, w, h) => {
-    const r = mulberry32(303);
-    const cw = w / 4;
-    for (let v = 0; v < 4; v++) {
-      const x0 = v * cw;
-      // spandrel concrete
-      c.fillStyle = '#3c3c3e'; c.fillRect(x0, 0, cw, h);
-      for (let i = 0; i < 300; i++) { c.fillStyle = `rgba(0,0,0,${r() * 0.12})`; c.fillRect(x0 + r() * cw, r() * h, 2 + r() * 6, 2 + r() * 30); }
-      // window band (floor-local 0.85..2.55 of 4m) -> canvas y from top
-      const yTop = h * (1 - 2.55 / 4), yBot = h * (1 - 0.85 / 4);
-      const g = c.createLinearGradient(0, yTop, 0, yBot);
-      g.addColorStop(0, '#16191d'); g.addColorStop(0.5, '#0b0d10'); g.addColorStop(1, '#090a0c');
-      c.fillStyle = g; c.fillRect(x0 + 4, yTop, cw - 8, yBot - yTop);
-      if (v === 1) { // blinds half down
-        for (let y = yTop; y < yTop + (yBot - yTop) * 0.55; y += 4) { c.fillStyle = 'rgba(90,88,80,.7)'; c.fillRect(x0 + 4, y, cw - 8, 2); }
-      }
-      if (v === 2) { // something leaning against the glass
-        c.fillStyle = 'rgba(40,38,34,.9)'; c.fillRect(x0 + cw * 0.3, yBot - 40, cw * 0.4, 40);
-      }
-      // mullions and reflections
-      c.fillStyle = '#232527'; c.fillRect(x0, yTop - 6, cw, 6); c.fillRect(x0, yBot, cw, 6); c.fillRect(x0, yTop, 4, yBot - yTop); c.fillRect(x0 + cw - 4, yTop, 4, yBot - yTop);
-      c.fillStyle = 'rgba(120,130,140,.05)'; c.beginPath(); c.moveTo(x0 + 10, yTop); c.lineTo(x0 + 50, yTop); c.lineTo(x0 + 20, yBot); c.lineTo(x0 + 4, yBot); c.fill();
-    }
-  }, { wrap: false });
-}
 
 // ---------- rain ----------
 const RAIN_VS = `
@@ -270,9 +244,9 @@ export class Exterior {
   box(x0, z0, x1, z1, h = 3) { const b = { x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1), h }; this.boxes.push(b); return b; }
   fx(o) { const f = { ext: true, ...o, pos: new THREE.Vector3(o.x, o.y, o.z) }; this.fixtures.push(f); return f; }
   // ---------- ground and surfaces ----------
-  onRamp(x, z) { return x > 49 && x < 53 && z > 12 && z <= 28; }
+  onRamp(x, z) { return x > 49 && x < 53 && z > RAMP.z0 && z <= RAMP.z1; }
   // (a little in under the wall too: the step in through the shutter is still on it)
-  onApron(x, z) { return x > 46.6 && x < 53 && z > 28 && z < 34; }
+  onApron(x, z) { return x > (z < 28 ? 47.6 : 46.6) && x < 53 && z > RAMP.z1 && z < 34; }
   // the strip of rough grass inside the fence (and the road's shoulders up to the gate)
   onVerge(x, z) {
     if (inRect(R1, x, z)) return !(x > LOT_W && x < 65 && z > -29 && z < 43) && !(x > 19 && x < 29 && z < -29) && !(x > -4 && x < 54 && z > 35.6);
@@ -308,7 +282,7 @@ export class Exterior {
     if (inBed(x, z)) return BED_H;
     if (onRampUp(x, z)) return rampY(x);
     if (onIsland(x, z)) return 0;
-    if (x > -4 && x < (z < 12 ? YARD_W : 54) && z > -17 && z < 44) return 0; // plaza, walks, the lane at the back
+    if (x > -4 && x < (z < RAMP.z0 ? YARD_W : 54) && z > -17 && z < 44) return 0; // plaza, walks, the lane at the back
     return -0.15; // drives, lot, the road in
   }
   surface(x, z) {
@@ -390,7 +364,7 @@ export class Exterior {
       for (let k = 0; k < 14; k++) g.add('lawn', x + (r() - 0.5) * (w - 0.35), BED_H - 0.012, z + (r() - 0.5) * (d - 0.35), 0.5 + r() * 0.5, r() * 6.28, 0.8);
     }
     // in the cracks: [from x, z, to x, z, how many]
-    for (const [x0, z0, x1, z1, n] of [[-3.9, -13.9, -3.9, 35, 46], [53.88, 12.2, 53.88, 34, 16], [0.6, 0.3, 18, 0.3, 26], [30, 0.3, 47, 0.3, 24], [47.7, 1, 47.7, 7.4, 8], [47.7, 9.6, 47.7, 27, 14], [30, 35.75, 53, 35.75, 20], [18, -14, 18, -16.8, 5], [30, -14, 30, -16.8, 5]])
+    for (const [x0, z0, x1, z1, n] of [[-3.9, -13.9, -3.9, 35, 46], [53.88, RAMP.z0 + 0.2, 53.88, 34, 18], [0.6, 0.3, 18, 0.3, 26], [30, 0.3, 47, 0.3, 24], [47.7, 1, 47.7, 7.4, 8], [47.7, 9.6, 47.7, APRON.n - 0.4, 14], [30, 35.75, 53, 35.75, 20], [18, -14, 18, -16.8, 5], [30, -14, 30, -16.8, 5]])
       for (let k = 0; k < n; k++) { const t = r(), x = x0 + (x1 - x0) * t + (r() - 0.5) * 0.06, z = z0 + (z1 - z0) * t + (r() - 0.5) * 0.06; if (onRampUp(Math.max(x, LOT_E + 0.01), z)) continue; g.add('lawn', x, 0, z, 0.3 + r() * 0.6, r() * 6.28, 0.7 + r() * 0.5); }
     for (let k = 0; k < 90; k++) {
       const x = -3.5 + r() * 52, z = Math.round((-13.8 + r() * 13.8) * 10) / 10;
@@ -438,8 +412,8 @@ export class Exterior {
     // so it never runs through the stair shaft, the lobby or over the ramp), paving and grass on top
     for (const [x0, z0, x1, z1] of [
       [R1[0], -31, 66, 0.4], [14, -47, 32, -31],
-      [R1[0], 0.4, 0.4, 35.6], [47.6, 0.4, 66, 12],
-      [47.6, 12, 48.9, 34.3], [53.3, 12, 66, 34.3], [47.6, 34.3, 66, 35.6], [R1[0], 35.6, 66, 44],
+      [R1[0], 0.4, 0.4, 35.6], [47.6, 0.4, 66, RAMP.z0],
+      [47.6, RAMP.z0, 48.9, APRON.n - 0.1], [53.3, RAMP.z0, 66, 34.3], [47.6, 34.3, 66, 35.6], [R1[0], 35.6, 66, 44],
     ]) B.flat('asphalt', x0, z0, x1, z1, -0.15);
     // paint: the front drive's centre line, the road in
     { const x0 = LOT_W + 1, x1 = 65; for (const z of [-22.88, -23.12]) B.box('paint_yellow', (x0 + x1) / 2, -0.149, z, x1 - x0, 0.002, 0.1); }
@@ -453,7 +427,7 @@ export class Exterior {
     this.plantGrass();
     // each curb sits on the raised side of the step, its face exactly where the asphalt drops
     { const e = [-17, ...RAMPS.flat(), 43]; for (let i = 0; i < e.length; i += 2) B.box('curb', LOT_E + 0.05, -0.165, (e[i] + e[i + 1]) / 2, 0.06, 0.167, e[i + 1] - e[i] - 0.04); } // (open at the car park's ramps)
-    B.box('curb', YARD_W - 0.04, -0.17, -2.5, 0.08, 0.176, 29); B.box('curb', 53.96, -0.17, 27.5, 0.08, 0.176, 31); B.box('curb', 53.65, -0.17, 12.04, 0.54, 0.176, 0.08);
+    B.box('curb', YARD_W - 0.04, -0.17, (RAMP.z0 - 17) / 2, 0.08, 0.176, RAMP.z0 + 17); B.box('curb', 53.96, -0.17, (RAMP.z0 + 43) / 2, 0.08, 0.176, 43 - RAMP.z0); B.box('curb', 53.65, -0.17, RAMP.z0 + 0.04, 0.54, 0.176, 0.08);
     B.box('curb', (YARD_W - 4) / 2, -0.17, -16.96, YARD_W + 4, 0.176, 0.08);
     B.box('curb', (LOT_W + 19) / 2, -0.17, -29.04, 19 - LOT_W, 0.176, 0.08); B.box('curb', 47, -0.17, -29.04, 36, 0.176, 0.08);
     B.box('curb', LOT_W - 0.04, -0.17, 7, 0.08, 0.176, 72); B.box('curb', 65.04, -0.17, 7, 0.08, 0.176, 72);
@@ -794,18 +768,19 @@ export class Exterior {
     }
     // -------- east: service drive, garage ramp --------
     // ramp walls (retaining, with a pipe rail on top)
-    B.box('wall_conc', 48.9, -4, 19.9375, 0.25, 5.0, 16.075); // (stops at the cross wall instead of running into it: their tops flickered)
-    B.pipe('steel', [48.9, 1.0, 12], [48.9, 1.0, 28.1], 0.03);
-    B.box('wall_conc', 48.3, -4, 28.1, 1.5, 5.0, 0.25); B.pipe('steel', [47.6, 1.0, 28.1], [49.0, 1.0, 28.1], 0.03);
-    B.box('wall_conc', 53.15, -4, 23.15, 0.3, 5.0, 22.3); B.pipe('steel', [53.15, 1.0, 12], [53.15, 1.0, 34.3], 0.03);
+    const rz = RAMP.z0, nz = APRON.n - 0.12, wallS = (x, z0, z1, w) => B.box('wall_conc', x, -4, (z0 + z1) / 2, w, 5.0, z1 - z0);
+    wallS(48.9, rz, nz - 0.125, 0.25); // (stops at the cross wall instead of running into it: their tops flickered)
+    B.pipe('steel', [48.9, 1.0, rz], [48.9, 1.0, nz], 0.03);
+    B.box('wall_conc', 48.3, -4, nz, 1.5, 5.0, 0.25); B.pipe('steel', [47.6, 1.0, nz], [49.0, 1.0, nz], 0.03);
+    wallS(53.15, rz, 34.3, 0.3); B.pipe('steel', [53.15, 1.0, rz], [53.15, 1.0, 34.3], 0.03);
     B.box('wall_conc', 50.3, -4, 34.15, 5.4, 5.0, 0.3); // (stops at the side wall)
-    this.box(48.78, 12, 49.02, 28.2); this.box(47.6, 27.98, 49.02, 28.22); this.box(53.0, 12, 53.3, 34.3); this.box(47.6, 34.0, 53.3, 34.3);
+    this.box(48.78, rz, 49.02, APRON.n); this.box(47.6, APRON.n - 0.24, 49.02, APRON.n); this.box(53.0, rz, 53.3, 34.3); this.box(47.6, 34.0, 53.3, 34.3);
     buildService(this, B); // (the ramp itself, and what's round its mouth)
     // the apron at the bottom
-    B.box('fl_conc_wet', 50.3, -4.2, 31, 5.4, 0.203, 6); // 3 mm over the slab edge it meets
+    B.box('fl_conc_wet', 50.3, -4.2, (RAMP.z1 + 34) / 2, 5.4, 0.203, 34 - RAMP.z1); // 3 mm over the slab edge it meets
     // garage roll-up door in the building wall below grade
     // (either side of the opening and over it: a hair inside the tower's own wall faces and under its floor, so the two never share a face)
-    B.box('wall_conc', 47.5, -4, 28.5, 0.18, 3.99, 1.0); B.box('wall_conc', 47.5, -4, 33.5, 0.18, 3.99, 1.0); B.box('wall_conc', 47.5, -0.77, 31, 0.14, 0.76, 3.94); // (inside the bay's own lintel, which is 0.2 thick)
+    B.box('wall_conc', 47.5, -4, (APRON.n + 29) / 2 - 0.1, 0.18, 3.99, 29.2 - APRON.n); B.box('wall_conc', 47.5, -4, 33.5, 0.18, 3.99, 1.0); B.box('wall_conc', 47.5, -0.77, 31, 0.14, 0.76, 3.94); // (inside the bay's own lintel, which is 0.2 thick)
     // the frame, seen from the ramp: guide rails, a steel head, and the coil housing over it. The curtain itself moves (levels/bay.js)
     for (const s of [-1, 1]) {
       B.box('steel_dark', 47.66, -4, 31 + s * 2.2, 0.12, 3.4, 0.2); // jamb
@@ -816,8 +791,11 @@ export class Exterior {
     // the coil housing over the opening, on brackets to the wall
     B.box('steel', 47.95, -0.6, 31, 0.6, 0.62, 4.7);
     for (const z of [28.85, 33.15]) B.box('steel_dark', 47.79, -0.668, z, 0.38, 0.06, 0.06);
-    B.box('yellow_metal', 49.5, -4, 29.4, 0.25, 1.0, 0.25); B.box('yellow_metal', 49.5, -4, 32.6, 0.25, 1.0, 0.25);
-    this.circles.push({ x: 49.5, z: 29.4, r: 0.18 }, { x: 49.5, z: 32.6, r: 0.18 });
+    // a steel post set in front of each side of the frame, so a van that's a bit off scrapes that and not the shutter's rails
+    for (const [x, z, r] of APRON.posts) {
+      B.cyl('yellow_metal', x, -3.5, z, r, r, 1.0, 16); B.cyl('yellow_metal', x, -2.99, z, r * 0.6, r, 0.03, 16);
+      this.circles.push({ x, z, r: r + 0.01 });
+    }
     // a post by the front entrance pointing round to the ramp (the frame, lights and signs at its top are in service.js)
     const face = (lines, x, y, z, w, h) => B.plane(new THREE.MeshStandardMaterial({ map: label('', { w: 1024, h: Math.round(1024 * h / w), bg: '#1b2a3a', fg: '#f4eeda', lines, font: 'bold 82px Arial', grime: 0.25 }), roughness: 0.6 }), x, y, z, w, h, Math.PI);
     B.cyl('steel_dark', 42.6, 0.95, -1.6, 0.035, 0.035, 1.9, 12); this.circles.push({ x: 42.6, z: -1.6, r: 0.08 });
@@ -905,94 +883,104 @@ export class Exterior {
     this.grass.build();
     this.group.traverse((o) => { if (o.isMesh) o.castShadow = false; });
   }
+  // the storeys above the lobby: flat skin (facade.js), with the mullions, ledges and roof edge that stand off it
   buildShell() {
-    const atlas = bayAtlas();
-    const mat = new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.35, metalness: 0.2, emissive: 0xffffff, emissiveMap: atlas, emissiveIntensity: 0 });
-    this.shellMat = mat;
-    const pos = [], uv = [], nrm = [], idx = [];
-    // the gondola openings on the built floors: a window pane that fills the gap whenever that floor's rooms
-    // aren't drawn (from the ground, every floor but the lobby is hidden, so the bare gap showed straight
-    // through the building to the sky)
-    const plugs = new Map();
-    const r = mulberry32(5150);
+    // The openings on the front that show a real room: where the roof's window platform comes down past a built floor, and
+    // the one lit room's own windows. There the glass is a separate piece, put away whenever the room behind is drawn
+    const plugs = new Map(), sets = { all: { P: [], K: [], N: [], I: [] } };
     const built = new Set(BMU); // the floors with a window behind the BMU drop (the data center has a solid north wall)
-    const quad = (P, U, N, I, a, b, c, d, n, u0, u1, v0, v1) => {
-      const base = P.length / 3;
-      P.push(...a, ...b, ...c, ...d);
-      for (let k = 0; k < 4; k++) N.push(...n);
-      U.push(u0, v0, u1, v0, u1, v1, u0, v1);
-      I.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    const quad = (g, a, b, c, d, n, kind) => {
+      const k = g.P.length / 3; g.P.push(...a, ...b, ...c, ...d);
+      for (let i = 0; i < 4; i++) { g.N.push(...n); g.K.push(kind); }
+      g.I.push(k, k + 1, k + 2, k, k + 2, k + 3);
     };
-    const side = (axis, fixed, normal, cells, flip) => {
+    const B = new Builder(); B.zstep = 0.0012; B.zsteps = 4;
+    // blank: the cells of Stair B's shaft, which stands in the south-west corner on every storey: no windows there
+    const side = (axis, n, fixed, out, blank, flip) => {
+      const normal = axis === 'z' ? [0, 0, out] : [out, 0, 0], at = (s, y) => (axis === 'z' ? [s, y, fixed] : [fixed, y, s]);
+      const kindOf = (c, L) => {
+        if (blank(c)) return 1;
+        if (c === 0 || c === n - 1 || c % 6 === 0) return 3;
+        const front = axis === 'z' && out < 0;
+        const lit = L === EXEC && (front ? c >= 37 && c < 47 : axis === 'x' && out > 0 && c < 8); // (the room at the corner: litroom.js)
+        const gap = front && c >= 37 && c < 42 && built.has(L);
+        return gap ? 'gap' : lit ? 'lit' : 0;
+      };
       for (let L = 1; L < ROOF; L++) {
-        const y0 = L === 1 ? 3.9 : L * 4, y1 = L * 4 + 4;
-        const vy0 = L === 1 ? 0.1 / 4 : 0, vy1 = 1;
-        for (const c of cells) {
-          if (c.col) continue;
-          const variant0 = r(), variant1 = variant0 < 0.12 ? 0 : r(); // (drawn for every bay, so blanking some doesn't shuffle the rest)
-          if (c.blank) continue;
-          // the lit room's own windows, two bays on the front and round the corner: the real room shows there while its light's on (litroom.js)
-          const lit = L === EXEC && (axis === 'z' ? fixed < 1 && c.x >= 37 && c.x < 47 : fixed > 1 && c.x < 8);
-          const variant = lit ? 0 : variant0 < 0.12 ? 1 : variant1 < 0.06 ? 2 : 0;
-          const gondola = axis === 'z' && fixed < 1 && c.x >= 37 && c.x < 42 && built.has(L);
-          const u0 = variant / 4, u1 = (variant + 1) / 4;
-          const parts = gondola || lit ? [[y0, L * 4 + 0.85, vy0, 0.85 / 4], [L * 4 + 2.55, y1, 2.55 / 4, vy1]] : [[y0, y1, vy0, vy1]];
-          if (gondola || lit) {
-            const key = gondola ? L : 'room'; if (!plugs.has(key)) plugs.set(key, { L: key, P: [], U: [], N: [], I: [] });
-            const g = plugs.get(key), ya = L * 4 + 0.85, yb = L * 4 + 2.55, x0 = flip ? c.x + 1 : c.x, x1 = flip ? c.x : c.x + 1;
-            const at = axis === 'z' ? (x, y) => [x, y, fixed] : (x, y) => [fixed, y, x];
-            quad(g.P, g.U, g.N, g.I, at(x0, ya), at(x1, ya), at(x1, yb), at(x0, yb), normal, u0, u1, 0.85 / 4, 2.55 / 4);
+        const y0 = L === 1 ? 3.9 : L * 4, y1 = L * 4 + 4, wa = L * 4 + 0.85, wb = L * 4 + 2.55;
+        const put = (g, a, b, ya, yb, k) => { const s0 = Math.max(a, 0.38), s1 = Math.min(b, n - 0.38), [l, r] = flip ? [s1, s0] : [s0, s1]; quad(g, at(l, ya), at(r, ya), at(r, yb), at(l, yb), normal, k); };
+        for (let c = 0; c < n;) {
+          const k = kindOf(c, L); let e = c + 1; while (e < n && kindOf(e, L) === k) e++; // (as long a piece as it can be)
+          if (typeof k === 'number') put(sets.all, c, e, y0, y1, k);
+          else {
+            put(sets.all, c, e, y0, wa, 2); put(sets.all, c, e, wb, y1, 2);
+            const id = k === 'gap' ? L : 'room'; if (!plugs.has(id)) plugs.set(id, { P: [], K: [], N: [], I: [] });
+            put(plugs.get(id), c, e, wa, wb, 2);
           }
-          for (const [ya, yb, va, vb] of parts) {
-            const P = pos, U = uv, N = nrm, I = idx;
-            if (axis === 'z') {
-              const x0 = flip ? c.x + 1 : c.x, x1 = flip ? c.x : c.x + 1;
-              quad(P, U, N, I, [x0, ya, fixed], [x1, ya, fixed], [x1, yb, fixed], [x0, yb, fixed], normal, u0, u1, va, vb);
-            } else {
-              const z0 = flip ? c.x + 1 : c.x, z1 = flip ? c.x : c.x + 1;
-              quad(P, U, N, I, [fixed, ya, z0], [fixed, ya, z1], [fixed, yb, z1], [fixed, yb, z0], normal, u0, u1, va, vb);
-            }
-          }
+          c = e;
         }
+        // the mullions between the panes, and a ledge and a head running the length of each row of glass
+        const box = (s, w, y, h, d) => (axis === 'z' ? B.box('frame', s, y, fixed + out * d / 2, w, h, d) : B.box('frame', fixed + out * d / 2, y, s, d, h, w));
+        for (let c = 1; c < n; c++) if (!blank(c) && !blank(c - 1)) box(c, 0.05, wa, 1.7, 0.09);
+        let a = 0; while (a < n) { if (blank(a)) { a++; continue; } let e = a; while (e < n && !blank(e)) e++; const s0 = Math.max(a, 0.38), s1 = Math.min(e, n - 0.38), m = (s0 + s1) / 2, w = s1 - s0 + (s0 < 1 ? 0.1 : 0) + (s1 > n - 1 ? 0.1 : 0); box(m, w, wa - 0.05, 0.05, 0.14); box(m, w, wb, 0.05, 0.1); a = e; }
       }
     };
-    // Stair B's shaft stands in the south-west corner on every storey: no windows there, plain concrete set back a little
-    // between the columns (see below)
-    const cellsAlong = (n, b0 = 1, b1 = 0) => { const a = []; for (let i = 1; i < n - 1; i++) a.push({ x: i, col: i % 6 === 0, blank: i >= b0 && i <= b1 }); return a; };
-    side('z', 0.38, [0, 0, -1], cellsAlong(48), true);
-    side('z', 35.62, [0, 0, 1], cellsAlong(48, 1, 4), false);
-    side('x', 0.38, [-1, 0, 0], cellsAlong(36, 27, 34), false);
-    side('x', 47.62, [1, 0, 0], cellsAlong(36), true);
-    const mk = (P, U, N, I, m) => {
+    side('z', 48, 0.38, -1, () => false, true);
+    side('z', 48, 35.62, 1, (c) => c < 5, false);
+    side('x', 36, 0.38, -1, (c) => c > 26, false);
+    side('x', 36, 47.62, 1, () => false, true);
+    const mk = (g) => {
       const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-      geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
-      geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
-      geo.setIndex(I);
-      const mesh = new THREE.Mesh(geo, m); mesh.receiveShadow = true;
-      this.shell.add(mesh);
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(g.P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(g.N, 3)); geo.setAttribute('kind', new THREE.Float32BufferAttribute(g.K, 1)); geo.setIndex(g.I);
+      const mesh = new THREE.Mesh(geo, M('facade_win')); mesh.receiveShadow = true; this.shell.add(mesh); return mesh;
     };
-    mk(pos, uv, nrm, idx, mat);
-    this.plugs = new Map();
-    for (const g of plugs.values()) { mk(g.P, g.U, g.N, g.I, mat); this.plugs.set(this.shell.children[this.shell.children.length - 1], g.L); }
-    const up = ROOF_Y + 0.002 - 3.898; // from the lobby's top to the roof
-    // structural columns (pilasters) and corners, full height above the lobby
-    const B = new Builder(); B.zstep = 0.0012; B.zsteps = 4;
-    for (let x = 6; x < 47; x += 6) { B.box('facade', x + 0.5, 3.898, 0.3, 1.0, up, 0.24); B.box('facade', x + 0.5, 3.898, 35.7, 1.0, up, 0.24); }
-    for (let z = 6; z < 35; z += 6) { B.box('facade', 0.3, 3.898, z + 0.5, 0.24, up, 1.0); B.box('facade', 47.7, 3.898, z + 0.5, 0.24, up, 1.0); }
-    for (const [x, z] of [[0.5, 0.5], [47.5, 0.5], [0.5, 35.5], [47.5, 35.5]]) B.box('facade', x, 3.898, z, 1.24, up, 1.24); // (2 mm past the lobby ceiling and the roof slab, which they used to meet exactly)
-    // Stair B's blank walls
-    for (const [z0, z1] of [[27, 30], [31, 34.9]]) B.box('facade', 0.44, 3.898, (z0 + z1) / 2, 0.2, up, z1 - z0);
-    B.box('facade', 3.05, 3.898, 35.56, 3.9, up, 0.2);
-    // slab edges every floor
-    for (let L = 1; L < ROOF; L++) {
-      const y = L * 4 - 0.12;
-      B.box('facade', 24, y, 0.32, 47.2, 0.14, 0.16); B.box('facade', 24, y, 35.68, 47.2, 0.14, 0.16);
-      B.box('facade', 0.32, y, 18, 0.16, 0.14, 35.2); B.box('facade', 47.68, y, 18, 0.16, 0.14, 35.2);
+    mk(sets.all);
+    this.plugs = new Map(); for (const [id, g] of plugs) this.plugs.set(mk(g), id);
+    // the band that finishes the lobby's glass off and carries the storeys above
+    B.box('frame', 24, 3.8, 0.29, 47.42, 0.2, 0.22); B.box('frame', 24, 3.8, 35.71, 47.42, 0.2, 0.22);
+    B.box('frame', 0.29, 3.8, 18, 0.22, 0.2, 35.64); B.box('frame', 47.71, 3.8, 18, 0.22, 0.2, 35.64);
+    // the roof's edge: the panels go on up over the parapet, under a metal cap. (Open at the window platform's gate, which has
+    // a piece of the same panel on it: see roof.js)
+    for (const [x0, x1] of [[0.38, 38.9], [40.1, 47.62]]) { B.box('facade', (x0 + x1) / 2, ROOF_Y - 0.01, 0.36, x1 - x0, 1.06, 0.05); B.box('frame', (x0 + x1) / 2, ROOF_Y + 1.03, 0.36, x1 - x0 + 0.02, 0.13, 0.2); }
+    B.box('facade', 24, ROOF_Y - 0.01, 35.64, 47.24, 1.06, 0.05); B.box('frame', 24, ROOF_Y + 1.03, 35.64, 47.4, 0.13, 0.2);
+    for (const [x, o] of [[0.36, -1], [47.64, 1]]) { B.box('facade', x, ROOF_Y - 0.01, 18, 0.05, 1.06, 35.24); B.box('frame', x + o * 0.002, ROOF_Y + 1.03, 18, 0.2, 0.13, 35.4); }
+    // over the stairs and the lift, set well back: the lift's machine room and the building's air plant, in the same panels
+    // with louvres in them. It stands on the stair head's flat top (roof.js)
+    {
+      const y = ROOF_Y + 3.75, h = 2.5, x0 = 19.2, x1 = 28.8, z0 = 14.2, z1 = 22.8, cx = 24, cz = 18.5;
+      B.box('facade', cx, y, cz, x1 - x0, h, z1 - z0); B.box('frame', cx, y + h, cz, x1 - x0 + 0.24, 0.16, z1 - z0 + 0.24); B.box('steel_dark', cx, y - 0.02, cz, x1 - x0 + 0.1, 0.16, z1 - z0 + 0.1);
+      for (const s of [-1, 1]) {
+        for (let k = 0; k < 11; k++) { const yy = y + 0.45 + k * 0.155; for (const x of [21.4, 26.6]) B.box('louvre', x, yy, (s < 0 ? z0 : z1) + s * 0.03, 3.4, 0.03, 0.09, 0, s * 0.6); B.box('louvre', (s < 0 ? x0 : x1) + s * 0.03, yy, cz, 0.09, 0.03, 5.6, 0, 0, -s * 0.6); }
+        for (const x of [21.4, 26.6]) B.box('louvre_in', x, y + 0.4, (s < 0 ? z0 : z1) + s * 0.004, 3.5, 1.72, 0.012);
+        B.box('louvre_in', (s < 0 ? x0 : x1) + s * 0.004, y + 0.4, cz, 0.012, 1.72, 5.7);
+      }
+      for (const [x, z] of [[21, 20.5], [26.8, 16.4]]) { B.cyl('painted_metal', x, y + h + 0.55, z, 0.3, 0.3, 0.8, 14); B.cyl('steel_dark', x, y + h + 0.99, z, 0.42, 0.42, 0.1, 14); }
     }
+    this.nameUp();
     B.finish(this.shell, { shadow: false });
     // a warm glow spilling from the lit office, visible from outside
     this.fx({ x: 39.8, y: EXEC * 4 + 1.6, z: -1.5, color: 0xffdfb4, intensity: 1.6, dist: 8, on: () => !G.flag('lampOut'), flicker: 'steady' });
+  }
+  // the company's name across the top of the front, in metal letters stood off the panels. Two have gone, leaving their
+  // clean shapes and their fixings behind, and one has dropped on its last pin
+  nameUp() {
+    const W = 14, H = 1.5, X = 21, Y = ROOF_Y - 0.2, GONE = [2, 10], SLIP = 6, TEXT = 'HAVERLY MUTUAL';
+    const draw = (ghost) => canvasTex(2048, 220, (c, w, h) => {
+      c.clearRect(0, 0, w, h); c.font = 'bold 172px Helvetica Neue, Helvetica, Arial'; c.textBaseline = 'alphabetic'; c.textAlign = 'left';
+      const gap = 14, ws = [...TEXT].map((q) => c.measureText(q).width + gap), all = ws.reduce((a, b) => a + b, -gap), k = Math.min(1, (w - 40) / all); let x = (w - all * k) / 2;
+      [...TEXT].forEach((q, i) => {
+        c.save(); c.translate(x, 176); c.scale(k, 1); x += ws[i] * k;
+        if (ghost) { if (GONE.includes(i) || i === SLIP) { c.fillStyle = 'rgba(205,203,194,0.34)'; c.fillText(q, 0, 0); c.fillStyle = 'rgba(20,14,8,0.9)'; for (const [dx, dy] of [[0.22, -20], [0.7, -20], [0.3, -104], [0.66, -104]]) { c.fillRect(dx * (ws[i] - gap), dy, 5, 5); c.fillStyle = 'rgba(70,38,18,0.45)'; c.fillRect(dx * (ws[i] - gap) + 1, dy + 5, 3, 44); c.fillStyle = 'rgba(20,14,8,0.9)'; } } } else if (!GONE.includes(i)) { if (i === SLIP) { c.translate(14, -112); c.rotate(0.2); c.translate(-6, 126); } c.fillStyle = '#fff'; c.fillText(q, 0, 0); }
+        c.restore();
+      });
+    });
+    const put = (m, z) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(W, H), m); o.rotation.y = Math.PI; o.position.set(X, Y, z); this.shell.add(o); return o; };
+    put(new THREE.MeshStandardMaterial({ map: draw(true), transparent: true, depthWrite: false, roughness: 0.7, color: 0x8a8880 }), 0.33);
+    // cut from thick plate: a few of the same face one behind the other, all one piece
+    const face = draw(false), geo = new THREE.BufferGeometry(), P = [], N = [], U = [], C = [], I = [], n = 7;
+    for (let i = 0; i < n; i++) { const z = 0.32 - i * 0.018, k = P.length / 3, q = i === n - 1 ? 1 : 0.3; for (const [a, b] of [[1, 0], [0, 0], [0, 1], [1, 1]]) { P.push(X - W / 2 + a * W, Y - H / 2 + b * H, z); N.push(0, 0, -1); U.push(1 - a, b); C.push(q, q, q); } I.push(k, k + 1, k + 2, k, k + 2, k + 3); }
+    for (const [k, v, w] of [['position', P, 3], ['normal', N, 3], ['uv', U, 2], ['color', C, 3]]) geo.setAttribute(k, new THREE.Float32BufferAttribute(v, w)); geo.setIndex(I);
+    this.shell.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: face, alphaTest: 0.5, vertexColors: true, color: 0x23211e, roughness: 0.42, metalness: 0.35 })));
   }
   buildRain() {
     const N = 4200;

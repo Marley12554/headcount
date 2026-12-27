@@ -102,7 +102,7 @@ export function buildBay(floor, B, g) {
     blocksSeg: (...a) => { const w = way(); return !!w && w.blocksSeg(...a); },
     raycast: (...a) => { const w = way(); return w ? w.raycast(...a) : null; },
   });
-  // ---- the bay: where a truck backed up to, with what it brought still standing about
+  // ---- the bay: where a van pulled in, with what it brought still standing about
   for (const z of [29.2, 32.8]) B.box('paint_yellow', 43.2, 0.001, z, 7.6, 0.003, 0.1);
   B.box('rubber', 39.6, 0, 31, 0.15, 0.12, 1.83); g.rasterBox(39.5, 30.08, 39.7, 31.92, 0.12, { mv: 0, occ: false }); // wheel stop
   P.pallet(B, g, 44.6, 34.5, 0.04); P.pallet(B, g, 44.62, 34.52, 0.1, { y: 0.13 }); P.boxes(B, g, 42.6, 34.5, { n: 4, seed: 31, spread: 0.6 });

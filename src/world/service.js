@@ -1,21 +1,21 @@
 // The service entrance, at the tower's north-east corner: the way in for deliveries and maintenance, and yours. The service drive
-// widens here into a yard, straight off the front drive, so a truck can pull in and roll on down the ramp to the shutter
-// in the basement wall. It's the best lit thing on the site: a frame over the ramp's mouth with a lit sign and the
+// widens here into a yard, straight off the front drive, so a van can pull in and roll on down the ramp to the shutter
+// in the basement wall (vans only: trucks go on round to the dock at the back). It's the best lit thing on the site: a frame over the ramp's mouth with a lit sign and the
 // headroom bar hanging from it, floodlights on the frame, a street light at the corner where you turn in.
 // People come along the plaza and cross at the painted walk, which goes on down the ramp's tower side.
 import * as THREE from 'three';
 import { defineMat } from '../render/materials.js';
 import { canvasTex, label } from '../render/textures.js';
+import { RAMP } from './ramp.js';
 
 export const YARD_W = 48.9;                       // the yard's edge against the plaza and the side door's walk
-const X0 = 49.03, X1 = 53, Z0 = 12, Z1 = 28, TOP = -0.15, BOT = -4;
-export const rampDown = (z) => TOP + (BOT - TOP) * (z - Z0) / (Z1 - Z0);
+const { x0: X0, x1: X1, z0: Z0, z1: Z1, top: TOP, bot: BOT } = RAMP;
 
 defineMat('em_service', () => {
   const t = canvasTex(1024, 192, (c, w, h) => {
     c.fillStyle = '#e9e2c8'; c.fillRect(0, 0, w, h);
     c.fillStyle = '#1b2a3a'; c.fillRect(10, 10, w - 20, h - 20); c.fillStyle = '#f1ecd8'; c.textAlign = 'center';
-    c.font = 'bold 84px Arial'; c.fillText('SERVICE ENTRANCE', w / 2, 98); c.font = 'bold 42px Arial'; c.fillText('DELIVERIES  ·  MAINTENANCE', w / 2, 156);
+    c.font = 'bold 84px Arial'; c.fillText('SERVICE ENTRANCE', w / 2, 98); c.font = 'bold 40px Arial'; c.fillText('VANS ONLY  ·  TRUCKS USE REAR DOCK', w / 2, 156);
   });
   return new THREE.MeshStandardMaterial({ map: t, color: 0x555555, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 1.1, roughness: 0.5 });
 });
@@ -35,14 +35,14 @@ export function buildService(ext, B) {
   // -------- the yard's paint --------
   // where people cross to the ramp from the end of the side door's walk: kept clear, hatched, with an edge line
   const w0 = 48.96, w1 = 50.2;
-  B.box('paint_yellow', w1 - 0.05, Y, 6, 0.1, 0.002, 12);
-  for (let z = 0.6; z < 11.4; z += 1.2) B.box('paint_yellow', (w0 + w1) / 2, Y, z, 1.5, 0.002, 0.1, 0.7);
+  B.box('paint_yellow', w1 - 0.05, Y, Z0 / 2, 0.1, 0.002, Z0);
+  for (let z = 0.6; z < Z0 - 0.6; z += 1.2) B.box('paint_yellow', (w0 + w1) / 2, Y, z, 1.5, 0.002, 0.1, 0.7);
   for (const [z, d] of [[-7.4, 17.2]]) B.box('paint_line', 53.96, Y, z, 0.1, 0.002, d); // the lane into the ramp, off the drive
   for (let z = -15; z < 10; z += 3) B.box('paint_line', 53.96, Y, z + 11.5 > 12 ? 11 : z + 1.5, 0.1, 0.002, 1.5);
   // an arrow down the lane, pointing at the ramp
-  for (const z of [-10, 4]) { B.box('paint_line', 52.05, Y, z, 0.18, 0.002, 2.2); for (const s of [-1, 1]) B.box('paint_line', 52.05 + s * 0.32, Y, z + 1.0, 0.18, 0.002, 1.0, -s * 0.7); }
+  for (const z of [-10, 3]) { B.box('paint_line', 52.05, Y, z, 0.18, 0.002, 2.2); for (const s of [-1, 1]) B.box('paint_line', 52.05 + s * 0.32, Y, z + 1.0, 0.18, 0.002, 1.0, -s * 0.7); }
   // -------- the frame over the ramp's mouth --------
-  const zf = 11.55, H = 3.55;
+  const zf = Z0 - 0.45, H = 3.55;
   for (const x of [48.72, 53.42]) {
     const gy = x < 49 ? 0 : TOP;
     B.box('steel_dark', x, gy, zf, 0.2, H - gy, 0.2); B.box('steel_dark', x, gy, zf, 0.36, 0.03, 0.36);
@@ -64,8 +64,8 @@ export function buildService(ext, B) {
   }
   ext.fx({ x: mx, y: 3.7, z: zf - 2.3, color: 0xffedcf, intensity: 62, dist: 21, flicker: 'steady', on: true });
   // half way down, on the ramp's outer wall: a bulkhead light, so the bottom isn't a black hole
-  B.box('lamp_pole', 52.95, -0.35, 24, 0.1, 0.2, 0.3); B.box('em_flood', 52.89, -0.32, 24, 0.03, 0.14, 0.24);
-  ext.fx({ x: 52.6, y: -0.3, z: 24, color: 0xffedcf, intensity: 16, dist: 10, flicker: 'buzz', on: true });
+  B.box('lamp_pole', 52.95, -0.35, 22, 0.1, 0.2, 0.3); B.box('em_flood', 52.89, -0.32, 22, 0.03, 0.14, 0.24);
+  ext.fx({ x: 52.6, y: -0.3, z: 22, color: 0xffedcf, intensity: 16, dist: 10, flicker: 'buzz', on: true });
   // -------- signs on posts --------
   const post = (x, z, ry, mat, w, h, y, gy = 0) => { B.push(x, gy, z, ry); for (const s of w > 1 ? [-w * 0.36, w * 0.36] : [0]) B.box('lamp_pole', s, -0.05, -0.045, 0.06, y + h / 2 + 0.05, 0.06); B.box('plastic_gray', 0, y - h / 2, 0, w, h, 0.014); B.plane(mat, 0, y, 0.0072, w - 0.014, h - 0.014, 0); B.pop(); ext.circles.push({ x, z, r: w > 1 ? 0.55 : 0.08 }); };
   const board = (o) => new THREE.MeshStandardMaterial({ map: label('', { grime: 0.2, ...o }), roughness: 0.55 });

@@ -406,13 +406,14 @@ if (run('float')) {
       }
     });
     const touch = (a, b) => a.x0 <= b.x1 + EPS && b.x0 <= a.x1 + EPS && a.y0 <= b.y1 + EPS && b.y0 <= a.y1 + EPS && a.z0 <= b.z1 + EPS && b.z0 <= a.z1 + EPS;
+    const top = 'L' + Math.max(...W.floors.keys()), onRoof = (a, b) => a.zone === top && b.zone === 'ext' && b.y0 > 14; // (the plant room stands on the roof's stair head)
     const queue = []; P.forEach((q, i) => { if (q.sup) queue.push(i); });
     while (queue.length) {
       const q = P[queue.pop()];
       const seen = new Set();
       for (let i = Math.floor((q.x0 - EPS) / cell); i <= Math.floor((q.x1 + EPS) / cell); i++) for (let j = Math.floor((q.y0 - EPS) / cell); j <= Math.floor((q.y1 + EPS) / cell); j++) for (let k = Math.floor((q.z0 - EPS) / cell); k <= Math.floor((q.z1 + EPS) / cell); k++) {
         const a = hash.get(key(i, j, k)); if (!a) continue;
-        for (const o of a) { if (seen.has(o)) continue; seen.add(o); const r = P[o]; if (r.sup || r.zone !== q.zone && !(r.zone === 'stair' || q.zone === 'stair')) continue; if (touch(q, r)) { r.sup = true; queue.push(o); } }
+        for (const o of a) { if (seen.has(o)) continue; seen.add(o); const r = P[o]; if (r.sup || r.zone !== q.zone && !(r.zone === 'stair' || q.zone === 'stair') && !onRoof(q, r)) continue; if (touch(q, r)) { r.sup = true; queue.push(o); } }
       }
     }
     const bad = P.filter((q) => !q.sup && !q.moving);

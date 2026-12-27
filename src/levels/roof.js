@@ -101,7 +101,7 @@ function buildParapet(floor, B, g) {
   B.box('steel', 24, ph, 35.5, 48.08, 0.04, 0.38);
   B.box('steel', 0.5, ph, 18, 0.38, 0.04, 34.7); B.box('steel', 47.5, ph, 18, 0.38, 0.04, 34.7);
   // gate posts
-  for (const x of [38.85, 40.15]) { B.box('yellow_metal', x, 0, 0.5, 0.1, 1.15, 0.1); }
+  for (const x of [38.85, 40.15]) { B.box('steel_dark', x, 0, 0.55, 0.1, 1.09, 0.1); }
   // lightning protection: air terminals every 6 m on the coping, a copper conductor between them
   const term = (x, z) => { B.cyl('copper', x, ph + 0.2, z, 0.006, 0.009, 0.36, 5); B.box('copper', x, ph + 0.04, z, 0.05, 0.02, 0.05); };
   for (let x = 3; x < 47; x += 6) { if (x > 38 && x < 41) continue; term(x, 0.5); term(x, 35.5); }
@@ -115,6 +115,9 @@ function buildParapet(floor, B, g) {
   for (const y of [0.1, 0.55, 1.05]) gb.box('yellow_metal', 0.6, y, 0, 1.18, 0.04, 0.04);
   for (const x of [0.03, 1.17]) gb.box('yellow_metal', x, 0.08, 0, 0.04, 1.0, 0.04);
   gb.box('steel_dark', 1.12, 0.92, 0.0, 0.08, 0.1, 0.07); // latch
+  // on its street side it carries a piece of the building's own panel and cap, so that shut, the roof's edge runs straight through
+  gb.box('facade_own', 0.575, -0.01, -0.33, 1.1, 1.06, 0.04); gb.box('frame', 0.575, 1.03, -0.33, 1.1, 0.13, 0.14);
+  for (const x of [0.12, 1.0]) for (const y of [0.12, 0.98]) gb.box('steel_dark', x, y, -0.165, 0.05, 0.04, 0.31);
   gb.finish(gate);
   floor.group.add(gate);
   ST.gateMesh = gate;

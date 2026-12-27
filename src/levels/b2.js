@@ -45,7 +45,7 @@ let corridorPuddle = null;
 export const b2 = {
   // the basement runs 16 m out under the front plaza (see b2north.js)
   map: { w: 48, h: 52, z0: -16 }, foot: [[0.4, -15.6, 47.6, 35.6]],
-  level: BASEMENT, name: floorName(BASEMENT), H: 3.4, reverb: 'garage', wet: 0.4, noWindows: true,
+  level: BASEMENT, name: floorName(BASEMENT), H: 3.4, reverb: 'garage', wet: 0.4, noWindows: true, facade: 'wall_conc',
   walls: ['wall_conc', 'wall_base', 'wall_rest', 'wall_core'],
   floors: ['fl_conc', 'fl_conc_wet', 'fl_tile', 'fl_lino'],
   surf: ['conc', 'wet', 'tile', 'conc'],
@@ -334,8 +334,8 @@ export const b2 = {
     pipeCollar(B, 'pipe_yellow', [TX - TR - 0.01, 0.95, VZ], [VX, 0.95, VZ], 0.045);
     B.box('steel_dark', VX, 0, VZ, 0.05, 0.9, 0.05); B.box('steel_dark', VX, 0, VZ, 0.18, 0.015, 0.18); // the stand under its elbow
     g.rasterBox(VX - 0.1, VZ - 0.1, TX - TR, VZ + 0.1, 1.4);
-    // the fill line: up out of the tank, south through the riser room, over the corridor, into the service bay, where the truck
-    // couples on (bay.js). Bare steel, not yellow: the yellow one is the supply to the generator
+    // the fill line: up out of the tank, south through the riser room, over the corridor, into the service bay, where a tank van
+    // parks and couples on (bay.js). Bare steel, not yellow: the yellow one is the supply to the generator
     const FY = H - 0.45, FZ = TZ + 1.6;
     pipeRun(B, 'steel_dark', [[TX, 1.75, FZ], [TX, FY, FZ], [43.4, FY, FZ], [43.4, FY, 28.9], [46.4, FY, 28.9], [46.4, 1.05, 28.9]], 0.05);
     pipeCollar(B, 'steel_dark', [TX, 1.8, FZ], [TX, FY, FZ], 0.05);
