@@ -15,6 +15,7 @@ import { inFoot } from '../world/world.js';
 import { STAIRS, nearestStair } from '../world/mapdraw.js';
 import { startOutsideLook, doOutsideLook } from './clydeoutside.js';
 import { followYou, wayOpts, stepOff } from './clydefollow.js';
+import { Danger, wireDanger } from './clydedanger.js';
 import { ClydeMap } from './clydemap.js';
 import { told, noticeYou, heardYouSpeak, withYou, youAsKnown, findYou, lookAgain, offDoorway } from './clydefind.js';
 import { stairLeadWanted, startStairLead, doStairLead } from './clydestairs.js';
@@ -31,7 +32,7 @@ const STOP = 0.52; // m between the middle of you and the middle of him, at the 
 const tv = new THREE.Vector3(), tv2 = new THREE.Vector3(), tq = new THREE.Quaternion();
 
 // lines it keeps to itself while the thing is right there, and warnings it says out loud anyway
-const CHATTER = new Set(['what', 'peekStairs', 'peekBad', 'peekDied', 'avoidRoute', 'seekYou', 'seekCareful', 'backAlive', 'scoutGo', 'clear', 'clearAuto', 'clearOut', 'goodFind', 'lockedHint', 'lockedBadge', 'lockedFar', 'lockedPry', 'lockedSealed', 'board', 'suggest', 'newFloor', 'breath', 'stairs', 'chat', 'still', 'outside', 'early', 'mid', 'late', 'item', 'itemGone', 'reunion', 'relief', 'calm', 'closeEnd', 'separated']);
+const CHATTER = new Set(['what', 'peekStairs', 'peekBad', 'peekDied', 'avoidRoute', 'seekYou', 'seekCareful', 'backAlive', 'scoutGo', 'clear', 'clearAuto', 'clearOut', 'goodFind', 'lockedHint', 'lockedBadge', 'lockedFar', 'lockedPry', 'lockedSealed', 'board', 'suggest', 'newFloor', 'breath', 'stairs', 'chat', 'still', 'outside', 'early', 'mid', 'late', 'item', 'itemGone', 'reunion', 'relief', 'calm', 'closeEnd', 'separated', 'aboveUs', 'belowUs']);
 const LOUD = new Set(['spotted', 'behind', 'thing', 'jobSeen', 'jobClose', 'jobHeard']);
 // shouted, over an engine if need be, at somebody with both hands busy and their back to it: big on the screen, too
 const SHOUT = new Set(['jobSeen', 'jobClose']);
@@ -78,6 +79,9 @@ const LINES = {
   // the first time you both stand at a map on the wall
   board: ['Oh, good. A map.', 'Hey, a map. That helps.', 'A map. Finally. Take your time.'],
   relief: ['I think it\'s gone.', 'Okay. Okay. Let\'s keep moving.', 'That was close.'],
+  allClear: ['I don\'t hear it any more.', 'It\'s gone quiet. I think.', 'Can\'t hear it. Give it a second.'],
+  aboveUs: ['That\'s above us.', 'Something\'s walking up there.', 'Hear that? Upstairs.'],
+  belowUs: ['That came from downstairs.', 'Something\'s moving below us.'],
   suggest: ['Have we been round here twice? I think we have.'],
   newFloor: ['New floor. Stay where I can see you.', 'This one feels different.', 'I\'ll take this side, you take that one.', 'Smells like dust and old carpet up here.'],
   breath: ['Catch your breath. I\'ll keep watch.', 'Take a second. I\'ve got your back.'],
@@ -214,7 +218,7 @@ export class Partner {
     this.tense = 0; this.lookAt = new THREE.Vector3(); this.headYaw = 0; this.headPitch = 0;
     this.talkQ = []; this.lastLine = {}; this.lineT = 0;
     this.reactT = 20; this.stillSaidT = 0; this.behindT = 0;
-    this.memory = new Memory(); this.map = new ClydeMap(this); this.u = null; this.find = null;
+    this.memory = new Memory(); this.map = new ClydeMap(this); this.u = null; this.find = null; this.danger = new Danger(this); wireDanger();
     this.buildRig();
     // its torch: always in the scene, at nothing while off, so turning it on never changes the light count
     // (that would recompile every shader in view)
@@ -479,6 +483,7 @@ export class Partner {
     if (!this.enabled || !this.alive) return;
     // with the thing right there (it can see it, or knows it's close on this floor), it doesn't chat or reminisce:
     // the small talk and the "this is where it found us" lines wait, and anything it does say comes as a whisper
+    if (this.danger.mum(kind)) return;
     const live = this.threatNow();
     if (live && CHATTER.has(kind)) return;
     // nothing talks over a warning he's shouting, but "run"
@@ -488,7 +493,7 @@ export class Partner {
     let i = Math.floor(Math.random() * list.length);
     if (list.length > 1 && list[i] === this.lastLine[kind]) i = (i + 1) % list.length;
     this.lastLine[kind] = list[i];
-    const line = { text: list[i], whisper: this.tense > 0.5 || (live && !LOUD.has(kind)), fast: this.tense > 0.85, shout: SHOUT.has(kind) }; if (line.shout || kind === 'jobHeard') line.whisper = false;
+    const line = { text: list[i], whisper: this.tense > 0.5 || kind === 'allClear' || kind === 'aboveUs' || (live && !LOUD.has(kind)), fast: this.tense > 0.85, shout: SHOUT.has(kind) }; if (line.shout || kind === 'jobHeard') line.whisper = false;
     if (now) { this.talkQ = [line]; this.cur = null; } else if (this.talkQ.length < 2) this.talkQ.push(line);
   }
   // the nearest map on the wall of the floor you're on, within r of you (at: looking at it, close enough to read)
@@ -510,9 +515,9 @@ export class Partner {
   }
   // the thing, now: seen in the last few seconds, or close on its floor
   threatNow() {
-    const mo = G.monster, m = this.mem;
+    const m = this.mem;
     if (m && m.kind === 'seen' && G.t - m.t < 5) return true;
-    return !!(mo && mo.active && mo.level === this.level && Math.hypot(mo.pos.x - this.pos.x, mo.pos.z - this.pos.z) < 14 && Math.abs(mo.pos.y - this.pos.y) < 2.5);
+    const q = this.danger.last; return !!(q && q.level === this.level && G.t - q.t < 6 && Math.hypot(q.x - this.pos.x, q.z - this.pos.z) < 15); // (heard, a moment ago, not far off)
   }
   // the thing, as it knows it: in sight now or seen in the last few seconds (it can't know about one it hasn't met)
   threatKnown() {
@@ -783,6 +788,7 @@ export class Partner {
   // If the thing is right by it, it stays hidden until it's gone; otherwise it makes its way to you, wary of where
   // you were caught if it saw it happen
   onRespawn(c) {
+    this.danger.reset();
     if (!this.enabled || !this.alive) return;
     const p = G.player;
     if (this.zone && this.zone.kind === 'outside' && Math.hypot(this.pos.x - c.x, this.pos.z - c.z) < 30) { this.setMode('follow'); return; }
@@ -811,7 +817,7 @@ export class Partner {
     this.recLed.visible = true;
     this.root.rotation.set(0, Math.PI / 2, 0); this.hips.position.y = 0.97;
     this.place(SAFE.clyde[0], BASEMENT * 4, SAFE.clyde[1], 0);
-    this.mem = null; this.tense = 0; this.seeing = false;
+    this.mem = null; this.tense = 0; this.seeing = false; this.danger.reset();
     // where to go: where it last saw you if that's newer than where it went down; else back where it went down
     const to = this.lastSawP && this.diedAt && this.lastSawP.t > this.diedAt.t - 1 ? this.lastSawP : this.diedAt || this.lastSawP;
     this.say('backAlive');
@@ -924,7 +930,7 @@ export class Partner {
   huntable(level) {
     return this.enabled && this.alive && !this.seizedBy && this.onFloor && this.level === level && G.state === 'play';
   }
-  seized(mo) { this.seizedBy = mo; this.cur = null; this.talkQ = []; this.ui.talk.classList.remove('show'); this.closeWheel(false); }
+  seized(mo) { this.seizedBy = mo; this.danger.reset(); this.cur = null; this.talkQ = []; this.ui.talk.classList.remove('show'); this.closeWheel(false); }
   // it's gone: the lights in it go out and it falls where it was taken
   // the lights in it go out
   lightsOut() {
@@ -1056,7 +1062,7 @@ export class Partner {
         }
       } else this.doorWaitT = 0;
     }
-    if (G.state === 'play' && this.mode !== 'flee' && !this.inGap()) intent = this.giveWay(p) || intent;
+    if (G.state === 'play' && (this.mode !== 'flee' || this.danger.on) && !this.inGap()) intent = this.giveWay(p) || intent;
     const ox = this.pos.x, oz = this.pos.z;
     { const m = Math.hypot(intent.mx, intent.mz), cs = Math.cos(this.yaw), sn = Math.sin(this.yaw), g = this.going || (this.going = { x: 0, z: 0 }); g.x = m > 0.1 ? (intent.mx * cs + intent.mz * sn) / m : 0; g.z = m > 0.1 ? (-intent.mx * sn + intent.mz * cs) / m : 0; }
     stepBody(this, dt, intent);
@@ -1199,6 +1205,7 @@ export class Partner {
     return this.walkPath(dt, run, crouch, null);
   }
   doFollow(dt) {
+    { const o = this.danger.keepOff(dt, this.tense > 0.3); if (o) { this.find = null; this.stand = null; this.moving = Math.abs(o.mx) + Math.abs(o.mz) > 0.05; return o; } }
     // out of sight and hearing: it doesn't know where you are, it goes and looks
     if (!withYou(this)) { this.stand = null; /* (the spot it had by you is old news: it doubled back to it) */ const c = this.wantCrouch(dt, this.you()); const o = findYou(this, dt, c) || this.idle(dt, c); this.moving = Math.abs(o.mx) + Math.abs(o.mz) > 0.05; return o; } // (stopped to look about isn't being stuck)
     this.find = null;
@@ -1783,7 +1790,8 @@ export class Partner {
     return this.sidestep(tx, tz, crouch);
   }
   // somewhere out of the way near it: tight against walls and furniture, away from doorways, reachable
-  findCover() {
+  // opt: { from: where it is, clear: at least this far from it, avoid: {x, z, r} }
+  findCover(opt = {}) {
     const g = this.kg, fy = this.zone.floor.y;
     const sx0 = Math.floor(this.pos.x / SS), sz0 = Math.floor(this.pos.z / SS);
     let best = null, bs = -1e9; const cands = [];
@@ -1795,12 +1803,15 @@ export class Partner {
       if (c === undefined || c < 1.7 || c > 4) continue;
       const x = (sx + 0.5) * SS, z = (sz + 0.5) * SS, d = Math.hypot(x - this.pos.x, z - this.pos.z);
       if (d > 14) continue;
+      if (opt.from && opt.clear && Math.hypot(opt.from.x - x, opt.from.z - z) < opt.clear) continue;
+      if (opt.avoid && Math.hypot(opt.avoid.x - x, opt.avoid.z - z) < opt.avoid.r) continue;
+      if (G.hiding && G.hiding.spots.some((h) => h.level === this.level && h.front && Math.hypot(h.front.x - x, h.front.z - z) < 1.2)) continue; // (not in front of somewhere you might want)
       // how closed in: of eight directions, how many hit something within a metre and a half
       let shut = 0;
       for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; if (g.losBlocked(x, 0.6, z, x + Math.cos(a) * 1.5, 0.6, z + Math.sin(a) * 1.5)) shut++; }
       let nearDoor = false;
       for (const dd of this.doors()) if (Math.hypot(dd.mid.x - x, dd.mid.z - z) < 1.6) nearDoor = true;
-      const s = shut * 1.0 - d * 0.18 - (nearDoor ? 4 : 0);
+      const s = shut * 1.0 - d * 0.18 - (nearDoor ? 4 : 0) + (opt.from ? Math.min(12, Math.hypot(opt.from.x - x, opt.from.z - z)) * 0.3 : 0);
       // (a nook with things round it on three sides or more; failing that, against a wall or a big piece of
       // furniture, out of the open)
       // what happened the last times it hid near here: it found us there (never again), it walked past (good)
@@ -1827,6 +1838,7 @@ export class Partner {
         const ax = path[i - 1][0], az = path[i - 1][1], bx = path[i][0], bz = path[i][1], vx = bx - ax, vz = bz - az, ll = vx * vx + vz * vz;
         len += Math.sqrt(ll);
         for (const d of locked) if (through(d, ax, az, bx, bz)) bad = true;
+        if (opt.from && i > 1 && segDist(opt.from.x, opt.from.z, ax, az, bx, bz) < 3.2) bad = true; // (not past it)
       }
       if (bad || len > Math.hypot(c.x - this.pos.x, c.z - this.pos.z) * 3 + 3 || len > 18) continue;
       return { x: c.x, z: c.z, ok: c.ok };
@@ -2191,7 +2203,7 @@ export class Partner {
       const h = this.headPos(tv), d = Math.hypot(p.pos.x - h.x, p.pos.z - h.z);
       if (d < 30 && !f.grid.losBlocked(h.x, h.y - f.y, h.z, p.pos.x, p.pos.y + 1.5 - f.y, p.pos.z)) this.lastSawP = { level: this.level, x: p.pos.x, z: p.pos.z, t: G.t };
     } else if (f && p.zone && p.zone.kind === 'stair' && this.throughStairDoor(p.eyePos(tv2))) { const s = p.zone.stair; this.lastSawP = { level: this.level, x: s.X(18), z: s.Z(20.5), t: G.t }; }
-    const enc = mo && mo.enc;
+    const enc = mo && (mo.encounter ? mo.encounter + '/' + (mo.mode === 'chase' || mo.mode === 'spot' || mo.mode === 'search') : mo.enc);
     if (this.seeing && mo) {
       const dMe = Math.hypot(mo.pos.x - this.pos.x, mo.pos.z - this.pos.z), dYou = Math.hypot(mo.pos.x - p.pos.x, mo.pos.z - p.pos.z);
       if ((dMe < 2.8 || dYou < 2.8) && !this.closeCall) this.closeCall = { level: this.level, x: mo.pos.x, z: mo.pos.z, t: G.t };
@@ -2243,7 +2255,7 @@ export class Partner {
     const look = this.yaw + this.headYaw;
     const a = Math.abs(angDiff(look, Math.atan2(-(mo.pos.x - h.x), -(mo.pos.z - h.z))));
     // (all of it, or only its head round the edge of a doorway)
-    const hd = mo.body && mo.body.s && mo.body.s.face ? mo.body.s.face.position : null, leaning = hd && Math.hypot(hd.x - mo.pos.x, hd.z - mo.pos.z) < 2.5;
+    const hd = mo.face || null, leaning = hd && Math.hypot(hd.x - mo.pos.x, hd.z - mo.pos.z) < 2.5;
     if (d < 24 && (a < 1.3 || d < 1.6) && (!f.grid.losBlocked(h.x, h.y - f.y, h.z, mo.pos.x, mo.pos.y + 1.7 - f.y, mo.pos.z) || (leaning && !f.grid.losBlocked(h.x, h.y - f.y, h.z, hd.x, hd.y - f.y, hd.z)))) {
       this.seeing = true;
       // how much of a threat it is, from what it can see: coming for someone, close, or only there
@@ -2255,13 +2267,7 @@ export class Partner {
       else if (!this.warnedRun && (mo.state === 'hunt' || mo.state === 'kill')) this.onSighting(true);
       return;
     }
-    // hearing: its steps, louder the faster it goes; a rough idea of where, not the spot
-    const sp = mo.body ? mo.body.speed : 0;
-    if (sp > 0.3 && d < (sp > 2 ? 16 : 10)) {
-      const keepSeen = this.mem && this.mem.kind === 'seen' && G.t - this.mem.t < 3;
-      if (!keepSeen) { this.mem = { x: mo.pos.x + (Math.random() - 0.5) * 3, z: mo.pos.z + (Math.random() - 0.5) * 3, t: G.t, kind: 'heard', level: this.level, threat: sp > 2 ? 0.6 : 0.3 }; this.memory.heard(this.level, this.mem.x, this.mem.z); }
-      this.onHeard();
-    }
+    // (hearing it: clydedanger.js)
   }
   // it has just seen it. Away from you, it turns and runs back to you (another way if that way goes past it) and
   // tells you to run; hiding or told to wait, it stays put and keeps very quiet
@@ -2269,7 +2275,7 @@ export class Partner {
   // right on top of you); one quiet line when it's only there, watching; then nothing more for that encounter
   // unless it starts coming
   onSighting(escalate = false) {
-    const p = G.player, mo = G.monster, enc = mo && mo.enc;
+    const p = G.player, mo = G.monster, enc = mo && (mo.encounter ? mo.encounter + '/' + (mo.mode === 'chase' || mo.mode === 'spot' || mo.mode === 'search') : mo.enc);
     // (out of his sight for a good while is a new encounter too, though it's still about the same thing it was)
     if (enc !== this.warnEnc || G.t - (this.sawTill ?? -99) > 25) { this.warnEnc = enc; this.warnedCalm = false; this.warnedRun = false; }
     if (G.atWork) { this.warnJob(true); return; }
@@ -2288,6 +2294,7 @@ export class Partner {
     if (coming) {
       this.endCheckQuiet();
       this.fleeUrgent = true;
+      if (mo.state === 'hunt' || mo.state === 'kill') { this.danger.chaseT = G.t; this.danger.start(null); return; } // (it's after one of you: he looks after himself, his own way)
       if (this.mode !== 'flee') { this.setMode('flee'); this.fleeT = 0; this.fleeGoal = null; }
       if (!this.warnedRun) { this.warnedRun = true; this.say('spotted', { now: true }); }
       return;
@@ -2327,6 +2334,7 @@ export class Partner {
   endCheckQuiet() { this.at = false; this.saw = null; this.auto = false; this.triedDoor = null; this.goalDoor = null; this.lookSweep = 0; this.path = null; }
   // running from what it saw: to you, unless the way to you goes past it; then away from it first
   doFlee(dt) {
+    if (this.danger.on) return this.danger.escape(dt);
     const p = this.you(), f = this.onFloor ? this.zone.floor : null;
     this.fleeT += dt;
     if (!f) { this.setMode('follow'); return this.idle(dt, false); }
@@ -2364,6 +2372,7 @@ export class Partner {
     return this.pathTo(this.fleeGoal.x, this.fleeGoal.z, dt, { run: !!this.fleeUrgent, stop: 0.8, onArrive: () => { this.fleeGoal = { you: true }; this.path = null; } });
   }
   sense(dt) {
+    this.danger.think(dt);
     const mo = G.monster, p = G.player;
     const same = mo && mo.active && mo.level !== null && mo.level === this.level && this.onFloor;
     // how scared it is: from what it has seen and heard, nothing else
@@ -2535,7 +2544,7 @@ export class Partner {
   updateLight(dt) {
     const p = G.player, near = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) < 4.5;
     if (this.speed > 0.3 || !near || this.mode === 'check' || this.mode === 'return') this.lightIdle = 0; else this.lightIdle = (this.lightIdle || 0) + dt;
-    const hiding = this.hideHere || this.mode === 'hide';
+    const hiding = this.hideHere || this.mode === 'hide' || this.danger.dark();
     const want = !this.seizedBy && this.alive && !hiding && (this.mode === 'check' || this.mode === 'return' || this.mode === 'watch' || this.mode === 'lead' || this.lightIdle < 6);
     if (want !== this.lightOn) { this.lightOn = want; if (G.audio && this.root.visible) { const h = this.headPos(tv); G.audio.play('flash', { on: want, pos: { x: h.x, y: h.y - 0.4, z: h.z }, vol: 0.35 }); } }
     this.lightK = damp(this.lightK, this.lightOn ? 1 : 0, 10, dt);

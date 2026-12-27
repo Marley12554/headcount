@@ -14,6 +14,7 @@ const ang = (a, b) => Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a)));
 
 function sees(pa) {
   const p = G.player, pz = p.zone, mz = pa.zone; if (!pz || !mz || !p.pos) return false;
+  if (G.hiding && G.hiding.state === 'in') return false; // (shut away)
   const h = pa.headPos(hv), e = p.eyePos(ev), d = Math.hypot(e.x - h.x, e.z - h.z), dy = Math.abs(p.pos.y - pa.pos.y), off = ang(pa.yaw + (pa.headYaw || 0), Math.atan2(-(e.x - h.x), -(e.z - h.z)));
   if (pz.kind === 'floor' && mz.kind === 'floor') return pz.level === mz.level && d < 30 && (off < 1.75 || d < 3) && !mz.floor.grid.losBlocked(h.x, h.y - mz.floor.y, h.z, e.x, Math.max(0.7, e.y - 0.15 - mz.floor.y), e.z);
   if (pz.kind === 'outside' && mz.kind === 'outside') {
