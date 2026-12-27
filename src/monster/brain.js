@@ -487,7 +487,7 @@ export class Brain extends Nav {
     if (vis && this.where === 'floor' && mo.floor && dy < 0.8 && d < 12 && placeOf(prey.pos, prey.zone).where === 'floor' && mo.floor.grid.walkLine(mo.pos.x, mo.pos.z, prey.pos.x, prey.pos.z)) { mo.path = [[mo.pos.x, mo.pos.z], [prey.pos.x, prey.pos.z]]; mo.pi = 1; mo.doorWait = null; bd.gait = 'run'; mo.followPath(dt, this.speed(), { stopAt: 0.2, quietDoors: false }); this.legPath = null; return; }
     if (this.goOpts) this.goOpts.speed = this.speed(); this.walk(dt);
   }
-  speed() { const T = G.tune || {}; return (T.huntSpeed || SPEED.chase) * (this.mo.level === ROOF ? 0.9 : 1); }
+  speed() { const T = G.tune || {}; return (T.huntSpeed || SPEED.chase) * (this.mo.level === ROOF ? 0.9 : this.mo.level === EXEC ? 0.955 : 1); }
   lost(why) { const b = this.k.belief; this.k.saw = null; this.rip = null; this.setPlan('search', why, { force: true, from: b ? b.t : G.t, b: b && { ...b } }); }
   // the last couple of metres, all at once. It goes where you were when it went: step out of the way and it's past you
   doLunge(dt) {

@@ -200,7 +200,7 @@ export function stepBody(b, dt, { mx = 0, mz = 0, crouch = false, run = false } 
   // stamina drains only while actually sprinting and starts coming back the moment you stop. run it dry
   // and it has to come back a quarter of the way before you can run again
   b.sprinting = wantRun && target > 2.4;
-  if (b.sprinting) { b.stamina -= dt / 9; if (b.stamina <= 0) { b.stamina = 0; b.exhausted = true; } }
+  if (b.sprinting) { b.stamina -= dt / 9.5; if (b.stamina <= 0) { b.stamina = 0; b.exhausted = true; } }
   else {
     // your breath comes back quicker standing still or crouched in hiding than walking on
     const T = G.tune || {}, rec = T.regen === 'old' ? 6 : (b.crouching || target < 0.3 ? 3 : 4);

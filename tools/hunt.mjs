@@ -1,9 +1,9 @@
 // The monster's rounds, eyes, ears and chases, each checked in the real game run fast.
 //   (clyde: with Clyde along, by your side when it starts, and how often it takes him)
-//   node tools/hunt.mjs patrol|sight|sound|chase|hide|search|touch|doors  (all of them with nothing named)     seed=N mins=N log
+//   node tools/hunt.mjs patrol|sight|sound|chase|hide|search|touch|doors|ways  (all of them with nothing named)     seed=N mins=N log
 import { open } from './harness.mjs';
 const A = process.argv.slice(2), has = (k) => A.includes(k), num = (k, d) => { const q = A.find((a) => a.startsWith(k + '=')); return q ? +q.split('=')[1] : d; };
-const parts = A.filter((a) => /^[a-z]+$/.test(a) && a !== 'log' && a !== 'clyde' && a !== 'hides'), all = ['patrol', 'sight', 'sound', 'chase', 'hide', 'search', 'touch', 'doors'], run = parts.length ? parts : all;
+const parts = A.filter((a) => /^[a-z]+$/.test(a) && a !== 'log' && a !== 'clyde' && a !== 'hides'), all = ['patrol', 'sight', 'sound', 'chase', 'hide', 'search', 'touch', 'doors', 'ways'], run = parts.length ? parts : all;
 const { ev, close } = await open({ w: 320, h: 180 });
 await ev(([seed, CLYDE]) => {
   window.requestAnimationFrame = () => 0; let s = seed; Math.random = () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -117,6 +117,16 @@ const T = {
         rows.push({ L, at: `${d.mid.x.toFixed(1)},${d.mid.z.toFixed(1)}`, kind: d.kind, open: open && +open.toFixed(1), t: +t.toFixed(1), got: mo.state === 'kill', shut }); } }
       return rows; });
     const bad = r.filter((q) => q.shut || !q.got); for (const q of bad) console.log('FAIL door ' + JSON.stringify(q)); console.log(`${bad.length ? 'FAIL' : 'ok  '} doors: through ${r.length - bad.length} of ${r.length}; open after ${r.map((q) => q.open).join(' ')} s, on you after ${r.map((q) => q.t).join(' ')} s`);
+  },
+  // from every floor to every other, wherever the lift's been left, with floor 2's stair doors still jammed: there's a way, and it walks it
+  async ways() {
+    const r = await ev(() => { const G = __G, mo = G.monster, B = mo.brain, el = G.world.elev, bad = []; let n = 0, tot = 0, most = 0; const Ls = [-1, 0, 1, 2]; G.game.tp(-30, 0, 60); G.setFlag('liftReset'); B.update = () => {};
+      for (const car of Ls) for (const a of Ls) for (const b of Ls) { if (a === b) continue; el.level = car; el.y = car * 4; if (el.car) el.car.position.y = car * 4; const C = mo.candidates(a).all, D = mo.candidates(b).all, c = C[(car * 31 + a * 977 + b * 53 + 4000) % C.length], d = D[(car * 71 + a * 97 + b * 531 + 4000) % D.length];
+        mo.appear(a, c[0], c[1], 0); B.where = 'floor'; B.k.carBlockT = null; B.legs = null; n++; const dest = { where: 'floor', level: b, x: d[0], z: d[1] }; let ok = B.go(dest, { speed: 3 }), t = 0, again = 0; if (!ok) { bad.push(`lift at ${car}, ${a} to ${b}: no way`); continue; }
+        while (t < 240) { G.game.sim(1 / 30, () => {}); B.walk(1 / 30); t += 1 / 30; if (B.arrived()) break; if (!B.legs && ++again < 4) { if (!B.go(dest, { speed: 3 })) break; } }
+        if (!(mo.level === b && Math.hypot(mo.pos.x - d[0], mo.pos.z - d[1]) < 1)) bad.push(`lift at ${car}, ${a} to ${b}: left at ${B.where} ${mo.level} ${mo.pos.toArray().map((v) => v.toFixed(1))} after ${t.toFixed(0)} s`); tot += t; most = Math.max(most, t); }
+      return { n, bad, mean: tot / n, most }; });
+    for (const q of r.bad) console.log('FAIL ' + q); console.log(`${r.bad.length ? 'FAIL' : 'ok  '} ways between floors: ${r.n - r.bad.length} of ${r.n}, ${r.mean.toFixed(0)} s on the way, at most ${r.most.toFixed(0)} s`);
   },
 };
 for (const k of run) { if (!T[k]) continue; const t = Date.now(); await T[k](); console.log(`(${k}: ${((Date.now() - t) / 1000).toFixed(0)} s)${has('clyde') ? '  Clyde taken ' + (await ev(() => CC)) + ' times' + (await ev(() => '\n   ' + (window.CW || []).splice(0).slice(0, 14).join('\n   '))) : ''}`); if (has('log')) console.log((await ev(() => __G.monster.brain.log.slice(-60))).join('\n')); }

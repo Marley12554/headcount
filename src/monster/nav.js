@@ -1,6 +1,7 @@
 // Getting about: it is always somewhere in the building and gets anywhere only on foot. Along the floors, through doors, up
 // and down the stairs, and up the lift shaft to a floor the stairs don't reach. Also what a line of sight is, from any
 // place in the building to any other. What it wants is brain.js.
+import { held } from '../levels/recall.js';
 import { BOTTOM_FLOOR, LIFT, LIFT_TOP, ROOF, ROOF_Y } from '../world/tower.js';
 import * as THREE from 'three';
 import { G } from '../game/state.js';
@@ -101,7 +102,7 @@ export class Nav {
     // (off the edge of the roof, at the gate: as far as the edge, where it can look over. It stopped some way short, looked at
     // nothing and went away: you could stand there for good, a little way down)
     if (dest && dest.where === 'floor' && dest.level === ROOF && dest.z < GATE_Z) { dest = { ...dest, z: GATE_Z }; stopAt = Math.min(stopAt, 0.45); }
-    this.goOpts = { speed, stopAt, stairs, run };
+    this.goOpts = { speed, stopAt, stairs, run }; this.callT = undefined;
     this.legs = this.shutOut(dest) ? null : this.planLegs(dest);
     this.li = 0; this.legPath = null; this.dest = dest;
     this.mo.path = null;
@@ -170,7 +171,7 @@ export class Nav {
     if (from.level === to.level && !from.inStair) return [{ kind: 'floor', level: to.level, x: to.x, z: to.z }];
     const r = this.stairLegs(from, to, pass);
     if (r) return r;
-    return this.shaftLegs(from, to, pass);
+    return this.shaftLegs(from, to, pass) || this.callLegs(from, to);
   }
   // a route on the stairs past a point (dest.y, on a flight or a landing with no floor), toward the first floor beyond it
   // in that direction that it can get to, cut where the point is
@@ -214,26 +215,41 @@ export class Nav {
   // the lift shaft: prise the landing doors, climb, prise the ones on the floor it wants (only between floors
   // that have a landing, and not through the car)
   shaftLegs(from, to, pass) {
-    if (!SHAFT.has(to.level)) return null;
     // the car was in its way just now: not that way for a while
     if (this.k.carBlockT && G.t - this.k.carBlockT < 40 && from.level !== undefined && this.where !== 'shaft') return null;
     // where to get into it: here if it can, or by the stairs to another landing, so long as the car isn't stood in between
     const el = G.world.elev, car = el && !el.moving ? el.level : null, clear = (L) => car === null || car < Math.min(L, to.level) || car > Math.max(L, to.level);
     let pre = null, start = null;
-    if (!from.inStair && SHAFT.has(from.level) && clear(from.level)) { start = from.level; pre = [{ kind: 'floor', level: start, x: LANDING[0], z: LANDING[1] }]; }
+    if (!SHAFT.has(to.level)) { /* nothing opens there: only by way of another floor */ }
+    else if (!from.inStair && SHAFT.has(from.level) && clear(from.level)) { start = from.level; pre = [{ kind: 'floor', level: start, x: LANDING[0], z: LANDING[1] }]; }
     else for (const L of [...SHAFT].filter((L) => L !== to.level && L !== from.level && G.world.floors.has(L) && clear(L)).sort((a, b) => Math.abs(a - from.level) - Math.abs(b - from.level))) {
       const r = planRoute(from, { level: L, x: LANDING[0], z: LANDING[1] }, { pass }); if (r) { pre = r; start = L; break; }
     }
+    const climb = (A, Z) => [
+      { kind: 'pry', level: A },
+      { kind: 'shaft', x: IN_SHAFT[0], y: A * 4, z: IN_SHAFT[1], unpry: A },
+      { kind: 'shaft', x: IN_SHAFT[0] - 1.2, y: A * 4 + 0.3, z: IN_SHAFT[1] + 1.4 },
+      { kind: 'shaft', x: IN_SHAFT[0] - 1.2, y: Z * 4 + 0.3, z: IN_SHAFT[1] + 1.4, climb: true },
+      { kind: 'shaft', x: IN_SHAFT[0], y: Z * 4, z: IN_SHAFT[1] },
+      { kind: 'pry', level: Z },
+      { kind: 'floor', level: Z, x: LANDING[0], z: LANDING[1], unpry: Z, enter: true }];
+    if (!pre && !from.inStair && SHAFT.has(from.level)) {
+      // the car's in the way, and its own stair doors are blocked: up (or down) the shaft to another floor first, and by the stairs from there
+      const A = from.level, free = (L) => car === null || car < Math.min(L, A) || car > Math.max(L, A);
+      for (const M of [...SHAFT].filter((L) => L !== A && L !== to.level && G.world.floors.has(L) && free(L)).sort((a, b) => Math.abs(a - A) - Math.abs(b - A))) {
+        const r = planRoute({ level: M, x: LANDING[0], z: LANDING[1] }, to, { pass }); if (r) return [{ kind: 'floor', level: A, x: LANDING[0], z: LANDING[1] }, ...climb(A, M), ...r];
+      }
+    }
     if (!pre) return null;
-    return [...pre,
-      { kind: 'pry', level: start },
-      { kind: 'shaft', x: IN_SHAFT[0], y: start * 4, z: IN_SHAFT[1], unpry: start },
-      { kind: 'shaft', x: IN_SHAFT[0] - 1.2, y: start * 4 + 0.3, z: IN_SHAFT[1] + 1.4 },
-      { kind: 'shaft', x: IN_SHAFT[0] - 1.2, y: to.level * 4 + 0.3, z: IN_SHAFT[1] + 1.4, climb: true },
-      { kind: 'shaft', x: IN_SHAFT[0], y: to.level * 4, z: IN_SHAFT[1] },
-      { kind: 'pry', level: to.level },
-      { kind: 'floor', level: to.level, x: LANDING[0], z: LANDING[1], unpry: to.level, enter: true },
-      { kind: 'floor', level: to.level, x: to.x, z: to.z }];
+    return [...pre, ...climb(start, to.level), { kind: 'floor', level: to.level, x: to.x, z: to.z }];
+  }
+  // the only way there is the shaft, and the car's stood in it at that floor: it has the car away from there, the way anyone would
+  callLegs(from, to) {
+    const el = G.world.elev, p = G.player; if (!el || el.moving || el.level !== to.level && el.level !== from.level || from.inStair || !SHAFT.has(from.level) || !G.flag('power') || this.goOpts && this.goOpts.called) return null;
+    if (Math.abs(p.pos.y - el.y) < 1.5 && el.playerInside(p.pos) || held()) return null;
+    // (stood at its own floor instead: sent off the other way)
+    const Ls = [...SHAFT].filter((L) => G.world.floors.has(L)), C = el.level !== from.level ? from.level : to.level > from.level ? Math.min(...Ls) : Math.max(...Ls); if (C === el.level) return null;
+    return [{ kind: 'floor', level: from.level, x: LANDING[0] + 0.7, z: LANDING[1] }, { kind: 'call', level: C }, { kind: 'replan' }];
   }
   shaftLevel() { return clamp(Math.round(this.mo.pos.y / 4), BOTTOM_FLOOR, LIFT_TOP); }
   // one step of whatever leg it is on. Returns true while moving
@@ -339,6 +355,11 @@ export class Nav {
       b.speed = 0;
       if (!this.prying) { this.prying = true; emit('mon:door', { x: LANDING[0], y: w.level * 4 + 1, z: 13.4, how: 'pry' }); if (G.audio) G.audio.play('pry', { pos: { x: LANDING[0], y: w.level * 4 + 1, z: 13.4 }, vol: 0.6 }); }
       if (this.pryT > 1.4) { this.pryT = 0; this.prying = false; this.pryHold = 1.2; this.li++; }
+      return true;
+    }
+    if (w.kind === 'call') {
+      const el = G.world.elev; b.speed = damp(b.speed, 0, 8, dt); if (this.callT === undefined) { this.callT = 0; b.push = 1; el.call(w.level, el.landing.get(w.level)); this.note(`calls the lift to ${w.level}`); }
+      this.callT += dt; if (!el.moving && el.level === w.level || this.callT > 25) { this.callT = undefined; this.goOpts.called = el.level !== w.level; this.k.carBlockT = null; this.li++; }
       return true;
     }
     if (w.kind === 'replan') { this.legs = this.planLegs(this.dest); this.li = 0; this.legPath = null; return !!this.legs; }
