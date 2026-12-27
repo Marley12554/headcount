@@ -1055,7 +1055,8 @@ export class Partner {
           intent = { ...intent, mx: 0, mz: 0, run: false };
         }
         else {
-          if (!dd.isOpen) { G.noiseSrc = 'partner'; dd.open(this.pos.x, this.pos.z, 1, this.tense > 0.5); G.noiseSrc = null; }
+          // (or left standing part way, by somebody shoving through: he gives it a push, or he'd wait for it and it for him)
+          if (!dd.isOpen || (dd.openAmt < 0.6 && Math.abs(dd.theta - dd.target) < 0.02)) { G.noiseSrc = 'partner'; dd.open(this.pos.x, this.pos.z, 1, this.tense > 0.5); G.noiseSrc = null; }
           if (dd.openAmt < 0.6 && (this.doorWaitT || 0) < 3) { intent = { ...intent, mx: 0, mz: 0, run: false }; this.vel.multiplyScalar(0.5); this.doorWaitT = (this.doorWaitT || 0) + dt; }
           // (it won't open, something holds it: it stops trying that way)
           else if (dd.openAmt < 0.6) { (this.lockedDoors || (this.lockedDoors = new Set())).add(dd); this.path = null; this.route = null; this.doorWaitT = 0; intent = { ...intent, mx: 0, mz: 0, run: false }; }
