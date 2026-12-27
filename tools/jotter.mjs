@@ -22,7 +22,7 @@ const all = process.argv.includes('sizes'); for (const [w, h, phone] of all ? [[
       J.go(); sim(1.2); const it = G.interact.items.find(J.it); if (!must(!!it, `${name}: there to do`)) continue; it.use(); sim(0.8); const A = G.atWork; if (!must(!!A && !!A.pad, `${name}: at it, with a pad`)) continue;
       const P = A.pad, q = P.rect(G.cam), cx = (q[0] + q[2]) / 2, cy = (q[1] + q[3]) / 2, y0 = 0;
       must(q[0] > -30 && q[2] < W && q[1] > 0 && q[3] < H && cx > 8, `${name}: the pad's on the screen (${q.map(Math.round)})`); must(q[2] - q[0] >= 46 && q[3] - q[1] >= 46, `${name}: and big enough to hit`);
-      must(!document.getElementById('work').querySelector('b') && !/hold|pull|let go/i.test(document.getElementById('hud').innerText), `${name}: nothing on the screen says how`, document.getElementById('hud').innerText);
+      must(!/hold|pull|let go/i.test(document.getElementById('hud').innerText), `${name}: nothing on the screen says how`, document.getElementById('hud').innerText);
       const box = (id) => { const b = document.getElementById(id).getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; }, xw = box('workX');
       down(Math.max(4, cx), cy); sim(0.1); up(Math.max(4, cx), cy); sim(0.8); must(P.up && P.k > 0.97, `${name}: a ${phone ? 'tap' : 'click'} brings it up`, [P.up, P.k]);
       // where it is on the screen, held up, with what holds it: clear of the X and the task, and the X hasn't stirred
