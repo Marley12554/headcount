@@ -178,7 +178,7 @@ export class Hulk {
   land(L, gait, sp, force) {
     L.down = true; L.at.copy(L.pos); const y = L.at.y, mo = G.monster, B = mo && mo.brain, k = this.k;
     k.dipV -= (L.foot ? 0.5 : 0.35) * force; if (!mo || !mo.active || this.fresh || this.quiet) return;
-    emit('mon:step', { x: L.at.x, y, z: L.at.z, n: { x: 0, y: 1, z: 0 }, limb: L.foot ? 'foot' : 'fist', side: L.s, drag: gait === 'walk' && L.name === 'footL' ? 1 : 0, gait: this.lunge > 0.5 ? 'lunge' : gait === 'run' ? 'run' : this.mode === 'patrol' ? 'walk' : 'stalk', speed: sp, force, where: (B && B.where) || 'floor', level: mo.level ?? Math.round(y / 4), surface: B && B.where !== 'floor' ? (B.where === 'shaft' ? 'metal' : 'conc') : (mo.floor && ((mo.floor.def.surface && mo.floor.def.surface(L.at.x, L.at.z)) || mo.floor.surfaceAt(L.at.x, L.at.z))) || 'conc' });
+    emit('mon:step', { x: L.at.x, y, z: L.at.z, n: { x: 0, y: 1, z: 0 }, limb: L.foot ? 'foot' : 'fist', side: -L.s, drag: gait === 'walk' && L.name === 'footL' ? 1 : 0, gait: this.lunge > 0.5 ? 'lunge' : gait === 'run' ? 'run' : this.mode === 'patrol' ? 'walk' : 'stalk', speed: sp, force, where: (B && B.where) || 'floor', level: mo.level ?? Math.round(y / 4), surface: B && B.where !== 'floor' ? (B.where === 'shaft' ? 'metal' : 'conc') : (mo.floor && ((mo.floor.def.surface && mo.floor.def.surface(L.at.x, L.at.z)) || mo.floor.surfaceAt(L.at.x, L.at.z))) || 'conc' });
   }
   update(dt, still = false) {
     const R = this.root, k = this.k, mo = G.monster, fresh = this.fresh, sp = this.speed, yaw = R.rotation.y; this.t += dt; const t = this.t;

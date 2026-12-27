@@ -4,6 +4,7 @@
 import { BOTTOM_FLOOR, LIFT, LIFT_TOP, ROOF, ROOF_Y } from '../world/tower.js';
 import * as THREE from 'three';
 import { G } from '../game/state.js';
+import { emit } from '../game/events.js';
 import { planRoute } from '../game/route.js';
 import { STAIR as S, STAIRS, stairAt, nearestStair } from '../world/mapdraw.js';
 import { clamp, damp, dampAngle } from '../util.js';
@@ -216,15 +217,14 @@ export class Nav {
     if (!SHAFT.has(to.level)) return null;
     // the car was in its way just now: not that way for a while
     if (this.k.carBlockT && G.t - this.k.carBlockT < 40 && from.level !== undefined && this.where !== 'shaft') return null;
-    let pre = [], start = from.level;
-    if (from.inStair || !SHAFT.has(from.level)) {
-      // by the stairs to the nearest floor with a landing, then the shaft
-      const cands = [...SHAFT].filter((L) => L !== to.level && G.world.floors.has(L)).sort((a, b) => Math.abs(a - from.level) - Math.abs(b - from.level));
-      let got = null;
-      for (const L of cands) { const r = planRoute(from, { level: L, x: LANDING[0], z: LANDING[1] }, { pass }); if (r) { got = r; start = L; break; } }
-      if (!got) return null;
-      pre = got;
-    } else pre = [{ kind: 'floor', level: start, x: LANDING[0], z: LANDING[1] }];
+    // where to get into it: here if it can, or by the stairs to another landing, so long as the car isn't stood in between
+    const el = G.world.elev, car = el && !el.moving ? el.level : null, clear = (L) => car === null || car < Math.min(L, to.level) || car > Math.max(L, to.level);
+    let pre = null, start = null;
+    if (!from.inStair && SHAFT.has(from.level) && clear(from.level)) { start = from.level; pre = [{ kind: 'floor', level: start, x: LANDING[0], z: LANDING[1] }]; }
+    else for (const L of [...SHAFT].filter((L) => L !== to.level && L !== from.level && G.world.floors.has(L) && clear(L)).sort((a, b) => Math.abs(a - from.level) - Math.abs(b - from.level))) {
+      const r = planRoute(from, { level: L, x: LANDING[0], z: LANDING[1] }, { pass }); if (r) { pre = r; start = L; break; }
+    }
+    if (!pre) return null;
     return [...pre,
       { kind: 'pry', level: start },
       { kind: 'shaft', x: IN_SHAFT[0], y: start * 4, z: IN_SHAFT[1], unpry: start },
@@ -250,7 +250,7 @@ export class Nav {
       // in through the stair door: straight through the doorway and a couple of steps on, clear of its leaf
       if ((w.enter || w.straight) && (this.where === 'stair' || this.throughDoor)) {
         this.throughDoor = !w.straight;
-        if (this.where === 'stair' && Math.abs(mo.pos.y - w.level * 4) < 0.6) { const dr = this.stair.door(w.level); if (dr && dr.openAmt < 0.5) { this.stairDoor(o.speed > 3); b.speed = damp(b.speed, 0, 8, dt); return true; } }
+        if (this.where === 'stair' && Math.abs(mo.pos.y - w.level * 4) < 0.6) { const dr = this.stair.door(w.level); if (dr && dr.openAmt < 0.5) { this.stairDoor(o.speed > 3); b.speed = damp(b.speed, 0, 8, dt); return this.wontOpen(dt); } }
         return this.straight(dt, { x: w.x, y: w.level * 4, z: w.z }, Math.min(o.speed, 2), () => { this.where = 'floor'; mo.level = w.level; mo.pos.y = w.level * 4; this.li++; this.legPath = null; });
       }
       this.throughDoor = false;
@@ -321,8 +321,8 @@ export class Nav {
       if (this.where === 'floor') {
         // through the stair door first
         const dr = nearestStair(w.x, w.z).door(mo.level);
-        if (dr && !dr.isOpen) { this.stairDoor(o.speed > 3); b.speed = damp(b.speed, 0, 8, dt); return true; }
-        if (dr && dr.openAmt < 0.5) { b.speed = damp(b.speed, 0, 8, dt); return true; }
+        if (dr && !dr.isOpen) { this.stairDoor(o.speed > 3); b.speed = damp(b.speed, 0, 8, dt); return this.wontOpen(dt); }
+        if (dr && dr.openAmt < 0.5) { b.speed = damp(b.speed, 0, 8, dt); return this.wontOpen(dt); }
         this.where = 'stair'; mo.level = null;
       }
       // up or down the flights it can't take at full stretch
@@ -337,8 +337,8 @@ export class Nav {
       this.pryT = (this.pryT || 0) + dt;
       this.pry(w.level, clamp(this.pryT / 1.3, 0, 1));
       b.speed = 0;
-      if (this.pryT < 0.05 && G.audio) G.audio.play('pry', { pos: { x: LANDING[0], y: w.level * 4 + 1, z: 13.4 }, vol: 0.6 });
-      if (this.pryT > 1.4) { this.pryT = 0; this.pryHold = 1.2; this.li++; }
+      if (!this.prying) { this.prying = true; emit('mon:door', { x: LANDING[0], y: w.level * 4 + 1, z: 13.4, how: 'pry' }); if (G.audio) G.audio.play('pry', { pos: { x: LANDING[0], y: w.level * 4 + 1, z: 13.4 }, vol: 0.6 }); }
+      if (this.pryT > 1.4) { this.pryT = 0; this.prying = false; this.pryHold = 1.2; this.li++; }
       return true;
     }
     if (w.kind === 'replan') { this.legs = this.planLegs(this.dest); this.li = 0; this.legPath = null; return !!this.legs; }
@@ -371,11 +371,13 @@ export class Nav {
     if (this.where === 'stair') this.stairDoor(speed > 3);
     return true;
   }
+  // a stair door that stays put, whatever it does: something else, then
+  wontOpen(dt) { if (G.t - (this.doorT1 ?? -9) > 0.5) this.doorT0 = G.t; this.doorT1 = G.t; if (G.t - this.doorT0 < 4) return true; this.doorT0 = G.t; this.legs = null; this.note('that door will not open'); return false; }
   stairDoor(loud) {
     const mo = this.mo, L = Math.round(mo.pos.y / 4), d = this.stair.door(L);
-    // (one that was swinging shut when it caught on something, itself more than likely, and is standing half to: it isn't open)
-    if (!d || (d.isOpen && !(d.openAmt < 0.5 && d.closing)) || d.monsterOk === false) return;
-    if (Math.hypot(d.mid.x - mo.pos.x, d.mid.z - mo.pos.z) < 1.7 && Math.abs(mo.pos.y - L * 4) < 0.6) { G.noiseSrc = 'monster'; d.open(mo.pos.x, mo.pos.z, loud ? 1.5 : 0.5, !loud); G.noiseSrc = null; mo.holdOpen(d, !loud); this.k.opened.add(d); this.k.openedT.set(d, G.t); if (this.where === 'floor') mo.doorWait = d; }
+    // (one standing half to, where somebody shouldered past it or it caught on something swinging shut, isn't open: it's pushed on)
+    if (!d || d.monsterOk === false || (d.isOpen && (Math.abs(d.target) > 0.8 || G.t - (d.monT ?? -9) < 1.5))) return;
+    if (Math.hypot(d.mid.x - mo.pos.x, d.mid.z - mo.pos.z) < 1.7 && Math.abs(mo.pos.y - L * 4) < 0.6) { d.monT = G.t; G.noiseSrc = 'monster'; d.open(mo.pos.x, mo.pos.z, loud ? 1.5 : 0.5, !loud); G.noiseSrc = null; mo.holdOpen(d, !loud); this.k.opened.add(d); this.k.openedT.set(d, G.t); if (this.where === 'floor') mo.doorWait = d; }
   }
   pry(L, amt) {
     const el = G.world.elev, ld = el && el.landing.get(L);

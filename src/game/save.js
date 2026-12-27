@@ -287,7 +287,7 @@ function putMonster(m, s, all) {
   const mo = G.monster, p = G.player; if (!mo || !m) return;
   const B = mo.brain, K = B.k, w = G.world;
   mo.spawned = true;
-  { const k = unpack(m.k) || {}; for (const q in k) if (q in K || q === 'floorDone' || q === 'himT' || q === 'tookT' || q === 'roofOpen' || q === 'carBlockT') K[q] = k[q]; } K.kills = m.kills || []; // (only what it still keeps: runs saved when its mind was another one hold more)
+  { const k = unpack(m.k) || {}; for (const q in k) if (q in K || q === 'floorDone' || ['himT', 'met', 'deafT'].includes(q) || q === 'tookT' || q === 'roofOpen' || q === 'carBlockT') K[q] = k[q]; } K.kills = m.kills || []; // (only what it still keeps: runs saved when its mind was another one hold more)
   if (m.finale && G.director.finale) {
     const F = m.finale; mo.finaleStart(F.variant); Object.assign(mo.finale, { i: F.i, cur: F.cur, done: F.done, py: p.pos.y, real: F.real || null });
     if (F.lobbyOn) mo.finaleLand(); else if (F.cur !== null && F.cur !== undefined && !F.done) mo.placeBeat(F.cur, F.i - 1);

@@ -7,7 +7,7 @@
 //                can see you, and goes to where it last could when it can't
 //   search       round there, the places near it, for 15 to 25 seconds
 //   fed          it has just had someone: off away from there
-import { BOTTOM_FLOOR, TOP, ROOF, ROOF_Y, PEOPLE } from '../world/tower.js';
+import { BOTTOM_FLOOR, TOP, ROOF, ROOF_Y, EXEC } from '../world/tower.js';
 import * as THREE from 'three';
 import { G } from '../game/state.js';
 import { emit, on } from '../game/events.js';
@@ -21,9 +21,9 @@ const tv = new THREE.Vector3(), tv2 = new THREE.Vector3();
 const rand = (a, b) => a + Math.random() * (b - a);
 const pickOne = (l) => l[(Math.random() * l.length) | 0];
 // metres a second. You sprint at 6.0 for 7.5 seconds and walk at 1.95 (player.js)
-export const SPEED = { patrol: 1.45, cross: 1.9, investigate: 2.1, rush: 3.7, search: 1.8, chase: 6.7 };
-const ROAR = 1.15, BARK = 0.35;     // reared up and screaming, the first time it sees you; and the times after, in the same go
-const KEEPS = 0.8;                 // seconds it still knows which way you went, once you're round a corner
+export const SPEED = { patrol: 1.45, cross: 1.9, investigate: 2.1, rush: 3.7, search: 1.8, chase: 6.6 };
+const ROAR = [1.5, 1.1], BARK = 0.4;     // reared up and screaming, the first time it sees you; and the times after, in the same go
+const KEEPS = 0.65;                // seconds it still knows which way you went, once you're round a corner
 
 export class Brain extends Nav {
   constructor(mo) {
@@ -80,17 +80,17 @@ export class Brain extends Nav {
     if (them.where === 'outside') return 0;
     if (them.where === 'elev') { const el = G.world.elev; if (!el || el.moving || el.doorT < 0.5) return 0; them.where = 'floor'; }
     const h = this.headPos(tv), c = tv2.set(pos.x, pos.y + (crouch ? 0.7 : 1.2), pos.z), d = h.distanceTo(c);
-    let range = light ? 28 : mo.lit(c) ? 16 : 9;
+    let range = light ? 22 : mo.lit(c) ? 14 : 8;
     if (crouch) range *= light ? 0.75 : 0.5;
     if (fast) range += 3;
-    if (this.plan === 'hunt') range = Math.max(range, 22); // (it has you: it doesn't lose you for the dark)
+    if (this.plan === 'hunt') range = Math.max(range, light ? 24 : mo.lit(c) ? 18 : 12) - (crouch ? 3 : 0); // (it has you: it keeps you further than it would have picked you out, but the dark still helps)
     if (d > range) return 0;
     // 70 degrees either side of where its head is turned; nothing behind it
     const f = this.facing(), dx = c.x - h.x, dz = c.z - h.z, dl = Math.hypot(dx, dz) || 1, cos = (Math.sin(f) * dx + Math.cos(f) * dz) / dl;
     if (cos < 0.34 && d > (this.plan === 'hunt' ? 3 : 0.9)) return 0;
     if (!this.lineClear(h, me, c, them)) { c.y = pos.y + (crouch ? 1.0 : 1.62); if (!this.lineClear(h, me, c, them)) return 0; } // (the head and shoulders over a low partition)
     const k = Math.pow(1 - d / range, 0.7);
-    return lerp(0.95, 0.12, k) * (crouch ? 1.5 : 1) * (cos < 0.7 ? 1.7 : 1) * (['search', 'investigate', 'hunt'].includes(this.plan) ? 0.5 : 1);
+    return lerp(1.5, 0.18, k) * (crouch ? 1.5 : 1) * (cos < 0.7 ? 1.7 : 1) * (['search', 'investigate', 'hunt'].includes(this.plan) ? 0.5 : 1);
   }
   perceive(dt) {
     const mo = this.mo, p = G.player, K = this.k;
@@ -114,7 +114,8 @@ export class Brain extends Nav {
     if (this.plan === 'hunt' && !this.vis && G.t - this.lastSee < KEEPS && K.belief && K.belief.kind === 'seen' && K.belief.who === 'player' && !hidden() && !inSafe(p)) { const w = whereabouts(p.pos, p.zone); if (w.where === 'floor' || w.where === 'stair') Object.assign(K.belief, w, { vx: p.vel.x, vz: p.vel.y }); }
     for (const n of G.noises) {
       if (n.t <= this.lastNoiseT || n.src === 'monster' || this.ownDoor(n)) continue;
-      if (this.hears(n)) this.heard(n);
+      // (just after it has given up on you it's off, and has to be told twice)
+      if (this.hears(G.t < (this.k.deafT ?? -1) && n.r < 14 ? { ...n, r: n.r * 0.45 } : n)) this.heard(n);
     }
     if (G.noises.length) this.lastNoiseT = Math.max(this.lastNoiseT, G.noises[G.noises.length - 1].t);
   }
@@ -213,10 +214,11 @@ export class Brain extends Nav {
   hunt(who, why) {
     const first = !this.enc, mo = this.mo, K = this.k;
     if (first) { this.enc = true; mo.encounter = (mo.encounter || 0) + 1; if (G.director) G.director.onHunt(); }
-    mo.prey = who; K.contactT = G.t;
+    mo.prey = who; K.contactT = G.t; K.met = true;
     // (it hears you well enough to turn on you, or bumps into you: no less sudden)
-    this.setPlan('hunt', why, { force: true, phase: 'spot', dur: first ? ROAR : BARK, first });
     const P = who === 'player' ? G.player : G.partner, d = Math.hypot(P.pos.x - mo.pos.x, P.pos.z - mo.pos.z);
+    // (right by you it takes a moment longer over it: long enough to turn and run)
+    this.setPlan('hunt', why, { force: true, phase: 'spot', dur: first ? lerp(ROAR[0], ROAR[1], clamp((d - 4) / 8, 0, 1)) : BARK, first });
     emit('mon:spot', this.at({ who, first, d }));
   }
   huntNow(why) { this.enc = this.enc || false; this.hunt(this.k.belief && this.k.belief.who === 'partner' ? 'clyde' : 'player', why); }
@@ -224,7 +226,7 @@ export class Brain extends Nav {
   // it has given up on you
   giveUp(why) {
     const K = this.k, mo = this.mo, was = this.enc; this.enc = false; mo.prey = null; K.saw = null; K.belief = null; K.contactT = G.t; this.seen = 0;
-    if (was) { K.reliefT = G.t + rand(40, 70); emit('mon:giveup', this.at()); }
+    if (was) { K.reliefT = G.t + rand(110, 170); K.deafT = G.t + 45; emit('mon:giveup', this.at()); }
     this.setPlan('patrol', why, { force: true, leave: was });
   }
   // where its attention is, for its head
@@ -243,6 +245,7 @@ export class Brain extends Nav {
     if (mo.state === 'kill' || mo.state === 'take' || mo.state === 'carry') return false; // (its whole body's at something: monster.js)
     // stood in the open gate at the roof's edge, where it leaned out for you: back in from there first
     if (this.where === 'floor' && mo.level === ROOF && mo.pos.z < 1 && this.plan !== 'hunt') { this.legs = null; this.straight(dt, { x: mo.pos.x, y: ROOF_Y, z: GATE_Z }, 1.2, () => {}); return true; }
+    if (this.offFloor(dt)) return true;
     this.decideT -= dt; if (this.decideT <= 0) { this.decideT = 0.1; this.decide(); }
     this.encShake = 0;
     switch (this.plan) {
@@ -257,6 +260,16 @@ export class Brain extends Nav {
     G.player.encShake = this.encShake;
     return true;
   }
+  // wedged somewhere nobody can walk (up against a thing it has just torn open, a door leaf behind it): out to the nearest floor
+  // there is, before anything else, or no way it works out would ever start
+  offFloor(dt) {
+    const mo = this.mo, f = this.where === 'floor' && mo.floor; if (!f || this.lunge || this.rip) { this.offT = 0; return false; }
+    if (f.grid.nearestWalkable(mo.pos.x, mo.pos.z, 0.3)) { this.offT = 0; return false; }
+    if ((this.offT = (this.offT || 0) + dt) < 0.6) return false;
+    const w = f.grid.nearestWalkable(mo.pos.x, mo.pos.z, 3); if (!w) return false;
+    if (this.offT - dt < 0.6) this.note(`off the floor at ${mo.pos.x.toFixed(1)},${mo.pos.z.toFixed(1)} on ${mo.level}`);
+    const x = (w[0] + 0.5) * SS, z = (w[1] + 0.5) * SS, d = Math.hypot(x - mo.pos.x, z - mo.pos.z) || 1, k = Math.min(1, 1.2 * dt / d); mo.pos.x += (x - mo.pos.x) * k; mo.pos.z += (z - mo.pos.z) * k; mo.body.speed = 1.2; this.legs = null; return true;
+  }
   stand(dt, k = 8) { const b = this.mo.body; b.speed = damp(b.speed, 0, k, dt); if (b.speed < 0.05) b.speed = 0; }
   // stood still, its head going slowly from one side to the other
   lookAround(dt, rate = 1) {
@@ -268,16 +281,16 @@ export class Brain extends Nav {
   // ================= patrol =================
   doDormant(dt) {
     // up where it starts until someone has been in the building a while
-    const D = G.director; if (D && D.insideT > (G.tune && G.tune.wakeAt !== undefined ? G.tune.wakeAt : 60)) { this.k.contactT = G.t + 45; this.setPlan('patrol', 'someone is in the building'); return; }
-    this.doPatrol(dt, [PEOPLE]);
+    const D = G.director; if (D && D.insideT > (G.tune && G.tune.wakeAt !== undefined ? G.tune.wakeAt : 60)) { this.k.contactT = G.t - 100; this.setPlan('patrol', 'someone is in the building'); return; }
+    this.doPatrol(dt, [EXEC]);
   }
   // It isn't told where you are. But the longer it has been without any sign of anyone, the more its rounds take in the floor
   // you're on, and roughly your part of it: 0 for the first minute, all of it after about three
   get pull() {
     const K = this.k, D = G.director, p = G.player; if (K.contactT === null) K.contactT = G.t;
     if (!p.zone || p.zone.kind === 'outside' || inSafe(p) || G.t < K.reliefT) return 0;
-    const quiet = D && D.insideT < 240 && !G.flag('power') ? 0.35 : 1, T = G.tune && G.tune.pull !== undefined ? G.tune.pull : 1;
-    return clamp((G.t - K.contactT - 50) / 110, 0, 1) * quiet * T;
+    const quiet = D && D.insideT < 150 && !G.flag('power') ? 0.4 : 1, T = G.tune && G.tune.pull !== undefined ? G.tune.pull : 1;
+    return clamp((G.t - K.contactT - 150) / 180, 0, 1) * quiet * T;
   }
   yourFloor() { const p = G.player, z = p.zone; return z ? (z.kind === 'floor' || z.kind === 'plenum' ? z.level : Math.round(p.pos.y / 4)) : null; }
   floors() { return [...G.world.floors.keys()].filter((L) => L >= BOTTOM_FLOOR && (L <= TOP || (L === ROOF && this.k.roofOpen))); }
@@ -286,7 +299,8 @@ export class Brain extends Nav {
     for (const L of levels) {
       const s = K.floorSeen.get(L), last = K.floorDone && K.floorDone.get(L);
       let sc = rand(0, 1.6) - Math.abs(L - here) * 0.25 + (L === here ? 0.4 : 0) - (last !== undefined ? 1.8 * Math.exp(-(G.t - last) / 150) : 0) + (s !== undefined ? 0.9 * Math.exp(-(G.t - s) / 160) : 0);
-      if (L === yours) sc += pull * 3 - (G.t < K.reliefT ? 2.5 : 0); if (L === ROOF && L !== yours) sc -= 3;
+      if (L === yours) sc += pull * 4 - 1.4 - (G.t < K.reliefT ? 2.5 : 0); // (left to itself, a little less often where you are) if (L === ROOF && L !== yours) sc -= 3;
+      if (L === yours && !K.met && G.director && G.director.insideT > 90) sc += 3; // (the first time, it comes to find out)
       if (sc > bs) { bs = sc; best = L; }
     }
     return best;
@@ -294,7 +308,7 @@ export class Brain extends Nav {
   patrolDest(only) {
     const mo = this.mo, K = this.k, me = this.myPlace(), p = G.player, levels = only || this.floors(), yours = this.yourFloor();
     let level = me.level, pull = this.pull;
-    if (!levels.includes(level) || (this.pd.n || 0) >= (this.pd.stay ?? (this.pd.stay = 3 + Math.floor(rand(0, 4)))) || this.pd.leave || (level !== yours && pull > 0.8 && Math.random() < 0.5)) {
+    if (!levels.includes(level) || (this.pd.n || 0) >= (this.pd.stay ?? (this.pd.stay = 3 + Math.floor(rand(0, 4)))) || this.pd.leave || (!this.k.met && level !== yours && G.director && G.director.insideT > 90) || (level !== yours && pull > 0.8 && Math.random() < 0.5)) {
       (K.floorDone || (K.floorDone = new Map())).set(level, G.t);
       const L = this.pickFloor(levels.length > 1 ? levels.filter((q) => q !== level || !this.pd.leave) : levels, level); this.pd.leave = false; this.pd.stay = undefined;
       this.pd.n = 0; level = L;
@@ -429,7 +443,7 @@ export class Brain extends Nav {
     if (isP && d < 2.1 && dy < 1.25 && mo.level === ROOF && atTheGate(p.pos) && Math.abs(mo.pos.x - p.pos.x) < 0.7 && near && !mo.blockedTo(p.pos)) { mo.kill(); return; }
     const free = !hidden() || !isP;
     if (free && d < 1.05 && dy < 1.2 && near && !(isP && inSafe(p)) && !mo.blockedTo(prey.pos)) { if (isP) mo.kill(); else mo.takePartner(prey); return; }
-    if (free && vis && d < 2.7 && dy < 0.8 && G.t - (this.lungeT ?? -9) > 1.6 && this.where === 'floor' && mo.floor && mo.floor.grid.walkLine(mo.pos.x, mo.pos.z, prey.pos.x, prey.pos.z) && !mo.blockedTo(prey.pos)) { this.lunge = { t: 0, prey }; this.lungeT = G.t; emit('mon:lunge', { who: mo.prey }); return; }
+    if (free && vis && d < 2.7 && dy < 0.8 && G.t - (this.lungeT ?? -9) > 2.6 && this.where === 'floor' && mo.floor && mo.floor.grid.walkLine(mo.pos.x, mo.pos.z, prey.pos.x, prey.pos.z) && !mo.blockedTo(prey.pos)) { this.lunge = { t: 0, prey }; this.lungeT = G.t; emit('mon:lunge', { who: mo.prey }); return; }
     // gone into the one place it can't follow: it knows where that is, and that's all the good it does it
     if (isP && inSafe(p) && !this.vis && (pd.safeT = (pd.safeT || 0) + dt) > 0.8 && this.where === 'floor' && mo.level === p.zone.level && (this.arrived() || d < 4.5)) {
       this.stand(dt); mo.yaw = dampAngle(mo.yaw, Math.atan2(p.pos.x - mo.pos.x, p.pos.z - mo.pos.z), 5, dt); if (!pd.out) { pd.out = G.t; this.sniff(); }
@@ -497,9 +511,14 @@ export class Brain extends Nav {
   // it took someone: off away from there. It doesn't know where you'll be next
   doFed(dt) {
     if (this.planT < 1.5) { this.stand(dt, 6); return; }
-    if (!this.legs) { const away = this.pd.at && this.awayFrom(this.pd.at, this.pd.alsoAway); if (!away || !this.go(away, { speed: SPEED.cross })) this.legs = []; }
+    if (!this.legs) {
+      // off that floor altogether, if there's a way: it has been there, and had what there was
+      const mo = this.mo, L0 = this.pd.at ? this.pd.at.level : mo.level, ck = this.pd.alsoAway, Ls = this.floors().filter((L) => L !== L0 && L !== ROOF && !(ck && L === ck.level)).sort(() => Math.random() - 0.5); let ok = false;
+      for (const L of Ls) { const c = pickOne(mo.candidates(L).all); if (c && this.go({ where: 'floor', level: L, x: c[0], z: c[1] }, { speed: SPEED.cross })) { ok = true; break; } }
+      if (!ok) { const away = this.pd.at && this.awayFrom(this.pd.at, this.pd.alsoAway); if (!away || !this.go(away, { speed: SPEED.cross })) this.legs = []; }
+    }
     if (this.legs && this.legs.length && !this.arrived()) this.walk(dt); else this.stand(dt, 6);
-    if (G.t >= this.fedUntil && (!this.legs || this.arrived() || !this.legs.length)) this.setPlan('patrol', 'done there', { force: true, leave: true });
+    if (G.t >= this.fedUntil && (!this.legs || this.arrived() || !this.legs.length)) this.setPlan('patrol', 'done there', { force: true });
   }
   onKill(who) {
     const mo = this.mo, K = this.k, at = { level: mo.level, x: mo.pos.x, z: mo.pos.z }; if (who === 'player') K.kills.push(at); else K.tookT = G.t;
@@ -507,7 +526,7 @@ export class Brain extends Nav {
   }
   // you came back (at your checkpoint). It knows nothing of that: it was busy where it took you
   afterRespawn(ck) {
-    const K = this.k; K.belief = null; K.saw = null; this.seen = 0; this.vis = this.seeP = false; this.enc = false; this.mo.prey = null; K.contactT = G.t + 30; K.reliefT = G.t + rand(70, 100); this.fedUntil = G.t + 20;
+    const K = this.k; K.belief = null; K.saw = null; this.seen = 0; this.vis = this.seeP = false; this.enc = false; this.mo.prey = null; K.contactT = G.t + 30; K.reliefT = G.t + rand(130, 190); this.fedUntil = G.t + 20; K.floorSeen.clear(); { const L = this.lastAt ? this.lastAt.level : this.mo.level; if (L !== null && L !== undefined) (K.floorDone || (K.floorDone = new Map())).set(L, G.t); }
     this.setPlan('fed', 'it has had you', { force: true, at: this.lastAt || { x: this.mo.pos.x, z: this.mo.pos.z }, alsoAway: ck ? { level: ck.L, x: ck.x, z: ck.z } : null });
   }
   // it has just taken Clyde. If you're about it goes on looking for you
