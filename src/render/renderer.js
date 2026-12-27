@@ -1,3 +1,4 @@
+import { view, look } from '../game/view.js';
 import * as THREE from 'three';
 import { softShadows, closeUp } from './shadows.js';
 import { Tape } from './tape.js';
@@ -152,7 +153,7 @@ export class Renderer {
     if (window.visualViewport) window.visualViewport.addEventListener('resize', () => this.resize());
   }
   resize() {
-    const w = window.innerWidth, h = window.innerHeight;
+    look(); const { w, h } = view;
     const changed = w !== this.lw || h !== this.lh;
     this.lw = w; this.lh = h;
     // the HUD's scale goes with the screen too (ui.js listens for resize): tell it, once per real change
@@ -178,7 +179,7 @@ export class Renderer {
     const r = this.r;
     // the drawn picture no longer matches the screen (see the constructor): fit it now
     const cv = r.domElement;
-    if (Math.abs(cv.clientWidth - window.innerWidth) > 1 || Math.abs(cv.clientHeight - window.innerHeight) > 1 || window.innerWidth !== this.lw || window.innerHeight !== this.lh) this.resize();
+    look(); if (Math.abs(cv.clientWidth - view.w) > 1 || Math.abs(cv.clientHeight - view.h) > 1 || view.w !== this.lw || view.h !== this.lh) this.resize();
     r.setRenderTarget(this.rt);
     r.render(scene, cam);
     // drawn over the world after it, into the same picture: the hands and what's in them (viewmodel.js),

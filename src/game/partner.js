@@ -1,3 +1,4 @@
+import { view } from './view.js';
 import { LIFT_TOP, TOP, BASEMENT } from '../world/tower.js';
 import { SAFE } from '../levels/bay.js';
 import * as THREE from 'three';
@@ -2021,7 +2022,7 @@ export class Partner {
       else if (m === this.jobMark && this.mode !== m.mode) this.dropMark(m);
     }
     const cam = G.cam, p = G.player; if (!cam || !p) { this.setSnap(null); return; }
-    const W = innerWidth, H = innerHeight, pl = p.zone ? p.zone.level : null;
+    const W = view.w, H = view.h, pl = p.zone ? p.zone.level : null;
     // the crosshair snaps onto a mark it's close to on screen (the nearest, within a small circle round the middle)
     const ui = parseFloat(document.documentElement.style.getPropertyValue('--ui')) || 1, R = 30 * ui;
     let snap = null, sd = R;

@@ -1,6 +1,7 @@
 // Notepads people left at the things they looked after: how they did it, in their own hand. Read one like any note; and at
 // the work itself (handson.js) a click or a tap on it brings it up in front of you, and another puts it back. While it's up
 // your hand isn't on the work.
+import { view } from './view.js';
 import * as THREE from 'three';
 import { G } from './state.js';
 import { M } from '../render/materials.js';
@@ -62,7 +63,7 @@ export function jotter(floor, id, x, y, z, { ry = 0, w = 0.18, h = 0.135, tilt =
     hint() { hot = 1; }, // (it stirs as you step up)
     // where it is on the screen just now (px), or null if it's out of sight
     rect(cam) {
-      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const c of corners) { floor.group.localToWorld(_v.copy(c)); _v.project(cam); if (_v.z > 1) return null; const sx = (_v.x + 1) / 2 * innerWidth, sy = (1 - _v.y) / 2 * innerHeight; x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy); }
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const c of corners) { floor.group.localToWorld(_v.copy(c)); _v.project(cam); if (_v.z > 1) return null; const sx = (_v.x + 1) / 2 * view.w, sy = (1 - _v.y) / 2 * view.h; x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy); }
       const gx = Math.max(6, (46 - (x1 - x0)) / 2), gy = Math.max(6, (46 - (y1 - y0)) / 2); return [x0 - gx, y0 - gy, x1 + gx, y1 + gy];
     },
     // over: the cursor's on it. Called after the camera's been put where it's going
@@ -74,7 +75,7 @@ export function jotter(floor, id, x, y, z, { ry = 0, w = 0.18, h = 0.135, tilt =
       if (k === 0) { grp.position.copy(home.p); grp.quaternion.copy(home.q); grp.scale.setScalar(1); if (hot > 0.01) { _v.set(0, 0, 0.012 * hot).applyQuaternion(home.q); grp.position.add(_v); } return; }
       // held up square to your eyes, as big as there's room for: at most four fifths of the screen's height, or half its width. It
       // goes where it touches neither the red X nor the task, which stay where they were (free: the parts of the screen there are)
-      const W = innerWidth, H = innerHeight, D = 0.3, vh = 2 * D * Math.tan(cam.fov * Math.PI / 360), px = H / vh, fw = (w + out[0] * 2) * 1.02 + h * 0.013, fh = (h + out[1]) * 1.02 + w * 0.013; // (it's held a little askew)
+      const W = view.w, H = view.h, D = 0.3, vh = 2 * D * Math.tan(cam.fov * Math.PI / 360), px = H / vh, fw = (w + out[0] * 2) * 1.02 + h * 0.013, fh = (h + out[1]) * 1.02 + w * 0.013; // (it's held a little askew)
       const most = Math.min(0.82 * H / fh, 0.52 * W / fw), fit = (f) => Math.min(most, (f[2] - f[0]) / fw, (f[3] - f[1]) / fh), free = G.ui.padRoom();
       if (room < 0 || rw !== W * 9999 + H) { rw = W * 9999 + H; room = free.reduce((b, f, i) => (fit(f) > fit(free[b]) * 1.03 ? i : b), 0); }
       const f = free[Math.min(room, free.length - 1)], s = Math.max(0.2, fit(f)), hx = fw * s / 2, hy = fh * s / 2, cx = clamp(W * 0.47, f[0] + hx, f[2] - hx), cy = clamp(H * 0.52, f[1] + hy, f[3] - hy) + out[1] * s / 2;

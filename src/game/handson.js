@@ -6,6 +6,7 @@
 // gets done till it's back. The red X at the top right corner of the work, in the same place whatever's up, takes you off, facing whichever way you were looking (the user:
 // a button you click or tap, not a key, and walking keys do nothing). With a mouse there's a cursor for it, drawn by the game:
 // the page keeps hold of the mouse, so there's nothing to win back afterwards.
+import { view } from './view.js';
 import * as THREE from 'three';
 import { G } from './state.js';
 import { input } from './input.js';
@@ -118,7 +119,7 @@ export function handsOn(o) {
     c.position.set(x, y, z); c.rotation.order = 'YXZ'; c.rotation.set(pose.pitch + (Math.random() - 0.5) * s + (p.flinch ** 2) * 0.035, pose.yaw + (Math.random() - 0.5) * s, pose.roll); c.updateMatrixWorld();
     p.yaw = pose.yaw; p.pitch = pose.pitch; p.fwd.set(0, 0, -1).applyQuaternion(c.quaternion);
     G.ui.workKeys(Math.abs(k) < 0.12 && !at.reading);
-    if (o.pad) { spot = Math.abs(k) < 0.1 && inK >= 1 && !o.pad.up ? o.pad.rect(c) : null; const over = !input.touchMode && !onX && padAt(G.ui.vcx * innerWidth, G.ui.vcy * innerHeight); G.ui.vcOn(over || o.pad.up); o.pad.draw(dt, c, over); }
+    if (o.pad) { spot = Math.abs(k) < 0.1 && inK >= 1 && !o.pad.up ? o.pad.rect(c) : null; const over = !input.touchMode && !onX && padAt(G.ui.vcx * view.w, G.ui.vcy * view.h); G.ui.vcOn(over || o.pad.up); o.pad.draw(dt, c, over); }
     return true;
   }
   // every frame, whether you're at it or not: taken off it by something else (caught, woken up in the safe room)?

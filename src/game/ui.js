@@ -1,3 +1,4 @@
+import { view, look } from './view.js';
 import { G } from './state.js';
 import { input, PEEK_W } from './input.js';
 import { KEYS, keySvg } from './keycolors.js';
@@ -30,7 +31,8 @@ export class UI {
     // On a phone the in-game HUD (hotbar, sprint bar, prompts, captions) is the computer's layout scaled
     // down to the screen, in proportion; the touch buttons and the menus keep the size a thumb needs
     const uiScale = () => {
-      const k = Math.min(innerWidth / 1500, innerHeight / 820);
+      look();
+      const k = Math.min(view.w / 1500, view.h / 820);
       document.documentElement.style.setProperty('--ui', Math.max(1, Math.min(2, k)).toFixed(3));
       const hud = document.getElementById('hud');
       if (hud) { if (document.body.classList.contains('touch')) hud.style.setProperty('--ui', Math.max(0.45, Math.min(2, k)).toFixed(3)); else hud.style.removeProperty('--ui'); }
@@ -105,7 +107,7 @@ export class UI {
   // inn: 1 to sit fully on the thing, inside the corner; 0 to sit astride it
   // keep: something on it that has to stay in sight (-1 to 1 too)
   workX(dt, nx, ny, inn = 1, keep = null, high = false) {
-    const el = this.xEl || (this.xEl = $('workX')), W = window.innerWidth, H = window.innerHeight; let q = this.xs;
+    const el = this.xEl || (this.xEl = $('workX')), W = view.w, H = view.h; let q = this.xs;
     if (!q || (q.t -= dt) <= 0 || q.W !== W || q.H !== H) { // (measured now and then: it's the same for seconds on end)
       const t = $('task'), b = { left: t.offsetLeft, right: t.offsetLeft + t.offsetWidth, bottom: t.offsetTop + t.offsetHeight }, cs = getComputedStyle(el), n = q || {};
       this.xs = q = Object.assign(n, { t: 0.25, W, H, s: el.offsetWidth || 48, top: parseFloat(cs.scrollMarginTop) || 0, b: t.classList.contains('show') && !t.classList.contains('none') ? b : null }); // (where it's laid out: not where it's still sliding in from)
@@ -122,7 +124,7 @@ export class UI {
   onX(x, y) { const q = this.xs; return !!q && q.x !== undefined && Math.abs(x - q.x) < q.s / 2 + 8 && Math.abs(y - q.y) < q.s / 2 + 8; }
   // the parts of the screen a page held up can have [left, top, right, bottom], px: beside or under the red X and the task
   padRoom() {
-    const W = window.innerWidth, H = window.innerHeight, q = this.xs, m = input.touchMode ? PEEK_W * W * 0.5 : W * 0.03, g = Math.max(8, H * 0.014), all = [m, g, W - m, H - g]; if (!q || q.x === undefined) return [all];
+    const W = view.w, H = view.h, q = this.xs, m = input.touchMode ? PEEK_W * W * 0.5 : W * 0.03, g = Math.max(8, H * 0.014), all = [m, g, W - m, H - g]; if (!q || q.x === undefined) return [all];
     const h = q.s / 2 + g + 2, a = [q.x - h, q.y - h, q.x + h, q.y + h], b = q.b ? [q.b.left - g, 0, W, q.b.bottom + g] : a, l = Math.min(a[0], b[0]), d = Math.max(a[3], b[3]), out = [[m, g, l, H - g], [m, d, W - m, H - g]];
     if (a[0] > b[0]) out.push([m, a[3], b[0], H - g]); else out.push([a[2], b[3], W - m, H - g], [m, a[3], b[0], H - g], [m, g, b[0], a[1]]);
     const ok = out.filter((f) => f[2] - f[0] > 40 && f[3] - f[1] > 40); return ok.length ? ok : [all];
@@ -196,7 +198,7 @@ export class UI {
       else if (!input.touchMode) {
         // with a mouse: a cursor moves over the cards instead of the view turning; click picks one
         this.moveCursor();
-        const el = document.elementFromPoint(this.vcx * window.innerWidth, this.vcy * window.innerHeight);
+        const el = document.elementFromPoint(this.vcx * view.w, this.vcy * view.h);
         const card = el && el.closest ? el.closest('.invItem') : null;
         for (const c of this.invGrid.children) c.classList.toggle('hover', c === card);
         if (input.clicked) { if (card) this.inspect(card.dataset.id); else if (!el || !el.closest('.invPanel')) this.toggleInv(false); }
@@ -267,14 +269,14 @@ export class UI {
   }
   // where the work cursor is this instant (px): where it's drawn, and what the mouse has moved since
   cursorAt() {
-    const W = window.innerWidth, H = window.innerHeight, k = (input.sens || 1) / 2.4, on = (v) => Math.min(1, Math.max(0, v)); if (!input.locked && input.cx !== undefined) return [input.cx, input.cy];
+    const W = view.w, H = view.h, k = (input.sens || 1) / 2.4, on = (v) => Math.min(1, Math.max(0, v)); if (!input.locked && input.cx !== undefined) return [input.cx, input.cy];
     return [on(this.vcx + input.mdx / W * k) * W, on(this.vcy + input.mdy / H * k) * H];
   }
   showCursor(on) { this.vc.style.display = on ? 'block' : 'none'; if (on) { this.vcx = 0.5; this.vcy = 0.55; } }
   moveCursor(k = 1) {
-    if (!input.locked && input.cx !== undefined) { this.vcx = input.cx / window.innerWidth; this.vcy = input.cy / window.innerHeight; } // (the page couldn't take the mouse)
-    else this.vcx = Math.min(1, Math.max(0, this.vcx + input.mdx / window.innerWidth * (input.sens || 1) * k));
-    if (input.locked || input.cx === undefined) this.vcy = Math.min(1, Math.max(0, this.vcy + input.mdy / window.innerHeight * (input.sens || 1) * k));
+    if (!input.locked && input.cx !== undefined) { this.vcx = input.cx / view.w; this.vcy = input.cy / view.h; } // (the page couldn't take the mouse)
+    else this.vcx = Math.min(1, Math.max(0, this.vcx + input.mdx / view.w * (input.sens || 1) * k));
+    if (input.locked || input.cx === undefined) this.vcy = Math.min(1, Math.max(0, this.vcy + input.mdy / view.h * (input.sens || 1) * k));
     this.vc.style.left = this.vcx * 100 + '%'; this.vc.style.top = this.vcy * 100 + '%';
   }
   fadeBlack(v, ms = 200) { this.black.style.transition = `opacity ${ms}ms`; this.black.style.opacity = v; }

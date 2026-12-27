@@ -1,3 +1,4 @@
+import { view } from './game/view.js';
 import { catchShadows } from './render/shadows.js';
 import * as THREE from 'three';
 import { G, floorName } from './game/state.js';
@@ -49,6 +50,9 @@ async function step(msg, frac) {
   await breathe(true);
 }
 
+// how much of the loading bar is the building of the place. The rest is the graphics chip getting ready to draw it, which on a
+// phone can take longer than the building did, the first time after an update most of all. (The bar used to be full by then)
+const BUILT = 0.55;
 async function boot() {
   const renderer = new Renderer($('game'));
   G.renderer = renderer;
@@ -56,7 +60,7 @@ async function boot() {
   scene.background = new THREE.Color(0x0c0a09);
   scene.fog = new THREE.Fog(0x0b0a09, 40, 420);
   G.scene = scene;
-  const cam = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.05, 900);
+  const cam = new THREE.PerspectiveCamera(72, view.w / view.h, 0.05, 900);
   G.cam = cam;
   scene.add(cam);
   renderer.onResize = (w, h) => { cam.aspect = w / h; cam.updateProjectionMatrix(); };
@@ -76,10 +80,10 @@ async function boot() {
   G.world = world;
 
   // the surfaces first, in short pieces: drawn as each floor asked for them, they froze the page for seconds
-  await step('surfaces', 0.02);
+  await step('surfaces', 0.02 * BUILT);
   await warmSheets(breathe);
   await warmMats(breathe);
-  await step('exterior', 0.05);
+  await step('exterior', 0.05 * BUILT);
   const ext = new Exterior(scene);
   await ext.make(breathe);
   world.ext = ext;
@@ -87,20 +91,20 @@ async function boot() {
 
   let i = 0;
   for (const def of LEVEL_DEFS) {
-    await step(def.name.toLowerCase(), 0.1 + 0.6 * (i++ / LEVEL_DEFS.length));
+    await step(def.name.toLowerCase(), (0.1 + 0.6 * (i++ / LEVEL_DEFS.length)) * BUILT);
     const f = await makeFloor(def, breathe);
     world.addFloor(f);
     for (const fx of f.fixtures) G.lights.add(fx);
     for (const it of f.items) G.interact.add(it);
   }
-  await step('stairs', 0.75);
+  await step('stairs', 0.75 * BUILT);
   for (const place of STAIRS) {
     const stair = new Stairwell(scene, stairConfig(place), place);
     world.addStair(stair);
     for (const fx of stair.fixtures) G.lights.add(fx);
     for (const it of stair.items) G.interact.add(it);
   }
-  await step('elevator', 0.82);
+  await step('elevator', 0.82 * BUILT);
   const elev = new Elevator(scene);
   for (const L of tower.LIFT) { const f = world.floors.get(L); if (f) elev.addLanding(L, f); }
   world.setElevator(elev);
@@ -111,7 +115,7 @@ async function boot() {
   G.player = player;
   const game = new Game();
   G.game = game;
-  await step('people', 0.9);
+  await step('people', 0.9 * BUILT);
   new Monster(scene); await breathe();
   new Director();
   G.partner = new Partner(scene); await breathe();
@@ -123,13 +127,13 @@ async function boot() {
   G.highlight = new Highlight();
   setupWheelTouch();
   await G.viewmodel.warm(breathe);
-  await step('', 1);
+  await step('getting ready', BUILT);
   // warm everything up front, so nothing hitches the first time it comes into view (that was the freeze
   // when a stair door opened onto a floor you hadn't seen yet): draw one frame with every floor, the
   // stairwell, the elevator and the outside shown and nothing culled. That compiles every shader the way
   // the game will use it, uploads every texture and builds the shadow casters. Then put it all back.
   catchShadows(scene);
-  await warmUp(renderer, scene, cam);
+  await warmUp(renderer, scene, cam, (k) => { $('loadbar').firstElementChild.style.width = (BUILT + (1 - BUILT) * k) * 100 + '%'; });
   $('loading').classList.add('hidden');
   // installed on a phone: it updates itself from the site; say so once when it just did
   const pwa = setupPWA();
@@ -149,7 +153,8 @@ async function boot() {
   window.__route = planRoute; // (for the test tools: a way on foot between floors)
 }
 
-export async function warmUp(renderer, scene, cam) {
+// done: told how far along it is, 0 to 1
+export async function warmUp(renderer, scene, cam, done = () => {}) {
   const undo = [], draw = [], r = renderer.r;
   scene.traverse((o) => {
     if (o.isLight) return; // the light count stays exactly as in play
@@ -166,9 +171,9 @@ export async function warmUp(renderer, scene, cam) {
     for (const o of draw) { const k = [].concat(o.material).map((m) => m.uuid).join() + o.type + !!o.isInstancedMesh + !!o.instanceColor + !!o.receiveShadow + Object.keys(o.geometry.attributes); if (!seen.has(k)) { seen.add(k); kinds.push(o); } }
     renderer.pass(renderer.finalMat, null); renderer.pass(renderer.tape.mat, null); // (the countdown's, so that it doesn't hitch as it starts)
     r.setRenderTarget(renderer.rt); // (what's drawn to is part of what a shader is made for)
-    for (const o of kinds) { r.compile(o, cam, scene); await breathe(); }
+    let n0 = 0; for (const o of kinds) { r.compile(o, cam, scene); done(0.15 * ++n0 / kinds.length); await breathe(); }
     const until = async (f) => { const t = performance.now(); while (!f() && performance.now() - t < 20000) await breathe(true); };
-    await until(() => r.info.programs.every((p) => p.isReady()));
+    await until(() => { const all = r.info.programs, n = all.filter((p) => p.isReady()).length; done(0.15 + 0.35 * n / all.length); return n === all.length; });
     // the graphics chip works behind the page: let it catch up between pieces, or its backlog stops
     // the page in one go. (It may be two pieces behind, so neither waits on the other)
     const gl = r.getContext();
@@ -187,13 +192,14 @@ export async function warmUp(renderer, scene, cam) {
     const own = new Map(draw.map((o, i) => [o, masks[i]]));
     hide(draw);
     const rest = draw.filter((o) => !kinds.includes(o));
+    let drawn = 0;
     for (const list of [kinds, rest]) for (let i = 0, n = 1; i < list.length;) {
       const t = performance.now(), part = list.slice(i, i + n); i += n;
       for (const o of part) o.layers.mask = own.get(o);
       r.setRenderTarget(renderer.rt); r.render(scene, cam);
       hide(part);
       const dt = performance.now() - t; n = Math.max(1, Math.min(80, Math.round(n * Math.min(1.5, 30 / Math.max(1, dt)) + 0.4)));
-      await caughtUp();
+      await caughtUp(); drawn += part.length; done(0.5 + 0.5 * drawn / draw.length);
     }
   } finally { for (const f of undo.reverse()) f(); }
   // and once as the game draws it, for everything that's laid over the picture

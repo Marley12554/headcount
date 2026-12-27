@@ -252,17 +252,37 @@ export class Game {
   showTitle() {
     $('title').classList.remove('hidden');
     G.state = 'title';
+    this.waitForTap();
+    // whatever the height, all of it is on the screen: too tall for it, it's drawn that much smaller
+    const box = $('title'), all = $('titleAll'), fit = () => { const c = getComputedStyle(box), room = (a, b, n) => n - parseFloat(c[a]) - parseFloat(c[b]), k = Math.min(1, (room('paddingTop', 'paddingBottom', box.clientHeight) - 12) / all.offsetHeight, room('paddingLeft', 'paddingRight', box.clientWidth) / all.offsetWidth); if (k > 0) all.style.transform = k < 1 ? `scale(${k.toFixed(3)})` : ''; };
+    if (window.ResizeObserver) { const o = new ResizeObserver(fit); o.observe(box); o.observe(all); } fit();
     const { save, bad } = Save.look();
     this.saved = save || null;
     $('contBtn').classList.toggle('off', !save); $('saveNote').classList.toggle('show', !!bad);
     $('contInfo').textContent = $('newAskInfo').textContent = save ? Save.ago(save) : '';
+  }
+  // before the menu, once a launch: the name, and a tap, since a phone plays nothing until there's been one. It brings the theme in
+  // and then the menu, still under this for its first moment: a second tap right after chooses nothing on it
+  waitForTap() {
+    if (this.tapped) return; this.tapped = true;
+    if (G.debug && !/[?&]tap\b/.test(location.search)) return; // (the tests go straight to the menu, all but the one for this)
+    const tap = $('tapOn'), title = $('title'); G.audio.makeTheme(); tap.classList.remove('hidden'); title.classList.add('hidden');
+    const go = (e) => {
+      if (e.type === 'keydown' && (e.repeat || e.ctrlKey || e.metaKey || e.altKey || /^(Control|Meta|Alt|Shift|Tab)/.test(e.key))) return;
+      e.preventDefault(); e.stopPropagation(); tap.removeEventListener('click', go); window.removeEventListener('keydown', go, true);
+      G.audio.init(); this.applySettings(); G.audio.theme(true);
+      tap.classList.add('gone'); title.classList.remove('hidden'); title.classList.add('coming');
+      requestAnimationFrame(() => requestAnimationFrame(() => title.classList.add('here')));
+      setTimeout(() => tap.classList.add('hidden'), 800); setTimeout(() => title.classList.remove('coming', 'here'), 1700);
+    };
+    tap.addEventListener('click', go); window.addEventListener('keydown', go, true);
   }
   // saved: the run to carry on with. Without one, from the beginning (and whatever was kept is gone)
   begin(saved = null) {
     if (this.started) return;
     this.started = true;
     if (!saved) { Save.clearSave(); this.firstHint(); } else this.settings.partner = !!saved.pa;
-    G.audio.init();
+    G.audio.init(); G.audio.theme(false);
     if (G.world.ext) G.audio.placeCrickets(G.world.ext.cricketSpots);
     this.applySettings();
     if (input.touchMode) {

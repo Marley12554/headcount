@@ -31,7 +31,7 @@ const touch = await page.evaluate(() => ({ touch: document.body.classList.contai
 // offline
 await ctx.setOffline(true);
 await page.reload(); await loaded();
-const off = await page.evaluate(() => ({ msg: document.getElementById('loadmsg').textContent, title: !document.getElementById('title').classList.contains('hidden') }));
+const off = await page.evaluate(() => ({ msg: document.getElementById('loadmsg').textContent, title: !document.getElementById('tapOn').classList.contains('hidden') }));
 console.log('offline', JSON.stringify(off));
 if (!off.title) fails.push('the game did not start offline');
 await ctx.setOffline(false);

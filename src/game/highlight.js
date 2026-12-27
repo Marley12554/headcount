@@ -3,6 +3,7 @@
 // with no shape of their own to outline (a wall panel, a switch) get corner marks round them instead.
 // The outline is drawn by the renderer's last pass from a mask (renderer.maskPass): the thing alone,
 // white on black, edge-found in the shader.
+import { view } from './view.js';
 import * as THREE from 'three';
 import { G } from './state.js';
 import { input } from './input.js';
@@ -66,12 +67,12 @@ export class Highlight {
     U.hlPulse.value = 0.5 + 0.5 * Math.sin(G.t * 4.2);
     const ui = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui')) || 1;
     const th = 2.4 * ui;
-    U.hlPx.value.set(th / innerWidth, th / innerHeight);
+    U.hlPx.value.set(th / view.w, th / view.h);
     this.place(show, ui);
   }
   // the screen rectangle the thing covers, in CSS pixels
   rect() {
-    const cam = G.cam, W = innerWidth, H = innerHeight;
+    const cam = G.cam, W = view.w, H = view.h;
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, any = false;
     const addPt = (v) => {
       _c.copy(v).applyMatrix4(cam.matrixWorldInverse);
@@ -114,7 +115,7 @@ export class Highlight {
     if (this.key) this.key.textContent = input.touchMode ? '' : 'E';
     el.classList.toggle('touchy', !!input.touchMode);
     const r = this.rect(); if (!r) return;
-    const W = innerWidth, H = innerHeight;
+    const W = view.w, H = view.h;
     const midY = (r.y0 + r.y1) / 2;
     // the E key sits on the outline's right edge, half over it; if that's off the screen, the left edge
     const ew = el.offsetWidth || 120, eh = el.offsetHeight || 40;

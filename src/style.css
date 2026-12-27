@@ -127,13 +127,26 @@ body.touch #hotbar { pointer-events: auto; }
 #paper td { padding: calc(2px * var(--ui)) calc(6px * var(--ui)); border-bottom: calc(1px * var(--ui)) dotted rgba(0,0,0,.3); }
 
 #black { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .2s; }
-#loading, #title, #pause, #controls, #ending, #clickcatch { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; box-sizing: border-box; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+#loading, #tapOn, #title, #pause, #controls, #ending, #clickcatch { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; box-sizing: border-box; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 #loading { background: #000; z-index: 20; }
 .lt, .tt { font-family: 'Helvetica Neue', Arial, sans-serif; font-weight: 300; letter-spacing: .55em; font-size: calc(44px * var(--ui)); color: #cfc8b6; margin-left: .55em; }
 #loadbar { width: calc(220px * var(--ui)); height: calc(1px * var(--ui)); background: rgba(255,255,255,.12); margin-top: calc(34px * var(--ui)); }
 #loadbar i { display: block; height: 100%; width: 0; background: rgba(230,222,205,.7); transition: width .2s; }
 #loadmsg { margin-top: calc(12px * var(--ui)); font-size: calc(11px * var(--ui)); letter-spacing: .2em; opacity: .4; text-transform: uppercase; }
 #title { background: radial-gradient(ellipse at center, rgba(10,10,10,.35), rgba(0,0,0,.92)); z-index: 10; }
+/* before the menu: the name, and a tap (game.js, waitForTap). It goes, and then the menu comes */
+#tapOn { background: radial-gradient(ellipse at center, rgba(10,10,10,.35), rgba(0,0,0,.92)); z-index: 11; cursor: pointer; transition: opacity .7s; }
+#tapOn .go { margin-top: calc(34px * var(--ui)); font-family: 'Helvetica Neue', Arial, sans-serif; font-weight: 300; font-size: calc(14px * var(--ui)); letter-spacing: .12em; color: #cfc8b6; opacity: .6; }
+#tapOn .tch, body.touch #tapOn .desk { display: none; }
+body.touch #tapOn .tch { display: block; font-size: 16px; }
+#tapOn.gone { opacity: 0; }
+#title.coming #titleAll, #title.coming #ver { opacity: 0; }
+#title.coming.here #titleAll, #title.coming.here #ver { opacity: 1; transition: opacity .9s .6s; }
+#titleAll { display: flex; flex-direction: column; align-items: center; flex: none; }
+/* an iPhone that's been told the wrong height (view.js): everything that fills the screen is given the real one */
+html.tall, html.tall body { height: var(--H); }
+html.tall :is(#game, #hud, #black, #touch, .pwheel, #rotate, #note, #newAsk, #invScreen, #pmarks, #loading, #tapOn, #title, #controls, #ending, #clickcatch) { bottom: auto; height: var(--H); }
+html.tall #pause { bottom: auto; height: calc(var(--H) - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
 /* which build this is, small in the corner, so an installed copy can be checked against the newest push */
 #ver { position: absolute; right: calc(calc(12px * var(--ui)) + env(safe-area-inset-right)); bottom: calc(calc(10px * var(--ui)) + env(safe-area-inset-bottom)); font-family: 'Helvetica Neue', Arial, sans-serif; font-size: calc(10px * var(--ui)); letter-spacing: .06em; color: rgba(207,200,182,.38); user-select: text; -webkit-user-select: text; }
 #title .premise { margin-top: calc(26px * var(--ui)); max-width: min(calc(470px * var(--ui)), 84vw); text-align: center; font-family: 'Helvetica Neue', Arial, sans-serif; font-weight: 300; font-size: calc(15px * var(--ui)); line-height: 1.65; letter-spacing: .03em; color: #cfc8b6; opacity: .72; }

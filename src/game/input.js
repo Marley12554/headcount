@@ -1,4 +1,5 @@
 // how much of the screen each side takes for looking over your shoulder (the lit edges in style.css match it)
+import { view } from './view.js';
 export const PEEK_W = 0.24;
 export const input = {
   keys: {},
@@ -157,11 +158,11 @@ export const input = {
         if (this.workTouch && this.onX && this.onX(t.clientX, t.clientY)) { this.workBack = true; continue; } // (whatever the other fingers are doing)
         if (this.workTouch && this.padUp) { this.workPad = true; continue; } // (anywhere puts it back)
         if (this.workTouch && this.onPad && this.onPad(t.clientX, t.clientY)) this.padTap = { id: t.identifier, t: performance.now() }; // a tap on it brings it up; held, it's whatever that part of the screen does
-        if (this.workTouch) { const u = t.clientX / window.innerWidth; const part = u < PEEK_W ? 'L' : u > 1 - PEEK_W ? 'R' : 'act'; if (part === 'act') this.workPress(); this.workIds.set(t.identifier, part); this.workHeld(); continue; }
+        if (this.workTouch) { const u = t.clientX / view.w; const part = u < PEEK_W ? 'L' : u > 1 - PEEK_W ? 'R' : 'act'; if (part === 'act') this.workPress(); this.workIds.set(t.identifier, part); this.workHeld(); continue; }
         // with a note up, a thumb on the paper scrolls or taps it whichever side it's on; off the paper the left side still walks
         const pr = this.scrollEl ? this.scrollEl.getBoundingClientRect() : null;
         const onPaper = !!pr && t.clientX > pr.left && t.clientX < pr.right && t.clientY > pr.top && t.clientY < pr.bottom;
-        if (joy.id === null && !onPaper && t.clientX < window.innerWidth * 0.42) {
+        if (joy.id === null && !onPaper && t.clientX < view.w * 0.42) {
           joy.t0 = performance.now(); joy.far = 0;
           joy.id = t.identifier; joy.ox = t.clientX; joy.oy = t.clientY;
           placeBase(joy.ox, joy.oy); base.classList.remove('placed'); base.classList.add('active');

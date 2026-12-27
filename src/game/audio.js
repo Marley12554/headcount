@@ -1,4 +1,5 @@
 // Procedural audio: everything is synthesized. No assets.
+import { THEME, themeInWorker } from './theme.js';
 import { HUSH, hush, thump } from './tapesound.js';
 import { clamp, rr } from '../util.js';
 import { renderStep } from './steps.js';
@@ -248,6 +249,19 @@ export class Audio {
       // off: play goes on (one last soft knock), or you've paused again
       const { s, g } = this.tapeSrc, v = g.gain.value; this.tapeSrc = null; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(v, t); g.gain.linearRampToValueAtTime(0, t + 0.09); s.stop(t + 0.12);
       if (done) knock(0.6);
+    }
+  }
+  // the title's (theme.js). Worked out as soon as the title is up; heard once there's been a tap, since a phone allows no sound
+  // before one. It goes round until a game starts, fades, and is let go
+  makeTheme() { if (!this.themePcm && !this.themeOver) themeInWorker().then((p) => { this.themePcm = p; if (this.themeWant) this.theme(true); }, (e) => console.warn('no title theme:', e.message)); }
+  theme(on) {
+    this.themeWant = on; if (!this.ok) return; const ctx = this.ctx, t = ctx.currentTime;
+    if (on && this.themePcm && !this.themeSrc) {
+      const b = ctx.createBuffer(2, this.themePcm[0].length, THEME.sr); this.themePcm.forEach((x, i) => b.copyToChannel(x, i));
+      const s = this.src(b, true, 1), g = this.gain(0); s.connect(g); g.connect(this.master); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 5); s.start(); this.themeSrc = { s, g };
+    } else if (!on) {
+      this.themePcm = null; this.themeOver = true;
+      if (this.themeSrc) { const { s, g } = this.themeSrc, v = g.gain.value; this.themeSrc = null; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(v, t); g.gain.linearRampToValueAtTime(0, t + 2.5); s.stop(t + 2.6); }
     }
   }
   setVolume(v) { this.vol = v; if (this.ok) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
