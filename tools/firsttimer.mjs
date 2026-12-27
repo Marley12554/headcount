@@ -16,7 +16,7 @@ await ev(() => {
     sim(1); t = 0; it.use(); sim(0.7); const A = G.atWork; if (!A) return { fail: 'not at it' }; A.hand = false; let looks = 0, glances = 0, trips = 0, was = null, nextLook = rr(5, 9);
     const wait = rr(0.28, 0.45), hist = [], see = (v) => { hist.push(v); return hist[Math.max(0, hist.length - 1 - Math.round(wait / DT))]; };
     const read = (s) => { if (!reads) { sim(rr(0.5, 1.5)); return; } glances++; A.hand = false; A.pad.set(true); sim(s, () => { A.hand = false; }); A.pad.set(false); sim(0.35); };
-    const glanceBack = () => { if (t > nextLook) { looks++; A.hand = false; A.side = R() < 0.5 ? 1 : -1; sim(rr(0.8, 1.4)); A.side = 0; sim(0.7); A.side = undefined; nextLook = t + rr(6, 11); } };
+    const glanceBack = () => { if (false /* nobody can look round from it any more: see 'escape' */) { looks++; A.hand = false; A.side = R() < 0.5 ? 1 : -1; sim(rr(0.8, 1.4)); A.side = 0; sim(0.7); A.side = undefined; nextLook = t + rr(6, 11); } };
     if (reads) read(rr(13, 20));
     const over = () => G.atWork !== A || t > 240;
     if (job === 'generator') { let seen = -1, on = false;

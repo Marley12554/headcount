@@ -43,7 +43,7 @@ if (scene === 'gen') {
       if (gen.st === 1) { pr = pr || t; held.act = t > pr + 0.8; }
       if (gen.st === 2) { rel = rel || t; const s = t - rel; hist.push([t, gen.hz]); while (hist.length > 1 && hist[1][0] < t - 0.2) hist.shift(); held.act = s < 0.12 || (hist[0][1] < 59.6 && s > 0.3); }
       if (gen.st === 3) { st3 = st3 || t; held.act = t > st3 + 1; }
-      if (I.workTouch) { I.workIds.clear(); for (const k of ['L', 'R', 'act']) if (held[k]) I.workIds.set(k, k); I.workHeld(); } }; step();
+      if (I.workTouch) { I.workPts.clear(); if (held.act) I.workPts.set(1, [400, 200]); I.workHeld(); } }; step();
   });
 }
 if (scene === 'beds') {

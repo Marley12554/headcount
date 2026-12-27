@@ -368,10 +368,10 @@ export function roamDest(B, only) {
 // ---------- somebody at the generator ----------
 // Getting the generator going is slow, loud work with your back to the room, and it hears that: the fuel knocking in the
 // lines first, then the pump, then the engine. Some nights it comes to see. It waits near by, and while you work it comes in
-// the way anyone would, by the door, a stage at a time, and stands; look round and there it is, or it's nearer than it was,
-// or it's going. Looking is what keeps it off: it doesn't stay to be looked at. Only somebody who has had it breathing down
+// the way anyone would, by the door, a stage at a time, and stands; step off and turn round and there it is, or it's nearer than it was,
+// or it's going. Stepping off is what keeps it off: it doesn't stay to be looked at. Only somebody who has had it breathing down
 // their neck for a while and still won't look round is taken, once at most; and some nights it never comes at all.
-// (the places: levels/b2.js for the room, levels/genpanel.js for where you stand and what each look takes in)
+// (the places: levels/b2.js for the room, levels/genpanel.js for where you stand)
 const GEN = { door: [28.6, 10.5], stand: [31.4, 5], right: [[28.1, 10.5], [29.7, 10.4], [30.5, 9.2], [30.9, 7.7]], left: [[44.8, 4.6], [37.6, 1.6], [32.3, 1.5], [31.6, 2.4]] };
 const genFloor = () => { const f = G.world.floors.get(BASEMENT); return f && f.gen && f.gen.panel ? f : null; };
 const inRoom = (x, z) => x > 29.6 && z > 0.6 && z < 12.4;
@@ -428,8 +428,8 @@ export function doSneakup(B, dt) {
     if (!walk()) B.setPlan('roam', 'back to its own business', { force: true });
     return;
   }
-  // any look round at all, the wrong way too, holds it off for a while: it can't tell what you'll see next
-  if (P.open && Math.abs(P.peek) > 0.35) { S.lastLook = G.t; S.warn = 0; S.slack = 0; }
+  // stepping off it is the only way to look round: it can't tell what you'll see, so that holds it off for a while
+  if (!P.open) { S.lastLook = G.t; S.warn = 0; S.slack = 0; }
   // reading the notepad there, you've your nose in it: it gives you longer, not for ever. The same signs come, further apart
   const busy = P.open && !!P.reading; if (busy && S.t0 !== undefined) S.slack = (S.slack || 0) + dt * 0.6;
   // looked at: what counts is how long, all told, this time
@@ -473,13 +473,13 @@ export function doSneakup(B, dt) {
   if (B.legs && !B.arrived()) { if (!walk() && !B.legs) d.dwell = 0.5; return; }
   // stood there
   bd.speed = damp(bd.speed, 0, 8, dt); bd.crouch = damp(bd.crouch, 0, 1.5, dt); bd.lookW = 1; bd.look.copy(p.eyePos(B._sv || (B._sv = mo.pos.clone())));
-  if (d.i >= 0 && d.on !== d.i) { d.on = d.i; d.dwell = !d.i ? rand(0.3, 1.8) : d.i === last ? (S.mood === 'door' ? rand(8, 17) : rand(5, 10)) : rand(2.5, 6); if (S.lastLook === undefined && S.mood !== 'door' && !busy) d.dwell *= 0.5; // (nobody's so much as glanced round: it gets on with it)
+  if (d.i >= 0 && d.on !== d.i) { d.on = d.i; d.dwell = !d.i ? rand(0.3, 1.8) : d.i === last ? (S.mood === 'door' ? rand(8, 17) : rand(5, 10)) : rand(2.5, 6);
     if (d.i >= 1) { S.signs++; if (S.t0 === undefined) S.t0 = G.t; if (d.i === 1 || Math.random() < 0.6) say('mjaw', d.i === 1 ? 2.8 : 2.5, { dur: rand(0.6, 1.1) }); else say('mbreath', 4); } }
   // at your back, and you've not looked round for all that: one last thing to hear, a moment to do something about it, and then
   if (S.warn > 0) { S.warn -= busy ? dt * 0.6 : dt; if (S.warn <= 0) { S.had = true; over(B, S, 'they would not look round'); B.believe({ who: 'player', where: 'floor', level: BASEMENT, x: p.pos.x, y: p.pos.y, z: p.pos.z, kind: 'seen', vx: 0, vz: 0 }); B.setPlan('hunt', 'they had every warning'); } return; }
   if (!P.open || (d.dwell -= busy ? dt * 0.4 : dt) > 0) return;
   if (d.i < last) { d.i++; if (!to(st[d.i], d.i === 0 ? (side === 'left' ? 2.9 : dist > 12 ? 2.6 : 1.7) : side === 'left' && d.i === 1 ? 1.6 : 1.15, { stopAt: 0.25 })) leave('no way in', false); return; }
   if (busy && S.mood !== 'door' && S.bold && S.signs === 3) { S.signs++; say('mbreath', 4.5); d.dwell = rand(1.6, 2.6); return; } // (they're reading: one more thing to hear first)
-  if (S.mood !== 'door' && S.bold && S.signs >= (busy ? 4 : 3) && G.t - S.t0 - (S.slack || 0) > 8 && G.t - (S.lastLook ?? -1e9) - (S.slack || 0) > 7) { S.warn = rand(2.4, 3.4); say('mjaw', 3.2); say('mbreath', 4); say('mjaw', 3.2, { delay: 1.3, dur: 0.8 }); S.signs++; return; }
+  if (S.mood !== 'door' && S.bold && S.signs >= (busy ? 4 : 3) && G.t - S.t0 - (S.slack || 0) > 8 && G.t - (S.lastLook ?? -1e9) - (S.slack || 0) > 7) { S.warn = rand(3.2, 4.4); say('mjaw', 3.2); say('mbreath', 4); say('mjaw', 3.2, { delay: 1.3, dur: 0.8 }); S.signs++; return; }
   leave('long enough', false);
 }

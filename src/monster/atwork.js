@@ -1,8 +1,8 @@
 // Somebody working at something with their back to the room, later in the night: breaking through a boarded-up doorway
 // (levels/patch.js), or swinging the platform out on the roof (levels/bmuctl.js). It hears that. While they're at it, it
 // doesn't go about them the way it does at other times (behind you, close, and you not knowing, would be the end of you): it
-// comes in on foot, a stage at a time, from one side or the other, and stands; look round and there it is, or it's nearer
-// than it was, or it's going. Looking is what keeps it off. Only somebody who has had every sign of it and still won't look
+// comes in on foot, a stage at a time, from one side or the other, and stands; step off and turn round and there it is, or it's nearer
+// than it was, or it's going. Stepping off the work is what keeps it off. Only somebody who has had every sign of it and still won't look
 // round is taken. Some nights it only listens from round a corner. The generator, before the power, is the same idea with
 // its own places: shy.js.
 //
@@ -137,8 +137,8 @@ export function doWork(B, dt) {
     if (now) { d.phase = 'hold'; d.set = true; d.there = true; } else if (!roof || !G.roofST.deployed) { if (d.off) B.leaveFloor(rand(50, 80)); B.setPlan('roam', 'back to its own business', { force: true }); } else still();
     return;
   }
-  // any look round at all, the wrong way too, holds it off for a while: it can't tell what you'll see next
-  if (P && Math.abs(P.peek) > 0.35) { S.lastLook = G.t; S.warn = 0; S.slack = 0; }
+  // stepping off it is the only way to look round: it can't tell what you'll see, so that holds it off for a while
+  if (!now) { S.lastLook = G.t; S.warn = 0; S.slack = 0; }
   // reading the notepad there, you've your nose in it: it gives you longer, not for ever. The same signs come, further apart
   const busy = !!P && !!P.reading; if (busy && S.t0 !== undefined) S.slack = (S.slack || 0) + dt * 0.6;
   const saw = !!P && B.noticed;
@@ -174,7 +174,7 @@ export function doWork(B, dt) {
   if (!now || (d.dwell -= busy ? dt * 0.4 : dt) > 0) return;
   if (d.i < last) { d.i++; const far = d.i ? flat(d.way[d.i], [mo.pos.x, mo.pos.z]) : 99; if (!to(d.way[d.i], d.i === 0 || far > 9 ? W.quick[0] : W.quick[1] * (far > 6 ? 1.5 : 1))) leave('no way in', false); return; }
   if (busy && S.mood !== 'far' && S.bold && S.signs === 2) { S.signs++; say('mbreath', 4.5); d.dwell = rand(1.6, 2.6); return; } // (they're reading: one more thing to hear first)
-  if (S.mood !== 'far' && S.bold && S.signs >= (busy ? 3 : 2) && G.t - S.t0 - (S.slack || 0) > 5 && G.t - (S.lastLook ?? -1e9) - (S.slack || 0) > 6) { S.warn = rand(2.4, 3.4); say('mjaw', 3.2); say('mbreath', 4); say('mjaw', 3.2, { delay: 1.3, dur: 0.8 }); S.signs++; return; }
+  if (S.mood !== 'far' && S.bold && S.signs >= (busy ? 3 : 2) && G.t - S.t0 - (S.slack || 0) > 5 && G.t - (S.lastLook ?? -1e9) - (S.slack || 0) > 6) { S.warn = rand(3.2, 4.4); say('mjaw', 3.2); say('mbreath', 4); say('mjaw', 3.2, { delay: 1.3, dur: 0.8 }); S.signs++; return; }
   if (S.mood !== 'far' && S.bold && G.t - (S.lastLook ?? -1e9) - (S.slack || 0) <= 6 && !(S.stood > 2)) { S.stood = (S.stood || 0) + 1; d.dwell = 2; return; } // (looked round a moment ago: it waits a bit)
   leave('long enough', false);
 }

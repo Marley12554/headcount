@@ -58,7 +58,7 @@ export const NOTES = {
   },
   // ---------------- B2 ----------------
   // (kept at the work: jotter.js hangs them, handson.js holds them up)
-  b2_panel: jot('plant', 'Starting her by hand', 'LOW FUEL lit = somebody shut the valve again. Fuel Storage', 'prime till FUEL is in the green. Half pulls do nothing', 'hold START till she catches. Few secs if she\'s cold', 'rough at first. Work SPEED, keep HERTZ in the green till RUN stops flashing. Low she dies, high she trips', 'THEN the breaker, not before'),
+  b2_panel: jot('plant', 'Starting her by hand', 'LOW FUEL lit = somebody shut the valve again. Fuel Storage', 'pull the PRIME lever right down, let it spring back, again, till FUEL is in the green. Half pulls do nothing', 'push START in and keep it in till she catches. Few secs if she\'s cold', 'rough at first. Slide SPEED up and down, keep HERTZ in the green till RUN stops flashing. Low she dies, high she trips', 'THEN shove the BREAKER up. Not before, it won\'t stay'),
   f11_patch: jot('crew', 'WC 1 to 3, closing up', '1/2 in. board, no studs behind it, just the edges', 'if they ever want one opened: whole middle first. Big swings, taps take all night', 'then hook the edges and lean. 3 good pulls', 'do it when the floor\'s empty. It carries'),
   b2_memo: {
     style: 'email',

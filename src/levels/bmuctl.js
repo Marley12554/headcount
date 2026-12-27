@@ -88,8 +88,8 @@ export function platformControls(floor, B, ST, { BX, BZ, px, onOut }) {
   const aim = () => { const a = angleAt(ST.s), dx = BX + Math.sin(a) * R - S[0], dz = BZ + Math.cos(a) * R - S[1], y = ST.plat.position.y + 3.2 + 0.75 - 1.5; return [Math.max(clamp(angDiff(FE, Math.atan2(-dx, -dz)), -1.1, 1.1) * 0.52, Math.min(0, 0.53 - halfW())) /* (and never so far that the notepad's off the side) */, clamp(Math.atan2(y, Math.hypot(dx, dz)) * 0.55, -0.14, 0.12) - 0.09]; };
   const pad = jotter(floor, 'r_bmu', px - 0.178, 1.135, BZ - 0.075, { ry: FE, w: 0.18, h: 0.128 });
   const at = ST.ctl = handsOn({
-    stand: S, off: [S[0] - 0.35, S[0] + 0.12, S[1] - 0.35, S[1] + 0.35], look: { left: 2.75, right: 2.1, most: 3.1, w: 5.3 }, corner: [px - 0.18, Y + 1.41, BZ + 0.47], inside: 0, high: true, pad, dim: 0.34, dimTo: 2.6,
-    eye(dt, out) { const [a, b] = aim(); turn = damp(turn, a, 2.6, dt); nod = damp(nod, b, 2.6, dt); out.x = S[0]; out.y = Y + 1.5; out.z = S[1]; out.yaw = FE + turn; out.pitch = nod; out.front = FE; out.rise = 0.07; return out; },
+    stand: S, off: [S[0] - 0.35, S[0] + 0.12, S[1] - 0.35, S[1] + 0.35], corner: [px - 0.18, Y + 1.41, BZ + 0.47], inside: 0, high: true, pad, dim: 0.34, dimTo: 2.6,
+    eye(dt, out) { const [a, b] = aim(); turn = damp(turn, a, 2.6, dt); nod = damp(nod, b, 2.6, dt); out.x = S[0]; out.y = Y + 1.5; out.z = S[1]; out.yaw = FE + turn; out.pitch = nod; return out; },
     enter() { if (!fist) { fist = buildHand(GRIP.torch); fist.scale.setScalar(1.12); hand.add(fist); hand.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } }); } [turn, nod] = aim(); letGo = true; up = 0; },
     close() { hand.visible = false; if (drive) motorOn(false); },
     over: () => ST.deployed,

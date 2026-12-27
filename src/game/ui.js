@@ -1,6 +1,6 @@
 import { view, look } from './view.js';
 import { G } from './state.js';
-import { input, PEEK_W } from './input.js';
+import { input } from './input.js';
 import { KEYS, keySvg } from './keycolors.js';
 import { refFaceURL } from '../monster/face.js';
 let refURL = null;
@@ -94,26 +94,23 @@ export class UI {
     const u = G.viewmodel && G.viewmodel.thumb(it.id);
     return u ? `<img src="${u}" alt="">` : itemIcon(it);
   }
-  // at something you do by hand (handson.js): what to do and how far along it is, at the foot of the screen, and how to look
-  // behind you. On a phone that's the two sides of the screen, lit for a couple of seconds the first times, until you've used them
+  // at something you do by hand (handson.js)
   work(on) {
     document.body.classList.toggle('working', on); this.wk = {};
-    const seen = () => { try { return +localStorage.getItem('hc_peek') || 0; } catch (e) { return 0; } };
     this.xs = null; if (!input.touchMode || !on) this.showCursor(on);
-    this.peekT = on && !seen() ? 2.5 : 0; if (!on) document.body.classList.remove('peekHint');
   }
   // the red X, off whatever you're working on: at its top right corner (nx, ny: where that is on the screen, -1 to 1), or as
-  // near to it as keeps clear of the edges, the task and, on a phone, the two sides you look round with. True with the cursor on it
+  // near to it as keeps clear of the edges, the task. True with the cursor on it
   // inn: 1 to sit fully on the thing, inside the corner; 0 to sit astride it
   // keep: something on it that has to stay in sight (-1 to 1 too)
   workX(dt, nx, ny, inn = 1, keep = null, high = false) {
     const el = this.xEl || (this.xEl = $('workX')), W = view.w, H = view.h; let q = this.xs;
     if (!q || (q.t -= dt) <= 0 || q.W !== W || q.H !== H) { // (measured now and then: it's the same for seconds on end)
       const t = $('task'), b = { left: t.offsetLeft, right: t.offsetLeft + t.offsetWidth, bottom: t.offsetTop + t.offsetHeight }, cs = getComputedStyle(el), n = q || {};
-      this.xs = q = Object.assign(n, { t: 0.25, W, H, s: el.offsetWidth || 48, top: parseFloat(cs.scrollMarginTop) || 0, b: t.classList.contains('show') && !t.classList.contains('none') ? b : null }); // (where it's laid out: not where it's still sliding in from)
+      this.xs = q = Object.assign(n, { t: 0.25, W, H, s: el.offsetWidth || 48, top: parseFloat(cs.scrollMarginTop) || 0, sl: parseFloat(cs.scrollMarginLeft) || 0, sr: parseFloat(cs.scrollMarginRight) || 0, b: t.classList.contains('show') && !t.classList.contains('none') ? b : null }); // (where it's laid out: not where it's still sliding in from)
     }
-    const h = q.s / 2, u = q.s / 46, gap = input.touchMode ? 12 : 40 * u, side = input.touchMode ? PEEK_W * W : 0, on = (v, a, z) => Math.min(z, Math.max(a, v));
-    const x0 = side + h + 8, x1 = W - side - h - 12, y0 = q.top + h + (input.touchMode ? 12 : 20 * u), y1 = H * 0.6, k0 = inn * (h + (input.touchMode ? 0 : 8 * u)); let x = on((nx + 1) / 2 * W - k0, x0, x1), y = on((1 - ny) / 2 * H + k0, y0, y1); if (high) { x = Math.max(x0, q.b ? Math.min(x1, q.b.left - gap - h) : x1); y = y0; }
+    const h = q.s / 2, u = q.s / 46, gap = input.touchMode ? 12 : 40 * u, on = (v, a, z) => Math.min(z, Math.max(a, v));
+    const x0 = q.sl + h + 8, x1 = W - q.sr - h - 12, y0 = q.top + h + (input.touchMode ? 12 : 20 * u), y1 = H * 0.6, k0 = inn * (h + (input.touchMode ? 0 : 8 * u)); let x = on((nx + 1) / 2 * W - k0, x0, x1), y = on((1 - ny) / 2 * H + k0, y0, y1); if (high) { x = Math.max(x0, q.b ? Math.min(x1, q.b.left - gap - h) : x1); y = y0; }
     if (q.b && x + h + gap > q.b.left && x - h - gap < q.b.right && y - h - Math.min(gap, 30 * u) < q.b.bottom) { const l = q.b.left - gap - h, d = q.b.bottom + Math.min(gap, 30 * u) + h; const hides = keep && Math.abs((keep.x + 1) / 2 * W - l) < h + 14 && Math.abs((1 - keep.y) / 2 * H - y) < h + 14; if (l >= x0 && x - l < d - y && !hides) x = l; else y = Math.min(d, y1); }
     if (q.x === undefined) { q.x = x; q.y = y; const far = h + 8 + H * 0.12; if (Math.abs(this.vcx * W - x) < far && Math.abs(this.vcy * H - y) < far) this.vcy = Math.min(0.9, (y + far) / H); } // (the cursor starts well clear of it)
     else { const k = 1 - Math.exp(-9 * dt); q.x += (x - q.x) * k; q.y += (y - q.y) * k; }
@@ -124,15 +121,12 @@ export class UI {
   onX(x, y) { const q = this.xs; return !!q && q.x !== undefined && Math.abs(x - q.x) < q.s / 2 + 8 && Math.abs(y - q.y) < q.s / 2 + 8; }
   // the parts of the screen a page held up can have [left, top, right, bottom], px: beside or under the red X and the task
   padRoom() {
-    const W = view.w, H = view.h, q = this.xs, m = input.touchMode ? PEEK_W * W * 0.5 : W * 0.03, g = Math.max(8, H * 0.014), all = [m, g, W - m, H - g]; if (!q || q.x === undefined) return [all];
+    const W = view.w, H = view.h, q = this.xs, m = Math.max(W * 0.03, q ? Math.max(q.sl || 0, q.sr || 0) + 6 : 0), g = Math.max(8, H * 0.014), all = [m, g, W - m, H - g]; if (!q || q.x === undefined) return [all];
     const h = q.s / 2 + g + 2, a = [q.x - h, q.y - h, q.x + h, q.y + h], b = q.b ? [q.b.left - g, 0, W, q.b.bottom + g] : a, l = Math.min(a[0], b[0]), d = Math.max(a[3], b[3]), out = [[m, g, l, H - g], [m, d, W - m, H - g]];
     if (a[0] > b[0]) out.push([m, a[3], b[0], H - g]); else out.push([a[2], b[3], W - m, H - g], [m, a[3], b[0], H - g], [m, g, b[0], a[1]]);
     const ok = out.filter((f) => f[2] - f[0] > 40 && f[3] - f[1] > 40); return ok.length ? ok : [all];
   }
-  peeked() { if (this.didPeek) return; this.didPeek = true; try { localStorage.setItem('hc_peek', '1'); } catch (e) { /* private mode */ } }
   vcOn(on) { if (on !== this.vcHot) { this.vcHot = on; this.vc.classList.toggle('on', on); } }
-  // the look-behind keys, out of the way while you're using them
-  workKeys(on) { if (on !== this.wkOn) { this.wkOn = on; (this.workEl || (this.workEl = $('work'))).classList.toggle('none', !on); } }
   updateHotbar(dt) {
     const hb = this.hotbar || (this.hotbar = $('hotbar'));
     if (!hb) return;
@@ -175,7 +169,6 @@ export class UI {
     if (hn) { hn.innerHTML = it ? keySvg(it.id) + esc(it.name) : 'Flashlight only'; hn.classList.add('show'); }
   }
   update(dt) {
-    if (this.peekT > 0) { this.peekT -= dt; document.body.classList.toggle('peekHint', this.peekT > 0 && this.peekT < 2.2); } // (once you're up to the panel, for about two seconds)
     this.updateStamina(dt);
     this.updateHotbar(dt);
     const ci = this.crouchInd || (this.crouchInd = $('crouchInd'));

@@ -1,6 +1,4 @@
-// how much of the screen each side takes for looking over your shoulder (the lit edges in style.css match it)
 import { view } from './view.js';
-export const PEEK_W = 0.24;
 export const input = {
   keys: {},
   pressed: {},
@@ -67,25 +65,26 @@ export const input = {
       const [x, y] = this.workAt();
       if (this.onX && this.onX(x, y)) { this.workBack = true; return; }
       if (!this.padUp && this.onPad && this.onPad(x, y)) this.workPad = true;
+      else if (!this.padUp) this.workDowns.push(['m', x, y]);
     }
     this.workPress(); this.mouseDown = this.clicked = true;
   },
   // everything held or just pressed, let go of: keys, the mouse, fingers. What was being held then has to be pressed again.
   // cuts counts them, for something that does its work when you let go: this wasn't you letting go
   cuts: 0,
-  letGo() { this.keys = {}; this.pressed = {}; this.mouseDown = this.clicked = this.rclicked = false; this.workBack = this.workPad = this.workFresh = false; this.padTap = null; this.cuts++; if (this.releaseTouches) this.releaseTouches(); if (this.onLetGo) this.onLetGo(); },
+  letGo() { this.keys = {}; this.pressed = {}; this.mouseDown = this.clicked = this.rclicked = false; this.workBack = this.workPad = this.workFresh = false; this.padTap = null; this.workDowns.length = 0; this.cuts++; if (this.releaseTouches) this.releaseTouches(); if (this.onLetGo) this.onLetGo(); },
   // the countdown after Continue is over (game.js, holding): what was held down through it does nothing, but for walking,
   // which goes on from where the thumb or the keys are
   still: () => false,
   onlyWalk() { for (const k in this.keys) if (!/^(Key[WASDC]|Arrow|Shift|Control)/.test(k)) this.keys[k] = false; this.mouseDown = false; },
-  // at the generator's controls (genpanel.js) the whole screen is something else on a phone: hold either side to look over that
-  // shoulder, hold the middle to work. Held by finger, so one thumb can do each. workTouch is null anywhere else
-  workTouch: null, workBack: false, workPad: false, workFresh: false, padUp: false, padTap: null, workIds: new Map(),
-  setWork(on) { if (this.releaseTouches) this.releaseTouches(); this.workIds.clear(); this.workTouch = on ? { L: false, R: false, act: false } : null; this.workBack = this.workPad = this.padUp = this.workFresh = false; this.padTap = null; this.mouseDown = false; },
-  // Space, the mouse and any finger in the middle are one hold between them. workFresh: it has just begun, with none of them down
+  // at work done by hand (handson.js) every finger on the screen is on the work. workPts: where each one is; workDowns: the ones
+  // (and the mouse, 'm') that have just come down, and where, for controls you take hold of yourself. workTouch is null anywhere else
+  workTouch: null, workBack: false, workPad: false, workFresh: false, padUp: false, padTap: null, workPts: new Map(), workDowns: [],
+  setWork(on) { if (this.releaseTouches) this.releaseTouches(); this.workPts.clear(); this.workDowns.length = 0; this.workTouch = on ? { act: false } : null; this.workBack = this.workPad = this.padUp = this.workFresh = false; this.padTap = null; this.mouseDown = false; },
+  // Space, the mouse and any finger are one hold between them. workFresh: it has just begun, with none of them down
   // before (so a second finger, or Space with the mouse already down, is nothing new)
   workPress() { const w = this.workTouch; if (w && !(this.keys.Space || this.mouseDown || w.act)) this.workFresh = true; },
-  workHeld() { const w = this.workTouch; if (!w) return; const v = [...this.workIds.values()]; for (const k of ['L', 'R', 'act']) w[k] = v.includes(k); },
+  workHeld() { if (this.workTouch) this.workTouch.act = this.workPts.size > 0; },
   lock() {
     if (this.touchMode) {
       // no pointer lock on touch screens: treat the game as captured
@@ -164,7 +163,7 @@ export const input = {
         if (this.workTouch && this.onX && this.onX(t.clientX, t.clientY)) { this.workBack = true; continue; } // (whatever the other fingers are doing)
         if (this.workTouch && this.padUp) { this.workPad = true; continue; } // (anywhere puts it back)
         if (this.workTouch && this.onPad && this.onPad(t.clientX, t.clientY)) this.padTap = { id: t.identifier, t: performance.now() }; // a tap on it brings it up; held, it's whatever that part of the screen does
-        if (this.workTouch) { const u = t.clientX / view.w; const part = u < PEEK_W ? 'L' : u > 1 - PEEK_W ? 'R' : 'act'; if (part === 'act') this.workPress(); this.workIds.set(t.identifier, part); this.workHeld(); continue; }
+        if (this.workTouch) { this.workPress(); this.workPts.set(t.identifier, [t.clientX, t.clientY]); this.workDowns.push([t.identifier, t.clientX, t.clientY]); this.workHeld(); continue; }
         // with a note up, a thumb on the paper scrolls or taps it whichever side it's on; off the paper the left side still walks
         const pr = this.scrollEl ? this.scrollEl.getBoundingClientRect() : null;
         const onPaper = !!pr && t.clientX > pr.left && t.clientX < pr.right && t.clientY > pr.top && t.clientY < pr.bottom;
@@ -180,7 +179,7 @@ export const input = {
     root.addEventListener('touchmove', (e) => {
       e.preventDefault();
       for (const t of e.changedTouches) {
-        if (this.workIds.has(t.identifier)) continue;
+        const wp = this.workPts.get(t.identifier); if (wp) { wp[0] = t.clientX; wp[1] = t.clientY; continue; }
         if (t.identifier === joy.id) {
           let dx = t.clientX - joy.ox, dy = t.clientY - joy.oy;
           const d = Math.hypot(dx, dy); joy.far = Math.max(joy.far, d);
@@ -206,7 +205,7 @@ export const input = {
     const end = (e, gone = false) => {
       e.preventDefault();
       for (const t of e.changedTouches) {
-        if (this.workIds.has(t.identifier)) { const act = this.workTouch && this.workTouch.act; this.workIds.delete(t.identifier); this.workHeld(); if (gone && act && !this.workTouch.act) this.cuts++; const q = this.padTap; if (q && q.id === t.identifier) { if (!gone && performance.now() - q.t < 320) this.workPad = true; this.padTap = null; } continue; }
+        if (this.workPts.has(t.identifier)) { const act = this.workTouch && this.workTouch.act; this.workPts.delete(t.identifier); this.workHeld(); if (gone && act && !this.workTouch.act) this.cuts++; const q = this.padTap; if (q && q.id === t.identifier) { if (!gone && performance.now() - q.t < 320) this.workPad = true; this.padTap = null; } continue; }
         if (t.identifier === joy.id) { if (!gone && this.scrollEl && joy.far < 14 && performance.now() - joy.t0 < 300) this.clicked = true; resetJoy(); continue; }
         const b = btns.get(t.identifier);
         if (b) { btns.delete(t.identifier); press(b, false); continue; }
@@ -217,7 +216,7 @@ export const input = {
     root.addEventListener('touchend', (e) => end(e), { passive: false });
     root.addEventListener('touchcancel', (e) => end(e, true), { passive: false });
     this.releaseTouches = () => {
-      resetJoy(); looks.clear(); this.workIds.clear(); this.workHeld();
+      resetJoy(); looks.clear(); this.workPts.clear(); this.workDowns.length = 0; this.workHeld();
       for (const b of btns.values()) press(b, false);
       btns.clear();
     };

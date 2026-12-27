@@ -6,9 +6,10 @@
 import { createRequire } from 'module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 import fs from 'fs';
+import { genHand } from './harness.mjs';
 const FILE = 'file://' + process.cwd() + '/index.html?debug&save', FROM = +(process.argv[2] || 0), TO = +(process.argv[3] || 99), KEEP = process.env.KEEP || '/tmp/saves-run.json';
 const b = await chromium.launch({ executablePath: process.env.CHROME_PATH, args: ['--no-sandbox', '--in-process-gpu', '--no-zygote', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const ctx = await b.newContext({ viewport: { width: 640, height: 360 } }), page = await ctx.newPage();
+const ctx = await b.newContext({ viewport: { width: 640, height: 360 } }), page = await ctx.newPage(); await page.addInitScript(genHand);
 let bad = 0; const must = (ok, what) => { if (!ok) { bad++; console.log('  FAIL ' + what); } return ok; };
 page.on('pageerror', (e) => must(false, 'page error: ' + e.message + ' ' + (e.stack || '').split('\n').slice(1, 3).join(' '))); page.on('console', (m) => { if (/^save/.test(m.text())) must(false, m.text()); });
 const load = async () => {

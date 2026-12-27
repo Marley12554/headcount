@@ -15,7 +15,7 @@ const r = await ev(() => {
   const swing = (s) => { at.hand = true; sim(s); at.hand = false; sim(0.5); };
   at.hand = false; sim(0.2); loud = []; swing(0.18); const soft = loud[0], d1 = st()[2][0]; loud = []; swing(0.6); const hard = loud[0], d2 = st()[2][0] - d1;
   ok(soft < 14 && hard > 22 && d2 > d1 * 2, `a tap is heard ${soft.toFixed(0)} m off and does ${(d1 * 100).toFixed(0)}%; a full swing ${hard.toFixed(0)} m, ${(d2 * 100).toFixed(0)}%`);
-  at.hand = true; sim(0.3); at.side = 1; const d3 = st()[2][0]; loud = []; sim(1.2); ok(!loud.length && st()[2][0] === d3 && at.peek > 0.95, 'a look round half way through a swing: the bar comes down, nothing hit, nothing lost'); at.side = 0; at.hand = false; sim(1);
+  const d3 = st()[2][0];
   at.leave(); sim(0.3); ok(!G.atWork && st()[2][0] === d3, 'step off and it stays as broken as it was'); it.use(); sim(0.7); at.hand = false; at.side = undefined; at.hand = undefined;
   // by the keyboard
   key('Space', true); sim(0.6); key('Space', false); sim(0.6); ok(st()[2][0] > d3 + 0.2, 'Space swings it'); I.mouseDown = true; sim(0.6); I.mouseDown = false; sim(0.6); ok(st()[2][0] > d3 + 0.4, 'so does the mouse');
@@ -23,7 +23,7 @@ const r = await ev(() => {
   at.hand = true; sim(0.4); at.hand = false; sim(0.5); ok(st()[2][1] === 1, 'half a pull springs back'); let t = 0; for (; at.open && t < 12; t += 0.1) { at.hand = t % 1.4 < 1.15; sim(0.1); } ok(!at.open && !G.atWork, 'three sides off, and you\'re let go'); at.hand = undefined;
   sim(0.5); const g = f.grid; const p = g.findPath(14.5, 25, 14.5, 28); ok(p && p.length, 'there\'s a way in'); key('KeyW', true); sim(2.2); key('KeyW', false); I.endFrame(); ok(G.player.pos.z > 26.8, `and you walk through it (z ${G.player.pos.z.toFixed(1)})`);
   // the other one, quick and quiet, timed, the way somebody good at it would, and by thumbs
-  I.setTouchMode(); const time = (n, w) => { const x = n === 1 ? 10.5 : 14.5; G.game.tp(x, Y, 25.2, Math.PI, -0.1); sim(0.2); loud = []; const t0 = G.t; item(n).use(); sim(0.45); const a = G.atWork; if (!a) { fails.push('not at it: ' + JSON.stringify([n, item(n) && item(n).enabled(), G.state, G.has('crowbar'), !!G.player.camAnim, G.ui.invOpen, I.workBack, !!G.ui.reading, G.player.pos])); return [99, 99, 0]; } let k = 0; while (a.open && k++ < 3000) { const c = st()[n], u = (G.t - t0 - 0.45) % (c[0] < 1 ? w + 0.45 : 1.25), on = c[0] < 1 ? u < w : u < 0.95; I.workIds.clear(); if (on) I.workIds.set(1, 'act'); I.workHeld(); sim(1 / 30); } return [G.t - t0, Math.max(...loud.slice(0, 3)), loud.length]; };
+  I.setTouchMode(); const time = (n, w) => { const x = n === 1 ? 10.5 : 14.5; G.game.tp(x, Y, 25.2, Math.PI, -0.1); sim(0.2); loud = []; const t0 = G.t; item(n).use(); sim(0.45); const a = G.atWork; if (!a) { fails.push('not at it: ' + JSON.stringify([n, item(n) && item(n).enabled(), G.state, G.has('crowbar'), !!G.player.camAnim, G.ui.invOpen, I.workBack, !!G.ui.reading, G.player.pos])); return [99, 99, 0]; } let k = 0; while (a.open && k++ < 3000) { const c = st()[n], u = (G.t - t0 - 0.45) % (c[0] < 1 ? w + 0.45 : 1.25), on = c[0] < 1 ? u < w : u < 0.95; I.workPts.clear(); if (on) I.workPts.set(1, [400, 200]); I.workHeld(); sim(1 / 30); } return [G.t - t0, Math.max(...loud.slice(0, 3)), loud.length]; };
   const q = time(1, 0.2); ok(q[0] < 30 && f.def, `a thumb, tapping quietly: ${q[0].toFixed(1)} s, ${q[2]} noises, the taps heard ${q[1].toFixed(0)} m off`);
   return { out, fails };
 });

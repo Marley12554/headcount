@@ -1,68 +1,76 @@
-// Starting the generator (src/levels/genpanel.js): with no fuel; pumping, cranking, holding the speed, the breaker; looking
-// behind you (nothing moves on meanwhile, nothing's lost, and it moves the same at any frame rate, without a jolt); running it too
-// slow and too fast; stepping off half way and coming back; a save in the middle; and the keys and thumbs that do it.
-// usage: npm run dev && CHROME_PATH=... NO_DRAW=1 node tools/genpanel.mjs     (about 40 s)
+// Starting the generator (src/levels/genpanel.js) by taking hold of its controls: a finger on a phone, the mouse on a computer.
+// The right order; every control out of order, and that none of it can be got stuck; two fingers at once; a finger sliding
+// off; the X in the middle of a drag; the notepad; stepping off half way; a save in the middle. All with real touch and mouse events.
+// usage: npm run dev && CHROME_PATH=... NO_DRAW=1 node tools/genpanel.mjs [touch|mouse]     (about 30 s each)
 import { open } from './harness.mjs';
-const { ev, close } = await open({ w: 874, h: 402 });
-const r = await ev(() => {
-  const G = __G, T = G.tower, out = [], fails = [], must = (ok, what) => { (ok ? out : fails).push(what); return ok; };
-  window.requestAnimationFrame = () => 0; document.getElementById('startBtn').click(); G.monster.reset(); G.monster.active = false; G.monster.update = () => {}; G.director.update = () => {}; if (G.partner) G.partner.enable(false);
-  const f = G.world.floors.get(T.BASEMENT), gen = f.gen, I = G.input, p = G.player, P = gen.panel, sim = (s, each, dt = 1 / 30) => G.game.sim(s, each, dt);
-  const use = () => { G.game.tp(30.9, T.BASEMENT * 4, 5.3); sim(0.1); G.game.aim(32.13, T.BASEMENT * 4 + 1.25, 5); sim(0.05); const t = G.interact.target; if (!t) return false; I.keys.KeyE = true; t.use(); sim(0.6); I.keys.KeyE = false; sim(0.05); return P.open; };
-  const pump = (n = 12) => { for (let i = 0; i < n && gen.st === 0; i++) { P.hand = true; sim(0.55); P.hand = false; sim(0.4); } };
-  // somebody fairly good at it: holds when it's under 60 and falling behind, with a fifth of a second's delay
-  const hist = []; const steer = (limit = 40) => { let t = 0; hist.length = 0; while (gen.st === 2 && t < limit) { hist.push(gen.hz); P.hand = hist[Math.max(0, hist.length - 6)] < 60; sim(1 / 30); t += 1 / 30; } P.hand = false; return t; };
-  const crank = () => { P.hand = false; sim(0.1); P.hand = true; let t = 0; while (gen.st === 1 && t < 9) { sim(0.05); t += 0.05; } P.hand = false; sim(0.15); return t; };
+const how = process.argv.includes('mouse') ? 'mouse' : 'touch', { ev, close } = await open(how === 'mouse' ? { w: 1440, h: 810 } : { w: 874, h: 402 });
+const r = await ev((how) => {
+  const G = __G, T = G.tower, out = [], fails = [], must = (ok, what) => { (ok ? out : fails).push(what); return ok; }, I = G.input, touch = how === 'touch';
+  window.requestAnimationFrame = () => 0; I.lock = () => { I.locked = true; }; document.getElementById('startBtn').click(); I.locked = true; if (touch) I.setTouchMode(); document.body.classList.add('playing'); G.monster.reset(); G.monster.active = false; G.monster.update = () => {}; G.director.update = () => {}; if (G.partner) G.partner.enable(false);
+  const f = G.world.floors.get(T.BASEMENT), gen = f.gen, p = G.player, P = gen.panel, DT = 1 / 30, step = () => { G.game.sim(DT, null, DT); I.endFrame(); }, sim = (s, each) => { for (let i = 0; i < s / DT; i++) { if (each && each()) return true; step(); } return false; };
+  const use = () => { G.game.tp(30.9, T.BASEMENT * 4, 5.3); sim(0.1); G.game.aim(32.13, T.BASEMENT * 4 + 1.25, 5); sim(0.05); const t = G.interact.target; if (!t) return false; t.use(); sim(0.6); return P.open; };
+  // a finger (or the mouse: then there's only the one)
+  const root = document.getElementById('touch'), pos = {}, F = (type, id, x, y) => root.dispatchEvent(new TouchEvent(type, { changedTouches: [new Touch({ identifier: id, target: root, clientX: x, clientY: y })], touches: [], bubbles: true, cancelable: true }));
+  const cur = (x, y) => { G.ui.vcx = x / innerWidth; G.ui.vcy = y / innerHeight; };
+  const down = (x, y, id = 1) => { pos[id] = [x, y]; if (touch) F('touchstart', id, x, y); else { cur(x, y); window.dispatchEvent(new MouseEvent('mousedown', { button: 0, buttons: 1 })); } };
+  const move = (x, y, id = 1) => { pos[id] = [x, y]; if (touch) F('touchmove', id, x, y); else cur(x, y); };
+  const up = (id = 1) => { if (touch) F('touchend', id, ...pos[id]); else window.dispatchEvent(new MouseEvent('mouseup', { button: 0 })); };
+  const at = (id) => P.spot(id), M = innerHeight / 1.08; // (about how many px a metre is, at the handles)
+  const slide = (dx, dy, s, id = 1) => { const [x, y] = pos[id], n = Math.max(1, Math.round(s / DT)); for (let i = 1; i <= n; i++) { move(x + dx * i / n, y + dy * i / n, id); step(); } };
+  const pull = (k = 1, s = 0.45) => { down(...at('lever')); step(); slide(0, 0.32 * M * k, s); sim(0.2); up(); sim(0.4); };
+  const pump = () => { let n = 0; while (gen.st === 0 && n++ < 14) pull(); return n; };
+  const start = (secs) => { down(...at('start')); const t0 = G.t; sim(secs, () => gen.st !== was0); const t = G.t - t0; up(); step(); return t; }; let was0 = 1;
+  const crank = () => { was0 = 1; return start(9); };
+  // somebody fairly good at it: takes hold of SPEED and keeps going after the green, a fifth of a second behind
+  const steer = (limit = 40, id = 1) => { const hist = []; let t = 0; down(...at('speed'), id); while (gen.st === 2 && t < limit) { hist.push(gen.hz); const hz = hist[Math.max(0, hist.length - 7)], e = 60 - hz; move(pos[id][0], Math.min(innerHeight - 4, Math.max(4, pos[id][1] - Math.max(-9, Math.min(9, e * 1.1)) * DT * M * 0.045)), id); step(); t += DT; } up(id); step(); return t; };
+  const shove = (k = 1.3, s = 0.35) => { down(...at('breaker')); step(); slide(0, -0.19 * M * k, s); sim(0.25); up(); sim(0.5); };
   G.setFlag('sealed');
-  must(use(), 'Use steps you up to it'); must(Math.abs(P.peek) < 1e-6, 'and the E that did it is not a look behind');
-  P.hand = true; sim(0.6); P.hand = false; sim(0.5); P.hand = true; sim(0.6); P.hand = false; sim(0.5);
-  must(G.flag('noFuel') && gen.p < 0.05 && gen.st === 0, 'dry: no pressure, and you know there\'s no fuel');
-  for (const k of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowDown', 'KeyX', 'KeyI']) { I.pressed[k] = I.keys[k] = true; sim(0.2); I.pressed = {}; sim(0.2); I.keys[k] = false; } must(P.open && !G.ui.invOpen, 'walking keys, and any other, do nothing');
-  const X = () => { const b = document.getElementById('workX').getBoundingClientRect(); return [(b.left + b.right) / 2, (b.top + b.bottom) / 2, b.width]; }, click = ([x, y]) => { G.ui.vcx = x / innerWidth; G.ui.vcy = y / innerHeight; I.locked = true; I.click(); sim(1 / 30); I.clicked = I.mouseDown = false; };
-  { const [x, y] = X(); click([x - 90, y + 60]); must(P.open, 'a click beside the X is only work'); const n = gen.primes; click(X()); must(!P.open && !p.camAnim && gen.primes === n, 'the X takes you off it at once'); }
+  must(use(), 'Use steps you up to it'); must(!document.getElementById('peekL') && !document.getElementById('work'), 'no sides to hold, no words at the foot of the screen');
+  for (const c of P.grabs) { down(...at(c.id)); step(); must(c.held && P.grabs.filter((q) => q.held).length === 1, `${c.id}: taken hold of where it is, within ${c._R.toFixed(0)} px`); up(); sim(0.4); must(!c.held, '  and let go'); }
+  if (touch) must(P.grabs.every((c) => c._R >= 30), 'every one at least a thumb across (60 px)');
+  // --- no fuel yet
+  pull(); pull(); must(G.flag('noFuel') && gen.p < 0.05 && gen.st === 0, 'pumped dry: no pressure, and you know there\'s no fuel');
+  for (const k of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'Space', 'KeyX', 'KeyI']) { I.pressed[k] = I.keys[k] = true; step(); sim(0.2); I.keys[k] = false; } must(P.open && !G.ui.invOpen && Math.abs(p.yaw + Math.PI / 2) < 0.01 && !P.grabs.some((c) => c.held), 'walking keys, Q, E, Space and any other do nothing');
   G.setFlag('fuelValve'); sim(8); must(gen.fuel > 0.8, 'fuel\'s through');
-  use(); let t0 = G.t; pump(3); const p3 = gen.p; must(p3 > 0.4 && gen.st === 0, `three pulls: ${p3.toFixed(2)}`);
-  // the keys: Q and E look, held; Space and the mouse work it; your hand does nothing while you look
-  P.hand = undefined; I.keys.KeyE = true; sim(1); must(P.peek > 0.95, `E looks right (${P.peek.toFixed(2)})`); I.keys.Space = true; const pr = gen.primes; sim(1.2); must(gen.primes === pr && gen.p > p3 - 0.08, `nothing pumped meanwhile, a little slips back (${gen.p.toFixed(2)})`); I.keys.Space = false; I.keys.KeyE = false; sim(1.2); must(Math.abs(P.peek) < 0.02 && P.open, 'let go: back to the panel, still at it');
-  I.keys.KeyQ = true; sim(1); must(P.peek < -0.95, `Q looks left (${P.peek.toFixed(2)})`); I.keys.KeyQ = false; sim(1.2);
-  I.keys.Space = true; sim(0.6); I.keys.Space = false; sim(0.4); must(gen.primes === pr + 1, 'Space pulls it'); I.mouseDown = true; sim(0.6); I.mouseDown = false; sim(0.4); must(gen.primes === pr + 2, 'so does the mouse');
-  // a save now, and what it holds
-  const s = JSON.parse(JSON.stringify(G.Save.now())); must(JSON.stringify(s).includes('"p":0.'), 'half primed is in the save, from the panel');
-  pump(); must(gen.st === 1, `primed after ${gen.primes} pulls`);
+  // --- every one of them out of order, from the start
+  was0 = 0; start(5); must(gen.st === 0 && !gen.running, 'START, not primed: it turns over for as long as you like and never catches'); shove(); must(gen.st === 0 && !G.flag('power') && Math.abs(at('breaker')[1] - at('speed')[1]) < 40, 'the breaker with nothing running: a clunk, and it drops back'); down(...at('stop')); sim(0.3); up(); sim(0.2); must(gen.st === 0 && P.open, 'STOP with nothing running: nothing');
+  { const [x, y] = [(at('lever')[0] + at('start')[0]) / 2, at('start')[1] + 40]; const n = gen.primes; down(x, y); step(); slide(at('lever')[0] - x, 0.3 * M, 0.4); sim(0.3); up(); sim(0.3); must(gen.primes === n && !P.grabs.some((c) => c.held), 'a drag that starts on bare panel does nothing, whatever it goes over'); }
+  // --- the lever: it goes with the finger, and only a full pull counts
+  { const n = gen.primes, [x, y] = at('lever'); down(x, y); step(); slide(0, 0.12 * M, 0.3); sim(0.3); const d = at('lever')[1] - y; must(Math.abs(d - 0.12 * M) < 0.03 * M, `the handle goes as far as the finger: ${(0.12 * M).toFixed(0)} px, ${d.toFixed(0)} px`); slide(0, -0.06 * M, 0.2); sim(0.2); const d2 = at('lever')[1] - y; must(d2 < d - 0.03 * M, 'and back up with it'); up(); sim(0.5); must(gen.primes === n && Math.abs(at('lever')[1] - y) < 1.5, 'half a pull is nothing, and it springs back'); }
+  { const n = gen.primes; down(...at('lever')); step(); slide(0, 0.3 * M, 0.4); slide(0.4 * M, 0.05 * M, 0.3); sim(0.2); must(gen.primes === n + 1 && P.grabs[0].held, 'a finger that wanders off sideways still has it'); up(); sim(0.4); }
+  if (touch) { const n = gen.primes; down(...at('lever')); step(); F('touchmove', 1, pos[1][0], pos[1][1] + 0.32 * M); step(); F('touchend', 1, pos[1][0], pos[1][1] + 0.32 * M); sim(0.5); must(gen.primes === n, 'a flick isn\'t a pull: it has weight'); }
+  const p1 = gen.p; must(p1 > 0.1 && gen.st === 0, 'the pressure\'s coming up');
+  // --- a save now, and stepping off half way, in the middle of a pull
+  must(JSON.stringify(G.Save.now()).includes('"p":0.'), 'half primed is in the save');
+  const X = () => { const b = document.getElementById('workX').getBoundingClientRect(); return [(b.left + b.right) / 2, (b.top + b.bottom) / 2, b.width]; };
+  if (touch) { down(...at('lever')); step(); slide(0, 0.1 * M, 0.2); const [x, y, w] = X(); must(w >= 44, 'the X is big enough'); down(x, y, 2); step(); must(!P.open && !p.camAnim && !I.workTouch && !P.grabs.some((c) => c.held), 'the X, with the other finger still pulling: off it at once'); up(1); up(2); sim(0.3); must(!P.open && !I.joyX && !I.joyY, '  and the fingers still down do nothing'); }
+  else { const [x, y] = X(); down(...at('lever')); step(); slide(0, 0.1 * M, 0.2); up(); down(x, y); step(); up(); must(!P.open && !p.camAnim, 'let go of the lever half way and on to the X: off it at once'); }
+  sim(0.5); must(use() && gen.p > p1 - 0.1, 'back at it: nearly all the pressure\'s still there');
+  const n1 = pump(); must(gen.st === 1, `primed, ${n1} more pulls`); { const n = gen.primes; pull(1, 0.8); must(gen.primes === n && gen.st === 1, 'the lever again, primed: stiff, and nothing comes of it'); }
+  // --- START: off it if the finger slides away
+  { down(...at('start')); sim(0.5); must(gen.cranking, 'START held: it turns over'); slide(-0.16 * M, 0.1 * M, 0.2); sim(0.2); must(!gen.cranking && gen.st === 1, 'slid off it: it stops'); up(); sim(0.2); }
+  shove(); must(gen.st === 1 && !G.flag('power'), 'the breaker, primed but not running: drops back');
   const c1 = crank(); must(gen.st === 2 && gen.running, `cranked ${c1.toFixed(1)} s, and it caught`);
-  // looking behind while it runs rough: it doesn't die
-  P.side = 1; sim(8); must(gen.st === 2 && gen.hz > 50, `eight seconds looking behind: still running, ${gen.hz.toFixed(1)} Hz`); P.side = undefined; sim(0.6);
-  // let it die, and race
-  P.hand = false; sim(9); must(gen.st === 1 && !gen.running, 'left to it, it dies: crank it again'); const c2 = crank(); must(gen.st === 2 && c2 < c1, `quicker the second time (${c2.toFixed(1)} s)`);
-  P.hand = true; sim(9); must(gen.st === 1, 'raced, it trips'); P.hand = false; sim(0.2); crank();
-  const t1 = steer(); must(gen.st === 3, `held in the green: steady after ${t1.toFixed(1)} s`);
-  sim(0.1); click(X()); sim(6); must(gen.st === 3 && gen.running && !P.open, 'steady, it runs on by itself when you step off');
-  use(); P.hand = true; sim(0.5); P.hand = false; sim(1); must(G.flag('power'), 'the breaker: power'); sim(2); must(!P.open && !p.camAnim, 'and you\'re let go');
-  // thumbs: one on the middle works it, one on a side looks that way, both at once held apart; the X takes you off
-  G.flags.power = false; gen.st = 0; gen.p = 0; gen.running = false; I.setTouchMode(); document.body.classList.add('playing'); P.side = undefined; P.hand = undefined; use();
-  const root = document.getElementById('touch'), W = innerWidth, H = innerHeight, touch = (type, id, x, y, target = root) => { const t = new Touch({ identifier: id, target, clientX: x * W, clientY: y * H }); target.dispatchEvent(new TouchEvent(type, { changedTouches: [t], touches: type === 'touchend' ? [] : [t], bubbles: true, cancelable: true })); };
-  must(document.body.classList.contains('working') && getComputedStyle(document.getElementById('peekL')).display !== 'none', 'the sides are there to hold');
-  const n0 = gen.primes; touch('touchstart', 1, 0.5, 0.6); sim(0.6); touch('touchend', 1, 0.5, 0.6); sim(0.4); must(gen.primes === n0 + 1, 'a thumb on the middle pulls the lever');
-  touch('touchstart', 2, 0.95, 0.5); sim(1); must(P.peek > 0.95, 'held on the right: you look right'); touch('touchstart', 1, 0.5, 0.6); sim(0.6); must(gen.primes === n0 + 1, 'the other thumb does nothing meanwhile'); touch('touchend', 2, 0.95, 0.5); sim(1.3); must(Math.abs(P.peek) < 0.03 && gen.primes === n0 + 2, 'let go, and the other thumb is working again'); touch('touchend', 1, 0.5, 0.6);
-  touch('touchstart', 3, 0.05, 0.05); sim(1); must(P.peek < -0.95, 'the left side, right up in the corner'); touch('touchend', 3, 0.05, 0.05); sim(1);
-  const xr = document.getElementById('workX').getBoundingClientRect(); must(xr.width >= 44 && xr.left > W * 0.24 && xr.right < W * 0.76 && xr.top >= 8, `the X is big enough and clear of both sides (${xr.width} px)`);
-  touch('touchstart', 1, 0.5, 0.6); touch('touchstart', 2, 0.95, 0.5); sim(0.3); const n1 = gen.primes; touch('touchstart', 4, (xr.left + xr.right) / 2 / W, (xr.top + xr.bottom) / 2 / H); sim(1 / 30); must(!P.open && !I.workTouch && gen.primes === n1, 'with a finger on the work and one looking round, a tap on it takes you off'); for (const k of [1, 2, 4]) touch('touchend', k, 0.5, 0.5); sim(0.3); must(!P.open && !p.camAnim && !I.joyX && !I.joyY, '  and the fingers still down do nothing');
-  must(!document.body.classList.contains('peekHint'), 'the lit sides are gone');
-  use(); must(!document.body.classList.contains('peekHint'), 'and once you\'ve used them they don\'t light up again'); P.leave();
-  out.push(`all of it, with the tests: ${(G.t - t0).toFixed(0)} s`);
+  { let t = 0; while (gen.st === 2 && t < 20) { step(); t += DT; } must(gen.st === 1 && t > 3, `SPEED left at SLOW: it dies after ${t.toFixed(1)} s, time enough to get to it`); }
+  const c2 = crank(); must(gen.st === 2 && c2 < c1, `quicker the second time (${c2.toFixed(1)} s)`);
+  { down(...at('speed')); step(); slide(0, -0.3 * M, 0.5); let t = 0; while (gen.st === 2 && t < 20) { step(); t += DT; } up(); step(); must(gen.st === 1, `SPEED all the way up: it races, and trips after ${t.toFixed(1)} s`); must(gen.thr === 1, 'and the lever stays where it was left'); }
+  down(...at('speed')); step(); slide(0, 0.065 * M, 0.3); up(); step(); const thr = gen.thr; sim(1); must(gen.thr === thr && thr > 0.5 && thr < 0.85, `set before starting (${thr.toFixed(2)})`); crank(); sim(2); must(gen.st === 2, 'and it runs on it');
+  { const g0 = gen.good; shove(); must(gen.st <= 2 && !G.flag('power') && !P.grabs[4].held, `the breaker while it's rough: it trips and drops back (${g0.toFixed(1)} to ${gen.good.toFixed(1)}, ${gen.hz.toFixed(0)} Hz)`); }
+  if (gen.st === 2) { down(...at('start')); sim(0.3); up(); must(gen.st === 2, 'START while it runs: a grind, no harm'); }
+  if (gen.st === 1) crank();
+  // --- the notepad while it runs: nothing gets done, and it doesn't die
+  { P.pad.set(true); sim(8); must(gen.st === 2 && P.reading && gen.hz > 49, `reading for eight seconds: still running, ${gen.hz.toFixed(0)} Hz`); const h = pos[1]; down(innerWidth / 2, innerHeight * 0.6); step(); up(); sim(0.6); must(!P.reading && !P.grabs.some((c) => c.held) && gen.thr === thr, 'a tap puts it back, and does nothing else'); void h; }
+  { const q = P.pad.rect(G.cam), x = (q[0] + q[2]) / 2, y = (q[1] + q[3]) / 2; down(x, y); step(); up(); step(); step(); must(P.reading, 'a tap on it brings it up'); sim(0.4); down(innerWidth / 2, innerHeight * 0.6); step(); up(); sim(0.6); must(!P.reading, 'and back'); }
+  if (gen.st === 1) crank(); const t1 = steer(60); must(gen.st === 3, `kept in the green by sliding SPEED: steady after ${t1.toFixed(1)} s`);
+  // --- steady: nothing but STOP undoes it
+  { down(...at('speed')); step(); slide(0, 0.3 * M, 0.3); up(); sim(3); must(gen.st === 3 && gen.hz > 57, 'warm, SPEED at SLOW doesn\'t kill it'); }
+  { const [x, y] = X(); down(x, y); step(); up(); sim(6); must(gen.st === 3 && gen.running && !P.open, 'it runs on by itself when you step off'); use(); }
+  down(...at('stop')); sim(0.2); up(); sim(0.3); must(gen.st === 1 && !gen.running, 'STOP stops it: still primed'); down(...at('speed')); step(); slide(0, -0.14 * M, 0.3); up(); crank(); steer(60); must(gen.st === 3, 'and it starts again');
+  { const y = at('breaker')[1]; down(...at('breaker')); step(); slide(0, -0.1 * M, 0.2); up(); sim(0.5); must(!G.flag('power') && gen.st === 3 && Math.abs(at('breaker')[1] - y) < 1, 'half a shove of the breaker: it drops back'); }
+  if (touch) { // two fingers: one on START, one on SPEED
+    down(...at('stop')); sim(0.1); up(); sim(0.2); down(...at('start'), 1); down(...at('speed'), 2); step(); must(P.grabs[1].held && P.grabs[3].held, 'one finger on START and one on SPEED'); const h0 = gen.thr; slide(0, (h0 > 0.4 ? 0.05 : -0.13) * M, 0.2, 2); must(gen.cranking && Math.abs(gen.thr - h0) > 0.1, `  each does its own (${gen.cranking}, ${h0.toFixed(2)} to ${gen.thr.toFixed(2)})`); sim(4, () => gen.st === 2); up(1); step(); must(gen.st === 2 && P.grabs[3].held && !P.grabs[1].held, '  and one lets go without the other'); up(2); { const t = steer(60, 3); must(gen.st === 3, `  steady again (${t.toFixed(1)} s, ${gen.st}, ${gen.hz.toFixed(0)} Hz)`); }; I.letGo(); }
+  shove(); must(G.flag('power') && gen.st === 4, 'the breaker, with it steady: power'); sim(2); must(!P.open && !p.camAnim, 'and you\'re let go');
   return { out, fails };
-});
-// how the look goes, frame by frame, at several frame rates: no step in the movement, no stop and start, the same place at the same time
-const m = await ev(() => {
-  const G = __G, gen = G.world.floors.get(G.tower.BASEMENT).gen, out = [], fails = [], P = gen.panel.look.constructor;
-  const run = (fps, plan) => { const k = new P(), xs = []; let t = 0; while (t < 2.6) { let to = 0; for (const [at, v] of plan) if (t >= at - 1e-9) to = v; k.to(to, 1 / fps); t += 1 / fps; xs.push([t, k.x]); } return xs; };
-  for (const [name, plan] of [['right and back', [[0, 1], [1.3, 0]]], ['turned back half way', [[0, 1], [0.25, 0]]], ['one side straight to the other', [[0, -1], [0.9, 1]]]]) {
-    const at = (xs, t) => { let b = xs[0]; for (const q of xs) if (Math.abs(q[0] - t) < Math.abs(b[0] - t)) b = q; return b[1]; };
-    const A = run(120, plan), B = run(20, plan); let d = 0; for (let t = 0.1; t < 2.5; t += 0.1) d = Math.max(d, Math.abs(at(A, t) - at(B, t)));
-    let jerk = 0, over = 0; for (let i = 2; i < A.length; i++) { jerk = Math.max(jerk, Math.abs(A[i][1] - 2 * A[i - 1][1] + A[i - 2][1]) * 120 * 120); over = Math.max(over, Math.abs(A[i][1]) - 1); }
-    out.push(`${name}: 20 and 120 fps differ by at most ${(d * 100).toFixed(1)}%, past the end by ${(over * 100).toFixed(2)}%, hardest push ${jerk.toFixed(0)}/s2`); if (d > 0.06) fails.push(name + ': not the same at 20 fps'); if (over > 0.01) fails.push(name + ': swings past');
-  }
-  return { out, fails };
-});
-let bad = 0; for (const q of [r, m]) { q.out.forEach((s) => console.log('  ' + s)); q.fails.forEach((s) => { bad++; console.log('  FAIL ' + s); }); }
+}, how);
+let bad = 0; r.out.forEach((s) => console.log('  ' + s)); r.fails.forEach((s) => { bad++; console.log('  FAIL ' + s); });
 console.log(bad ? `${bad} FAILED` : 'all ok'); await Promise.race([close(), new Promise((q) => setTimeout(q, 1500))]); process.exit(bad ? 1 : 0);

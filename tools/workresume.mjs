@@ -25,7 +25,7 @@ await ev((job) => { const G = __G, T = G.tower; document.getElementById('startBt
   const f = { generator: ['fuelValve', 'sealed', 'say.fuel', 'say.shut', 'obj.in'], wall: ['sealed', 'power', 'obj.in', 'obj.gen', 'obj.lift', 'say.walled', 'say.bar'], roof: ['power', 'sealed', 'proof', 'obj.in', 'obj.gen', 'obj.lift', 'obj.proof', 'obj.office'] }[job]; for (const k of f) G.setFlag(k);
   if (job === 'generator') { gen_().fuel = 1; } if (job === 'wall') G.give('crowbar', 'Crowbar', ''); if (job === 'roof') G.roofST.on = true; G.game.tp(...J.stand); }, JOB);
 await sleep(800);
-const up = async () => { await M.up(); for (const k of ['KeyE', 'KeyQ', 'KeyW', 'Space']) await K.up(k); };
+const up = async () => { await M.up(); for (const k of ['KeyE', 'KeyW', 'Space']) await K.up(k); };
 const enter = async () => { await up(); await ev(() => { const it = __G.interact.items.find((q) => J.find(q) && (!q.enabled || q.enabled())), q = it && (typeof it.pos === 'function' ? it.pos() : it.pos); if (q) __G.game.aim(q.x, q.y, q.z); }); /* (looking at it) */ await sleep(200); await K.down('KeyE'); const ok = await page.waitForFunction(() => !!__G.atWork, null, { timeout: 6000, polling: 30 }).then(() => true, () => false); await K.up('KeyE'); must(ok, 'E takes it up from where you stand', ok ? undefined : await ev(() => ({ me: __G.player.pos.toArray(), yaw: __G.player.yaw, target: __G.interact.target && __G.interact.target.verb }))); return ok; };
 // away in the middle, and back
 const cut = async (when) => {
@@ -49,12 +49,13 @@ const openPad = async () => {
   must(await get(() => !document.body.classList.contains('working') && !__G.input.padUp && !__G.input.workTouch), 'nothing of it left on the screen'); await enter(); await sleep(600); must(await get(() => { const a = __G.atWork; return !!a && !a.pad.up && a.pad.k === 0 && a.pad.group.position.distanceTo(__G.cam.position) > 0.5; }), "  and the notepad's back where it hangs"); await up(); await ev(() => __G.atWork && __G.atWork.leave()); await sleep(200);
 };
 if (JOB === 'generator') {
+  const hand = (v) => ev((v) => { const P = gen_().panel; if (P.open) P.hand = v; }, v), M = { down: () => hand(true), up: () => hand(false) }, press = async (f, s) => { await M.down(); const ok = await wait(f, s); await M.up(); return ok; }; // (harness.mjs, genHand)
   const pump = async (n) => { for (let i = 0; i < n && await get(() => gen_().st === 0); i++) { await M.down(); await sleep(560); await M.up(); await sleep(430); } };
-  const run = async (until) => { let on = false; for (let i = 0; i < 4000; i++) { const [hz, st, good] = await get(() => [gen_().hz, gen_().st, gen_().good]); if (st !== 2 || good >= until) break; const w = hz < 60; if (w !== on) { on = w; await (w ? M.down() : M.up()); } await sleep(12); } await M.up(); };
+  const run = async (until) => { let on = false; for (let i = 0; i < 4000; i++) { const [hz, st, good] = await get(() => [gen_().hz, gen_().st, gen_().good]); if (st !== 2 || good >= until) break; on = hz < 60; await (on ? M.down() : M.up()); await sleep(12); } await M.up(); };
   await enter(); await sleep(90); await cut('just stepping up to it');
   await openPad();
   await enter(); await sleep(600); await pump(1); await M.down(); await sleep(250); await cut('the lever half way down');
-  await enter(); await sleep(600); await pump(1); await K.down('KeyQ'); await sleep(500); await cut('looking round, two pulls in');
+  await enter(); await sleep(600); await pump(1); await cut('two pulls in');
   await enter(); await sleep(600); await pump(9); must(await get(() => gen_().st === 1), 'primed'); await cut('primed, the last pull just done');
   await enter(); await sleep(600); must(await press(() => gen_().st === 2, 30), 'it catches'); await run(3); must(await get(() => gen_().st === 2 && gen_().good > 1), 'and runs, half way to steady', await get(() => gen_().good)); await cut('running, not yet steady');
   must(await get(() => gen_().p === 1 && gen_().fuel > 0.99), 'fuel and pressure are still there: only the cranking is to do again'); await enter(); await sleep(600); must(await press(() => gen_().st === 2, 30), 'it catches again'); await run(9); must(await get(() => gen_().st === 3), 'steady this time'); await sleep(900); await cut('steady, before the breaker');
@@ -66,7 +67,7 @@ if (JOB === 'generator') {
   await openPad();
   await enter(); await sleep(600); await swing(); await M.down(); await sleep(400); await cut('one hit in, the next drawn back');
   await enter(); await sleep(600); await M.down(); await sleep(620); await M.up(); await wait(() => J.done().d > 0.35, 3); await cut('the moment a hit lands');
-  await enter(); await sleep(600); await swing(); await K.down('KeyQ'); await sleep(500); await cut('looking round, three hits in');
+  await enter(); await sleep(600); await swing(); await cut('three hits in');
   await enter(); await sleep(600); for (let i = 0; i < 9 && (await D()).d < 1; i++) await swing(); await cut('all of it loose');
   await enter(); await sleep(600); await press(() => J.done().pulls === 1, 5); await sleep(450); await press(() => J.done().pulls === 2, 5); await sleep(450); await M.down(); await sleep(500); await cut('leaning on the last side');
   await enter(); await sleep(600); await press(() => J.done().pulls === 3, 5); await cut('the last side just off');
@@ -75,12 +76,12 @@ if (JOB === 'generator') {
   await openPad();
   await enter(); await sleep(600); await M.down(); await sleep(700); await cut('on its way up, the lever held');
   await enter(); await sleep(600); await press(() => __G.roofST.s >= 1.5, 6); await sleep(200); await M.down(); await wait(() => __G.roofST.s > 3, 12); await M.up(); await sleep(120); await cut('swinging out, just let go');
-  await enter(); await sleep(600); await M.down(); await sleep(500); await M.up(); await K.down('KeyQ'); await sleep(500); await cut('looking round');
+  await enter(); await sleep(600); await M.down(); await sleep(500); await M.up(); await cut('stopped a moment');
   await enter(); await sleep(600);
 }
 if (JOB === 'roof') {
   const go = async (to) => { let on = 0; for (let i = 0; i < 6000; i++) { const [s, w, a, dep, trip] = await get(() => { const R = __G.roofST; return [R.s, R.w, Math.hypot(R.q, R.qv / 2.4), R.deployed, R.trip]; }); if (dep || s >= to) break; const k = trip ? 0 : s < 1.5 ? 1 : s < 6.5 ? (s < 4.5 || w < 0.12 ? 2 : 0) : a < 0.08 || s > 6.6 ? 3 : 0, was = on; on = k; if (k !== was) { await M.up(); if (k) { await sleep(60); await M.down(); } } await sleep(12); } };
   await go(7.6); await cut('nearly down, the lever held'); must(await get(() => !__G.roofST.deployed), 'not down yet'); await enter(); await sleep(600); await go(99); await M.up(); await cut('down, that moment');
 }
-must(await wait(() => J.over(), 6), 'finished', await get(() => J.done())); await sleep(1500); must(await get(() => !J.over() || !__G.interact.items.some((q) => J.find(q) && q.enabled())), "and there's nothing left to do there"); const c = await get(() => clear()); must(!c.atWork && !c.body, 'standing free', c);
+must(await wait(() => J.over(), 6), 'finished', await get(() => J.done())); await wait(() => !__G.atWork, 15); must(await get(() => !J.over() || !__G.interact.items.some((q) => J.find(q) && q.enabled())), "and there's nothing left to do there"); const c = await get(() => clear()); must(!c.atWork && !c.body, 'standing free', c);
 console.log(bad ? `${bad} FAILED` : 'all ok'); await close(); process.exit(bad ? 1 : 0);

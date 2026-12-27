@@ -1,6 +1,6 @@
 // The notepads kept at the three jobs done by hand (src/game/jotter.js): each is on the screen while you work, a click or a tap
 // brings it up big enough to read, and while it's up nothing gets done and nothing's paused; a click, letting go after
-// holding on to it, or looking round puts it back; the X still takes you off; everything fits on the page; no instructions on the
+// holding on to it  puts it back; the X still takes you off; everything fits on the page; no instructions on the
 // screen anywhere. At a computer's size and a small phone's.
 // usage: npm run dev && CHROME_PATH=... NO_DRAW=1 node tools/jotter.mjs [sizes]     (about a minute; sizes: a dozen more screens)
 import { open } from './harness.mjs';
@@ -34,8 +34,8 @@ const all = process.argv.includes('sizes'); for (const [w, h, phone] of all ? [[
       if (!P.up) { must(false, `${name}: it stayed up`); continue; }
       const mid = [W * 0.45, H * 0.6]; down(...mid); sim(0.1); up(...mid); sim(0.7); must(!P.up && P.k < 0.02 && G.atWork === A, `${name}: another puts it back, and you're still at it`, [P.up, P.k]);
       if (!phone) { down(cx, cy); sim(0.8); must(P.up, `${name}: held, it stays up`); up(); sim(0.5); must(!P.up, `${name}: and goes when you let go`); }
-      down(cx, cy); sim(0.1); up(cx, cy); sim(0.5); must(P.up, `${name}: up again`); A.side = 1; sim(0.8); must(!P.up && A.peek > 0.9, `${name}: looking round puts it away`); A.side = undefined; sim(1.4);
-      down(cx, cy); sim(0.1); up(cx, cy); sim(0.8); const b = document.getElementById('workX').getBoundingClientRect(); must(b.left >= 0 && b.right <= W && b.top >= 0 && (!phone || b.right < W * 0.77), `${name}: the X is on the screen, at its corner (${[b.left, b.top].map(Math.round)})`);
+      down(cx, cy); sim(0.1); up(cx, cy); sim(0.5); must(P.up, `${name}: up again`); down(...mid); sim(0.1); up(...mid); sim(0.7);
+      down(cx, cy); sim(0.1); up(cx, cy); sim(0.8); const b = document.getElementById('workX').getBoundingClientRect(); must(b.left >= 0 && b.right <= W && b.top >= 0, `${name}: the X is on the screen, at its corner (${[b.left, b.top].map(Math.round)})`);
       down((b.left + b.right) / 2, (b.top + b.bottom) / 2); sim(0.1); up((b.left + b.right) / 2, (b.top + b.bottom) / 2); must(!G.atWork && !G.player.camAnim, `${name}: and still takes you off, in one`); sim(1); must(P.k === 0, `${name}: the pad's back where it hangs`, P.k);
     }
     return { out, fails };
