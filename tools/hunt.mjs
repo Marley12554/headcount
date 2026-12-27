@@ -1,8 +1,8 @@
 // The monster's rounds, eyes, ears and chases, each checked in the real game run fast.
-//   node tools/hunt.mjs patrol|sight|sound|chase|hide|search  (all of them with nothing named)     seed=N mins=N log
+//   node tools/hunt.mjs patrol|sight|sound|chase|hide|search|touch  (all of them with nothing named)     seed=N mins=N log
 import { open } from './harness.mjs';
 const A = process.argv.slice(2), has = (k) => A.includes(k), num = (k, d) => { const q = A.find((a) => a.startsWith(k + '=')); return q ? +q.split('=')[1] : d; };
-const parts = A.filter((a) => /^[a-z]+$/.test(a) && a !== 'log'), all = ['patrol', 'sight', 'sound', 'chase', 'hide', 'search'], run = parts.length ? parts : all;
+const parts = A.filter((a) => /^[a-z]+$/.test(a) && a !== 'log'), all = ['patrol', 'sight', 'sound', 'chase', 'hide', 'search', 'touch'], run = parts.length ? parts : all;
 const { ev, close } = await open({ w: 320, h: 180 });
 await ev((seed) => {
   window.requestAnimationFrame = () => 0; let s = seed; Math.random = () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -93,6 +93,20 @@ const T = {
       return { n, got };
     });
     console.log(`${r.got >= r.n * 0.8 ? 'ok  ' : 'FAIL'} out of a hiding place in front of it: on to you ${r.got} of ${r.n}`);
+  },
+  // walked into, from any side and whatever it's at: it's on you. And with a wall, a pane or a shut door between, however near: it can't take you
+  async touch() {
+    const r = await ev(() => {
+      const G = __G, mo = G.monster, B = mo.brain, p = G.player, res = []; const spots = mo.candidates(1).all.filter((c) => G.world.floors.get(1).grid.clear[G.world.floors.get(1).grid.si(Math.floor(c[0] * 5), Math.floor(c[1] * 5))] > 5);
+      for (const plan of ['patrol', 'search', 'investigate', 'fed']) for (let k = 0; k < 4; k++) { const c = spots[(k * 211 + plan.length * 37) % spots.length], a = k * Math.PI / 2, x = c[0] + Math.sin(a) * 1.4, z = c[1] + Math.cos(a) * 1.4; if (!G.world.floors.get(1).grid.walkLine(c[0], c[1], x, z)) continue;
+        fresh(1, x, z, a); put(1, c[0], c[1], a + Math.PI * (k % 2)); if (plan !== 'patrol') { B.believe({ who: 'player', where: 'floor', level: 1, x: c[0], y: 4, z: c[1], kind: 'heard', vx: 0, vz: 0 }); B.setPlan(plan, 'test', { force: true, b: B.k.belief, from: G.t }); } let t = 0; while (t < 8 && mo.state !== 'kill') { p.yaw = Math.atan2(-(mo.pos.x - p.pos.x), -(mo.pos.z - p.pos.z)); G.input.keys = { KeyW: true }; G.game.sim(1 / 30); t += 1 / 30; } G.input.keys = {}; res.push([plan, k, mo.state === 'kill' ? +t.toFixed(1) : null]); }
+      // the other side of something
+      const thru = []; let n = 0;
+      for (const L of [-1, 0, 1, 2]) { const f = G.world.floors.get(L), g = f.grid, C = mo.candidates(L).wall; for (let i = 0; i < C.length && n < 60 * (L + 2); i += 7) { const a = C[i]; for (let q = 0; q < 8; q++) { const b = [a[0] + Math.sin(q * Math.PI / 4) * 0.95, a[1] + Math.cos(q * Math.PI / 4) * 0.95], si = g.si(Math.floor(b[0] * 5), Math.floor(b[1] * 5)); if (!g.walk[si] || !g.losBlocked(a[0], 1.45, a[1], b[0], 1.45, b[1])) continue; n++;
+        fresh(L, b[0], b[1], 0); put(L, a[0], a[1], Math.atan2(b[0] - a[0], b[1] - a[1])); B.believe({ who: 'player', where: 'floor', level: L, x: b[0], y: L * 4, z: b[1], kind: 'seen', vx: 0, vz: 0 }); B.lastSee = G.t; B.hunt('player', 'test'); mo.mode = 'chase'; B.setMode('chase'); const q0 = [mo.pos.x, mo.pos.z]; for (let t = 0; t < 0.6 && mo.state !== 'kill'; t += 1 / 30) G.game.sim(1 / 30); if (mo.state === 'kill' && g.losBlocked(mo.pos.x, 1.45, mo.pos.z, b[0], 1.45, b[1]) && Math.hypot(mo.pos.x - q0[0], mo.pos.z - q0[1]) < 0.3) thru.push([L, ...a, ...b].map((v) => +v.toFixed(1)).join()); break; } } }
+      return { res, n, thru };
+    });
+    const miss = r.res.filter((q) => q[2] === null); console.log(`${miss.length ? 'FAIL' : 'ok  '} walked into: taken ${r.res.length - miss.length} of ${r.res.length} ${JSON.stringify(miss)}`); console.log(`${r.thru.length ? 'FAIL' : 'ok  '} through a wall, a pane or a shut door: ${r.thru.length} of ${r.n} ${r.thru.slice(0, 6).join(' | ')}`);
   },
 };
 for (const k of run) { if (!T[k]) continue; const t = Date.now(); await T[k](); console.log(`(${k}: ${((Date.now() - t) / 1000).toFixed(0)} s)`); if (has('log')) console.log((await ev(() => __G.monster.brain.log.slice(-60))).join('\n')); }

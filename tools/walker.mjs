@@ -128,7 +128,7 @@ export const walk = ([mode, seed, mins, clyde, floor, power, tower, climb, react
     // out of the safe room, down through one of the low ways (the nearer to nothing in particular: either)
     const leave = () => { const k = { KeyW: true, KeyC: true }, w = rnd() < 0.5 ? [[34.4, 29.5], [37.2, 29.5]] : [[30.4, 29.5], [28, 29.6]]; for (const [x, z] of [...(p.pos.z > 32 ? [[30.6, 33.4], [30.8, 31.6]] : []), ...w]) if (!step(x, z, k, 0.35, 12)) return false; return true; };
     // the generator, by hand: the panel, dry; the valve; back; and the job, reading each control first, looking round now and then
-    // (first.gen === false: the power just comes on). See sneakup.mjs for this by itself
+    // (first.gen === false: the power just comes on).
     const z_ = () => (p.zone && p.zone.kind === 'floor' ? p.zone.level : null);
     const genJob = () => {
       const f = G.world.floors.get(-1), gen = f.gen, P = gen && gen.panel; if (first.gen === false || !P) return false; const d = f.doors.find((q) => q.name === 'gen'); if (d) d.lock = null;
@@ -144,7 +144,7 @@ export const walk = ([mode, seed, mins, clyde, floor, power, tower, climb, react
       P.side = undefined; P.hand = undefined; if (ok()) { idle(2.5); if (P.open) P.leave(); } return gen.st >= 4;
     };
     // the two jobs further up, by hand (first.work === false: neither): through a boarded-up wall on the people floor, and the
-    // platform on the roof. Looking round now and then, more when something's there. See workup.mjs for these by themselves
+    // platform on the roof. Looking round now and then, more when something's there.
     const byHand = (hand, done, secs, stage) => { const a = G.atWork; if (!a) return false; const t9 = G.t, R = (a, b) => a + rnd() * (b - a); let next = G.t + R(2.5, 8), until = 0, side = 0, lastS = rnd() < 0.5 ? 1 : -1, seen = false, rd = first.pad === false ? 0 : R(13, 20), rs = 0; next += rd; if (rd) secs += 40; FR.at = FR.at || {};
       while (!done() && a.open && G.t - t9 < secs && G.state === 'play' && mo.state !== 'kill') { FR.working = true; if (scared()) { a.side = undefined; a.hand = undefined; FR.working = false; a.leave(); FR.ran = (FR.ran || 0) + 1; flee(); return false; } if (first.pad !== false && stage() !== rs) { rs = stage(); rd = Math.max(rd, R(2, 4)); }
         if (false /* nobody can look round from it any more: see 'escape' */) { side = lastS = -lastS; until = G.t + R(1, 1.7); FR.wlooks = (FR.wlooks || 0) + 1; seen = false; } a.side = side;
