@@ -339,8 +339,22 @@ export function wallMount(g, x, y, z, off = 0.02, reach = 0.9) {
 }
 
 // lit troffers that only come back on emergency power
-export function powerTroffers(floor, B, list, { intensity = 1.4, dist = 7, flicker = 'buzz' } = {}) {
-  for (const [x, z, fl] of list) {
+// `rows`: the ceiling's own grid of dead panels (first cell, step), where it has one. A powered panel takes the nearest place in
+// it, light and all, instead of hanging a metre off the row it was meant to be part of
+export function powerTroffers(floor, B, list, { intensity = 1.4, dist = 7, flicker = 'buzz', rows = null } = {}) {
+  const taken = new Set();
+  const inRow = (x, z) => {
+    const g = floor.grid, { x0, z0, x1, z1, s } = rows; let best = null, bd = 3.2;
+    if (x < x0 || x > x1 + 1 || z < z0 || z > z1 + 1) return [x, z];
+    for (let cz = z0 + 1; cz <= z1; cz += s) for (let cx = x0 + 1; cx <= x1; cx += s) {
+      const d = Math.hypot(cx + 0.5 - x, cz + 0.5 - z);
+      if (d < bd && !taken.has(cx + ',' + cz) && (g.ch(cx, cz) === '.' || g.ch(cx, cz) === 'p') && !g.losBlocked(x, 2.2, z, cx + 0.5, 2.2, cz + 0.5, { ignoreDyn: true })) { bd = d; best = [cx, cz]; }
+    }
+    if (!best) return [x, z];
+    taken.add(best + ''); return [best[0] + 0.5, best[1] + 0.5];
+  };
+  for (let [x, z, fl] of list) {
+    if (rows) [x, z] = inRow(x, z);
     P.troffer(B, x, floor.grid.ceil, z, { lit: true });
     floor.fixture({ x, y: floor.grid.ceil - 0.25, z, color: 0xe8eeff, intensity: intensity * 7, dist: dist * 1.3, on: () => G.flag('power'), flicker: fl || flicker });
   }

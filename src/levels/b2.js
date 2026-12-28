@@ -580,7 +580,7 @@ export const b2 = {
 
     // ---------------- lights ----------------
     // (the stair door's exit sign and glow come from coreDressing; the lone green glows are gone)
-    powerTroffers(floor, B, [[20, 10.5], [15, 15], [15, 25.5], [26, 25.5], [35, 25.5, 'dying'], [35, 16], [22, 4], [6, 6], [38, 8.5], [5, 20], [5, 30], [20, 30.5], [44, 15]], { dist: 7, intensity: 1.0 });
+    powerTroffers(floor, B, [[20, 10.5], [15, 15], [15, 25.5], [26, 25.5], [35, 25.5, 'dying'], [35, 16], [22, 4], [6, 6], [38, 8.5], [5, 20], [5, 30], [20, 30.5], [44, 15]], { dist: 7, intensity: 1.0, rows: { x0: 12, z0: 0, x1: 34, z1: 34, s: 4 } });
     emergency(floor, B, 30.2, 2.6, 10.8, -Math.PI / 2, { dist: 7 });
     emergency(floor, B, 19.0, 2.6, 24.5, Math.PI, { dist: 7, flicker: 'dying' });
     floor.troffers(12, 0, 46, 34, { sx: 4, sz: 4, avoid: (x, z) => x > 29 || (x > 17 && x < 30 && z > 12 && z < 24) });

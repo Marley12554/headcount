@@ -268,7 +268,7 @@ export function dressWing(floor, B, g) {
   floor.beamOver = [5, 29]; // (the structure check: no columns wanted at z 35 between these)
   kitchen(floor, B, g); cafe(floor, B, g); lockers(floor, B, g); halls(floor, B, g); backDoor(floor, B, g); displays(floor, B);
   // ceiling lights over the wing: dead ones (the ones with power are in the lobby's own list)
-  for (const [x, z] of [[9.5, 30.0], [15.5, 30.0], [25.5, 30.0], [7.0, 37.5], [27.95, 36.5], [2.5, 38.5], [13.5, 40.5], [19.5, 40.5], [25.5, 40.5], [18.5, 34.6], [10.4, 36.3], [13.0, 33.0]]) P.troffer(B, x, g.ceil, z);
+  for (const [x, z] of [[9.5, 30.0], [15.5, 30.0], [27.5, 30.0], [7.0, 37.5], [27.95, 36.5], [2.5, 38.5], [13.5, 40.5], [19.5, 40.5], [25.5, 40.5], [18.5, 34.6], [12.2, 36.8], [12.2, 32.2]]) P.troffer(B, x, g.ceil, z);
   emergency(floor, B, 8.2, 2.5, 34.0, FW, { dist: 7, intensity: 1.2 });
 }
-export const WING_LIGHTS = [[21.5, 30.0], [12.6, 34.9], [22.4, 34.6], [22.5, 40.5], [8.5, 40.5], [7.0, 33.0]];
+export const WING_LIGHTS = [[21.5, 30.0], [12.2, 34.5], [22.4, 34.6], [22.5, 40.5], [8.5, 40.5], [7.0, 33.0]];

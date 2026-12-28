@@ -400,7 +400,8 @@ export const lobby = {
     exitFixture(floor, 47 - 0.5, 2.95, 8.9);
     P.exitSign(B, 47.375, 2.86, 8.5, Math.PI / 2); // over the side door, on the wall above the shutter housing
     P.exitSign(B, 24.0, 2.55, 0.625, Math.PI); exitFixture(floor, 24.0, 2.45, 0.9); // over the front doors
-    powerTroffers(floor, B, [[24, 10.5], [12, 6], [36, 6], [24, 2.4, 'dying'], [14, 25.5], [32, 25.5], [5, 16.5], [38, 31], [38, 17], ...WING_LIGHTS], { dist: 8, intensity: 1.2 });
+    powerTroffers(floor, B, [[24, 10.5], [12, 6], [36, 6], [24, 2.4, 'dying'], [14, 25.5], [32, 25.5], [5, 16.5], [38, 31], [38, 17]], { dist: 8, intensity: 1.2, rows: { x0: 0, z0: 0, x1: 46, z1: 34, s: 4 } });
+    powerTroffers(floor, B, WING_LIGHTS, { dist: 8, intensity: 1.2 });
     floor.troffers(0, 0, 46, 34, { sx: 4, sz: 4, avoid: (x, z) => (x > 17 && x < 30 && z > 12 && z < 24) || (x < 30 && z > 28) });
     // ---------------- shutters ----------------
     buildShutters(floor, B, g);
