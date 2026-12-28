@@ -95,11 +95,14 @@ export class Hulk {
     this.buildHead(); this.buildBadges();
     this.speed = 0; this.gait = 'walk'; this.mode = 'patrol'; this.t = Math.random() * 50; this.cyc = 0;
     this.crouch = 0; this.stoop = 0; this.duck = 0; this.tilt = 0; this.jaw = 0; this.bite = 0; this.roar = 0; this.lunge = 0; this.rip = 0; this.sniff = 0; this.push = 0; this.voice = 0; this.breath = -1; this.variant = 'grin';
+    // down at a low opening, its head through it (brain.js, doDen). den: how far down; w: how far ahead the wall is; in: how far past the middle of it
+    // its head is; hx, hy: where in the opening; claw: which arm's through (0 none), and where its wrist is; scream
+    this.den = 0; this.low = { w: 0.95, in: -0.5, hx: 0, hy: 0.64, scream: 0, claw: 0, x: 0, y: 0.4, z: 0 };
     this.headGoal = null; this.look = V(); this.lookW = 0; this.pitchMax = 1.0; this.yawMax = 1.25; this._yaw = 0; this._pitch = 0; this.headTurnRate = 0;
     this.arms = [{ sx: 1, n: 'R', s: -1, mode: 'hang', grip: 0, target: V(), pole: V(), elbow: null }, { sx: -1, n: 'L', s: 1, mode: 'hang', grip: 0, target: V(), pole: V(), elbow: null }];
     for (const a of this.arms) { a.wr = A3(J['wr' + a.n]); a.hd = V(0, -1, 0); a.cl = 0.35; }
     this.limbs = {}; for (const k in LIMB) this.limbs[k] = { ...LIMB[k], name: k, at: V(), from: V(), down: true, u: 0, step: 0 };
-    this.k = { run: 0, lean: 0.1, hy: J.hips[1], roll: 0, sq: 0, shift: 0, roar: 0, sniff: 0, dip: 0, dipV: 0, jaw: 0, reach: 0, rip: 0, push: 0 };
+    this.k = { run: 0, lean: 0.1, hy: J.hips[1], roll: 0, sq: 0, shift: 0, roar: 0, sniff: 0, dip: 0, dipV: 0, jaw: 0, reach: 0, rip: 0, push: 0, den: 0, din: -0.5, dhx: 0 };
     this.head = V(); this.faceP = V(); this.fresh = true; this.twitch = { t: 3, y: 0, r: 0 }; this.prev = V();
     this.s = { face: { position: this.faceP } }; // (where its face is, for whoever looks for it there)
   }
@@ -190,6 +193,7 @@ export class Hulk {
     // a shutter jammed part way down, or a door: down and in, to fit
     { const B = mo && mo.brain, f = mo && mo.floor, d = B && B.where === 'floor' && f && f.lows ? nearLow(f, R.position.x, R.position.z) : 9; this.duck = damp(this.duck, clamp((1.3 + sp * 0.16 - d) / 0.6, 0, 1), 12, dt); }
     const low = Math.max(this.duck, this.crouch * 0.6), S = this.surfaces();
+    const dn = D1('den', this.den, this.den > k.den ? 7 : 11), O = this.low, din = D1('din', O.in, 9), dhx = D1('dhx', O.hx, 5); // (all the way down on its hands: its trunk level, its head out ahead)
     // how much room there is either side of it: it turns a shoulder into a narrow place, and keeps off the wall
     this.roomT = (this.roomT || 0) - dt; if (this.roomT <= 0) {
       this.roomT = 0.08; this.roomL = this.roomR = 1.2; if (S) for (const [n, s] of [['roomL', 1], ['roomR', -1]]) for (const f of [-0.15, 0.3]) { const h = S.grid.raycast(R.position.x + sy * f, R.position.y + 1.3 - S.fy, R.position.z + cy * f, cy * s, 0, -sy * s, 1.2); if (h) this[n] = Math.min(this[n], h.t); }
@@ -204,7 +208,7 @@ export class Hulk {
     let up = 0, sup = 0;
     for (const n in this.limbs) {
       const L = this.limbs[n], off = P[n]; if (!L.pos) L.pos = V(); if (off === undefined) { L.down = true; continue; }
-      const nar = 1 - sq * 0.45, hx = (L.foot ? lerp(0.19, 0.22, run) : 0.36) * L.s * K * nar + shift, hz = (L.foot ? (running ? 0.12 : 0) : 0.72) * K, stay = P.duty * len / Math.max(0.7, sp), home = toW(tv.set(hx, 0, hz), V());
+      const nar = 1 - sq * 0.45, hx = (L.foot ? lerp(lerp(0.19, 0.22, run), 0.33, dn) : 0.36) * L.s * K * nar + shift, hz = (L.foot ? lerp(running ? 0.12 : 0, -0.42, dn) : 0.72) * K, stay = P.duty * len / Math.max(0.7, sp), home = toW(tv.set(hx, 0, hz), V());
       if (fresh) { L.at.copy(home); L.at.y = this.ground(home.x, R.position.y, home.z); L.pos.copy(L.at); L.down = true; L.step = 0; }
       const f = (((this.cyc + off) % 1) + 1) % 1, stance = f < P.duty;
       if (moving || !L.down && !L.step) {
@@ -221,13 +225,13 @@ export class Hulk {
     // ---- the trunk, hung off that. Every footfall goes up through it
     k.dipV += (-k.dip * 160 - k.dipV * 16) * dt; k.dip = clamp(k.dip + k.dipV * dt, -0.16, 0.08); const ph = this.cyc * Math.PI * 2, gal = run * ss(2, 5, sp);
     const br = Math.sin(t * (run > 0.4 ? 7 : 1.55)) * (0.5 + 0.5 * (this.voice || 0)), roll = D1('roll', moving && !running ? sup * 0.085 : 0, 6);
-    let lean = lerp(0.36, 1.02, run) - roar * 0.55 + sn * 0.30 + (this.stoop * 0.30 + low * 0.75) * (1 - run * 0.7) + reach * 0.25 + rip * 0.2 + (caught ? 0.04 - (this.closeIn || 0) * 0.5 : 0); lean = D1('lean', lean, roar > 0.1 ? 16 : 8) + gal * 0.13 * Math.sin(ph + 0.6);
-    const hy = D1('hy', J.hips[1] * lerp(0.955, 0.80, run) + roar * 0.05 - sn * 0.10 - low * 0.42 - this.stoop * 0.10 * (1 - run), 9) + k.dip + gal * 0.07 * Math.sin(ph + 2.2) + br * 0.006;
+    let lean = lerp(0.36, 1.02, run) - roar * 0.55 + sn * 0.30 + (this.stoop * 0.30 + low * 0.75) * (1 - run * 0.7) + reach * 0.25 + rip * 0.2 + (caught ? 0.04 - (this.closeIn || 0) * 0.5 : 0); lean = lerp(D1('lean', lean, roar > 0.1 ? 16 : 8) + gal * 0.13 * Math.sin(ph + 0.6), 1.36 + (O.scream > 0 ? Math.sin(t * 37) * 0.012 * O.scream : 0), dn);
+    let hy = D1('hy', J.hips[1] * lerp(0.955, 0.80, run) + roar * 0.05 - sn * 0.10 - low * 0.42 - this.stoop * 0.10 * (1 - run), 9) + k.dip + gal * 0.07 * Math.sin(ph + 2.2) + br * 0.006; hy = lerp(hy, 0.47 + br * 0.008, dn);
     const tw = sq * 0.95 + (running ? 0 : -(this.limbs.footL.down ? 0 : 0.10) + (this.limbs.footR.down ? 0 : 0.10)) + gal * 0.10 * Math.sin(ph), Qh = this.Qh || (this.Qh = q1.clone()), Qc = this.Qc || (this.Qc = q1.clone()), Qs = this.Qs || (this.Qs = q1.clone());
     const Q = (o, y, x, z) => o.setFromAxisAngle(Y1, y).multiply(q1.setFromAxisAngle(X1, x)).multiply(q1.setFromAxisAngle(Z1, z));
     Q(Qh, tw * 0.5, lean * 0.45, -roll * 0.8); Q(Qs, tw * 0.75, lean * 0.75, roll * 0.3); Q(Qc, tw, lean, roll);
     const at = (Qx, from, to, o) => o.copy(tv.fromArray(J[to]).sub(tv2.fromArray(J[from]))).applyQuaternion(Qx), pt = this.pt || (this.pt = {}), g = (n) => pt[n] || (pt[n] = V());
-    g('hips').set(shift + roll * 0.25, hy, lerp(-0.02, -0.42, run) - sn * 0.12 - roar * 0.04);
+    g('hips').set(shift + roll * 0.25, hy, lerp(lerp(-0.02, -0.42, run) - sn * 0.12 - roar * 0.04, -0.22 + O.scream * 0.05, dn));
     at(Qh, 'hips', 'spine', g('spine')).add(pt.hips); at(Qs, 'spine', 'chest', g('chest')).add(pt.spine); at(Qc, 'chest', 'neck', g('neck')).add(pt.chest);
     for (const [n, q, p] of [['hips', Qh, pt.hips], ['spine', Qs, pt.spine], ['chest', Qc, pt.chest]]) { const b = this.bones[IX[n]]; b.position.copy(p); b.quaternion.copy(q); b.scale.setScalar(1); } this.bones[IX.chest].scale.set(1 + br * 0.018, 1, 1 + br * 0.03 + (this.voice || 0) * 0.03);
 
@@ -236,15 +240,16 @@ export class Hulk {
     const slack = this.variant === 'slack', def = tv3.set(Math.sin(t * 0.41) * 0.05 * (1 - run), lerp(-0.17, 0.08, run) + roar * 0.24 - sn * 0.22 - this.stoop * 0.05 - low * 0.12 - (slack ? 0.10 : 0), lerp(0.36, 0.40, run) + roar * 0.08).multiplyScalar(K).add(pt.neck), hp = g('head');
     let ly = 0, lp = 0; if (this.lookW > 0) { const l = toL(this.look, V()), hx = fresh ? def : hp; ly = Math.atan2(l.x - hx.x, l.z - hx.z); lp = Math.atan2(l.y - hx.y - 0.05, Math.hypot(l.x - hx.x, l.z - hx.z)); ly = clamp(ly, -this.yawMax, this.yawMax) * this.lookW; lp = clamp(lp, -this.pitchMax, this.pitchMax) * this.lookW; } else if (!still) { ly = Math.sin(t * 0.37) * 0.35 + Math.sin(t * 0.23 + 2) * 0.25; lp = -0.12 + Math.sin(t * 0.31) * 0.08; }
     if (slack) lp = -0.7; const kh = caught || roar > 0.2 ? 18 : this.mode === 'patrol' ? 4.5 : 9, dyw = ly - this._yaw; this._yaw += fresh ? dyw : dyw * (1 - Math.exp(-kh * dt)); this._pitch += (lp - this._pitch) * (fresh ? 1 : 1 - Math.exp(-kh * dt)); this.headTurnRate = Math.abs(dyw) * kh;
-    const shk = roar * 0.05 + (this.bite < 0 ? 0.03 : 0), Qf = this.Qf || (this.Qf = q1.clone()); Q(Qf, this._yaw + (caught ? 0 : this.twitch.y) + (Math.random() - 0.5) * shk, -this._pitch - roar * 0.15 + (Math.random() - 0.5) * shk, (this.tilt || 0) * 0.6 + (caught ? 0 : this.twitch.r) + Math.sin(t * 0.53) * 0.10 + (sn > 0.3 ? Math.sin(t * 5) * 0.05 : 0));
-    if (this.headGoal) def.copy(this.headGoal).sub(tv.copy(FACE).applyQuaternion(Qf)); if (fresh || this.headGoal && caught) hp.copy(def); else { const w = 1 - Math.exp(-(this.headGoal ? 12 : run > 0.3 ? 20 : 9) * dt); hp.lerp(def, w); }
+    const shk = roar * 0.05 + O.scream * dn * 0.055 + (this.bite < 0 ? 0.03 : 0), Qf = this.Qf || (this.Qf = q1.clone()); Q(Qf, this._yaw + (caught ? 0 : this.twitch.y) + (Math.random() - 0.5) * shk, -this._pitch - roar * 0.15 + (Math.random() - 0.5) * shk, (this.tilt || 0) * 0.6 + (caught ? 0 : this.twitch.r) + Math.sin(t * 0.53) * 0.10 + (sn > 0.3 ? Math.sin(t * 5) * 0.05 : 0));
+    if (dn > 0.02) def.lerp(tv.set(dhx, O.hy + Math.sin(t * 1.3) * 0.012, O.w + din), ss(0, 0.75, dn)); // (down first, and only then in under it)
+    if (this.headGoal) def.copy(this.headGoal).sub(tv.copy(FACE).applyQuaternion(Qf)); if (fresh || this.headGoal && caught) hp.copy(def); else { const w = 1 - Math.exp(-(this.headGoal ? 12 : run > 0.3 || dn > 0.5 ? 20 : 9) * dt); hp.lerp(def, w); }
     // (not in a wall, unless it's been told to put it there)
     if (S && !this.headGoal) this.keep(S, pt.chest, hp, 0.2, toW);
     // the neck, however far it has to go: it stretches a bit, and hangs between
     { const n2 = g('neck2'), d = tv.subVectors(hp, pt.neck), l = d.length() || 1e-3; n2.copy(pt.neck).addScaledVector(d, 0.52); const sag = Math.max(0, NECK * 0.98 - l) * 0.75; n2.y += sag * (roar > 0.3 ? -0.2 : 0.8) + 0.02; const s1 = V().subVectors(n2, pt.neck), s2 = V().subVectors(hp, n2), l1 = s1.length(), l2 = s2.length(); const side = tv.copy(X1).applyQuaternion(Qc).clone();
       this.put('neck', pt.neck, s1.normalize(), side).scale.set(1, 1, 1); this.put('neck2', n2, s2.normalize(), side); this.stretch('neck', l1 / (0.2418 * K)); this.stretch('neck2', l2 / (0.2283 * K)); }
     { const b = this.bones[IX.head]; b.position.copy(hp); b.quaternion.copy(Qf); // its jaw: a hand's breadth when it breathes, right down on its chest when it screams
-      let want = this.bite < 0 ? 1.15 : this.bite > 0 ? 0.05 : Math.max(roar * 1.1, reach * 0.8, rip * 0.7, this.jaw * 0.8, (this.voice || 0) * 0.55, this.mode === 'chase' ? 0.34 + 0.12 * Math.sin(ph) : 0.045 + br * 0.03); const jw = k.jaw = fresh ? want : damp(k.jaw, want, want > k.jaw ? 26 : 9, dt);
+      let want = this.bite < 0 ? 1.15 : this.bite > 0 ? 0.05 : Math.max(roar * 1.1, reach * 0.8, rip * 0.7, O.scream * dn * 1.2, this.jaw * 0.8, (this.voice || 0) * 0.55, this.mode === 'chase' ? 0.34 + 0.12 * Math.sin(ph) : 0.045 + br * 0.03); const jw = k.jaw = fresh ? want : damp(k.jaw, want, want > k.jaw ? 26 : 9, dt);
       const jb = this.bones[IX.jaw]; jb.quaternion.copy(Qf).multiply(q1.setFromAxisAngle(X1, jw * 0.80)); jb.position.copy(tv.fromArray(BONES[IX.jaw][1]).sub(tv2.fromArray(J.head)).add(tv3.set(0, -jw * 0.042 * K, jw * 0.012 * K))).applyQuaternion(Qf).add(hp); }
     toW(hp, this.head); toW(tv.copy(FACE).applyQuaternion(Qf).add(hp), this.faceP);
     { const gz = this.lookW > 0.1 ? toL(this.look, V()) : null; for (const e of this.eyes) { const p = V().copy(e.position).applyQuaternion(Qf).add(hp), d = gz ? V().subVectors(gz, p).normalize().applyQuaternion(q2.copy(Qf).invert()) : V(Math.sin(t * 0.7) * 0.1, 0, 1); d.z = Math.max(d.z, 0.75); d.normalize(); e.quaternion.setFromUnitVectors(Z1, d); } }
@@ -253,7 +258,7 @@ export class Hulk {
     for (const s of [1, -1]) {
       const n = s > 0 ? 'L' : 'R', L = this.limbs['foot' + n], hip = at(Qh, 'hips', 'hip' + n, g('hip' + n)).add(pt.hips), f = toL(L.pos, V()), air = L.down ? 0 : Math.sin(Math.PI * L.u), an = tv3.copy(f).clone(); an.y += ANK + air * 0.05; an.z -= 0.03;
       const far = an.distanceTo(hip), mx = (L_TH + L_SI) * 0.985; let heel = 0; if (far > mx && L.down) { heel = Math.min(0.24, (far - mx) * 1.5); an.y += heel; an.z += heel * 0.4; }
-      const kn = g('kn' + n), en = g('an' + n); this.ik(hip, an, L_TH, L_SI, V(s * 0.28, 0.1, 1), kn, en); const side = V(1, 0, -s * 0.25);
+      const kn = g('kn' + n), en = g('an' + n); this.ik(hip, an, L_TH, L_SI, V(lerp(s * 0.28, s * 0.95, dn), lerp(0.1, 0.3, dn), lerp(1, 0.45, dn)), kn, en); const side = V(1, 0, -s * 0.25);
       this.put('th' + n, hip, V().subVectors(kn, hip).normalize(), side); this.put('si' + n, kn, V().subVectors(en, kn).normalize(), side);
       const dr = tv.set(s * 0.10, -0.26 - (heel * 2.4 + (L.down ? 0 : (0.5 - L.u) * 1.0 + 0.15)), 1).normalize().clone(); this.put('ft' + n, en, dr, X1);
     }
@@ -271,10 +276,15 @@ export class Hulk {
         if (roar > 0.02) { w.lerp(tv.set(s * lerp(0.98, 0.62, sq), sh.y - 0.42 + (Math.random() - 0.5) * 0.03, 0.52), roar); hd.lerp(tv.set(s * 0.35, 0.55, 0.65), roar); cl = lerp(cl, 0.12, roar); snap = 16; pole.set(s * 0.6, -0.6, -0.5); }
         if (push > 0.02 && s < 0) { w.lerp(tv.set(s * 0.18, 1.35, 0.78), push); hd.lerp(tv.set(0, 0.9, 0.5), push); cl = lerp(cl, 0.05, push); snap = 26; }
         if (rip > 0.02) { const p = ss(0.75, 1, rip); w.lerp(tv.set(s * lerp(0.20, 0.55, p), lerp(1.45, 1.3, p), lerp(0.72, 0.60, p)), rip); hd.lerp(tv.set(0, 0.35, 0.9), rip); cl = lerp(0.2, 0.7, rip); snap = 24; }
+        if (dn > 0.02) { // one hand flat on the floor by the opening, taking its weight; the other the same, or in through it
+          w.lerp(tv.set(s * 0.56 * K, 0.30, Math.min(O.w, 1) - 0.30), dn); hd.lerp(tv.set(s * 0.1, -0.75, 0.65), dn); cl = lerp(cl, 0.12, dn); pole.set(s * 0.9, 0.5, -0.35);
+          const c = O.claw === s ? dn : 0; if (c > 0) { w.lerp(tv.set(O.x, O.y, O.w + O.z), c); hd.lerp(tv.set(0, -0.25, 1), c); cl = lerp(cl, O.grip || 0.2, c); snap = 15; pole.set(s * 0.5, 0.8, -0.2); }
+        }
         if (reach > 0.02) { w.lerp(tv.set(s * 0.30, 1.30, 0.98), reach); hd.lerp(tv.set(-s * 0.1, 0.15, 1), reach); cl = lerp(cl, 0.1, reach); snap = 26; pole.set(s * 0.9, -0.1, -0.2); }
       }
       if (fresh) a.wr.copy(w); else a.wr.lerp(w, 1 - Math.exp(-snap * dt)); a.hd.lerp(hd.normalize(), fresh ? 1 : 1 - Math.exp(-Math.min(snap, 18) * dt)).normalize(); a.cl = fresh ? cl : damp(a.cl, cl, 14, dt);
       if (S && a.mode !== 'ik') this.keep(S, pt.chest, a.wr, 0.12, toW);
+      if (dn > 0.5) { const m = 0.34 + Math.max(0, O.w - 0.18 - a.wr.z) * 1.6; a.wr.x = clamp(a.wr.x, -m, m); } // (through the opening, not through its frame)
       const el = g('el' + n), wr = g('wr' + n); this.ik(sh, a.wr, L_UP, L_FO, pole.normalize(), el, wr); if (S && a.mode !== 'ik') { const e0 = V().copy(el); this.keep(S, pt.chest, el, 0.1, toW); if (e0.distanceTo(el) > 0.01) { wr.copy(a.wr); } }
       const ud = V().subVectors(el, sh), fd = V().subVectors(wr, el), lu = ud.length(), lf = fd.length(); ud.normalize(); fd.normalize(); const side = V().crossVectors(ud, fd); if (side.lengthSq() < 1e-4) side.set(1, 0, 0); side.normalize(); if (side.x < 0) side.negate();
       this.put('up' + n, sh, ud, side); this.put('fo' + n, el, fd, side); this.stretch('up' + n, lu / L_UP); this.stretch('fo' + n, lf / L_FO);

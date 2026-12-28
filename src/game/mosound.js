@@ -131,6 +131,8 @@ export class MoSound {
     on('mon:hear', live((e) => { if (this.scene !== 'chase') this.say(`rattle${pick(0, 3)}`, { vol: 0.7 * lerp(0.7, 1, clamp(e.loud ?? 0.5)), over: this.mouthing && this.mouthing.vol < 1 }); }));
     on('mon:sniff', live(() => this.say(`sniff${pick(0, 2)}`, { vol: 0.85, over: true, rate: rr(0.92, 1.02) })));
     on('mon:door', live((e) => this.door(e)));
+    // its head in the room with you, and it can't get at you: everything it has, let out in there. (Its own detection scream, lower and slower)
+    on('mon:roar', live(() => { this.say('spot', { vol: 1.2, over: true, rate: rr(0.8, 0.86) }); this.accT = 0.7; }));
     on('mon:rip', live(() => { if (this.say('call2', { vol: 1, over: true, rate: 0.9 }) || 1) { this.put(`wrench${pick(0, 2)}`, this.feet.inp, { vol: 1 }); this.put('slam2', this.feet.inp, { vol: 0.8, delay: 0.06 }); } this.go('chase'); }));
     on('mon:lunge', live(() => this.say('call0', { vol: 0.9, over: true, rate: 1.12 })));
     on('mon:grab', live(() => { this.go('hush'); this.busyTil = this.t + 3; }));

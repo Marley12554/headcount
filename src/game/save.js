@@ -321,6 +321,7 @@ function putMonster(m, s, all) {
   if (WAS[plan]) { if (WAS[plan] === 'hunt' && K.belief) { B.enc = true; mo.prey = 'player'; B.setPlan('hunt', 'it was after you', { force: true, phase: 'chase', t0: G.t }); } else B.setPlan('patrol', 'where it was', { force: true }); return; }
   const q = pd || {}; delete q.lastTgt; if (plan === 'search') { delete q.at; }
   B.setPlan(plan, why, { ...q, force: true }); B.planT = planT || 0;
+  if (q.den && q.den.ph !== 'run' && q.den.ph !== 'down' && Number.isFinite(q.den.cx)) { const b = mo.body, w = q.den; b.den = b.k.den = 1; b.low.w = Math.max(0.6, (w.cx - mo.pos.x) * w.nx + (w.cz - mo.pos.z) * w.nz); b.low.in = b.k.din = -0.2; } // (down at the way into the safe room: so it still is)
   if (m.go && dest) {
     if (m.go.there) { B.legs = []; B.li = 0; B.dest = dest; } else B.go(dest, { speed: m.go.speed ?? 1.2, run: !!m.go.run, stopAt: m.go.stopAt ?? 0.45, stairs: m.go.via ? { via: unpack(m.go.via) } : null });
   }

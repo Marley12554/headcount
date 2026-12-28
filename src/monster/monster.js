@@ -218,7 +218,7 @@ export class Monster {
     if (s) this.react(dt, s);
     this.solid();
     // the head turns only so far on that neck: past that the body comes round
-    if (b.lookW > 0 && b.speed < 0.3 && !b.headGoal && this.state !== 'kill' && this.state !== 'take' && this.mode !== 'spot') {
+    if (b.lookW > 0 && b.speed < 0.3 && !b.headGoal && !b.den && this.state !== 'kill' && this.state !== 'take' && this.mode !== 'spot') {
       const want = Math.atan2(b.look.x - this.pos.x, b.look.z - this.pos.z);
       if (Math.abs(angDiff(this.yaw, want)) > 0.9) this.yaw = dampAngle(this.yaw, want, 2.2, dt);
     }
@@ -254,7 +254,7 @@ export class Monster {
     p.fear = damp(p.fear || 0, target, target > (p.fear || 0) ? 3 : 0.6, dt);
   }
   takePartner(pa) {
-    this.brain.onKill('clyde'); this.setState('take', { kind: 'take', pa, held: false });
+    const den = this.brain.pd.den && this.body.k.den > 0.25 ? this.brain.pd.den : null; this.brain.onKill('clyde'); this.setState('take', { kind: 'take', pa, held: false }); if (den) { const h = pa.headPos(tv3).y - pa.pos.y; this.haulFrom(den, pa.pos, h); this.enc.h = h; }
     pa.seized(this);
     emit('mon:grab', { who: 'clyde' });
   }
@@ -267,7 +267,8 @@ export class Monster {
   // the same as with you, seen from outside: hands on his shoulders, up off the floor, the scream in his face, his
   // head torn off, the rest of him dropped. Then it goes straight back to looking for you
   doTake(dt) {
-    const e = this.enc, b = this.body, pa = e.pa, t = this.t;
+    const e = this.enc, b = this.body, pa = e.pa, t = this.t - (e.pre || 0);
+    if (t < 0) { this.haul(pa.pos, () => {}, e.h); b.look.copy(pa.headPos(tv3)); b.lookW = 1; return; }
     b.speed = 0; b.gait = 'walk';
     const dx = this.pos.x - pa.pos.x, dz = this.pos.z - pa.pos.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
     if (!e.held) {
@@ -275,7 +276,7 @@ export class Monster {
       this.pos.x = pa.pos.x + ux * lerp(d, e.dist, Math.min(1, dt * 12));
       this.pos.z = pa.pos.z + uz * lerp(d, e.dist, Math.min(1, dt * 12)); b.closeIn = clamp((1.42 - e.dist) / 0.62, 0, 1);
       this.yaw = Math.atan2(-dx, -dz);
-      if (e.up === undefined) { const h = pa.headPos(tv3); e.up = this.headroom(h.x, h.y, h.z, K_RAISE); if (G.audio) G.audio.play('hit', { pos: { x: h.x, y: h.y, z: h.z }, vol: 0.5 }); }
+      if (e.said === undefined) { e.said = true; const h = pa.headPos(tv3); if (e.up === undefined) e.up = this.headroom(h.x, h.y, h.z, K_RAISE); if (G.audio) G.audio.play('hit', { pos: { x: h.x, y: h.y, z: h.z }, vol: 0.5 }); }
       pa.lift = e.up * smooth((t - C_LIFT) / (C_SCREAM - C_LIFT));
     }
     const h = pa.headPos(new THREE.Vector3()); h.y += e.held ? e.up : pa.lift;
@@ -425,7 +426,7 @@ export class Monster {
   // (in the safe room nothing of it reaches you, whatever else is going on)
   kill() {
     if (this.state === 'kill' || this.state === 'carry') return;
-    const p = G.player, sf = p.zone && p.zone.floor && p.zone.floor.safe; if (sf && p.pos.x > sf[0] && p.pos.x < sf[2] && p.pos.z > sf[1] && p.pos.z < sf[3]) return;
+    const p = G.player, sf = p.zone && p.zone.floor && p.zone.floor.safe, den = this.brain.pd.den && this.body.k.den > 0.25 ? this.brain.pd.den : null; if (!den && sf && p.pos.x > sf[0] && p.pos.x < sf[2] && p.pos.z > sf[1] && p.pos.z < sf[3]) return;
     const hid = G.hiding.inside; if (hid && G.hiding.release) G.hiding.release();
     this.brain.onKill('player');
     this.setState('kill', { kind: 'kill' });
@@ -441,7 +442,8 @@ export class Monster {
     let t = 0; const c0 = G.cam.position.clone(), fov0 = p.baseFov;
     this.enc.turn = this.openWay(e, tgtYaw); this.enc.dist = this.standOff(e, tgtYaw + this.enc.turn);
     this.enc.up = this.headroom(e.x, e.y, e.z, K_RAISE); this.enc.lift = 0;
-    const enc = this.enc; enc.from = this.pos.clone(); enc.where = this.brain.where;
+    const enc = this.enc; enc.from = this.pos.clone(); enc.where = this.brain.where; if (den) this.haulFrom(den, p.pos, p.eye);
+    const pre = enc.pre || 0;
     p.camAnim = (dt) => {
       t += dt;
       // your head wrenched round to it: fast, a touch past, and then held there. Nothing you do has any say in it (this sets
@@ -457,7 +459,7 @@ export class Monster {
       const pull = 0.035 * smooth(t / 0.3), pt = Math.atan2(f.y - eyeY, Math.max(0.05, fl - pull));
       p.pitch = lerp(pitch0, pt, kk);
       // the view closing in on the face, hard as the scream starts
-      const zoom = 1 - 0.1 * smooth(t / 0.25) - 0.16 * smooth((t - K_SCREAM) / 0.12), cf = fov0 * zoom; if (Math.abs(G.cam.fov - cf) > 0.01) { G.cam.fov = cf; G.cam.updateProjectionMatrix(); }
+      const zoom = 1 - 0.1 * smooth(t / 0.25) - 0.16 * smooth((t - pre - K_SCREAM) / 0.12), cf = fov0 * zoom; if (Math.abs(G.cam.fov - cf) > 0.01) { G.cam.fov = cf; G.cam.updateProjectionMatrix(); }
       const cam = G.cam, sh = p.shake || 0;
       cam.position.set(p.pos.x + fx / fl * pull, eyeY, p.pos.z + fz / fl * pull); if (k < 1) cam.position.lerp(c0, (1 - k) * (1 - k)); // (from wherever they were: over a panel, a note)
       cam.position.x += (Math.random() - 0.5) * sh; cam.position.y += (Math.random() - 0.5) * sh; cam.position.z += (Math.random() - 0.5) * sh;
@@ -472,7 +474,8 @@ export class Monster {
     if (G.director) G.director.onKill();
   }
   doKill(dt) {
-    const b = this.body, p = G.player, E = this.enc, t = this.t;
+    const b = this.body, p = G.player, E = this.enc, t = this.t - (E.pre || 0);
+    if (t < 0) { this.haul(p.pos, (y) => { p.eye = y; }, 1.55); p.encShake = 0.02; b.look.copy(this.eye(tv3)); b.lookW = 1; return; }
     b.speed = 0; b.gait = 'run';
     // a jolt as it takes hold, steady while it lifts you, and then the scream shakes everything
     p.encShake = t < 0.2 ? 0.03 : t < K_SCREAM ? 0.005 : lerp(0.02, 0.05, clamp((t - K_SCREAM) / (K_BLACK - K_SCREAM), 0, 1));
@@ -512,6 +515,28 @@ export class Monster {
       if (E.where === this.brain.where) this.pos.copy(E.from); // (it leaned in after you, or swung round with you: back on its feet where it stood)
       this.setState('carry', { kind: 'carry', black: true, away: null, blackT: 0 });
     }
+  }
+  // It has someone while it's down at a low opening (brain.js, doDen): before the rest of it, half a second of getting them out of
+  // there and itself up, all in one go. In the opening: dragged out along the floor by the shoulders, and up; out here with it: its
+  // head comes out of the hole and round to them. at: where they are; eye: how high their eyes are
+  haulFrom(w, at, eye) {
+    const E = this.enc, B = this.brain, [q, l] = B.denAt(w, at), inn = q > -0.45, out = inn ? { x: w.cx - w.nx * 0.95, z: w.cz - w.nz * 0.95 } : { x: at.x, z: at.z };
+    const a = inn ? Math.atan2(w.nx, w.nz) : Math.atan2(at.x - this.pos.x, at.z - this.pos.z), e = new THREE.Vector3(out.x, this.pos.y + 1.55, out.z); // (a: the way it'll be facing them)
+    const turn = this.openWay(e, a); E.turn = 0; E.dist = this.standOff(e, a + turn);
+    E.pre = inn ? 0.55 : 0.42; E.haul = { w, inn, x0: at.x, z0: at.z, e0: eye, out, a: a + turn, x: this.pos.x, z: this.pos.z, yaw: this.yaw, l }; E.up = this.headroom(e.x, e.y, e.z, K_RAISE); this.brain.pd.den = null;
+  }
+  haul(at, setEye, top) {
+    const E = this.enc, H = E.haul, b = this.body, O = b.low, u = clamp(this.t / E.pre, 0, 1), s = smooth(u), w = H.w; b.speed = 0; b.gait = 'walk'; b.bite = 0.9 * smooth(u); O.scream = 0; O.claw = 0; O.in = -0.4;
+    // them: along the floor and straight out through the opening first, and only then up
+    const k = smooth(u / 0.85), y = Math.min(H.e0, 0.8), ey = H.inn ? lerp(lerp(H.e0, y, smooth(u / 0.15)), top, smooth((u - 0.5) / 0.5)) : lerp(H.e0, top, s);
+    if (H.inn) { const m = smooth(u / 0.3) * (1 - 0), q0 = (H.x0 - w.cx) * w.nx + (H.z0 - w.cz) * w.nz, qq = lerp(q0, -0.95, k), l = H.l * (1 - m); at.x = w.cx + w.nx * qq + w.nz * l; at.z = w.cz + w.nz * qq - w.nx * l; } setEye(ey);
+    // it: back and up, to where it stands with them
+    const X = H.out.x - Math.sin(H.a) * E.dist, Z = H.out.z - Math.cos(H.a) * E.dist, g = smooth(H.inn ? u : (u - 0.12) / 0.88); this.pos.x = lerp(H.x, X, g); this.pos.z = lerp(H.z, Z, g);
+    this.yaw = H.yaw + angDiff(H.yaw, H.a) * smooth((u - (H.inn ? 0 : 0.2)) / 0.75); b.den = 1 - smooth((u - (H.inn ? 0.12 : 0.02)) / 0.62); // (it rises as it goes: no snap to its feet) O.w = Math.max(0.6, (w.cx - this.pos.x) * w.nx + (w.cz - this.pos.z) * w.nz);
+    // its face stays on theirs, and its hands go to their shoulders and don't leave them
+    const ux = -Math.sin(H.a), uz = -Math.cos(H.a), e = new THREE.Vector3(at.x, this.pos.y + ey, at.z), h = smooth(H.inn ? u / 0.3 : (u - 0.35) / 0.5);
+    if (h > 0) { const goal = tv3.set(e.x + ux * 0.62, e.y - 0.02, e.z + uz * 0.62); const L = this.headGoalFor(goal, e, b.headGoal || new THREE.Vector3()); if (!b.headGoal) { H.h0 = b.pt.head.clone(); b.headGoal = L; } L.lerpVectors(H.h0, L.clone(), h); }
+    const rx = uz, rz = -ux, v = smooth(H.inn ? u / 0.2 : (u - 0.3) / 0.45); if (v > 0) for (const a of b.arms) { if (a.mode !== 'ik') { a.mode = 'ik'; b.handWorld(b.arms.indexOf(a), a.t0 = new THREE.Vector3()); } a.grip = Math.min(1, u * 2); this.reach(a, e, ux, uz, rx, rz, 0.33, 0.2, 0.25, 0.85, 1.0, 0.02); a.target.lerpVectors(a.t0, a.target.clone(), v); }
   }
   // Black. A beat of nothing, your head, the rest of you hitting the floor. It's already on its way: if where you'll
   // come back is near, it walks off from there (really walks, only quicker than real time: you're not there to see)

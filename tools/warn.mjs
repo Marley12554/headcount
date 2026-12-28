@@ -1,0 +1,30 @@
+// How much warning you get: the thing walking (and running) up to you along the way it'd really come, and how far off its footsteps
+// first stand clear of the building's own hum, through the game's own mix. As a time, at the pace it goes.
+//   node tools/warn.mjs [floor|above|below|stair,...]
+import { open } from './harness.mjs';
+const { ev, close } = await open({ w: 320, h: 180 }), only = process.argv[2] ? process.argv[2].split(',') : null;
+const r = await ev(async (only) => {
+  const G = __G, sr = 22050; G.game.startHeadless(); if (G.partner) G.partner.enable(false); G.setFlag('sealed'); const cases = [], D = [30, 24, 19, 15, 12, 9, 6, 3.5], W = G.world;
+  const walkTo = (L, ear) => { const f = W.floors.get(L), g = f.grid; let best = null; for (let n = 0; n < 60; n++) { const X = g.X0 + Math.random() * (g.X1 - g.X0), Z = g.Z0 + Math.random() * (g.Z1 - g.Z0), c = g.nearestWalkable(X, Z, 1); if (!c) continue; const a = [(c[0] + 0.5) / 5, (c[1] + 0.5) / 5], p = g.findPath(a[0], a[1], ear[0], ear[1]); if (!p || p.length < 2) continue; let l = 0; for (let i = 1; i < p.length; i++) l += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); if (l > 32) { best = p; break; } if (!best || l > best.l) { best = p; best.l = l; } } return best; };
+  const back = (p, d) => { let l = 0; for (let i = p.length - 1; i > 0; i--) { const s = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); if (l + s >= d) { const u = (d - l) / s; return [p[i][0] + (p[i - 1][0] - p[i][0]) * u, p[i][1] + (p[i - 1][1] - p[i][1]) * u]; } l += s; } return null; };
+  let s = 5; Math.random = () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const spots = [['basement', -1, 38, 24], ['basement hall', -1, 20, 22], ['lobby', 0, 24, 24], ['first floor', 1, 26, 25.5], ['top floor', 2, 26, 25.5]];
+  for (const [nm, L, x, z] of spots) { const c = W.floors.get(L).grid.nearestWalkable(x, z, 3), ear = [(c[0] + 0.5) / 5, (c[1] + 0.5) / 5]; if (!Number.isFinite(ear[0])) continue;
+    if (!only || only.includes('floor')) for (let k = 0; k < 2; k++) { const p = walkTo(L, ear); if (p) for (const d of D) { const q = back(p, d); if (q) cases.push(['same floor', `${nm} ${k}`, ear, L, q, L, 'floor', d]); } }
+    for (const [w, o] of [['above', 1], ['below', -1]]) if (W.floors.has(L + o) && L + o < 3 && (!only || only.includes(w))) for (const d of [14, 10, 7, 4, 1]) { let q = null; for (const a of [0, 1.6, 3.1, 4.7]) { const c = W.floors.get(L + o).grid.nearestWalkable(ear[0] + Math.cos(a) * d, ear[1] + Math.sin(a) * d, 1); if (c) { q = [(c[0] + 0.5) / 5, (c[1] + 0.5) / 5]; break; } } if (q) cases.push([w, nm, ear, L, q, L + o, 'floor', d]); } }
+  if (!only || only.includes('stair')) for (const [nm, e] of [['you in the stairs', [2.5, 0, 30.6]], ['you outside its door', [7, 0, 31]]]) for (const up of [3, 2, 1]) cases.push(['stairwell', nm, [e[0], e[2]], e[1], [2.5, 30.6], e[1] + (up === 3 ? 2 : up === 2 ? 1 : 0.5), 'stair', up === 3 ? 8 : up === 2 ? 4 : 2]);
+  const N = 3, GAP = 0.8, PER = N * GAP + 0.9, off = new OfflineAudioContext(2, Math.ceil(sr * (cases.length * PER + 0.3)), sr), Cls = G.audio.constructor, save = window.AudioContext; window.AudioContext = function () { return off; }; const a = new Cls(); a.cricketJobs = []; a.init(); a.openGate = a.gateTo = () => {}; window.AudioContext = save; G.audio = a;
+  const M = a.mo, mo = G.monster; while (!M.ready) await new Promise((r) => setTimeout(r, 50)); await M.steps.make(['conc', 'carpet']); a.heartBus.gain.value = 0;
+  mo.update = () => {}; mo.active = true; mo.mode = 'patrol'; M.surfaces = () => {}; M.voice = () => {}; M.somewhere = () => {}; M.level = () => {}; const ran = {}, err = []; let at = -1;
+  const play = a.play; a.play = function (n, o) { if (n === 'ceil') return play.call(this, n, o); };
+  for (let n = 0; n / 15 < cases.length * PER; n++) off.suspend(n / 15 + 1e-6).then(() => { try {
+    const t = n / 15, i = Math.min(cases.length - 1, Math.floor(t / PER)), u = t - i * PER, [, , e, L, q, ML, wh] = cases[i]; G.game.ambT = 1e9;
+    if (i !== at) { at = i; G.game.tp(e[0], L * 4, e[1], Math.PI / 2); }
+    mo.pos.set(q[0], ML * 4, q[1]); mo.level = wh === 'stair' ? null : ML; mo.brain.where = wh; M.accT = 0; G.player.vel.set(0, 0); G.player.pos.x = e[0]; G.player.pos.z = e[1]; G.game.sim(1 / 15);
+    for (let k = 0; k < N; k++) if (u > 0.8 + k * GAP && !ran[i + '.' + k]) { ran[i + '.' + k] = 1; G.emit('mon:step', { x: mo.pos.x, y: mo.pos.y, z: mo.pos.z, side: k % 2 ? 1 : -1, gait: 'walk', force: 0.7, limb: 'foot', surface: 'conc' }); }
+  } catch (e) { err.push(e.message); } }).then(() => off.resume());
+  const b = await off.startRendering(), band = async (lo, hi) => { const o = new OfflineAudioContext(1, b.length, sr), s = o.createBufferSource(); s.buffer = b; let n = s; for (const [t, f] of [['highpass', lo], ['highpass', lo], ['lowpass', hi]]) { const q = o.createBiquadFilter(); q.type = t; q.frequency.value = f; n.connect(q); n = q; } n.connect(o.destination); s.start(); return (await o.startRendering()).getChannelData(0); };
+  const X = [await band(45, 9000), await band(300, 9000)], w = Math.floor(0.04 * sr), top = (A, t0, t1) => { let m = 0; for (let i = Math.floor(t0 * sr); i + w < t1 * sr; i += w >> 1) { let e = 0; for (let k = i; k < i + w; k++) e += A[k] * A[k]; m = Math.max(m, e / w); } return 10 * Math.log10(m + 1e-12); };
+  return { err: err.slice(0, 2), rows: cases.map((c, i) => { const f = (A) => { const hum = top(A, i * PER + 0.45, i * PER + 0.78); let s = 0; for (let k = 0; k < N; k++) s += top(A, i * PER + 0.8 + k * GAP, i * PER + 0.8 + k * GAP + 0.5) / N; return [Math.round(s * 10) / 10, Math.round((s - hum) * 10) / 10]; }; return [c[0], c[1], c[7], ...f(X[0]), ...f(X[1])]; }) };
+}, only);
+if (r.err.length) console.log('ERR', r.err); console.log('where | which | metres | headphones dB, over the hum | phone dB, over the hum'); for (const q of r.rows) console.log(q.join(' | ')); await close(); process.exit(0);

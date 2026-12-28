@@ -118,6 +118,7 @@ export class Brain extends Nav {
     if (this.plan === 'hunt' && !this.vis && G.t - this.lastSee < KEEPS && K.belief && K.belief.kind === 'seen' && K.belief.who === 'player' && !hidden() && !inSafe(p)) { const w = whereabouts(p.pos, p.zone); if (w.where === 'floor' || w.where === 'stair') Object.assign(K.belief, w, { vx: p.vel.x, vz: p.vel.y }); }
     for (const n of G.noises) {
       if (n.t <= this.lastNoiseT || n.src === 'monster' || this.ownDoor(n)) continue;
+      if (G.t < this.k.reliefT && this.fromSafe(n)) continue; // (it has been at that way in and it can't get through it: you moving about in there doesn't fetch it back)
       // (just after it has given up on you it's off, and has to be told twice)
       if (this.hears(G.t < (this.k.deafT ?? -1) && n.r < 14 ? { ...n, r: n.r * 0.45 } : n)) this.heard(n);
     }
@@ -254,6 +255,8 @@ export class Brain extends Nav {
     if (this.offFloor(dt)) return true;
     this.decideT -= dt; if (this.decideT <= 0) { this.decideT = 0.1; this.decide(); }
     this.encShake = 0;
+    // (down at a low opening, and something else to do: its head out of there and up on its feet first)
+    { const bd = mo.body; if (bd.den && !(this.plan === 'hunt' && this.pd.den)) { this.outOfThere(); } if (!bd.den && bd.k.den > 0.15) { this.stand(dt, 14); return true; } }
     switch (this.plan) {
       case 'dormant': this.doDormant(dt); break;
       case 'patrol': this.doPatrol(dt); break;
@@ -269,7 +272,7 @@ export class Brain extends Nav {
   // wedged somewhere nobody can walk (up against a thing it has just torn open, a door leaf behind it): out to the nearest floor
   // there is, before anything else, or no way it works out would ever start
   offFloor(dt) {
-    const mo = this.mo, f = this.where === 'floor' && mo.floor; if (!f || this.lunge || this.rip) { this.offT = 0; return false; }
+    const mo = this.mo, f = this.where === 'floor' && mo.floor; if (!f || this.lunge || this.rip || mo.body.den) { this.offT = 0; return false; }
     if (f.grid.nearestWalkable(mo.pos.x, mo.pos.z, 0.3)) { this.offT = 0; return false; }
     if ((this.offT = (this.offT || 0) + dt) < 0.6) return false;
     const w = f.grid.nearestWalkable(mo.pos.x, mo.pos.z, 3); if (!w) return false;
@@ -351,7 +354,7 @@ export class Brain extends Nav {
       // now and then onto the stairs to stand and listen, where the sounds of every floor carry
       const L = this.myPlace().level;
       if (!only && Math.random() < 0.1) { const w = STAIRS.filter((s) => s.well && s.has(L)); if (w.length && this.go({ where: 'stair', level: L, stair: pickOne(w) }, { speed: SPEED.patrol })) return; }
-      const to = this.patrolDest(only); if (!to || !this.go(to, { speed: to.level === L ? SPEED.patrol : SPEED.cross })) { pd.pause = 1; pd.n = (pd.n || 0) + 1; return; }
+      const to = this.patrolDest(only); if (!to || !this.go(to, { speed: pd.brisk ? 2.6 : to.level === L ? SPEED.patrol : SPEED.cross })) { pd.pause = 1; pd.n = (pd.n || 0) + 1; return; }
       pd.turn = Math.random() < 0.18 ? rand(4, 10) : 0;
     }
     // it stops half way, listens, and goes somewhere else
@@ -434,6 +437,7 @@ export class Brain extends Nav {
     if (pd.first) { bd.roar = this.lunge ? 0 : clamp((SCREAM - this.planT) / 0.5, 0, 1) * 0.75; } else bd.roar = 0;
     if (!pd.told && this.planT >= (pd.first ? SCREAM : BARK)) { pd.told = true; emit('mon:chase', { who: mo.prey }); }
     this.encShake = this.vis ? 0.004 : 0.0015; K.contactT = G.t;
+    if (pd.den && isP) return this.doDen(dt);
     if (this.lunge) return this.doLunge(dt);
     // you turn up while it's after him: you're the one it wants
     if (!isP && this.seeP) { mo.prey = 'player'; pd.reT = 0; pd.t0 = G.t; return; }
@@ -458,20 +462,11 @@ export class Brain extends Nav {
     const free = !hidden() || !isP;
     if (free && d < 1.05 && dy < 1.2 && near && !(isP && inSafe(p)) && !mo.blockedTo(prey.pos)) { if (isP) mo.kill(); else mo.takePartner(prey); return; }
     if (free && vis && d < 2.95 && dy < 0.8 && !(pd.first && this.planT < 0.9) && G.t - (this.lungeT ?? -9) > 2.6 && this.where === 'floor' && mo.floor && mo.floor.grid.walkLine(mo.pos.x, mo.pos.z, prey.pos.x, prey.pos.z) && !mo.blockedTo(prey.pos)) { this.lunge = { t: 0, prey }; this.lungeT = G.t; emit('mon:lunge', { who: mo.prey }); return; }
-    // gone into the one place it can't follow, and it was right behind you: after you as far as the opening you went in by, down to
-    // look, and that's all the good it does it. (If it didn't see where you went, it goes where it last saw you, as ever)
-    if (isP && inSafe(p) && !vis && this.where === 'floor' && mo.level === p.zone.level) {
-      if (pd.den === undefined) { const q = K.belief, w = q && G.t - this.lastSee < 2.5 ? denWay(p.zone.floor, q) : null; pd.den = w && Math.hypot(w.x - q.x, w.z - q.z) < 6 ? { ...w, t: G.t } : null; if (pd.den) { this.note('went in where it cannot'); this.legs = null; } }
-      const w = pd.den; if (w) {
-        const far = Math.hypot(w.x - mo.pos.x, w.z - mo.pos.z); if (!pd.out && (far < 0.45 || far < 1.3 && this.legs && this.arrived() || G.t - w.t > 9)) { pd.out = G.t; this.sniff(); }
-        if (pd.out) {
-          this.stand(dt, 12); mo.yaw = dampAngle(mo.yaw, Math.atan2(w.ix - mo.pos.x, w.iz - mo.pos.z), 7, dt); pd.lookAt = { x: w.ix, y: mo.pos.y + 0.7, z: w.iz };
-          if (G.t - pd.out > 3.5) { this.giveUp('it can not get in there'); K.reliefT = G.t + rand(60, 90); } return;
-        }
-        if (!this.legs) { if (!this.go({ where: 'floor', level: mo.level, x: w.x, z: w.z }, { speed: this.speed(), stopAt: 0.3, run: true })) { pd.den = null; return; } }
-        this.goOpts.speed = this.speed() * (far < 1.8 ? 0.6 : 1); this.walk(dt); return;
-      }
-    } else if (pd.den !== undefined) { pd.den = undefined; pd.out = 0; pd.lookAt = null; this.legs = null; pd.reT = 0; }
+    // gone into the one place it can't follow, with it right behind you: it knows where that is, and it's coming anyway
+    if (isP && inSafe(p) && !vis && this.where === 'floor' && mo.level === p.zone.level && pd.den === undefined) {
+      const q = K.belief, w = q && G.t - this.lastSee < 4 ? denWay(p.zone.floor, q) : null; pd.den = w && Math.hypot(w.x - q.x, w.z - q.z) < 9 ? { ...w, ph: 'run', t: G.t, at: G.t } : null;
+      if (pd.den) { this.note('went in where it cannot'); this.legs = null; return this.doDen(dt); }
+    } else if (pd.den === null && !inSafe(p)) pd.den = undefined;
     const b = K.belief;
     pd.unseen = vis ? 0 : (pd.unseen || 0) + dt; if (vis) pd.said = false; else if (pd.unseen > 1.2 && !pd.said) { pd.said = true; emit('mon:lost', this.at()); }
     if (!isP && !vis && pd.unseen > 3) return this.lost('he got away');
@@ -513,6 +508,57 @@ export class Brain extends Nav {
     if (this.goOpts) this.goOpts.speed = this.speed(); this.walk(dt);
   }
   // (from a standstill, right by you: a stride or two before it's at full speed)
+  outOfThere() { const bd = this.mo.body, O = bd.low; bd.den = 0; O.in = -0.4; O.scream = 0; O.claw = 0; }
+  fromSafe(n) { const f = n.level === undefined || n.level === null ? this.mo.floor : G.world.floors.get(n.level), q = f && f.safe; return !!q && n.x > q[0] && n.x < q[2] && n.z > q[1] && n.z < q[3] && Math.abs(n.y - f.y) < 2.5; }
+  // how far into the room (past the middle of the wall) and how far to one side of the opening someone is
+  denAt(w, q) { const dx = q.x - w.cx, dz = q.z - w.cz; return [dx * w.nx + dz * w.nz, dx * w.nz - dz * w.nx]; }
+  // The way into the safe room is too low for it. It hits the wall going flat out, gets down, puts its head in and looks at you; an
+  // arm in after you, once or a few times; screams, and goes. In there you're safe, all of it, right up to the wall: nothing of it
+  // gets nearer than a foot to anyone inside. In the opening itself, or out where it is, you're not
+  doDen(dt) {
+    const mo = this.mo, K = this.k, pd = this.pd, w = pd.den, bd = mo.body, O = bd.low, p = G.player, dn = bd.k.den, t = G.t - w.at, to = (ph) => { w.ph = ph; w.at = G.t; w.did = 0; };
+    const yaw = Math.atan2(w.nx, w.nz), [q, l] = this.denAt(w, p.pos), same = p.zone && p.zone.kind === 'floor' && p.zone.level === mo.level, into = same && Math.abs(l) < w.hw + 0.1 && q > -0.45 && q < 0.1;
+    if (w.ph === 'run') {
+      if (!inSafe(p) && this.vis) { pd.den = undefined; this.legs = null; pd.reT = 0; return; }
+      const far = Math.hypot(w.x - mo.pos.x, w.z - mo.pos.z);
+      if (far < 0.5 || far < 1.2 && this.legs && this.arrived() || t > 9) { if (far > 1.6) return this.lost('no way to where they went'); mo.path = null; this.legs = null; to('down'); bd.push = 1; emit('mon:door', { x: w.cx, y: mo.pos.y + 1.3, z: w.cz, how: 'bang' }); w.jolt = 1; w.swings = 1 + Math.floor(rand(0, 2.7)); w.arm = Math.random() < 0.5 ? 1 : -1; w.stare = rand(0.5, 1.3); return; }
+      if (!this.legs && !this.go({ where: 'floor', level: mo.level, x: w.x, z: w.z }, { speed: this.speed(), stopAt: 0.25, run: true })) { pd.den = null; return; }
+      this.goOpts.speed = this.speed(); this.walk(dt); return;
+    }
+    // you: in the way in, or out here with it. From how it is, no getting up first
+    const free = !hidden() && G.state === 'play' && same;
+    if (free && w.ph !== 'up' && (into && dn > 0.4 || !inSafe(p) && q < -0.1 && Math.hypot(p.pos.x - mo.pos.x, p.pos.z - mo.pos.z) < 1.7 && !mo.blockedTo(p.pos))) { mo.kill(); return; }
+    const pa = G.partner; if (pa && pa.huntable && pa.huntable(mo.level) && G.t > (K.tookT ?? -999) + 240 && w.ph !== 'up') { const [a, b] = this.denAt(w, pa.pos); if (dn > 0.4 && Math.abs(b) < w.hw + 0.1 && a > -0.45 && a < 0.1 || a <= -0.45 && Math.hypot(pa.pos.x - mo.pos.x, pa.pos.z - mo.pos.z) < 1 && !mo.blockedTo(pa.pos)) { mo.takePartner(pa); return; } }
+    // squarely in front of it
+    bd.gait = 'walk'; this.stand(dt, 16); { const bk = w.back || 0, dx = w.x - w.nx * bk - mo.pos.x, dz = w.z - w.nz * bk - mo.pos.z, d = Math.hypot(dx, dz), m = Math.min(d, 1.5 * dt); if (d > 0.01) { mo.pos.x += dx / d * m; mo.pos.z += dz / d * m; } } mo.yaw = dampAngle(mo.yaw, yaw, 11, dt);
+    O.w = Math.max(0.6, (w.cx - mo.pos.x) * w.nx + (w.cz - mo.pos.z) * w.nz); w.jolt = Math.max(0, (w.jolt || 0) - dt * 3); this.encShake = 0.02 * w.jolt;
+    // how far in: short of whoever's nearest, always
+    let room = 9; for (const o of [p, pa && pa.enabled && pa.alive ? pa : null]) { if (!o) continue; const [a, b] = this.denAt(w, o.pos); if (a > 0 && Math.abs(b) < 1.3) room = Math.min(room, Math.hypot(a - 0.1, Math.max(0, Math.abs(b) - 0.4))); }
+    const deep = Math.min(0.24, room - 0.62), arm = Math.min(0.62, room - 0.42), gone = !inSafe(p) && !into;
+    pd.lookAt = same ? { x: p.pos.x, y: p.pos.y + p.eye, z: p.pos.z } : { x: w.ix, y: mo.pos.y + 0.7, z: w.iz };
+    w.back = clamp(-0.12 - (w.ph === 'up' ? -0.42 : w.ph === 'down' && dn < 0.8 ? -0.4 : deep), 0, 0.5); // (somebody coming at it: all of it backs off, not only its head)
+    O.scream = 0; O.claw = 0; O.hx = -w.arm * 0.13; O.hy = 0.64;
+    if (gone && w.ph !== 'up') to('up'); // (out by the other way: up, and after you)
+    if (w.ph === 'down') { bd.den = 1; O.in = dn > 0.8 ? deep : -0.4; if (dn > 0.93 && t > 0.75) to('look'); return; }
+    if (w.ph === 'look') { O.in = deep; if (t > w.stare) to(w.swings > 0 ? 'claw' : 'scream'); return; }
+    if (w.ph === 'claw') {
+      const D = 0.95, u = t / D; O.in = Math.min(deep, 0.1); w.side = w.side || 1; const s = w.arm;
+      if (arm > 0.08) {
+        O.claw = s; const a = clamp(u / 0.32, 0, 1), c = clamp((u - 0.36) / 0.34, 0, 1), e = c * c * (3 - 2 * c);
+        O.x = lerp(s * 0.27, -s * 0.12 * w.side, e); O.y = lerp(0.62, 0.20, clamp(u / 0.4, 0, 1)) + (u > 0.72 ? (u - 0.72) * 0.9 : 0); O.z = lerp(-0.35, arm, a) - e * 0.24 - clamp((u - 0.72) / 0.28, 0, 1) * 0.55; O.grip = lerp(0.03, 0.5, e);
+        if (u > 0.34 && !w.did) { w.did = 1; const X = w.cx + w.nx * arm, Z = w.cz + w.nz * arm; emit('mon:step', { x: X, y: mo.pos.y, z: Z, n: { x: 0, y: 1, z: 0 }, limb: 'fist', side: -s, drag: 0, gait: 'stalk', speed: 1, force: 0.75, where: 'floor', level: mo.level }); emit('mon:scuff', { x: X, y: mo.pos.y, z: Z, dur: 0.4, speed: 1 }); this.encShake = 0.006; }
+      }
+      if (u >= 1) { w.swings--; w.side = -w.side; to(w.swings > 0 ? (Math.random() < 0.4 ? 'look' : 'claw') : 'scream'); w.stare = rand(0.25, 0.6); } return;
+    }
+    if (w.ph === 'scream') {
+      if (!w.did) { w.did = 1; emit('mon:roar', this.at()); }
+      O.in = Math.min(deep + 0.06, room - 0.6); O.hx = 0; O.scream = clamp(t / 0.12, 0, 1) * clamp((1.55 - t) / 0.3, 0, 1); this.encShake = 0.012 * O.scream * clamp(1.4 - Math.max(0, q) / 5, 0.3, 1); if (t > 1.6) to('up'); return;
+    }
+    // up: its head out first, then the rest of it
+    O.in = -0.42; if (t > 0.25) bd.den = 0; pd.lookAt = null; if (t < 0.4 || bd.k.den > 0.15) return;
+    if (gone) { pd.den = undefined; this.legs = null; pd.reT = 0; if (!this.vis && G.t - this.lastSee > 1) K.belief = null; if (!this.vis) return this.lost('out by the other way'); return; }
+    this.giveUp('it can not get in there'); K.reliefT = G.t + rand(60, 90); K.deafT = Math.max(K.deafT || 0, G.t + 45); this.pd.brisk = true;
+  }
   speed() { const T = G.tune || {}, pd = this.pd, k = this.plan === 'hunt' && pd.first && pd.dur < 1 ? lerp(0.5, 1, clamp((this.planT - pd.dur) / 0.7, 0, 1)) : 1; return k * (T.huntSpeed || SPEED.chase) * (this.mo.level === ROOF ? 0.9 : this.mo.level === EXEC ? 0.955 : 1); }
   lost(why) { const b = this.k.belief; this.k.saw = null; this.rip = null; this.setPlan('search', why, { force: true, from: b ? b.t : G.t, b: b && { ...b } }); }
   // the last couple of metres, all at once. It goes where you were when it went: step out of the way and it's past you
@@ -563,7 +609,7 @@ export class Brain extends Nav {
   }
   onKill(who) {
     const mo = this.mo, K = this.k, at = { level: mo.level, x: mo.pos.x, z: mo.pos.z }; if (who === 'player') K.kills.push(at); else K.tookT = G.t;
-    this.lastAt = at; this.enc = false; this.rip = null; this.lunge = null; mo.body.lunge = 0; mo.body.rip = 0; mo.body.roar = 0; this.setMode('attack');
+    this.lastAt = at; this.enc = false; this.rip = null; this.lunge = null; mo.body.lunge = 0; mo.body.rip = 0; mo.body.roar = 0; mo.body.low.scream = 0; this.setMode('attack');
   }
   // you came back (at your checkpoint). It knows nothing of that: it was busy where it took you
   afterRespawn(ck) {

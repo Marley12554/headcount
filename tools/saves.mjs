@@ -68,7 +68,7 @@ const S = [
 const src = (f) => `(() => { const G = __G; return (${f})(); })()`;
 await load();
 // (a start from step N needs the save that step N-1 left: any other fails for no reason of the game's)
-if (FROM && fs.existsSync(KEEP + '.step') && +fs.readFileSync(KEEP + '.step', 'utf8') !== FROM - 1) { console.log(`NOT RUN: ${KEEP} was left by step ${fs.readFileSync(KEEP + '.step', 'utf8')}, and step ${FROM} starts from what step ${FROM - 1} leaves`); await b.close(); process.exit(2); }
+if (FROM && !process.env.OLD && fs.existsSync(KEEP + '.step') && +fs.readFileSync(KEEP + '.step', 'utf8') !== FROM - 1) { console.log(`NOT RUN: ${KEEP} was left by step ${fs.readFileSync(KEEP + '.step', 'utf8')}, and step ${FROM} starts from what step ${FROM - 1} leaves`); await b.close(); process.exit(2); }
 if (FROM) { await page.evaluate((s) => localStorage.setItem('headcount.run', s), fs.readFileSync(KEEP, 'utf8')); await load(); await page.evaluate(() => { document.getElementById('contBtn').click(); while (__G.game.holdT > 0) __G.game.sim(1 / 30); }); }
 else await page.evaluate(() => document.getElementById('startBtn').click());
 const strip = (s) => { const o = JSON.parse(JSON.stringify(s)); for (const k of ['at', 't', 'playT', 'mo', 'dir', 'build', 'light', 'held']) delete o[k]; const p = o.p; o.p = { sp: p.sp, forced: p.forced }; if (o.lift) { delete o.lift.open; if (o.lift.now) { delete o.lift.now.openTimer; delete o.lift.now.doorT; } } /* (its doors' clock runs on) */ if (o.pa) o.pa = { dead: o.pa.dead, locked: o.pa.locked.length, marks: o.pa.marks.length, ev: o.pa.ev.length }; return o; };
