@@ -1,0 +1,38 @@
+// The menus' one arrow, with real touches: it follows a finger, a drag picks nothing, a tap does. And the settings still scroll and slide.
+// usage: npm run dev && CHROME_PATH=... node tools/arrow.mjs <save json>
+import { open } from './harness.mjs'; import fs from 'fs';
+const old = fs.readFileSync(process.argv[2], 'utf8');
+const { page, ev } = await open({ w: 874, h: 402, touch: true, query: 'save', init: `if (!sessionStorage.k) { sessionStorage.k = 1; localStorage.setItem('headcount.run', ${JSON.stringify(old)}); }` });
+let bad = 0; const must = (ok, t, v = '') => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${t} ${JSON.stringify(v)}`); };
+const cdp = await page.context().newCDPSession(page), T = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, id = 1]) => ({ x, y, id })) }), w = (ms) => page.waitForTimeout(ms);
+await ev(() => { document.body.classList.add('touch'); window.clicks = []; document.addEventListener('click', (e) => { const m = e.target.closest('.mi'); if (m) clicks.push(m.id); }, true); });
+const tap = async (q) => { const c = await mid(q.slice(1)); await T('touchStart', [c]); await w(40); await T('touchEnd', []); await w(120); };
+const mid = (id) => ev((id) => { const r = document.getElementById(id).getBoundingClientRect(); return [r.left + Math.min(40, r.width / 2), r.top + r.height / 2]; }, id);
+const on = (s) => ev((s) => [...document.querySelectorAll(s + ' .mi')].filter((m) => +getComputedStyle(m, '::before').opacity > 0.01 || m.classList.contains('on')).map((m) => m.id).join(), s);
+const slide = async (a, b, id = 1) => { for (let i = 1; i <= 6; i++) { await T('touchMove', [[a[0] + (b[0] - a[0]) * i / 6, a[1] + (b[1] - a[1]) * i / 6, id]]); await w(16); } };
+const clicks = () => ev(() => window.clicks.splice(0).join());
+const C = await mid('contBtn'), N = await mid('startBtn'), P = await mid('partnerBtn'), S = await mid('titleSettings');
+must(await on('#title') === 'contBtn', 'starts on Continue');
+await T('touchStart', [S]); await w(700); must(await on('#title') === 'titleSettings', 'held on Settings: there, and nowhere else', await on('#title'));
+await slide(S, P); const a = await on('#title'); await slide(P, N); const b = await on('#title'); await slide(N, C); const c = await on('#title'); must([a, b, c].join() === 'partnerBtn,startBtn,contBtn', 'dragged up: line by line', [a, b, c]);
+await slide(C, N); await T('touchEnd', []); await w(400); must(await on('#title') === 'startBtn' && !(await clicks()) && await ev(() => __G.state === 'title' && document.getElementById('newAsk').classList.contains('hidden')), 'let go on New game: the arrow stays, nothing is picked', await on('#title'));
+await T('touchStart', [N]); await slide(N, [300, 60]); must(await on('#title') === 'startBtn', 'dragged off the list: it stays on the last one'); await T('touchEnd', []); await w(300); must(!(await clicks()), '  and nothing is picked');
+await T('touchStart', [C]); await slide(C, S); await slide(S, C); await T('touchEnd', []); await w(300); must(await on('#title') === 'contBtn' && !(await clicks()), 'there and back again is a drag too');
+await T('touchStart', [P]); await T('touchStart', [[...P, 1], [...N, 2]]); await w(60); must(await on('#title') === 'partnerBtn', 'a second finger does not take it'); await T('touchEnd', [[...P, 1]]); await w(100); await slide(P, S); must(await on('#title') === 'titleSettings', '  and the first still has it'); await T('touchEnd', []); await w(300); must(!(await clicks()), '  and neither picks anything');
+await T('touchStart', [[300, 60, 3]]); await T('touchStart', [[300, 60, 3], [...P, 4]]); await w(60); must(await on('#title') === 'partnerBtn', 'a palm resting off the list is no bother'); await T('touchEnd', []); await w(300); await clicks();
+const q0 = await ev(() => document.getElementById('partnerBtn').textContent); await tap('#partnerBtn'); await w(200); must(await ev(() => document.getElementById('partnerBtn').textContent) !== q0, 'a tap picks, as before'); await tap('#partnerBtn');
+await tap('#startBtn'); await w(200); must(await on('#newAsk') === 'newNo', 'the question: starts on Keep my run', await on('#newAsk'));
+const K = await mid('newNo'), E = await mid('newYes'); await T('touchStart', [K]); await slide(K, E); must(await on('#newAsk') === 'newYes', '  dragged across'); await T('touchEnd', []); await w(400); must(await ev(() => __G.state === 'title' && !document.getElementById('newAsk').classList.contains('hidden') && !!localStorage.getItem('headcount.run')), '  letting go there erases nothing'); await tap('#newNo'); await w(200); must(await ev(() => document.getElementById('newAsk').classList.contains('hidden')), '  and a tap on Keep my run keeps it');
+await clicks(); await tap('#titleSettings'); await w(200); must(await on('#pause') === 'resumeBtn', 'settings: on Back');
+// the settings beside it: scrolled and slid, with no word to the arrow
+const V = await ev(() => { const r = document.getElementById('sVol').getBoundingClientRect(), e = document.getElementById('sVol'), v = (e.value - e.min) / (e.max - e.min); return { y: r.top + r.height / 2, x: r.left + 17 + v * (r.width - 34), v: +e.value }; });
+await T('touchStart', [[V.x, V.y]]); await slide([V.x, V.y], [V.x - 70, V.y]); await T('touchEnd', []); await w(200); must(await ev(() => +document.getElementById('sVol').value) < V.v - 0.2, 'a slider slides', [V.v, await ev(() => +document.getElementById('sVol').value)]);
+const G = await ev(() => { const r = document.querySelector('#pset .sgroup').getBoundingClientRect(); return [r.left + 60, r.top + 8]; }); await T('touchStart', [G]); await slide(G, [G[0], G[1] - 150]); await T('touchEnd', []); await w(500); must(await ev(() => document.getElementById('pset').scrollTop) > 60 && await on('#pause') === 'resumeBtn', 'and they scroll', await ev(() => document.getElementById('pset').scrollTop));
+await tap('#resumeBtn'); await w(200);
+await ev(() => { __G.input.lock = () => {}; document.getElementById('contBtn').click(); __G.game.holdT = 0; __G.game.sim(0.5); __G.game.wantPause = true; __G.game.pause(); }); await w(200);
+const R = await mid('resumeBtn'), M = await mid('menuBtn'); await ev(() => { window.__same = 1; }); await T('touchStart', [R]); await slide(R, [M[0] + 90, M[1]]); must(await on('#pause') === 'menuBtn', 'paused: dragged down to Return to menu, a little wide of the short words', await on('#pause')); await T('touchEnd', []); await w(900); must(await ev(() => window.__same === 1 && __G.game.paused), '  letting go there leaves nothing');
+await T('touchStart', [[...M]]); await T('touchCancel', []); await w(200); must(await ev(() => __G.game.paused), 'a touch the phone takes back picks nothing');
+await tap('#resumeBtn'); await w(200); must(await ev(() => !__G.game.paused), 'a tap on Resume resumes'); await ev(() => { __G.game.wantPause = true; __G.game.pause(); }); must(await on('#pause') === 'resumeBtn', 'and next time it starts on Resume');
+await ev(() => { const c = document.getElementById('contBtn'); document.getElementById('pause').classList.add('hidden'); document.getElementById('title').classList.remove('hidden'); c.classList.add('off'); c.classList.remove('on'); }); await T('touchStart', [N]); await slide(N, C); must(await on('#title') === 'startBtn', 'Continue greyed out: stepped over', await on('#title')); await T('touchEnd', []);
+await page.mouse.move(...P); await page.mouse.move(P[0] + 2, P[1]); await w(100); must(await on('#title') === 'partnerBtn', 'a mouse moves the same one', await on('#title')); await page.mouse.move(100, 60); await w(60); must(await on('#title') === 'partnerBtn', '  and leaves it there');
+console.log(bad ? `FAILED ${bad}` : 'all ok'); process.exit(bad ? 1 : 0);

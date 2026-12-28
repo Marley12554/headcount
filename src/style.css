@@ -187,10 +187,10 @@ html.tall :is(#loading, #tapOn, #title, #pause, #controls, #ending) { --tall: va
 #titleMenu .mi { margin-right: -.5em; width: auto; } /* (the whole line can be pressed) */
 .mi::before { content: ''; position: absolute; left: .22em; top: 50%; width: .46em; height: .58em; margin-top: -.29em; background: #efe8d6; clip-path: polygon(0 0, 100% 50%, 0 100%); opacity: 0; }
 .mi.off { opacity: .28; pointer-events: none; cursor: default; }
-/* (on what's carried on with or begun, until the pointer is on another) */
-#contBtn:not(.off), #contBtn.off ~ #startBtn, #newNo, .mi.on, .mi:hover { opacity: 1; }
-#contBtn:not(.off)::before, #contBtn.off ~ #startBtn::before, #newNo::before, .mi.on::before, .mi:hover::before { opacity: 1; animation: osdplay 1.6s steps(1) infinite; }
-@media (hover: hover) { :is(#titleMenu, .side, #newAsk .mainbtns):has(.mi:hover) .mi:not(:hover)::before { opacity: 0; animation: none; } }
+/* (one to a list, on the line touched last: arrow.js) */
+.mi.on { opacity: 1; }
+.mi.on::before { opacity: 1; animation: osdplay 1.6s steps(1) infinite; }
+@media (hover: hover) { #pset .mi:hover { opacity: 1; } }
 #contInfo { padding-left: 1.4em; margin: -.1em 0 .3em; font-size: .75em; line-height: 1.1; opacity: .7; } #contInfo:empty { display: none; }
 #title .premise { position: absolute; left: var(--left); top: max(7%, calc(env(safe-area-inset-top) + 4%)); width: calc(var(--lw) * 1.02); font-size: max(calc(var(--lw) * .035), 16px); line-height: 1.18; opacity: .8; }
 #title .sub { margin-top: .3em; opacity: .75; }

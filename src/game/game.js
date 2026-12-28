@@ -4,6 +4,7 @@ import { BASEMENT, PEOPLE, ROOF, ROOF_Y } from '../world/tower.js';
 import { lampTick } from '../world/litroom.js';
 import * as THREE from 'three';
 import { G, floorName } from './state.js';
+import { arrowHome, setupArrow } from './arrow.js';
 import { input } from './input.js';
 import { M } from '../render/materials.js';
 import { updateTweens, wait, tween } from './things.js';
@@ -171,7 +172,7 @@ export class Game {
     $('sGlow').checked = s.glow !== false; $('sLens').checked = s.lens !== false; $('sGrain').checked = s.grain !== false; $('sFps').checked = !!s.fps;
   }
   wireUI() {
-    const s = this.settings;
+    const s = this.settings; setupArrow();
     const bind = (id, k, f = parseFloat) => $(id).addEventListener('input', (e) => { s[k] = e.target.type === 'checkbox' ? e.target.checked : f(e.target.value); this.applySettings(); });
     bind('sSens', 'sensN'); bind('sVol', 'vol'); bind('sBright', 'bright2');
     $('sScale').addEventListener('input', (e) => { s.scale = parseFloat(e.target.value); s.preset = 'custom'; this.refreshGfx(); this.applySettings(); });
@@ -216,7 +217,7 @@ export class Game {
     $('defaultsBtn').addEventListener('click', () => { Object.assign(s, DEFAULT_SETTINGS); s.phoneHD = true; if (input.touchMode) Object.assign(s, PRESETS.ultra, { preset: 'ultra' }); refresh(); });
     $('brightDefault').addEventListener('click', () => { s.bright2 = DEFAULT_SETTINGS.bright2; refresh(); });
     // New game starts there and then, unless it would wipe a run you could go back to: then it asks first
-    $('startBtn').addEventListener('click', () => { if (this.saved) $('newAsk').classList.remove('hidden'); else this.begin(); });
+    $('startBtn').addEventListener('click', () => { if (this.saved) { $('newAsk').classList.remove('hidden'); arrowHome('#newAsk'); } else this.begin(); });
     $('contBtn').addEventListener('click', () => { if (this.saved) this.begin(this.saved); });
     $('newYes').addEventListener('click', () => { $('newAsk').classList.add('hidden'); this.begin(); });
     $('newNo').addEventListener('click', () => $('newAsk').classList.add('hidden'));
@@ -225,7 +226,7 @@ export class Game {
     $('resumeBtn').addEventListener('click', () => this.resume());
     $('menuBtn').addEventListener('click', () => this.toMenu());
     $('restartBtn').addEventListener('click', () => { this.resume(); this.holdT = 0; this.respawn(true); });
-    $('titleSettings').addEventListener('click', () => { this.settingsFromTitle = true; this.pauseHead('Settings'); $('title').classList.add('hidden'); $('pause').classList.remove('hidden'); $('restartBtn').classList.add('hidden'); this.menuButton(false); $('resumeBtn').textContent = 'Back'; });
+    $('titleSettings').addEventListener('click', () => { this.settingsFromTitle = true; this.pauseHead('Settings'); $('title').classList.add('hidden'); $('pause').classList.remove('hidden'); $('restartBtn').classList.add('hidden'); this.menuButton(false); $('resumeBtn').textContent = 'Back'; arrowHome('#pause'); });
     $('clickcatch').addEventListener('click', () => { input.lock(); });
     // H: the controls, any time in play. The game pauses behind them
     window.addEventListener('keydown', (e) => {
@@ -261,7 +262,7 @@ export class Game {
     this.waitForTap();
     const { save, bad } = Save.look();
     this.saved = save || null;
-    $('contBtn').classList.toggle('off', !save); $('saveNote').classList.toggle('show', !!bad);
+    $('contBtn').classList.toggle('off', !save); arrowHome('#title'); $('saveNote').classList.toggle('show', !!bad);
     $('contInfo').textContent = $('newAskInfo').textContent = save ? Save.ago(save) : '';
   }
   // before the menu, once a launch: the name, and a tap, since a phone plays nothing until there's been one. It brings the theme in
@@ -342,6 +343,7 @@ export class Game {
     G.state = 'play';
   }
   openControls() {
+    arrowHome('#controls');
     this.controlsOpen = true; if (!this.settingsFromTitle) this.paused = true;
     input.letGo();
     $('controls').classList.remove('hidden');
@@ -367,7 +369,7 @@ export class Game {
   pause() {
     if (G.debug && !input.locked && !this.paused && !this.settingsFromTitle) { if (!this.wantPause) return; }
     this.paused = true; input.letGo(); this.pauseHead('Paused');
-    $('pause').classList.remove('hidden'); $('restartBtn').classList.remove('hidden'); this.menuButton(true); $('resumeBtn').textContent = 'Resume';
+    $('pause').classList.remove('hidden'); $('restartBtn').classList.remove('hidden'); this.menuButton(true); $('resumeBtn').textContent = 'Resume'; arrowHome('#pause');
     G.audio.setDuck(0.25, 0.2);
   }
   resume() {
