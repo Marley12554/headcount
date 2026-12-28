@@ -17,13 +17,13 @@ const EAR = {
   // (hard: the basement's blockwork and concrete, against plasterboard on studs upstairs)
   wall: (n, hard) => (hard ? [-25 - 12 * (n - 1), Math.max(120, 260 / Math.sqrt(n)), -38 - 16 * (n - 1), 300] : [-17 - 10 * (n - 1), Math.max(160, 380 / Math.sqrt(n)), -26 - 14 * (n - 1), Math.max(200, 500 / Math.sqrt(n))]),
   door: [-14, -19, 620, 560], turn: [-6.5, -8, 0.42], open: [12000, 10000, 900],
-  slab: (n, over) => [(over ? -14 : -20) - 16 * (n - 1), n > 1 ? 130 : 240, -32 - 20 * (n - 1), 260],
-  out: [-30, 250, -50, 300], well: [1.1, 1.4], wells: [-40, -55], edge: [-24, -34], side: [-20, -30], far: 1.15,
+  slab: (n, over) => [(over ? -14 : -20) - 16 * (n - 1), n > 1 ? 130 : 240, -44 - 20 * (n - 1), 220], twice: 6,
+  out: [-30, 250, -50, 300], well: [1.1, 1.4], wells: [-40, -55], edge: [-24, -34], side: [-27, -40], far: 1.15,
 };
 const WITS = {
   wall: (n) => [-7 - 5 * (n - 1), Math.max(230, 620 / Math.sqrt(n)), -13 - 7 * (n - 1), Math.max(260, 800 / Math.sqrt(n))],
   door: [-9, -12, 900, 800], turn: null, open: [11000, 9000, 2200],
-  slab: (n) => [-8 - 11 * (n - 1), n > 1 ? 170 : 330, -22 - 14 * (n - 1), 380],
+  slab: (n) => [-8 - 11 * (n - 1), n > 1 ? 170 : 330, -22 - 14 * (n - 1), 380], twice: 2,
   out: [-20, 420, -24, 500], well: [0.6, 0.8], wells: [-26, -38], edge: [-14, -20], side: [-12, -20], far: 0.85,
 };
 export function placeOf(pos, zone) {
@@ -103,7 +103,7 @@ export function carry(ear, E, src, S, A = null, T = EAR) {
   const dx = src.x - ear.x, dz = src.z - ear.z, dy = src.y - ear.y, D = Math.hypot(dx, dz, dy);
   const from = (x, y, z, d) => { const h = Math.hypot(x - ear.x, y - ear.y, z - ear.z) || 1, k = d / h; return { x: ear.x + (x - ear.x) * k, y: ear.y + (y - ear.y) * k, z: ear.z + (z - ear.z) * k }; };
   if (E.k === 'stair' && S.k === 'stair') {
-    if (E.st === S.st) { const n = Math.abs(src.y - ear.y + 1.6); const d = Math.hypot(dx, dz, dy * 1.15); return { g: DB(-n * T.well[0]), d, fc: n < 1.5 ? 20000 : Math.max(1600, 9000 - n * 700), ...from(src.x, src.y, src.z, d), echo: Math.min(1, 0.4 + n / 8), how: n < 1.5 ? 'clear' : 'stair', voice: { g: DB(-n * T.well[1]), fc: n < 1.5 ? 20000 : Math.max(1200, 7000 - n * 600) } }; }
+    if (E.st === S.st) { const n = Math.abs(src.y - ear.y + 1.6); const d = Math.hypot(dx, dz, dy * 1.15); return { g: DB(-n * T.well[0]), d, fc: n < 1.5 ? 20000 : Math.max(1600, 9000 - n * 700), ...from(src.x, src.y, src.z, d), echo: Math.min(1, 0.4 + n / 8), well: true, how: n < 1.5 ? 'clear' : 'stair', voice: { g: DB(-n * T.well[1]), fc: n < 1.5 ? 20000 : Math.max(1200, 7000 - n * 600) } }; }
     return { ...NONE, d: D, g: DB(T.wells[0]), fc: 300, x: src.x, y: src.y, z: src.z, how: 'wall', voice: { g: DB(T.wells[1]), fc: 300 } };
   }
   if (E.k === 'outside' || S.k === 'outside') {
@@ -133,12 +133,12 @@ export function carry(ear, E, src, S, A = null, T = EAR) {
     // another floor. The slab carries a footfall well and a voice badly
     if (E.L === S.L) return { ...NONE, d: D, g: DB(T.edge[0]), fc: 400, x: src.x, y: src.y, z: src.z, how: 'wall', voice: { g: DB(T.edge[1]), fc: 500, d: D, x: src.x, y: src.y, z: src.z } }; // (off the edge of the plan)
     const n = Math.abs(E.L - S.L);
-    const q = T.slab(n, S.L > E.L); cands.push({ g: DB(q[0]), d: D, fc: q[1], x: src.x, y: src.y, z: src.z, echo: 0, how: S.L > E.L ? 'above' : 'below', voice: { g: DB(q[2]), fc: q[3] } });
+    const q = T.slab(n, S.L > E.L); cands.push({ g: DB(q[0]), d: D, fc: q[1], x: src.x, y: src.y, z: src.z, echo: 0, slab: S.L > E.L ? 1 : -1, how: S.L > E.L ? 'above' : 'below', voice: { g: DB(q[2]), fc: q[3] } });
     for (const st of STAIRS) {
       if (!st.has(E.L) || !st.has(S.L) || !A) continue;
       const i = cellOf(A, st.floorPt[0], st.floorPt[1]); if (i < 0 || A.dist[i] > 1e8) continue;
       const op = (L) => { const q = st.door(L); return !q || q.openAmt > 0.25 ? 0 : 1; }, shut = op(E.L) + op(S.L), d = A.dist[i] + n * 5 + Math.hypot(src.x - st.floorPt[0], src.z - st.floorPt[1]) * 1.2 + 3;
-      cands.push({ g: DB(-5 + shut * (T.door[0] - 2)), d, fc: shut ? T.door[3] / shut : 3200, ...from(st.doorX, ear.y - 0.6, st.doorZ, d), echo: 0.9, how: 'stair', voice: { g: DB(-6 + shut * (T.door[1] - 1)), fc: shut ? 700 / shut : 2600 } });
+      cands.push({ g: DB(-5 + shut * (T.door[0] - T.twice)), shaft: st, d, fc: shut ? T.door[3] / shut : 3200, ...from(st.doorX, ear.y - 0.6, st.doorZ, d), echo: 0.9, how: 'stair', voice: { g: DB(-6 + shut * (T.door[1] - 1)), fc: shut ? 700 / shut : 2600 } });
     }
   } else {
     // one of you in the stairwell, the other out on a floor
@@ -146,13 +146,13 @@ export function carry(ear, E, src, S, A = null, T = EAR) {
     const up = Math.abs(inP.y - F.L * 4 - (E.k === 'stair' ? 1.6 : 0)), len = Math.hypot(fP.x - st.floorPt[0], fP.z - st.floorPt[1]) * 1.15 + Math.hypot(inP.x - st.landPt[0], inP.z - st.landPt[1], up) + 1;
     let extra = 0; if (E.k !== 'stair' && A) { const i = cellOf(A, st.floorPt[0], st.floorPt[1]); if (i >= 0 && A.dist[i] < 1e8) extra = Math.max(0, A.dist[i] - Math.hypot(ear.x - st.floorPt[0], ear.z - st.floorPt[1])); }
     const d = len + extra, up2 = up > 2.5;
-    cands.push({ g: DB(-2 + shut * (T.door[0] - 2) - Math.min(T === EAR ? 12 : 6, extra * 0.4)), d, fc: shut ? T.door[2] - 50 : up2 ? 3500 : 9000, ...from(st.doorX, E.k === 'stair' ? F.L * 4 + 1.2 : ear.y - 0.4, st.doorZ, d), echo: up2 ? 0.9 : 0.5, how: shut ? 'door' : 'stair', voice: { g: DB(-3 + shut * (T.door[1] - 2) - Math.min(T === EAR ? 14 : 7, extra * 0.45)), fc: shut ? T.door[3] - 50 : up2 ? 3000 : 8000 } });
+    cands.push({ shaft: E.k === 'stair' ? null : st, g: DB(-2 + shut * (T.door[0] - 2) - Math.min(T === EAR ? 12 : 6, extra * 0.4)), d, fc: shut ? T.door[2] - 50 : up2 ? 3500 : 9000, ...from(st.doorX, E.k === 'stair' ? F.L * 4 + 1.2 : ear.y - 0.4, st.doorZ, d), echo: up2 ? 0.9 : 0.5, how: shut ? 'door' : 'stair', voice: { g: DB(-3 + shut * (T.door[1] - 2) - Math.min(T === EAR ? 14 : 7, extra * 0.45)), fc: shut ? T.door[3] - 50 : up2 ? 3000 : 8000 } });
     cands.push({ g: DB(T.side[0]), d: D, fc: 380, x: src.x, y: src.y, z: src.z, echo: 0, how: up > 2.5 ? (dy > 0 ? 'above' : 'below') : 'wall', voice: { g: DB(T.side[1]), fc: 500 } });
   }
   let b = null, v = null; const w = (q, k) => k.g / Math.max(1, q.d) ** T.far * (0.4 + 0.6 * Math.min(1, k.fc / 1500));
   for (const q of cands) { if (!b || w(q, q) > w(b, b)) b = q; if (!v || w(q, q.voice) > w(v, v.voice)) v = q; }
   if (!b) return { ...NONE, d: D, x: src.x, y: src.y, z: src.z };
-  const o = { ...b }; o.voice = { ...v.voice, d: v.d, x: v.x, y: v.y, z: v.z, how: v.how, echo: v.echo };
+  const o = { ...b }; o.voice = { ...v.voice, d: v.d, x: v.x, y: v.y, z: v.z, how: v.how, echo: v.echo, slab: v.slab, shaft: v.shaft, well: v.well };
   if (lift !== 1) { o.g *= lift; o.fc = Math.min(o.fc, 900); o.voice.g *= lift * 0.7; o.voice.fc = Math.min(o.voice.fc, 700); }
   return o;
 }
@@ -168,7 +168,7 @@ export function toYou(pos, wall = null) {
   const p = G.player, cam = G.cam; if (!p || !p.zone || !G.world) return { ...pos, g: 1, fc: 20000, d: 0 };
   const ear = cam ? cam.position : p.pos, E = placeOf(p.pos, p.zone), on = (q) => { const z = G.world.zoneFor({ x: q.x, y: Math.round((q.y - 0.9) / 4) * 4 + 0.05, z: q.z }, null); return z ? placeOf(q, z) : null; };
   const S = wall ? null : on(pos), c = wall ? carryWall(ear, E, pos, wall[0], wall[1], on) : S && carry(ear, E, pos, S); if (!c || !(c.g > 0)) return null;
-  return c.g * Math.min(1, 2 / Math.max(1, c.d)) < 0.003 ? null : { x: c.x, y: c.y, z: c.z, g: c.g, fc: Math.max(140, Math.min(c.fc, 18000 / (1 + (c.d / 8) ** 1.35))), d: c.d };
+  return c.g * Math.min(1, 2 / Math.max(1, c.d)) < 0.003 ? null : { x: c.x, y: c.y, z: c.z, slab: c.slab, shaft: c.shaft, well: c.well, g: c.g, fc: Math.max(140, Math.min(c.fc, 18000 / (1 + (c.d / 8) ** 1.35))), d: c.d };
 }
 // where something fixed in a wall is heard from (a door): it sounds on both sides of the wall, so whichever side reaches you best.
 // nx nz: across the wall

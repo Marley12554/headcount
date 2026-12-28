@@ -11,6 +11,7 @@ import { HeavySteps } from './mstep.js';
 import { carry, field, placeOf, placeAt } from './carry.js';
 import { STAIRS } from '../world/mapdraw.js';
 import { on, emit } from './events.js';
+import { Space } from './space.js';
 import { G } from './state.js';
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), lerp = (a, b, t) => a + (b - a) * t, rr = (a, b) => a + Math.random() * (b - a), pick = (k, n) => k + Math.floor(Math.random() * n);
@@ -21,7 +22,7 @@ const NEAR = 2.5; export const fall = (d) => (NEAR / Math.max(NEAR, d)) ** 1.15;
 const small = (d) => (2 / Math.max(2, d)) ** 1.8;
 // the air, the carpet and the ceiling take the top off it on the way: near, every crack and wet edge; far, a dull thud
 const top = (d) => 18000 / (1 + (d / 8) ** 1.35);
-const BPM = 150;
+const BPM = 150, WELL = 2.8, SPILL = 1;
 
 if (typeof window !== 'undefined') { G.emit = emit; G.carry = { carry, placeAt, STAIRS }; } // (for the tools)
 export class MoSound {
@@ -38,7 +39,10 @@ export class MoSound {
       inp.connect(lp); lp.connect(g); g.connect(p); p.connect(out); out.connect(A.mbox); lp.connect(rv); rv.connect(A.revSend);
       return { inp, lp, g, p, rv, send, x: 0, y: 0, z: 0, set: false };
     };
-    this.feet = way(0.3); this.mouth = way(0.32); this.lips = A.gain(1); this.lips.connect(this.mouth.inp); // (lips: its small noises, in at its mouth)
+    this.feet = way(0.3); this.mouth = way(0.32); this.space = A.space = new Space(A, A.mbox);
+    // the other ways a footfall comes: through the slab over you, or the one you're standing on. And out of a stairwell with the shaft's echo on it
+    for (const W of [this.feet, this.mouth]) { W.sp = A.gain(0); W.lp.connect(W.sp); W.sp.connect(this.space.spill); }
+    { const W = this.feet; W.up = A.gain(0); W.upLp = A.filt('lowpass', 240, 0.5); W.lean = ctx.createStereoPanner(); W.inp.connect(W.upLp); W.upLp.connect(W.up); W.up.connect(W.lean); W.lean.connect(this.space.over); W.dn = A.gain(0); W.inp.connect(W.dn); W.dn.connect(this.space.under); } this.lips = A.gain(1); this.lips.connect(this.mouth.inp); // (lips: its small noises, in at its mouth)
     // the music, and the bed it leaves behind. Held down a little under each of its steps
     this.give = A.gain(1); this.music = A.gain(1); this.music.connect(this.give); this.give.connect(A.duck);
     this.lay = {}; for (const k of ['chase', 'near', 'search', 'drum']) { const g = A.gain(0); g.connect(this.music); this.lay[k] = { g, v: 0 }; }
@@ -60,14 +64,17 @@ export class MoSound {
       this.accT = this.scene === 'chase' ? 0.07 : 0.12;
       const ear = cam ? cam.position : p.pos, E = placeOf(p.pos, p.zone), where = mo.brain && mo.brain.where, src = { x: mo.pos.x, y: mo.pos.y + 0.9, z: mo.pos.z };
       this.far = mo.active ? carry(ear, E, src, placeAt(mo.pos, where, mo.level), E.floor && E.k !== 'stair' ? field(E.floor, ear.x, ear.z) : null) : { g: 0, d: 99, fc: 300, how: 'none', echo: 0, x: src.x, y: src.y, z: src.z, voice: { g: 0, fc: 300, d: 99, ...src } };
-      this.aim(this.feet, this.far, this.far); this.aim(this.mouth, this.far.voice, this.far.voice);
+      this.space.follow(ear); if (this.far.shaft) this.space.at(this.far.shaft, ear); this.aim(this.feet, this.far, this.far); this.aim(this.mouth, this.far.voice, this.far.voice);
     }
   }
   aim(W, c, at) {
     if (!(at.x + at.y + at.z + c.g + c.fc < 1e9)) return;
     const t = this.ctx.currentTime, tc = W.set ? 0.06 : 0.001, y = at.y;
-    const d = at.d ?? 99, f = fall(d); W.lp.frequency.setTargetAtTime(Math.max(120, Math.min(c.fc, top(d))), t, tc); W.g.gain.setTargetAtTime(c.g * f, t, tc);
-    W.rv.gain.setTargetAtTime(W.send * c.g * f ** 0.65 * (0.5 + 1.2 * (at.echo || 0)), t, tc);
+    const d = at.d ?? 99, f = fall(d); W.lp.frequency.setTargetAtTime(Math.max(120, Math.min(c.fc, top(d))), t, tc); const sl = at.slab || 0, L = c.g * f; W.g.gain.setTargetAtTime(sl && W.up ? 0 : L, t, tc);
+    if (W.up) { W.up.gain.setTargetAtTime(sl > 0 ? L : 0, t, tc); W.dn.gain.setTargetAtTime(sl < 0 ? L : 0, t, tc); if (sl > 0) { W.upLp.frequency.setTargetAtTime(c.fc, t, tc); W.lean.pan.setTargetAtTime(this.space.lean(at.x, at.z), t, tc); } }
+    // the answer: none of your room's from the other side of a slab. In a stairwell with it, the shaft's, which hardly weakens however far up it is.
+    // From outside, the shaft's comes out of the door with it, and your own room adds little
+    W.rv.gain.setTargetAtTime(sl ? 0 : at.well ? W.send * WELL * Math.sqrt(c.g) * f ** 0.4 : W.send * c.g * f ** 0.65 * (0.5 + (at.shaft ? 0 : 1.2) * (at.echo || 0)), t, tc); W.sp.gain.setTargetAtTime(at.shaft ? L * SPILL : 0, t, tc);
     if (W === this.mouth) { this.hush = small(d) / f * (/clear|round|stair/.test(at.how || 'clear') ? 1 : 0.4); this.lips.gain.setTargetAtTime(this.hush, t, tc); }
     for (const [k, v] of [['positionX', at.x], ['positionY', y], ['positionZ', at.z]]) if (W.p[k]) W.p[k].setTargetAtTime(v, t, tc); else W.p.setPosition(at.x, y, at.z);
     W.set = true; W.x = at.x; W.y = y; W.z = at.z; W.level = c.g * f;
@@ -135,7 +142,7 @@ export class MoSound {
     const vol = (gait === 'run' ? lerp(0.85, 1.1, f) : gait === 'stalk' ? lerp(0.75, 1.15, f) : lerp(0.72, 1.05, f)) * rr(0.93, 1.03), s = this.A.src(b, false, rr(0.96, 1.04)), g = this.A.gain(vol);
     s.connect(g); g.connect(this.feet.inp); s.start(); this.lastStep = { t: G.t, vol, lv }; if (G.debug) { this.log.push([G.t, e.t ?? G.t, gait]); if (this.log.length > 400) this.log.shift(); }
     // right over your head: what's up there shifts
-    if (this.far.how === 'above' && gait !== 'stalk' && this.far.d < 7) this.A.play('tile', { pos: { x: e.x, y: G.player.pos.y + 2.7, z: e.z }, vol: 0.06 * f, delay: 0.05, rev: 0.6 });
+    if (this.far.slab > 0 && G.monster.level === (G.player.zone && G.player.zone.level) + 1) this.space.overhead(e.x, e.z, f * (gait === 'run' ? 1.4 : gait === 'stalk' ? 0.6 : 1));
     // the music gives way to it
     const k = clamp(vol * lv * 0.9, 0, 0.5); if (k > 0.05 && this.scene !== 'calm') { const t = this.ctx.currentTime, q = this.give.gain; q.cancelScheduledValues(t); q.setTargetAtTime(1 - k, t, 0.008); q.setTargetAtTime(1, t + 0.09, 0.09); }
     if (gait === 'run' && this.far.how === 'clear' && G.player && !G.hiding?.inside) { const s1 = clamp((6 - this.far.d) / 6) * 0.012 * f; if (s1 > 0.001) G.player.shake = Math.max(G.player.shake || 0, s1); }

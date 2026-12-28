@@ -12,6 +12,7 @@ import { MoSound } from './mosound.js';
 import { toYou } from './carry.js';
 import { renderDoor } from './doorsnd.js';
 import { StepBank } from './stepbank.js';
+import { shaftIR } from './space.js';
 import { audioSessionType } from './pwa.js';
 import { HEARTBEAT_ON } from './heartbeat.js';
 
@@ -195,7 +196,7 @@ export class Audio {
     this.revAg.connect(this.box); this.revBg.connect(this.box);
     this.irs = {
       outside: makeIR(ctx, 0.6, 6, 0.4), office: makeIR(ctx, 0.9, 4, 0.35), small: makeIR(ctx, 0.45, 5, 0.4),
-      stair: makeIR(ctx, 3.4, 2.4, 0.6), garage: makeIR(ctx, 2.6, 2.6, 0.45), hall: makeIR(ctx, 1.6, 3, 0.4), server: makeIR(ctx, 1.0, 4, 0.3),
+      stair: shaftIR(ctx), garage: makeIR(ctx, 2.6, 2.6, 0.45), hall: makeIR(ctx, 1.6, 3, 0.4), server: makeIR(ctx, 1.0, 4, 0.3),
       elevator: makeIR(ctx, 0.3, 6, 0.5), reno: makeIR(ctx, 1.4, 3, 0.45),
     };
     this.revA.buffer = this.irs.outside; this.revB.buffer = this.irs.outside;
@@ -345,13 +346,15 @@ export class Audio {
   gain(v = 1) { const g = this.ctx.createGain(); g.gain.value = v; return g; }
   osc(type, f) { const o = this.ctx.createOscillator(); o.type = type; o.frequency.value = f; return o; }
   // destination for a sound: positional or not
-  out({ pos = null, vol = 1, occl = 0, rev = 1, bus = null, ref = 1.2, roll = 1.1, by = null } = {}) {
-    const ctx = this.ctx;
+  out({ pos = null, vol = 1, occl = 0, rev = 1, bus = null, ref = 1.2, roll = 1.1, by = null, spill = 0, st = null } = {}) {
+    const ctx = this.ctx; if (by && by.well) rev = Math.max(rev, 0.9); // (in a stairwell with you: it rings)
     const g = this.gain(by ? vol * by.g : vol);
     let node = g;
     if (by && by.fc < 15000) { const f = this.filt('lowpass', by.fc, 0.6); g.connect(f); node = f; }
     if (occl > 0) { const f = this.filt('lowpass', 2400 - occl * 1900, 0.7); g.connect(f); node = f; g.gain.value = vol * (1 - occl * 0.45); }
     let last = node;
+    const S0 = this.lis && this.space, S = by && S0; if (S && by.slab) { const q = ctx.createStereoPanner(); q.pan.value = S.lean(by.x, by.z); node.connect(q); q.connect(by.slab > 0 ? S.over : S.under); return g; } // (through a slab: space.js)
+    if (S && by.shaft) { S.at(by.shaft, this.lis.p); const q = this.gain(1.2 / Math.max(1.2, by.d)); node.connect(q); q.connect(S.spill); }
     if (pos) {
       const p = ctx.createPanner();
       p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = ref; p.rolloffFactor = roll; p.maxDistance = 80;
@@ -359,6 +362,7 @@ export class Audio {
       node.connect(p); last = p;
     }
     last.connect(bus || this.sfx);
+    if (S0 && spill > 0) { S0.at(st, this.lis.p); const q = this.gain(spill * 0.3); node.connect(q); q.connect(S0.spill); } // (at the open door of a stairwell: some of it goes in and comes back)
     if (rev > 0) { const s = this.gain(rev * 0.6); last.connect(s); s.connect(this.revSend); }
     return g;
   }
@@ -433,7 +437,7 @@ export class Audio {
     const t = ctx.currentTime + (o.delay || 0);
     // through: it comes to you the way sound does, round corners and through walls, or not at all (carry.js)
     const by = o.through && o.pos ? toYou(o.pos, o.through === true ? null : o.through) : null; if (o.through && o.pos && !by) return;
-    const d = this.out({ by, pos: by || o.pos, vol: o.vol ?? 1, occl: o.occl || 0, rev: o.rev ?? 1, ref: o.ref ?? 1.2, roll: o.roll ?? 1.1, bus: o.bus ? this[o.bus] : null });
+    const d = this.out({ by, pos: by || o.pos, vol: o.vol ?? 1, occl: o.occl || 0, rev: o.rev ?? 1, ref: o.ref ?? 1.2, roll: o.roll ?? 1.1, bus: o.bus ? this[o.bus] : null, spill: o.spill, st: o.st });
     const fn = this.sounds[name];
     if (fn) fn.call(this, d, t, o);
   }

@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { G } from './state.js';
+import { shaftNear } from './space.js';
 import { input } from './input.js';
 import { clamp, damp, lerp, angDiff } from '../util.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 // m/s. a walk you can keep up forever, a sprint that's an actual flat-out run
+const OWN_WELL = 0.9; // (how much a stairwell answers your own feet)
 const WALK = 1.95, RUN = 6.0, CROUCH = 1.05;
 const runAmt = (speed) => clamp((speed - WALK) / (RUN - WALK), 0, 1);
 
@@ -119,11 +121,12 @@ export class Player {
     // ears are half as far from the feet crouched, which on its own makes a step about 2.5 dB louder, so the
     // level here is set by what reaches the ears: a crouched step is about 18 dB under a walking one
     const v = this.crouching ? 0.29 : lerp(0.8, 1.15, runT), soft = this.crouching ? 1 : 0;
-    // (sneakers: steps.js. You hear your own feet, not the building answering them: next to no echo, even on the stairs)
+    // (sneakers. You hear your own feet, not the building answering them, except in the stairwells: bare concrete, five storeys of it)
+    const sh = shaftNear(this.pos, z);
     // left foot, right foot: a hand's width either side, so the steps sit under you rather than in your head
     const foot = this.footN = (this.footN || 0) ^ 1, side = foot ? 0.11 : -0.11;
     const fx = this.pos.x + Math.cos(this.yaw) * side, fz = this.pos.z - Math.sin(this.yaw) * side;
-    if (G.audio) G.audio.play('step', { surface: surf, v, run: runT, soft, foot, shoe: 'sneaker', vol: 2.9, pos: { x: fx, y: this.pos.y + 0.05, z: fz }, rev: 0.13, delay: Math.random() * 0.008 });
+    if (G.audio) G.audio.play('step', { surface: surf, v, run: runT, soft, foot, shoe: 'sneaker', vol: 2.9, pos: { x: fx, y: this.pos.y + 0.05, z: fz }, rev: sh.in ? OWN_WELL : 0.13, spill: sh.in ? 0 : sh.k, st: sh.st, delay: Math.random() * 0.008 });
     // the weight coming down through the body on a hard stride
     if (runT > 0.15) this.kick = Math.max(this.kick, runT);
     // how far the monster hears it, dropping with the sound: a crouched step is about 16 dB under a walking one
