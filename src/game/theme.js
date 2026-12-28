@@ -1,6 +1,6 @@
 // The title screen's music, if it's that: a low, uneasy drone with slow swells that never quite settle on a note.
 // Asked for by the user ("a creepy ambience theme on the title", "sort of unsettling", Dec 2026). No tune, no knocks and
-// next to no hiss: what's wrong with it is the tuning. Notes a hair apart that beat against each other, and long ones
+// no hiss (it had a breath of air in it, which on its own at the start sounded like a fan, and like another game's title): what's wrong with it is the tuning. Notes a hair apart that beat against each other, and long ones
 // that sag as they fade.
 // Made here, with nothing to download, in a worker so that the title doesn't stutter while it's worked out (a second or two).
 // A minute long. Everything in it goes round a whole number of times, and what's still ringing at the end is laid over the
@@ -32,12 +32,6 @@ export function makeTheme(sr, sec, rms) {
       const i = (s0 + j) % N; L[i] += v * (1 - pan); R[i] += v * pan;
     }
   }
-  // a breath of air through an empty floor: dark noise, in and out six times a minute
-  let seed = 7; const rnd = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 2147483648 - 1; };
-  const M = sr >> 1, air = new Float32Array(N + M); // (its last half second is melted into its first)
-  let a1 = 0, a2 = 0, h = 0;
-  for (let i = 0; i < N + M; i++) { const u = i / N, k = 1 - Math.exp(-P * (300 + 90 * sin(u * 6 + 0.1)) / sr); a1 += k * (rnd() - a1); a2 += k * (a1 - a2); h += 0.03 * (a2 - h); air[i] = (a2 - h) * (0.5 + 0.5 * sin(u * 6)) * 0.55; }
-  for (let i = 0; i < N; i++) { const k = i < M ? i / M : 1, v = air[i] * Math.sqrt(k) + (i < M ? air[N + i] * Math.sqrt(1 - k) : 0); L[i] += v * 0.5; R[i] += v * 0.5; }
   // the room: big and dull. Four echoes a side that feed themselves, each darker every time round
   const room = (d, times) => {
     const out = new Float32Array(N), lines = times.map((s) => ({ b: new Float32Array(Math.floor(s * sr)), i: 0, lp: 0, g: Math.pow(0.001, s / 5) }));
