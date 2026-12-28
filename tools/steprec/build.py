@@ -22,13 +22,13 @@ def ease(y,top=.42):  # the tap at the front held back, so a step lands rather t
 def slow(y,k): i=np.arange(int(len(y)/k))*k; return np.interp(i,np.arange(len(y)),y)
 def mix(a,b,g): n=max(len(a),len(b)); o=np.zeros(n); o[:len(a)]+=a; o[:len(b)]+=b*g; return o
 if __name__=='__main__':
-    SHOE=sys.argv[1] if len(sys.argv)>1 else '11'; NAME={'10':'startassneakers','11':'sneakers','13':'sportshoes'}[SHOE]; out={}
+    SHOE=sys.argv[1] if len(sys.argv)>1 else '13'; NAME={'10':'startassneakers','11':'sneakers','13':'sportshoes'}[SHOE]; out={}
     for s in ('concrete','paving','ceramic','lino','wood','carpet','soil'):
         if len(sys.argv)>2 and s not in sys.argv[2]: continue
         out[s]=[[soften(y,3) for y in get(f'{s}_{SHOE}{c}_{NAME}_{g}',8,m)] for c,g,m in (('a','walk',.34),('c','run',.25))]; print(s,[len(q) for q in out[s]])
     if len(sys.argv)<=2:
         g=get('grass_foley1',8,.34); m=get('metal_foley2',8,.34); print('grass',len(g),'metal',len(m))
-        if SHOE!='10': out['carpet'][0]=[soften(slow(y,.9),4,1500) for y in get('carpet_11c_sneakers_run',8,.27)]
+        if SHOE!='10': out['carpet'][0]=[soften(slow(y,.9),4,1500) for y in get(f'carpet_{SHOE}c_{NAME}_run',8,.27)] # (the walks on carpet are mostly hiss)
         out['grass']=[[mix(y*.8,g[i%len(g)],.5) for i,y in enumerate(q)] for q in out['soil']]; out['metal']=[[mix(y*.75,m[i%len(m)],.55) for i,y in enumerate(q)] for q in out['lino']]
     for k in out: out[k]=[[ease(y) for y in q] for q in out[k]]
     np.save(f'set{SHOE}.npy',out,allow_pickle=True)
