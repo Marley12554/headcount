@@ -49,7 +49,9 @@
   <div class="tb" id="tbClose" data-act="close"><svg viewBox="0 0 40 40"><path d="M12 12 L28 28 M28 12 L12 28"/></svg></div>
 </div>
 <div id="rotate"><svg viewBox="0 0 60 60"><g class="ph"><rect x="17" y="4" width="26" height="52" rx="5"/><rect class="isl" x="25.5" y="7.5" width="9" height="3" rx="1.5"/></g></svg><p>Turn your phone sideways to play</p></div>
-<div id="loading"><div class="lt">HEADCOUNT</div><div id="loadbar"><i></i></div><div id="loadmsg"></div></div>
+<div id="loading"><div class="lpic"></div><div class="lt">HEADCOUNT<b class="s1">HEADCOUNT</b><b class="s2">HEADCOUNT</b><b class="s3">HEADCOUNT</b></div><div id="loadrow"><div id="loadbar"><i></i></div><div id="loadmsg">Loading</div></div><div class="lband"></div><div class="lnoise"></div><div class="lscan"></div></div>
+<script>/* the tape's hiss, for the loading screen: made here, since nothing else has arrived yet */
+(function () { try { var n = 160, c = document.createElement('canvas'), g = c.getContext('2d'), d, i, v; c.width = c.height = n; d = g.createImageData(n, n); for (i = 0; i < n * n; i++) { v = Math.random(); d.data[i * 4] = d.data[i * 4 + 1] = d.data[i * 4 + 2] = v < 0.5 ? 0 : 235; d.data[i * 4 + 3] = Math.abs(v - 0.5) * 70; } g.putImageData(d, 0, 0); document.getElementById('loading').style.setProperty('--hiss', 'url(' + c.toDataURL() + ')'); } catch (e) {} })();</script>
 <div id="tapOn" class="hidden"><div class="tt">HEADCOUNT</div><div class="go desk">Click or press any key</div><div class="go tch">Tap to continue</div></div>
 <div id="title" class="hidden"><div id="titleAll">
   <div class="tt">HEADCOUNT</div>

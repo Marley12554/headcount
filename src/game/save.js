@@ -173,7 +173,7 @@ export function saveNow() {
   }
   return write(s);
 }
-export const toLose = () => wanted(); // is there a run that would be gone, if it can't be written?
+export const toLose = () => wanted() && !!last; // is there a run that would be gone, if it can't be written?
 export function clearSave() { last = null; lastKey = ''; try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ } }
 export const now = () => take(); // (for the tests)
 export function stopSaving() { off = true; clearSave(); }
@@ -252,6 +252,7 @@ export function apply(s) {
     try { putDirector(s.dir); putMonster(s.mo, s, all); } catch (q) { odd('monster', q); }
     try { putClyde(s.pa, all); } catch (q) { odd('clyde', q); }
     G.noises.length = 0;
+    last = s; // (until there's a newer moment to keep: caught in the first second back, it's this run that ends in the safe room)
   } finally { A.play = play; }
 }
 function putPlayer(s, U) {

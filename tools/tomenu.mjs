@@ -28,7 +28,7 @@ await page.tap('#titleSettings'); must(!(await page.isVisible('#menuBtn')) && aw
 if (OLD) { await at((s) => localStorage.setItem('headcount.run', s), OLD); await page.reload(); await ready(); await title(); await at(() => { window.hold = true; }); await page.tap('#contBtn'); const w = await where(), o = JSON.parse(OLD); must(w.st === 'play' && near(w.p, [o.p.x, o.p.y, o.p.z]) && w.inv >= o.inv.length, 'a run from an older build goes on where it was', w); }
 else { await at(() => { window.hold = true; }); await page.tap('#startBtn'); await at(() => { const G = __G; for (const f of ['sealed', 'obj.in', 'say.shut']) G.setFlag(f); G.give('crowbar', 'Crowbar', ''); G.game.tp(21.5, -4, 29.5, 1.57); }); }
 await at(() => { __G.game.holdT = 0; __G.game.sim(1); });
-for (const n of ['first', 'second', 'third']) {
+for (const n of process.argv[3] ? ['first'] : ['first', 'second', 'third']) {
   const a = await where(); await out(n); const s = await back(), c = await where();
   must(!s.off && s.theme, `${n}: the theme's on and Continue is lit`, s.info); must(near(a.p, c.p) && near(a.m, c.m) && a.inv === c.inv && a.flags === c.flags && c.hold > 2, `${n}: Continue, with its countdown, right where it was`, [a, c]);
   if (n === 'second') await at(() => { __G.game.sim(1.2); }); // (out again in the middle of the countdown)
@@ -38,7 +38,7 @@ for (const n of ['first', 'second', 'third']) {
 await at(() => { const G = __G; G.game.holdT = 0; G.game.tp(24, 4, 20, 0); G.game.sim(0.5); G.monster.vanish(); G.monster.appear(1, 24, 26, 3.1); const B = G.monster.brain; B.where = 'floor'; B.legs = null; B.believe({ who: 'player', level: 1, x: 24, y: 4, z: 20, r: 0.3, how: 'saw' }); B.setPlan('hunt', 'test', { force: true, phase: 'chase', t0: G.t }); G.game.sim(0.4); });
 { const a = await where(); await out('chased'); await back(); const c = await where(); must(c.plan === 'hunt' && near(a.m, c.m, 0.4) && near(a.p, c.p), 'chased: it is still after you, from where it was', [a, c]); }
 // having you
-await at(() => { const G = __G; G.game.holdT = 0; G.game.sim(0.1); G.monster.setState('kill'); G.game.sim(0.2); });
+await at(() => { const G = __G; G.game.holdT = 0; G.game.sim(0.1); G.monster.kill(); G.game.sim(0.2); });
 { const a = await where(), n = await at(() => __G.monster.state); await out('caught'); await back(); const c = await where(); must(n === 'kill' && c.p[1] === -4 && c.deaths === a.deaths + 1 && c.inv === a.inv, 'caught: you come round in the safe room, nothing lost', [n, a, c]); }
 // a moment that can't be kept: the last one that could be is
 await at(() => { const G = __G; G.game.holdT = 0; G.monster.vanish(); G.game.tp(21.5, -4, 29.5, 1.57); G.game.sim(2); G.player.lockMove = true; G.game.sim(0.5); });

@@ -46,8 +46,7 @@ G.saves = !G.debug || params.has('save'); // (the test tools don't leave runs be
 G.rain = params.get('weather') === 'rain';
 if (G.debug) G.THREE = { Raycaster: THREE.Raycaster, Vector3: THREE.Vector3, Box3: THREE.Box3, Plane: THREE.Plane, AmbientLight: THREE.AmbientLight, DirectionalLight: THREE.DirectionalLight, OrthographicCamera: THREE.OrthographicCamera }; // for the audit scripts in tools/
 
-async function step(msg, frac) {
-  $('loadmsg').textContent = msg;
+async function step(what, frac) { // (what: for whoever reads this; the screen only says that it's loading)
   $('loadbar').firstElementChild.style.width = Math.round(frac * 100) + '%';
   await breathe(true);
 }
@@ -137,7 +136,7 @@ async function boot() {
   // the game will use it, uploads every texture and builds the shadow casters. Then put it all back.
   catchShadows(scene);
   await warmUp(renderer, scene, cam, (k) => { $('loadbar').firstElementChild.style.width = (BUILT + (1 - BUILT) * k) * 100 + '%'; });
-  $('loading').classList.add('hidden');
+  $('loading').classList.add('hidden'); setTimeout(() => $('loading').classList.add('off'), 480);
   // installed on a phone: it updates itself from the site; say so once when it just did
   const pwa = setupPWA();
   if (pwa.updated && $('updNote')) $('updNote').classList.add('show');
@@ -211,5 +210,5 @@ export async function warmUp(renderer, scene, cam, done = () => {}) {
 
 boot().catch((e) => {
   console.error(e);
-  $('loadmsg').textContent = 'error: ' + e.message;
+  $('loadmsg').style.whiteSpace = 'normal'; $('loadmsg').textContent = 'error: ' + e.message;
 });

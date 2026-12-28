@@ -398,7 +398,7 @@ export class Game {
       return;
     }
     this.leaving = true; G.audio.setDuck(0, 0.03);
-    $('loadbar').firstElementChild.style.width = '0'; $('loadmsg').textContent = ''; $('loading').classList.remove('hidden');
+    $('loadbar').firstElementChild.style.width = '0'; $('loading').classList.remove('hidden', 'off');
     setTimeout(() => location.reload(), 160); // (the sound gets that long to go, so it doesn't end in a click)
   }
   // ---------------- power ----------------

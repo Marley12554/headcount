@@ -10,7 +10,8 @@ const r = await esbuild.build({
 });
 const js = r.outputFiles[0].text;
 const html = fs.readFileSync('src/index.html', 'utf8');
-const css = fs.readFileSync('src/style.css', 'utf8').replace(/url\((fonts\/[\w-]+\.woff2)\)/g, (_, f) => `url(data:font/woff2;base64,${fs.readFileSync('src/' + f).toString('base64')})`);
+const css = fs.readFileSync('src/style.css', 'utf8').replace(/url\((fonts\/[\w-]+\.woff2)\)/g, (_, f) => `url(data:font/woff2;base64,${fs.readFileSync('src/' + f).toString('base64')})`)
+  .replace(/url\((img\/[\w-]+\.jpg)\)/g, (_, f) => `url(data:image/jpeg;base64,${fs.readFileSync('src/' + f).toString('base64')})`);
 let out = html.replace('/*OFL*/', () => fs.readdirSync('licenses').filter((f) => /-OFL\.txt$/.test(f)).sort().map((f) => fs.readFileSync('licenses/' + f, 'utf8').trim()).join('\n\n').replace(/-{2,}/g, '')).replace('/*CSS*/', () => css).replace('/*JS*/', () => js.replace(/<\/script/g, '<\\/script'));
 // the build's version: a hash of the game. It goes into the page and into sw.js, so every build that changes
 // anything makes a new offline copy that installed games pick up (see src/sw.js)
