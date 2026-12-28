@@ -68,25 +68,28 @@ void main(){
 export const SLIP = 0.26; // seconds each slip of the tape lasts
 export class Tape {
   constructor() {
-    // the three numbers side by side: the number itself in red, a soft dark edge round it in green
+    // the three numbers side by side, in what the game's name is set in: the number itself in red, a soft dark edge round it in green.
+    // And the word over them, in the machine's own lettering, as on the menus
     const S = 384, cv = document.createElement('canvas'); cv.width = S * 3; cv.height = S;
-    const g = cv.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, S * 3, S);
-    g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.font = `500 ${S * 0.86}px 'Helvetica Neue', Arial, sans-serif`;
-    g.globalCompositeOperation = 'lighter';
-    for (const n of [1, 2, 3]) {
-      const x = (n - 0.5) * S, y = S * 0.81;
-      g.save(); g.beginPath(); g.rect((n - 1) * S, 0, S, S); g.clip();
-      g.shadowColor = '#0f0'; g.shadowBlur = S * 0.07; g.fillStyle = '#0f0'; g.fillText(n, x, y); g.shadowBlur = 0;
-      g.fillStyle = '#f00'; g.fillText(n, x, y); g.restore();
-    }
-    const t = new THREE.CanvasTexture(cv); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.colorSpace = THREE.NoColorSpace;
-    // the word: letters set apart by hand (not every browser can space them)
     const wv = document.createElement('canvas'); wv.width = 1024; wv.height = 160;
-    const q = wv.getContext('2d'), W = 'RESUMING', gap = 20; q.fillStyle = '#000'; q.fillRect(0, 0, 1024, 160);
-    q.textBaseline = 'alphabetic'; q.font = `600 98px 'Helvetica Neue', Arial, sans-serif`; q.globalCompositeOperation = 'lighter';
-    const wide = [...W].map((c) => q.measureText(c).width), all = wide.reduce((a, b) => a + b + gap, -gap); let x = 512 - all / 2;
-    [...W].forEach((c, i) => { q.shadowColor = '#0f0'; q.shadowBlur = 16; q.fillStyle = '#0f0'; q.fillText(c, x, 115); q.shadowBlur = 0; q.fillStyle = '#f00'; q.fillText(c, x, 115); x += wide[i] + gap; });
-    const tw = new THREE.CanvasTexture(wv); tw.generateMipmaps = true; tw.minFilter = THREE.LinearMipmapLinearFilter; tw.colorSpace = THREE.NoColorSpace;
+    const tex = (c) => { const t = new THREE.CanvasTexture(c); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.colorSpace = THREE.NoColorSpace; return t; }, t = tex(cv), tw = tex(wv);
+    const paint = () => {
+      const g = cv.getContext('2d'); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, S * 3, S);
+      g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.font = `400 ${S * 0.74}px 'Machine Tall', Arial, sans-serif`; g.globalCompositeOperation = 'lighter';
+      for (const n of [1, 2, 3]) {
+        const x = (n - 0.5) * S, y = S * 0.815;
+        g.save(); g.beginPath(); g.rect((n - 1) * S, 0, S, S); g.clip();
+        g.shadowColor = '#0f0'; g.shadowBlur = S * 0.07; g.fillStyle = '#0f0'; g.fillText(n, x, y); g.shadowBlur = 0;
+        g.fillStyle = '#f00'; g.fillText(n, x, y); g.restore();
+      }
+      // (letters set apart by hand: not every browser can space them)
+      const q = wv.getContext('2d'), W = 'RESUMING', gap = 10; q.globalCompositeOperation = 'source-over'; q.fillStyle = '#000'; q.fillRect(0, 0, 1024, 160);
+      q.textBaseline = 'alphabetic'; q.font = "400 158px 'Machine', monospace"; q.globalCompositeOperation = 'lighter'; q.lineWidth = 3;
+      const wide = [...W].map((c) => q.measureText(c).width), all = wide.reduce((a, b) => a + b + gap, -gap); let x = 512 - all / 2;
+      [...W].forEach((c, i) => { q.shadowColor = '#0f0'; q.shadowBlur = 16; q.fillStyle = '#0f0'; q.fillText(c, x, 122); q.shadowBlur = 0; q.fillStyle = q.strokeStyle = '#f00'; q.fillText(c, x, 122); q.strokeText(c, x, 122); x += wide[i] + gap; });
+      t.needsUpdate = tw.needsUpdate = true;
+    };
+    paint(); if (document.fonts && document.fonts.load) Promise.all([document.fonts.load("100px 'Machine'", 'R'), document.fonts.load("100px 'Machine Tall'", '1')]).then(paint, () => {}); // (they're in the page, so that's at once)
     const still = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
     this.u = { tPic: { value: null }, tNum: { value: t }, tWord: { value: tw }, word: { value: 0 }, time: { value: 0 }, amt: { value: 0 }, slip: { value: 0 }, digit: { value: 0 }, calm: { value: still ? 1 : 0 }, aspect: { value: 1 }, lines: { value: 240 }, size: { value: 0.6 } };
     this.mat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: this.u, depthTest: false, depthWrite: false });

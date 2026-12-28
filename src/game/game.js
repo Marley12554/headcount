@@ -156,6 +156,7 @@ export class Game {
     G.renderer.bloom = s.glow !== false;
     U.aberr.value = s.lens === false ? 0 : 0.012; U.warp.value = s.lens === false ? 0 : 0.03;
     U.grain.value = s.grain === false ? 0 : 0.06;
+    for (const id of ['sSens', 'sVol', 'sBright', 'sScale']) { const e = $(id); e.style.setProperty('--v', ((e.value - e.min) / (e.max - e.min)).toFixed(3)); } // (how much of its row of blocks is lit)
     if ($('sScaleN')) $('sScaleN').textContent = Math.round(s.scale * 100) + '%';
     const fe = $('fps'); if (fe) fe.classList.toggle('show', !!s.fps);
     // the AI partner is chosen on the start screen: off unless you turn it on
@@ -224,7 +225,7 @@ export class Game {
     $('resumeBtn').addEventListener('click', () => this.resume());
     $('menuBtn').addEventListener('click', () => this.toMenu());
     $('restartBtn').addEventListener('click', () => { this.resume(); this.holdT = 0; this.respawn(true); });
-    $('titleSettings').addEventListener('click', () => { this.settingsFromTitle = true; $('title').classList.add('hidden'); $('pause').classList.remove('hidden'); $('restartBtn').classList.add('hidden'); this.menuButton(false); $('resumeBtn').textContent = 'Back'; });
+    $('titleSettings').addEventListener('click', () => { this.settingsFromTitle = true; this.pauseHead('Settings'); $('title').classList.add('hidden'); $('pause').classList.remove('hidden'); $('restartBtn').classList.add('hidden'); this.menuButton(false); $('resumeBtn').textContent = 'Back'; });
     $('clickcatch').addEventListener('click', () => { input.lock(); });
     // H: the controls, any time in play. The game pauses behind them
     window.addEventListener('keydown', (e) => {
@@ -365,7 +366,7 @@ export class Game {
   }
   pause() {
     if (G.debug && !input.locked && !this.paused && !this.settingsFromTitle) { if (!this.wantPause) return; }
-    this.paused = true; input.letGo();
+    this.paused = true; input.letGo(); this.pauseHead('Paused');
     $('pause').classList.remove('hidden'); $('restartBtn').classList.remove('hidden'); this.menuButton(true); $('resumeBtn').textContent = 'Resume';
     G.audio.setDuck(0.25, 0.2);
   }
@@ -386,6 +387,7 @@ export class Game {
   // puts it back to the step, so it gets you out of nothing. A run can only be put back into a building nothing has happened
   // in yet, so the way there is a fresh page. Where the device won't keep it (no room, or storage switched off) leaving would
   // lose the run: it says so, and only a second press goes
+  pauseHead(what) { $('pauseT').textContent = what; $('pause').classList.toggle('set', what !== 'Paused'); $('pset').scrollTop = 0; }
   menuButton(on) { $('menuBtn').classList.toggle('hidden', !on); $('menuBtn').textContent = 'Return to menu'; $('menuNote').classList.remove('show'); this.leaveAnyway = false; }
   toMenu() {
     if (this.leaving) return;
@@ -453,11 +455,11 @@ export class Game {
     const found = SECRETS.filter((k) => G.secrets[k]).length;
     const t = Math.floor(this.playT || 0), mm = Math.floor(t / 60), ss = String(t % 60).padStart(2, '0');
     const hh = mm >= 60 ? Math.floor(mm / 60) + ':' + String(mm % 60).padStart(2, '0') : String(mm);
-    $('endText').innerHTML = `<div class="tt">HEADCOUNT</div>`
+    $('endText').innerHTML = `<div class="tbox"><div class="lname" role="img" aria-label="HEADCOUNT"><i></i></div></div>`
       + `<div class="ecount"><span>IN BUILDING</span><b>${off ? 0 : 1}</b></div>`
-      + `<div class="small">${G.flag('proof') ? 'You got the proof out.' : 'The proof is still in there.'}</div>`
-      + `<div class="small">${found} / ${SECRETS.length} &nbsp;·&nbsp; ${hh}:${ss}</div>`
-      + `<div id="againBtn" class="btn small hidden">Begin again</div>`;
+      + `<div class="efoot"><div class="small">${G.flag('proof') ? 'You got the proof out.' : 'The proof is still in there.'}</div>`
+      + `<div class="small">${found} / ${SECRETS.length} &nbsp;·&nbsp; ${hh}:${ss}</div></div>`
+      + `<div id="againBtn" class="mi on hidden">Begin again</div>`;
     G.audio.setDuck(0.0, 2.2);
     const el = $('ending');
     el.classList.remove('hidden');

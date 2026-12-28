@@ -78,34 +78,39 @@
   <p>This erases your saved run.<br><span id="newAskInfo"></span></p>
   <div class="mainbtns"><div id="newNo" class="mi">Keep my run</div><div id="newYes" class="mi">Erase and start</div></div>
 </div></div>
-<div id="pause" class="hidden">
-  <div class="pt">Paused</div>
-  <div class="mainbtns"><div id="resumeBtn" class="btn">Resume</div><div id="menuBtn" class="btn hidden">Return to menu</div></div>
+<div id="pause" class="hidden"><div class="lscan"></div>
+<div class="side">
+  <div class="pt"><i class="held"></i><span id="pauseT">Paused</span></div>
+  <div id="resumeBtn" class="mi on">Resume</div>
+  <div id="controlsBtn" class="mi">Controls</div>
+  <div id="restartBtn" class="mi">Restart from checkpoint</div>
+  <div id="menuBtn" class="mi hidden">Return to menu</div>
   <div id="menuNote"></div>
+</div>
+<div id="pset" class="main">
   <div class="setting"><label>Look sensitivity <span id="sSensN">6.0</span></label><input id="sSens" type="range" min="1" max="20" step="0.1" value="6"></div>
   <div class="setting"><label>Volume</label><input id="sVol" type="range" min="0" max="1" step="0.01" value="0.8"></div>
-  <div class="setting check hidden" id="sInSilentRow"><label><input id="sInSilent" type="checkbox"> Play sound in silent mode</label><div class="snote">Your phone may show the game as playing audio.</div></div>
+  <div class="setting check hidden" id="sInSilentRow"><label><input id="sInSilent" type="checkbox"><span>Play sound in silent mode</span><i></i></label><div class="snote">Your phone may show the game as playing audio.</div></div>
   <div class="setting"><label>Brightness</label><input id="sBright" type="range" min="0" max="1" step="0.01" value="0.5"></div>
+  <div class="calib"><div class="calibbox"><span></span></div><div class="calibbox"><span></span></div><div class="calibtxt">Left square just visible, right square hidden.</div><div id="brightDefault" class="mi">Default</div></div>
   <div class="sgroup">Graphics</div>
   <div class="setting sel"><label>Quality</label><select id="sPreset"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option><option value="custom">Custom</option></select></div>
   <div class="setting"><label>Render scale <span id="sScaleN">100%</span></label><input id="sScale" type="range" min="0.5" max="1" step="0.05" value="1"></div>
   <div class="setting sel"><label>Shadows</label><select id="sShadowQ"><option value="off">Off</option><option value="low">Low</option><option value="high">High</option><option value="ultra">Ultra</option></select></div>
-  <div class="setting check"><label><input id="sGlow" type="checkbox" checked> Light glow (bloom)</label></div>
-  <div class="setting check"><label><input id="sLens" type="checkbox" checked> Lens effects (edge warp, colour fringe)</label></div>
-  <div class="setting check"><label><input id="sGrain" type="checkbox" checked> Film grain</label></div>
-  <div class="setting check"><label><input id="sFps" type="checkbox"> Show frame rate</label></div>
+  <div class="setting check"><label><input id="sGlow" type="checkbox" checked><span>Light glow (bloom)</span><i></i></label></div>
+  <div class="setting check"><label><input id="sLens" type="checkbox" checked><span>Lens effects (edge warp, colour fringe)</span><i></i></label></div>
+  <div class="setting check"><label><input id="sGrain" type="checkbox" checked><span>Film grain</span><i></i></label></div>
+  <div class="setting check"><label><input id="sFps" type="checkbox"><span>Show frame rate</span><i></i></label></div>
   <div class="sgroup">Controls</div>
-  <div class="setting check"><label><input id="sInvert" type="checkbox"> Invert look</label></div>
-  <div class="setting check"><label><input id="sCrouch" type="checkbox"> Toggle crouch</label></div>
-  <div class="setting check" id="sFullRow"><label><input id="sFull" type="checkbox"> Fullscreen</label></div>
-  <div class="calib"><div class="calibbox"><span></span></div><div class="calibbox"><span></span></div><div class="calibtxt">Left square just visible, right square hidden.</div><div id="brightDefault" class="btn tiny">Default</div></div>
-  <div id="controlsBtn" class="btn small">Controls</div>
-  <div id="defaultsBtn" class="btn small">Default</div>
-  <div id="restartBtn" class="btn small">Restart from checkpoint</div>
+  <div class="setting check"><label><input id="sInvert" type="checkbox"><span>Invert look</span><i></i></label></div>
+  <div class="setting check"><label><input id="sCrouch" type="checkbox"><span>Toggle crouch</span><i></i></label></div>
+  <div class="setting check" id="sFullRow"><label><input id="sFull" type="checkbox"><span>Fullscreen</span><i></i></label></div>
+  <div id="defaultsBtn" class="mi">Default</div>
 </div>
-<div id="controls" class="hidden">
-  <div class="pt">Controls</div>
-  <div class="ckeys">
+</div>
+<div id="controls" class="hidden"><div class="lscan"></div>
+  <div class="side"><div class="pt">Controls</div><div id="controlsBack" class="mi on">Back</div></div>
+  <div class="ckeys main">
     <div><b>W A S D</b><span>Move</span></div>
     <div><b>Mouse</b><span>Look</span></div>
     <div><b>Shift</b><span>Run</span></div>
@@ -120,11 +125,10 @@
     <div><b>Esc</b><span>Pause and settings</span></div>
     <div><b>Alt+Enter</b><span>Fullscreen</span></div>
   </div>
-  <div id="controlsBack" class="btn small">Back</div>
 </div>
 <div id="hintH">Press H to see the controls</div>
-<div id="ending" class="hidden"><div id="endText"></div></div>
-<div id="clickcatch" class="hidden">Click to continue</div>
+<div id="ending" class="hidden"><div id="endText"></div><div class="lscan"></div></div>
+<div id="clickcatch" class="hidden"><div class="osd"><span class="play"></span>Click to continue</div></div>
 <script>/*JS*/</script>
 </body>
 </html>

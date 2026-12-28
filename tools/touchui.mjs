@@ -103,10 +103,10 @@ for (const S of shapes) {
   // pause menu text inside the safe area
   await page.evaluate(() => __G.game.pause && (__G.game.wantPause = true, __G.game.pause()));
   await page.waitForTimeout(300);
-  const pz = await page.evaluate(() => [...document.querySelectorAll('#pause .pt, #pause .setting, #pause .btn, #pause .calib')].filter((e) => e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; }));
-  const scrolls = await page.evaluate(() => { const p = document.getElementById('pause'); return getComputedStyle(p).overflowY === 'auto' && p.scrollHeight > p.clientHeight; });
+  const pz = await page.evaluate(() => [...document.querySelectorAll('#pause .pt, #pause .setting, #pause .mi, #pause .calib')].filter((e) => e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; }));
+  const scrolls = await page.evaluate(() => { const p = document.getElementById('pset'); return getComputedStyle(p).overflowY === 'auto' && p.scrollHeight > p.clientHeight; });
   // in a scrolling menu, only the rows the menu's own box shows right now count (it is kept inside the safe area)
-  const box = await page.evaluate(() => { const r = document.getElementById('pause').getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; });
+  const box = await page.evaluate(() => { const p = document.getElementById('pset'), r = p.getBoundingClientRect(), c = getComputedStyle(p); return { top: r.top + parseFloat(c.paddingTop) - 1, bottom: r.bottom - parseFloat(c.paddingBottom) + 1 }; });
   pz.forEach((r, i) => { if (!scrolls || (r.bottom <= box.bottom && r.top >= box.top)) safe(r, 'pause menu row ' + i); });
   // and the first row (the title) must start on screen, inside the safe area
   if (pz.length) safe(pz[0], 'pause title');
