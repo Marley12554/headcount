@@ -132,12 +132,12 @@ export function buildBay(floor, B, g) {
   // ---- the two low ways
   lowWays(floor, B, g, (r, B2, len) => {
     if (r.c > 32) { // an access hatch, about 3 ft by 3 ft 8: a steel frame set in the wall, its panel off (local -z is the bay)
-      B2.wbox('wall_conc', 0, HOLE, 0, len, H - HOLE, 0.2);
+      B2.wbox('wall_conc', 0, HOLE + 0.012, 0, len, H - HOLE - 0.012, 0.2); // (its underside is inside the steel's, not level with it: they flickered)
       for (const e of [-1, 1]) B2.box('steel', e * (len / 2 - 0.02), 0, 0, 0.04, HOLE, 0.215);
       B2.box('steel', 0, HOLE, 0, len, 0.03, 0.215);
       for (const q of [-1, 1]) {
         for (const e of [-1, 1]) B2.box('steel', e * (len / 2 + 0.015), 0, q * 0.106, 0.07, HOLE + 0.05, 0.012);
-        B2.box('steel', 0, HOLE, q * 0.106, len + 0.1, 0.05, 0.012);
+        B2.box('steel', 0, HOLE - 0.004, q * 0.106, len - 0.04, 0.054, 0.012);
       }
       for (const e of [-1, 1]) for (const yy of [0.1, 0.42, 0.74, 1.05]) B2.cyl('steel_dark', e * (len / 2 + 0.02), yy, -0.114, 0.011, 0.011, 0.01, 8, Math.PI / 2); // the holes its screws were in
       sign(B2, 'ACCESS HATCH  ·  KEEP CLEAR', 0, HOLE + 0.14, -0.103, N, 0.7, 0.09, { bg: '#c9a227', fg: '#141414' });
@@ -150,7 +150,7 @@ export function buildBay(floor, B, g) {
       for (const e of [-1, 1]) B2.box('door_steel', e * (L / 2 - 0.045), 0, 0, 0.09, HOLE, 0.045); // the stiles
       for (const q of [-1, 1]) {
         // the louver's own frame, still round the hole, and the stubs of its blades
-        for (const e of [-1, 1]) B2.box('steel', e * (L / 2 - 0.085), 0.02, q * 0.027, 0.03, HOLE - 0.02, 0.01); B2.box('steel', 0, HOLE, q * 0.027, L - 0.14, 0.03, 0.01);
+        for (const e of [-1, 1]) B2.box('steel', e * (L / 2 - 0.085), 0.02, q * 0.027, 0.03, HOLE - 0.024, 0.01); B2.box('steel', 0, HOLE - 0.004, q * 0.027, L - 0.14, 0.034, 0.01);
         for (const yy of [1.36, 1.86]) { B2.box('rust', 0, yy, q * 0.045, len + 0.24, 0.1, 0.014); for (const e of [-1, 1]) for (const d of [0.02, 0.08]) B2.cyl('steel_dark', e * (len / 2 + 0.07), yy + d, q * 0.055, 0.012, 0.012, 0.012, 8, Math.PI / 2); }
         for (let i = 0; i < 7; i++) B2.box('steel_dark', (i % 2 ? 1 : -1) * (len / 2 - 0.052), 1.2 + i * 0.13, q * 0.028, 0.016, 0.07, 0.01, 0, 0, 0.2); // weld beads
         sign(B2, 'DISPATCH OFFICE', 0, 1.68, q * 0.0245, q > 0 ? 0 : N, 0.42, 0.08, { bg: '#1c2a38', fg: '#e8e2d2' });

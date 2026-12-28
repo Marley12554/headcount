@@ -338,7 +338,7 @@ export class FloorGrid {
   }
 
   // raycast in floor-local coords; returns {t, nx, ny, nz} or null. includes floor and ceiling planes.
-  raycast(ox, oy, oz, dx, dy, dz, maxT = 30, skip = null) {
+  raycast(ox, oy, oz, dx, dy, dz, maxT = 30, skip = null, thruLow = false) {
     // a component that is zero but for rounding (an axis-aligned ray turned by a rotation) must not step
     if (Math.abs(dx) < 1e-9) dx = 0; if (Math.abs(dz) < 1e-9) dz = 0;
     let best = maxT, nx = 0, ny = 0, nz = 0;
@@ -357,14 +357,17 @@ export class FloorGrid {
           const i = this.si(sx, sz);
           const t1 = Math.min(tmx, tmz);
           // (something hanging over the cell it starts in, a header or a jammed shutter, is still in the way going up)
-          if (this.oh0[i] > this.ol0[i] && (n > 0 || (dy > 0 && oy < this.ol0[i]))) {
+          // (a low way through is a wall to the thing, all the way down, but only its header is really there. thruLow: the ray goes
+          // through the opening, as your light, hands and eyes do. The flashlight took it for a wall in your face, and dimmed)
+          const lo = thruLow && this.k[i] === K.LOW ? this.lo0[i] : this.ol0[i];
+          if (this.oh0[i] > lo && (n > 0 || (dy > 0 && oy < lo))) {
             const y0 = oy + dy * t0, y1 = oy + dy * t1;
-            if (Math.max(y0, y1) > this.ol0[i] && Math.min(y0, y1) < this.oh0[i]) {
+            if (Math.max(y0, y1) > lo && Math.min(y0, y1) < this.oh0[i]) {
               if (t0 < best) {
                 best = t0; ny = 0;
                 if (lastAxis === 0) { nx = -stepX; nz = 0; } else { nz = -stepZ; nx = 0; }
                 // coming up under a hanging one
-                if (y0 < this.ol0[i] - 0.01 && dy > 0) { best = (this.ol0[i] - oy) / dy; nx = 0; nz = 0; ny = -1; }
+                if (y0 < lo - 0.01 && dy > 0) { best = (lo - oy) / dy; nx = 0; nz = 0; ny = -1; }
                 // hitting the top of a low object
                 if (y0 > this.oh0[i] - 0.01 && dy < 0) { best = (this.oh0[i] - oy) / dy; nx = 0; nz = 0; ny = 1; }
               }

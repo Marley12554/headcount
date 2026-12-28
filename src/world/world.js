@@ -235,7 +235,7 @@ export class World {
     if (k === 'floor' || k === 'plenum') {
       const f = zone.floor;
       if (k === 'plenum' && zone.raycast) return zone.raycast(o, d, maxT);
-      const h = f.grid.raycast(o.x, o.y - f.y, o.z, d.x, d.y, d.z, maxT, skip);
+      const h = f.grid.raycast(o.x, o.y - f.y, o.z, d.x, d.y, d.z, maxT, skip, true); // (true: yours, through a low opening too)
       if (!h) return null;
       return { t: h.t, n: _n.set(h.nx, h.ny, h.nz) };
     }
@@ -249,7 +249,7 @@ export class World {
         const sd = st.door(L), f = this.floors.get(L);
         if (sd && f && sd.openAmt > 0.05 && hz > sd.a0 + 0.04 && hz < sd.a1 - 0.04 && hy > L * 4 && hy < L * 4 + 2.15) {
           const px = o.x + d.x * h.t;
-          const h2 = f.grid.raycast(px + T.out * 0.005, hy - f.y, hz, d.x, d.y, d.z, maxT - h.t, skip);
+          const h2 = f.grid.raycast(px + T.out * 0.005, hy - f.y, hz, d.x, d.y, d.z, maxT - h.t, skip, true);
           if (h2) { tt = h.t + h2.t; n = [h2.nx, h2.ny, h2.nz]; } else { tt = maxT; n = [0, 0, 0]; }
         }
       }
