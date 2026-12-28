@@ -157,11 +157,25 @@ export const input = {
       else if (act === 'talk' && this.onTalkButton) this.onTalkButton();
       else if (act === 'close') this.clicked = true; // the X beside an open note: the same as a tap on it
     };
+    // the button a touch only just missed (within 20 points of its rim), the nearest if there are two
+    const near = (x, y) => {
+      let best = null, bd = 1;
+      for (const b of root.querySelectorAll('.tb')) {
+        const r = b.getBoundingClientRect(); if (!r.width || getComputedStyle(b).visibility === 'hidden') continue;
+        const d = Math.hypot(x - (r.left + r.right) / 2, y - (r.top + r.bottom) / 2) - r.width / 2;
+        const q = d / (b.classList.contains('sm') ? 9 : 20 * (view.h >= 600 ? 1.3 : 1));
+        if (q < bd) { bd = q; best = b; }
+      }
+      return best;
+    };
     root.addEventListener('touchstart', (e) => {
       e.preventDefault();
       for (const t of e.changedTouches) {
         const b = t.target && t.target.closest ? t.target.closest('.tb') : null;
-        if (b) { btns.set(t.identifier, b); press(b, true); continue; }
+        if (b) {
+          const was = [this.runLatch, this.crouchLatch]; press(b, true);
+          btns.set(t.identifier, { b, x: t.clientX, y: t.clientY, x0: t.clientX, y0: t.clientY, t0: performance.now(), was, look: false }); continue;
+        }
         if (this.workTouch && this.onX && this.onX(t.clientX, t.clientY)) { this.workBack = true; continue; } // (whatever the other fingers are doing)
         if (this.workTouch && this.padUp) { this.workPad = true; continue; } // (anywhere puts it back)
         if (this.workTouch && this.onPad && this.onPad(t.clientX, t.clientY)) this.padTap = { id: t.identifier, t: performance.now() }; // a tap on it brings it up; held, it's whatever that part of the screen does
@@ -174,7 +188,7 @@ export const input = {
           joy.id = t.identifier; joy.ox = t.clientX; joy.oy = t.clientY;
           placeBase(joy.ox, joy.oy); base.classList.remove('placed'); base.classList.add('active');
         } else {
-          looks.set(t.identifier, { x: t.clientX, y: t.clientY, t0: performance.now(), moved: 0 });
+          looks.set(t.identifier, { x: t.clientX, y: t.clientY, t0: performance.now(), moved: 0, b: this.scrollEl ? null : near(t.clientX, t.clientY) }); // b: if it turns out a tap and not a look round
         }
       }
     }, { passive: false });
@@ -182,6 +196,21 @@ export const input = {
       e.preventDefault();
       for (const t of e.changedTouches) {
         const wp = this.workPts.get(t.identifier); if (wp) { wp[0] = t.clientX; wp[1] = t.clientY; continue; }
+        // a thumb that came down on a button and then moves turns your head like any other. On Use it has to leave the button first:
+        // that one is held, and what you're holding it on mustn't slide out of view under a thumb that only shifts. A quick swipe
+        // that merely began on run or crouch wasn't a press: they go back as they were
+        const B = btns.get(t.identifier);
+        if (B) {
+          const dx = t.clientX - B.x, dy = t.clientY - B.y, far = Math.hypot(t.clientX - B.x0, t.clientY - B.y0), r = B.b.offsetWidth / 2;
+          B.x = t.clientX; B.y = t.clientY;
+          if (!B.look && far > (B.b.dataset.k === 'KeyE' ? r + 8 : 14) && !this.workTouch && !this.scrollEl) B.look = true;
+          else if (B.look) { this.mdx += dx * LOOK; this.mdy += dy * LOOK; }
+          if (B.was && far > r + 8) {
+            if (performance.now() - B.t0 < 220 && /run|crouch/.test(B.b.dataset.act || '')) { this.setCrouch(B.was[1]); if (B.was[0]) { this.runLatch = true; document.getElementById('tbRun').classList.add('on'); } }
+            B.was = null;
+          }
+          continue;
+        }
         if (t.identifier === joy.id) {
           let dx = t.clientX - joy.ox, dy = t.clientY - joy.oy;
           const d = Math.hypot(dx, dy); joy.far = Math.max(joy.far, d);
@@ -210,16 +239,16 @@ export const input = {
         if (this.workPts.has(t.identifier)) { const act = this.workTouch && this.workTouch.act; this.workPts.delete(t.identifier); this.workHeld(); if (gone && act && !this.workTouch.act) this.cuts++; const q = this.padTap; if (q && q.id === t.identifier) { if (!gone && performance.now() - q.t < 320) this.workPad = true; this.padTap = null; } continue; }
         if (t.identifier === joy.id) { if (!gone && this.scrollEl && joy.far < 14 && performance.now() - joy.t0 < 300) this.clicked = true; resetJoy(); continue; }
         const b = btns.get(t.identifier);
-        if (b) { btns.delete(t.identifier); press(b, false); continue; }
+        if (b) { btns.delete(t.identifier); press(b.b, false); continue; }
         const L = looks.get(t.identifier);
-        if (L) { looks.delete(t.identifier); if (!gone && L.moved < 14 && performance.now() - L.t0 < 300) this.clicked = true; }
+        if (L) { looks.delete(t.identifier); if (!gone && L.moved < 14 && performance.now() - L.t0 < 300) { if (L.b && !this.workTouch) { press(L.b, true); press(L.b, false); } else this.clicked = true; } }
       }
     };
     root.addEventListener('touchend', (e) => end(e), { passive: false });
     root.addEventListener('touchcancel', (e) => end(e, true), { passive: false });
     this.releaseTouches = () => {
       resetJoy(); looks.clear(); this.workPts.clear(); this.workDowns.length = 0; this.workHeld();
-      for (const b of btns.values()) press(b, false);
+      for (const { b } of btns.values()) press(b, false);
       btns.clear();
     };
   },
