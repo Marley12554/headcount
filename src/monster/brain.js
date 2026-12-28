@@ -14,7 +14,7 @@ import { emit, on } from '../game/events.js';
 import { HIDING, hidden } from '../game/hiding.js';
 import { STAIR as S, STAIRS, nearestStair } from '../world/mapdraw.js';
 import { clamp, damp, lerp, dampAngle } from '../util.js';
-import { Nav, SS, LANDING, stairSolid, placeOf, whereabouts, atTheGate, inSafe, inStairXZ, byStairDoor, GATE_Z, SEES_THROUGH_DOOR_GLASS } from './nav.js';
+import { Nav, SS, LANDING, stairSolid, placeOf, whereabouts, atTheGate, inSafe, denWay, inStairXZ, byStairDoor, GATE_Z, SEES_THROUGH_DOOR_GLASS } from './nav.js';
 export { stairSolid, placeOf, whereabouts, atTheGate, inSafe, SEES_THROUGH_DOOR_GLASS };
 
 const tv = new THREE.Vector3(), tv2 = new THREE.Vector3();
@@ -22,7 +22,10 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const pickOne = (l) => l[(Math.random() * l.length) | 0];
 // metres a second. You sprint at 6.0 for 7.5 seconds and walk at 1.95 (player.js)
 export const SPEED = { patrol: 1.45, cross: 1.9, investigate: 2.1, rush: 3.7, search: 1.8, chase: 6.5 };
-const ROAR = [1.6, 1.45], BARK = 0.4;     // reared up and screaming, the first time it sees you; and the times after, in the same go
+// how long it stands there, reared up and screaming, before it comes, the first time it sees you: next to nothing with you right
+// in front of it (the scream goes on as it comes), your head start from further off. And the times after, in the same go
+const ROAR = [0.2, 1.52], NEAR = 2.5, FAR = 6.5, BARK = 0.4;
+const SCREAM = 1.45;               // how long the scream itself lasts
 const KEEPS = 0.65;                // seconds it still knows which way you went, once you're round a corner
 
 export class Brain extends Nav {
@@ -90,7 +93,8 @@ export class Brain extends Nav {
     if (cos < 0.34 && d > (this.plan === 'hunt' ? 3 : 0.9)) return 0;
     if (!this.lineClear(h, me, c, them)) { c.y = pos.y + (crouch ? 1.0 : 1.62); if (!this.lineClear(h, me, c, them)) return 0; } // (the head and shoulders over a low partition)
     const k = Math.pow(1 - d / range, 0.7);
-    return lerp(1.5, 0.18, k) * (crouch ? 1.5 : 1) * (cos < 0.7 ? 1.7 : 1) * (['search', 'investigate', 'hunt'].includes(this.plan) ? 0.5 : 1);
+    if (d < 3.2 && cos > 0.5) crouch = false; // (down low is no help right under its nose)
+    return lerp(1.5, 0.18, d < 3.2 && cos > 0.5 ? Math.max(k, 0.75) : k) * (crouch ? 1.5 : 1) * (cos < 0.7 ? 1.7 : 1) * (['search', 'investigate', 'hunt'].includes(this.plan) ? 0.5 : 1);
   }
   perceive(dt) {
     const mo = this.mo, p = G.player, K = this.k;
@@ -217,8 +221,7 @@ export class Brain extends Nav {
     mo.prey = who; K.contactT = G.t; K.met = true;
     // (it hears you well enough to turn on you, or bumps into you: no less sudden)
     const P = who === 'player' ? G.player : G.partner, d = Math.hypot(P.pos.x - mo.pos.x, P.pos.z - mo.pos.z);
-    // (right by you it takes a moment longer over it: long enough to turn and run)
-    this.setPlan('hunt', why, { force: true, phase: 'spot', dur: first ? lerp(ROAR[0], ROAR[1], clamp((d - 4) / 8, 0, 1)) : BARK, first });
+    this.setPlan('hunt', why, { force: true, phase: 'spot', dur: first ? lerp(ROAR[0], ROAR[1], clamp((d - NEAR) / (FAR - NEAR), 0, 1)) : lerp(0.12, BARK, clamp((d - NEAR) / 3, 0, 1)), first });
     emit('mon:spot', this.at({ who, first, d }));
   }
   huntNow(why) { this.enc = this.enc || false; this.hunt(this.k.belief && this.k.belief.who === 'partner' ? 'clyde' : 'player', why); }
@@ -234,6 +237,7 @@ export class Brain extends Nav {
   // where its attention is, for its head
   attention(out) {
     const mo = this.mo, p = G.player, b = this.k.belief, pd = this.pd;
+    if (this.plan === 'hunt' && pd.den && pd.lookAt) return out.copy(pd.lookAt);
     if (this.plan === 'hunt') { const P = this.prey(), s = this.sawSpot(); if (s && mo.prey === 'player') return out.set(s.at.x, (s.at.y ?? mo.pos.y) + 1.2, s.at.z); if (this.vis || G.t - this.lastSee < KEEPS || (P !== p && this.seePa)) return P === p ? p.eyePos(out) : P.headPos(out); return b ? out.set(b.x, (b.y ?? mo.pos.y) + 1.4, b.z) : null; }
     if (this.seen > 0.25 && this.vis) return p.eyePos(out);          // (something there: it's looking to see what)
     if (pd.lookAt) return out.copy(pd.lookAt);
@@ -424,8 +428,11 @@ export class Brain extends Nav {
       mo.yaw = dampAngle(mo.yaw, Math.atan2(tx - mo.pos.x, tz - mo.pos.z), 9, dt);
       bd.roar = clamp(this.planT / 0.16, 0, 1) * (pd.first ? 1 : 0.5);
       if (this.planT < pd.dur) return;
-      pd.phase = 'chase'; bd.roar = 0; pd.t0 = G.t; this.setMode('chase'); emit('mon:chase', { who: mo.prey });
+      pd.phase = 'chase'; pd.t0 = G.t; this.setMode('chase');
     }
+    // still screaming as it comes; and once that's done, there's only the running
+    if (pd.first) { bd.roar = this.lunge ? 0 : clamp((SCREAM - this.planT) / 0.5, 0, 1) * 0.75; } else bd.roar = 0;
+    if (!pd.told && this.planT >= (pd.first ? SCREAM : BARK)) { pd.told = true; emit('mon:chase', { who: mo.prey }); }
     this.encShake = this.vis ? 0.004 : 0.0015; K.contactT = G.t;
     if (this.lunge) return this.doLunge(dt);
     // you turn up while it's after him: you're the one it wants
@@ -450,12 +457,21 @@ export class Brain extends Nav {
     if (isP && d < 2.1 && dy < 1.25 && mo.level === ROOF && atTheGate(p.pos) && Math.abs(mo.pos.x - p.pos.x) < 0.7 && near && !mo.blockedTo(p.pos)) { mo.kill(); return; }
     const free = !hidden() || !isP;
     if (free && d < 1.05 && dy < 1.2 && near && !(isP && inSafe(p)) && !mo.blockedTo(prey.pos)) { if (isP) mo.kill(); else mo.takePartner(prey); return; }
-    if (free && vis && d < 2.95 && dy < 0.8 && G.t - (this.lungeT ?? -9) > 2.6 && this.where === 'floor' && mo.floor && mo.floor.grid.walkLine(mo.pos.x, mo.pos.z, prey.pos.x, prey.pos.z) && !mo.blockedTo(prey.pos)) { this.lunge = { t: 0, prey }; this.lungeT = G.t; emit('mon:lunge', { who: mo.prey }); return; }
-    // gone into the one place it can't follow: it knows where that is, and that's all the good it does it
-    if (isP && inSafe(p) && !this.vis && (pd.safeT = (pd.safeT || 0) + dt) > 0.8 && this.where === 'floor' && mo.level === p.zone.level && (this.arrived() || d < 4.5)) {
-      this.stand(dt); mo.yaw = dampAngle(mo.yaw, Math.atan2(p.pos.x - mo.pos.x, p.pos.z - mo.pos.z), 5, dt); if (!pd.out) { pd.out = G.t; this.sniff(); }
-      if (G.t - pd.out > 3.5) { K.reliefT = G.t + rand(60, 90); this.giveUp('it can not get in there'); K.reliefT = G.t + rand(60, 90); } return;
-    }
+    if (free && vis && d < 2.95 && dy < 0.8 && !(pd.first && this.planT < 0.9) && G.t - (this.lungeT ?? -9) > 2.6 && this.where === 'floor' && mo.floor && mo.floor.grid.walkLine(mo.pos.x, mo.pos.z, prey.pos.x, prey.pos.z) && !mo.blockedTo(prey.pos)) { this.lunge = { t: 0, prey }; this.lungeT = G.t; emit('mon:lunge', { who: mo.prey }); return; }
+    // gone into the one place it can't follow, and it was right behind you: after you as far as the opening you went in by, down to
+    // look, and that's all the good it does it. (If it didn't see where you went, it goes where it last saw you, as ever)
+    if (isP && inSafe(p) && !vis && this.where === 'floor' && mo.level === p.zone.level) {
+      if (pd.den === undefined) { const q = K.belief, w = q && G.t - this.lastSee < 2.5 ? denWay(p.zone.floor, q) : null; pd.den = w && Math.hypot(w.x - q.x, w.z - q.z) < 6 ? { ...w, t: G.t } : null; if (pd.den) { this.note('went in where it cannot'); this.legs = null; } }
+      const w = pd.den; if (w) {
+        const far = Math.hypot(w.x - mo.pos.x, w.z - mo.pos.z); if (!pd.out && (far < 0.45 || far < 1.3 && this.legs && this.arrived() || G.t - w.t > 9)) { pd.out = G.t; this.sniff(); }
+        if (pd.out) {
+          this.stand(dt, 12); mo.yaw = dampAngle(mo.yaw, Math.atan2(w.ix - mo.pos.x, w.iz - mo.pos.z), 7, dt); pd.lookAt = { x: w.ix, y: mo.pos.y + 0.7, z: w.iz };
+          if (G.t - pd.out > 3.5) { this.giveUp('it can not get in there'); K.reliefT = G.t + rand(60, 90); } return;
+        }
+        if (!this.legs) { if (!this.go({ where: 'floor', level: mo.level, x: w.x, z: w.z }, { speed: this.speed(), stopAt: 0.3, run: true })) { pd.den = null; return; } }
+        this.goOpts.speed = this.speed() * (far < 1.8 ? 0.6 : 1); this.walk(dt); return;
+      }
+    } else if (pd.den !== undefined) { pd.den = undefined; pd.out = 0; pd.lookAt = null; this.legs = null; pd.reT = 0; }
     const b = K.belief;
     pd.unseen = vis ? 0 : (pd.unseen || 0) + dt; if (vis) pd.said = false; else if (pd.unseen > 1.2 && !pd.said) { pd.said = true; emit('mon:lost', this.at()); }
     if (!isP && !vis && pd.unseen > 3) return this.lost('he got away');
@@ -496,7 +512,8 @@ export class Brain extends Nav {
     if (vis && !(pd.round > G.t) && this.where === 'floor' && mo.floor && dy < 0.8 && d < 12 && placeOf(prey.pos, prey.zone).where === 'floor' && mo.floor.grid.walkLine(mo.pos.x, mo.pos.z, prey.pos.x, prey.pos.z)) { mo.path = [[mo.pos.x, mo.pos.z], [prey.pos.x, prey.pos.z]]; mo.pi = 1; mo.doorWait = null; bd.gait = 'run'; mo.followPath(dt, this.speed(), { stopAt: 0.2, quietDoors: false }); this.legPath = null; return; }
     if (this.goOpts) this.goOpts.speed = this.speed(); this.walk(dt);
   }
-  speed() { const T = G.tune || {}; return (T.huntSpeed || SPEED.chase) * (this.mo.level === ROOF ? 0.9 : this.mo.level === EXEC ? 0.955 : 1); }
+  // (from a standstill, right by you: a stride or two before it's at full speed)
+  speed() { const T = G.tune || {}, pd = this.pd, k = this.plan === 'hunt' && pd.first && pd.dur < 1 ? lerp(0.5, 1, clamp((this.planT - pd.dur) / 0.7, 0, 1)) : 1; return k * (T.huntSpeed || SPEED.chase) * (this.mo.level === ROOF ? 0.9 : this.mo.level === EXEC ? 0.955 : 1); }
   lost(why) { const b = this.k.belief; this.k.saw = null; this.rip = null; this.setPlan('search', why, { force: true, from: b ? b.t : G.t, b: b && { ...b } }); }
   // the last couple of metres, all at once. It goes where you were when it went: step out of the way and it's past you
   doLunge(dt) {

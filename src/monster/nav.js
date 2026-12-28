@@ -52,6 +52,12 @@ export function placeOf(pos, zone) {
 }
 
 // the safe room: somewhere it doesn't fit into
+// the low way into the safe room nearest to (q.x, q.z): where to stand outside it (x, z), and a point just inside (ix, iz)
+export const denWay = (f, q) => {
+  let best = null, bd = 1e9; const S = f && f.safe; if (!S) return null;
+  for (const r of f.lows || []) { if (!r.hole) continue; const X = r.axis === 'x', m = (r.a0 + r.a1) / 2, o = (X ? r.c > (S[1] + S[3]) / 2 : r.c > (S[0] + S[2]) / 2) ? 1 : -1, at = (k) => (X ? [m, r.c + o * k] : [r.c + o * k, m]), [x, z] = at(0.95), [ix, iz] = at(-0.7), d = Math.hypot(x - q.x, z - q.z); if (d < bd) { bd = d; best = { x, z, ix, iz }; } }
+  return best;
+};
 export const inSafe = (p) => { const q = p.zone && p.zone.kind === 'floor' && p.zone.floor && p.zone.floor.safe; return !!q && p.pos.x > q[0] && p.pos.x < q[2] && p.pos.z > q[1] && p.pos.z < q[3]; };
 
 export class Nav {
