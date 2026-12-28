@@ -94,6 +94,7 @@ export class MoSound {
     const R = this.A.ring, F = dest === this.feet.inp; if (!R || !(F || dest === this.mouth.inp || dest === this.lips)) return; const e = shapeOf(b), W = F ? this.feet : this.mouth, c = F ? this.far : { ...this.far.voice };
     R.mon(k, e.lv + 20 * Math.log10(Math.max(1e-6, vol * (W.level || 0) * (dest === this.lips ? this.hush : 1))), c, rate > 0 ? e.env : '9');
   }
+  tapped(q) { if (q && this.tap) q.g.connect(this.tap); } // (deaf mode's edges.js listens to the music here: this is part of it that goes by another way)
   // out of its mouth: one thing at a time, and the jaw goes with it
   say(k, { vol = 1, rate = rr(0.96, 1.04), over = false, delay = 0, breath = false } = {}) {
     if (!over && this.t < this.busyTil) return null; if (this.cur && over) { try { this.cur.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.03); } catch { /* it had finished */ } }
@@ -161,16 +162,16 @@ export class MoSound {
   // it has seen you. Everything at once, from nothing: the whole building drops away, and it's on you
   spot(e) {
     const A = this.A, t = this.ctx.currentTime, you = e.who !== 'clyde', mo = G.monster, enc = mo ? mo.encounter : 0; this.unseen = false; this.sayT = 2.4;
-    if (e.first === false || (you && enc === this.encounter && this.scene === 'chase')) { this.say(`call${pick(0, 3)}`, { vol: 1, over: true }); if (this.scene === 'search') { this.go('chase'); if (you) this.put('drum0', A.duck, { vol: 0.9 }); } return; }
+    if (e.first === false || (you && enc === this.encounter && this.scene === 'chase')) { this.say(`call${pick(0, 3)}`, { vol: 1, over: true }); if (this.scene === 'search') { this.go('chase'); if (you) this.tapped(this.put('drum0', A.duck, { vol: 0.9 })); } return; }
     if (you) {
       this.encounter = enc; const close = clamp(1.15 - (e.d ?? 10) / 40, 0.5, 1);
       A.dip(0, 0.008, 0.5, 0.5);
-      this.put('sting', A.loud, { vol: lerp(0.9, 1.05, close) });
+      this.tapped(this.put('sting', A.loud, { vol: lerp(0.9, 1.05, close) }));
       // the scream comes from it, wherever that is, and the building can't take the edge off it: it never reaches you as less than this
       const lv = Math.max(0.0001, this.near), k = Math.min(3, Math.max(1, 0.35 / lv)), near = clamp(1.1 - this.far.d / 16), rate = rr(0.97, 1.03); this.say('spot', { vol: 1.15 * k, over: true, rate }); this.put('spot', A.loud, { vol: 0.42 * near, rate }); // (and near, a little of it straight into your head, so that it's a shock from behind you too)
       this.mouth.lp.frequency.setTargetAtTime(Math.max(3000, Math.min(this.far.voice.fc, top(this.far.d))), t, 0.005); this.accT = 0.7;
       this.go('seen');
-    } else { this.say('spot', { vol: 1.1, over: true }); if (this.near > 0.07) { this.put('sting', A.duck, { vol: 0.35 }); this.go('seen'); } }
+    } else { this.say('spot', { vol: 1.1, over: true }); if (this.near > 0.07) { this.tapped(this.put('sting', A.duck, { vol: 0.35 })); this.go('seen'); } }
   }
   door(e) {
     const c = e.how, k = c === 'break' ? 'slam2' : c === 'bang' ? `slam${pick(0, 2)}` : c === 'hit' ? 'slam0' : null; if (!k) return;

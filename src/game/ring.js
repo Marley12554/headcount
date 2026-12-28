@@ -33,8 +33,8 @@ const ICON = {
 };
 const paths = {}; const pathOf = (k) => paths[k] || (paths[k] = new Path2D(ICON[k][1]));
 // steady noise: the same for the same numbers
-const hash = (a, b, c = 0) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x7f4a7c15, 0xc2b2ae35) ^ Math.imul(c + 0x165667b1, 0x27d4eb2f); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 13; return (h >>> 0) / 4294967296; };
-const wave = (s, u, c = 0) => { const i = Math.floor(u), f = u - i, k = f * f * (3 - 2 * f); return hash(s, i, c) * (1 - k) + hash(s, i + 1, c) * k; };
+export const hash = (a, b, c = 0) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x7f4a7c15, 0xc2b2ae35) ^ Math.imul(c + 0x165667b1, 0x27d4eb2f); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 13; return (h >>> 0) / 4294967296; };
+export const wave = (s, u, c = 0) => { const i = Math.floor(u), f = u - i, k = f * f * (3 - 2 * f); return hash(s, i, c) * (1 - k) + hash(s, i + 1, c) * k; };
 
 export class Ring {
   constructor() {

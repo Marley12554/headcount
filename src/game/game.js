@@ -1,5 +1,6 @@
 // Game flow: title, play, pause, power, checkpoints, ambience, death and respawn.
 import { Ring } from './ring.js';
+import { Edges } from './edges.js';
 import { HIDING } from './hiding.js';
 import { BASEMENT, PEOPLE, ROOF, ROOF_Y } from '../world/tower.js';
 import { lampTick } from '../world/litroom.js';
@@ -138,7 +139,7 @@ export class Game {
     input.sens = s.sensN * 0.4; input.invert = s.invert; input.crouchToggle = !!s.crouchToggle;
     $('sSensN').textContent = (+s.sensN).toFixed(1);
     G.audio.setVolume(s.vol); G.audio.setInSilent(!!s.inSilent);
-    if (!!s.deaf !== !!G.audio.ring) { if (s.deaf) G.audio.ring = new Ring(); else { G.audio.ring.remove(); G.audio.ring = null; } }
+    if (!!s.deaf !== !!G.audio.ring) { if (s.deaf) { G.audio.ring = new Ring(); G.audio.edges = new Edges(); } else { G.audio.ring.remove(); G.audio.edges.remove(); G.audio.ring = G.audio.edges = null; } }
     // brightness lifts or sinks the dark end of the picture (a display gamma after tone mapping), which is
     // what decides whether you can see into shadows. Multiplying exposure, as before, hardly moved them.
     const gm = brightGamma(s.bright2);
@@ -597,7 +598,7 @@ export class Game {
     const count = tape && this.holdT > 0 && this.holdT <= 3; // (the numbers are up: hands and lamps still too. Before that they're settling, behind the black)
     world.updateVisibility();
     ui.update(dt);
-    if (audio.ring) audio.ring.update();
+    if (audio.ring) { audio.ring.update(); audio.edges.update(); }
     if (G.viewmodel) G.viewmodel.update(frozen || count ? 0 : dt);
     if (G.highlight) G.highlight.update(dt);
     if (input.touchMode) {
