@@ -347,7 +347,7 @@ export class Audio {
   osc(type, f) { const o = this.ctx.createOscillator(); o.type = type; o.frequency.value = f; return o; }
   // destination for a sound: positional or not
   out({ pos = null, vol = 1, occl = 0, rev = 1, bus = null, ref = 1.2, roll = 1.1, by = null, spill = 0, st = null } = {}) {
-    const ctx = this.ctx; if (by && by.well) rev = Math.max(rev, 0.9); // (in a stairwell with you: it rings)
+    const ctx = this.ctx; if (by && by.well) rev = Math.max(rev, 2); // (in a stairwell with you: it rings)
     const g = this.gain(by ? vol * by.g : vol);
     let node = g;
     if (by && by.fc < 15000) { const f = this.filt('lowpass', by.fc, 0.6); g.connect(f); node = f; }

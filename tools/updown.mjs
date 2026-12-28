@@ -31,15 +31,15 @@ const r = await ev(async () => {
   const low = await band(40, 500), hi = await band(1500, 12000), ph = await band(350, 12000, true), dB = (v) => 10 * Math.log10(v + 1e-12), rows = [];
   const pk = ([X, Y], t0, t1, w = 0.03) => { w = Math.floor(w * sr); let m = 0, at = 0; for (let i = Math.floor(t0 * sr); i + w < t1 * sr; i += w >> 2) { let e = 0; for (let k = i; k < i + w; k++) e += (X[k] * X[k] + Y[k] * Y[k]) / 2; if (e / w > m) { m = e / w; at = i; } } return [m, at / sr]; };
   for (let i = 0; i < cases.length; i++) {
-    const S = { lev: [], low: [], hi: [], ph: [], iacc: [], side: [], t20: [] };
+    const S = { lev: [], low: [], hi: [], ph: [], iacc: [], side: [], t20: [], cen: [], ring: [] };
     for (let k = 0; k < N; k++) {
-      const t0 = i * PER + 0.6 + k * GAP, t1 = t0 + 0.5; const [m, tp] = pk([A, B], t0, t1); S.lev.push(dB(m)); S.hi.push(dB(pk(hi, t0, t1)[0])); S.ph.push(dB(pk(ph, t0, t1)[0]));
+      const t0 = i * PER + 0.6 + k * GAP, t1 = t0 + 0.5; const [m, tp] = pk([A, B], t0, t1); S.lev.push(dB(m)); S.hi.push(dB(pk(hi, t0, t1)[0])); S.ph.push(dB(pk(ph, t0, t1)[0])); { const o = Math.floor(tp * sr), P = []; for (let f = 100; f < 6000; f *= 1.06) { let c = 0, q = 0; for (let j = 0; j < 6000; j++) { const v = (A[o - 800 + j] + B[o - 800 + j]) * (0.5 - 0.5 * Math.cos(6.283 * j / 6000)), w = 6.28319 * f * j / sr; c += v * Math.cos(w); q += v * Math.sin(w); } P.push([f, c * c + q * q]); } const Q = P.filter((p) => p[0] > 280), sm = Q.reduce((a, p) => a + p[1], 0); S.cen.push(Math.exp(Q.reduce((a, p) => a + Math.log(p[0]) * p[1], 0) / sm)); const m = P.reduce((a, p) => (p[1] > a[1] ? p : a)); S.ring.push(m[0]); }
       // how alike the two ears are (1: one point, low: all round), and which side it leans to
       let ll = 0, rr = 0, best = 0; const a0 = Math.floor(tp * sr), nn = Math.floor(0.12 * sr); for (let j = a0; j < a0 + nn; j++) { ll += low[0][j] ** 2; rr += low[1][j] ** 2; } for (let g = -40; g <= 40; g += 2) { let c = 0; for (let j = a0; j < a0 + nn; j++) c += low[0][j] * low[1][j + g]; best = Math.max(best, c); }
       S.iacc.push(best / Math.sqrt(ll * rr + 1e-20)); S.side.push(dB(rr) - dB(ll));
       let t = tp; for (; t < t0 + GAP - 0.1; t += 0.01) { let e = 0; const j = Math.floor(t * sr); for (let q = j; q < j + 1323; q++) e += (A[q] * A[q] + B[q] * B[q]) / 2; if (e / 1323 < m / 100) break; } S.t20.push(t - tp);
     }
-    const av = (v) => v.reduce((x, y) => x + y, 0) / v.length; rows.push(`${cases[i][0].padEnd(34)} ${av(S.lev).toFixed(1).padStart(6)} dB  phone ${av(S.ph).toFixed(1).padStart(6)}  above 1.5k ${av(S.hi).toFixed(1).padStart(6)} (${Math.max(...S.hi).toFixed(0)})  ears alike ${av(S.iacc).toFixed(2)}  right-left ${av(S.side).toFixed(1).padStart(5)}  -20 dB in ${av(S.t20).toFixed(2)} s   ${typeof info[i] === 'string' ? info[i] : info[i] && info[i].how + ' ' + info[i].d + ' m'}`);
+    const av = (v) => v.reduce((x, y) => x + y, 0) / v.length; rows.push(`${cases[i][0].padEnd(34)} ${av(S.lev).toFixed(1).padStart(6)} dB  phone ${av(S.ph).toFixed(1).padStart(6)} round ${av(S.cen).toFixed(0).padStart(4)} Hz  strongest ${av(S.ring).toFixed(0).padStart(3)}  above 1.5k ${av(S.hi).toFixed(1).padStart(6)} (${Math.max(...S.hi).toFixed(0)})  ears alike ${av(S.iacc).toFixed(2)}  right-left ${av(S.side).toFixed(1).padStart(5)}  -20 dB in ${av(S.t20).toFixed(2)} s   ${typeof info[i] === 'string' ? info[i] : info[i] && info[i].how + ' ' + info[i].d + ' m'}`);
   }
   return rows.concat(info.filter((x) => typeof x === 'string').slice(0, 2));
 });

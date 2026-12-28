@@ -15,7 +15,7 @@ const DB = (x) => Math.pow(10, x / 20);
 // room sounded as if it was in yours.) WITS is how well a listener that isn't you makes something out: Clyde, who has better ears than you
 const EAR = {
   // (hard: the basement's blockwork and concrete, against plasterboard on studs upstairs)
-  wall: (n, hard) => (hard ? [-25 - 12 * (n - 1), Math.max(120, 260 / Math.sqrt(n)), -38 - 16 * (n - 1), 300] : [-17 - 10 * (n - 1), Math.max(160, 380 / Math.sqrt(n)), -26 - 14 * (n - 1), Math.max(200, 500 / Math.sqrt(n))]),
+  wall: (n, hard) => (hard ? [-25 - 12 * (n - 1), Math.max(120, 260 / Math.sqrt(n)), -38 - 16 * (n - 1), 300] : [-17 - 10 * (n - 1), Math.max(170, 540 / Math.sqrt(n)), -26 - 14 * (n - 1), Math.max(200, 500 / Math.sqrt(n))]),
   door: [-14, -19, 620, 560], turn: [-6.5, -8, 0.42], open: [12000, 10000, 900],
   slab: (n, over) => [(over ? -14 : -20) - 16 * (n - 1), n > 1 ? 130 : 240, -44 - 20 * (n - 1), 220], twice: 6,
   out: [-30, 250, -50, 300], well: [1.1, 1.4], wells: [-40, -55], edge: [-24, -34], side: [-27, -40], far: 1.15,

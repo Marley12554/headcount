@@ -22,7 +22,7 @@ const NEAR = 2.5; export const fall = (d) => (NEAR / Math.max(NEAR, d)) ** 1.15;
 const small = (d) => (2 / Math.max(2, d)) ** 1.8;
 // the air, the carpet and the ceiling take the top off it on the way: near, every crack and wet edge; far, a dull thud
 const top = (d) => 18000 / (1 + (d / 8) ** 1.35);
-const BPM = 150, WELL = 2.8, SPILL = 1;
+const BPM = 150, WELL = 3.6, SPILL = 1;
 
 if (typeof window !== 'undefined') { G.emit = emit; G.carry = { carry, placeAt, STAIRS }; } // (for the tools)
 export class MoSound {
@@ -41,8 +41,8 @@ export class MoSound {
     };
     this.feet = way(0.3); this.mouth = way(0.32); this.space = A.space = new Space(A, A.mbox);
     // the other ways a footfall comes: through the slab over you, or the one you're standing on. And out of a stairwell with the shaft's echo on it
-    for (const W of [this.feet, this.mouth]) { W.sp = A.gain(0); W.lp.connect(W.sp); W.sp.connect(this.space.spill); }
-    { const W = this.feet; W.up = A.gain(0); W.upLp = A.filt('lowpass', 240, 0.5); W.lean = ctx.createStereoPanner(); W.inp.connect(W.upLp); W.upLp.connect(W.up); W.up.connect(W.lean); W.lean.connect(this.space.over); W.dn = A.gain(0); W.inp.connect(W.dn); W.dn.connect(this.space.under); } this.lips = A.gain(1); this.lips.connect(this.mouth.inp); // (lips: its small noises, in at its mouth)
+    for (const W of [this.feet, this.mouth]) { W.sp = A.gain(0); W.sp.connect(this.space.spill); W.on = {}; }
+    { const W = this.feet; W.up = A.gain(0); W.upLp = A.filt('lowpass', 240, 0.5); W.lean = ctx.createStereoPanner(); W.upLp.connect(W.up); W.up.connect(W.lean); W.lean.connect(this.space.over); W.dn = A.gain(0); W.dn.connect(this.space.under); } this.lips = A.gain(1); this.lips.connect(this.mouth.inp); // (lips: its small noises, in at its mouth)
     // the music, and the bed it leaves behind. Held down a little under each of its steps
     this.give = A.gain(1); this.music = A.gain(1); this.music.connect(this.give); this.give.connect(A.duck);
     this.lay = {}; for (const k of ['chase', 'near', 'search', 'drum']) { const g = A.gain(0); g.connect(this.music); this.lay[k] = { g, v: 0 }; }
@@ -70,7 +70,7 @@ export class MoSound {
   aim(W, c, at) {
     if (!(at.x + at.y + at.z + c.g + c.fc < 1e9)) return;
     const t = this.ctx.currentTime, tc = W.set ? 0.06 : 0.001, y = at.y;
-    const d = at.d ?? 99, f = fall(d); W.lp.frequency.setTargetAtTime(Math.max(120, Math.min(c.fc, top(d))), t, tc); const sl = at.slab || 0, L = c.g * f; W.g.gain.setTargetAtTime(sl && W.up ? 0 : L, t, tc);
+    const d = at.d ?? 99, f = fall(d); W.lp.frequency.setTargetAtTime(Math.max(120, Math.min(c.fc, top(d))), t, tc); const sl = at.slab || 0, L = c.g * f; this.plug(W, 'sp', W.lp, W.sp, !!at.shaft); if (W.up) { this.plug(W, 'up', W.inp, W.upLp, sl > 0); this.plug(W, 'dn', W.inp, W.dn, sl < 0); } W.g.gain.setTargetAtTime(sl && W.up ? 0 : L, t, tc);
     if (W.up) { W.up.gain.setTargetAtTime(sl > 0 ? L : 0, t, tc); W.dn.gain.setTargetAtTime(sl < 0 ? L : 0, t, tc); if (sl > 0) { W.upLp.frequency.setTargetAtTime(c.fc, t, tc); W.lean.pan.setTargetAtTime(this.space.lean(at.x, at.z), t, tc); } }
     // the answer: none of your room's from the other side of a slab. In a stairwell with it, the shaft's, which hardly weakens however far up it is.
     // From outside, the shaft's comes out of the door with it, and your own room adds little
@@ -79,6 +79,8 @@ export class MoSound {
     for (const [k, v] of [['positionX', at.x], ['positionY', y], ['positionZ', at.z]]) if (W.p[k]) W.p[k].setTargetAtTime(v, t, tc); else W.p.setPosition(at.x, y, at.z);
     W.set = true; W.x = at.x; W.y = y; W.z = at.z; W.level = c.g * f;
   }
+  // the ways it isn't coming by are unplugged (once what was in them has died away): an echo nobody hears still costs a phone its battery
+  plug(W, k, from, to, want) { const o = W.on; if (want) { o[k + 'T'] = this.t; if (!o[k]) { o[k] = true; from.connect(to); } } else if (o[k] && this.t - o[k + 'T'] > 1) { o[k] = false; from.disconnect(to); } }
   // how loud a full-voiced sound of its own would be to you now, 0..1
   get near() { return this.far.voice.g * fall(this.far.voice.d ?? this.far.d); }
   get thud() { return this.far.g * fall(this.far.d); }

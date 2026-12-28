@@ -6,7 +6,7 @@ import { clamp, damp, lerp, angDiff } from '../util.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 // m/s. a walk you can keep up forever, a sprint that's an actual flat-out run
-const OWN_WELL = 0.9; // (how much a stairwell answers your own feet)
+const OWN_WELL = 2.6; // (how much a stairwell answers your own feet)
 const WALK = 1.95, RUN = 6.0, CROUCH = 1.05;
 const runAmt = (speed) => clamp((speed - WALK) / (RUN - WALK), 0, 1);
 

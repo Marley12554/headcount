@@ -2,7 +2,7 @@
 //
 // Over you. A footfall upstairs doesn't come from a point: it sets the whole slab going, and what you get is a dull push from the ceiling
 // all round you, leaning to the side it's on. What tells you it's up is the ceiling: whatever hangs there ticks as it goes by, where it is.
-// Under you: a short knock, right under your feet, and nothing above it.
+// Under you: a short hollow knock with a pitch to it, right under your feet, and nothing above it.
 // Neither has your own room's echo on it, which is what a thing on your own floor has.
 //
 // The stairwells are bare concrete shafts, five storeys of them, and everything in one rings: a few hard returns off the walls and the
@@ -13,13 +13,12 @@ import { G } from './state.js';
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), rr = (a, b) => a + Math.random() * (b - a);
 // a short dull bloom, not the same in the two ears, so that it has no one place
-function bloomIR(ctx, sec = 0.17) {
-  const sr = ctx.sampleRate, n = Math.floor(sr * sec), b = ctx.createBuffer(2, n, sr), F = [70, 95, 130, 180, 240];
-  // (as strong in one ear as in the other, or everything overhead would lean one way: of a few tries, scaled, the one nearest alike)
-  const make = () => { const d = new Float32Array(n); let s = 0, s2 = 0; for (let i = 0; i < n; i++) { const t = i / sr; s += (Math.random() * 2 - 1 - s) * 0.06; s2 += (s - s2) * 0.06; d[i] = s2 * Math.min(1, t / 0.004) * Math.exp(-t / 0.045); } return d; };
-  const pow = (d) => F.map((f) => { let c = 0, q = 0; const w = 2 * Math.PI * f / sr; for (let i = 0; i < n; i += 4) { c += d[i] * Math.cos(w * i); q += d[i] * Math.sin(w * i); } return c * c + q * q; });
-  const L = make(), pl = pow(L); let best = null, bv = 1e9; for (let k = 0; k < 14; k++) { const d = make(), p = pow(d); let sl = 0, sr2 = 0; for (let i = 0; i < F.length; i++) { sl += pl[i]; sr2 += p[i]; } const g = Math.sqrt(sl / sr2); let e = 0; for (let i = 0; i < F.length; i++) e += Math.abs(Math.log(p[i] * g * g / pl[i])) * (i < 3 ? 2 : 1); if (e < bv) { bv = e; best = d.map((x) => x * g); } }
-  b.copyToChannel(L, 0); b.copyToChannel(best, 1); return b;
+function bloomIR(ctx, sec = 0.2) {
+  const sr = ctx.sampleRate, n = Math.floor(sr * sec), b = ctx.createBuffer(2, n, sr), L = b.getChannelData(0); let s = 0, s2 = 0;
+  for (let i = 0; i < n; i++) { const t = i / sr; s += (Math.random() * 2 - 1 - s) * 0.06; s2 += (s - s2) * 0.06; L[i] = s2 * Math.min(1, t / 0.004) * Math.exp(-t / 0.045); }
+  // the other ear's is the same one smeared in time (all-pass): just as strong at every pitch, or everything overhead would lean one way
+  let x = Float32Array.from(L); for (const ms of [2.3, 5.9, 9.7]) { const D = Math.floor(ms / 1000 * sr), y = new Float32Array(n), g = 0.62; for (let i = 0; i < n; i++) y[i] = -g * x[i] + (i >= D ? x[i - D] + g * y[i - D] : 0); x = y; }
+  b.copyToChannel(x, 1); return b;
 }
 // the shaft: walls 3.8 and 7.8 m apart, a landing every 4 m, a lid on top. Hard returns first, each a little duller, then the tail
 export function shaftIR(ctx, sec = 3) {
@@ -44,9 +43,9 @@ export class Space {
     this.A = A; const ctx = A.ctx, g = (v) => A.gain(v), pk = (f, q, db) => { const b = A.filt('peaking', f, q); b.gain.value = db; return b; };
     const hrtf = () => { const p = ctx.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.rolloffFactor = 0; return p; };
     // over: leaned, then spread
-    this.over = g(1); const bloom = ctx.createConvolver(); bloom.buffer = bloomIR(ctx); const w = g(1.25), dry = g(0.22), body = pk(105, 0.9, 5); this.over.connect(body); body.connect(bloom); bloom.connect(w); w.connect(dest); body.connect(dry); dry.connect(dest);
+    this.over = g(1); const bloom = ctx.createConvolver(); bloom.buffer = bloomIR(ctx); const w = g(1.4), dry = g(0.25), body = pk(105, 0.9, 5); this.over.connect(body); body.connect(bloom); bloom.connect(w); w.connect(dest); body.connect(dry); dry.connect(dest);
     // under: the thud and the knock, both at your feet
-    this.under = g(1); const lo = A.filt('lowpass', 120, 0.6), kn = A.filt('bandpass', 330, 2.2), kg = g(1.5), p = this.feetP = hrtf(); this.under.connect(lo); lo.connect(p); this.under.connect(kn); kn.connect(kg); kg.connect(p); p.connect(dest);
+    this.under = g(1); const lo = A.filt('lowpass', 120, 0.6), kn = A.filt('bandpass', 235, 7), kg = g(3.2), p = this.feetP = hrtf(); this.under.connect(lo); lo.connect(p); this.under.connect(kn); kn.connect(kg); kg.connect(p); p.connect(dest);
     // the shaft, heard from outside it
     this.spill = g(1); const conv = ctx.createConvolver(); conv.normalize = true; conv.buffer = A.irs.stair; const sp = this.doorP = hrtf(), sg = g(1); this.spill.connect(conv); conv.connect(sg); sg.connect(sp); sp.connect(dest);
     this.pool = {};

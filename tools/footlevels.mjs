@@ -1,19 +1,19 @@
 // What your own footsteps come to at your ears, in each kind of place: how loud, how long they take to die away, how much of
 // them is echo, how bright. The step is the one the player's own code asks for, through the game's own mix.
-//   node tools/footlevels.mjs
+//   node tools/footlevels.mjs [stair,hall,...]
 import { open } from './harness.mjs';
 const { ev, close } = await open({ w: 320, h: 180 });
-const r = await ev(async () => {
+const r = await ev(async (only) => {
   const G = __G, p = G.player, Cls = G.audio.constructor, sr = 44100; G.game.startHeadless(); if (G.partner) G.partner.enable(false);
   const places = [['outside', 0.22, ['asphalt', 'pavement', 'brick', 'grass']], ['garage', 0.4, ['conc', 'metal']], ['hall', 0.4, ['stone', 'tile', 'carpet']], ['office', 0.3, ['carpet', 'wood']], ['reno', 0.38, ['conc', 'raised']], ['stair', 0.55, ['conc']], ['small', 0.5, ['tile']]];
-  const jobs = []; for (const [rv, wet, ss] of places) for (const s of ss) for (const g of ['walk', 'run', 'crouch']) jobs.push([rv, wet, s, g]);
-  const real = G.audio, noise = G.noise; let got = null, heard = 0; const ask = (s, g) => { const a0 = p.crouching, v0 = p.speed, z0 = p.zone; got = null; G.noise = (x, y, z, r) => { heard = r; }; G.audio = { play: (n, o) => { if (n === 'step') got = { ...o }; } }; Object.defineProperty(p, 'zone', { value: { ...z0, surface: () => s, noiseMul: undefined }, configurable: true, writable: true }); p.crouching = g === 'crouch'; const sp = Object.getOwnPropertyDescriptor(p, 'speed'); try { p.speed = g === 'run' ? 5.4 : g === 'walk' ? 2.2 : 1; } catch { /* worked out */ } p.footstep(); G.audio = real; G.noise = noise; p.crouching = a0; if (sp) p.speed = v0; p.zone = z0; return { ...got, r: heard }; };
+  const jobs = []; for (const [rv, wet, ss] of places) if (!only || only.includes(rv)) for (const s of ss) for (const g of ['walk', 'run', 'crouch']) jobs.push([rv, wet, s, g]);
+  const real = G.audio, noise = G.noise; let got = null, heard = 0; const ask = (s, g, rv) => { const a0 = p.crouching, v0 = p.speed, z0 = p.zone; got = null; G.noise = (x, y, z, r) => { heard = r; }; G.audio = { play: (n, o) => { if (n === 'step') got = { ...o }; } }; Object.defineProperty(p, 'zone', { value: { ...z0, ...(rv === 'stair' ? { kind: 'stair' } : {}), surface: () => s, noiseMul: undefined }, configurable: true, writable: true }); p.crouching = g === 'crouch'; const sp = Object.getOwnPropertyDescriptor(p, 'speed'); try { p.speed = g === 'run' ? 5.4 : g === 'walk' ? 2.2 : 1; } catch { /* worked out */ } p.footstep(); G.audio = real; G.noise = noise; p.crouching = a0; if (sp) p.speed = v0; p.zone = z0; return { ...got, r: heard }; };
   const out = []; let raw = {};
   for (const [rv, wet, s, g] of jobs) {
     const N = 6, gap = 2.2, off = new OfflineAudioContext(2, sr * (N * gap + 0.6), sr), save = window.AudioContext; window.AudioContext = function () { return off; }; const a = new Cls(); a.cricketJobs = []; a.init(); window.AudioContext = save;
     for (const k in a.loops) if (a.loops[k].g) a.loops[k].g.gain.value = 0; a.amb.gain.value = 0; a.setReverb(rv, wet); if (rv === 'outside') a.revAg.gain.value = wet; let last;
     a.openGate = a.gateTo = () => {}; while (a.feet && !a.feet.ready) await new Promise((r) => setTimeout(r, 20));
-    const eye = g === 'crouch' ? 0.95 : 1.62; for (let i = 0; i < N; i++) { const o = last = ask(s, g); a.play('step', { ...o, pos: { x: i & 1 ? 0.11 : -0.11, y: 0.05 - eye, z: 0 }, delay: 0.6 + i * gap }); }
+    const eye = g === 'crouch' ? 0.95 : 1.62; for (let i = 0; i < N; i++) { const o = last = ask(s, g, rv); a.play('step', { ...o, pos: { x: i & 1 ? 0.11 : -0.11, y: 0.05 - eye, z: 0 }, delay: 0.6 + i * gap }); }
     const b = await off.startRendering(), L = b.getChannelData(0), R = b.getChannelData(1); const m = new Float32Array(L.length); for (let i = 0; i < m.length; i++) m[i] = (L[i] * L[i] + R[i] * R[i]) / 2;
     const E = (i, j) => { let e = 0; for (let k = i; k < j && k < m.length; k++) e += m[k]; return e; }; let phone = 0, lv = 0, t20 = 0, wetp = 0, cen = 0, pk = 0;
     for (let i = 0; i < N; i++) {
@@ -24,5 +24,5 @@ const r = await ev(async () => {
     out.push(`${rv.padEnd(8)} ${s.padEnd(9)} ${g.padEnd(7)} ${(10 * Math.log10(lv / N)).toFixed(1).padStart(6)} dB  ${(1000 * t20 / N).toFixed(0).padStart(5)} ms to die 20 dB  after 0.3 s ${(100 * wetp / N).toFixed(1).padStart(5)}%  bright ${(cen / N).toFixed(0).padStart(5)} Hz  phone ${(10 * Math.log10(phone / N)).toFixed(1)}  peak ${pk.toFixed(3)}  the monster hears it at ${last.r.toFixed(1)} m`);
   }
   return out;
-});
+}, process.argv[2] || '');
 console.log(r.join('\n')); await close();
