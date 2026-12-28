@@ -29,7 +29,7 @@ async function run(first) {
   const from = first === UP ? 'opened upright' : 'opened sideways', t0 = Date.now();
   // by the clock, not by what the page says it's doing: a page that's stuck can't say
   for (const s of [0.8, 2.5, 4.5, 6.5, 9, 11.5, 14]) { const w = s * 1000 - (Date.now() - t0); if (w > 0) await new Promise((r) => setTimeout(r, w)); await turn(`${from}, ${((Date.now() - t0) / 1000).toFixed(1)} s in`); }
-  await page.waitForFunction(() => !document.getElementById('title').classList.contains('hidden'), null, { timeout: 120000 });
+  await page.waitForFunction(() => document.getElementById('loading').classList.contains('hidden'), null, { timeout: 120000 });
   await turn(`${from}, at the title`); await turn(`${from}, at the title`);
   await page.close();
 }
