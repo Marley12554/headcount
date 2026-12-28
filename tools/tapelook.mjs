@@ -23,7 +23,7 @@ const r = await p.evaluate(async ({ pic, strip }) => {
     // (away from the number and the word: the outer thirds of the picture)
     let o = 0, n = 0; if (was) for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (i < W / 3.4 || i > W - W / 3.4) { o += Math.abs(y[j * W + i] - was[j * W + i]); n++; }
     out.push([+left.toFixed(3), s / (W * H), d / (W * H), big / (W * H) * 100, n ? o / n : 0]); was = y;
-    if (strip && [3.0, 2.95, 2.9, 2.8, 2.6, 2.1, 2.0, 1.95, 1.9, 1.8, 1.6, 0.05, 0, -0.05, -0.1, -0.2].some((v) => Math.abs(left - v) < 1 / 121)) shots.push(document.getElementById('c').toDataURL());
+    if (strip && [3.3, 3.2, 2.95, 2.9, 2.85, 2.8, 2.75, 2.6, 2.1, 1.9, 1.8, 1.6, 0.1, 0.05, -0.05, -0.2].some((v) => Math.abs(left - v) < 1 / 121)) shots.push(document.getElementById('c').toDataURL());
   }
   let png = null; if (strip) { cv.width = W * 4; cv.height = H * Math.ceil(shots.length / 4); const q = cv.getContext('2d'); for (let i = 0; i < shots.length; i++) { const im = new Image(); im.src = shots[i]; await im.decode(); q.drawImage(im, (i % 4) * W, Math.floor(i / 4) * H); } png = cv.toDataURL(); }
   return { out, png };
