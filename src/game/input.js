@@ -76,6 +76,8 @@ export const input = {
   // the countdown after Continue is over (game.js, holding): what was held down through it does nothing, but for walking,
   // which goes on from where the thumb or the keys are
   still: () => false,
+  // the crouch button's state, and the button showing it
+  setCrouch(on) { this.crouchLatch = on; if (on) this.runLatch = false; for (const [id, v] of [['tbRun', this.runLatch], ['tbCrouch', on]]) { const e = document.getElementById(id); if (e) e.classList.toggle('on', v); } },
   onlyWalk() { for (const k in this.keys) if (!/^(Key[WASDC]|Arrow|Shift|Control)/.test(k)) this.keys[k] = false; this.mouseDown = false; },
   // at work done by hand (handson.js) every finger on the screen is on the work. workPts: where each one is; workDowns: the ones
   // (and the mouse, 'm') that have just come down, and where, for controls you take hold of yourself. workTouch is null anywhere else

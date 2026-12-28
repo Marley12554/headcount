@@ -12,6 +12,7 @@ import { G, floorName } from './state.js';
 import { BUILD } from './pwa.js';
 import { nearestStair, STAIRS } from '../world/mapdraw.js';
 import { K } from '../world/grid.js';
+import { input } from './input.js';
 
 // FORMAT 2: the building without its sealed storeys. A run from the 20-storey one, or from any other stack of floors than
 // tower.js has now, doesn't fit (floors, doors and heights have all moved), so it's cleared, not read (the user's call, Dec 2026)
@@ -93,7 +94,7 @@ function take() {
     place: !z || z.kind === 'outside' ? 'Outside' : z.kind === 'elev' ? 'Elevator' : z.kind === 'stair' ? `Stairs, ${name(Math.round(p.pos.y / 4))}` : name(z.level),
     flags: plain(G.flags), secrets: Object.keys(G.secrets).filter((k) => G.secrets[k]),
     inv: G.invOrder.map((id) => [id, G.inv[id].name, G.inv[id].desc]), held: G.held || null, got: G.got.slice(), used: G.used.slice(),
-    p: { x: r2(p.pos.x), y: r2(p.pos.y), z: r2(p.pos.z), yaw: r2(p.yaw), pitch: r2(p.pitch), eye: r2(p.eye), forced: p.forced ?? null, sp, stamina: r2(p.stamina), out: !!p.exhausted, vx: r2(p.vel.x), vz: r2(p.vel.y) },
+    p: { x: r2(p.pos.x), y: r2(p.pos.y), z: r2(p.pos.z), yaw: r2(p.yaw), pitch: r2(p.pitch), eye: r2(p.eye), low: r2(p.crouchT), latch: input.crouchLatch || p.crouchKeyLatch ? 1 : 0, forced: p.forced ?? null, sp, stamina: r2(p.stamina), out: !!p.exhausted, vx: r2(p.vel.x), vz: r2(p.vel.y) },
     light: !!G.flashlight.on, doors: D, parts: P,
     lift: e ? { L: e.moving && e.target !== null ? e.target : e.level, open: e.state === 'open' || e.state === 'opening', in: !!(z && z.kind === 'elev'), now: { ...plain({ state: e.state, y: e.y, level: e.level, target: e.target, moving: !!e.moving, from: e.from, to: e.to, dur: e.dur, mt: e.mt, doorT: e.doorT, openTimer: e.openTimer }) } } : null,
     dir: director(), mo: monster(all), pa: clyde(all),
@@ -257,12 +258,12 @@ function putPlayer(s, U) {
   w.special = q.sp && zones[q.sp] ? zones[q.sp] : null;
   let { x, y, z } = q;
   if (U && U.in) y = w.elev.y;
-  p.setPose(x, y, z, q.yaw, q.pitch); p.forced = q.forced; p.eye = q.eye || 1.62; p.stamina = q.stamina ?? 1; p.exhausted = !!q.out; p.vel.set(q.vx || 0, q.vz || 0);
+  p.setPose(x, y, z, q.yaw, q.pitch); p.forced = q.forced; p.eye = q.eye || 1.62; stance(p, q); p.stamina = q.stamina ?? 1; p.exhausted = !!q.out; p.vel.set(q.vx || 0, q.vz || 0);
   p.zone = null; p.zone = w.zoneFor(p.pos, null);
   // somewhere you can stand: if the building has changed under you, the nearest place on that floor, or its stairs
   const Z = p.zone;
   if (Z && Z.kind === 'floor') {
-    const g = Z.floor.grid, c = Z.collide(x, z, p.r);
+    const g = Z.floor.grid, c = (G.collAgent = p, Z.collide(x, z, p.r)); G.collAgent = null;
     if (!g.in(Math.floor(x * 5), Math.floor(z * 5)) || Math.hypot(c[0] - x, c[1] - z) > 0.12 || Z.stuck()) {
       // the same room, if there's any of it: not through a wall into one that may be locked, nor into the strip of nothing past the outside
       const open = (a, b) => { if (!Z.floor.inside(a, b)) return false; for (let k = 0, m = Math.ceil(Math.hypot(a - x, b - z) * 10); k <= m; k++) { const c = [Math.floor((x + (a - x) * k / m) * 5), Math.floor((z + (b - z) * k / m) * 5)]; if (!g.in(...c) || (g.k[g.si(...c)] !== K.EMPTY && g.k[g.si(...c)] !== K.PROP)) return false; } return true; };
@@ -273,6 +274,15 @@ function putPlayer(s, U) {
   if (!p.zone || !Number.isFinite(p.pos.x)) home(p);
   p.zone = w.zoneFor(p.pos, p.zone); if (p.zone && p.zone.ground) p.pos.y = p.zone.ground(p.pos.x, p.pos.z, p.pos.y);
 }
+// down or on your feet, as you were. Crouched by a switch (the phone's button, or Toggle crouch), it's still on; by holding a
+// key, you're down as long as the key is. Runs from before this was kept come back standing, as they always have
+function stance(p, q) {
+  if (q.low === undefined) return;
+  if (q.latch && input.touchMode) input.setCrouch(true); else if (q.latch && input.crouchToggle) p.crouchKeyLatch = true;
+  p.crouching = q.latch && (input.crouchLatch || p.crouchKeyLatch) || input.down('KeyC') || input.down('ControlLeft') || input.down('ControlRight') || lowRoom(p);
+  p.crouchT = p.crouching ? Math.max(q.low, 0.62) : 0; if (q.forced == null && !p.crouching) p.eye = 1.62;
+}
+const lowRoom = (p) => { const z = G.world.zoneFor(p.pos, null); return !!(z && (z.forceCrouch || (z.crouchAt && z.crouchAt(p.pos)))); };
 function home(p) { const c = G.checkpoint; G.world.special = null; p.forced = null; p.eye = 1.62; p.setPose(c.x, c.y, c.z, c.yaw); }
 function putDirector(d) {
   const D = G.director; if (!D || !d) return;
