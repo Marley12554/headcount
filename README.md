@@ -30,4 +30,5 @@ On an iPhone, open the Play link in Safari, tap Share, then Add to Home Screen. 
 
 - The task list's handwriting is **Nanum Pen Script**, copyright (c) 2010 NHN Corporation, under the [SIL Open Font License 1.1](licenses/NanumPenScript-OFL.txt).
 - The workers' notepads are written in **Kalam**, copyright (c) 2014 Indian Type Foundry, and **Covered By Your Grace**, copyright (c) 2010 Kimberly Geswein, both under the SIL Open Font License 1.1 ([Kalam](licenses/Kalam-OFL.txt), [Covered By Your Grace](licenses/CoveredByYourGrace-OFL.txt)).
+- The name on the loading screen is drawn from **Anton**, copyright (c) 2020 The Anton Project Authors (`tools/tapename.py`), and the lettering under it is **VT323**, copyright (c) 2011 The VT323 Project Authors, both under the SIL Open Font License 1.1 ([Anton](licenses/Anton-OFL.txt), [VT323](licenses/VT323-OFL.txt)).
 - The turnstile's sound is cut from "Subway, card swipe, double beep and turnstile.wav" by SpliceSound on Freesound, released under CC0.

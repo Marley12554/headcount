@@ -128,47 +128,58 @@ body.touch #hotbar { pointer-events: auto; }
 
 #black { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .2s; }
 #loading, #tapOn, #title, #pause, #controls, #ending, #clickcatch { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; box-sizing: border-box; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
-/* the loading screen: the title's own picture and name, off the tape the countdown is on (render/tape.js): scan lines, a tube's dark
-   corners, colour that won't line up, a hiss, a band of bad tracking creeping up, and now and then the tape slips. The page is busy
-   building the place the whole time, so everything that moves is a transform or an opacity, which the browser runs by itself; and
-   it's all in the page, so it's there from the first moment. The bar is as honest as ever (main.js) */
+/* the loading screen: the title's own picture off the tape the countdown is on (render/tape.js): scan lines, a tube's dark corners,
+   a hiss, a band of bad tracking creeping up, and now and then the tape slips. The name is as a worn tape would play it back
+   (tools/tapename.py), low on the left so the building stays in view over it; under it, in the machine's own lettering and as wide as
+   the name, how far along it is. The page is busy building the place the whole time, so everything that moves is a transform or an
+   opacity, which the browser runs by itself; and it's all in the page, so it's there from the first moment. The bar is as honest as
+   ever (main.js). The tap that comes next (#tapOn) has the same name in the same place, over the real thing */
+@font-face { font-family: 'Machine'; src: url(fonts/vt323-latin-400-normal.woff2) format('woff2'); font-display: block; }
+#loading, #tapOn { --lw: min(118vh, max(56vw, min(80vw, 420px))); }
+html.tall :is(#loading, #tapOn) { --lw: min(calc(var(--H) * 1.18), max(56vw, min(80vw, 420px))); }
 #loading { background: #060707; z-index: 20; overflow: hidden; }
-.lt, .tt { font-family: 'Helvetica Neue', Arial, sans-serif; font-weight: 300; letter-spacing: .55em; font-size: calc(44px * var(--ui)); color: #cfc8b6; margin-left: .55em; }
+.tt { font-family: 'Helvetica Neue', Arial, sans-serif; font-weight: 300; letter-spacing: .55em; font-size: calc(44px * var(--ui)); color: #cfc8b6; margin-left: .55em; }
 .lpic { position: absolute; inset: -2% -3%; background: url(img/tape-title.jpg) 50% 50% / cover; opacity: .8; will-change: transform; animation: lweave 1.9s steps(1) infinite, lslip 7.3s steps(1) infinite; }
-#loading .lt { position: relative; margin-right: 0; text-shadow: -.035em 0 rgba(255,70,50,.5), .035em 0 rgba(70,140,255,.5), 0 0 .5em rgba(0,0,0,.8); will-change: transform; animation: lname 7.3s steps(1) infinite; }
-/* (torn strips of the name, there only while the tape slips) */
-#loading .lt b { position: absolute; left: 0; top: 0; font-weight: inherit; opacity: 0; will-change: transform, opacity; }
-#loading .s1 { clip-path: inset(12% -20% 66% -20%); animation: ls1 7.3s steps(1) infinite; }
-#loading .s2 { clip-path: inset(38% -20% 40% -20%); animation: ls2 7.3s steps(1) infinite; }
-#loading .s3 { clip-path: inset(64% -20% 14% -20%); animation: ls3 7.3s steps(1) infinite; }
-/* (as tall as the line under the name on the screen that comes next, so the name doesn't move between them) */
-#loadrow { position: relative; margin-top: calc(34px * var(--ui)); height: 1.15em; font: 300 calc(14px * var(--ui)) 'Helvetica Neue', Arial, sans-serif; width: calc(220px * var(--ui)); }
-#loadbar { height: calc(2px * var(--ui)); background: rgba(230,222,205,.16); }
-#loadbar i { display: block; height: 100%; width: 0; background: #e6dfcf; box-shadow: calc(-1.5px * var(--ui)) 0 rgba(255,70,50,.55), calc(1.5px * var(--ui)) 0 rgba(70,140,255,.55), 0 0 calc(8px * var(--ui)) rgba(230,222,205,.35); transition: width .2s; }
-#loadmsg { margin-top: calc(14px * var(--ui)); text-align: center; font-weight: 600; font-size: calc(13px * var(--ui)); letter-spacing: .3em; margin-right: -.3em; text-transform: uppercase; color: #e6dfcf; opacity: .85; text-shadow: -1px 0 rgba(255,70,50,.5), 1px 0 rgba(70,140,255,.5); white-space: nowrap; }
+.tbox { position: absolute; left: max(6.5vw, calc(env(safe-area-inset-left) + 2.2vw)); bottom: max(9%, calc(env(safe-area-inset-bottom) + 4%)); width: var(--lw); }
+.lname { position: relative; height: calc(var(--lw) * .1935); will-change: transform, opacity; }
+.lname i, .lname b { position: absolute; left: -4.18%; right: -4.18%; top: -21.6%; bottom: -21.6%; background: url(img/tape-name.webp) 0 0 / 100% 100%; }
+#loading .lname { animation: lname 7.3s steps(1) infinite; }
+/* (while the tape slips the name is in three torn strips instead) */
+#loading .lname i { animation: lwhole 7.3s steps(1) infinite; }
+.lname b { opacity: 0; will-change: transform, opacity; }
+#loading .s1 { clip-path: inset(0 0 60% 0); animation: ls1 7.3s steps(1) infinite; }
+#loading .s2 { clip-path: inset(40% 0 38% 0); animation: ls2 7.3s steps(1) infinite; }
+#loading .s3 { clip-path: inset(62% 0 0 0); animation: ls3 7.3s steps(1) infinite; }
+.osd { display: flex; align-items: center; margin-top: calc(var(--lw) * .042); font: max(calc(var(--lw) * .053), 17px)/1 'Machine', monospace; letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; color: #efe8d6; -webkit-text-stroke: .018em #efe8d6; text-shadow: -.045em 0 rgba(255,70,50,.5), .06em 0 rgba(70,140,255,.5), .09em .09em 0 rgba(0,0,0,.65), 0 0 .35em rgba(230,235,255,.3); }
+#loadbar { flex: 1; height: .58em; margin: 0 .6em 0 .5em; background: rgba(239,232,214,.17); -webkit-mask: linear-gradient(90deg, transparent 15%, #000 15% 85%, transparent 85%) 0 0 / calc(100% / 28) 100%; mask: linear-gradient(90deg, transparent 15%, #000 15% 85%, transparent 85%) 0 0 / calc(100% / 28) 100%; }
+#loadbar i { display: block; height: 100%; width: 0; background: #efe8d6; }
+#loadpct { min-width: 1.75em; text-align: right; margin-right: -.05em; }
+#loadrow.bad { white-space: normal; line-height: 1.1; } #loadrow.bad :is(#loadbar, #loadpct) { display: none; }
 .lband { position: absolute; left: 0; right: 0; top: 0; height: 11vh; background: var(--hiss, none), linear-gradient(rgba(230,235,240,0), rgba(230,235,240,.07) 45%, rgba(230,235,240,.1) 55%, rgba(230,235,240,0)); background-size: 210px 40px, 100% 100%; will-change: transform; animation: lband 9.1s linear infinite; }
 /* (drawn small and stretched, so it costs a phone next to nothing) */
 .lnoise { position: absolute; left: 0; top: 0; width: 60%; height: 60%; transform-origin: 0 0; background: var(--hiss, none) 0 0 / 160px; opacity: .3; will-change: transform; animation: lhiss .5s steps(1) infinite; }
 .lscan { position: absolute; inset: 0; background: radial-gradient(ellipse 75% 85% at center, rgba(0,0,0,0) 55%, rgba(0,0,0,.42) 100%), repeating-linear-gradient(rgba(0,0,0,.34) 0, rgba(0,0,0,0) calc(.5 * var(--sl)), rgba(0,0,0,.34) var(--sl)); --sl: max(100vh / 240, 2px); }
 @keyframes lweave { 0%, 100% { translate: 0 0; } 30% { translate: .06% 0; } 55% { translate: -.05% .05%; } 80% { translate: .04% 0; } }
 @keyframes lslip { 0%, 58.4%, 61.8%, 100% { transform: none; } 58.5% { transform: translate(1.6%, .9%) skewX(1.6deg); } 59.3% { transform: translate(-1.1%, 1.6%) skewX(-1deg); } 60.3% { transform: translate(.7%, .8%); } 61.1% { transform: translate(-.3%, .3%); } }
-@keyframes lname { 0%, 58.4%, 61.8%, 100% { transform: none; } 58.5% { transform: translate(.22em, .1em) skewX(-7deg); } 59.3% { transform: translate(-.3em, .16em) skewX(5deg); } 60.3% { transform: translate(.12em, .07em) skewX(-2deg); } 61.1% { transform: translate(-.05em, .02em); } }
-@keyframes ls1 { 0%, 58.4%, 61.2%, 100% { opacity: 0; transform: none; } 58.5% { opacity: .9; transform: translateX(-1.1em); } 59.3% { opacity: .75; transform: translateX(.8em); } 60.3% { opacity: .5; transform: translateX(-.3em); } }
-@keyframes ls2 { 0%, 58.4%, 61.2%, 100% { opacity: 0; transform: none; } 58.5% { opacity: .85; transform: translateX(1.5em); } 59.3% { opacity: .6; transform: translateX(-.7em); } 60.3% { opacity: 0; } }
-@keyframes ls3 { 0%, 58.4%, 61.2%, 100% { opacity: 0; transform: none; } 58.5% { opacity: .5; transform: translateX(.6em); } 59.3% { opacity: .85; transform: translateX(-1.4em); } 60.3% { opacity: .5; transform: translateX(.4em); } }
+@keyframes lname { 0%, 58.4%, 61.8%, 100% { transform: none; } 58.5% { transform: translate(1.6%, 3%) skewX(-9deg); } 59.3% { transform: translate(-1.8%, 5%) skewX(6deg); } 60.3% { transform: translate(.8%, 2%) skewX(-2deg); } 61.1% { transform: translate(-.3%, .6%); } }
+@keyframes lwhole { 0%, 58.4%, 61.2%, 100% { opacity: 1; } 58.5% { opacity: 0; } }
+@keyframes ls1 { 0%, 58.4%, 61.2%, 100% { opacity: 0; transform: none; } 58.5% { opacity: 1; transform: translateX(-6%); } 59.3% { opacity: 1; transform: translateX(4%); } 60.3% { opacity: 1; transform: translateX(-1.5%); } }
+@keyframes ls2 { 0%, 58.4%, 61.2%, 100% { opacity: 0; transform: none; } 58.5% { opacity: 1; transform: translateX(7%); } 59.3% { opacity: 1; transform: translateX(-3.5%); } 60.3% { opacity: 1; transform: translateX(0.8%); } }
+@keyframes ls3 { 0%, 58.4%, 61.2%, 100% { opacity: 0; transform: none; } 58.5% { opacity: 1; transform: translateX(1.5%); } 59.3% { opacity: 1; transform: translateX(-6.5%); } 60.3% { opacity: 1; transform: translateX(2%); } }
 @keyframes lband { from { transform: translateY(108vh); } to { transform: translateY(-14vh); } }
 @keyframes lhiss { 0% { transform: scale(2) translate(0, 0); } 17% { transform: scale(2) translate(-9%, -6%); } 34% { transform: scale(2) translate(-3%, -10%); } 50% { transform: scale(2) translate(-10%, -2%); } 67% { transform: scale(2) translate(-5%, -8%); } 84% { transform: scale(2) translate(-1%, -4%); } }
 /* loaded: one last slip and it clears, over the title that's already there under it */
 #loading.hidden:not(.off) { display: flex !important; pointer-events: none; animation: lout .42s ease-in forwards; }
-#loading.hidden .lt { animation-duration: .3s; animation-delay: -.17s; }
+#loading.hidden .lname, #loading.hidden .lname :is(i, b) { animation-duration: .3s; animation-delay: -.17s; }
 @keyframes lout { 0%, 35% { opacity: 1; } 100% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .lpic, #loading .lt, #loading .lt b, .lnoise { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { #loading :is(.lpic, .lname, .lname i, .lname b, .lnoise), .play { animation: none !important; } }
 #title { background: radial-gradient(ellipse at center, rgba(10,10,10,.35), rgba(0,0,0,.92)); z-index: 10; }
 /* before the menu: the name, and a tap (game.js, waitForTap). It goes, and then the menu comes */
-#tapOn { background: radial-gradient(ellipse at center, rgba(10,10,10,.35), rgba(0,0,0,.92)); z-index: 11; cursor: pointer; transition: opacity .7s; }
-#tapOn .go { margin-top: calc(34px * var(--ui)); font-family: 'Helvetica Neue', Arial, sans-serif; font-weight: 300; font-size: calc(14px * var(--ui)); letter-spacing: .12em; color: #cfc8b6; opacity: .6; }
-#tapOn .tch, body.touch #tapOn .desk { display: none; }
-body.touch #tapOn .tch { display: block; font-size: 16px; }
+#tapOn { background: linear-gradient(rgba(0,0,0,0) 45%, rgba(0,0,0,.45)); z-index: 11; cursor: pointer; transition: opacity .7s; }
+#tapOn .tch, body.touch #tapOn .desk { display: none; } body.touch #tapOn .tch { display: inline; }
+.play { width: .5em; height: .62em; margin-right: .5em; background: #efe8d6; clip-path: polygon(0 0, 100% 50%, 0 100%); animation: osdplay 1.6s steps(1) infinite; }
+@keyframes osdplay { 0%, 100% { opacity: 1; } 62% { opacity: .12; } }
+#tapOn .tbox { transition: opacity .3s; } #tapOn.gone .tbox { opacity: 0; } /* (out before the menu's own name comes) */
 #tapOn.gone { opacity: 0; }
 #title.coming #titleAll, #title.coming #ver { opacity: 0; }
 #title.coming.here #titleAll, #title.coming.here #ver { opacity: 1; transition: opacity .9s .6s; }
@@ -477,7 +488,6 @@ body.touch #paper .hdr, body.touch #paper table { font-size: 14px; }
 body.touch #paper [style*='font-size:11px'], body.touch #paper [style*='font-size:12px'] { font-size: 13px !important; }
 body.touch #paper.phone h1, body.touch #paper.phone .ts { font-size: 13px; }
 body.touch .invItem { font-size: 14px; }
-body.touch #loadrow { font-size: 16px; }
 body.touch #updNote { font-size: 14px; }
 body.touch #title .premise { font-size: 15px; opacity: .85; }
 body.touch #title .sub { opacity: .7; }

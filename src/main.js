@@ -46,8 +46,14 @@ G.saves = !G.debug || params.has('save'); // (the test tools don't leave runs be
 G.rain = params.get('weather') === 'rain';
 if (G.debug) G.THREE = { Raycaster: THREE.Raycaster, Vector3: THREE.Vector3, Box3: THREE.Box3, Plane: THREE.Plane, AmbientLight: THREE.AmbientLight, DirectionalLight: THREE.DirectionalLight, OrthographicCamera: THREE.OrthographicCamera }; // for the audit scripts in tools/
 
+// the loading bar: whole blocks, as a tape machine draws one, and the number beside it (they never go back)
+const BLOCKS = 28; let shown = 0;
+function bar(k) {
+  shown = Math.max(shown, Math.min(1, k));
+  $('loadbar').firstElementChild.style.width = Math.floor(shown * BLOCKS + 1e-6) / BLOCKS * 100 + '%'; $('loadpct').textContent = Math.floor(shown * 100 + 1e-6) + '%';
+}
 async function step(what, frac) { // (what: for whoever reads this; the screen only says that it's loading)
-  $('loadbar').firstElementChild.style.width = Math.round(frac * 100) + '%';
+  bar(frac);
   await breathe(true);
 }
 
@@ -135,7 +141,7 @@ async function boot() {
   // stairwell, the elevator and the outside shown and nothing culled. That compiles every shader the way
   // the game will use it, uploads every texture and builds the shadow casters. Then put it all back.
   catchShadows(scene);
-  await warmUp(renderer, scene, cam, (k) => { $('loadbar').firstElementChild.style.width = (BUILT + (1 - BUILT) * k) * 100 + '%'; });
+  await warmUp(renderer, scene, cam, (k) => bar(BUILT + (1 - BUILT) * k));
   $('loading').classList.add('hidden'); setTimeout(() => $('loading').classList.add('off'), 480);
   // installed on a phone: it updates itself from the site; say so once when it just did
   const pwa = setupPWA();
@@ -210,5 +216,5 @@ export async function warmUp(renderer, scene, cam, done = () => {}) {
 
 boot().catch((e) => {
   console.error(e);
-  $('loadmsg').style.whiteSpace = 'normal'; $('loadmsg').textContent = 'error: ' + e.message;
+  $('loadrow').classList.add('bad'); $('loadmsg').textContent = 'error: ' + e.message;
 });
