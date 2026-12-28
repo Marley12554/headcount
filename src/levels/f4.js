@@ -714,7 +714,7 @@ function buildPlenum(floor, B, g) {
       events: [
         { t: 0.3, fn: () => G.audio.play('tile', { pos: { x: 3.3, y: y + H, z: 25.5 }, vol: 0.4 }) },
         { t: 0.66, fn: () => G.audio.play('creak', { pos: { x: 3.3, y: y + 1, z: 25.5 }, f: 300, vol: 0.25, dur: 0.3 }) },
-        { t: 0.95, fn: () => { G.audio.play('step', { surface: 'tile', v: 1.1, pos: { x: 3.3, y, z: 24.5 } }); G.noise(3.3, y, 24.5, 6, 'land'); } },
+        { t: 0.95, fn: () => { G.audio.play('step', { shoe: 'sneaker', surface: 'tile', v: 1.1, pos: { x: 3.3, y, z: 24.5 } }); G.noise(3.3, y, 24.5, 6, 'land'); } },
       ],
       end: { x: 3.3, y, z: 24.45, yaw: Math.PI, pitch: 0, special: null },
     });
@@ -732,7 +732,7 @@ function buildPlenum(floor, B, g) {
       ],
       events: [
         { t: 0.4, fn: () => G.audio.play('creak', { pos: { x: 3.3, y: y + H, z: 15.3 }, f: 260, vol: 0.3, dur: 0.4 }) },
-        { t: 0.7, fn: () => { G.audio.play('climb', { pos: { x: 3.3, y, z: 15.3 }, vol: 0.9 }); G.audio.play('step', { surface: 'carpet', v: 1.4, pos: { x: 3.3, y, z: 15.3 } }); G.noise(3.3, y, 15.3, 10, 'land'); G.player.shake = 0.03; } },
+        { t: 0.7, fn: () => { G.audio.play('climb', { pos: { x: 3.3, y, z: 15.3 }, vol: 0.9 }); G.audio.play('step', { shoe: 'sneaker', surface: 'carpet', v: 1.4, pos: { x: 3.3, y, z: 15.3 } }); G.noise(3.3, y, 15.3, 10, 'land'); G.player.shake = 0.03; } },
       ],
       end: { x: 3.3, y, z: 15.32, yaw, pitch: 0, special: null },
     });

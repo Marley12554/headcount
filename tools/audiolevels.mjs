@@ -39,7 +39,7 @@ const r = await ev(async () => {
     const save = window.AudioContext; window.AudioContext = function () { return off; };
     const a = new Cls(); a.init(); window.AudioContext = save;
     for (const k in a.loops) if (a.loops[k].g) a.loops[k].g.gain.value = 0;
-    a.play('doorOpen', { pos: { x: 0.8, y: 0, z: 0 }, delay: 0.5 });
+    a.play('door', { what: 'open', kind: 'wood', pos: { x: 0.8, y: 0, z: 0 }, delay: 0.5 });
     const buf = await off.startRendering(); const L = buf.getChannelData(0);
     let best = 0; for (let w = 0.5; w < 2.5; w += 0.02) { let e = 0, n = 0; for (let i = Math.floor(w * sr); i < Math.floor((w + 0.06) * sr); i++) { e += L[i] * L[i]; n++; } best = Math.max(best, Math.sqrt(e / n)); }
     res.door = 'door open loudest 60ms ' + db(best) + ' dB';

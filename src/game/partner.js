@@ -1294,7 +1294,7 @@ export class Partner {
     return u > d.a0 - 0.1 && u < d.a1 + 0.1;
   }
   foundLocked(d) {
-    d.jiggle = 0.25; if (G.audio) G.audio.play('locked', { pos: { x: d.mid.x, y: this.pos.y + 1, z: d.mid.z } });
+    d.jiggle = 0.25; if (G.audio) G.audio.play('locked', { pos: { x: d.mid.x, y: this.pos.y + 1, z: d.mid.z }, through: d.axis === 'x' ? [0, 1] : [1, 0] });
     (this.lockedDoors = this.lockedDoors || new Set()).add(d);
     this.say('locked', { now: true }); this.endCheck(); this.backT = 0.55;
   }
@@ -2584,7 +2584,7 @@ export class Partner {
     const runT = this.crouching ? 0 : clamp((this.speed - 1.95) / (6 - 1.95), 0, 1);
     const v = this.crouching ? 0.32 : lerp(0.75, 1.25, runT);
     const foot = this.footN = (this.footN || 0) ^ 1;
-    if (G.audio && this.root.visible !== false) G.audio.play('step', { surface: surf, v, run: runT, foot, vol: 2.4, pos: { x: this.pos.x, y: this.pos.y + 0.05, z: this.pos.z }, rev: 0.6 });
+    if (G.audio && this.root.visible !== false) G.audio.play('step', { surface: surf, v, run: runT, foot, vol: 2.4, pos: { x: this.pos.x, y: this.pos.y + 0.05, z: this.pos.z }, rev: 0.3, through: true });
     // as loud to anything listening as your own steps
     let r = this.crouching ? 1.5 : this.speed > 3 ? 15 : 5;
     if (surf === 'water' || surf === 'puddle') r *= 2.2;

@@ -132,7 +132,7 @@ export class Danger {
     this.thought = G.monster.encounter; if (Math.random() < 0.45) return; // (he doesn't always have it in him)
     const to = pa.findCover({ from: m, clear: 9, avoid: { x: pa.pos.x, z: pa.pos.z, r: 7 } }); if (!to) return;
     this.drewT = G.t; const h = pa.pos; G.noiseSrc = 'partner'; G.noise(h.x, h.y, h.z, 24, 'thing'); G.noiseSrc = null;
-    if (G.audio) { G.audio.play('bang', { pos: { x: h.x, y: h.y + 1, z: h.z }, vol: 0.55 }); G.audio.play('rattle', { pos: { x: h.x, y: h.y + 1, z: h.z }, vol: 0.5, delay: 0.25 }); }
+    if (G.audio) { G.audio.play('bang', { pos: { x: h.x, y: h.y + 1, z: h.z }, vol: 0.55, through: true }); G.audio.play('rattle', { pos: { x: h.x, y: h.y + 1, z: h.z }, vol: 0.5, delay: 0.25, through: true }); }
     this.on = true; this.low = null; this.t0 = G.t; this.was = null; pa.fleeUrgent = true; pa.setMode('flee'); pa.fleeT = 0; this.goal = { ...to, cover: true }; this.planT = 3;
   }
   // near where you're hiding, or lying low himself, he doesn't make a sound (what he'd say waits, and is gone)

@@ -372,7 +372,7 @@ export function climb({ p0, p1, yaw0, yaw1 = yaw0, pitch0 = -0.5, pitch1 = 0, du
     const k = Math.min(1, t / dur), e = easeInOut(k);
     const x = lerp(p0.x, p1.x, e), y = lerp(p0.y, p1.y, e), z = lerp(p0.z, p1.z, e);
     const rung = Math.floor(k * steps);
-    if (rung !== lastRung && k < 0.98) { lastRung = rung; G.audio.play('step', { surface: 'metal', v: 0.6, pos: { x, y: y - 1, z }, rev: 0.4 }); }
+    if (rung !== lastRung && k < 0.98) { lastRung = rung; G.audio.play('step', { shoe: 'sneaker', surface: 'metal', v: 0.6, pos: { x, y: y - 1, z }, rev: 0.4 }); }
     const bob = Math.sin(k * Math.PI * steps) * 0.025;
     if (fade && !faded && k > 0.4) { faded = true; G.ui.fadeBlack(1, 220); }
     if (fade && faded && !back && k > 0.56) { back = true; G.ui.fadeBlack(0, 380); }

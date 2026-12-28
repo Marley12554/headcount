@@ -9,6 +9,8 @@ import { BLARE } from './blareClip.js';
 import { renderBreath } from './breath.js';
 import { cricketPatch } from './crickets.js';
 import { MoSound } from './mosound.js';
+import { toYou } from './carry.js';
+import { renderDoor } from './doorsnd.js';
 import { audioSessionType } from './pwa.js';
 import { HEARTBEAT_ON } from './heartbeat.js';
 
@@ -116,9 +118,11 @@ export class Audio {
     // back when the game is in view again. A phone also takes the sound away by itself (a call, Siri, an alarm):
     // it's asked for again as soon as that ends, and by your next touch in case the phone wants one
     // Cut off mid-sound, an iPhone plays the last scrap of it over as a buzz. So a gate after everything else shuts first,
-    // at the earliest sign of leaving (on a phone the swipe up takes the focus before the page is hidden), and the sound
-    // stops in silence. Nothing gets past the gate, whatever starts meanwhile
-    this.gate = ctx.createGain(); this.gate.connect(ctx.destination);
+    // at the earliest sign of leaving, and the sound stops in silence. Nothing gets past the gate, whatever starts meanwhile.
+    // (An installed game isn't told when the app switcher comes up: no blur, nothing, and the sound plays on in there. The first word it
+    // gets is when it's already out of sight. So: the swipe itself, which takes the touch away from the page at the bottom edge,
+    // shuts the gate; and if there was none, everything is done on the spot when the page goes, with no timer left to wait for)
+    this.gate = ctx.createGain(); this.gate.connect(ctx.destination); this.plugged = true;
     const phone = !!(window.matchMedia && matchMedia('(hover: none) and (pointer: coarse)').matches);
     document.addEventListener('visibilitychange', () => this.hidden(document.hidden));
     window.addEventListener('pagehide', () => this.hidden(true));
@@ -127,8 +131,10 @@ export class Audio {
     if (phone) {
       window.addEventListener('blur', () => { if (!document.hidden) this.shut(); });
       window.addEventListener('focus', () => this.back());
+      let low = false; window.addEventListener('touchstart', (e) => { const H = window.innerHeight; low = false; for (const q of e.touches) if (q.clientY > H - 44) low = true; if (this.swiped) this.back(); }, { capture: true, passive: true });
+      window.addEventListener('touchcancel', () => { if (low && !document.hidden) { low = false; this.swiped = true; this.shut(); clearTimeout(this.swipeT); this.swipeT = setTimeout(() => { if (this.swiped && !document.hidden) this.back(); }, 6000); } }, { capture: true, passive: true });
       // (looked away and back with no word of it: the control centre, a banner)
-      setInterval(() => { if (this.away && !document.hidden && document.hasFocus()) this.back(); }, 400);
+      setInterval(() => { if (this.away && !this.swiped && !document.hidden && document.hasFocus()) this.back(); }, 400);
     }
     ctx.addEventListener('statechange', () => { if (ctx.state === 'running') { if (!this.away) this.openGate(); } else { this.gateTo(0, 0); this.wake(); } });
     for (const e of ['touchend', 'click', 'keydown']) window.addEventListener(e, () => this.back(), { capture: true, passive: true });
@@ -202,20 +208,28 @@ export class Audio {
   hidden(h) {
     if (!this.ok) return;
     if (!h) { this.back(); return; }
-    this.shut();
-    // (if the phone stops the page before this, it was silent already)
-    clearTimeout(this.sleepT); this.sleepT = setTimeout(() => { if (this.away) this.ctx.suspend().catch(() => {}); }, 60);
+    // down to nothing in a few thousandths of a second, wait here for that to have been played, then pull the plug and stop: all of it
+    // now, because the phone may never come back to a timer. The plug stays out until the sound is running again, so whatever
+    // was left half played can't be heard as a crackle on the way back in
+    const loud = !this.away && this.ctx.state === 'running'; this.shut(0.006);
+    if (loud) { const e = performance.now() + 22; while (performance.now() < e); }
+    if (this.plugged) { this.plugged = false; try { this.gate.disconnect(this.ctx.destination); } catch { /* it's out */ } }
+    this.ctx.suspend().catch(() => {});
   }
   gateTo(v, sec) {
     const g = this.gate.gain, t = this.ctx.currentTime, now = g.value;
     g.cancelScheduledValues(t);
     if (sec) { g.setValueAtTime(now, t); g.linearRampToValueAtTime(v, t + sec); } else g.setValueAtTime(v, t);
   }
-  shut() { if (this.away) return; this.away = true; this.gateTo(0, 0.02); }
-  openGate() { this.gateTo(1, 0.25); }
+  shut(sec = 0.02) { if (this.away) return; this.away = true; this.gateTo(0, sec); }
+  // from nothing, always: held shut while the phone gets its sound going, then up gently
+  openGate() {
+    const g = this.gate.gain, t = this.ctx.currentTime; g.cancelScheduledValues(0); g.value = 0; g.setValueAtTime(0, t); g.setValueAtTime(0, t + 0.12); g.linearRampToValueAtTime(1, t + 0.6);
+    if (!this.plugged) { this.plugged = true; this.gate.connect(this.ctx.destination); }
+  }
   back() {
     if (!this.ok || document.hidden) return;
-    const was = this.away; this.away = false; clearTimeout(this.sleepT);
+    const was = this.away; this.away = false; this.swiped = false;
     if (this.ctx.state === 'running') { if (was) this.openGate(); } else this.wake();
   }
   // iPhone: heard in silent mode or not (pwa.js). A change while it's playing stops and starts the sound, so the phone
@@ -330,10 +344,11 @@ export class Audio {
   gain(v = 1) { const g = this.ctx.createGain(); g.gain.value = v; return g; }
   osc(type, f) { const o = this.ctx.createOscillator(); o.type = type; o.frequency.value = f; return o; }
   // destination for a sound: positional or not
-  out({ pos = null, vol = 1, occl = 0, rev = 1, bus = null, ref = 1.2, roll = 1.1 } = {}) {
+  out({ pos = null, vol = 1, occl = 0, rev = 1, bus = null, ref = 1.2, roll = 1.1, by = null } = {}) {
     const ctx = this.ctx;
-    const g = this.gain(vol);
+    const g = this.gain(by ? vol * by.g : vol);
     let node = g;
+    if (by && by.fc < 15000) { const f = this.filt('lowpass', by.fc, 0.6); g.connect(f); node = f; }
     if (occl > 0) { const f = this.filt('lowpass', 2400 - occl * 1900, 0.7); g.connect(f); node = f; g.gain.value = vol * (1 - occl * 0.45); }
     let last = node;
     if (pos) {
@@ -412,9 +427,12 @@ export class Audio {
   // ---------- one-shots ----------
   play(name, o = {}) {
     if (!this.ok) return;
+    if (this.away) return; // (nothing saved up to go off all at once when you're back)
     const ctx = this.ctx;
     const t = ctx.currentTime + (o.delay || 0);
-    const d = this.out({ pos: o.pos, vol: o.vol ?? 1, occl: o.occl || 0, rev: o.rev ?? 1, ref: o.ref ?? 1.2, roll: o.roll ?? 1.1, bus: o.bus ? this[o.bus] : null });
+    // through: it comes to you the way sound does, round corners and through walls, or not at all (carry.js)
+    const by = o.through && o.pos ? toYou(o.pos, o.through === true ? null : o.through) : null; if (o.through && o.pos && !by) return;
+    const d = this.out({ by, pos: by || o.pos, vol: o.vol ?? 1, occl: o.occl || 0, rev: o.rev ?? 1, ref: o.ref ?? 1.2, roll: o.roll ?? 1.1, bus: o.bus ? this[o.bus] : null });
     const fn = this.sounds[name];
     if (fn) fn.call(this, d, t, o);
   }
@@ -642,12 +660,12 @@ const SOUNDS = {
     // each floor gets a small pool of steps at three paces, rendered as they're first needed (a couple of ms
     // each), then drawn from at random, never the same one twice running, each nudged in pitch
     // a crouched step (soft) has its own pool: it's a different step, not the same one turned down
-    const lvl = o.soft ? 3 : (o.run || 0) < 0.25 ? 0 : (o.run || 0) < 0.75 ? 1 : 2, key = o.surface + lvl;
+    const lvl = o.soft ? 3 : (o.run || 0) < 0.25 ? 0 : (o.run || 0) < 0.75 ? 1 : 2, key = o.surface + lvl + (o.shoe || '');
     const pools = this.stepPools || (this.stepPools = new Map());
     let p = pools.get(key); if (!p) pools.set(key, p = { bufs: [], last: -1 });
     let i;
     if (p.bufs.length < 8) {
-      const sr = this.ctx.sampleRate, x = renderStep(sr, o.surface, { v: 1, run: [0, 0.5, 1, 0][lvl], soft: lvl === 3 ? 1 : 0, foot: p.bufs.length & 1 });
+      const sr = this.ctx.sampleRate, x = renderStep(sr, o.surface, { v: 1, run: [0, 0.5, 1, 0][lvl], soft: lvl === 3 ? 1 : 0, foot: p.bufs.length & 1, shoe: o.shoe });
       const b = this.ctx.createBuffer(1, x.length, sr); b.copyToChannel(x, 0);
       i = p.bufs.push(b) - 1;
     } else { i = Math.floor(Math.random() * (p.bufs.length - 1)); if (i >= p.last) i++; }
@@ -672,17 +690,12 @@ const SOUNDS = {
     this.noiseBurst(d, t, { dur: 1.1, f: 500, q: 3, vol: 0.18 * v, a: 0.5, curve: 'lin', buf: this.pink });
     this.noiseBurst(d, t + 1.4, { dur: 1.4, f: 380, q: 2.5, vol: 0.14 * v, a: 0.2, curve: 'lin', buf: this.pink });
   },
-  doorOpen(d, t, o) {
-    const heavy = o.heavy;
-    if (heavy) { this.noiseBurst(d, t, { dur: 0.05, f: 1600, q: 2, vol: 0.6 }); this.thump(d, t, { f: 90, vol: 0.5, dur: 0.12 }); }
-    else this.clicks(d, t, 2, { spread: 0.06, f: 2600, vol: 0.35 });
-    if (o.creak !== false) this.creak(d, t + 0.08, { dur: o.dur || 0.7, f: heavy ? 90 : 150 + Math.random() * 60, vol: (o.quiet ? 0.08 : 0.14) * (heavy ? 1.2 : 1), jitter: 0.5, bp: heavy ? 500 : 900 + Math.random() * 400 });
-    if (heavy) this.noiseBurst(d, t + 0.1, { dur: 0.9, f: 3000, q: 0.4, vol: 0.05, a: 0.1, curve: 'lin' });
-  },
-  doorClose(d, t, o) {
-    const heavy = o.heavy;
-    this.thump(d, t, { f: heavy ? 65 : 85, vol: heavy ? 0.9 : 0.55, dur: heavy ? 0.35 : 0.2 });
-    this.clicks(d, t + 0.01, heavy ? 3 : 2, { spread: 0.02, f: heavy ? 1800 : 2800, vol: 0.4 });
+  // a door: its handle and hinges ('open'), the hinges alone ('swing'), or home and latched ('shut'). See doorsnd.js
+  door(d, t, o) {
+    const T = o.dur ?? 0.9, long = T > 1.3 ? 1.7 : T > 0.72 ? 1.05 : 0.6, key = `${o.kind}${o.what}${o.quiet ? 'q' : ''}${o.what === 'shut' ? '' : long}`, pools = this.doorPools || (this.doorPools = new Map());
+    let p = pools.get(key), i; if (!p) pools.set(key, p = { bufs: [], last: -1 });
+    if (p.bufs.length < 5) { const sr = this.ctx.sampleRate, x = renderDoor(sr, o.kind, o.what, { dur: long, quiet: o.quiet }), b = this.ctx.createBuffer(1, x.length, sr); b.copyToChannel(x, 0); i = p.bufs.push(b) - 1; } else { i = Math.floor(Math.random() * (p.bufs.length - 1)); if (i >= p.last) i++; }
+    p.last = i; const s = this.src(p.bufs[i], false, rr(0.94, 1.06)); s.connect(d); s.start(t);
   },
   // getting into somewhere to hide, and out (hiding.js). mat: what it's made of; hard: in a hurry
   hideOpen(d, t, o) {
@@ -751,7 +764,8 @@ const SOUNDS = {
   clack(d, t) { this.noiseBurst(d, t, { dur: 0.03, f: 2000, q: 0.6, vol: 0.9 }); this.thump(d, t, { f: 80, vol: 0.9, dur: 0.18 }); this.tone(d, t, { f: 640, dur: 0.12, vol: 0.12, type: 'triangle' }); },
   tubeOn(d, t) { for (let i = 0; i < 5; i++) this.clicks(d, t + i * 0.12 + Math.random() * 0.1, 1, { f: 4000, vol: 0.18 }); this.tone(d, t + 0.6, { f: 120, dur: 1.2, vol: 0.05, type: 'sawtooth', a: 0.1, curve: 'lin' }); },
   ding(d, t) { [1046, 1569, 2093, 2637].forEach((f, i) => this.tone(d, t, { f, dur: 1.8 - i * 0.3, vol: [0.18, 0.08, 0.05, 0.03][i] })); },
-  elevDoor(d, t) { this.noiseBurst(d, t, { dur: 1.2, f: 600, q: 0.8, vol: 0.12, a: 0.2, curve: 'lin' }); this.thump(d, t + 1.3, { f: 90, vol: 0.3, dur: 0.1 }); },
+  // the lift's doors: a low motor, the rollers ticking over the joints in the track, and home
+  elevDoor(d, t) { this.tone(d, t, { f: 88 * rr(0.97, 1.03), f2: 104, dur: 1.25, vol: 0.13, type: 'triangle', a: 0.18, curve: 'lin' }); for (let i = 0; i < 6; i++) this.thump(d, t + 0.12 + i * 0.19 * rr(0.95, 1.05), { f: 210, vol: 0.07, dur: 0.03 }); this.thump(d, t + 1.3, { f: 90, vol: 0.35, dur: 0.1 }); },
   shutter(d, t, o) {
     const dur = o.dur || 3;
     const n = this.src(this.white, true); const f = this.filt('bandpass', 1200, 0.7); const g = this.gain(0);

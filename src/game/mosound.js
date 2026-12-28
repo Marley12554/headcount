@@ -14,24 +14,31 @@ import { on, emit } from './events.js';
 import { G } from './state.js';
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), lerp = (a, b, t) => a + (b - a) * t, rr = (a, b) => a + Math.random() * (b - a), pick = (k, n) => k + Math.floor(Math.random() * n);
-const REF = 3.5, ROLL = 0.85;
-export const fall = (d) => REF / (REF + ROLL * Math.max(0, d - REF)); // how it falls off with distance (the panner's own law)
+// How it falls off with the way it has come: all of it within a couple of paces, then a little over 6 dB for every doubling, as it is in a
+// carpeted corridor. Breath and the other small noises of its mouth are quiet things to begin with, and gone within a room.
+// (The placed sources only say which side it's on: how loud is worked out here, from the way walked and not the straight line)
+const NEAR = 2.5; export const fall = (d) => (NEAR / Math.max(NEAR, d)) ** 1.15;
+const small = (d) => (2 / Math.max(2, d)) ** 1.8;
+// the air, the carpet and the ceiling take the top off it on the way: near, every crack and wet edge; far, a dull thud
+const top = (d) => 18000 / (1 + (d / 8) ** 1.35);
 const BPM = 150;
 
 if (typeof window !== 'undefined') { G.emit = emit; G.carry = { carry, placeAt, STAIRS }; } // (for the tools)
 export class MoSound {
   constructor(audio) {
+    this.hush = 1;
     const A = this.A = audio, ctx = this.ctx = A.ctx;
     this.buf = {}; this.steps = new HeavySteps(ctx); this.floorsMade = new Set();
     this.load();
     // where its sounds go in
     const way = (send) => {
       const inp = A.gain(1), lp = A.filt('lowpass', 20000, 0.5), g = A.gain(1), p = ctx.createPanner(), out = A.gain(1), rv = A.gain(send);
-      p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = REF; p.rolloffFactor = ROLL; p.maxDistance = 90;
-      inp.connect(lp); lp.connect(g); g.connect(p); p.connect(out); out.connect(A.mbox); out.connect(rv); rv.connect(A.revSend);
+      p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.rolloffFactor = 0;
+      // the room's answer is taken off before it's placed: it hardly weakens across a room, so near it's nearly all blow, and far off nearly all room
+      inp.connect(lp); lp.connect(g); g.connect(p); p.connect(out); out.connect(A.mbox); lp.connect(rv); rv.connect(A.revSend);
       return { inp, lp, g, p, rv, send, x: 0, y: 0, z: 0, set: false };
     };
-    this.feet = way(0.45); this.mouth = way(0.5);
+    this.feet = way(0.3); this.mouth = way(0.32); this.lips = A.gain(1); this.lips.connect(this.mouth.inp); // (lips: its small noises, in at its mouth)
     // the music, and the bed it leaves behind. Held down a little under each of its steps
     this.give = A.gain(1); this.music = A.gain(1); this.music.connect(this.give); this.give.connect(A.duck);
     this.lay = {}; for (const k of ['chase', 'near', 'search', 'drum']) { const g = A.gain(0); g.connect(this.music); this.lay[k] = { g, v: 0 }; }
@@ -59,10 +66,11 @@ export class MoSound {
   aim(W, c, at) {
     if (!(at.x + at.y + at.z + c.g + c.fc < 1e9)) return;
     const t = this.ctx.currentTime, tc = W.set ? 0.06 : 0.001, y = at.y;
-    W.lp.frequency.setTargetAtTime(c.fc, t, tc); W.g.gain.setTargetAtTime(c.g, t, tc);
-    W.rv.gain.setTargetAtTime(W.send * (0.5 + 1.6 * (at.echo || 0)), t, 0.1);
+    const d = at.d ?? 99, f = fall(d); W.lp.frequency.setTargetAtTime(Math.max(120, Math.min(c.fc, top(d))), t, tc); W.g.gain.setTargetAtTime(c.g * f, t, tc);
+    W.rv.gain.setTargetAtTime(W.send * c.g * f ** 0.65 * (0.5 + 1.2 * (at.echo || 0)), t, tc);
+    if (W === this.mouth) { this.hush = small(d) / f * (/clear|round|stair/.test(at.how || 'clear') ? 1 : 0.4); this.lips.gain.setTargetAtTime(this.hush, t, tc); }
     for (const [k, v] of [['positionX', at.x], ['positionY', y], ['positionZ', at.z]]) if (W.p[k]) W.p[k].setTargetAtTime(v, t, tc); else W.p.setPosition(at.x, y, at.z);
-    W.set = true; W.x = at.x; W.y = y; W.z = at.z; W.level = c.g * fall(at.d ?? 99);
+    W.set = true; W.x = at.x; W.y = y; W.z = at.z; W.level = c.g * f;
   }
   // how loud a full-voiced sound of its own would be to you now, 0..1
   get near() { return this.far.voice.g * fall(this.far.voice.d ?? this.far.d); }
@@ -73,7 +81,8 @@ export class MoSound {
   // out of its mouth: one thing at a time, and the jaw goes with it
   say(k, { vol = 1, rate = rr(0.96, 1.04), over = false, delay = 0, breath = false } = {}) {
     if (!over && this.t < this.busyTil) return null; if (this.cur && over) { try { this.cur.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.03); } catch { /* it had finished */ } }
-    const q = this.put(k, this.mouth.inp, { vol, rate, delay }); if (!q) return null;
+    const low = breath || /^(rattle|sniff|moan)/.test(k); if (!over && vol * this.near * (low ? this.hush : 1) < 0.0025) return null; // (nobody would hear it)
+    const q = this.put(k, low ? this.lips : this.mouth.inp, { vol, rate, delay }); if (!q) return null;
     this.busyTil = this.t + delay + q.dur * 0.92; this.cur = q; this.mouthing = { k, t0: this.t + delay, dur: q.dur, vol: breath ? vol * 0.35 : 1 }; if (!breath) this.sayT = Math.max(this.sayT, q.dur + 1.5); return q;
   }
   // ---------- the music ----------
@@ -97,19 +106,19 @@ export class MoSound {
     }
   }
   // is any of this about you? (it may be Clyde it's after)
-  mine() { const mo = G.monster; return !mo || mo.prey !== 'clyde' || this.near > 0.2; }
+  mine() { const mo = G.monster; return !mo || mo.prey !== 'clyde' || this.near > 0.12; }
 
   // ---------- what it says it's doing ----------
   listen() {
     const A = this.A, live = (f) => (e) => { if (A.ok && G.state !== 'title') f(e || {}); };
     on('mon:step', live((e) => this.step(e)));
-    on('mon:scuff', live((e) => { if (this.thud > 0.03) this.put(`drag${pick(0, 3)}`, this.feet.inp, { vol: 0.42, rate: clamp(0.62 / Math.max(0.3, e.dur || 0.6), 0.75, 1.5) * rr(0.95, 1.05) }); }));
-    on('mon:badges', live((e) => { if (this.near > 0.02) this.put(`cards${pick(0, 4)}`, this.mouth.inp, { vol: lerp(0.12, 0.55, clamp(e.k ?? 0.5)), rate: rr(0.92, 1.08) }); }));
+    on('mon:scuff', live((e) => { if (this.thud > 0.02) this.put(`drag${pick(0, 3)}`, this.feet.inp, { vol: 0.42, rate: clamp(0.62 / Math.max(0.3, e.dur || 0.6), 0.75, 1.5) * rr(0.95, 1.05) }); }));
+    on('mon:badges', live((e) => { if (this.near > 0.02) this.put(`cards${pick(0, 4)}`, this.lips, { vol: lerp(0.12, 0.55, clamp(e.k ?? 0.5)), rate: rr(0.92, 1.08) }); }));
     on('mon:spot', live((e) => this.spot(e)));
     on('mon:chase', live(() => { if (this.mine()) this.go('chase'); this.sayT = 2.2; }));
     on('mon:lost', live(() => { this.unseen = true; }));
     on('mon:search', live(() => { this.unseen = true; if (this.scene === 'chase') this.go('search'); this.sayT = rr(1.2, 2.6); this.say(`out${pick(0, 3)}`, { vol: 0.9, breath: true }); }));
-    on('mon:giveup', live(() => { if (this.scene === 'search' || this.scene === 'chase') { if (this.near > 0.02) this.say('lost', { vol: 0.8, over: true }); this.go('after'); } this.unseen = false; this.sayT = 14; }));
+    on('mon:giveup', live(() => { if (this.scene === 'search' || this.scene === 'chase') { if (this.near > 0.006) this.say('lost', { vol: 0.8, over: true }); this.go('after'); } this.unseen = false; this.sayT = 14; }));
     on('mon:hear', live((e) => { if (this.scene !== 'chase') this.say(`rattle${pick(0, 3)}`, { vol: 0.7 * lerp(0.7, 1, clamp(e.loud ?? 0.5)), over: this.mouthing && this.mouthing.vol < 1 }); }));
     on('mon:sniff', live(() => this.say(`sniff${pick(0, 2)}`, { vol: 0.85, over: true, rate: rr(0.92, 1.02) })));
     on('mon:door', live((e) => this.door(e)));
@@ -121,12 +130,12 @@ export class MoSound {
     on('mon:amb', live(() => this.somewhere()));
   }
   step(e) {
-    const gait = e.gait === 'lunge' ? 'run' : e.gait || 'walk', lv = this.thud; if (lv < 0.006) return;
+    const gait = e.gait === 'lunge' ? 'run' : e.gait || 'walk', lv = this.thud; if (lv < 0.003) return;
     const b = this.steps.get(e.surface || 'conc', gait, e.limb || 'foot', (e.side || 1) < 0), f = clamp(e.force ?? 0.7, 0, 1.2);
     const vol = (gait === 'run' ? lerp(0.85, 1.1, f) : gait === 'stalk' ? lerp(0.75, 1.15, f) : lerp(0.72, 1.05, f)) * rr(0.93, 1.03), s = this.A.src(b, false, rr(0.96, 1.04)), g = this.A.gain(vol);
     s.connect(g); g.connect(this.feet.inp); s.start(); this.lastStep = { t: G.t, vol, lv }; if (G.debug) { this.log.push([G.t, e.t ?? G.t, gait]); if (this.log.length > 400) this.log.shift(); }
     // right over your head: what's up there shifts
-    if (this.far.how === 'above' && gait !== 'stalk' && this.far.d < 7) this.A.play('tile', { pos: { x: e.x, y: G.player.pos.y + 2.7, z: e.z }, vol: 0.1 * f, delay: 0.05, rev: 0.6 });
+    if (this.far.how === 'above' && gait !== 'stalk' && this.far.d < 7) this.A.play('tile', { pos: { x: e.x, y: G.player.pos.y + 2.7, z: e.z }, vol: 0.06 * f, delay: 0.05, rev: 0.6 });
     // the music gives way to it
     const k = clamp(vol * lv * 0.9, 0, 0.5); if (k > 0.05 && this.scene !== 'calm') { const t = this.ctx.currentTime, q = this.give.gain; q.cancelScheduledValues(t); q.setTargetAtTime(1 - k, t, 0.008); q.setTargetAtTime(1, t + 0.09, 0.09); }
     if (gait === 'run' && this.far.how === 'clear' && G.player && !G.hiding?.inside) { const s1 = clamp((6 - this.far.d) / 6) * 0.012 * f; if (s1 > 0.001) G.player.shake = Math.max(G.player.shake || 0, s1); }
@@ -140,10 +149,10 @@ export class MoSound {
       A.dip(0, 0.008, 0.5, 0.5);
       this.put('sting', A.loud, { vol: lerp(0.9, 1.05, close) });
       // the scream comes from it, wherever that is, and the building can't take the edge off it: it never reaches you as less than this
-      const lv = Math.max(0.0001, this.near), k = Math.min(5, Math.max(1, 0.6 / lv)), rate = rr(0.97, 1.03); this.say('spot', { vol: 1.15 * k, over: true, rate }); this.put('spot', A.loud, { vol: lerp(0.3, 0.42, close), rate }); // (and a little of it straight into your head, so that it's a shock from behind you too)
-      this.mouth.lp.frequency.setTargetAtTime(Math.max(5000, this.far.voice.fc), t, 0.005); this.accT = 0.7;
+      const lv = Math.max(0.0001, this.near), k = Math.min(3, Math.max(1, 0.35 / lv)), near = clamp(1.1 - this.far.d / 16), rate = rr(0.97, 1.03); this.say('spot', { vol: 1.15 * k, over: true, rate }); this.put('spot', A.loud, { vol: 0.42 * near, rate }); // (and near, a little of it straight into your head, so that it's a shock from behind you too)
+      this.mouth.lp.frequency.setTargetAtTime(Math.max(3000, Math.min(this.far.voice.fc, top(this.far.d))), t, 0.005); this.accT = 0.7;
       this.go('seen');
-    } else { this.say('spot', { vol: 1.1, over: true }); if (this.near > 0.12) { this.put('sting', A.duck, { vol: 0.35 }); this.go('seen'); } }
+    } else { this.say('spot', { vol: 1.1, over: true }); if (this.near > 0.07) { this.put('sting', A.duck, { vol: 0.35 }); this.go('seen'); } }
   }
   door(e) {
     const c = e.how, k = c === 'break' ? 'slam2' : c === 'bang' ? `slam${pick(0, 2)}` : c === 'hit' ? 'slam0' : null; if (!k) return;
@@ -154,8 +163,9 @@ export class MoSound {
     if (this.scene !== 'calm' || !this.ready) return; const d = this.far.d, q = this.near;
     if (d < 13 && this.far.how !== 'above' && this.far.how !== 'below') { if (Math.random() < 0.4) this.say(`rattle${pick(0, 3)}`, { vol: 0.5 }); return; }
     if (G.t - (this.farT ?? -99) < 55 || Math.random() < 0.35) return; this.farT = G.t;
-    // it carries: it isn't let sink below what an ear picks out in a quiet building, nor come up to more than a far-off thing
-    const k = clamp(0.055 / Math.max(0.004, q), 0.5, 9); this.say(`far${pick(0, 4)}`, { vol: k, rate: rr(0.88, 1.04) });
+    // a great cry, and what's left of it by the time it gets to you: nothing at all, from most places. (It used to be turned up the
+    // farther off it was, so that you'd always hear it: outside in the grounds it was a breathing in the air, from nowhere, wherever you stood)
+    if (q * 2.4 > 0.008) this.say(`far${pick(0, 4)}`, { vol: 2.4, rate: rr(0.88, 1.04) });
   }
 
   // ---------- every frame ----------
@@ -181,7 +191,7 @@ export class MoSound {
   }
   // breathing, and now and then something more
   voice(dt, mode) {
-    if (this.near < 0.012 || this.scene === 'hush' || this.scene === 'seen') return;
+    if (this.near < 0.003 || this.scene === 'hush' || this.scene === 'seen') return;
     this.breathT -= dt; this.sayT -= dt; const m = mode === 'chase' || mode === 'spot' ? 'chase' : mode === 'search' || mode === 'investigate' ? 'search' : 'patrol';
     if (this.sayT <= 0 && this.t > this.busyTil) {
       if (m === 'chase') { this.say(`call${pick(0, 3)}`, { vol: 0.95 }); this.sayT = rr(3.2, 6.5); return; }

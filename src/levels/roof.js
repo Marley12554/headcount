@@ -595,9 +595,9 @@ function board(floor) {
       { t: 1, x: BX, y: Y + 1.6, z: -0.25, yaw: Math.PI, pitch: -0.05 },
     ],
     events: [
-      { t: 0.32, fn: () => G.audio.play('step', { surface: 'roof', v: 0.8, pos: { x: BX, y: Y, z: 1.1 } }) },
-      { t: 0.55, fn: () => G.audio.play('step', { surface: 'metal', v: 0.7, pos: { x: BX, y: Y + 0.15, z: 0.5 } }) },
-      { t: 0.78, fn: () => { G.audio.play('step', { surface: 'metal', v: 1.1, pos: { x: BX, y: Y, z: -0.25 } }); G.audio.play('creak', { pos: { x: BX, y: Y + 1, z: -0.25 }, vol: 0.6, dur: 0.9 }); ST.bounceV -= 0.6; ST.swayV += 0.05; } },
+      { t: 0.32, fn: () => G.audio.play('step', { shoe: 'sneaker', surface: 'roof', v: 0.8, pos: { x: BX, y: Y, z: 1.1 } }) },
+      { t: 0.55, fn: () => G.audio.play('step', { shoe: 'sneaker', surface: 'metal', v: 0.7, pos: { x: BX, y: Y + 0.15, z: 0.5 } }) },
+      { t: 0.78, fn: () => { G.audio.play('step', { shoe: 'sneaker', surface: 'metal', v: 1.1, pos: { x: BX, y: Y, z: -0.25 } }); G.audio.play('creak', { pos: { x: BX, y: Y + 1, z: -0.25 }, vol: 0.6, dur: 0.9 }); ST.bounceV -= 0.6; ST.swayV += 0.05; } },
     ],
     end: { x: BX, y: Y + DECK_Y, z: -0.25, yaw: Math.PI, pitch: -0.05, special: ST.gz },
     onDone: () => { ST.riding = true; ST.stepping = false; ST.q = ST.qv = 0; ST.py = Y + DECK_Y; },
@@ -615,7 +615,7 @@ function unboard(floor) {
       { t: 0.45, x: BX, y: Y + 1.86, z: 0.45, yaw: Math.PI, pitch: -0.6 },
       { t: 1, x: BX, y: Y + 1.62, z: 1.3, yaw: Math.PI, pitch: -0.1 },
     ],
-    events: [{ t: 0.4, fn: () => G.audio.play('step', { surface: 'metal', v: 0.7, pos: { x: BX, y: Y + 0.1, z: 0.5 } }) }, { t: 0.85, fn: () => G.audio.play('step', { surface: 'roof', v: 0.8, pos: { x: BX, y: Y, z: 1.2 } }) }],
+    events: [{ t: 0.4, fn: () => G.audio.play('step', { shoe: 'sneaker', surface: 'metal', v: 0.7, pos: { x: BX, y: Y + 0.1, z: 0.5 } }) }, { t: 0.85, fn: () => G.audio.play('step', { shoe: 'sneaker', surface: 'roof', v: 0.8, pos: { x: BX, y: Y, z: 1.2 } }) }],
     end: { x: BX, y: Y, z: 1.3, yaw: Math.PI, pitch: -0.1, special: null },
     onDone: () => { ST.riding = false; ST.stepping = false; },
   });
@@ -646,8 +646,8 @@ function stepOff(floor) {
       { t: 1, x: BX, y: 1.62, z: -1.9, yaw: 0, pitch: -0.05 },
     ],
     events: [
-      { t: 0.5, fn: () => G.audio.play('step', { surface: 'metal', v: 0.9, pos: { x: BX, y: 0.5, z: -0.6 } }) },
-      { t: 0.92, fn: () => G.audio.play('step', { surface: 'wet', v: 1.0, pos: { x: BX, y: 0, z: -1.8 } }) },
+      { t: 0.5, fn: () => G.audio.play('step', { shoe: 'sneaker', surface: 'metal', v: 0.9, pos: { x: BX, y: 0.5, z: -0.6 } }) },
+      { t: 0.92, fn: () => G.audio.play('step', { shoe: 'sneaker', surface: 'wet', v: 1.0, pos: { x: BX, y: 0, z: -1.8 } }) },
     ],
     end: { x: BX, y: 0, z: -1.9, yaw: 0, pitch: -0.05, special: null },
     onDone: () => { ST.riding = false; ST.stepping = false; ST.steppedOff = true; if (G.monster && G.monster.finaleOff) G.monster.finaleOff(); },

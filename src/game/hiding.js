@@ -61,7 +61,7 @@ const sound = (s, what, hard) => {
   const pos = { x: s.mid.x, y: s.y + 1.1, z: s.mid.z }, own = 'hide' + what;
   if (A.sounds[own]) { A.play(own, { pos, kind: s.kind, mat: s.mat || 'metal', hard, occl: 0 }); return; }
   if (!s.door) { A.play('bag', { pos, vol: 0.8 }); return; }
-  A.play(what === 'Open' ? 'doorOpen' : 'doorClose', { pos, vol: hard ? 0.7 : 0.35, dur: 0.35, quiet: !hard, occl: 0 });
+  A.play('door', { what: what === 'Open' ? 'open' : 'shut', kind: 'wood', pos, vol: hard ? 0.7 : 0.35, dur: 0.35, quiet: !hard });
 };
 
 export function enter(s) {

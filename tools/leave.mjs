@@ -31,7 +31,11 @@ for (const [name, first, last, ret] of [
   const s = await p.evaluate(() => __sus); ok(s.length > 0 && s.every((v) => v === 0) && await st() === 'suspended', `${name}: stopped, and in silence`, s.join());
   await p.evaluate(() => window.dispatchEvent(new Event('statechange'))); await wait(200); ok(await st() === 'suspended', `${name}: stays stopped`);
   for (const e of ret) await ev(e); await p.waitForFunction(() => __G.audio.ctx.state === 'running', null, { timeout: 5000 }).catch(() => {});
-  const early = await peak(); await wait(500); ok(await peak() > 0.02 && early < 0.25, `${name}: fades back in`, `${early.toFixed(3)} then ${(await peak()).toFixed(3)}`); }
+  const early = await peak(); await wait(900); ok(await peak() > 0.02 && early < 0.02, `${name}: fades back in`, `${early.toFixed(3)} then ${(await peak()).toFixed(3)}`); }
 await ev({ w: 'blur', foc: false }); await wait(100); ok(await peak() === 0, 'control centre: quiet'); await ev({ foc: true }); await wait(900); ok(await peak() > 0.02, 'and back, with no word of it', (await peak()).toFixed(3));
 await ev({ w: 'blur', foc: false }); await wait(100); await ev({ w: 'touchend' }); await wait(500); ok(await peak() > 0.02, 'or at your touch');
+// swiped up into the app switcher: the phone only takes the touch away, and says nothing else
+const touch = (t, y) => p.evaluate(({ t, y }) => { const e = new Event(t); e.touches = t === 'touchstart' ? [{ clientY: y }] : []; window.dispatchEvent(e); }, { t, y });
+await touch('touchstart', 395); await touch('touchcancel'); await wait(700); ok(await peak() === 0, 'swiped up into the app switcher: silent while the page is still in view');
+await touch('touchstart', 200); await wait(800); ok(await peak() > 0.02, 'and back at the first touch'); await touch('touchstart', 200); await touch('touchcancel'); await wait(150); ok(await peak() > 0.02, 'a touch lost anywhere else changes nothing');
 ok(!errs.length, 'no errors', errs.join('; ')); console.log(fails.length ? `${fails.length} FAILED` : 'PASS'); await browser.close(); process.exit(fails.length ? 1 : 0);

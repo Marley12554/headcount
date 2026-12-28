@@ -37,8 +37,9 @@ export class Heart {
     if (plan === 'hunt' && (B.seeP || age < 6)) up(0.8 + 0.2 * close, 'it is coming for you');
     // it's hunting around where it last had you, close by
     if ((plan === 'search' || plan === 'investigate') && age < 12 && same) up(0.2 + 0.35 * close, 'it is looking for you');
-    // close, whatever it knows
-    if (same) up(0.4 * clamp((7 - d) / 5, 0, 1), 'it is close');
+    // close, whatever it knows: as far as you can hear that it is. Behind a wall, your own heart doesn't know better than your ears
+    const M = G.audio && G.audio.ok && G.audio.mo, felt = M ? clamp(M.thud / 0.15, 0, 1) : 1;
+    if (same) up(0.4 * felt * clamp((7 - d) / 5, 0, 1), 'it is close');
     // you've seen it
     up(clamp((p.fear || 0) * 0.75, 0, 1), 'you saw it');
     this.why = why;

@@ -353,7 +353,7 @@ export class Nav {
       this.pryT = (this.pryT || 0) + dt;
       this.pry(w.level, clamp(this.pryT / 1.3, 0, 1));
       b.speed = 0;
-      if (!this.prying) { this.prying = true; emit('mon:door', { x: LANDING[0], y: w.level * 4 + 1, z: 13.4, how: 'pry' }); if (G.audio) G.audio.play('pry', { pos: { x: LANDING[0], y: w.level * 4 + 1, z: 13.4 }, vol: 0.6 }); }
+      if (!this.prying) { this.prying = true; emit('mon:door', { x: LANDING[0], y: w.level * 4 + 1, z: 13.4, how: 'pry' }); if (G.audio) G.audio.play('pry', { pos: { x: LANDING[0], y: w.level * 4 + 1, z: 13.4 }, vol: 0.6, through: true }); }
       if (this.pryT > 1.4) { this.pryT = 0; this.prying = false; this.pryHold = 1.2; this.li++; }
       return true;
     }

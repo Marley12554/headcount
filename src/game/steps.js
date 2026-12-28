@@ -69,8 +69,21 @@ export const STEP_SURFACES = Object.keys(SURF);
 // soft: 0..1 how carefully the foot is put down (crouched, creeping). The heel doesn't strike; the foot rolls
 // down slowly from heel to ball, so there's no tick, the knock is low and slow to come in, nothing rings,
 // and the sole only whispers. A soft step isn't the same step turned down: it has hardly any edge at all
-export function renderStep(sr, surface, { v = 1, run = 0, foot = 0, soft = 0 } = {}) {
-  const S = SURF[surface] || SURF.conc;
+// shoe 'sneaker': yours. The table's floors are met by a hard heel (Clyde's feet, and what the floors were first made with). A
+// rubber sole gives instead: no tick and no clack, the floor hardly set ringing, the weight let down over a few ms and gone again at
+// once, and the top end swallowed by the foam. What's on the floor (grit, leaves, glass, water) is still what's on the floor
+const SOLES = {};
+function sneaker(name) {
+  if (SOLES[name]) return SOLES[name]; const S = SURF[name] || SURF.conc, o = { ...S, sole: 1 }, loose = S.grains || S.rustle || S.shards || S.water;
+  delete o.click; if (S.knock) o.knock = [S.knock[0] * 0.62, S.knock[1], Math.min(9, S.knock[2] * 1.1), S.knock[3] * 0.5];
+  o.thud = [S.thud[0] * 0.95, Math.min(13, S.thud[1] * 0.7), S.thud[2] * 0.62];
+  if (S.modes) o.modes = S.modes.map(([f, ms, l]) => [f, Math.min(45, ms * 0.5), l * 0.3]); if (S.rattle) o.rattle = S.rattle * 0.4;
+  if (S.scuff) o.scuff = [S.scuff[0] * 0.75, S.scuff[1] * 0.9, S.scuff[2] * 0.8, S.scuff[3] * 0.6]; if (S.grains) { o.grains = [...S.grains]; o.grains[4] *= 0.6; }
+  o.air = loose ? S.air * 0.75 : Math.min(3400, S.air * 0.6); o.toe = S.toe * 0.75; return (SOLES[name] = o);
+}
+
+export function renderStep(sr, surface, { v = 1, run = 0, foot = 0, soft = 0, shoe = '' } = {}) {
+  const S = shoe === 'sneaker' ? sneaker(surface) : SURF[surface] || SURF.conc, G = S.sole ? 1 : 0;
   const len = Math.ceil(sr * (S.len || 0.32));
   const out = new Float32Array(len);
   const fv = foot ? rnd(1.0, 1.05) : rnd(0.95, 1.0); // the two feet never quite match
@@ -80,7 +93,7 @@ export function renderStep(sr, surface, { v = 1, run = 0, foot = 0, soft = 0 } =
   // At a run the foot lands flatter and harder, the two nearly one
   const sf = soft;
   const gap = lerp(lerp(rnd(0.07, 0.11), rnd(0.022, 0.04), run), rnd(0.12, 0.17), sf);
-  const strikes = [[0.004, lerp(1, 1.15, run) * lerp(1, 0.45, sf), 1], [0.004 + gap, (S.toe ?? 0.45) * lerp(0.6, 0.95, run) * rnd(0.8, 1.1) * lerp(1, 0.8, sf), 0]];
+  const strikes = [[0.004, lerp(1, G ? 1.05 : 1.15, run) * lerp(1, 0.45, sf), 1], [0.004 + gap, (S.toe ?? 0.45) * lerp(0.6, 0.95, run) * rnd(0.8, 1.1) * lerp(1, 0.8, sf), 0]];
   for (const [t0, e, heel] of strikes) {
     const i0 = Math.floor(t0 * sr);
     // the weight: the body coming down through the heel into the floor. Low-passed noise, not a tone, with a
@@ -91,8 +104,8 @@ export function renderStep(sr, surface, { v = 1, run = 0, foot = 0, soft = 0 } =
       const [tf, tms, tl] = S.thud;
       const fb = tf * rnd(1.3, 1.6), b1 = new Biquad('lp', fb, 1.0, sr), b2 = new Biquad('lp', fb * 1.25, 0.7, sr);
       const sb1 = new Biquad('lp', 85 * rnd(0.9, 1.1), 1.0, sr), sb2 = new Biquad('lp', 120, 0.7, sr);
-      const att = (heel ? 0.0016 : 0.006) * sr * lerp(1, 4, sf), tau = tms * 2.1 / 1000 * sr * lerp(1, 1.25, run) * (heel ? 1 : 0.75) * lerp(1, 1.2, sf);
-      const n = Math.ceil(tau * 6 + att), g = tl * e * lerp(1, 1.7, run) * (heel ? 1 : 0.35) * 6;
+      const att = (heel ? (G ? 0.0045 : 0.0016) : 0.006) * sr * lerp(1, 4, sf), tau = tms * 2.1 / 1000 * sr * lerp(1, 1.25, run) * (heel ? 1 : 0.75) * lerp(1, 1.2, sf);
+      const n = Math.ceil(tau * 6 + att), g = tl * e * lerp(1, G ? 1.3 : 1.7, run) * (heel ? 1 : 0.35) * 6;
       for (let k = 0; k < n; k++) {
         const env = (1 - Math.exp(-k / att)) * Math.exp(-k / tau), w = (Math.random() * 2 - 1) * env;
         add(i0 + k, (b2.run(b1.run(w)) + sb2.run(sb1.run(w)) * 0.55) * g);
@@ -103,7 +116,7 @@ export function renderStep(sr, surface, { v = 1, run = 0, foot = 0, soft = 0 } =
     if (S.knock) {
       const [kf, , kms, kl] = S.knock;
       const b1 = new Biquad('bp', kf * fv * rnd(0.75, 1.25) * (heel ? 1 : 0.8) * lerp(1, 0.7, sf), 0.55, sr), b2 = new Biquad('bp', kf * fv * rnd(1.7, 2.4) * lerp(1, 0.7, sf), 0.6, sr);
-      const att = (heel ? 0.0006 : 0.004) * sr * lerp(1, 6, sf), tau = kms / 1000 * sr * (heel ? 1.25 : 1.6) * lerp(1, 1.2, run);
+      const att = (heel ? (G ? 0.003 : 0.0006) : 0.004) * sr * lerp(1, 6, sf), tau = kms / 1000 * sr * (heel ? 1.25 : 1.6) * lerp(1, 1.2, run);
       const n = Math.ceil(tau * 7 + att), g = kl * e * (heel ? 1 : 0.35) * 1.9 * lerp(1, 0.35, sf);
       for (let k = 0; k < n; k++) { const env = (1 - Math.exp(-k / att)) * Math.exp(-k / tau), w = (Math.random() * 2 - 1) * env; add(i0 + k, (b1.run(w) + b2.run(w) * 0.5) * g); }
     }

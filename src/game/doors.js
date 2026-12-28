@@ -331,16 +331,21 @@ export class Door {
   }
   get isOpen() { return Math.abs(this.target) > 0.1; }
   get openAmt() { return Math.abs(this.theta) / OPEN_A; }
+  // whoever's doing it, it's heard from where the door is, as far as it carries
+  sound(what, { dur = 0.9, quiet = false, vol = 1 } = {}) {
+    if (G.audio) G.audio.play('door', { what, kind: this.kind, dur, quiet, vol, pos: { x: this.mid.x, y: this.y + 1, z: this.mid.z }, through: this.axis === 'x' ? [0, 1] : [1, 0], ref: 1.8, rev: 0.4 });
+  }
   open(fromX, fromZ, speed = 1, quiet = false) {
     const s = this.swingSide ? -this.swingSide : this.sideOf(fromX, fromZ);
     this.target = this.angleAway(s);
     this.speed = speed; this.everOpen = true;
     const pos = { x: this.mid.x, y: this.y + 1, z: this.mid.z };
-    if (G.audio) G.audio.play('doorOpen', { pos, heavy: this.kind === 'fire' || this.kind === 'steel', dur: 0.9 / speed, quiet, occl: 0 });
+    this.sound(Math.abs(this.theta) > 0.2 ? 'swing' : 'open', { dur: 0.9 / speed, quiet });
     G.noise(pos.x, this.y, pos.z, quiet ? 3 : 7, 'door');
   }
   close(speed = 1, quiet = false) {
     this.target = 0; this.speed = speed;
+    if (Math.abs(this.theta) > 0.5) this.sound('swing', { dur: 0.8 / speed, quiet: true, vol: quiet ? 0.5 : 0.8 });
     this.closing = true; this.quietClose = quiet;
   }
   update(dt) {
@@ -366,7 +371,7 @@ export class Door {
       if (this.closing && this.theta === 0) {
         this.closing = false;
         const pos = { x: this.mid.x, y: this.y + 1, z: this.mid.z };
-        if (G.audio) G.audio.play('doorClose', { pos, heavy: this.kind === 'fire' || this.kind === 'steel', vol: this.quietClose ? 0.4 : 1 });
+        this.sound('shut', { quiet: this.quietClose });
         G.noise(pos.x, this.y, pos.z, this.quietClose ? 3 : 8, 'door');
       }
     }
