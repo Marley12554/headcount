@@ -12,12 +12,12 @@ export const genHand = () => { const t = setInterval(() => { const G = window.__
   let on, w = 0, t0 = null; Object.defineProperty(P, 'hand', { get: () => on, set(v) { on = v; const g = P.grip; for (const k in g) if (k !== 'speed' || gen.st !== 2 || v === undefined || P.reading) delete g[k]; if (!g.speed) t0 = null;
     if (gen.st === 2 && v !== undefined && !P.reading) { if (t0 === null) { t0 = gen.thr; w = Math.max(gen.thr, 0.6); } w = Math.min(0.95, Math.max(0.2, w + (v ? 0.007 : -0.007))); g.speed = [(w - t0) * 0.19]; }
     else if (v && !P.reading) { if (gen.st === 0) g.lever = [-0.3]; else if (gen.st === 1) g.start = [0]; else if (gen.st === 3) g.breaker = [0.24]; } } }); }, 4); };
-export async function open({ w = 960, h = 540, touch = false, query = '', init = '' } = {}) {
+export async function open({ w = 960, h = 540, touch = false, query = '', init = '', dsf = 1 } = {}) {
   const file = 'file://' + path.resolve('index.html') + '?debug' + (query ? '&' + query : '');
   // CHROME_PATH: use a specific Chromium build (e.g. one without Playwright's own browser download)
   const executablePath = process.env.CHROME_PATH || undefined;
   const browser = await chromium.launch({ executablePath, args: ['--no-sandbox', '--in-process-gpu', '--no-zygote', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
-  const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
+  const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: dsf, ...(touch ? { hasTouch: true, isMobile: true } : {}) });
   const errs = [];
   page.on('console', (m) => { if (m.type() === 'error') errs.push('error: ' + m.text()); else if (m.text().startsWith('[t]')) console.log(m.text()); });
   page.on('pageerror', (e) => errs.push('pageerror: ' + e.message + '\n' + (e.stack || '').split('\n').slice(0, 5).join('\n')));

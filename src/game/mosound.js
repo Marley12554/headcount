@@ -25,6 +25,8 @@ const top = (d) => 18000 / (1 + (d / 8) ** 1.35);
 const BPM = 150, WELL = 3.6, SPILL = 1;
 
 if (typeof window !== 'undefined') { G.emit = emit; G.carry = { carry, placeAt, STAIRS }; } // (for the tools)
+// how loud a recording is at its loudest (dB, over 50 ms), and its shape: a figure 0 to 9 every 50 ms (as in loudness.js)
+const shapes = new WeakMap(), shapeOf = (b) => { let e = shapes.get(b); if (!e) { const x = b.getChannelData(0), w = Math.floor(b.sampleRate * 0.05), v = []; for (let i = 0; i + w <= x.length; i += w) { let s = 0; for (let j = i; j < i + w; j += 3) s += x[j] * x[j]; v.push(Math.sqrt(s * 3 / w)); } const m = Math.max(1e-6, ...v); shapes.set(b, e = { lv: 20 * Math.log10(m), env: v.map((q) => Math.round(9 * Math.sqrt(q / m))).join('') || '9' }); } return e; };
 export class MoSound {
   constructor(audio) {
     this.hush = 1;
@@ -85,7 +87,12 @@ export class MoSound {
   get near() { return this.far.voice.g * fall(this.far.voice.d ?? this.far.d); }
   get thud() { return this.far.g * fall(this.far.d); }
   put(k, dest, { vol = 1, rate = 1, delay = 0, at = 0 } = {}) {
-    const b = this.buf[k]; if (!b) return null; const s = this.A.src(b, false, rate), g = this.A.gain(vol); s.connect(g); g.connect(dest); s.start(this.ctx.currentTime + delay, at); return { s, g, dur: b.duration / rate };
+    const b = this.buf[k]; if (!b) return null; const s = this.A.src(b, false, rate), g = this.A.gain(vol); s.connect(g); g.connect(dest); s.start(this.ctx.currentTime + delay, at); this.show(k, dest, b, vol, rate); return { s, g, dur: b.duration / rate };
+  }
+  // for deaf mode (ring.js): what comes from it, as loud as it gets to you
+  show(k, dest, b, vol, rate) {
+    const R = this.A.ring, F = dest === this.feet.inp; if (!R || !(F || dest === this.mouth.inp || dest === this.lips)) return; const e = shapeOf(b), W = F ? this.feet : this.mouth, c = F ? this.far : { ...this.far.voice };
+    R.mon(k, e.lv + 20 * Math.log10(Math.max(1e-6, vol * (W.level || 0) * (dest === this.lips ? this.hush : 1))), c, rate > 0 ? e.env : '9');
   }
   // out of its mouth: one thing at a time, and the jaw goes with it
   say(k, { vol = 1, rate = rr(0.96, 1.04), over = false, delay = 0, breath = false } = {}) {
@@ -144,7 +151,7 @@ export class MoSound {
     const gait = e.gait === 'lunge' ? 'run' : e.gait || 'walk', lv = this.thud; if (lv < 0.003) return;
     const b = this.steps.get(e.surface || 'conc', gait, e.limb || 'foot', (e.side || 1) < 0), f = clamp(e.force ?? 0.7, 0, 1.2);
     const vol = (gait === 'run' ? lerp(0.85, 1.1, f) : gait === 'stalk' ? lerp(0.75, 1.15, f) : lerp(0.72, 1.05, f)) * rr(0.93, 1.03), s = this.A.src(b, false, rr(0.96, 1.04)), g = this.A.gain(vol);
-    s.connect(g); g.connect(this.feet.inp); s.start(); this.lastStep = { t: G.t, vol, lv }; if (G.debug) { this.log.push([G.t, e.t ?? G.t, gait]); if (this.log.length > 400) this.log.shift(); }
+    s.connect(g); g.connect(this.feet.inp); s.start(); this.show('step', this.feet.inp, b, vol, 1); this.lastStep = { t: G.t, vol, lv }; if (G.debug) { this.log.push([G.t, e.t ?? G.t, gait]); if (this.log.length > 400) this.log.shift(); }
     // right over your head: what's up there shifts
     if (this.far.slab > 0 && G.monster.level === (G.player.zone && G.player.zone.level) + 1) this.space.overhead(e.x, e.z, f * (gait === 'run' ? 1.4 : gait === 'stalk' ? 0.6 : 1));
     // the music gives way to it

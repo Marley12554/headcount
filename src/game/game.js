@@ -1,4 +1,5 @@
 // Game flow: title, play, pause, power, checkpoints, ambience, death and respawn.
+import { Ring } from './ring.js';
 import { HIDING } from './hiding.js';
 import { BASEMENT, PEOPLE, ROOF, ROOF_Y } from '../world/tower.js';
 import { lampTick } from '../world/litroom.js';
@@ -30,7 +31,7 @@ export const brightGamma = (b) => (b < 0.5 ? 1 + (0.5 - b) * 0.7 : 1 - (b - 0.5)
 // the two calibration squares, as display values at neutral: the first is the darkest detail the game
 // means you to see (keep it just visible), the second is darker than anything that matters (keep it hidden)
 export const CALIB_TONE = 0.04, CALIB_HIDE = 0.013;
-export const DEFAULT_SETTINGS = { sensN: 6, vol: 0.8, bright2: 0.5, scale: 1, shadow: true, invert: false, crouchToggle: false, partner: false, preset: 'high', shadowQ: 'high', glow: true, lens: true, grain: true, fps: false, inSilent: false };
+export const DEFAULT_SETTINGS = { sensN: 6, vol: 0.8, bright2: 0.5, scale: 1, shadow: true, invert: false, crouchToggle: false, partner: false, preset: 'high', shadowQ: 'high', glow: true, lens: true, grain: true, fps: false, inSilent: false, deaf: false };
 // graphics presets: what each sets. High is the game as it was made; Ultra adds sharper shadows
 export const PRESETS = {
   low: { scale: 0.7, shadowQ: 'low', glow: false, lens: false },
@@ -126,7 +127,7 @@ export class Game {
     if (s.bright !== undefined && s.bright2 === undefined) s.bright2 = Math.min(1, Math.max(0, 0.5 + (s.bright - 1) * 0.6));
     delete s.bright;
     $('sSens').value = s.sensN; $('sVol').value = s.vol; $('sBright').value = s.bright2; $('sScale').value = s.scale;
-    $('sInvert').checked = s.invert; $('sCrouch').checked = !!s.crouchToggle; $('sInSilent').checked = !!s.inSilent;
+    $('sInvert').checked = s.invert; $('sCrouch').checked = !!s.crouchToggle; $('sInSilent').checked = !!s.inSilent; $('sDeaf').checked = !!s.deaf;
     // only an iPhone or iPad mutes a web page in silent mode, and lets it say otherwise
     $('sInSilentRow').classList.toggle('hidden', !(input.touchMode && hasAudioSession()));
     this.refreshGfx();
@@ -137,6 +138,7 @@ export class Game {
     input.sens = s.sensN * 0.4; input.invert = s.invert; input.crouchToggle = !!s.crouchToggle;
     $('sSensN').textContent = (+s.sensN).toFixed(1);
     G.audio.setVolume(s.vol); G.audio.setInSilent(!!s.inSilent);
+    if (!!s.deaf !== !!G.audio.ring) { if (s.deaf) G.audio.ring = new Ring(); else { G.audio.ring.remove(); G.audio.ring = null; } }
     // brightness lifts or sinks the dark end of the picture (a display gamma after tone mapping), which is
     // what decides whether you can see into shadows. Multiplying exposure, as before, hardly moved them.
     const gm = brightGamma(s.bright2);
@@ -176,7 +178,7 @@ export class Game {
     const bind = (id, k, f = parseFloat) => $(id).addEventListener('input', (e) => { s[k] = e.target.type === 'checkbox' ? e.target.checked : f(e.target.value); this.applySettings(); });
     bind('sSens', 'sensN'); bind('sVol', 'vol'); bind('sBright', 'bright2');
     $('sScale').addEventListener('input', (e) => { s.scale = parseFloat(e.target.value); s.preset = 'custom'; this.refreshGfx(); this.applySettings(); });
-    bind('sInvert', 'invert'); bind('sCrouch', 'crouchToggle'); bind('sInSilent', 'inSilent');
+    bind('sInvert', 'invert'); bind('sCrouch', 'crouchToggle'); bind('sInSilent', 'inSilent'); bind('sDeaf', 'deaf');
     // graphics: the preset sets the rest; changing any of the rest makes it Custom
     $('sPreset').addEventListener('change', (e) => { const p = PRESETS[e.target.value]; s.preset = e.target.value; if (p) Object.assign(s, p); this.refreshGfx(); this.applySettings(); });
     const gfx = (id, k, read) => $(id).addEventListener(id === 'sScale' ? 'input' : 'change', (e) => { s[k] = read(e.target); s.preset = 'custom'; this.refreshGfx(); this.applySettings(); });
@@ -213,7 +215,7 @@ export class Game {
     window.addEventListener('keydown', (e) => { if (e.code === 'Enter' && e.altKey && fsOK) { e.preventDefault(); this.setFullscreen(!fsEl()); } });
     // Default: every setting back as it ships (fullscreen is the browser's, so it's left as it is); the small
     // one by the squares puts back only the brightness
-    const refresh = () => { $('sSens').value = s.sensN; $('sVol').value = s.vol; $('sBright').value = s.bright2; $('sInvert').checked = s.invert; $('sCrouch').checked = !!s.crouchToggle; $('sInSilent').checked = !!s.inSilent; this.refreshGfx(); this.applySettings(); };
+    const refresh = () => { $('sSens').value = s.sensN; $('sVol').value = s.vol; $('sBright').value = s.bright2; $('sInvert').checked = s.invert; $('sCrouch').checked = !!s.crouchToggle; $('sInSilent').checked = !!s.inSilent; $('sDeaf').checked = !!s.deaf; this.refreshGfx(); this.applySettings(); };
     $('defaultsBtn').addEventListener('click', () => { Object.assign(s, DEFAULT_SETTINGS); s.phoneHD = true; if (input.touchMode) Object.assign(s, PRESETS.ultra, { preset: 'ultra' }); refresh(); });
     $('brightDefault').addEventListener('click', () => { s.bright2 = DEFAULT_SETTINGS.bright2; refresh(); });
     // New game starts there and then, unless it would wipe a run you could go back to: then it asks first
@@ -595,6 +597,7 @@ export class Game {
     const count = tape && this.holdT > 0 && this.holdT <= 3; // (the numbers are up: hands and lamps still too. Before that they're settling, behind the black)
     world.updateVisibility();
     ui.update(dt);
+    if (audio.ring) audio.ring.update();
     if (G.viewmodel) G.viewmodel.update(frozen || count ? 0 : dt);
     if (G.highlight) G.highlight.update(dt);
     if (input.touchMode) {

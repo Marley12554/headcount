@@ -436,7 +436,7 @@ export class Audio {
     const ctx = this.ctx;
     const t = ctx.currentTime + (o.delay || 0);
     // through: it comes to you the way sound does, round corners and through walls, or not at all (carry.js)
-    const by = o.through && o.pos ? toYou(o.pos, o.through === true ? null : o.through) : null; if (o.through && o.pos && !by) return;
+    const by = o.through && o.pos ? toYou(o.pos, o.through === true ? null : o.through) : null; if (o.through && o.pos && !by) return; if (this.ring) this.ring.play(name, o, by); // (deaf mode: ring.js)
     const d = this.out({ by, pos: by || o.pos, vol: o.vol ?? 1, occl: o.occl || 0, rev: o.rev ?? 1, ref: o.ref ?? 1.2, roll: o.roll ?? 1.1, bus: o.bus ? this[o.bus] : null, spill: o.spill, st: o.st });
     const fn = this.sounds[name];
     if (fn) fn.call(this, d, t, o);
