@@ -2584,7 +2584,7 @@ export class Partner {
     const runT = this.crouching ? 0 : clamp((this.speed - 1.95) / (6 - 1.95), 0, 1);
     const v = this.crouching ? 0.32 : lerp(0.75, 1.25, runT);
     const foot = this.footN = (this.footN || 0) ^ 1;
-    if (G.audio && this.root.visible !== false) G.audio.play('step', { surface: surf, v, run: runT, foot, vol: 2.4, pos: { x: this.pos.x, y: this.pos.y + 0.05, z: this.pos.z }, rev: 0.3, through: true });
+    if (G.audio && this.root.visible !== false) G.audio.play('step', { surface: surf, v, run: runT, soft: this.crouching ? 1 : 0, foot, low: 0.82, vol: 2.4, pos: { x: this.pos.x, y: this.pos.y + 0.05, z: this.pos.z }, rev: 0.3, through: true });
     // as loud to anything listening as your own steps
     let r = this.crouching ? 1.5 : this.speed > 3 ? 15 : 5;
     if (surf === 'water' || surf === 'puddle') r *= 2.2;

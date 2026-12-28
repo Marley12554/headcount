@@ -118,7 +118,7 @@ export class Player {
     // crouched, the foot is put down rather than dropped: a soft step (see renderStep's soft), and quiet. The
     // ears are half as far from the feet crouched, which on its own makes a step about 2.5 dB louder, so the
     // level here is set by what reaches the ears: a crouched step is about 18 dB under a walking one
-    const v = this.crouching ? 0.36 : lerp(0.8, 1.15, runT), soft = this.crouching ? 1 : 0;
+    const v = this.crouching ? 0.29 : lerp(0.8, 1.15, runT), soft = this.crouching ? 1 : 0;
     // (sneakers: steps.js. You hear your own feet, not the building answering them: next to no echo, even on the stairs)
     // left foot, right foot: a hand's width either side, so the steps sit under you rather than in your head
     const foot = this.footN = (this.footN || 0) ^ 1, side = foot ? 0.11 : -0.11;

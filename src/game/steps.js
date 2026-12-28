@@ -82,8 +82,10 @@ function sneaker(name) {
   o.air = loose ? S.air * 0.75 : Math.min(3400, S.air * 0.6); o.toe = S.toe * 0.75; return (SOLES[name] = o);
 }
 
-export function renderStep(sr, surface, { v = 1, run = 0, foot = 0, soft = 0, shoe = '' } = {}) {
-  const S = shoe === 'sneaker' ? sneaker(surface) : SURF[surface] || SURF.conc, G = S.sole ? 1 : 0;
+export function renderStep(sr, surface, { v = 1, run = 0, foot = 0, soft = 0, shoe = '', bits = false } = {}) {
+  const S0 = shoe === 'sneaker' ? sneaker(surface) : SURF[surface] || SURF.conc, G = S0.sole ? 1 : 0;
+  // bits: only what's lying on the floor, for laying over a recorded step (stepbank.js)
+  const S = bits ? { ...S0, knock: null, click: null, modes: null, scuff: null, rattle: 0, thud: [100, 1, 0] } : S0;
   const len = Math.ceil(sr * (S.len || 0.32));
   const out = new Float32Array(len);
   const fv = foot ? rnd(1.0, 1.05) : rnd(0.95, 1.0); // the two feet never quite match

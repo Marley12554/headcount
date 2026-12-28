@@ -11,6 +11,7 @@ import { cricketPatch } from './crickets.js';
 import { MoSound } from './mosound.js';
 import { toYou } from './carry.js';
 import { renderDoor } from './doorsnd.js';
+import { StepBank } from './stepbank.js';
 import { audioSessionType } from './pwa.js';
 import { HEARTBEAT_ON } from './heartbeat.js';
 
@@ -201,7 +202,7 @@ export class Audio {
     this.curRev = 'outside'; this.revSide = 0; this.revWet = 0.25;
     this.listener = ctx.listener;
     this.startAmbience();
-    this.mo = new MoSound(this);
+    this.mo = new MoSound(this); this.feet = new StepBank(this);
   }
   // the sound running again, if it isn't and the game is in view
   wake() { if (this.ok && !this.away && !document.hidden && this.ctx.state !== 'running' && this.ctx.state !== 'closed') this.ctx.resume().catch(() => {}); }
@@ -657,6 +658,7 @@ const LOOPS = {
 
 const SOUNDS = {
   step(d, t, o) {
+    if (this.feet && this.feet.play(d, t, o)) return; // the recordings. What follows is only for the first moments, before they're unpacked
     // each floor gets a small pool of steps at three paces, rendered as they're first needed (a couple of ms
     // each), then drawn from at random, never the same one twice running, each nudged in pitch
     // a crouched step (soft) has its own pool: it's a different step, not the same one turned down
