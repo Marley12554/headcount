@@ -31,7 +31,7 @@ export class StepBank {
     const F = FLOOR[o.surface] || FLOOR.conc, set = this.sets[F[0]] || this.sets.concrete; if (!set) return false;
     const A = this.A, run = (o.run || 0) >= 0.5 && !o.soft, key = F[0] + (run ? 'r' : 'w') + (o.low ? 'c' : ''), old = this.last[key] || (this.last[key] = []), foot = (o.foot || 0) & 1;
     let i, n = 0; do i = foot + 2 * Math.floor(Math.random() * 4); while (old.includes(i) && n++ < 12); old.push(i); if (old.length > 3) old.shift();
-    const s = A.src(set[(run ? 8 : 0) + i], false, (F[1] || 1) * rr(0.95, 1.05) * (o.low || 1) * (o.soft ? 0.94 : 1)), g = A.gain(LEVEL * (run ? 1.3 : 1) * (o.v ?? 1) * (F[2] ?? 1) * rr(0.84, 1.1)); s.connect(g);
+    const s = A.src(set[(run ? 8 : 0) + i], false, (F[1] || 1) * rr(0.95, 1.05) * (o.low || 1) * (o.soft ? 0.94 : 1)), g = A.gain(LEVEL * (run ? 1.3 : o.soft ? 1.24 : 1.05) * (o.v ?? 1) * (F[2] ?? 1) * rr(0.84, 1.1)); s.connect(g);
     // no two land quite alike: a shade brighter or duller each time. Crouched, the foot is let down: the front of it eased in and the tap gone
     const f = A.filt('lowpass', o.soft ? rr(1500, 2100) : rr(5200, 9000) * (o.low ? 0.6 : 1), 0.5); g.connect(f); f.connect(d);
     if (o.soft) { const v = g.gain.value; g.gain.setValueAtTime(v * 0.12, t); g.gain.linearRampToValueAtTime(v, t + 0.028); }
