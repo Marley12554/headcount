@@ -135,12 +135,15 @@ body.touch #hotbar { pointer-events: auto; }
    opacity, which the browser runs by itself; and it's all in the page, so it's there from the first moment. The bar is as honest as
    ever (main.js). The tap that comes next (#tapOn) has the same name in the same place, over the real thing */
 @font-face { font-family: 'Machine'; src: url(fonts/vt323-latin-400-normal.woff2) format('woff2'); font-display: block; }
-#loading, #tapOn { --lw: min(118vh, max(56vw, min(80vw, 420px))); }
-html.tall :is(#loading, #tapOn) { --lw: min(calc(var(--H) * 1.18), max(56vw, min(80vw, 420px))); }
+/* (never so wide that the menu's list has no room beside it) */
+#loading, #tapOn, #title { --tall: 100vh; --room: calc(100vw - var(--left) - var(--right)); --lw: min(calc(var(--tall) * 1.1), 56vw, calc(var(--room) / 1.6), calc(var(--room) - 238px)); --left: max(6.5vw, calc(env(safe-area-inset-left) + 2.2vw)); --right: max(6.5vw, calc(env(safe-area-inset-right) + 2.2vw)); --foot: max(9%, calc(env(safe-area-inset-bottom) + 4%)); }
+html.tall :is(#loading, #tapOn, #title) { --tall: var(--H); }
+@media (max-aspect-ratio: 1/1) { #loading, #tapOn, #title { --lw: max(56vw, min(80vw, 420px)) !important; } }
 #loading { background: #060707; z-index: 20; overflow: hidden; }
 .tt { font-family: 'Helvetica Neue', Arial, sans-serif; font-weight: 300; letter-spacing: .55em; font-size: calc(44px * var(--ui)); color: #cfc8b6; margin-left: .55em; }
 .lpic { position: absolute; inset: -2% -3%; background: url(img/tape-title.jpg) 50% 50% / cover; opacity: .8; will-change: transform; animation: lweave 1.9s steps(1) infinite, lslip 7.3s steps(1) infinite; }
-.tbox { position: absolute; left: max(6.5vw, calc(env(safe-area-inset-left) + 2.2vw)); bottom: max(9%, calc(env(safe-area-inset-bottom) + 4%)); width: var(--lw); }
+.tbox { position: absolute; left: var(--left); bottom: calc(var(--foot) + max(var(--lw) * .053, 17px) + var(--lw) * .042); width: var(--lw); }
+.tbox .osd { position: absolute; left: 0; right: 0; top: 100%; }
 .lname { position: relative; height: calc(var(--lw) * .1935); will-change: transform, opacity; }
 .lname i, .lname b { position: absolute; left: -4.18%; right: -4.18%; top: -21.6%; bottom: -21.6%; background: url(img/tape-name.webp) 0 0 / 100% 100%; }
 #loading .lname { animation: lname 7.3s steps(1) infinite; }
@@ -150,11 +153,12 @@ html.tall :is(#loading, #tapOn) { --lw: min(calc(var(--H) * 1.18), max(56vw, min
 #loading .s1 { clip-path: inset(0 0 60% 0); animation: ls1 7.3s steps(1) infinite; }
 #loading .s2 { clip-path: inset(40% 0 38% 0); animation: ls2 7.3s steps(1) infinite; }
 #loading .s3 { clip-path: inset(62% 0 0 0); animation: ls3 7.3s steps(1) infinite; }
-.osd { display: flex; align-items: center; margin-top: calc(var(--lw) * .042); font: max(calc(var(--lw) * .053), 17px)/1 'Machine', monospace; letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; color: #efe8d6; -webkit-text-stroke: .018em #efe8d6; text-shadow: -.045em 0 rgba(255,70,50,.5), .06em 0 rgba(70,140,255,.5), .09em .09em 0 rgba(0,0,0,.65), 0 0 .35em rgba(230,235,255,.3); }
+.osd { display: flex; align-items: center; margin-top: calc(var(--lw) * .042); font: max(calc(var(--lw) * .053), 17px)/1 'Machine', monospace; letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; color: #efe8d6; -webkit-text-stroke: .018em; text-shadow: var(--osd); }
+:root { --osd: -.045em 0 rgba(255,70,50,.5), .06em 0 rgba(70,140,255,.5), .09em .09em 0 rgba(0,0,0,.65), 0 0 .35em rgba(230,235,255,.3); }
 #loadbar { flex: 1; height: .58em; margin: 0 .6em 0 .5em; background: rgba(239,232,214,.17); -webkit-mask: linear-gradient(90deg, transparent 15%, #000 15% 85%, transparent 85%) 0 0 / calc(100% / 28) 100%; mask: linear-gradient(90deg, transparent 15%, #000 15% 85%, transparent 85%) 0 0 / calc(100% / 28) 100%; }
 #loadbar i { display: block; height: 100%; width: 0; background: #efe8d6; }
 #loadpct { min-width: 1.75em; text-align: right; margin-right: -.05em; }
-#loadrow.bad { white-space: normal; line-height: 1.1; } #loadrow.bad :is(#loadbar, #loadpct) { display: none; }
+#loadrow.bad { white-space: normal; line-height: 1.1; top: auto; bottom: 100%; margin: 0 0 .8em; } #loadrow.bad :is(#loadbar, #loadpct) { display: none; }
 .lband { position: absolute; left: 0; right: 0; top: 0; height: 11vh; background: var(--hiss, none), linear-gradient(rgba(230,235,240,0), rgba(230,235,240,.07) 45%, rgba(230,235,240,.1) 55%, rgba(230,235,240,0)); background-size: 210px 40px, 100% 100%; will-change: transform; animation: lband 9.1s linear infinite; }
 /* (drawn small and stretched, so it costs a phone next to nothing) */
 .lnoise { position: absolute; left: 0; top: 0; width: 60%; height: 60%; transform-origin: 0 0; background: var(--hiss, none) 0 0 / 160px; opacity: .3; will-change: transform; animation: lhiss .5s steps(1) infinite; }
@@ -173,38 +177,54 @@ html.tall :is(#loading, #tapOn) { --lw: min(calc(var(--H) * 1.18), max(56vw, min
 #loading.hidden .lname, #loading.hidden .lname :is(i, b) { animation-duration: .3s; animation-delay: -.17s; }
 @keyframes lout { 0%, 35% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #loading :is(.lpic, .lname, .lname i, .lname b, .lnoise), .play { animation: none !important; } }
-#title { background: radial-gradient(ellipse at center, rgba(10,10,10,.35), rgba(0,0,0,.92)); z-index: 10; }
+/* the menu: the same screen again, now with a tape machine's own menu on it. The name stays exactly where it was; what you can
+   choose is a list at the right with the machine's mark on the line you'd press; what it's about is up in the sky */
+#title { background: linear-gradient(rgba(0,0,0,0) 45%, rgba(0,0,0,.45)); z-index: 10; overflow: hidden; }
+#title .lscan { pointer-events: none; }
+#titleAll { position: absolute; inset: 0; font-family: 'Machine', monospace; letter-spacing: .04em; color: #efe8d6; text-shadow: var(--osd); background: linear-gradient(rgba(0,0,0,.42), rgba(0,0,0,0) 34%), linear-gradient(90deg, rgba(0,0,0,0) 58%, rgba(0,0,0,.42)); }
+#titleMenu { position: absolute; right: var(--right); bottom: var(--foot); font-size: max(calc(var(--lw) * .046), 17px); }
+.mi { position: relative; width: max-content; padding: .42em .5em .42em 1.05em; line-height: 1; letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; -webkit-text-stroke: .018em; cursor: pointer; pointer-events: auto; opacity: .82; }
+#titleMenu .mi { margin-right: -.5em; width: auto; } /* (the whole line can be pressed) */
+.mi::before { content: ''; position: absolute; left: .22em; top: 50%; width: .46em; height: .58em; margin-top: -.29em; background: #efe8d6; clip-path: polygon(0 0, 100% 50%, 0 100%); opacity: 0; }
+.mi.off { opacity: .28; pointer-events: none; cursor: default; }
+/* (on what's carried on with or begun, until the pointer is on another) */
+#contBtn:not(.off), #contBtn.off ~ #startBtn, #newNo, .mi:hover { opacity: 1; }
+#contBtn:not(.off)::before, #contBtn.off ~ #startBtn::before, #newNo::before, .mi:hover::before { opacity: 1; animation: osdplay 1.6s steps(1) infinite; }
+@media (hover: hover) { :is(#titleMenu, #newAsk .mainbtns):has(.mi:hover) .mi:not(:hover)::before { opacity: 0; animation: none; } }
+#contInfo { padding-left: 1.4em; margin: -.1em 0 .3em; font-size: .75em; line-height: 1.1; opacity: .7; } #contInfo:empty { display: none; }
+#title .premise { position: absolute; left: var(--left); top: max(7%, calc(env(safe-area-inset-top) + 4%)); width: calc(var(--lw) * 1.02); font-size: max(calc(var(--lw) * .035), 16px); line-height: 1.18; opacity: .8; }
+#title .sub { margin-top: .3em; opacity: .75; }
+#titleFoot { position: absolute; left: var(--left); width: var(--lw); top: calc(100% - var(--foot) - max(var(--lw) * .053, 17px)); font-size: max(calc(var(--lw) * .03), 16px); line-height: 1.12; }
+#titleFoot .ctl { margin: 0; font-size: 1em; letter-spacing: .04em; opacity: .55; }
 /* before the menu: the name, and a tap (game.js, waitForTap). It goes, and then the menu comes */
-#tapOn { background: linear-gradient(rgba(0,0,0,0) 45%, rgba(0,0,0,.45)); z-index: 11; cursor: pointer; transition: opacity .7s; }
+#tapOn { background: linear-gradient(rgba(0,0,0,0) 45%, rgba(0,0,0,.45)); z-index: 11; cursor: pointer; }
 #tapOn .tch, body.touch #tapOn .desk { display: none; } body.touch #tapOn .tch { display: inline; }
 .play { width: .5em; height: .62em; margin-right: .5em; background: #efe8d6; clip-path: polygon(0 0, 100% 50%, 0 100%); animation: osdplay 1.6s steps(1) infinite; }
 @keyframes osdplay { 0%, 100% { opacity: 1; } 62% { opacity: .12; } }
-#tapOn .tbox { transition: opacity .3s; } #tapOn.gone .tbox { opacity: 0; } /* (out before the menu's own name comes) */
-#tapOn.gone { opacity: 0; }
+/* (tapped: the menu under it has the same name, lines and dark in the same place, so all that's seen to go is the line to tap) */
+#tapOn.gone { background: none; } #tapOn.gone :is(.lname, .lscan) { visibility: hidden; } #tapOn .go { transition: opacity .25s; } #tapOn.gone .go { opacity: 0; }
 #title.coming #titleAll, #title.coming #ver { opacity: 0; }
-#title.coming.here #titleAll, #title.coming.here #ver { opacity: 1; transition: opacity .9s .6s; }
-#titleAll { display: flex; flex-direction: column; align-items: center; flex: none; }
+#title.coming.here #titleAll, #title.coming.here #ver { opacity: 1; transition: opacity .7s .2s; }
 /* an iPhone that's been told the wrong height (view.js): everything that fills the screen is given the real one */
 html.tall, html.tall body { height: var(--H); }
 html.tall :is(#game, #hud, #black, #touch, .pwheel, #rotate, #note, #newAsk, #invScreen, #pmarks, #loading, #tapOn, #title, #controls, #ending, #clickcatch) { bottom: auto; height: var(--H); }
 html.tall #pause { bottom: auto; height: calc(var(--H) - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
 /* which build this is, small in the corner, so an installed copy can be checked against the newest push */
-#ver { position: absolute; right: calc(calc(12px * var(--ui)) + env(safe-area-inset-right)); bottom: calc(calc(10px * var(--ui)) + env(safe-area-inset-bottom)); font-family: 'Helvetica Neue', Arial, sans-serif; font-size: calc(10px * var(--ui)); letter-spacing: .06em; color: rgba(207,200,182,.38); user-select: text; -webkit-user-select: text; }
-#title .premise { margin-top: calc(26px * var(--ui)); max-width: min(calc(470px * var(--ui)), 84vw); text-align: center; font-family: 'Helvetica Neue', Arial, sans-serif; font-weight: 300; font-size: calc(15px * var(--ui)); line-height: 1.65; letter-spacing: .03em; color: #cfc8b6; opacity: .72; }
-#title .sub { margin-top: calc(18px * var(--ui)); font-family: Georgia, serif; font-style: italic; opacity: .55; font-size: calc(15px * var(--ui)); }
+#ver { position: absolute; right: var(--right); top: max(7%, calc(env(safe-area-inset-top) + 4%)); width: min-content; min-width: 12em; text-align: right; font: max(calc(var(--lw) * .028), 15px)/1.18 'Machine', monospace; letter-spacing: .04em; color: rgba(239,232,214,.62); text-shadow: var(--osd); user-select: text; -webkit-user-select: text; }
+#ver span { display: block; white-space: nowrap; }
 /* an installed copy that just updated itself says so, once */
-#updNote { display: none; margin-top: calc(10px * var(--ui)); font-size: calc(13px * var(--ui)); letter-spacing: .04em; color: #e9d9a6; opacity: .8; }
+#updNote { display: none; margin-bottom: .2em; color: #e9d9a6; }
 #updNote.show { display: block; }
 /* the two ways in: back to your run, or a new one. Continue is there, greyed, when there's nothing to go back to */
-#saveNote { display: none; margin-top: calc(10px * var(--ui)); max-width: 84vw; text-align: center; font-size: calc(13px * var(--ui)); letter-spacing: .04em; color: #d8957c; }
+#saveNote { display: none; color: #e39a80; }
 #saveNote.show { display: block; }
 .mainbtns { display: flex; justify-content: center; gap: calc(18px * var(--ui)); }
 .btn.off { opacity: .28; pointer-events: none; cursor: default; }
-#contInfo { margin-top: calc(9px * var(--ui)); min-height: 1.2em; font-size: calc(12px * var(--ui)); letter-spacing: .04em; color: #cfc8b6; opacity: .6; }
 #newAsk { position: fixed; inset: 0; z-index: 14; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.72); pointer-events: auto; }
-#newAsk .box { padding: calc(28px * var(--ui)) calc(34px * var(--ui)); max-width: 86vw; box-sizing: border-box; text-align: center; background: #0b0b0a; border: 1px solid rgba(220,212,195,.24); }
-#newAsk .pt { font-size: calc(15px * var(--ui)); letter-spacing: .28em; text-transform: uppercase; color: #d8d2c4; }
-#newAsk p { margin: calc(16px * var(--ui)) 0 0; font-family: 'Helvetica Neue', Arial, sans-serif; font-weight: 300; font-size: calc(15px * var(--ui)); line-height: 1.6; color: #cfc8b6; }
+#newAsk .box { padding: 1.3em 1.6em 1em; max-width: 86vw; box-sizing: border-box; background: rgba(9,9,10,.94); border: .12em solid #efe8d6; font: clamp(19px, calc(min(110vh, 56vw) * .046), 34px)/1.2 'Machine', monospace; letter-spacing: .04em; color: #efe8d6; text-shadow: var(--osd); }
+#newAsk .pt { text-transform: uppercase; -webkit-text-stroke: .018em; font-size: 1.15em; }
+#newAsk p { margin: .55em 0 .5em; }
+#newAsk .mainbtns { justify-content: flex-start; gap: 1em; margin-left: -.22em; }
 #newAskInfo { opacity: .65; }
 #newYes { color: #e0a08a; border-color: rgba(224,140,110,.45); }
 .btn { margin-top: calc(30px * var(--ui)); padding: calc(10px * var(--ui)) calc(34px * var(--ui)); border: calc(1px * var(--ui)) solid rgba(220,212,195,.3); letter-spacing: .3em; text-transform: uppercase; font-size: calc(13px * var(--ui)); cursor: pointer; color: #d8d2c4; transition: background .2s, border-color .2s; pointer-events: auto; }
@@ -382,8 +402,6 @@ body.touch #paper.item { width: min(calc(360px * var(--ui)), 52vw); }
 /* short screens (a phone on its side): the pause menu packs tighter and scrolls rather than running off
    the top and bottom */
 @media (max-height: 520px) {
-  #title .premise { margin-top: 8px; font-size: 12.5px; line-height: 1.45; }
-  #title .sub { margin-top: 6px; }
   /* the scrolling box itself stops at the safe area, so no row ever scrolls under the notch or the home bar */
   #pause { justify-content: flex-start; overflow-y: auto; top: env(safe-area-inset-top); bottom: env(safe-area-inset-bottom); padding-top: calc(10px * var(--ui)); padding-bottom: calc(10px * var(--ui)); box-shadow: 0 0 0 calc(200px * var(--ui)) rgba(0,0,0,.8); }
   #pause .pt { margin-bottom: 0; }
@@ -488,12 +506,7 @@ body.touch #paper .hdr, body.touch #paper table { font-size: 14px; }
 body.touch #paper [style*='font-size:11px'], body.touch #paper [style*='font-size:12px'] { font-size: 13px !important; }
 body.touch #paper.phone h1, body.touch #paper.phone .ts { font-size: 13px; }
 body.touch .invItem { font-size: 14px; }
-body.touch #updNote { font-size: 14px; }
-body.touch #title .premise { font-size: 15px; opacity: .85; }
-body.touch #title .sub { opacity: .7; }
-body.touch #title .btn:not(.small) { margin-top: 20px; }
-body.touch #title .ctl { margin-top: 14px; }
-body.touch #ver { max-width: 175px; text-align: right; line-height: 1.35; font-size: 11px; opacity: 1; color: rgba(207,200,182,.55); }
+body.touch .mi { min-height: 42px; box-sizing: border-box; display: flex; align-items: center; }
 body.touch .ctl { font-size: 13px; letter-spacing: .06em; opacity: .65; }
 body.touch .btn { font-size: 15px; letter-spacing: .22em; }
 body.touch .btn.small { font-size: 13px; letter-spacing: .16em; opacity: .85; }
@@ -523,8 +536,6 @@ body.touch.reading #hud { --drop: 66px; }
 body.touch.reading #lines > .show { background: rgba(8,7,6,.82); padding: 1px 9px 2px; border-radius: 4px; }
 
 /* the way in, on a phone */
-body.touch #contInfo { font-size: 13px; margin-top: 7px; }
-body.touch #saveNote { font-size: 14px; }
-body.touch #title:has(#saveNote.show) .ctl, body.touch #title:has(#saveNote.show) .sub, body.touch #title:has(#updNote.show) .sub { display: none; }
-body.touch #newAsk .pt { font-size: 17px; }
-body.touch #newAsk p { font-size: 16px; margin-top: 12px; }
+#title:has(:is(#saveNote, #updNote).show) .ctl { display: none !important; }
+@media (max-aspect-ratio: 1/1) { #titleMenu { right: auto; left: calc(var(--left) - 1.05em); bottom: calc(var(--foot) + var(--lw) * .32); } #title .premise { top: calc(7% + 64px); } }
+@media (max-height: 300px) { #title .premise { display: none; } }

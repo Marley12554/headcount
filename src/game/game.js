@@ -258,9 +258,6 @@ export class Game {
     $('title').classList.remove('hidden');
     G.state = 'title';
     this.waitForTap();
-    // whatever the height, all of it is on the screen: too tall for it, it's drawn that much smaller
-    const box = $('title'), all = $('titleAll'), fit = () => { const c = getComputedStyle(box), room = (a, b, n) => n - parseFloat(c[a]) - parseFloat(c[b]), k = Math.min(1, (room('paddingTop', 'paddingBottom', box.clientHeight) - 12) / all.offsetHeight, room('paddingLeft', 'paddingRight', box.clientWidth) / all.offsetWidth); if (k > 0) all.style.transform = k < 1 ? `scale(${k.toFixed(3)})` : ''; };
-    if (window.ResizeObserver) { const o = new ResizeObserver(fit); o.observe(box); o.observe(all); } fit();
     const { save, bad } = Save.look();
     this.saved = save || null;
     $('contBtn').classList.toggle('off', !save); $('saveNote').classList.toggle('show', !!bad);
