@@ -45,7 +45,7 @@ export class Space {
     // over: leaned, then spread
     this.over = g(1); const bloom = ctx.createConvolver(); bloom.buffer = bloomIR(ctx); const w = g(1.4), dry = g(0.25), body = pk(105, 0.9, 5); this.over.connect(body); body.connect(bloom); bloom.connect(w); w.connect(dest); body.connect(dry); dry.connect(dest);
     // under: the thud and the knock, both at your feet
-    this.under = g(1); const lo = A.filt('lowpass', 120, 0.6), kn = A.filt('bandpass', 235, 7), kg = g(3.2), p = this.feetP = hrtf(); this.under.connect(lo); lo.connect(p); this.under.connect(kn); kn.connect(kg); kg.connect(p); p.connect(dest);
+    this.under = g(1); const lo = A.filt('lowpass', 120, 0.6), kn = A.filt('bandpass', 235, 7), kg = g(3.2), p = this.feetP = hrtf(); this.under.connect(lo); lo.connect(p); this.under.connect(kn); kn.connect(kg); kg.connect(p); { const k2 = A.filt('bandpass', 470, 4), g2 = g(1.6); this.under.connect(k2); k2.connect(g2); g2.connect(p); } p.connect(dest); // (the slab's second note, which a phone can play)
     // the shaft, heard from outside it
     this.spill = g(1); const conv = ctx.createConvolver(); conv.normalize = true; conv.buffer = A.irs.stair; const sp = this.doorP = hrtf(), sg = g(1); this.spill.connect(conv); conv.connect(sg); sg.connect(sp); sp.connect(dest);
     this.pool = {};

@@ -20,6 +20,10 @@ const EAR = {
   slab: (n, over) => [(over ? -14 : -20) - 16 * (n - 1), n > 1 ? 130 : 240, -44 - 20 * (n - 1), 220], twice: 6,
   out: [-30, 250, -50, 300], well: [1.1, 1.4], wells: [-40, -55], edge: [-24, -34], side: [-27, -40], far: 1.15,
 };
+// STEPS is the same for something this heavy coming down on the floor. A thud isn't stopped by a slab as a slammed door is: the slab IS what
+// it hits, and a steel stair door on its frame is shaken by it. So more of it comes through both, and more of its middle, which is what a
+// phone can play. Still a good deal less than in the open, still nothing on top, and it dies away with distance like everything else
+export const STEPS = { ...EAR, slab: (n, over) => { const q = EAR.slab(n, over); return n > 1 ? q : [over ? -7 : -11, 700, q[2], q[3]]; }, stairDoor: [-5.5, 1300] };
 const WITS = {
   wall: (n) => [-7 - 5 * (n - 1), Math.max(230, 620 / Math.sqrt(n)), -13 - 7 * (n - 1), Math.max(260, 800 / Math.sqrt(n))],
   door: [-9, -12, 900, 800], turn: null, open: [11000, 9000, 2200],
@@ -100,6 +104,7 @@ const NONE = { g: 0, d: 99, fc: 300, x: 0, y: 0, z: 0, echo: 0, how: 'none', voi
 // x y z: where it seems to come from, how: 'clear' | 'round' | 'door' | 'wall' | 'above' | 'below' | 'stair' | 'none', echo 0..1.
 // voice: g and fc for something in the air rather than something landing on the floor (a slab passes a thud, hardly a breath)
 export function carry(ear, E, src, S, A = null, T = EAR) {
+  const SD = T.stairDoor || [T.door[0], T.door[2]];
   const dx = src.x - ear.x, dz = src.z - ear.z, dy = src.y - ear.y, D = Math.hypot(dx, dz, dy);
   const from = (x, y, z, d) => { const h = Math.hypot(x - ear.x, y - ear.y, z - ear.z) || 1, k = d / h; return { x: ear.x + (x - ear.x) * k, y: ear.y + (y - ear.y) * k, z: ear.z + (z - ear.z) * k }; };
   if (E.k === 'stair' && S.k === 'stair') {
@@ -146,7 +151,7 @@ export function carry(ear, E, src, S, A = null, T = EAR) {
     const up = Math.abs(inP.y - F.L * 4 - (E.k === 'stair' ? 1.6 : 0)), len = Math.hypot(fP.x - st.floorPt[0], fP.z - st.floorPt[1]) * 1.15 + Math.hypot(inP.x - st.landPt[0], inP.z - st.landPt[1], up) + 1;
     let extra = 0; if (E.k !== 'stair' && A) { const i = cellOf(A, st.floorPt[0], st.floorPt[1]); if (i >= 0 && A.dist[i] < 1e8) extra = Math.max(0, A.dist[i] - Math.hypot(ear.x - st.floorPt[0], ear.z - st.floorPt[1])); }
     const d = len + extra, up2 = up > 2.5;
-    cands.push({ shaft: E.k === 'stair' ? null : st, g: DB(-2 + shut * (T.door[0] - 2) - Math.min(T === EAR ? 12 : 6, extra * 0.4)), d, fc: shut ? T.door[2] - 50 : up2 ? 3500 : 9000, ...from(st.doorX, E.k === 'stair' ? F.L * 4 + 1.2 : ear.y - 0.4, st.doorZ, d), echo: up2 ? 0.9 : 0.5, how: shut ? 'door' : 'stair', voice: { g: DB(-3 + shut * (T.door[1] - 2) - Math.min(T === EAR ? 14 : 7, extra * 0.45)), fc: shut ? T.door[3] - 50 : up2 ? 3000 : 8000 } });
+    cands.push({ shaft: E.k === 'stair' ? null : st, g: DB(-2 + shut * (SD[0] - 2) - Math.min(T !== WITS ? 12 : 6, extra * 0.4)), d, fc: shut ? SD[1] - 50 : up2 ? 3500 : 9000, ...from(st.doorX, E.k === 'stair' ? F.L * 4 + 1.2 : ear.y - 0.4, st.doorZ, d), echo: up2 ? 0.9 : 0.5, how: shut ? 'door' : 'stair', voice: { g: DB(-3 + shut * (T.door[1] - 2) - Math.min(T !== WITS ? 14 : 7, extra * 0.45)), fc: shut ? T.door[3] - 50 : up2 ? 3000 : 8000 } });
     cands.push({ g: DB(T.side[0]), d: D, fc: 380, x: src.x, y: src.y, z: src.z, echo: 0, how: up > 2.5 ? (dy > 0 ? 'above' : 'below') : 'wall', voice: { g: DB(T.side[1]), fc: 500 } });
   }
   let b = null, v = null; const w = (q, k) => k.g / Math.max(1, q.d) ** T.far * (0.4 + 0.6 * Math.min(1, k.fc / 1500));

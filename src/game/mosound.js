@@ -8,7 +8,7 @@
 // is flat, in both ears, kept out of the way of the steps (it gives a little under each one), and goes quiet for the kill.
 import { CLIPS, LOOPS_LEN } from './moClips.js';
 import { HeavySteps } from './mstep.js';
-import { carry, field, placeOf, placeAt } from './carry.js';
+import { carry, STEPS, field, placeOf, placeAt } from './carry.js';
 import { STAIRS } from '../world/mapdraw.js';
 import { on, emit } from './events.js';
 import { Space } from './space.js';
@@ -63,7 +63,7 @@ export class MoSound {
     if ((this.accT -= dt) <= 0) {
       this.accT = this.scene === 'chase' ? 0.07 : 0.12;
       const ear = cam ? cam.position : p.pos, E = placeOf(p.pos, p.zone), where = mo.brain && mo.brain.where, src = { x: mo.pos.x, y: mo.pos.y + 0.9, z: mo.pos.z };
-      this.far = mo.active ? carry(ear, E, src, placeAt(mo.pos, where, mo.level), E.floor && E.k !== 'stair' ? field(E.floor, ear.x, ear.z) : null) : { g: 0, d: 99, fc: 300, how: 'none', echo: 0, x: src.x, y: src.y, z: src.z, voice: { g: 0, fc: 300, d: 99, ...src } };
+      this.far = mo.active ? carry(ear, E, src, placeAt(mo.pos, where, mo.level), E.floor && E.k !== 'stair' ? field(E.floor, ear.x, ear.z) : null, STEPS) : { g: 0, d: 99, fc: 300, how: 'none', echo: 0, x: src.x, y: src.y, z: src.z, voice: { g: 0, fc: 300, d: 99, ...src } };
       this.space.follow(ear); if (this.far.shaft) this.space.at(this.far.shaft, ear); this.aim(this.feet, this.far, this.far); this.aim(this.mouth, this.far.voice, this.far.voice);
     }
   }
