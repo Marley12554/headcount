@@ -222,8 +222,9 @@ export class Game {
     window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && !this.started) $('newAsk').classList.add('hidden'); });
     $('partnerBtn').addEventListener('click', () => { if (this.started) return; s.partner = !s.partner; this.applySettings(); });
     $('resumeBtn').addEventListener('click', () => this.resume());
+    $('menuBtn').addEventListener('click', () => this.toMenu());
     $('restartBtn').addEventListener('click', () => { this.resume(); this.holdT = 0; this.respawn(true); });
-    $('titleSettings').addEventListener('click', () => { this.settingsFromTitle = true; $('title').classList.add('hidden'); $('pause').classList.remove('hidden'); $('restartBtn').classList.add('hidden'); $('resumeBtn').textContent = 'Back'; });
+    $('titleSettings').addEventListener('click', () => { this.settingsFromTitle = true; $('title').classList.add('hidden'); $('pause').classList.remove('hidden'); $('restartBtn').classList.add('hidden'); this.menuButton(false); $('resumeBtn').textContent = 'Back'; });
     $('clickcatch').addEventListener('click', () => { input.lock(); });
     // H: the controls, any time in play. The game pauses behind them
     window.addEventListener('keydown', (e) => {
@@ -368,7 +369,7 @@ export class Game {
   pause() {
     if (G.debug && !input.locked && !this.paused && !this.settingsFromTitle) { if (!this.wantPause) return; }
     this.paused = true; input.letGo();
-    $('pause').classList.remove('hidden'); $('restartBtn').classList.remove('hidden'); $('resumeBtn').textContent = 'Resume';
+    $('pause').classList.remove('hidden'); $('restartBtn').classList.remove('hidden'); this.menuButton(true); $('resumeBtn').textContent = 'Resume';
     G.audio.setDuck(0.25, 0.2);
   }
   resume() {
@@ -383,6 +384,22 @@ export class Game {
     this.paused = false;
     this.sound(0.2);
     input.lock();
+  }
+  // back to the title, from the menu opened in a run. The run is kept first, just as it is when the game is closed, and Continue
+  // puts it back to the step, so it gets you out of nothing. A run can only be put back into a building nothing has happened
+  // in yet, so the way there is a fresh page. Where the device won't keep it (no room, or storage switched off) leaving would
+  // lose the run: it says so, and only a second press goes
+  menuButton(on) { $('menuBtn').classList.toggle('hidden', !on); $('menuBtn').textContent = 'Return to menu'; $('menuNote').classList.remove('show'); this.leaveAnyway = false; }
+  toMenu() {
+    if (this.leaving) return;
+    if (!Save.saveNow() && Save.toLose() && !this.leaveAnyway) {
+      this.leaveAnyway = true; $('menuBtn').textContent = 'Leave anyway';
+      $('menuNote').textContent = 'This device won\'t let the game save, so leaving now would lose your run.'; $('menuNote').classList.add('show');
+      return;
+    }
+    this.leaving = true; G.audio.setDuck(0, 0.03);
+    $('loadbar').firstElementChild.style.width = '0'; $('loadmsg').textContent = ''; $('loading').classList.remove('hidden');
+    setTimeout(() => location.reload(), 160); // (the sound gets that long to go, so it doesn't end in a click)
   }
   // ---------------- power ----------------
   powerOn() {

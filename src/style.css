@@ -383,6 +383,9 @@ body.markSnap #reticle { opacity: 0; }
 
 /* the graphics part of settings: headings, dropdowns, and the menu scrolls when it's taller than the screen */
 #pause { overflow-y: auto; justify-content: safe center; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+#menuNote { display: none; margin-top: calc(10px * var(--ui)); max-width: 84vw; text-align: center; font-size: calc(13px * var(--ui)); letter-spacing: .04em; color: #d8957c; }
+body.touch #pause .mainbtns .btn { padding-top: 11px; padding-bottom: 11px; }
+#menuNote.show { display: block; } body.touch #menuNote { font-size: 14px; }
 #pause .sgroup { margin-top: calc(22px * var(--ui)); width: calc(300px * var(--ui)); font-size: calc(10px * var(--ui)); letter-spacing: .35em; text-transform: uppercase; color: rgba(233,217,166,.75); border-bottom: calc(1px * var(--ui)) solid rgba(220,212,195,.18); padding-bottom: calc(4px * var(--ui)); }
 .setting.sel { flex-direction: row; align-items: center; justify-content: space-between; }
 .setting select { font: inherit; letter-spacing: .05em; color: #e6dfcf; background: rgba(20,18,16,.9); border: calc(1px * var(--ui)) solid rgba(220,212,195,.3); border-radius: calc(4px * var(--ui)); padding: calc(4px * var(--ui)) calc(8px * var(--ui)); }

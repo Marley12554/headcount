@@ -173,6 +173,7 @@ export function saveNow() {
   }
   return write(s);
 }
+export const toLose = () => wanted(); // is there a run that would be gone, if it can't be written?
 export function clearSave() { last = null; lastKey = ''; try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ } }
 export const now = () => take(); // (for the tests)
 export function stopSaving() { off = true; clearSave(); }
