@@ -503,14 +503,20 @@ export const b2 = {
       const crust = new THREE.MeshStandardMaterial({ color: 0x3b2614, roughness: 0.95 });
       B.box(crust, LEAK.x, HWR - r * 1.32 - 0.004, LEAK.z, 0.16, 0.006, 0.05); // the wet crust under the joint
       B.box(crust, LEAK.x + 0.16, HWR - r - 0.002, LEAK.z, 0.3, 0.004, 0.035); // the stain run along the underside
-      corridorPuddle = makePuddle(floor.group, { x: LEAK.x + 0.25, y: 0, z: LEAK.z + 0.1, rx: 1.35, rz: 0.85, seed: 22, satellites: 3 });
+      corridorPuddle = makePuddle(floor.group, { x: LEAK.x + 0.25, y: 0, z: LEAK.z + 0.1, rx: 1.35, rz: 0.85, seed: 22, satellites: 3, drips: true });
+      floor.leakPuddle = corridorPuddle; // (for the tests)
       const dropMat = new THREE.MeshStandardMaterial({ color: 0x9aa8aa, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.8 });
       const drop = new THREE.Mesh(new THREE.SphereGeometry(0.009, 10, 8), dropMat);
       drop.userData.fx = true; drop.visible = false; floor.group.add(drop);
-      const ringMat = new THREE.MeshStandardMaterial({ color: 0x9aa4a6, roughness: 0.08, transparent: true, opacity: 0, depthWrite: false });
-      const ring = new THREE.Mesh(new THREE.RingGeometry(0.02, 0.026, 32), ringMat);
-      ring.rotation.x = -Math.PI / 2; ring.userData.fx = true; ring.visible = false; ring.renderOrder = 3; floor.group.add(ring);
-      const st = { t: 0, next: 1.5, fall: -1, ringT: -1 };
+      // the splash: a bead thrown back up out of the middle and a few smaller ones round it, back in the water within a fifth of a second
+      const SPL = 5, bits = new THREE.InstancedMesh(new THREE.SphereGeometry(0.0035, 8, 6), dropMat, SPL), bm = new THREE.Matrix4(), bit = [];
+      bits.userData.fx = true; bits.visible = false; bits.frustumCulled = false; floor.group.add(bits);
+      const splash = () => {
+        bit.length = 0; const a0 = Math.random() * 6.28;
+        for (let i = 0; i < SPL; i++) { const a = a0 + i * 1.57 + Math.random() * 0.8, v = i ? 0.16 + Math.random() * 0.16 : 0.02; bit.push({ x: land.x, y: land.y, z: land.z, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: i ? 0.45 + Math.random() * 0.4 : 0.95, s: i ? 0.55 + Math.random() * 0.4 : 1.25 }); }
+        bits.visible = true;
+      };
+      const st = { t: 0, next: 1.5, fall: -1 };
       const land = { x: LEAK.x, y: 0.006, z: LEAK.z }; // in the floor's group; the sound wants it in the world
       floor.updaters.push((dt) => {
         const here = G.player.zone && G.player.zone.floor === floor;
@@ -527,15 +533,19 @@ export const b2 = {
           st.v += 9.8 * dt; drop.position.y -= st.v * dt; drop.scale.set(0.8, 1.5, 0.8);
           if (drop.position.y <= land.y) {
             st.fall = -1; st.t = 0; st.next = 1.4 + Math.random() * 2.2; drop.visible = false;
-            if (here) { G.audio.play('drip', { pos: { x: land.x, y: floor.y + land.y, z: land.z }, vol: 1.1, rev: 1.2 }); st.ringT = 0; ring.position.set(land.x, land.y + 0.001, land.z); }
+            if (here) { G.audio.play('drip', { pos: { x: land.x, y: floor.y + land.y, z: land.z }, vol: 1.1, rev: 1.2 }); corridorPuddle.drop(land.x, land.z); splash(); }
           }
         }
-        // the ring it leaves on the water
-        if (st.ringT >= 0) {
-          st.ringT += dt;
-          const u = st.ringT / 0.9;
-          ring.visible = u < 1; ring.scale.setScalar(1 + u * 7); ringMat.opacity = 0.55 * (1 - u) * (1 - u);
-          if (u >= 1) st.ringT = -1;
+        // the waves it sends out over the water, and the splash
+        corridorPuddle.update(dt);
+        if (bits.visible) {
+          let up = 0;
+          bit.forEach((b, i) => {
+            b.vy -= 9.8 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+            const on = b.y >= land.y || b.vy > 0; if (on) up++;
+            bits.setMatrixAt(i, bm.makeScale(on ? b.s : 0, on ? b.s : 0, on ? b.s : 0).setPosition(b.x, b.y, b.z));
+          });
+          bits.instanceMatrix.needsUpdate = true; bits.visible = up > 0;
         }
       });
     }
