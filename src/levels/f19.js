@@ -13,7 +13,7 @@ import { note, sign, plate, tween, wait, readNote, takeIntoHand } from '../game/
 import { heldModel } from '../game/viewmodel.js';
 import { coreDressing, emergency, screen, camPath } from './common.js';
 import { mulberry32, clamp, easeInOut } from '../util.js';
-import { deskHide, wardrobeHide } from './hideouts.js';
+import { wardrobeHide } from './hideouts.js';
 import { OFFICE_LIGHTS } from '../world/officelights.js';
 
 const FN = 0, FS = Math.PI, FE = -Math.PI / 2, FW = Math.PI / 2;
@@ -193,7 +193,8 @@ function releaseDoor() {
 }
 
 // ---------------- furniture helpers ----------------
-function execDesk(B, g, x, z, rot, { w = 1.9, d = 0.92, mat = 'walnut', drawer = false } = {}) {
+function execDesk(B, g, x, z, rot, { w = 1.9, d = 0.92, mat = 'walnut', drawer = false, id = null, knees = g } = {}) {
+  P.knee(knees, { id, x, z, rot, w, d, x0: -w / 2 + 0.47, x1: w / 2 - 0.47, top: 0.71, gap: 0.32, box: [[0, 0.7, 0, w, 0.06, d], ...[-1, 1].map((s) => [s * (w / 2 - 0.24), 0, 0.02, 0.44, 0.71, d - 0.08]), [0, 0.32, d / 2 - 0.05, w - 0.9, 0.36, 0.03]] });
   B.push(x, 0, z, rot);
   B.box(mat, 0, 0.71, 0, w, 0.045, d);
   B.box('leather_blk', 0, 0.756, -0.05, w * 0.42, 0.004, d * 0.5); // blotter
@@ -267,13 +268,13 @@ function execOffice(floor, B, g, o) {
   const xa = o.x0 + 0.6, xb = o.x1 + 0.4;
   const cx = (xa + xb) / 2 + (o.x1 - o.x0 > 7 ? 1.2 : 0);
   const wall = dir > 0 ? o.wz + 0.6 : o.wz + 0.4, front = dir > 0 ? o.fz + 0.4 : o.fz + 0.6;
-  const deskZ = wall + dir * (o.hide === 'desk' ? 2.05 : 1.85); // (room to get down behind it)
-  const rot = dir > 0 ? FN : FS;
   const wrecked = o.mess === 'wrecked';
+  const deskZ = wall + dir * (!wrecked ? 2.05 : 1.85); // (room to get down behind it, in every one)
+  const rot = dir > 0 ? FN : FS;
   const deskRot = wrecked ? rot + 0.42 : rot;
   // desk and chair: back to the window, facing the corridor
   if (wrecked) {
-    execDesk(B, null, cx - 0.3, deskZ + dir * 0.35, deskRot);
+    execDesk(B, null, cx - 0.3, deskZ + dir * 0.35, deskRot, { knees: g });
     g.rasterBox(cx - 1.3, deskZ + dir * 0.35 - 0.9, cx + 0.7, deskZ + dir * 0.35 + 0.9, 0.76);
     execChair(B, g, cx + 1.1, deskZ - dir * 0.2, 1.2, { tip: 1.585 });
     // monitor face down, papers everywhere, gouges in the desktop
@@ -282,15 +283,14 @@ function execOffice(floor, B, g, o) {
     const sc = new THREE.MeshStandardMaterial({ color: 0x8a6a4a, roughness: 0.9 });
     for (let i = 0; i < 4; i++) B.box(sc, cx - 0.55 + i * 0.07, 0.756, deskZ + dir * 0.35, 0.008, 0.002, 0.55, deskRot + 0.15);
   } else {
-    execDesk(B, g, cx, deskZ, rot);
-    if (o.hide === 'desk') deskHide(floor, g, { id: 'e-desk' + o.seed, x: cx, z: deskZ, rot: rot, w: 0.98, d: 0.9, gap: 0.32, stand: 0.56 });
-    execChair(B, g, cx + (o.hide === 'desk' ? 1.35 : (r() - 0.5) * 0.4), deskZ - dir * (o.hide === 'desk' ? 0.62 : 0.75), (dir > 0 ? FS : FN) + (r() - 0.5) * 0.8);
+    execDesk(B, g, cx, deskZ, rot, { id: 'e-desk' + o.seed });
+    execChair(B, g, cx + (!wrecked ? 1.35 : (r() - 0.5) * 0.4), deskZ - dir * (!wrecked ? 0.62 : 0.75), (dir > 0 ? FS : FN) + (r() - 0.5) * 0.8);
     webcamMonitor(B, cx + 0.45, deskZ + dir * 0.1, rot);
     if (r() < 0.7) B.box('plastic_dark', cx - 0.7, 0.756, deskZ + dir * 0.15, 0.2, 0.07, 0.18, rot + 0.2); // phone
     B.box('walnut_dark', cx - 0.4, 0.756, deskZ + dir * 0.32, 0.18, 0.14, 0.02, rot, dir * -0.25); // frame
   }
   // guest chairs
-  if (!wrecked) for (const s of [-1, 1]) armchair(B, g, cx + s * 0.62, deskZ + dir * (o.hide === 'desk' ? 1.14 : 1.35), (dir > 0 ? FN : FS) + s * 0.2 + Math.PI);
+  if (!wrecked) for (const s of [-1, 1]) armchair(B, g, cx + s * 0.62, deskZ + dir * (!wrecked ? 1.14 : 1.35), (dir > 0 ? FN : FS) + s * 0.2 + Math.PI);
   // low credenza under the window, a lamp on it
   const crz = wall + dir * 0.26;
   B.box('walnut', cx, 0, crz, 2.0, 0.66, 0.46);

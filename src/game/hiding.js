@@ -31,13 +31,26 @@ export function hide(floor, s) {
   HIDING.spots.push(s); if (s.set) s.set(s.k);
   if (!s.burst) s.burst = () => burst(s);
   const h = s.hit, mid = new THREE.Vector3((h[0] + h[3]) / 2, floor.y + (h[1] + h[4]) / 2, (h[2] + h[5]) / 2);
-  s.mid = mid;
+  s.mid = mid; if (!s.obj) floor.group.add(s.obj = outline([[mid.x, h[1], mid.z, h[3] - h[0], h[4] - h[1], h[5] - h[2]]]));
   s.item = floor.interact({
-    pos: mid, radius: s.markR || 0.35, reach: s.reach || 1.9, verb: 'Hide', spot: s, bias: s.door ? 0 : 0.25, hlObj: s.obj || null, enabled: () => can(s),
+    pos: mid, radius: s.markR || 0.35, reach: s.reach || 1.9, verb: 'Hide', spot: s, bias: s.bias ?? (s.door ? 0 : 0.25), hlObj: s.obj, enabled: () => can(s) && near(s),
     hitTest: (e, d) => boxHit(h, floor.y, e, d),
     use: () => enter(s),
   });
   return s;
+}
+// what gets the line round it: the whole piece, as plain boxes [x, y (its bottom), z, w, h, d, tilt], never drawn but for that
+const UNIT = new THREE.BoxGeometry(1, 1, 1), PM = new THREE.MeshBasicMaterial();
+export function outline(boxes, root = new THREE.Group()) {
+  for (const [x, y, z, w, h, d, rx = 0] of boxes) { const m = new THREE.Mesh(UNIT, PM); m.position.set(x, y + h / 2, z); m.scale.set(w, h, d); m.rotation.x = rx; m.visible = false; m.userData.hlProxy = true; root.add(m); }
+  return root;
+}
+// near enough, and on the side you get in from, with nothing between you and there (a partition you can see over is still in the way)
+function near(s) {
+  const p = G.player, fx = s.front.x - s.at.x, fz = s.front.z - s.at.z, l = Math.hypot(fx, fz) || 1, dx = s.front.x - p.pos.x, dz = s.front.z - p.pos.z, d = Math.hypot(dx, dz);
+  if (((p.pos.x - s.at.x) * fx + (p.pos.z - s.at.z) * fz) / l < -0.1 || Math.abs(p.pos.y - s.y) > 1) return false;
+  if (d < 0.25) return true;
+  const hit = s.floor.grid.raycast(p.pos.x, 1.15, p.pos.z, dx / d, 0, dz / d, d); return !hit || hit.t > d - 0.05;
 }
 function boxHit(h, y, e, d) {
   let t0 = 0, t1 = 1e9; const o = [e.x, e.y - y, e.z], v = [d.x, d.y, d.z];
@@ -169,21 +182,43 @@ export function update(dt) {
     // your head moves a little with where you look, the way you'd find the gap to see through
     const off = angDiff(s.yaw, p.yaw), q = -Math.sin(clamp(off, -1.4, 1.4)) * s.look.lean;
     _r.set(Math.cos(s.yaw), 0, -Math.sin(s.yaw)); p.pos.set(s.at.x + _r.x * q, s.y, s.at.z + _r.z * q);
+    // round to the back of a desk: down on your elbows, to see out under its panel
+    if (s.low) { const b = smooth(clamp((Math.abs(off) - 1.25) / 0.9, 0, 1)); p.forced = lerp(s.eye, s.low.eye, b); p.pos.x += Math.sin(s.yaw) * -s.low.fwd * b; p.pos.z += Math.cos(s.yaw) * -s.low.fwd * b; }
     if (!s.tearing && G.state === 'play' && !G.ui.reading && !G.ui.invOpen) {
       G.interact.target = outItem(s); G.ui.setReticle(0, 0);
       if (HIDING.t > 0.3 && input.hit('KeyE')) leave();
     }
   }
-  // your eyes get used to the dark in there
-  const want = HIDING.state === 'in' ? 1 : 0;
-  HIDING.k = damp(HIDING.k, want, want ? 0.9 : 4, dt); if (HIDING.k < 0.002) HIDING.k = 0;
-  if (!fill && G.lights) fill = G.lights.add({ level: 0, pos: new THREE.Vector3(0, -99, 0), color: 0xa9b8c8, intensity: 0, dist: 9, on: () => HIDING.k > 0.01 && !!HIDING.last, flicker: 'steady' });
+  // dark in there, and the more so for your own light being out: the picture closes in round the gap you see through
+  const want = HIDING.state === 'in' ? 1 : HIDING.state === 'entering' ? smooth(clamp((HIDING.t / HIDING.dur - 0.45) / 0.55, 0, 1)) : 0;
+  HIDING.k = damp(HIDING.k, want, want ? 9 : 7, dt); if (HIDING.k < 0.002) HIDING.k = 0;
+  if (G.renderer) G.renderer.uniforms.huddle.value = HIDING.k;
+  // and your eyes, after a moment, make out what's outside: a little light out past the gap, on whichever side you're looking. Never as
+  // much as your own flashlight showed, and what you're in stays black against it
+  HIDING.eyes = damp(HIDING.eyes || 0, HIDING.state === 'in' ? 1 : 0, HIDING.state === 'in' ? 1.1 : 5, dt); if (HIDING.eyes < 0.002) HIDING.eyes = 0;
+  if (!fill && G.lights) fill = G.lights.add({ level: 0, pos: new THREE.Vector3(0, -99, 0), color: 0xa9b8c8, intensity: 0, dist: 9, on: () => HIDING.eyes > 0.01 && !!HIDING.last, flicker: 'steady' });
   if (s) HIDING.last = s;
   if (fill && HIDING.last) {
-    const q = HIDING.last, a = q.fillYaw ?? q.yaw; fill.level = q.level; fill.intensity = 15 * HIDING.k; fill.strike = 0; // (your eyes, not a lamp: no stutter as it comes up)
-    fill.pos.set(q.at.x - Math.sin(a) * 2.2, q.y + 2.3, q.at.z - Math.cos(a) * 2.2);
+    const q = HIDING.last, a = q.low && s ? p.yaw : q.yaw; fill.level = q.level; fill.intensity = (G.hideLight ?? 8) * HIDING.eyes; fill.strike = 0;
+    fill.pos.set(q.at.x - Math.sin(a) * 2.4, q.y + 2.3, q.at.z - Math.cos(a) * 2.4);
   }
-  if (G.renderer) G.renderer.uniforms.gamma.value = (G.game.gammaBase || 1) * (1 - 0.32 * HIDING.k);
+  shiver(dt, p);
+}
+// how you sit there: breathing hard and trying not to, no two breaths the same, and a shiver that comes and goes. Worse at first if
+// you ran in. (What's outside has no say in it: it would tell you where the thing is)
+const S = { t: 0, len: 1, from: 0, to: 0, calm: 1, v: 0, burst: 0, wait: 1, n: [0, 0, 0], w: [0, 0, 0] };
+function shiver(dt, p) {
+  if (!p) return; const k = HIDING.k; if (!k) { p.huddle = null; S.calm = 1; return; }
+  const h = p.huddle || (p.huddle = { x: 0, y: 0, pitch: 0, yaw: 0, roll: 0 }), R = Math.random;
+  S.calm = damp(S.calm, 0.55, 0.12, dt);
+  if ((S.t += dt) >= S.len) { S.t = 0; S.from = S.to; const up = S.to < 0.5; S.to = up ? 0.65 + R() * 0.45 : R() * 0.16; S.len = (up ? 0.42 + R() * 0.3 : 0.55 + R() * 0.6) * (1.55 - 0.55 * S.calm) + (R() < 0.12 ? 0.6 : 0); }
+  const b = lerp(S.from, S.to, smooth(S.t / S.len));
+  if ((S.wait -= dt) <= 0) { S.burst = 0.5 + R() * 0.7; S.wait = 0.9 + R() * 3.2; }
+  S.burst = damp(S.burst, 0, 1.9, dt);
+  // the shiver: a small push somewhere new each time, pulled back to still
+  for (let i = 0; i < 3; i++) { S.w[i] += ((R() - 0.5) * 900 * (0.25 + S.burst) - S.n[i] * 1500 - S.w[i] * 26) * Math.min(dt, 0.02); S.n[i] += S.w[i] * Math.min(dt, 0.02); }
+  const c = k * S.calm, [a, e, f] = S.n;
+  h.y = c * (b * 0.011 + e * 0.004); h.x = c * a * 0.005; h.pitch = c * (b * 0.010 + e * 0.006); h.yaw = c * a * 0.006; h.roll = c * ((b - 0.4) * 0.007 + f * 0.006);
 }
 // (E's name shows for a moment the first few times, down out of the way; after that you know)
 const _out = { verb: 'Get out', radius: 0.12, low: true, use: () => leave(), quiet: () => HIDING.n > 3 || HIDING.t < 0.6 || HIDING.t > 4 };
@@ -193,13 +228,14 @@ function outItem(s) { const a = G.player.yaw; _out.pos = _out.pos || new THREE.V
 let back = null;
 keep('hiding', {
   busy: () => HIDING.state === 'entering' || HIDING.state === 'leaving' || HIDING.spots.some((s) => s.tearing),
-  save: () => { const b = HIDING.spots.filter((s) => s.broken).map((s) => s.id), i = HIDING.state === 'in' ? HIDING.inside.id : undefined; return b.length || i ? { b, i, l: HIDING.light ? 1 : 0 } : undefined; },
+  save: () => { const b = HIDING.spots.filter((s) => s.broken).map((s) => s.id), i = HIDING.state === 'in' ? HIDING.inside.id : undefined; const f = i && HIDING.inside.front; return b.length || i ? { b, i, f: f ? [+f.x.toFixed(2), +f.z.toFixed(2)] : undefined, l: HIDING.light ? 1 : 0 } : undefined; },
   load: (d) => { back = d; for (const s of HIDING.spots) if ((d.b || []).includes(s.id)) wreck(s); },
 });
 // once you're stood where you were (save.js)
 HIDING.restore = () => {
   const d = back, p = G.player, s = d && d.i && HIDING.spots.find((q) => q.id === d.i); back = null; if (!d || !d.i) return;
-  if (!s || s.broken) { p.forced = null; p.eye = STAND; return; }
+  // (that one's gone, or stands somewhere else now: out on the floor by it)
+  if (!s || s.broken) { p.forced = null; p.eye = STAND; const g = p.zone && p.zone.floor && p.zone.floor.grid, at = d.f || [p.pos.x, p.pos.z], w = g && g.nearestWalkable(at[0], at[1], 3); if (w) { p.pos.x = (w[0] + 0.5) / 5; p.pos.z = (w[1] + 0.5) / 5; } return; }
   const y = p.yaw, t = p.pitch, r = p.stamina; settle(s); p.stamina = r; HIDING.light = !!d.l; G.flashlight.on = false;
   p.yaw = Math.abs(angDiff(s.yaw, y)) <= s.look.range ? y : s.yaw; p.pitch = clamp(t, -s.look.down, s.look.up);
 };

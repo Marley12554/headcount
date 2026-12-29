@@ -3,8 +3,9 @@
 // itself up with game/hiding.js. All of them face local -z (their back is +z) before `rot` turns them, like the props do.
 import * as THREE from 'three';
 import { Builder } from '../world/builder.js';
-import { hide } from '../game/hiding.js';
+import { HIDING, hide, outline } from '../game/hiding.js';
 import { foot, wallReg } from '../world/props.js';
+import { Floor } from '../world/floor.js';
 import { M, defineMat } from '../render/materials.js';
 
 const place = (x, z, rot) => { const c = Math.cos(rot), s = Math.sin(rot); return (lx, lz) => ({ x: x + lx * c + lz * s, z: z - lx * s + lz * c }); };
@@ -59,7 +60,7 @@ export function boxHide(floor, B, g, o) {
   }
   // the inside of a door, its handle: not drawn from across the building
   const small = []; for (const [pv] of leaves) pv.traverse((m) => { if (m.isMesh && m.material === M('hide_in')) { m.castShadow = false; small.push(m); } else if (m.isMesh && handle && m.material === M(handle) && handle !== mat) small.push(m); });
-  floor.group.add(root);
+  outline([[0, 0, 0, w, h, d]], root); floor.group.add(root);
   foot(g, x, z, w, d + 0.06, rot, h);
   const F = at(0, -H2 - stand), A = at(o.ax || 0, o.az ?? -0.06);
   return hide(floor, {
@@ -97,15 +98,26 @@ export const wardrobeHide = (floor, B, g, o) => {
   });
 };
 
-// under a desk: down on the floor in the knee hole, with the panel in front of you and the gap under it to watch by. x, z: the
-// middle of the knee hole; its open side is local -z. w, d: the knee hole; gap: how high the panel's bottom edge is (0: none)
-export function deskHide(floor, g, o) {
-  const { id, x, z, rot, w = 0.95, d = 0.8, stand = 0.72, side = 0, eye = null, gap = 0.3, look = {} } = o;
-  const at = place(x, z, rot), F = at(side, -d / 2 - stand), A = at(0, o.az ?? 0.02), out = gap < 0.1;
-  const see = gap >= 0.1;
+// under a desk: down in the knee hole with your back against its panel, the top over your head, looking out of the open side; and if
+// there's room behind it, round and down on your elbows to see out under the panel. Every desk that's been put up with a knee hole
+// (props.knee) gets this once the floor is furnished, wherever it stands: k is in the desk's own axes, its open side -z
+export function kneeHide(floor, g, k) {
+  const { x, z, rot, d, x0, x1, top = 0.72, gap = 0 } = k, at = place(x, z, rot), mid = (x0 + x1) / 2, back = (k.back ?? d / 2 - 0.06);
+  const walk = (p) => { const i = Math.floor(p.x * 5), j = Math.floor(p.z * 5); return g.in(i, j) && g.walk[g.si(i, j)] && (g.clear ? g.clear[g.si(i, j)] / 5 : 1) >= 0.42; };
+  // where you stand to get in: straight out from it, or as near to that as the chair lets you
+  let F = null, best = 9;
+  for (const o of [0, 0.2, -0.2, 0.4, -0.4, 0.6, -0.6, 0.8, -0.8]) for (const s of [0.6, 0.7, 0.8, 0.95, 1.1, 1.25]) { const p = at(mid + o, -d / 2 - s), c = Math.abs(o) * 0.9 + Math.abs(s - 0.7); if (c < best && walk(p)) { best = c; F = p; } }
+  if (!F || x1 - x0 < 0.5) { HIDING_NO.list.push([floor.level, x, z, F ? 'narrow' : 'no way in']); return null; }
+  const eye = k.eye ?? Math.min(0.56, top - 0.25), az = back - 0.17, A = at(mid, az), bk = at(mid, d / 2 + 0.05), e = at(mid, d / 2 + 1.05);
+  const see = gap >= 0.2 && !g.raycast(bk.x, 0.15, bk.z, e.x - bk.x, 0, e.z - bk.z, 1);
+  const box = k.box || [[0, 0, 0, k.w, top + 0.04, d]], obj = outline(box); obj.position.set(x, 0, z); obj.rotation.y = rot; floor.group.add(obj);
+  const n = (v) => Math.round(v * 10);
   return hide(floor, {
-    id, kind: o.kind || 'desk', mat: 'cloth', front: { x: F.x, z: F.z }, at: { x: A.x, y: 0, z: A.z }, eye: eye ?? (see ? gap - 0.055 : 0.52), yaw: wrap(see ? rot + Math.PI : rot), inYaw: wrap(rot + Math.PI), outYaw: wrap(rot),
-    door: false, markR: 0.3, reach: 1.9, fillYaw: wrap(see ? rot + Math.PI : rot), look: { range: see ? 2.75 : 1.35, up: 0.3, down: 0.34, lean: see ? 0 : 0.06, ...look },
-    hit: boxOf(at, -w / 2, -d / 2 - 0.24, w / 2, d / 2 - 0.12, 0.04, o.top || 0.8), out,
+    id: k.id || `d${floor.level}:${n(x)},${n(z)}`, kind: 'desk', mat: 'cloth', front: { x: F.x, z: F.z }, at: { x: A.x, y: 0, z: A.z }, eye, yaw: wrap(rot), inYaw: wrap(rot + Math.PI), outYaw: wrap(rot),
+    door: false, bias: 0.45, reach: 2.3, obj, low: see ? { eye: gap - 0.06, fwd: 0.18 } : null, look: { range: see ? 2.85 : 1.3, up: 0.35, down: 0.55, lean: Math.min(0.1, (x1 - x0) / 2 - 0.2) },
+    hit: boxOf(at, -k.w / 2, -d / 2, k.w / 2, d / 2, 0.04, top + 0.05),
   });
 }
+export const HIDING_NO = { list: [] }; // (tests: desks there's no getting under)
+export function kneesHide(floor) { for (const k of floor.grid.knees || []) kneeHide(floor, floor.grid, k); }
+Floor.furnished = kneesHide; HIDING.no = HIDING_NO.list;

@@ -168,6 +168,7 @@ export class Player {
     cam.position.set(this.pos.x + bobX * cos, this.pos.y + this.eye + bobY + hv * 0.016 - stK * 0.07, this.pos.z - bobX * sin);
     cam.rotation.order = 'YXZ';
     cam.rotation.set(this.pitch + sy + Math.abs(Math.sin(this.phase)) * amp * 0.15 - kk * 0.006 + fl * 0.035 + hv * 0.009 + Math.sin(tt * 1.3) * 0.005 * sw - stK * 0.09, this.yaw + sx - fl * 0.012 + Math.sin(tt * 0.9 + 1.7) * 0.005 * sw, this.roll + fl * 0.01 + Math.sin(tt * 1.1) * 0.009 * sw + stK * 0.05 * ss);
+    if (this.huddle) { const h = this.huddle; cam.position.x += h.x * cos; cam.position.z -= h.x * sin; cam.position.y += h.y; cam.rotation.x += h.pitch; cam.rotation.y += h.yaw; cam.rotation.z += h.roll; } // (shut in somewhere: hiding.js)
     if (fl > 0.01) cam.position.addScaledVector(this.fwd, -fl * 0.05);
     cam.updateMatrixWorld();
     this.fwd.set(0, 0, -1).applyQuaternion(cam.quaternion);

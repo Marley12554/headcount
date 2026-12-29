@@ -12,7 +12,7 @@ import { note, pickup, sign, tween, wait } from '../game/things.js';
 import { coreDressing, emergency, powerTroffers, exitFixture, screen } from './common.js';
 import { pushBox } from '../world/stair.js';
 import { mulberry32 } from '../util.js';
-import { boxHide, deskHide } from './hideouts.js';
+import { boxHide } from './hideouts.js';
 for (const [n, c] of [['black', 0x2b2c2d], ['grey', 0x7d8080], ['white', 0xd8d8d0]]) defineMat('keytag_' + n, () => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6 }));
 import { Door } from '../game/doors.js';
 import { recallSwitch } from './recall.js';
@@ -202,7 +202,7 @@ export const lobby = {
     for (const [a, b] of [[2.0, 5.05], [6.15, 7.0]]) B.box('desk', (a + b) / 2, 0, 13.55, b - a, 0.9, 0.6);
     B.box('desk', 5.6, 0, 13.27, 1.12, 0.9, 0.03); B.box('desk', 5.6, 0.78, 13.55, 1.12, 0.12, 0.6); B.box('laminate', 4.5, 0.9, 13.5, 5.1, 0.04, 0.7);
     g.rasterBox(2.0, 13.2, 7.0, 13.9, 0.94);
-    deskHide(floor, g, { id: 'l-security', x: 5.6, z: 13.56, rot: R180, w: 1.1, d: 0.58, gap: 0, eye: 0.55, stand: 0.7 });
+    P.knee(g, { id: 'l-security', x: 5.6, z: 13.55, rot: R180, w: 1.9, d: 0.68, x0: -0.55, x1: 0.55, top: 0.78, back: 0.265, box: [[0, 0.88, 0, 1.9, 0.06, 0.7], [0.75, 0, 0, 0.4, 0.9, 0.6], [-0.75, 0, 0, 0.4, 0.9, 0.6], [0, 0.78, 0, 1.1, 0.12, 0.6], [0, 0, 0.28, 1.1, 0.9, 0.03]] });
     const monitors = [];
     for (let i = 0; i < 4; i++) {
       const x = 2.8 + i * 1.1;
@@ -343,7 +343,7 @@ export const lobby = {
     for (const x of [35.2, 37.5, 39.8]) {
       B.box('plastic_dark', x, 0.76, DZ + 0.6, 0.5, 0.32, 0.03); B.box('screen_off', x, 0.79, DZ + 0.581, 0.47, 0.27, 0.004); B.box('plastic_dark', x, 0.76, DZ + 0.7, 0.18, 0.02, 0.14);
     }
-    deskHide(floor, g, { id: 'l-reception', x: 37.75, z: DZ + 0.45, rot: R180, w: 1.2, d: 0.8, gap: 0, eye: 0.5, stand: 0.75 });
+    P.knee(g, { id: 'l-reception', x: 37.75, z: DZ + 0.45, rot: R180, w: 1.8, d: 0.8, x0: -0.6, x1: 0.6, top: 0.72, back: 0.38 });
     P.chair(B, g, 36.2, DZ + 1.3, 0.4); P.chair(B, g, 39.0, DZ + 1.5, -2.6);
     B.box('plastic_dark', 40.7, 0.76, DZ + 0.35, 0.22, 0.07, 0.2);
     P.papers(B, 37.8, DZ + 0.5, { n: 4, seed: 3, spread: 0.6, y: 0.762 });

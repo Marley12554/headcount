@@ -9,6 +9,7 @@ const r = await ev(() => {
   const bad = (s, t) => out.push(`FAIL ${s.id} (${s.kind}, ${s.level}): ${t}`);
   const step = (sec, each) => G.game.sim(sec, each, 1 / 60);
   const key = (c) => { G.input.keys[c] = true; G.input.pressed[c] = true; }, up = (c) => { G.input.keys[c] = false; G.input.pressed[c] = false; };
+  for (const n of H.no) out.push('FAIL a desk there\'s no getting under: ' + n.join(' '));
   const flood = {};
   for (const L of [-1, 0, 1, 2, 3]) { const g = G.world.floors.get(L).grid, N = g.SW * g.SH, D = new Uint8Array(N), q = [g.nearestWalkable(...(L === 3 ? [17.5, 20.6] : [24.5, 12.4]), 2)]; D[g.si(...q[0])] = 1; for (let h = 0; h < q.length; h++) for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = q[h][0] + u, b = q[h][1] + v; if (!g.in(a, b)) continue; const i = g.si(a, b); if (D[i] || !g.walk[i]) continue; D[i] = 1; q.push([a, b]); } flood[L] = [g, D]; }
   for (const s of H.spots) {
@@ -17,7 +18,8 @@ const r = await ev(() => {
     let near = false; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (D[g.si(Math.floor(s.front.x * 5) + i, Math.floor(s.front.z * 5) + j)]) near = true; if (!near) bad(s, 'no way there from the lift');
     // aim at it from in front, and from a step to either side
     const e = s.mid; let seen = 0;
-    for (const off of [0, 0.5, -0.5]) { const rx = Math.cos(s.outYaw ?? s.yaw), rz = -Math.sin(s.outYaw ?? s.yaw), x = s.front.x + rx * off, z = s.front.z + rz * off; if (g.blockedAt(Math.floor(x * 5), Math.floor(z * 5))) continue; G.game.tp(x, s.y, z, 0, 0); G.game.aim(e.x, Math.min(e.y, s.y + (s.kind === 'desk' ? 0.4 : 1.3)), e.z); G.interact.cooldown = 0; G.interact.update(0.016); if (G.interact.target === s.item) seen++; else if (!off) bad(s, 'crosshair finds ' + (G.interact.target ? G.interact.target.verb || G.interact.target.hint || 'something else' : 'nothing')); }
+    for (const off of [0, 0.5, -0.5]) { const rx = Math.cos(s.outYaw ?? s.yaw), rz = -Math.sin(s.outYaw ?? s.yaw), x = s.front.x + rx * off, z = s.front.z + rz * off; if (g.blockedAt(Math.floor(x * 5), Math.floor(z * 5))) continue; G.game.tp(x, s.y, z, 0, 0); G.game.aim(e.x, Math.min(e.y, s.y + (s.kind === 'desk' ? 0.4 : 1.3)), e.z); G.interact.cooldown = 0; G.interact.update(0.016); if (s.kind === 'desk') for (const [ax, ay] of [[0, 0.2], [-0.5, 0.6], [0.5, 0.6]]) if (G.interact.target !== s.item) { G.game.aim(e.x + rx * ax, s.y + ay, e.z + rz * ax); G.interact.update(0.016); } /* (a page on it goes first) */ if (G.interact.target === s.item) seen++; else if (!off && s.kind !== 'desk') bad(s, 'crosshair finds ' + (G.interact.target ? G.interact.target.verb || G.interact.target.hint || 'something else' : 'nothing')); }
+    if (!seen) bad(s, 'crosshair never finds it');
     G.flashlight.on = true; G.game.tp(s.front.x, s.y, s.front.z, s.inYaw ?? s.yaw + Math.PI, 0); step(0.1);
     const ev0 = []; if (!H.enter(s)) { bad(s, 'would not let you in'); continue; }
     step(0.3); if (H.state !== 'entering') bad(s, 'state ' + H.state + ' half way in'); step(0.8); if (H.state !== 'in') bad(s, 'state ' + H.state + ' when in');

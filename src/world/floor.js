@@ -193,6 +193,7 @@ export class Floor {
     yield;
     g.buildNav(0.3);
     yield;
+    if (Floor.furnished) Floor.furnished(this);
     if (def.afterBuild) def.afterBuild(this);
     // the thing in the building has no keys either: a room's locked door is a wall to it (stair doors are its own business,
     // see monster.js). Unless a lock has it shut in: then it gets out, and the door locks behind it

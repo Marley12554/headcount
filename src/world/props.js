@@ -173,7 +173,12 @@ export function desk(B, g, x, z, rot, { w = 1.6, d = 0.8, seed = 1, clutter = tr
   }
   B.pop();
   foot(g, x, z, w, d, rot, 0.76);
+  const kr = pedestal ? w / 2 - 0.47 : w / 2 - 0.06;
+  knee(g, { x, z, rot, w, d, x0: -w / 2 + 0.06, x1: kr, top: 0.72, gap: 0.3, box: [[0, 0.7, 0, w, 0.06, d], [-w / 2 + 0.03, 0, 0, 0.04, 0.72, d - 0.06], [pedestal ? w / 2 - 0.23 : w / 2 - 0.03, 0, 0, pedestal ? 0.44 : 0.04, 0.72, d - 0.06], [0, 0.3, d / 2 - 0.05, w - 0.1, 0.4, 0.02]] });
 }
+// a desk you could get down under: kept with the floor, and signed up as a hiding place once everything stands where it stands
+// (levels/hideouts.js). Local: its open side is -z; x0, x1: the knee hole; top: the underside; gap: under the back panel (0: none)
+export function knee(g, k) { if (g) (g.knees || (g.knees = [])).push(k); }
 
 export function chair(B, g, x, z, ry, { seed = 1, coll = true } = {}) {
   B.push(x, 0, z, ry);
@@ -474,8 +479,9 @@ export function lockers(B, g, x, z, rot, { n = 4, mat = 'painted_metal' } = {}) 
   for (let i = 0; i < n; i++) {
     const lx = -w / 2 + 0.2 + i * 0.4;
     B.box(mat, lx, 0, 0, 0.39, 1.9, 0.5);
-    for (let k = 0; k < 5; k++) B.box('steel_dark', lx, 1.45 + k * 0.05, -0.252, 0.2, 0.015, 0.005);
-    B.box('steel', lx + 0.13, 0.95, -0.26, 0.02, 0.1, 0.02);
+    // two short doors, one over the other: a bag and a coat each, no more than that
+    B.box('steel_dark', lx, 0.95, -0.2505, 0.39, 0.012, 0.004);
+    for (const y of [0.98, 0.04]) { for (let k = 0; k < 4; k++) B.box('steel_dark', lx, y + 0.68 + k * 0.045, -0.252, 0.2, 0.012, 0.005); B.box('steel', lx + 0.13, y + 0.4, -0.26, 0.02, 0.1, 0.02); }
   }
   B.pop();
   foot(g, x, z, w, 0.6, rot, 1.9);

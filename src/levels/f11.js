@@ -16,8 +16,8 @@ import { jamDoor } from './jam.js';
 import { mulberry32, clamp, easeInOut } from '../util.js';
 import { boarded, brokenOut } from './patch.js';
 import { STAIRS } from '../world/mapdraw.js';
-import { lockerHide, cupboardHide, deskHide } from './hideouts.js';
-import { hide } from '../game/hiding.js';
+import { lockerHide, cupboardHide } from './hideouts.js';
+import { hide, outline } from '../game/hiding.js';
 
 const FN = 0, FS = Math.PI, FE = -Math.PI / 2, FW = Math.PI / 2;
 const H = 2.8;
@@ -430,8 +430,9 @@ function boardsHide(floor, B, g, wx, z) {
   for (const [dz, n] of [[-0.62, 5], [0.6, 4]]) for (let i = 0; i < n; i++) { B.push(wx + foot + i * 0.017, 0, z + dz + (i % 2) * 0.03, FE); B.box('wall_reno_fin', 0, 0.004, 0, 1.2, 2.4, 0.014, 0, 0.27); B.pop(); }
   B.box('plywood', wx + foot + 0.16, 0, z, 0.09, 0.09, 2.5); // the batten that keeps their feet
   g.rasterBox(wx, z - 1.3, wx + 0.95, z + 1.25, 2.3);
+  const all = outline([[wx + 0.44, 0, z, 0.88, 2.33, 2.5]]); floor.group.add(all);
   hide(floor, { id: 'p-boards', kind: 'boards', mat: 'cloth', front: { x: wx + 0.72, z: z + 2.0 }, at: { x: wx + 0.33, y: 0, z: z + 0.35 }, eye: 0.82, yaw: Math.PI, inYaw: 0, outYaw: Math.PI, door: false, markR: 0.3, reach: 1.9,
-    look: { range: 0.95, up: 0.3, down: 0.4, lean: 0.07 }, hit: [wx, 0.05, z + 1.0, wx + 0.75, 1.7, z + 1.4] });
+    look: { range: 0.95, up: 0.3, down: 0.4, lean: 0.07 }, obj: all, hit: [wx, 0.05, z + 1.0, wx + 0.75, 1.7, z + 1.4] });
 }
 function hardHat(B, x, y, z, mat, ry) {
   const geo = new THREE.SphereGeometry(0.13, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2);

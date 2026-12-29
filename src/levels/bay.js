@@ -164,7 +164,7 @@ export function buildBay(floor, B, g) {
   B.push(37.0, 0, 30.5, 0.35); B.box('painted_metal', 0, 0, 0, 1.0, 0.018, 1.18); for (const e of [-1, 1]) { B.box('steel', e * 0.485, 0.018, 0, 0.03, 0.006, 1.18); B.box('steel', 0, 0.018, e * 0.575, 1.0, 0.006, 0.03); B.box('steel_dark', e * 0.28, 0.018, 0, 0.03, 0.03, 0.16); } B.pop();
 
   // ---- the office
-  P.desk(B, g, 34.6, 31.42, W, { seed: 12, w: 1.1, monitor: false }); // under the counter
+  P.desk(B, g, 34.6, 31.42, EE, { seed: 12, w: 1.1, monitor: false }); // under the counter
   P.filing(B, g, 31.0, 28.9, N, { h: 1.3 }); P.filing(B, g, 31.45, 28.9, N, { h: 1.3 });
   // behind the partition: somebody has been sleeping here
   B.box('steel_dark', 33.9, 0.3, 34.98, 1.95, 0.04, 0.72); for (const [x, z] of [[33.0, 34.68], [34.8, 34.68], [33.0, 35.28], [34.8, 35.28]]) B.box('steel_dark', x, 0, z, 0.04, 0.3, 0.04);

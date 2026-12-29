@@ -11,6 +11,7 @@ import { damp } from '../util.js';
 import { KEYS, keySvg, keyWords, doorNeeds } from './keycolors.js';
 
 const maskMat = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false, side: THREE.DoubleSide });
+const WHITE = new THREE.Color(1, 1, 1), WARM = new THREE.Color(1.0, 0.93, 0.7);
 const _b = new THREE.Box3(), _v = new THREE.Vector3(), _c = new THREE.Vector3();
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -64,7 +65,8 @@ export class Highlight {
     if (!show && this.k < 0.02) this.setTarget(null);
     const U = G.renderer.uniforms;
     U.hlOn.value = this.obj && this.meshes.length ? this.k : 0;
-    U.hlPulse.value = 0.5 + 0.5 * Math.sin(G.t * 4.2);
+    // (somewhere to hide: a plain white line, steady, all the way round it)
+    const sp = !!(this.cur && this.cur.spot); U.hlPulse.value = sp ? 1 : 0.5 + 0.5 * Math.sin(G.t * 4.2); U.hlCol.value.copy(sp ? WHITE : WARM);
     const ui = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui')) || 1;
     const th = 2.4 * ui;
     U.hlPx.value.set(th / view.w, th / view.h);
