@@ -58,7 +58,7 @@ export function ribbon(g, at, line, thick, rgb, alpha, layers = 7, N = 30) {
 export class Ring {
   constructor() {
     const c = this.c = document.createElement('canvas'); c.id = 'soundRing'; const hud = document.getElementById('hud'); hud.insertBefore(c, hud.firstChild); this.g = c.getContext('2d');
-    this.marks = []; this.heard = []; this.seed = 1; this.shown = false; this.knew = -9; this.t0 = 0;
+    this.marks = []; this.heard = []; this.seed = 1; this.shown = false; this.knew = -9; this.t0 = 0; this.R = 0; this.capT = 0; this.capTop = 1e9;
   }
   remove() { this.c.remove(); this.marks = []; }
   // ---------- what's heard ----------
@@ -111,22 +111,26 @@ export class Ring {
     const t = G.t, dt = clamp(t - this.t0, 0, 0.2); this.t0 = t; if (!(G.state === 'play' || G.state === 'cut')) { this.marks.length = 0; this.heard.length = 0; }
     for (let i = this.marks.length - 1; i >= 0; i--) if (t > this.marks[i].end + 1.1 || t < this.marks[i].born - 5) this.marks.splice(i, 1);
     const live = this.marks.filter((m) => t >= m.pulses[0].t); if (!live.length) { if (this.shown) { this.shown = false; this.c.style.display = 'none'; } return; }
-    const H = document.documentElement.clientHeight || innerHeight, R = H * 0.3, k = (H / 375) ** 0.75, w = Math.ceil(R + 34 * k) * 2, dpr = Math.min(2, devicePixelRatio || 1);
+    const H = document.documentElement.clientHeight || innerHeight, R0 = H * 0.28, k = (H / 375) ** 0.75, w = Math.ceil(R0 + 34 * k) * 2, dpr = Math.min(2, devicePixelRatio || 1);
     if (this.w !== w || this.dpr !== dpr) { this.w = w; this.dpr = dpr; this.c.width = this.c.height = w * dpr; this.c.style.width = this.c.style.height = w + 'px'; this.c.style.margin = `${-w / 2}px 0 0 ${-w / 2}px`; }
-    if (!this.shown) { this.shown = true; this.c.style.display = 'block'; }
-    const g = this.g; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, w); const V = { g, c: w / 2, R, H, k, t }, e = G.cam ? G.cam.position : G.player.pos, yaw = this.facing();
+    if (!this.shown) { this.shown = true; this.c.style.display = 'block'; this.R = 0; }
+    const g = this.g; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, w); const V = { g, c: w / 2, R: R0, k, t }, e = G.cam ? G.cam.position : G.player.pos, yaw = this.facing();
     // the bearing of each, out in the world: turning your head moves the mark at once, and when the thing itself has moved it slides over.
     // (Right on top of you there's no saying which way: it stays where it was, and spreads)
     for (const m of live) { const x = m.x - e.x, z = m.z - e.z, h = m.near = Math.hypot(x, z), b = Math.atan2(x, -z); if (m.b === undefined) m.b = b; else if (h > 0.6) m.b += this.turn(b - m.b) * (1 - Math.exp(-dt / 0.07)); }
+    const now = (m) => m.q * (t > m.end ? 0.2 : 1); // (what's sounding still, before what's only fading)
     // the strongest few. What would sit on top of something stronger isn't drawn
-    live.sort((a, b) => (b.hot ? 1 : 0) - (a.hot ? 1 : 0) || (b.beast ? 1 : 0) - (a.beast ? 1 : 0) || b.q - a.q); const put = [];
+    live.sort((a, b) => (b.hot ? 1 : 0) - (a.hot ? 1 : 0) || (b.beast ? 1 : 0) - (a.beast ? 1 : 0) || now(b) - now(a)); const put = [];
     for (const m of live) { if (put.length >= 5) break; const a = this.turn(m.b - yaw); if (put.some((q) => Math.abs(this.turn(q[1] - a)) < 0.2)) continue; put.push([m, a]); }
+    // words up at the foot of the screen, and something behind you: the whole circle draws in a little, still a circle, and clear of them
+    if (t > this.capT || t < this.capT - 1) { this.capT = t + 0.2; this.capTop = 1e9; for (const id of ['ptalk', 'youtalk', 'caption', 'hotName']) { const q = document.getElementById(id); if (q && q.classList.contains('show') && !q.classList.contains('gone')) { const b = q.getBoundingClientRect(); if (b.height) this.capTop = Math.min(this.capTop, b.top); } } }
+    const to = put.some(([, a]) => Math.abs(a) > 1.9) ? clamp(this.capTop - H / 2 - 17 * k, H * 0.17, R0) : R0; this.R = this.R ? this.R + (to - this.R) * (1 - Math.exp(-dt / 0.1)) : to; V.R = this.R;
     for (const [m, a] of put) this.wave(V, m, a); for (const [m, a] of put) this.icon(V, m, a);
   }
   // the wave: as long and thick as the sound is loud, swelling and sinking with it, and rippling outward along the circle from its middle
   wave(V, m, a) {
-    const { g, c, R, k, t } = V, e = this.level(m, t), rel = clamp(e / Math.max(0.02, m.q)); if (rel < 0.02) return; const q = 0.2 + 0.8 * m.q, S = m.seed, near = clamp(1 - m.near / 2), soft = m.soft;
-    const half = (0.36 + 0.26 * q) * (0.8 + 0.2 * rel) * (1 + 0.25 * soft + 0.7 * near), body = (3.8 + 7.2 * q) * k * (0.55 + 0.45 * rel) * (1 + 0.5 * soft), al = (0.48 + 0.4 * q) * rel ** 0.6 * (1 - 0.3 * soft), rgb = m.hot ? HOT : WHITE;
+    const { g, c, R, k, t } = V, e = this.level(m, t), rel = Math.sqrt(clamp(e / Math.max(0.02, m.q))); if (rel < 0.08) return; const q = 0.2 + 0.8 * m.q, S = m.seed, near = clamp(1 - m.near / 2), soft = m.soft;
+    const half = (0.36 + 0.26 * q) * (0.8 + 0.2 * rel) * (1 + 0.25 * soft + 0.7 * near), body = (5 + 7.5 * q) * k * (0.55 + 0.45 * rel) * (1 + 0.5 * soft), al = (0.62 + 0.3 * q) * clamp((rel - 0.08) / 0.5) * (1 - 0.25 * soft), rgb = m.hot ? HOT : WHITE;
     const at = (u, r) => { const b = a + u * half; return [c + Math.sin(b) * (R + r), c - Math.cos(b) * (R + r)]; }, run = (u, s, f) => wave(s, Math.abs(u) * f - t * 3.2 + (u < 0 ? 40 : 0) + 900) - 0.5, amp = (0.5 + 2.6 * q * rel) * k * (1 - 0.6 * soft);
     ribbon(g, at, () => 0, () => body * 1.5, [0, 0, 0], al * 0.3, 4, 20); // (a breath of shadow, or it's lost on a pale wall)
     const n = q > 0.62 ? 3 : 2; for (let j = 0; j < n; j++) ribbon(g, at, (u) => run(u, S + j * 97, 3.6) * amp * 2 * (j ? 1.5 : 0.5), (u) => body * (j ? 0.62 : 1) * (0.75 + run(u, S + j * 31 + 7, 5) * (0.3 + 0.7 * q) * (1 - soft)), rgb, al * (j ? 0.45 : 0.72));
