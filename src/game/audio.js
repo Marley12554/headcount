@@ -11,6 +11,7 @@ import { cricketPatch } from './crickets.js';
 import { MoSound } from './mosound.js';
 import { toYou } from './carry.js';
 import { renderDoor } from './doorsnd.js';
+import { CreakBank } from './creakbank.js';
 import { StepBank } from './stepbank.js';
 import { shaftIR } from './space.js';
 import { audioSessionType } from './pwa.js';
@@ -203,7 +204,7 @@ export class Audio {
     this.curRev = 'outside'; this.revSide = 0; this.revWet = 0.25;
     this.listener = ctx.listener;
     this.startAmbience();
-    this.mo = new MoSound(this); this.feet = new StepBank(this);
+    this.mo = new MoSound(this); this.feet = new StepBank(this); this.hinges = new CreakBank(this);
   }
   // the sound running again, if it isn't and the game is in view
   wake() { if (this.ok && !this.away && !document.hidden && this.ctx.state !== 'running' && this.ctx.state !== 'closed') this.ctx.resume().catch(() => {}); }
@@ -698,9 +699,11 @@ const SOUNDS = {
   },
   // a door: its handle and hinges ('open'), the hinges alone ('swing'), or home and latched ('shut'). See doorsnd.js
   door(d, t, o) {
-    const T = o.dur ?? 0.9, long = T > 1.3 ? 1.7 : T > 0.72 ? 1.05 : 0.6, key = `${o.kind}${o.what}${o.quiet ? 'q' : ''}${o.what === 'shut' ? '' : long}`, pools = this.doorPools || (this.doorPools = new Map());
+    if (o.what !== 'shut') this.hinges.play(d, t + (o.what === 'open' ? 0.13 : 0.01), o.kind, o.dur ?? 0.9, o.quiet ? 0.5 : 1);
+    if (o.what === 'swing') return;
+    const key = `${o.kind}${o.what}${o.quiet ? 'q' : ''}`, pools = this.doorPools || (this.doorPools = new Map());
     let p = pools.get(key), i; if (!p) pools.set(key, p = { bufs: [], last: -1 });
-    if (p.bufs.length < 5) { const sr = this.ctx.sampleRate, x = renderDoor(sr, o.kind, o.what, { dur: long, quiet: o.quiet }), b = this.ctx.createBuffer(1, x.length, sr); b.copyToChannel(x, 0); i = p.bufs.push(b) - 1; } else { i = Math.floor(Math.random() * (p.bufs.length - 1)); if (i >= p.last) i++; }
+    if (p.bufs.length < 5) { const sr = this.ctx.sampleRate, x = renderDoor(sr, o.kind, o.what, { quiet: o.quiet }), b = this.ctx.createBuffer(1, x.length, sr); b.copyToChannel(x, 0); i = p.bufs.push(b) - 1; } else { i = Math.floor(Math.random() * (p.bufs.length - 1)); if (i >= p.last) i++; }
     p.last = i; const s = this.src(p.bufs[i], false, rr(0.94, 1.06)); s.connect(d); s.start(t);
   },
   // getting into somewhere to hide, and out (hiding.js). mat: what it's made of; hard: in a hurry
@@ -714,7 +717,7 @@ const SOUNDS = {
     this.clicks(d, t, 2, { spread: 0.03, f: metal ? 2300 * r() : 1500 * r(), vol: 0.4 * v });
     if (metal) { this.noiseBurst(d, t + 0.02, { dur: 0.11, f: 420 * r(), q: 2.2, vol: 0.5 * v }); this.noiseBurst(d, t + 0.03, { dur: 0.16, f: 900 * r(), q: 1.6, vol: 0.18 * v, buf: this.pink }); }
     else this.noiseBurst(d, t + 0.02, { dur: 0.07, f: 420 * r(), q: 1, vol: 0.75 * v });
-    this.creak(d, t + 0.05, { dur: o.hard ? 0.22 : 0.42, f: (metal ? 210 : 130) * r(), vol: 0.09 * (o.hard ? 1 : 0.7), jitter: 0.6, bp: (metal ? 1500 : 800) * r() });
+    this.hinges.play(d, t + 0.05, metal ? 'gate' : 'exec', o.hard ? 0.28 : 0.45, 0.35 * (o.hard ? 1 : 0.7));
   },
   hideShut(d, t, o) {
     const v = o.hard ? 1.05 : 0.6, r = () => 0.92 + Math.random() * 0.16;
@@ -785,11 +788,12 @@ const SOUNDS = {
     this.noiseBurst(d, t, { dur: 0.4, f: 4000, q: 0.4, vol: 1 }); this.thump(d, t, { f: 90, vol: 0.6, dur: 0.15 });
     for (let i = 0; i < 40; i++) this.tone(d, t + 0.05 + Math.random() * 1.4, { f: 2500 + Math.random() * 6000, dur: 0.05 + Math.random() * 0.15, vol: 0.06 + Math.random() * 0.08, type: 'triangle' });
   },
-  creak(d, t, o) { this.creak(d, t, { dur: o.dur || 0.45, f: o.f || 150, vol: 0.3, jitter: 0.7, bp: 1100 }); },
-  pry(d, t, o) { this.creak(d, t, { dur: o.dur || 1.5, f: 60, vol: 0.4, jitter: 1, bp: 1400 }); this.clicks(d, t, 4, { spread: 0.3, f: 1500, vol: 0.4 }); },
+  // metal giving under a load, or a tight hinge (creakbank.js)
+  creak(d, t, o) { this.hinges.play(d, t, 'steel', o.dur || 0.45, 0.42); },
+  pry(d, t, o) { this.hinges.play(d, t, 'fire', o.dur || 1.5, 0.6); this.clicks(d, t, 4, { spread: 0.3, f: 1500, vol: 0.4 }); },
   pop(d, t) { this.thump(d, t, { f: 70, vol: 1, dur: 0.3 }); this.noiseBurst(d, t, { dur: 0.15, f: 2500, q: 0.8, vol: 0.8 }); this.tone(d, t, { f: 900, dur: 0.4, vol: 0.12, type: 'triangle' }); },
   drywall(d, t) { for (let i = 0; i < 6; i++) { this.thump(d, t + Math.random() * 0.3, { f: 70 + Math.random() * 40, vol: 0.6, dur: 0.15 }); this.noiseBurst(d, t + Math.random() * 0.4, { dur: 0.3, f: 1200, q: 0.5, vol: 0.4 }); } for (let i = 0; i < 12; i++) this.noiseBurst(d, t + 0.3 + Math.random() * 1.2, { dur: 0.03, f: 3000, q: 1, vol: 0.12 }); },
-  valve(d, t, o) { this.creak(d, t, { dur: o.dur || 1, f: 300, vol: 0.2, jitter: 0.3, bp: 2200 }); },
+  valve(d, t, o) { this.hinges.play(d, t, 'gate', o.dur || 1, 0.5); },
   gurgle(d, t, o) { for (let i = 0; i < 30; i++) this.tone(d, t + Math.random() * (o.dur || 3), { f: 150 + Math.random() * 300, f2: 300 + Math.random() * 400, dur: 0.06, vol: 0.12 }); this.noiseBurst(d, t, { dur: o.dur || 3, f: 500, q: 1, vol: 0.12, a: 0.5, curve: 'lin', buf: this.pink }); },
   // a limit switch's sounder: two low, soft notes
   limit(d, t) { for (const [k, f] of [[0, 520], [0.2, 415]]) this.tone(d, t + k, { f, dur: 0.17, vol: 0.13, type: 'triangle' }); },

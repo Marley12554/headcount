@@ -184,7 +184,7 @@ export function boarded(floor, wc, X, zc, { opened, knock }) {
 
   // ---------------- doing it ----------------
   // w: how far back the bar is. sw: a swing on its way in (0 to 1), then back out. lean: how hard you're pulling
-  let w = 0, sw = -1, pow = 0, spot = 0, ang = 0, lean = 0, ripT = 0, letGo = false, doneT = 0, hid = 0, creakT = 0, kick = 0, held = READY;
+  let w = 0, sw = -1, pow = 0, spot = 0, ang = 0, lean = 0, ripT = 0, letGo = false, doneT = 0, hid = 0, creakT = 0, creaks = 0, kick = 0, held = READY;
   const REACH = 0.55;
   function hit() {
     const [sx, sy] = SPOTS[spot % SPOTS.length]; spot++;
@@ -209,7 +209,7 @@ export function boarded(floor, wc, X, zc, { opened, knock }) {
       if (go) { w = Math.min(1, w + dt / REACH); } else if (w > 0) { if (away) w = Math.max(0, w - dt / 0.3); else if (w > 0.12) { pow = w; sw = 0; G.audio.play('swing', { pos: wp, vol: 0.15 + w * 0.4 }); } else w = Math.max(0, w - dt / 0.3); }
     } else if (wc.p < PULLS) {
       if (ripT > 0) ripT -= dt;
-      else if (go) { lean = Math.min(1, lean + dt / 0.85); creakT -= dt; if (creakT <= 0) { creakT = 0.3; G.audio.play('creak', { pos: wp, vol: 0.22 + lean * 0.3, f: 130 + lean * 90 }); G.noise(wp.x, wp.y, wp.z, 8, 'drywall'); } at.shake = Math.max(at.shake, 0.0015 + lean * 0.003); if (lean >= 1) rip(); }
+      else if (go) { lean = Math.min(1, lean + dt / 0.85); creakT -= dt; if (creakT <= 0) { creakT = 0.3; if (creaks++ % 3 === 0) G.audio.play('creak', { pos: wp, vol: 0.22 + lean * 0.3, dur: 0.95 }); G.noise(wp.x, wp.y, wp.z, 8, 'drywall'); } at.shake = Math.max(at.shake, 0.0015 + lean * 0.003); if (lean >= 1) rip(); }
       else lean = Math.max(0, lean - dt / 0.35);
     }
     kick = damp(kick, 0, 9, dt);
