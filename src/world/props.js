@@ -116,7 +116,7 @@ function drawPoster(c, w, h, kind) {
     c.font = '18px Arial'; c.fillStyle = '#eee'; c.fillText('This generator starts', w / 2, 236); c.fillText('without warning.', w / 2, 260);
   } else if (kind === 'index') {
     c.fillStyle = '#f4f4f0'; c.fillRect(0, 0, w, h);
-    c.fillStyle = '#163b5c'; c.fillRect(0, 0, w, 60); c.fillStyle = '#fff'; c.font = 'bold 22px Arial'; c.textAlign = 'left'; c.fillText('TEAM INDEX — WEEK 41', 12, 38);
+    c.fillStyle = '#163b5c'; c.fillRect(0, 0, w, 60); c.fillStyle = '#fff'; c.font = 'bold 19px Arial'; c.textAlign = 'left'; c.fillText('TEAM INDEX — WEEK 41', 12, 38);
     c.font = '15px Courier New'; c.fillStyle = '#222';
     const rows = [['CLAIMS A', '98.7'], ['CLAIMS B', '99.1'], ['INTAKE', '97.9'], ['RECORDS', '99.4'], ['IT', '96.2'], ['FACILITIES', '99.0'], ['EXEC', '100.0']];
     rows.forEach((rw, i) => { c.fillText(rw[0], 14, 100 + i * 30); c.fillText(rw[1], 190, 100 + i * 30); c.fillStyle = '#7aa0c0'; c.fillRect(14, 106 + i * 30, (parseFloat(rw[1]) - 95) * 40, 4); c.fillStyle = '#222'; });

@@ -365,6 +365,10 @@ export function label(text, {
   ctx.fillStyle = fg; ctx.font = font; ctx.textBaseline = 'middle'; ctx.textAlign = align;
   const ls = lines || [text];
   const lh = h / (ls.length + 0.0);
+  // never wider than what it's printed on, with a margin: a long one is set smaller (one too long just ran off both edges, "DIESEL
+  // FILL . TANK" with its 1 gone). tools/signfit.mjs reads every sign there is
+  const wide = Math.max(...ls.map((l) => ctx.measureText(l).width)), room = w - 2 * Math.max(border ? 12 : 0, Math.min(pad, w * 0.035));
+  if (wide > room) ctx.font = font.replace(/([\d.]+)px/, (_, n) => (n * room / wide).toFixed(2) + 'px');
   ls.forEach((l, k) => {
     const x = align === 'center' ? w / 2 : align === 'left' ? pad : w - pad;
     ctx.fillText(l, x, lh * (k + 0.5));

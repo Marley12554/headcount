@@ -109,7 +109,7 @@ export function buildBay(floor, B, g) {
   P.stackShelf(B, g, 44.0, 28.98, 0, { len: 4, h: 2.0, d: 0.6, seed: 77 });
   // the diesel tank's fill point, by the shutter: a capped coupling on the end of the line that runs to it (b2.js)
   B.cyl('steel_dark', 46.4, 1.02, 28.95, 0.06, 0.06, 0.1, 16); B.cyl('steel', 46.4, 1.0, 29.03, 0.055, 0.055, 0.14, 16, Math.PI / 2); B.cyl('door_fire', 46.4, 1.0, 29.12, 0.065, 0.065, 0.05, 16, Math.PI / 2);
-  sign(B, 'DIESEL FILL · TANK 1', 46.4, 1.55, 28.61, 0, 0.42, 0.12, { bg: '#c9a227', fg: '#141414' });
+  sign(B, '', 46.72, 1.5, 28.61, 0, 0.36, 0.17, { lines: ['DIESEL FILL', 'TANK 1'], bg: '#c9a227', fg: '#141414' }); // (beside the pipe, not behind it)
   sign(B, 'CHOCK WHEELS  ·  ENGINE OFF', 42.4, 2.05, 35.37, N, 1.3, 0.13, { bg: '#c9a227', fg: '#141414' });
   P.extinguisher(B, 39.2, 1.0, 28.62, 0);
 
