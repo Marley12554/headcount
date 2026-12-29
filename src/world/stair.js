@@ -172,6 +172,15 @@ export class Stairwell {
           B.box('steel_dark', xx, y + 2, S.mid + 0.02, 0.05, 1.04, 0.05);
         }
       }
+      // the top landing: no flight goes up from it, so its whole edge past the head of the last flight is a drop, over the well and
+      // on to the wall. The rail carries on across it (you were stopped there, but by nothing you could see)
+      else {
+        const z = S.land - 0.02, a = S.wx0 - 0.03, m = S.wx1 + 0.03, b = S.x1;
+        B.pipe('steel_dark', [a, y + 1.0, z], [b, y + 1.0, z], 0.025, 6);
+        for (const xx of [a, m]) B.box('steel_dark', xx, y, z, 0.05, 1.04, 0.05);
+        for (const [p, q] of [[a, m], [m, b]]) { const n = Math.max(1, Math.round((q - p) / 0.2)); for (let k = 1; k < n; k++) B.box('steel_dark', p + (q - p) * k / n, y, z, 0.018, 1.0, 0.018); }
+        B.cyl('steel_dark', b - 0.004, y + 1.0, z, 0.045, 0.045, 0.008, 12, 0, 0, Math.PI / 2); // (its flange on the wall)
+      }
       // big number on east wall facing the door
       const nm = new THREE.MeshStandardMaterial({ map: numberTex(L), transparent: true, roughness: 0.9, depthWrite: false });
       B.plane(nm, S.x1 - 0.005, y + 1.75, this.id === 'B' && L === 0 ? 19.2 : 19.9, 0.95, 0.95, -Math.PI / 2); // (beside the exit door, where there is one)
