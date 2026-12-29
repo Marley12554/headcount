@@ -9,6 +9,9 @@ import { STAIR, STAIRS, ELEV, FOOT, stairAt } from './mapdraw.js';
 export { FOOT };
 import { clamp } from '../util.js';
 import { ducks } from './shutter.js';
+import { HEAD } from '../game/doors.js';
+import { SD } from './stair.js';
+import { stairSolid } from '../monster/nav.js';
 
 // is (x, z) inside the building at this level? (a level with no floor built has the tower's own outline)
 export const inFoot = (x, z, L = 0) => { const f = G.world && G.world.floors.get(L); return f ? f.inside(x, z) : x > FOOT.x0 && x < FOOT.x1 && z > FOOT.z0 && z < FOOT.z1; };
@@ -39,6 +42,7 @@ export class World {
     this.elev = null; this.ext = null; this.shell = null;
     this.special = null; // forced zone (plenum crawl, gondola)
     this.visLevels = new Set();
+    this.farLevels = new Set(); // seen through a stair door that stands open on another landing than yours
     this.peekLevels = new Set(); // seen only through a shut stair door's window (a stairwell's own .peek is the same for it)
     this.stairVis = false; this.carVis = false; this.extVis = true;
   }
@@ -129,12 +133,34 @@ export class World {
     const k = Math.min(1, Math.max(0, (PEEK1 - dist) / (PEEK1 - PEEK0)));
     return { k, inView, rect };
   }
+  // through a stair door standing open on another landing than yours: where the doorway is on the screen, and whether any of it is to
+  // be seen past the concrete between. (Only the floor of the landing you were nearest to used to be drawn, so an open doorway half a
+  // flight up or down was a black hole, but for the patch of it behind the leaf's window: "a pitch black door to another floor")
+  through(d) {
+    const T = d.stair.place, e = G.player.eyePos(_e), y0 = d.level * 4, x = T.X(STAIR.x0), z0 = T.Z(SD.a0), z1 = T.Z(SD.a1);
+    const cam = G.cam, rect = [1, 1, -1, -1]; cam.updateMatrixWorld(); let front = 0, cut = false;
+    for (const y of [y0, y0 + HEAD]) for (const z of [z0, z1]) {
+      _c.set(x, y, z).applyMatrix4(cam.matrixWorldInverse); if (_c.z > -0.06) { cut = true; continue; }
+      front++; _c.applyMatrix4(cam.projectionMatrix);
+      rect[0] = Math.min(rect[0], _c.x - 0.02); rect[1] = Math.min(rect[1], _c.y - 0.02); rect[2] = Math.max(rect[2], _c.x + 0.02); rect[3] = Math.max(rect[3], _c.y + 0.02);
+    }
+    let seen = false;
+    if (front) {
+      if (cut) { rect[0] = rect[1] = -1; rect[2] = rect[3] = 1; }
+      if (rect[0] < 1 && rect[2] > -1 && rect[1] < 1 && rect[3] > -1) for (let j = 0; j < 6 && !seen; j++) for (let i = 0; i < 4 && !seen; i++) {
+        const px = x - T.out * 0.03, py = y0 + 0.06 + (HEAD - 0.1) * j / 5, pz = z0 + (z1 - z0) * (0.04 + 0.92 * i / 3), n = Math.ceil(Math.hypot(px - e.x, py - e.y, pz - e.z) / 0.12); seen = true;
+        for (let q = 1; q < n; q++) { const t = q / n; if (stairSolid(e.x + (px - e.x) * t, e.y + (py - e.y) * t, e.z + (pz - e.z) * t)) { seen = false; break; } }
+      }
+    }
+    d.seenT = seen ? 0.25 : Math.max(0, (d.seenT || 0) - 1 / 60); // (and a moment longer, so the last sliver of it doesn't flicker)
+    return d.seenT > 0 && front ? rect : null;
+  }
   // the bay's shutter is up (or a hand's width off the floor) and you're somewhere you could see through under it
   throughWay(p) { const w = this.ext && this.ext.way; return !!w && w.k > 0.01 && p.x > 35 && p.x < 58 && p.z > 6 && p.z < 37 && (p.x > w.x || p.y < -2); }
   updateVisibility() {
     const p = G.player, zone = p.zone;
     const vis = this.visLevels; vis.clear();
-    this.peekLevels.clear(); for (const s of this.stairs) { s.vis = false; s.peek = 0; }
+    this.peekLevels.clear(); this.farLevels.clear(); for (const s of this.stairs) { s.vis = false; s.peek = 0; }
     let carVis = false, extVis = false, shellVis = false;
     const k = zone ? zone.kind : 'outside';
     const pl = Math.round(p.pos.y / 4);
@@ -155,9 +181,16 @@ export class World {
         const d = S.door(pl);
         if (d && d.openAmt > 0.003) { vis.add(pl); if (pl >= 0) extVis = true; if (pl === ROOF) shellVis = true; }
       }
+      // through the doors standing open on the other landings
+      const far = this.farLevels;
+      for (const [L, d] of S.doors) {
+        if (vis.has(L) || d.openAmt <= 0.003 || !this.floors.has(L)) { d.seenT = 0; continue; }
+        const rect = this.through(d); if (!rect) { d.setPeek(0); continue; }
+        vis.add(L); far.add(L); this.floors.get(L).group.userData.rect = rect; d.setPeek(1); if (L >= 0) extVis = true; if (L === ROOF) shellVis = true;
+      }
       // through the windows of the doors on the landings just above and below
       for (const L of new Set([Math.floor((p.pos.y + 1) / 4), Math.ceil((p.pos.y + 1) / 4)])) {
-        const d = S.door(L); if (!d || !d.dark) continue;
+        const d = S.door(L); if (!d || !d.dark || far.has(L) || (d.openAmt > 0.003 && !vis.has(L))) continue;
         const open = vis.has(L), q = open || !this.floors.has(L) ? null : this.peek(d, zone);
         d.setPeek(open ? 1 : q ? q.k : 0);
         if (q) { this.peekLevels.add(L); this.floors.get(L).group.userData.rect = q.rect; if (q.inView) { vis.add(L); if (L === ROOF) extVis = shellVis = true; } } // not the grounds outside: that's the far side of the floor's own windows
@@ -178,7 +211,7 @@ export class World {
       for (const L of vis) if (Math.abs(this.elev.y - L * 4) < 3.9) carVis = true;
     }
     // what's only seen through a small window is drawn last, and only inside the window's own patch of the screen
-    for (const [L, f] of this.floors) { f.group.visible = vis.has(L); this.drawLast(f.group, this.peekLevels.has(L)); }
+    for (const [L, f] of this.floors) { f.group.visible = vis.has(L); this.drawLast(f.group, this.peekLevels.has(L) || this.farLevels.has(L)); }
     for (const s of this.stairs) {
       this.drawLast(s.group, s.peek > 0);
       s.group.visible = s.vis;

@@ -199,7 +199,8 @@ export class LightPool {
       if (d2 > far * far) { fx.dfade = 0; continue; }
       const kd = Math.min(1, Math.max(0, (far - Math.sqrt(d2)) / (far * 0.5)));
       fx.dfade = kd * kd * (3 - 2 * kd);
-      scored.push([fx, fx.intensity * fx.view / (d2 + 4)]);
+      // (a room seen through a doorway half a flight off gives way to the lamps on the stairs you're on)
+      scored.push([fx, fx.intensity * fx.view / (d2 + 4) * (G.world && !fx.stair && G.world.farLevels.has(fx.level) ? 0.5 : 1)]);
     }
     scored.sort((a, b) => b[1] - a[1]);
     const want = scored.slice(0, this.lights.length).map((s) => s[0]);
@@ -209,7 +210,7 @@ export class LightPool {
     // only just made it gives almost nothing, and it grows smoothly as you walk toward it, so the lighting
     // changes with where you are, never in steps. The glowing fixture itself is lit at every distance.
     const cut = scored.length > this.lights.length ? scored[this.lights.length][1] : 0;
-    for (const [fx, sc] of scored) { const k = cut > 0 ? Math.min(1, Math.max(0, sc / cut - 1)) : 1; fx.share = k * k * (3 - 2 * k); }
+    for (const [fx, sc] of scored) { const k = cut > 0 ? Math.min(1, Math.max(0, sc / cut - 1)) : 1; const sh = k * k * (3 - 2 * k); fx.share = fx.share === undefined ? sh : damp(fx.share, sh, 8, dt); } // (eased: what's above the cut changes all at once when a room comes into view)
     // keep lights already assigned to wanted fixtures
     const free = [];
     for (const L of this.lights) {
