@@ -61,6 +61,7 @@ export const input = {
   // the left button goes down. At work done by hand what it's on is settled there and then, by where the cursor is as it goes
   // down: a flick of the mouse before the next frame doesn't make it a click on something else
   click() {
+    if (this.wheelUp) { this.clicked = true; return; } // (it's for Clyde's wheel, not what's behind it)
     if (this.workTouch && this.workAt) {
       const [x, y] = this.workAt();
       if (this.onX && this.onX(x, y)) { this.workBack = true; return; }
@@ -102,7 +103,7 @@ export const input = {
   // fullscreen in Chrome or Edge: Ctrl with W, T or N comes to the
   // game instead of closing the tab or opening another. The browser lets go of them itself on leaving fullscreen
   lockKeys() {
-    try { const k = navigator.keyboard; if (k && k.lock) k.lock(['KeyW', 'KeyT', 'KeyN']).catch(() => {}); } catch (e) { /* not in this browser */ }
+    try { const k = navigator.keyboard; if (k && k.lock) k.lock(['KeyW', 'KeyT', 'KeyN', 'KeyR', 'KeyQ']).catch(() => {}); } catch (e) { /* not in this browser */ }
   },
   // the cursor over the hands-on jobs goes by the look setting too, but no faster than 10 did: past that you can't stop on anything
   curSens() { return Math.min(4, this.sens || 1); },
@@ -252,6 +253,6 @@ export const input = {
       btns.clear();
     };
   },
-  wheel: 0,
+  wheel: 0, wheelUp: false, // the scroll wheel; and whether one of Clyde's is up (partner.js)
   endFrame() { this.pressed = {}; this.mdx = 0; this.mdy = 0; this.clicked = false; this.rclicked = false; this.wheel = 0; this.workBack = this.workPad = this.workFresh = false; },
 };

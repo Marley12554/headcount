@@ -267,6 +267,7 @@ export class UI {
   }
   showCursor(on) { this.vc.style.display = on ? 'block' : 'none'; if (on) { this.vcx = 0.5; this.vcy = 0.55; } }
   moveCursor(k = 1) {
+    if (input.wheelUp) return; // (the mouse is picking in there)
     if (!input.locked && input.cx !== undefined) { this.vcx = input.cx / view.w; this.vcy = input.cy / view.h; } // (the page couldn't take the mouse)
     else this.vcx = Math.min(1, Math.max(0, this.vcx + input.mdx / view.w * input.curSens() * k));
     if (input.locked || input.cx === undefined) this.vcy = Math.min(1, Math.max(0, this.vcy + input.mdy / view.h * input.curSens() * k));

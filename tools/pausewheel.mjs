@@ -9,12 +9,12 @@ const r = await ev(() => {
   const step = (keys, extra = {}) => { I.keys = keys; Object.assign(I, extra); G.game.sim(1 / 30); pa.updateWheel(); I.endFrame(); };
   const cmds = []; const c0 = pa.command.bind(pa); pa.command = (id) => { cmds.push(id); return c0(id); };
   const tries = {
-    'let go without moving': () => { pa.openWheel(); step({ KeyT: true }); step({}); },
-    'the Cancel slot at the bottom': () => { pa.openWheel(); step({ KeyT: true }, { mdx: 0, mdy: 90 }); step({}); },
-    'right then left through the middle (should pick the left one)': () => { pa.openWheel(); step({ KeyT: true }, { mdx: 90, mdy: 0 }); step({ KeyT: true }, { mdx: -100, mdy: 0 }); step({ KeyT: true }, { mdx: -80, mdy: 0 }); rows.push('  passing the middle, sel ' + pa.wheelSel); step({}); },
-    'right-click': () => { pa.openWheel(); step({ KeyT: true }, { mdx: 80 }); step({ KeyT: true }, { rclicked: true }); },
-    'Esc': () => { pa.openWheel(); step({ KeyT: true }, { mdx: 80 }); I.pressed.Escape = true; step({ KeyT: true }); },
-    'picking one (should pick)': () => { pa.openWheel(); step({ KeyT: true }, { mdx: 80 }); step({}); },
+    'let go without moving': () => { pa.openWheel(); step({ KeyR: true }); step({}); },
+    'the Cancel slot at the bottom': () => { pa.openWheel(); step({ KeyR: true }, { mdx: 0, mdy: 90 }); step({}); },
+    'right then left through the middle (should pick the left one)': () => { pa.openWheel(); step({ KeyR: true }, { mdx: 90, mdy: 0 }); step({ KeyR: true }, { mdx: -100, mdy: 0 }); step({ KeyR: true }, { mdx: -80, mdy: 0 }); rows.push('  passing the middle, sel ' + pa.wheelSel); step({}); },
+    'right-click': () => { pa.openWheel(); step({ KeyR: true }, { mdx: 80 }); step({ KeyR: true }, { rclicked: true }); },
+    'Esc': () => { pa.openWheel(); step({ KeyR: true }, { mdx: 80 }); I.pressed.Escape = true; step({ KeyR: true }); },
+    'picking one (should pick)': () => { pa.openWheel(); step({ KeyR: true }, { mdx: 80 }); step({}); },
   };
   for (const [name, fn] of Object.entries(tries)) {
     cmds.length = 0; fn();

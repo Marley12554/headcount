@@ -40,7 +40,7 @@ export class Player {
     this.pos.set(x, y, z); this.yaw = yaw; this.pitch = pitch; this.vel.set(0, 0);
   }
   look() {
-    const sens = 0.0022 * (input.sens || 1);
+    const sens = 0.0022 * (input.sens || 1) * (this.lookBack > 0 ? 0 : 1);
     if (!this.lockLook && !this.invLook && !this.wheelLook && !this.camAnim) {
       const turn = input.mdx * sens; this.yaw -= this.lookLimit ? clamp(turn, -1.5, 1.5) : turn; // (held to a side, a flick mustn't come out on the other)
       this.pitch -= input.mdy * sens * (input.invert ? -1 : 1);
@@ -54,7 +54,7 @@ export class Player {
     }
   }
   update(dt) {
-    this.look();
+    this.look(); if (this.lookBack > 0) this.lookBack -= dt;
     // movement: read the controls, then the shared body step (the AI partner moves with the same one)
     let mx = 0, mz = 0;
     if (!this.lockMove && !this.camAnim) {

@@ -356,7 +356,7 @@ body.partnerOn #tbMark { display: flex; }
 .pwheel .ring { position: absolute; left: 50%; top: 50%; width: min(calc(300px * var(--ui)), 68vh, 68vw); height: min(calc(300px * var(--ui)), 68vh, 68vw); transform: translate(-50%, -50%); overflow: visible; font-family: 'Machine', monospace; }
 .pwheel .rim { fill: none; stroke: rgba(196,214,232,.1); stroke-width: .6; }
 .pwheel .opt { cursor: pointer; }
-.pwheel .opt .w { fill: rgba(9,12,15,.86); stroke: rgba(196,214,232,.2); stroke-width: .6; transition: fill .12s, stroke .12s; }
+.pwheel .opt .w { fill: rgba(9,12,15,.86); stroke: rgba(196,214,232,.2); stroke-width: .6; transition: fill .05s, stroke .05s; }
 .pwheel .opt text { fill: rgba(206,222,236,.8); font-size: 8.6px; letter-spacing: .03em; text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
 .pwheel .opt .wi { color: rgba(206,222,236,.75); pointer-events: none; }
 .pwheel .opt.sel .w { fill: rgba(34,48,62,.95); stroke: rgba(255,170,110,.9); stroke-width: 1.1; }

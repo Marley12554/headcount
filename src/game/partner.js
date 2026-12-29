@@ -157,7 +157,7 @@ const FITS = {
   'We\'re higher up than I thought.': (w) => lvl(w) >= 7, 'Not much further. I think.': (w) => lvl(w) >= 14,
 };
 
-// T: orders that don't need a place
+// R: orders that don't need a place
 const WHEEL = [
   { id: 'free', label: 'Look around' },
   { id: 'follow', label: 'Stay close' },
@@ -172,7 +172,7 @@ const YOU_SAY = {
   wait: ['Wait here.', 'Stay here.'], hide: ['Hide.', 'Get down.'], talk: ['Hey.', 'You okay?', 'Talk to me.'],
   search: ['Search over there.', 'Check that out.'], watch: ['Watch that spot.', 'Keep an eye there.'], danger: ['Careful. Not there.', 'Stay away from there.'],
 };
-// Z: marks on the spot you're aiming at
+// Q: marks on the spot you're aiming at
 const ICONS = {
   search: '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 15l5.5 5.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
   watch: '<svg viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>',
@@ -189,7 +189,7 @@ const DANGER_SECS = 90, MAX_DANGER = 3;
 // going clockwise from just left of the top
 // slot 0 (straight down) is Cancel; the options take the other slots clockwise, the first one just left of the top
 const slotOf = (i, n) => (i + Math.floor(n / 2) - 1 + n) % n + 1;
-const CANCEL = -2;
+const CANCEL = -2, LOOK_BACK = 0.14, AIM_IN = 16, AIM_OUT = 60;
 const CANCEL_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.2 8.2l7.6 7.6M15.8 8.2l-7.6 7.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 // how long Stay close lasts before it goes back to doing its own thing
 const CLOSE_SECS = 120;
@@ -641,16 +641,16 @@ export class Partner {
     this.wk = key; this.wheel = this.wheels[key];
     // a mark goes where you were aiming when you opened it (the view stays put while the wheel is up)
     if (key === 'Q') { const p = G.player; this.qAim = { e: p.eyePos(new THREE.Vector3()), f: p.fwd.clone(), level: p.zone && p.zone.level }; }
-    this.wheelOpen = true; this.wheelSel = -1; this.wx = 0; this.wy = 0;
+    this.wheelOpen = input.wheelUp = true; this.wheelSel = -1; this.wx = 0; this.wy = 0;
     this.wheel.el.classList.add('show'); document.body.classList.add('wheelOpen');
     if (G.player) G.player.wheelLook = true;
     this.markWheel();
   }
   closeWheel(choose) {
     if (!this.wheelOpen) return;
-    this.wheelOpen = false;
+    this.wheelOpen = input.wheelUp = false;
     this.wheel.el.classList.remove('show'); document.body.classList.remove('wheelOpen');
-    if (G.player) G.player.wheelLook = false;
+    if (G.player) { G.player.wheelLook = false; G.player.lookBack = LOOK_BACK; } // (the end of the swipe isn't you turning round)
     if (choose && this.wheelSel >= 0) this.order(this.wheel.items[this.wheelSel].id);
   }
   markWheel() { const W = this.wheel; if (!W) return; W.opts.forEach((o, i) => o.classList.toggle('sel', i === this.wheelSel)); W.cancel.classList.toggle('sel', this.wheelSel === CANCEL); }
@@ -658,19 +658,22 @@ export class Partner {
     if (!this.enabled) { if (this.wheelOpen) this.closeWheel(false); return; }
     if (!this.wheelOpen) {
       if (G.state === 'play' && !G.ui.reading) {
-        if (input.hit('KeyT')) this.openWheel('T');
-        // aiming right at a mark (the crosshair has snapped onto it): Z takes it away, no wheel
-        else if (input.hit('KeyZ')) { if (this.snapMark && this.marks && this.marks.includes(this.snapMark)) { this.removeMark(this.snapMark); } else this.openWheel('Q'); }
+        if (input.hit('KeyR')) this.openWheel('T');
+        // aiming right at a mark (the crosshair has snapped onto it): Q takes it away, no wheel
+        else if (input.hit('KeyQ')) { if (this.snapMark && this.marks && this.marks.includes(this.snapMark)) { this.removeMark(this.snapMark); } else this.openWheel('Q'); }
       }
       return;
     }
     if (G.state !== 'play') { this.closeWheel(false); return; }
-    const key = this.wk === 'Q' ? 'KeyZ' : 'KeyT', n = this.wheel.items.length;
-    // the mouse picks a direction while the wheel is up; letting go of the key (or a click) says it
-    this.wx = clamp(this.wx + input.mdx, -140, 140); this.wy = clamp(this.wy + input.mdy, -140, 140);
-    // the middle changes nothing, so a swipe across to the far side passes straight through;
+    const key = this.wk === 'Q' ? 'KeyQ' : 'KeyR', n = this.wheel.items.length;
+    // the mouse picks a direction while the wheel is up; letting go of the key (or a click) says it. It goes by how far the mouse
+    // itself has gone, whatever the look sensitivity is, and it's held in to a short way from the middle on every side, so that
+    // however far you swung out one way, turning back is felt at once.
+    // The middle changes nothing, so a swipe across to the far side passes straight through;
     // the bottom slot is Cancel (and a right-click or Esc cancels too)
-    if (Math.hypot(this.wx, this.wy) > 28) {
+    this.wx += input.mdx; this.wy += input.mdy;
+    const r = Math.hypot(this.wx, this.wy); if (r > AIM_OUT) { this.wx *= AIM_OUT / r; this.wy *= AIM_OUT / r; }
+    if (r > AIM_IN) {
       let a = Math.atan2(this.wy, this.wx) - Math.PI / 2; a = ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
       const k = Math.round(a / (Math.PI * 2 / (n + 1))) % (n + 1);
       this.wheelSel = k === 0 ? CANCEL : this.wheel.items.findIndex((w, i) => slotOf(i, n) === k);

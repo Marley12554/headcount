@@ -355,7 +355,7 @@ if (want(8)) {
   });
   r.rows.forEach((s) => log('  ' + s)); verdict('teammate', r.fails);
   // T opens the wheel
-  const t = await ev(() => { const G = __G, P = __P; G.partner.closeWheel(false); G.input.pressed = { KeyT: true }; P.frame({ KeyT: true }); const open1 = G.partner.wheelOpen; G.partner.closeWheel(false); return open1; });
+  const t = await ev(() => { const G = __G, P = __P; G.partner.closeWheel(false); G.input.pressed = { KeyR: true }; P.frame({ KeyR: true }); const open1 = G.partner.wheelOpen; G.partner.closeWheel(false); return open1; });
   log('  T: wheel ' + (t ? 'opens' : 'did not open')); verdict('talk key', t ? [] : ['T did not open the talk wheel']);
 }
 
@@ -906,7 +906,7 @@ if (want(7)) {
   await ev(() => { const pa = __G.partner; pa.say('early', { now: true }); for (let i = 0; i < 90; i++) __P.frame({}); });
   await page.waitForTimeout(800); await shot('partner-line');
   // the wheel stays up while Q is held
-  await ev(() => { const G = __G, pa = G.partner; G.input.keys = { KeyT: true }; G.input.pressed = { KeyT: true }; G.game.sim(1 / 30); pa.wheelSel = 3; pa.markWheel(); });
+  await ev(() => { const G = __G, pa = G.partner; G.input.keys = { KeyR: true }; G.input.pressed = { KeyR: true }; G.game.sim(1 / 30); pa.wheelSel = 3; pa.markWheel(); });
   await page.waitForTimeout(500); await shot('partner-wheel');
   await ev(() => { __G.input.keys = {}; __G.partner.closeWheel(false); });
   // following you up the stairs, looking back down at it
