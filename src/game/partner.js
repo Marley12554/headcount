@@ -17,7 +17,7 @@ import { startOutsideLook, doOutsideLook } from './clydeoutside.js';
 import { followYou, wayOpts, stepOff } from './clydefollow.js';
 import { Danger, wireDanger } from './clydedanger.js';
 import { ClydeMap } from './clydemap.js';
-import { told, noticeYou, heardYouSpeak, withYou, youAsKnown, findYou, lookAgain, offDoorway } from './clydefind.js';
+import { told, whereYouAre, noticeYou, heardYouSpeak, withYou, youAsKnown, findYou, lookAgain, offDoorway } from './clydefind.js';
 import { stairLeadWanted, startStairLead, doStairLead } from './clydestairs.js';
 import { shutKind } from './doorlines.js';
 import { youReach, clydeReach, youSay, styleCaption, garble } from './earshot.js';
@@ -2211,7 +2211,7 @@ export class Partner {
     const p = G.player, mo = G.monster, M = this.memory, f = this.onFloor ? this.zone.floor : null;
     if (f && p.zone && p.zone.kind === 'floor' && p.zone.level === this.level) {
       const h = this.headPos(tv), d = Math.hypot(p.pos.x - h.x, p.pos.z - h.z);
-      if (d < 30 && !f.grid.losBlocked(h.x, h.y - f.y, h.z, p.pos.x, p.pos.y + 1.5 - f.y, p.pos.z)) this.lastSawP = { level: this.level, x: p.pos.x, z: p.pos.z, t: G.t };
+      if (d < 30 && !(G.hiding && G.hiding.state === 'in') && !f.grid.losBlocked(h.x, h.y - f.y, h.z, p.pos.x, p.pos.y + 1.5 - f.y, p.pos.z)) { const at = whereYouAre(); this.lastSawP = { level: this.level, x: at.x, z: at.z, t: G.t }; }
     } else if (f && p.zone && p.zone.kind === 'stair' && this.throughStairDoor(p.eyePos(tv2))) { const s = p.zone.stair; this.lastSawP = { level: this.level, x: s.X(18), z: s.Z(20.5), t: G.t }; }
     const enc = mo && (mo.encounter ? mo.encounter + '/' + (mo.mode === 'chase' || mo.mode === 'spot' || mo.mode === 'search') : mo.enc);
     if (this.seeing && mo) {

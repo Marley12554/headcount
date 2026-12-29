@@ -362,6 +362,7 @@ function putClyde(c, all) {
   // (a run saved before he kept a map of his own: he starts one from here, and knows where you are to begin with)
   pa.map.load(c.map); const y = c.you && [c.you.x, c.you.y, c.you.z].every(Number.isFinite) ? c.you : c.map ? null : p.pos;
   pa.u = y ? { x: y.x, y: y.y, z: y.z, zone: c.map ? G.world.zoneFor({ x: y.x, y: y.y, z: y.z }, G.world.ext.zone) : p.zone, vx: 0, vz: 0, speed: 0, t: G.t - 5, how: 'guess' } : null; pa.find = null;
+  { const H = G.hiding, q = H && H.state !== 'out' && H.inside; if (pa.u && q && q.front && Math.hypot(pa.u.x - q.at.x, pa.u.z - q.at.z) < 1.6 && Math.abs(pa.u.y - q.y) < 1) { pa.u.x = q.front.x; pa.u.z = q.front.z; } } // (you're in a hiding place he knows of: he goes to the front of it. Older saves had him going to the inside, which nobody can)
   if (c.dead) { pa.lightsOut(); pa.alive = false; pa.dead = true; pa.mode = 'gone'; pa.dropV = 0; pa.lift = 0; pa.fallT = 0.98; pa.deadT = c.num.deadT || 0; return; }
   if (c.wait) pa.setMode('wait');
   else pa.setMode('follow');

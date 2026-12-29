@@ -30,11 +30,14 @@ function sees(pa) {
   if (!w || !w.open || dy > 2) return false;
   return Math.hypot(p.pos.x - w.x, p.pos.z - w.z) < 11 && Math.hypot(pa.pos.x - w.x, pa.pos.z - w.z) < 11 && ang(Math.atan2(p.pos.z - w.z, p.pos.x - w.x), Math.atan2(pa.pos.z - w.z, pa.pos.x - w.x)) > 1.9;
 }
+// where you are, as somebody would go to find you: getting in or out of a hiding place, or in it, that's in front of it. (Inside is solid
+// to anyone walking. He'd take the inside for the spot, find no way to it, or one round through the next room, and go and look elsewhere)
+export function whereYouAre() { const H = G.hiding, s = H && H.state !== 'out' && H.inside; return s && s.front ? s.front : G.player.pos; }
 function put(pa, how, err = 0) {
-  const p = G.player, u = pa.u || (pa.u = {});
+  const p = G.player, at = whereYouAre(), u = pa.u || (pa.u = {});
   // (heard: roughly there. How far out the guess is changes now and then, not every step)
   if (err && !(u.errT > G.t)) { u.errT = G.t + 1; const a = Math.random() * 6.283; u.ex = Math.cos(a); u.ez = Math.sin(a); }
-  u.x = p.pos.x + (err ? u.ex * err : 0); u.z = p.pos.z + (err ? u.ez * err : 0); u.y = p.pos.y; u.zone = p.zone; u.vx = p.vel.x; u.vz = p.vel.y; u.speed = p.speed; u.t = G.t; u.how = how;
+  u.x = at.x + (err ? u.ex * err : 0); u.z = at.z + (err ? u.ez * err : 0); u.y = p.pos.y; u.zone = p.zone; u.vx = p.vel.x; u.vz = p.vel.y; u.speed = p.speed; u.t = G.t; u.how = how;
   if (how === 'seen') u.seenT = G.t;
 }
 // a few times a second

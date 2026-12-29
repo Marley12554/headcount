@@ -161,6 +161,7 @@ export function wireDanger() {
   on('mon:door', to((d, e) => { if (d.up && e.how !== 'open') { const q = { ...e, level: G.monster.level }, h = d.hear(q, 34); if (h > 0.05) d.sensed(q, h, 0.6); } }));
   on('hide:enter', to((d, e) => { const pa = d.pa, s = e.spot, L = pa.lastSawP; if (!s || !d.up || !L || G.t - L.t > 0.6) return; d.youHid = { t: G.t, level: s.level, at: s.front || s.at, spot: s }; }));
   // (he knows where you were, and he hears you getting out of it: no need to go looking)
-  on('hide:leave', to((d) => { const y = d.youHid, pa = d.pa; if (y && y.level === pa.level && dist(y.at, pa.pos) < 11) told(pa); }));
+  // (or he didn't know, and hears a door go or somebody getting up: that's you, or he'd have heard more than that)
+  on('hide:leave', to((d, e) => { const y = d.youHid, pa = d.pa, s = e.spot; if (!d.up) return; if (y && y.level === pa.level && dist(y.at, pa.pos) < 11 || s && s.front && d.hear({ x: s.front.x, y: s.y, z: s.front.z, level: s.level }, 12) > 0.08) told(pa); }));
   on('hide:out', to((d) => { if (d.pa.lastSawP && G.t - d.pa.lastSawP.t < 1) d.youHid = null; }));
 }
