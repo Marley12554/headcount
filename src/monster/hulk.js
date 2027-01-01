@@ -42,13 +42,16 @@ function skinMaterial() {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBP; varying vec3 vBN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBP = position; vBN = normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       uniform sampler2D uSkin; uniform vec3 uHead; varying vec3 vBP; varying vec3 vBN; float skinH; float skinB;
-      float triSkin(vec3 p, vec3 n) { vec3 w = pow(abs(n), vec3(4.0)); w /= w.x + w.y + w.z; return texture2D(uSkin, p.zy).r * w.x + texture2D(uSkin, p.xz).r * w.y + texture2D(uSkin, p.xy).r * w.z; }`)
+      float triSkin(vec3 p, vec3 n) { vec3 w = pow(abs(n), vec3(4.0)); w /= max(w.x + w.y + w.z, 1e-5); return texture2D(uSkin, p.zy).r * w.x + texture2D(uSkin, p.xz).r * w.y + texture2D(uSkin, p.xy).r * w.z; }`)
       .replace('#include <color_fragment>', `float hA = triSkin(vBP * 3.1, vBN); skinB = hA; skinH = hA * 0.6 + triSkin(vBP * 9.7 + 0.37, vBN) * 0.4;
         diffuseColor.rgb *= vColor.rgb * mix(0.62, 1.38, skinH);
         diffuseColor.rgb *= mix(0.46, 1.0, smoothstep(0.42, 0.20, distance(vBP, uHead)));  // (the face is what catches the light: the rest of it is years of dirt)`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vColor.a + (0.5 - skinH) * 0.35, 0.2, 1.0);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vColor.a + (0.5 - skinH) * 0.35 * smoothstep(0.1, 0.6, vColor.a), 0.09, 1.0);')
+      // (where two thin edges meet back to back a normal can come to nothing, and one broken dot is a black square once it's been through the glow)
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nif (!(dot(vNormal, vNormal) > 1e-6)) { normal = vec3(0.0, 0.0, 1.0); }')
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb = min(max(gl_FragColor.rgb, vec3(0.0)), vec3(14.0));')
       .replace('#include <normal_fragment_maps>', `{ vec3 sX = dFdx(vViewPosition), sY = dFdy(vViewPosition); vec3 R1 = cross(sY, normal), R2 = cross(normal, sX); float det = dot(sX, R1) * faceDirection;
-        vec2 dH = vec2(dFdx(skinB), dFdy(skinB)) * 0.0065; vec3 gr = sign(det) * (dH.x * R1 + dH.y * R2); normal = normalize(abs(det) * normal + gr); }`);
+        vec2 dH = vec2(dFdx(skinB), dFdy(skinB)) * (0.0008 + 0.0042 * smoothstep(0.12, 0.6, vColor.a)); vec3 gr = sign(det) * (dH.x * R1 + dH.y * R2); vec3 nn = abs(det) * normal + gr; float nl = dot(nn, nn); if (nl > 1e-20) normal = nn * inversesqrt(nl); }`);
   };
   return m;
 }
@@ -64,9 +67,9 @@ function meshData() {
 }
 function eyeTexture() {
   const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d'); let sd = 5; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-  x.fillStyle = '#c9bfae'; x.fillRect(0, 0, 256, 128); // the white's gone yellow, and there's blood in it
-  for (let i = 0; i < 46; i++) { let a = r() * 6.28, R = 58 - r() * 8; x.strokeStyle = `rgba(150,28,22,${0.25 + r() * 0.45})`; x.lineWidth = 0.6 + r(); x.beginPath(); x.moveTo(64 + Math.cos(a) * R, 64 + Math.sin(a) * R); while (R > 20 + r() * 14) { R -= 4; a += (r() - 0.5) * 0.25; x.lineTo(64 + Math.cos(a) * R, 64 + Math.sin(a) * R); } x.stroke(); }
-  const g = x.createRadialGradient(64, 64, 1, 64, 64, 13); g.addColorStop(0, '#000'); g.addColorStop(0.3, '#000'); g.addColorStop(0.42, '#6d7a78'); g.addColorStop(0.85, '#39444a'); g.addColorStop(1, 'rgba(20,20,22,0.9)'); x.fillStyle = g; x.beginPath(); x.arc(64, 64, 13, 0, 7); x.fill(); // small, and a pinprick of a pupil
+  x.fillStyle = '#2a0d0a'; x.fillRect(0, 0, 256, 128); // gone dark with blood, right through. Only the middle of each has any colour left
+  for (let i = 0; i < 60; i++) { let a = r() * 6.28, R = 60 - r() * 8; x.strokeStyle = r() < 0.5 ? `rgba(120,26,18,${0.2 + r() * 0.5})` : `rgba(6,2,2,${0.3 + r() * 0.4})`; x.lineWidth = 0.8 + r() * 1.6; x.beginPath(); x.moveTo(64 + Math.cos(a) * R, 64 + Math.sin(a) * R); while (R > 17) { R -= 4; a += (r() - 0.5) * 0.25; x.lineTo(64 + Math.cos(a) * R, 64 + Math.sin(a) * R); } x.stroke(); }
+  const g = x.createRadialGradient(64, 64, 1, 64, 64, 17); g.addColorStop(0, '#000'); g.addColorStop(0.24, '#000'); g.addColorStop(0.34, '#e8e2c8'); g.addColorStop(0.62, '#b9b494'); g.addColorStop(0.86, '#5c5744'); g.addColorStop(1, 'rgba(20,8,6,0)'); x.fillStyle = g; x.beginPath(); x.arc(64, 64, 17, 0, 7); x.fill();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 const FACES = [['A. KOWALCZYK', '#6b5a4a'], ['C. BRANDT', '#8a7564'], ['D. FERREIRA', '#5a4636'], ['H. IMBERT', '#7d6a5c'], ['J. OYELARAN', '#3f2f26'], ['L. MARSH', '#94806f'], ['M. SZABO', '#86705f'], ['T. GILL', '#6f5949']];
@@ -132,37 +135,28 @@ export class Hulk {
   buildHead() {
     const hb = this.bones[IX.head], jb = this.bones[IX.jaw], hj = A3(J.head), jj = A3(BONES[IX.jaw][1]);
     // eyes
-    const em = this.eyeMat = new THREE.MeshStandardMaterial({ map: eyeTexture(), color: 0x9a948c, roughness: 0.16, metalness: 0 });
+    const em = this.eyeMat = new THREE.MeshStandardMaterial({ map: eyeTexture(), color: 0xb0a898, roughness: 0.14, metalness: 0 }); em.onBeforeCompile = (q) => { q.fragmentShader = q.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb = min(max(gl_FragColor.rgb, vec3(0.0)), vec3(14.0));'); };
     const eg = new THREE.SphereGeometry(EYE_R, 20, 14); { const p = eg.attributes.position, u = eg.attributes.uv; for (let i = 0; i < p.count; i++) { const x = p.getX(i) / EYE_R, y = p.getY(i) / EYE_R, z = p.getZ(i) / EYE_R, a = Math.acos(clamp(z, -1, 1)) / Math.PI, l = Math.hypot(x, y) || 1; u.setXY(i, 0.25 + x / l * a * 0.48, 0.5 + y / l * a * 0.96); } }
     this.eyes = EYES.map((e) => { const m = new THREE.Mesh(eg, em); m.position.fromArray(e); m.position.z -= 0.004 * K; m.frustumCulled = false; hb.add(m); return m; });
-    // teeth: long, crowded, a few missing, the gums drawn back off them
-    const tm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32 }), row = (up, off) => {
-      const g = []; let sd = up ? 3 : 9; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647, n = up ? 18 : 13;
+    // teeth: a man's, grown out long in the root, worn, snapped and leaning on each other
+    const tm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42 }), row = (up, off) => {
+      const g = []; let sd = up ? 5 : 9; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647, n = up ? 12 : 10;
       for (let i = 0; i < n; i++) {
-        if (!up && i === 3) continue;
-        // (people's teeth, only too many of them, and too much of each)
-        const x = ((i + 0.5) / n * 2 - 1) * GRIN_W * (up ? 0.93 : 0.70), au = Math.abs(x), front = 1 - ss(0.2, 0.9, au / GRIN_W), h = (lerp(0.016, 0.0275, front) + r() * 0.0035) * K, w = (GRIN_W * 2 / 18 * (0.50 + r() * 0.05)) * K, z = (grinZ(au) - 0.011 - r() * 0.0025) * K, y = (grinY(au) + (up ? 0.0135 : -0.0125) * lerp(0.6, 1, front)) * K;
-        const c = new THREE.SphereGeometry(1, 9, 8), p = c.attributes.position, col = new Float32Array(p.count * 3), t = 0.7 + r() * 0.3, st = r();
-        for (let k = 0; k < p.count; k++) { let px = p.getX(k), py = p.getY(k), pz = p.getZ(k); const sq = (q) => Math.sign(q) * Math.pow(Math.abs(q), 0.55), e = clamp((up ? 1 - py : 1 + py) / 2, 0, 1); px = sq(px) * lerp(0.72, 1, e); py = Math.sign(py) * Math.pow(Math.abs(py), 0.8); p.setXYZ(k, px * w, (py * 0.5 + (up ? -0.28 : 0.28)) * h, pz * 0.0055 * K); const q = lerp(0.16, 1, ss(0.05, 0.5, e)) * t; col[k * 3] = 0.50 * q; col[k * 3 + 1] = 0.43 * q * lerp(0.6, 1, e); col[k * 3 + 2] = lerp(0.24, 0.33, st) * q * lerp(0.5, 1, e); }
-        c.rotateZ((r() - 0.5) * 0.16); c.rotateY(Math.atan2(12.8 * x, 1) * 0.95 + (r() - 0.5) * 0.25); c.translate(x * K, y, z); c.setAttribute('color', new THREE.BufferAttribute(col, 3)); c.computeVertexNormals(); c.translate(off.x, off.y, off.z); g.push(c);
+        if (!up && i === 2 || up && i === 8) { for (let q = 0; q < 6; q++) r(); continue; }
+        const x = ((i + 0.5) / n * 2 - 1) * GRIN_W * (up ? 0.96 : 0.84), au = Math.abs(x), k = Math.abs(i - (n - 1) / 2), eye = Math.abs(k - 2.5) < 0.1, snap = (up ? i === 4 : i === 7), h = (eye ? 0.041 : lerp(0.034, 0.025, k / (n / 2))) * (0.88 + r() * 0.26) * (snap ? 0.60 : 1) * K, w = GRIN_W * 2 / n * (up ? (k < 1 ? 0.56 : 0.48) : 0.44) * (0.92 + r() * 0.16) * K, z = (grinZ(au) - 0.012 - r() * 0.005) * K, y = (up ? -0.052 : -0.134) * K; // (from in the bone, down or up)
+        const c = new THREE.SphereGeometry(1, 10, 10), p = c.attributes.position, col = new Float32Array(p.count * 3), t = 0.42 + r() * 0.36, a0 = r() * 6, jag = snap ? 0.34 : 0.07;
+        for (let m = 0; m < p.count; m++) { let px = p.getX(m), py = p.getY(m), pz = p.getZ(m); const sq = (q) => Math.sign(q) * Math.pow(Math.abs(q), 0.5), e = clamp((1 - py) / 2, 0, 1); px = sq(px); py = Math.sign(py) * Math.pow(Math.abs(py), 0.72); const end = clamp((1 - py) / 2, 0, 1), wd = lerp(0.62, eye ? 0.62 : 1, ss(0.15, 0.62, end)) * (1 - ss(0.75, 1, end) * (eye ? 0.75 : 0.10)); // (py 1: the root)
+          const yy = -end * h * (1 + jag * Math.sin(px * 3.1 + a0) * ss(0.6, 1, end)); p.setXYZ(m, (up ? px : -px) * w * wd, up ? yy : -yy, pz * lerp(0.0072, 0.0042, ss(0.5, 1, end)) * K);
+          const crown = ss(0.34, 0.50, end), b = lerp(0.16, 1, crown) * t * (1 - 0.35 * ss(0.9, 1, end)); col[m * 3] = 0.62 * b; col[m * 3 + 1] = lerp(0.36, 0.50, crown) * b; col[m * 3 + 2] = lerp(0.20, 0.28, crown) * b; }
+        c.rotateZ((r() - 0.5) * 0.30); c.rotateY(Math.atan2(18 * x, 1) * 0.95 + (r() - 0.5) * 0.45); c.rotateX((up ? -1 : 1) * (r() - 0.4) * 0.14); c.translate(x * K, y, z); c.setAttribute('color', new THREE.BufferAttribute(col, 3)); c.computeVertexNormals(); c.translate(off.x, off.y, off.z); g.push(c);
       }
       const m = new THREE.Mesh(mergeGeometries(g), tm); m.frustumCulled = false; return m;
     };
     hb.add(row(true, V())); jb.add(row(false, V().subVectors(hj, jj)));
-    { const th = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), new THREE.MeshStandardMaterial({ color: 0x120303, roughness: 0.7 })); th.scale.set(0.056 * K, 0.092 * K, 0.052 * K); th.position.set(0, -0.10 * K, 0.075 * K); th.frustumCulled = false; hb.add(th); } // (down its throat there's nothing to see)
-    // what holds the smile: bulldog clips at the corners of it and on the cheeks, wired round behind its head
-    const blk = new THREE.MeshStandardMaterial({ color: 0x141416, roughness: 0.35, metalness: 0.6 }), wire = new THREE.MeshStandardMaterial({ color: 0x8d8f92, roughness: 0.3, metalness: 0.9 }), cg = [], wg = [];
-    for (const [x, y, z, rz, sc] of [[0.098, -0.022, 0.135, -0.5, 1], [-0.098, -0.026, 0.135, 0.55, 1], [0.083, 0.016, 0.168, -0.9, 0.7], [-0.086, 0.02, 0.163, 0.8, 0.7]]) {
-      const s = Math.sign(x), put = (g) => { g.scale(sc, sc, sc); g.rotateY(s * 1.05); g.rotateZ(rz * 0.5); g.translate(x * K, y * K, z * K); return g; };
-      cg.push(put(new THREE.CylinderGeometry(0.002, 0.013, 0.02, 3, 1).rotateZ(-s * Math.PI / 2).toNonIndexed()));
-      wg.push(put(new THREE.TorusGeometry(0.009, 0.0011, 5, 14).translate(s * 0.017, 0, 0).toNonIndexed()));
-      const p0 = V(x * K, y * K, z * K).add(V(s * 0.014, 0.003, 0)), C = new THREE.CatmullRomCurve3([p0, V(s * 0.128 * K, (y + 0.03) * K, 0.07 * K), V(s * 0.10 * K, (y + 0.07) * K, -0.04 * K), V(0, (y + 0.085) * K, -0.085 * K)]); wg.push(new THREE.TubeGeometry(C, 14, 0.0011, 4).toNonIndexed());
-    }
-    for (const [g, m] of [[cg, blk], [wg, wire]]) { const q = new THREE.Mesh(mergeGeometries(g), m); q.frustumCulled = false; hb.add(q); }
   }
   // the badges of the ones who are missing, on their lanyards, in three bunches that swing
   buildBadges() {
-    const nb = this.bones[IX.neck], nj = A3(J.neck), mat = new THREE.MeshStandardMaterial({ map: badgeTexture(), roughness: 0.35, side: THREE.DoubleSide }), cord = new THREE.MeshStandardMaterial({ color: 0x1d2c36, roughness: 0.9 });
+    const nb = this.bones[IX.neck], nj = A3(J.neck), mat = new THREE.MeshStandardMaterial({ map: badgeTexture(), color: 0x8c887c, roughness: 0.45, side: THREE.DoubleSide }), cord = new THREE.MeshStandardMaterial({ color: 0x1d2c36, roughness: 0.9 });
     const loops = []; for (let i = 0; i < 4; i++) { const r = (0.098 + i * 0.004) * K, C = new THREE.CatmullRomCurve3([...Array(12).keys()].map((k) => { const a = k / 12 * Math.PI * 2; return V(Math.sin(a) * r * 1.02, Math.cos(a) * r - 0.012 * K, (0.045 + i * 0.022 + (Math.cos(a) < 0 ? 0.05 : -0.02) * -Math.cos(a)) * K); }), true); loops.push(new THREE.TubeGeometry(C, 40, 0.0035 * K, 4, true).toNonIndexed()); }
     const lm = new THREE.Mesh(mergeGeometries(loops), cord); lm.frustumCulled = false; nb.add(lm);
     this.bunch = [[-0.045, 0.30, 4], [0.03, 0.36, 5], [0.07, 0.24, 4]].map(([x, len, n], b) => {
@@ -273,8 +267,9 @@ export class Hulk {
     { const n2 = g('neck2'), d = tv.subVectors(hp, pt.neck), l = d.length() || 1e-3; n2.copy(pt.neck).addScaledVector(d, 0.52); const sag = Math.max(0, NECK * 0.98 - l) * 0.75; n2.y += sag * (roar > 0.3 ? -0.2 : 0.8) + 0.02; const s1 = V().subVectors(n2, pt.neck), s2 = V().subVectors(hp, n2), l1 = s1.length(), l2 = s2.length(); const side = tv.copy(X1).applyQuaternion(Qc).clone();
       this.put('neck', pt.neck, s1.normalize(), side).scale.set(1, 1, 1); this.put('neck2', n2, s2.normalize(), side); this.stretch('neck', l1 / (0.2418 * K)); this.stretch('neck2', l2 / (0.2283 * K)); }
     { const b = this.bones[IX.head]; b.position.copy(hp); b.quaternion.copy(Qf); // its jaw: a hand's breadth when it breathes, right down on its chest when it screams
-      let want = this.bite < 0 ? 1.15 : this.bite > 0 ? 0.05 : Math.max(roar * 1.1, reach * 0.8, rip * 0.7, O.scream * dn * 1.2, this.jaw * 0.8, (this.voice || 0) * 0.55, this.mode === 'chase' ? 0.34 + 0.12 * Math.sin(ph) : 0.045 + br * 0.03); const jw = k.jaw = fresh ? want : damp(k.jaw, want, want > k.jaw ? 26 : 9, dt);
-      const jb = this.bones[IX.jaw]; jb.quaternion.copy(Qf).multiply(q1.setFromAxisAngle(X1, jw * 0.80)); jb.position.copy(tv.fromArray(BONES[IX.jaw][1]).sub(tv2.fromArray(J.head)).add(tv3.set(0, -jw * 0.042 * K, jw * 0.012 * K))).applyQuaternion(Qf).add(hp); }
+      let want = this.bite < 0 ? 1.15 : this.bite > 0 ? 0.05 : Math.max(roar * 1.1, reach * 0.8, rip * 0.7, O.scream * dn * 1.2, this.jaw * 0.8, (this.voice || 0) * 0.55, this.mode === 'chase' ? 0.34 + 0.12 * Math.sin(ph) : 0.20 + br * 0.05); const jw = k.jaw = fresh ? want : damp(k.jaw, want, want > k.jaw ? 26 : 9, dt);
+      const jb = this.bones[IX.jaw]; jb.quaternion.copy(Qf).multiply(q1.setFromAxisAngle(X1, jw * 0.80)).multiply(q1.setFromAxisAngle(Z1, 0.045 + jw * 0.13)).multiply(q1.setFromAxisAngle(Y1, -0.03 - jw * 0.09)); // (one side of it's out of its socket: it never comes down straight)
+      jb.position.copy(tv.fromArray(BONES[IX.jaw][1]).sub(tv2.fromArray(J.head)).add(tv3.set((0.003 + jw * 0.012) * K, -jw * 0.030 * K, jw * 0.010 * K))).applyQuaternion(Qf).add(hp); }
     toW(hp, this.head); toW(tv.copy(FACE).applyQuaternion(Qf).add(hp), this.faceP);
     { const gz = this.lookW > 0.1 ? toL(this.look, V()) : null; for (const e of this.eyes) { const p = V().copy(e.position).applyQuaternion(Qf).add(hp), d = gz ? V().subVectors(gz, p).normalize().applyQuaternion(q2.copy(Qf).invert()) : V(Math.sin(t * 0.7) * 0.1, 0, 1); d.z = Math.max(d.z, 0.75); d.normalize(); e.quaternion.setFromUnitVectors(Z1, d); } }
 
