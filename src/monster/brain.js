@@ -83,18 +83,20 @@ export class Brain extends Nav {
     if (them.where === 'outside') return 0;
     if (them.where === 'elev') { const el = G.world.elev; if (!el || el.moving || el.doorT < 0.5) return 0; them.where = 'floor'; }
     const h = this.headPos(tv), c = tv2.set(pos.x, pos.y + (crouch ? 0.7 : 1.2), pos.z), d = h.distanceTo(c);
-    let range = light ? 22 : mo.lit(c) ? 14 : 8;
-    if (crouch) range *= light ? 0.75 : 0.5;
-    if (fast) range += 3;
-    if (this.plan === 'hunt') range = Math.max(range, light ? 24 : mo.lit(c) ? 18 : 12) - (crouch ? 3 : 0); // (it has you: it keeps you further than it would have picked you out, but the dark still helps)
+    // how far off it makes you out: with a torch in your hand, by the light where you are, or only as a shape in the dark. Standing in
+    // plain view down a hall, it does, whatever the light: that takes it longer, that's all. Down low in the dark it has to be nearer
+    const lit = light || mo.lit(c) > 0; let range = light ? 40 : lit ? 32 : 25;
+    if (crouch) range *= light ? 0.6 : lit ? 0.5 : 0.36;
+    if (fast) range += 4;
+    if (this.plan === 'hunt') range = Math.max(range, light ? 40 : lit ? 32 : 25) - (crouch ? 8 : 0); // (it has you: it keeps you further than it would have picked you out)
     if (d > range) return 0;
     // 70 degrees either side of where its head is turned; nothing behind it
     const f = this.facing(), dx = c.x - h.x, dz = c.z - h.z, dl = Math.hypot(dx, dz) || 1, cos = (Math.sin(f) * dx + Math.cos(f) * dz) / dl;
     if (cos < 0.34 && d > (this.plan === 'hunt' ? 3 : 0.9)) return 0;
     if (!this.lineClear(h, me, c, them)) { c.y = pos.y + (crouch ? 1.0 : 1.62); if (!this.lineClear(h, me, c, them)) return 0; } // (the head and shoulders over a low partition)
-    const k = Math.pow(1 - d / range, 0.7);
+    const k = clamp((d - 3) / 27, 0, 1), base = lerp(0.3, light ? 1.5 : 2.1, Math.pow(k, 0.8)) * (lit ? 1 : 1.25) * (fast ? 0.6 : 1); // (near a second at mid distance; the far end of a hall takes it a good look)
     if (d < 3.2 && cos > 0.5) crouch = false; // (down low is no help right under its nose)
-    return lerp(1.5, 0.18, d < 3.2 && cos > 0.5 ? Math.max(k, 0.75) : k) * (crouch ? 1.5 : 1) * (cos < 0.7 ? 1.7 : 1) * (['search', 'investigate', 'hunt'].includes(this.plan) ? 0.5 : 1);
+    return (d < 3.2 && cos > 0.5 ? 0.3 : base) * (crouch ? (lit ? 1.5 : 1.9) : 1) * (cos < 0.7 ? 1.7 : 1) * (['search', 'investigate', 'hunt'].includes(this.plan) ? 0.5 : 1);
   }
   perceive(dt) {
     const mo = this.mo, p = G.player, K = this.k;
@@ -104,7 +106,7 @@ export class Brain extends Nav {
       const fl = G.flashlight, play = G.state === 'play', out = hidden() || inSafe(p);
       const T = play && !out ? this.sight(p.pos, p.zone, { light: fl.on && fl.level > 0.5, crouch: p.crouching, fast: p.speed > 3 }) : 0;
       this.vis = T > 0;
-      // it takes it a moment to be sure what it's looking at: next to nothing up close, near a second at the far end of a hall
+      // it takes it a moment to be sure what it's looking at: next to nothing up close, a second or two at the far end of a hall
       this.seen = clamp(this.seen + (T > 0 ? st / T : -st / 1.6), 0, 1);
       this.seeP = this.vis && (this.seen >= 1 || this.plan === 'hunt');
       if (this.seeP) { this.lastSee = G.t; this.believe({ who: 'player', ...whereabouts(p.pos, p.zone), kind: 'seen', vx: p.vel.x, vz: p.vel.y }); if (HIDING.state === 'entering' && HIDING.inside) this.sawIn(HIDING.inside); }
