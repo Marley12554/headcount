@@ -32,7 +32,7 @@ export function renderDoor(sr, kind, what, { quiet = false } = {}) {
     if (!quiet) { const t = rnd(0.07, 0.1); knock(out, sr, t, K.home.slice(1), 0.055); knock(out, sr, t + 0.012, K.catch, 0.1); } // (it bounces against the latch once)
     return finish(out, sr);
   }
-  const out = new Float32Array(Math.ceil(0.32 * sr)); knock(out, sr, 0.002, K.bar, 0.42 * soft); if (K.bolt) knock(out, sr, rnd(0.05, 0.075), K.bolt, 0.42 * soft);
+  const out = new Float32Array(Math.ceil(0.32 * sr)); knock(out, sr, 0.002, K.bar, 0.66 * soft); if (K.bolt) knock(out, sr, rnd(0.05, 0.075), K.bolt, 0.6 * soft);
   return finish(out, sr);
 }
 function finish(out, sr) { const n = Math.floor(0.015 * sr); for (let k = 0; k < n; k++) out[out.length - 1 - k] *= k / n; return out; }

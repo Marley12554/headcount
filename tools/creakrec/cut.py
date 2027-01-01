@@ -11,7 +11,7 @@ def cut(i,a,b,rate=1.0,lo=180,hi=6000,name=''):
     x=x*(np.max(r0)/np.maximum(r0,np.max(r0)*.25))**.35; r=np.sqrt(box(x**2,w)).max(); return np.clip(x/r*.16,-.98,.98)
 C={
  # one clean squeak each: nothing between its harmonics (no crackle, no overload), 750 to 910 Hz, no bursts
- 'sq0':(196149,0,1.25,1.0),'sq1':(759169,3.55,4.75,1.0),'sq2':(546994,8.2,9.1,1.0),'sq3':(546994,4.3,5.2,1.0),'sq4':(546994,12.1,13.0,1.0),
+ 'sq0':(196149,0,1.25,1.0),'sq1':(759169,3.55,4.75,1.0),'sq2':(546994,8.2,9.1,1.0),'sq3':(546994,4.3,5.2,1.0),'sq4':(546994,12.32,13.05,1.0),
 }
 out={}
 for k,v in C.items():
