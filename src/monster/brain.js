@@ -529,7 +529,7 @@ export class Brain extends Nav {
     // you: in the way in, or out here with it. From how it is, no getting up first
     const free = !hidden() && G.state === 'play' && same;
     if (free && w.ph !== 'up' && (into && dn > 0.4 || !inSafe(p) && q < -0.1 && Math.hypot(p.pos.x - mo.pos.x, p.pos.z - mo.pos.z) < 1.7 && !mo.blockedTo(p.pos))) { mo.kill(); return; }
-    const pa = G.partner; if (pa && pa.huntable && pa.huntable(mo.level) && G.t > (K.tookT ?? -999) + 240 && w.ph !== 'up') { const [a, b] = this.denAt(w, pa.pos); if (dn > 0.4 && Math.abs(b) < w.hw + 0.1 && a > -0.45 && a < 0.1 || a <= -0.45 && Math.hypot(pa.pos.x - mo.pos.x, pa.pos.z - mo.pos.z) < 1 && !mo.blockedTo(pa.pos)) { mo.takePartner(pa); return; } }
+    const pa = G.partner; if (pa && pa.huntable && pa.huntable(mo.level) && G.t > (K.tookT ?? -999) + 60 && w.ph !== 'up') { const [a, b] = this.denAt(w, pa.pos); if (dn > 0.4 && Math.abs(b) < w.hw + 0.1 && a > -0.45 && a < 0.1 || a <= -0.45 && Math.hypot(pa.pos.x - mo.pos.x, pa.pos.z - mo.pos.z) < 1 && !mo.blockedTo(pa.pos)) { mo.takePartner(pa); return; } }
     // squarely in front of it
     bd.gait = 'walk'; this.stand(dt, 16); { const bk = w.back || 0, dx = w.x - w.nx * bk - mo.pos.x, dz = w.z - w.nz * bk - mo.pos.z, d = Math.hypot(dx, dz), m = Math.min(d, 1.5 * dt); if (d > 0.01) { mo.pos.x += dx / d * m; mo.pos.z += dz / d * m; } } mo.yaw = dampAngle(mo.yaw, yaw, 11, dt);
     O.w = Math.max(0.6, (w.cx - mo.pos.x) * w.nx + (w.cz - mo.pos.z) * w.nz); w.jolt = Math.max(0, (w.jolt || 0) - dt * 3); this.encShake = 0.02 * w.jolt;
@@ -543,11 +543,12 @@ export class Brain extends Nav {
     if (w.ph === 'down') { bd.den = 1; O.in = dn > 0.8 ? deep : -0.4; if (dn > 0.93 && t > 0.75) to('look'); return; }
     if (w.ph === 'look') { O.in = deep; if (t > w.stare) to(w.swings > 0 ? 'claw' : 'scream'); return; }
     if (w.ph === 'claw') {
-      const D = 0.95, u = t / D; O.in = Math.min(deep, 0.1); w.side = w.side || 1; const s = w.arm;
-      if (arm > 0.08) {
-        O.claw = s; const a = clamp(u / 0.32, 0, 1), c = clamp((u - 0.36) / 0.34, 0, 1), e = c * c * (3 - 2 * c);
-        O.x = lerp(s * 0.27, -s * 0.12 * w.side, e); O.y = lerp(0.62, 0.20, clamp(u / 0.4, 0, 1)) + (u > 0.72 ? (u - 0.72) * 0.9 : 0); O.z = lerp(-0.35, arm, a) - e * 0.24 - clamp((u - 0.72) / 0.28, 0, 1) * 0.55; O.grip = lerp(0.03, 0.5, e);
-        if (u > 0.34 && !w.did) { w.did = 1; const X = w.cx + w.nx * arm, Z = w.cz + w.nz * arm; emit('mon:step', { x: X, y: mo.pos.y, z: Z, n: { x: 0, y: 1, z: 0 }, limb: 'fist', side: -s, drag: 0, gait: 'stalk', speed: 1, force: 0.75, where: 'floor', level: mo.level }); emit('mon:scuff', { x: X, y: mo.pos.y, z: Z, dur: 0.4, speed: 1 }); this.encShake = 0.006; }
+      // (how the arm goes is its body's business: hulk.js, CLAW. Here: which one, how far, and when it comes down)
+      const D = 1.3, u = t / D, s = w.arm, go = arm > 0.08; O.in = Math.min(deep, go ? -0.06 : 0.1); O.hx = -s * 0.19; if (go) O.hy = 0.73; w.side = w.side || 1;
+      if (go) {
+        O.claw = s; O.u = clamp(u, 0, 1); O.arm = arm; O.side = w.side;
+        if (u > 0.37 && !w.did) { w.did = 1; const X = w.cx + w.nx * arm, Z = w.cz + w.nz * arm; emit('mon:step', { x: X, y: mo.pos.y, z: Z, n: { x: 0, y: 1, z: 0 }, limb: 'fist', side: -s, drag: 0, gait: 'stalk', speed: 1, force: 0.75, where: 'floor', level: mo.level }); this.encShake = 0.006; }
+        if (u > 0.52 && w.did === 1) { w.did = 2; emit('mon:scuff', { x: w.cx + w.nx * arm * 0.7, y: mo.pos.y, z: w.cz + w.nz * arm * 0.7, dur: 0.45, speed: 1 }); }
       }
       if (u >= 1) { w.swings--; w.side = -w.side; to(w.swings > 0 ? (Math.random() < 0.4 ? 'look' : 'claw') : 'scream'); w.stare = rand(0.25, 0.6); } return;
     }
