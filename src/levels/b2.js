@@ -13,6 +13,7 @@ import { coreDressing, serviceRooms, emergency, powerTroffers, exitFixture, scre
 import { mulberry32, clamp } from '../util.js';
 import { keyMat, plateMat } from '../game/keycolors.js';
 import { b2North } from './b2north.js';
+import { cornerMarks } from './b2marks.js';
 import { drawBay, buildBay } from './bay.js';
 import { controlCabinet } from './genpanel.js';
 import { generatorSet, fuelFeed } from './genset.js';
@@ -62,15 +63,19 @@ export const b2 = {
   // the basement runs 16 m out under the front plaza (see b2north.js)
   map: { w: 48, h: 52, z0: -16 }, foot: [[0.4, -15.6, 47.6, 35.6]],
   level: BASEMENT, name: floorName(BASEMENT), H: 3.4, reverb: 'garage', wet: 0.4, noWindows: true, facade: 'wall_conc',
-  walls: ['wall_conc', 'wall_base', 'wall_rest', 'wall_core'],
+  walls: ['wall_conc', 'wall_base', 'wall_rest', 'wall_core', 'wall_core_red', 'wall_core_orange', 'wall_conc_violet', 'wall_conc_slate'],
   floors: ['fl_conc', 'fl_conc_wet', 'fl_tile', 'fl_lino'],
   surf: ['conc', 'wet', 'tile', 'conc'],
   ceils: ['ce_conc', 'ce_tile_dirty'],
   regions: [
     [17, 1, 28, 7, { wall: 1, floor: 3, ceil: 1 }],
     [23, 18, 28, 22, { wall: 1, floor: 0 }],
-    [11, 13, 17, 27, { wall: 3 }],
-    [13, 9, 28, 12, { wall: 3 }],
+    // the corridors, each side of the core its own colour, the same as the floor line that ends there: orange along the boilers, red to
+    // the generator, violet to the tunnels and in them, and slate by the service bay, where no line goes. The rooms stay bare
+    [12, 13, 17, 23, { wall: 5 }],
+    [13, 9, 28, 12, { wall: 4 }],
+    [12, 24, 46, 27, { wall: 7 }],
+    [13, 1, 15, 8, { wall: 6 }], [1, -3, 16, -1, { wall: 6 }], [14, -9, 16, -4, { wall: 6 }], [17, -9, 32, -7, { wall: 6 }], [30, -6, 32, -4, { wall: 6 }], [30, -3, 46, -1, { wall: 6 }],
     [29, 28, 35, 35, { floor: 0 }],
   ],
   surface(x, z) { return (corridorPuddle && corridorPuddle.at(x, z)) || null; },
@@ -586,6 +591,7 @@ export const b2 = {
     // ---------------- the service bay, and the office where you start ----------------
     buildBay(floor, B, g);
 
+    cornerMarks(floor, B, g);
     b2North(floor, B, g);
 
     // ---------------- lights ----------------

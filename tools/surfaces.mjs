@@ -13,9 +13,11 @@ const src = path.resolve(process.env.SRC || 'src');
 const F = 'floor', W = 'wall', C = 'ceil';
 const ALL = { pavers: F, sidewalk: F, asphalt: F, fl_stone: F, fl_conc: F, fl_conc_wet: F, fl_wood: F, fl_vinyl: F, fl_lino: F, fl_tile: F, fl_tile_wc: F, fl_raised: F, fl_carpet: F, fl_carpet2: F, fl_carpet_exec: F,
   ce_tile: C, ce_tile_dirty: C, ce_lobby: C, ce_tile_wc: C, ce_conc: C, ce_wood: C,
-  wall_office: W, wall_office2: W, wall_core: W, wall_base: W, wall_records: W, wall_server: W, wall_white: W, wall_reno: W, wall_reno_fin: W, wall_stair: W, wall_conc: W, facade: W, wall_stone: W, wall_lobby: W, wall_exec: W, wall_rest: W };
+  wall_office: W, wall_office2: W, wall_core: W, wall_base: W, wall_records: W, wall_server: W, wall_white: W, wall_reno: W, wall_reno_fin: W, wall_stair: W, wall_conc: W, facade: W, wall_stone: W, wall_lobby: W, wall_exec: W, wall_rest: W,
+  wall_core_red: W, wall_core_orange: W, wall_conc_violet: W, wall_conc_slate: W };
 // what comes round on purpose (joints, seams, the pile's checker), in metres: averaged out before looking for anything else
-const JOINT = { pavers: [0.2, 0.2], fl_stone: [1, 1], wall_stone: [1, 1], fl_carpet: [1, 1], fl_carpet2: [1, 1], fl_vinyl: [0.3, 0.3], fl_lino: [0.4, 0.4], fl_raised: [0.6, 0.6], ce_tile: [0.6, 0.6], ce_tile_dirty: [0.6, 0.6], ce_lobby: [0.6, 0.6], ce_tile_wc: [0.6, 0.6], wall_reno: [1.22, 0], wall_lobby: [1, 0], wall_exec: [0.667, 0], fl_wood: [0.18, 0], ce_wood: [0.14, 0], wall_conc: [0, 4] };
+const BAND = [0, 12]; // (a painted band: level all the way along, so each height's own average goes)
+const JOINT = { wall_core_red: BAND, wall_core_orange: BAND, wall_conc_violet: BAND, wall_conc_slate: BAND, pavers: [0.2, 0.2], fl_stone: [1, 1], wall_stone: [1, 1], fl_carpet: [1, 1], fl_carpet2: [1, 1], fl_vinyl: [0.3, 0.3], fl_lino: [0.4, 0.4], fl_raised: [0.6, 0.6], ce_tile: [0.6, 0.6], ce_tile_dirty: [0.6, 0.6], ce_lobby: [0.6, 0.6], ce_tile_wc: [0.6, 0.6], wall_reno: [1.22, 0], wall_lobby: [1, 0], wall_exec: [0.667, 0], fl_wood: [0.18, 0], ce_wood: [0.14, 0], wall_conc: [0, 4] };
 const keys = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(ALL);
 const entry = `
 import * as THREE from 'three';

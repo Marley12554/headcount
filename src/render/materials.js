@@ -49,6 +49,8 @@ function surf(sheet, color, { rough = 0.85, metal = 0, bump = 1, ...lay } = {}) 
 }
 const paint = (color, o) => surf(S.paintSheet(), color, { rough: 0.92, bump: 0.5, world: true, dirt: 0.3, wall: 1, ...o });
 const conc = (color, o) => surf(S.concreteSheet(), color, { rough: 0.94, bump: 0.55, world: true, dirt: 0.7, ...o });
+// the same wall with its bottom 1.25 m painted, a colour for each side of a floor (see dado in antitile.js)
+const dado = (make, wall, color, o) => { const a = new THREE.Color(wall), b = new THREE.Color(color); return make(wall, { ...o, dadoH: 1.25, dado: [b.r / a.r, b.g / a.g, b.b / a.b] }); };
 const ceil = (color, o, smooth) => surf(S.ceilingSheet(!smooth), color, { rough: 1, bump: 0.6, grid: [2, 2], shade: 0.035, dirt: 0.22, leak: 0.5, ...o });
 const wood = (color, o) => surf(S.woodSheet(), color, { rough: 0.5, bump: 0.5, shade: 0.12, dirt: 0.15, joint: 0.004, ...o });
 // the lobby's polished stone: slabs cut from one long sheet, thin joints, a little dulled by dust
@@ -62,6 +64,11 @@ const defs = {
   wall_office: () => paint('#b9b2a4'),
   wall_office2: () => paint('#9fa59f'),
   wall_core: () => paint('#a8a194', { rough: 0.9, wall: 1.2, dirt: 0.36 }),
+  // the basement's corridors, by what's on them: the generator, the boilers, the cooling plant, the service bay
+  wall_core_red: () => dado(paint, '#a8a194', '#6b322a', { rough: 0.9, wall: 1.2, dirt: 0.36 }),
+  wall_core_orange: () => dado(paint, '#a8a194', '#8a5a32', { rough: 0.9, wall: 1.2, dirt: 0.36 }),
+  wall_conc_violet: () => dado(conc, '#77746d', '#534a66', { form: true, wall: 0.55, foot: 0.8 }),
+  wall_conc_slate: () => dado(conc, '#77746d', '#45555b', { form: true, wall: 0.55, foot: 0.8 }),
   wall_lobby: () => wood('#6e5442', { rough: 0.55, plank: [1, 4], tall: true }),
   wall_stone: () => stone('#6a6762', { shade: 0.08, slab: [2, 2.8] }), // 1 m square slabs
   wall_base: () => paint('#7c8579', { rough: 0.95, wall: 1.45, dirt: 0.5 }),

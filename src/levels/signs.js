@@ -11,7 +11,7 @@ export const ROOMS = {
     { at: [20, 18], text: 'STAIR A', short: 'A', kind: 'stair' }, { at: [2, 30], text: 'STAIR B', short: 'B', kind: 'stair' }, { at: [24, 15], text: '', kind: 'lift' },
   ],
   [BASEMENT]: [
-    { at: [35, 5], text: 'GENERATOR', big: true }, { at: [6, 5], text: 'ELECTRICAL' }, { at: [22, 5], text: 'FACILITIES' }, { at: [5, 20], text: 'BOILER ROOM' }, { at: [22, 10], text: 'CORRIDOR', kind: 'hall' }, { at: [35, 20], text: '', kind: 'hall' },
+    { at: [35, 5], text: 'GENERATOR', big: true }, { at: [6, 5], text: 'ELECTRICAL' }, { at: [22, 5], text: 'FACILITIES' }, { at: [5, 20], text: 'BOILER ROOM' }, { at: [22, 10], text: 'NORTH CORRIDOR', short: 'NORTH', kind: 'hall', box: [16, 9, 28, 12] }, { at: [22, 25], text: 'SOUTH CORRIDOR', kind: 'hall', box: [18, 24, 29, 27] }, { at: [35, 14], text: 'AIR HANDLERS', kind: 'hall', box: [30, 13, 39, 23] }, 
     { at: [3, -10], text: 'COOLING PLANT' }, { at: [4, -2], text: 'WEST TUNNEL', kind: 'tunnel', box: [1, -3, 12, -1] }, { at: [20, -8], text: 'MIDDLE TUNNEL', kind: 'tunnel', box: [14, -9, 23, -1] }, { at: [40, -2], text: 'EAST TUNNEL', kind: 'tunnel', box: [30, -9, 46, -1] },
     { at: [18, -13], text: 'PIPE STORE' }, { at: [28, -13], text: 'WATER AND POWER IN' }, { at: [23, -3], text: 'WATER TANKS' }, { at: [36, -10], text: 'OLD STORAGE' }, { at: [41, 31], text: 'SERVICE BAY' }, { at: [31, 30], text: 'DISPATCH' }, { at: [8, 30], text: '', kind: 'hall' },
     { at: [20, 18], text: 'STAIR A', short: 'A', kind: 'stair' }, { at: [2, 30], text: 'STAIR B', short: 'B', kind: 'stair' }, { at: [24, 15], text: '', kind: 'lift' },
@@ -27,6 +27,8 @@ const PUT = {
     w.sign({ text: 'STAIR A', icon: 'stair', arrow: 'right', x: 20.2, y: 2.5, z: 13.4, ry: N, cap: 0.1, bg: GREEN });
     w.sign({ text: 'STAIR A', icon: 'stair', x: 18.4, y: 2.42, z: 19.6, ry: W, cap: 0.1, bg: GREEN, flag: true });
     w.sign({ text: 'SECURITY', x: 8.5, y: 2.42, z: 12.4, ry: N, cap: 0.1 });
+    // across from Stair A's door, on the first wall you see
+    w.sign({ text: ['LOBBY', 'ELEVATOR'], arrow: 'right', x: 10.6, y: 2.0, z: 19.0, ry: E, cap: 0.13 }).sign({ text: ['SERVICE', 'STAIR B'], arrow: 'left', x: 10.6, y: 2.0, z: 22.6, ry: E, cap: 0.13 });
     w.sign({ text: ['SERVICE', 'STAIR B'], icon: 'stair', x: 14.5, y: 2.5, z: 28.4, ry: N, cap: 0.085 });
     w.sign({ text: 'SERVICE', x: 24.5, y: 2.42, z: 28.4, ry: N, cap: 0.1 });
     // the back wing
@@ -39,7 +41,16 @@ const PUT = {
     w.sign({ text: 'STAIR B', icon: 'stair', x: 4.6, y: 2.42, z: 29.45, ry: E, cap: 0.12, bg: GREEN, flag: true });
   },
   [BASEMENT]: (w) => {
-    w.board({ x: 20.9, z: 13.4, ry: N }).board({ x: 18.4, z: 18.4, ry: W }).board({ x: 4.6, z: 30.6, ry: E }).board({ x: 33.4, z: 32.6, ry: S });
+    w.board({ x: 20.9, z: 13.4, ry: N }).board({ x: 18.4, z: 18.4, ry: W }).board({ x: 4.6, z: 30.6, ry: E }).board({ x: 33.4, z: 32.6, ry: S }).board({ x: 36.6, z: 28.4, ry: N });
+    // where you come in from the service bay: what's round the corner, on the corner. (Told the way the building's people are: the plant by name)
+    w.sign({ text: ['GENERATOR', 'ELECTRICAL', 'BOILERS'], arrow: 'left', x: 29.6, y: 2.2, z: 22.4, ry: E, cap: 0.13 });
+    w.sign({ text: ['STAIR A', 'ELEVATOR'], icon: 'stair', arrow: 'left', x: 29.6, y: 1.62, z: 22.4, ry: E, cap: 0.1, bg: GREEN });
+    // the south corridor's west end, where it turns up past the boilers, and the way back
+    w.sign({ text: ['GENERATOR', 'ELECTRICAL', 'STAIR A'], arrow: 'right', x: 11.6, y: 2.2, z: 25.6, ry: E, cap: 0.13 });
+    w.sign({ text: 'SERVICE BAY', arrow: 'left', x: 14.4, y: 2.42, z: 28.4, ry: N, cap: 0.12 });
+    // the top of it, where the way goes on to the tunnels or turns east
+    w.sign({ text: ['GENERATOR', 'ELEVATOR'], arrow: 'right', x: 17.4, y: 2.3, z: 8.6, ry: S, cap: 0.12 });
+    w.painted({ text: 'SOUTH', x: 25.4, y: 1.0, z: 28.4, ry: N, band: null, cap: 0.24 }).painted({ text: 'WEST', x: 11.6, y: 1.0, z: 21.6, ry: E, band: null, cap: 0.24 }).painted({ text: 'NORTH', x: 25.2, y: 1.0, z: 8.6, ry: S, band: null, cap: 0.24 });
     w.sign({ text: 'SERVICE BAY', x: 38.5, y: 2.42, z: 28.4, ry: N, cap: 0.1 });
     w.sign({ text: 'STAIR A', icon: 'stair', x: 18.4, y: 2.32, z: 19.7, ry: W, bg: GREEN, flag: true });
     w.sign({ text: 'STAIR B', icon: 'stair', x: 4.6, y: 2.32, z: 29.45, ry: E, bg: GREEN, flag: true });
@@ -57,22 +68,25 @@ const PUT = {
     w.sign({ text: 'WATER TANKS', x: 23.5, y: 2.42, z: -5.6, ry: N, cap: 0.1 }).sign({ text: 'WATER TANKS', x: 17.4, y: 2.42, z: -2.5, ry: W, cap: 0.1 });
     w.sign({ text: 'PIPE STORE', x: 18.5, y: 2.42, z: -9.4, ry: S }).sign({ text: 'WATER AND POWER IN', x: 28.5, y: 2.42, z: -9.4, ry: S, cap: 0.09 });
     w.sign({ text: 'OLD STORAGE', x: 33.4, y: 2.42, z: -7.5, ry: W, cap: 0.1 }).sign({ text: 'OLD STORAGE', x: 40.5, y: 2.42, z: -3.4, ry: S, cap: 0.1 });
-    w.painted({ text: 'WEST TUNNEL', x: 10.4, y: 1.7, z: -3.4, ry: S }).painted({ text: 'MIDDLE TUNNEL', x: 20.2, y: 1.7, z: -5.6, ry: N }).painted({ text: 'EAST TUNNEL', x: 36.2, y: 1.7, z: -3.4, ry: S });
+    w.painted({ text: 'WEST TUNNEL', x: 10.4, y: 1.7, z: -3.4, ry: S, band: '#534a66' }).painted({ text: 'MIDDLE TUNNEL', x: 20.2, y: 1.7, z: -5.6, ry: N, band: '#534a66' }).painted({ text: 'EAST TUNNEL', x: 36.2, y: 1.7, z: -3.4, ry: S, band: '#534a66' });
     plantLines(w);
   },
 };
-// The basement's floor lines: from both stairs and the elevators to the plant a contractor would be sent to, side by side until each
-// turns off for its door. (Fuel Storage has none on purpose, like the maps: that one you follow the yellow pipe to, and its door says so.)
+// The basement's floor lines: from the service bay, where deliveries and contractors come in, round to each plant a contractor would
+// be sent to, side by side until each turns off for its door. From the stairs and the elevators the same ones, up to where they
+// join. (Fuel Storage has none on purpose, like the maps: that one you follow the yellow pipe to, and its door says so.)
 // p: how far apart they run, painted; the maps spread them wider
 function plantLines(w) {
   const X = 14.4, routes = (p) => {
-    const z = 20.5, hall = 10.6, b = [[5.05, 28.4], [8.4, 28.4], [8.4, 25.4], [9.8, 25.4], [9.8, 18.5], [X - p, 18.5]];
+    const z = 20.5, hall = 10.6, edge = X + p + 0.2, b = [[5.05, 28.4], [8.4, 28.4], [8.4, 25.4], [9.8, 25.4], [9.8, 18.5], [X - p, 18.5]];
+    const bay = [[38.6, 28.05], [38.6, 25.4], [X, 25.4], [X, 0]], from = (d, ...to) => [...lane(bay, d).slice(0, 3), ...to]; // the corner, then where it goes
     return {
-      // Stair A's door: west, then north up the corridor
-      boiler: [[17.75, z + 1.5 * p], [X - 2 * p, z + 1.5 * p], [X - 2 * p, 18.5 + 2 * p], [12.15, 18.5 + 2 * p]],
-      electrical: [[17.75, z + 0.5 * p], [X - p, z + 0.5 * p], [X - p, hall - p], [13.05, hall - p]],
-      cooling: [[17.75, z - 0.5 * p], [X, z - 0.5 * p], [X, -2.6]],
-      generator: [[17.75, z - 1.5 * p], [X + p, z - 1.5 * p], [X + p, hall], [28.95, hall]],
+      boiler: from(2 * p, [X - 2 * p, 18.5 + 2 * p], [12.15, 18.5 + 2 * p]),
+      electrical: from(p, [X - p, hall - p], [13.05, hall - p]),
+      cooling: from(0, [X, -2.6]),
+      generator: from(-p, [X + p, hall], [28.95, hall]),
+      // Stair A's door: stopping at the edge of the others
+      boiler1: [[17.75, z + 1.5 * p], [edge, z + 1.5 * p]], electrical1: [[17.75, z + 0.5 * p], [edge, z + 0.5 * p]], cooling1: [[17.75, z - 0.5 * p], [edge, z - 0.5 * p]], generator1: [[17.75, z - 1.5 * p], [edge, z - 1.5 * p]],
       // the elevators: the ones that go west join the others at the corner
       electrical2: [[27.9, hall - p], [X - p, hall - p]], cooling2: [[27.9, hall - 2 * p], [X, hall - 2 * p]],
       // Stair B's door: through the boiler room, stopping at the edge of the bundle
@@ -83,10 +97,11 @@ function plantLines(w) {
   };
   const R = routes(0.2), M = routes(0.34), to = (k, text, color, o = {}) => w.line(R[k], { map: M[k], text, color, ...o }), q = { quiet: true, end: false };
   const C = 'COOLING AND TANKS';
-  to('boiler', 'BOILER ROOM', LINE.orange, { names: [[4.6]] });
-  to('electrical', 'ELECTRICAL', LINE.white, { names: [[5.4], [11.5]] });
-  to('cooling', C, LINE.violet, { names: [[5.7], [12.1], [18.5]], heads: [15.6, 22], end: false });
-  to('generator', 'GENERATOR', LINE.red, { names: [[5.8], [12.5], [19.5], [26]], heads: [14.8, 22.8] });
+  to('boiler', 'BOILER ROOM', LINE.orange, { names: [[6], [17], [30.6]], heads: [9.5, 22] });
+  to('electrical', 'ELECTRICAL', LINE.white, { names: [[6], [17], [30.6], [38.8]], heads: [9.5, 22, 34.5] });
+  to('cooling', C, LINE.violet, { names: [[6], [17], [30.6], [38.8], [45.5], [51]], heads: [9.5, 22, 34.5, 48.2], end: false });
+  to('generator', 'GENERATOR', LINE.red, { names: [[6], [17], [30.6], [38.8], [46], [52.4]], heads: [9.5, 22, 34.5, 49.2] });
+  for (const [k, t, c] of [['boiler1', 'BOILER ROOM', LINE.orange], ['electrical1', 'ELECTRICAL', LINE.white], ['cooling1', C, LINE.violet], ['generator1', 'GENERATOR', LINE.red]]) to(k, t, c, { ...q, names: [[1.4]] });
   to('electrical2', 'ELECTRICAL', LINE.white, { ...q, names: [[4.4, true], [10.6, true]] });
   to('cooling2', C, LINE.violet, { ...q, names: [[4.4, true], [10.6, true]] });
   to('electrical3', 'ELECTRICAL', LINE.white, { ...q, names: [[1.7], [11.2]] });

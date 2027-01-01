@@ -201,7 +201,7 @@ function drawBoard(W, { w, h, here, face, seed, note }) {
   // you are here: an arrowhead pointing the way you're facing
   const [hx, hy] = at(...here), hr = Math.max(13, S * 0.95); marker(c, hx, hy, hr * 1.42, '#f4efe0'); marker(c, hx, hy, hr, '#c22f1a');
   // the key
-  let y = by + pad * 0.6; const kx = CW - kw, kp = Math.round(CH * 0.029), step = kp * 1.95, tx = kx + kp * 1.9;
+  let y = by + pad * 0.6; const kx = CW - kw, kp = Math.round(CH * (key.length > 4 ? 0.0235 : 0.029)), step = kp * 1.95, tx = kx + kp * 1.9;
   const row = (icon, s) => { icon(kx + kp * 0.75, y); const ws = s.split(' '), ls = ['']; for (const q of ws) { const n = (ls[ls.length - 1] + ' ' + q).trim(); if (measure(n, kp) > CW - pad - tx && ls[ls.length - 1]) ls.push(q); else ls[ls.length - 1] = n; } ls.forEach((l, i) => put(c, l, tx, y + i * kp * 1.15, kp, { align: 'left' })); y += step + (ls.length - 1) * kp * 1.15; };
   row((a, b) => marker(c, a, b, kp * 0.72, HERE), 'YOU ARE HERE');
   row((a, b) => { c.fillStyle = FILL.stair; c.fillRect(a - kp * 0.65, b - kp * 0.65, kp * 1.3, kp * 1.3); stairIcon(c, a, b, kp * 0.85, '#f0ecdf'); }, 'STAIRS');
@@ -281,7 +281,7 @@ export class Wayfinding {
   // quiet: a branch, left out of the maps' key
   line(pts, { text = '', color = LINE.red, width = 0.13, names = [], heads = [], end = true, step = 1.6, quiet = false, map = pts, y = 0 } = {}) {
     let len = 0; const seg = pts.slice(1).map((p, i) => { const q = pts[i], l = Math.hypot(p[0] - q[0], p[1] - q[1]), s = { q, d: [(p[0] - q[0]) / l, (p[1] - q[1]) / l], a: len, l }; len += l; return s; });
-    const L = { pts, text, color, width, y, quiet, map, len, seg, gaps: [], step }; this.lines.push(L);
+    const L = { pts, text, color, width, y, quiet, map, len, seg, gaps: [], step, names }; this.lines.push(L);
     const D = 300, on = (s, l) => { const g = seg.find((q) => s >= q.a && s <= q.a + q.l) || seg[seg.length - 1]; return [g, Math.max(g.a + l / 2 + 0.2, Math.min(g.a + g.l - l / 2 - 0.2, s))]; };
     const lay = (cv, g, s, turn) => { wear(cv, this.seed * 13 + this.paints.length * 5 + 1, 0.1); this.paints.push({ cv, x: g.q[0] + g.d[0] * (s - g.a), y, z: g.q[1] + g.d[1] * (s - g.a), w: cv.width / D, h: cv.height / D, flat: Math.atan2(-g.d[1], g.d[0]) + (turn ? Math.PI : 0), off: 0.004 }); };
     const px = Math.round((width - 0.015) / 0.716 * D);

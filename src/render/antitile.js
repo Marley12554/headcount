@@ -176,6 +176,15 @@ function overlay(o) {
   float atWe = smoothstep(0.47, 0.70, atWn); atWe *= atWe * (3.0 - 2.0 * atWe) * 0.5 + 0.5;
   atCol *= mix(vec3(1.0), vec3(0.5, 0.485, 0.47), atWe * ${f(o.damp)});
   atRough -= atWe * ${f(o.gloss ?? 0.35)};`;
+  // a painted dado: the bottom of the wall in a colour of its own (o.dado: how it differs from the wall's, red, green, blue), up to
+  // dadoH with a dark line along the top. Brushed on by hand long ago: the edge wanders a little, and it has rubbed off in places
+  if (o.dado) s += `
+  if (atUp < 0.5) {
+    float atDh = vAtW.y - 4.0 * floor(vAtW.y * 0.25 + 0.01) + (atB.g - 0.5) * 0.006, atDe = max(fwidth(atDh), 0.002);
+    float atOn = 1.0 - smoothstep(${f(o.dadoH)} - atDe, ${f(o.dadoH)} + atDe, atDh), atBar = atOn * smoothstep(${f(o.dadoH - 0.05)} - atDe, ${f(o.dadoH - 0.05)} + atDe, atDh);
+    float atOff = smoothstep(0.66, 0.78, atB.r * 0.6 + atA.g * 0.28 + atB.b * 0.24) * (0.35 + 0.65 * (1.0 - smoothstep(0.1, 0.9, atDh)));
+    atCol *= mix(vec3(1.0), mix(vec3(${f(o.dado[0])}, ${f(o.dado[1])}, ${f(o.dado[2])}), vec3(0.2), atBar), atOn * (1.0 - atOff * 0.8));
+  }`;
   // painted and plastered walls: grime up from the floor, streaks down from the ceiling, scuffs at trolley and shoe height
   if (o.wall) s += `
   float atH = vAtW.y - 4.0 * floor(vAtW.y * 0.25 + 0.01);
