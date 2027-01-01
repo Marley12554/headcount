@@ -331,9 +331,17 @@ export class Door {
   }
   get isOpen() { return Math.abs(this.target) > 0.1; }
   get openAmt() { return Math.abs(this.theta) / OPEN_A; }
+  // some doors creak and most don't, the same ones every time: down in the plant rooms and the stairs more than in the offices, and
+  // none in the lobby, where they hang on good closers. One that does, does it opening, and not every time
+  get creaky() {
+    if (this.crk === undefined) { const v = Math.abs(Math.sin(this.mid.x * 12.99 + this.mid.z * 78.23 + this.y * 3.7) * 43758.5) % 1; this.crk = this.y > -0.5 && this.y < 0.5 ? false : v < ({ fire: 0.45, steel: 0.45, gate: 0.3, wood: 0.3, exec: 0.12 }[this.kind] || 0); }
+    return this.crk;
+  }
   // whoever's doing it, it's heard from where the door is, as far as it carries
   sound(what, { dur = 0.9, quiet = false, vol = 1 } = {}) {
-    if (G.audio) G.audio.play('door', { what, kind: this.kind, dur, quiet, vol, pos: { x: this.mid.x, y: this.y + 1, z: this.mid.z }, through: this.axis === 'x' ? [0, 1] : [1, 0], ref: 1.8, rev: 0.4 });
+    const creak = what !== 'shut' && this.creaky && Math.random() < 0.65; if (what === 'swing' && !creak) return;
+    if (this.y > -0.5 && this.y < 0.5) vol *= 0.72;
+    if (G.audio) G.audio.play('door', { what, creak, kind: this.kind, dur, quiet, vol, pos: { x: this.mid.x, y: this.y + 1, z: this.mid.z }, through: this.axis === 'x' ? [0, 1] : [1, 0], ref: 1.8, rev: 0.4 });
   }
   open(fromX, fromZ, speed = 1, quiet = false) {
     const s = this.swingSide ? -this.swingSide : this.sideOf(fromX, fromZ);
@@ -345,7 +353,6 @@ export class Door {
   }
   close(speed = 1, quiet = false) {
     this.target = 0; this.speed = speed;
-    if (Math.abs(this.theta) > 0.5) this.sound('swing', { dur: 0.8 / speed, quiet: true, vol: quiet ? 0.5 : 0.8 });
     this.closing = true; this.quietClose = quiet;
   }
   update(dt) {

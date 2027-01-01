@@ -28,8 +28,8 @@ function knock(out, sr, at, parts, g) {
 export function renderDoor(sr, kind, what, { quiet = false } = {}) {
   const K = KIND[kind] || KIND.wood, soft = quiet ? 0.5 : 1;
   if (what === 'shut') {
-    const out = new Float32Array(Math.ceil(0.62 * sr)); knock(out, sr, 0.002, K.home, 0.29 * (quiet ? 0.4 : 1)); knock(out, sr, 0.016 + rnd(0, 0.01), K.catch, 0.42 * (quiet ? 0.7 : 1));
-    if (!quiet) { const t = rnd(0.07, 0.1); knock(out, sr, t, K.home.slice(1), 0.08); knock(out, sr, t + 0.012, K.catch, 0.14); } // (it bounces against the latch once)
+    const out = new Float32Array(Math.ceil(0.62 * sr)); knock(out, sr, 0.002, K.home, 0.21 * (quiet ? 0.4 : 1)); knock(out, sr, 0.016 + rnd(0, 0.01), K.catch, 0.32 * (quiet ? 0.7 : 1));
+    if (!quiet) { const t = rnd(0.07, 0.1); knock(out, sr, t, K.home.slice(1), 0.055); knock(out, sr, t + 0.012, K.catch, 0.1); } // (it bounces against the latch once)
     return finish(out, sr);
   }
   const out = new Float32Array(Math.ceil(0.32 * sr)); knock(out, sr, 0.002, K.bar, 0.42 * soft); if (K.bolt) knock(out, sr, rnd(0.05, 0.075), K.bolt, 0.42 * soft);

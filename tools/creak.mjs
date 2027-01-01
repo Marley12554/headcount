@@ -4,7 +4,7 @@
 import { open } from './harness.mjs';
 const { ev, close } = await open({ w: 320, h: 180 }), SR = 44100, N = 10, GAP = 3.4;
 const kinds = ['fire', 'steel', 'wood', 'exec', 'glass', 'gate'], durs = [0.35, 0.5, 0.75, 1.1, 1.7, 2.4], other = [['creak', { dur: 0.45 }], ['creak', { dur: 1.2 }], ['valve', { dur: 1 }], ['pry', { dur: 1.5 }], ['hideOpen', { kind: 'locker', mat: 'metal' }], ['hideOpen', { kind: 'locker', mat: 'metal', hard: 1 }], ['hideOpen', { kind: 'closet', mat: 'wood' }]];
-const jobs = [...kinds.flatMap((kind) => durs.map((dur) => ['door', { what: 'swing', kind, dur }])), ...other];
+const jobs = [...kinds.flatMap((kind) => durs.map((dur) => ['door', { what: 'swing', creak: true, kind, dur }])), ...other];
 const render = (js) => ev(async ([js, N, GAP, SR]) => {
   const off = new OfflineAudioContext(1, SR * (js.length * N * GAP + 1), SR), save = window.AudioContext, Cls = __G.audio.constructor; window.AudioContext = function () { return off; }; const a = new Cls(); a.cricketJobs = []; a.init(); window.AudioContext = save; a.duck.disconnect(); a.master.disconnect(); a.loud.disconnect();
   while (!a.hinges.ready) await new Promise((r) => setTimeout(r, 30));

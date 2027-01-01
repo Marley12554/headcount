@@ -697,9 +697,9 @@ const SOUNDS = {
     this.noiseBurst(d, t, { dur: 1.1, f: 500, q: 3, vol: 0.18 * v, a: 0.5, curve: 'lin', buf: this.pink });
     this.noiseBurst(d, t + 1.4, { dur: 1.4, f: 380, q: 2.5, vol: 0.14 * v, a: 0.2, curve: 'lin', buf: this.pink });
   },
-  // a door: its handle and hinges ('open'), the hinges alone ('swing'), or home and latched ('shut'). See doorsnd.js
+  // a door: its handle ('open'), or home and latched ('shut'), and its hinges if they creak (creak; 'swing': them alone). See doorsnd.js, doors.js
   door(d, t, o) {
-    if (o.what !== 'shut') this.hinges.play(d, t + (o.what === 'open' ? 0.13 : 0.01), o.kind, o.dur ?? 0.9, o.quiet ? 0.5 : 1);
+    if (o.creak) this.hinges.play(d, t + (o.what === 'open' ? 0.13 : 0.01), o.kind, o.dur ?? 0.9, o.quiet ? 0.5 : 1);
     if (o.what === 'swing') return;
     const key = `${o.kind}${o.what}${o.quiet ? 'q' : ''}`, pools = this.doorPools || (this.doorPools = new Map());
     let p = pools.get(key), i; if (!p) pools.set(key, p = { bufs: [], last: -1 });
