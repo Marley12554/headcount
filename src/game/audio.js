@@ -10,7 +10,7 @@ import { renderBreath } from './breath.js';
 import { cricketPatch } from './crickets.js';
 import { MoSound } from './mosound.js';
 import { toYou } from './carry.js';
-import { renderDoor } from './doorsnd.js';
+import { DoorBank } from './doorsnd.js';
 import { CreakBank } from './creakbank.js';
 import { StepBank } from './stepbank.js';
 import { shaftIR } from './space.js';
@@ -207,7 +207,7 @@ export class Audio {
     this.curRev = 'outside'; this.revSide = 0; this.revWet = 0.25;
     this.listener = ctx.listener;
     this.startAmbience();
-    this.mo = new MoSound(this); this.feet = new StepBank(this); this.hinges = new CreakBank(this);
+    this.mo = new MoSound(this); this.feet = new StepBank(this); this.hinges = new CreakBank(this); this.leaves = new DoorBank(this);
   }
   // the sound running again, if it isn't and the game is in view
   wake() { if (this.ok && !this.away && !document.hidden && this.ctx.state !== 'running' && this.ctx.state !== 'closed') this.ctx.resume().catch(() => {}); }
@@ -706,10 +706,7 @@ const SOUNDS = {
   door(d, t, o) {
     if (o.creak) this.hinges.play(d, t + (o.what === 'open' ? 0.13 : 0.01), o.kind, o.dur ?? 0.9, o.quiet ? 0.5 : 1);
     if (o.what === 'swing') return;
-    const key = `${o.kind}${o.what}${o.quiet ? 'q' : ''}`, pools = this.doorPools || (this.doorPools = new Map());
-    let p = pools.get(key), i; if (!p) pools.set(key, p = { bufs: [], last: -1 });
-    if (p.bufs.length < 5) { const sr = this.ctx.sampleRate, x = renderDoor(sr, o.kind, o.what, { quiet: o.quiet }), b = this.ctx.createBuffer(1, x.length, sr); b.copyToChannel(x, 0); i = p.bufs.push(b) - 1; } else { i = Math.floor(Math.random() * (p.bufs.length - 1)); if (i >= p.last) i++; }
-    p.last = i; const s = this.src(p.bufs[i], false, rr(0.94, 1.06)); s.connect(d); s.start(t);
+    this.leaves.play(d, t, o.kind, o.what, o.quiet);
   },
   // getting into somewhere to hide, and out (hiding.js). mat: what it's made of; hard: in a hurry
   hideOpen(d, t, o) {

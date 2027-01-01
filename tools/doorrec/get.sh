@@ -1,0 +1,2 @@
+for n in $*; do h=$(curl -sL -m 25 "https://freesound.org/s/$n/"); l=$(echo "$h" | grep -oE 'creativecommons.org/[a-z/0-9.-]+' | sort -u | tr '\n' ' '); p=$(echo "$h" | grep -oE "https://cdn.freesound.org/previews/[^\" ]+/${n}_[^\" ]+hq.mp3" | head -1); t=$(echo "$h"|grep -oE "<title>[^<]*"|head -1|cut -c8-80)
+case "$l" in "creativecommons.org/publicdomain/zero/1.0/ ") curl -s -m 25 "$p" -o src/$n.mp3; echo "ok $n $t";; *) echo "NO $n [$l] $t";; esac; sleep .3; done
