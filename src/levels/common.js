@@ -153,9 +153,7 @@ export function unisexRestroom(floor, B, g, { seed = 1, tile = 'wall_rest' } = {
     B.cyl('steel', bx, CT + 0.007, bz, 0.025, 0.025, 0.004, 12);
     // gooseneck faucet behind it
     const fz = VZ - 0.07;
-    B.cyl('steel', bx, CT + 0.13, fz, 0.016, 0.022, 0.26, 12);
-    B.cyl('steel', bx, CT + 0.25, fz - 0.08, 0.012, 0.012, 0.16, 10, Math.PI / 2);
-    B.cyl('steel', bx, CT + 0.23, fz - 0.155, 0.013, 0.012, 0.04, 10);
+    P.swanNeck(B, bx, CT, fz, { h: 0.31, reach: 0.15 });
     // the drain and trap under the counter, back into the wall
     B.cyl('steel', bx, 0.69, bz, 0.02, 0.02, 0.3, 10);
     B.cyl('steel', bx, 0.55, (bz + VZ) / 2, 0.02, 0.02, VZ - bz, 10, Math.PI / 2);
@@ -247,6 +245,18 @@ export function unisexRestroom(floor, B, g, { seed = 1, tile = 'wall_rest' } = {
 
 // The west room: the janitor's closet, behind an ordinary door. A mop sink in the corner, a mop bucket, steel
 // shelving of supplies along the partition, cartons of paper towels, a small water heater for the restroom.
+// a wall-mounted service tap over a mop sink, on the wall at z, pointing +z: a brass body across two flanged inlets, a cross handle on
+// each, and a spout out and down with a pail hook on it, stayed to the wall
+function wallTap(B, x, y, z) {
+  for (const s of [-1, 1]) {
+    B.cyl('steel', x + s * 0.1, y, z + 0.005, 0.032, 0.032, 0.01, 16, Math.PI / 2); B.pipe('brass', [x + s * 0.1, y, z], [x + s * 0.1, y, z + 0.07], 0.013, 10); B.sphere('brass', x + s * 0.1, y, z + 0.07, 0.02);
+    B.pipe('brass', [x + s * 0.1, y, z + 0.07], [x + s * 0.1, y + 0.05, z + 0.07], 0.01, 8); for (const a of [0, Math.PI / 2]) B.box('steel', x + s * 0.1, y + 0.05, z + 0.07, 0.07, 0.012, 0.013, a + 0.3 * s); B.cyl('steel', x + s * 0.1, y + 0.064, z + 0.07, 0.01, 0.01, 0.008, 10);
+  }
+  B.pipe('brass', [x - 0.1, y, z + 0.07], [x + 0.1, y, z + 0.07], 0.015, 12); B.sphere('brass', x, y, z + 0.07, 0.024);
+  B.pipe('brass', [x, y, z + 0.07], [x, y + 0.02, z + 0.26], 0.012, 10); B.sphere('brass', x, y + 0.02, z + 0.26, 0.0135); B.pipe('brass', [x, y + 0.02, z + 0.26], [x, y - 0.07, z + 0.27], 0.012, 10); B.cyl('steel', x, y - 0.075, z + 0.2705, 0.0155, 0.0155, 0.022, 12);
+  B.pipe('steel', [x, y + 0.02, z + 0.235], [x, y + 0.2, z], 0.005, 6); B.cyl('steel', x, y + 0.2, z + 0.003, 0.018, 0.018, 0.006, 12, Math.PI / 2);
+}
+
 export function janitorCloset(floor, B, g, { seed = 1 } = {}) {
   const H = g.ceil, pal = floor.pal;
   const wi = palIndex(pal.wall, 'wall_core'), fi = palIndex(pal.floor, 'fl_conc');
@@ -257,9 +267,7 @@ export function janitorCloset(floor, B, g, { seed = 1 } = {}) {
   B.box('wall_conc', mx, 0, mz, 0.66, 0.06, 0.66);
   for (const [dx, dz, w, d] of [[0, -0.3, 0.66, 0.06], [0, 0.3, 0.66, 0.06], [-0.3, 0, 0.06, 0.54], [0.3, 0, 0.06, 0.54]]) B.box('wall_conc', mx + dx, 0.06, mz + dz, w, 0.24, d);
   B.box('steel_dark', mx, 0.062, mz, 0.06, 0.004, 0.06);
-  B.cyl('steel', mx, 0.95, 17.6 + 0.06, 0.018, 0.018, 0.2, 10, Math.PI / 2);
-  B.cyl('steel', mx, 0.9, 17.6 + 0.15, 0.016, 0.016, 0.1, 10);
-  B.cyl('steel_dark', mx, 1.2, 17.6 + 0.03, 0.01, 0.01, 0.5, 6); // pipe up the wall
+  wallTap(B, mx, 0.92, 17.6);
   g.rasterBox(22.6, 17.6, 23.26, 18.26, 0.3, { occ: false, step: false });
   P.bucket(B, g, 23.75, 18.0);
   B.cyl('steel_dark', 23.9, 0.75, 18.0, 0.012, 0.012, 1.3, 6, 0, 0, 0.12); // mop handle, resting in the bucket

@@ -458,11 +458,20 @@ export function fridge(B, g, x, z, rot) {
   foot(g, x, z, 0.8, 0.8, rot, 1.8);
 }
 
+// a tap: up from its base at (x, y, z), over and down towards -z, a lever beside it
+export function swanNeck(B, x, y, z, { h = 0.285, reach = 0.158 } = {}) {
+  const k = reach / 0.158, N = [[0, 0], [0, h - 0.08], [-0.015 * k, h - 0.035], [-0.05 * k, h - 0.005], [-0.095 * k, h], [-0.135 * k, h - 0.02], [-0.155 * k, h - 0.06], [-0.158 * k, h - 0.1]]; B.cyl('steel', x, y + 0.008, z, 0.026, 0.026, 0.018, 14);
+  for (let i = 0; i < N.length - 1; i++) { B.pipe('steel', [x, y + N[i][1], z + N[i][0]], [x, y + N[i + 1][1], z + N[i + 1][0]], 0.011, 10); if (i) B.sphere('steel', x, y + N[i][1], z + N[i][0], 0.0112); }
+  B.cyl('steel', x + 0.1, y + 0.021, z, 0.016, 0.018, 0.045, 12); B.box('steel', x + 0.1, y + 0.042, z - 0.04, 0.014, 0.01, 0.1, 0, 0.2);
+}
 export function counter(B, g, x, z, rot, { w = 2.4, sink = true, micro = true } = {}) {
   B.push(x, 0, z, rot); wallReg(B, 'kitchen counter', w, 0.6, 0.92);
   B.box('laminate', 0, 0, 0, w, 0.88, 0.6); B.box('desk', 0, 0.88, 0, w + 0.02, 0.04, 0.62);
   for (let i = 0; i < Math.floor(w / 0.6); i++) { B.box('laminate', -w / 2 + 0.3 + i * 0.6, 0.06, -0.305, 0.56, 0.76, 0.01); B.box('steel', -w / 2 + 0.3 + i * 0.6, 0.72, -0.32, 0.14, 0.02, 0.02); }
-  if (sink) { B.box('steel', -w / 4, 0.86, 0, 0.5, 0.07, 0.38); B.cyl('steel', -w / 4, 1.05, 0.22, 0.015, 0.015, 0.3, 8); B.box('steel', -w / 4, 1.18, 0.12, 0.03, 0.03, 0.22); }
+  if (sink) { // the bowl's dark inside under a steel rim, and a swan neck on its deck with a lever beside it
+    const X = -w / 4; B.box('steel', X, 0.915, 0, 0.56, 0.009, 0.46); B.box('steel_dark', X, 0.9245, -0.03, 0.46, 0.001, 0.34); B.cyl('steel', X, 0.9265, -0.03, 0.022, 0.022, 0.002, 12);
+swanNeck(B, X, 0.924, 0.19);
+  }
   if (micro) { B.box('plastic_dark', w / 4, 0.92, 0.05, 0.5, 0.3, 0.38); B.box('screen_off', w / 4 - 0.05, 0.96, -0.142, 0.3, 0.22, 0.005); }
   B.box('plastic_dark', w / 2 - 0.25, 0.92, 0.1, 0.2, 0.35, 0.25);
   B.pop();
