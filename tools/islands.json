@@ -21,5 +21,20 @@
   {"level": 2, "x": 20.4, "z": 31.4, "why": "a studio light on its stand"},
   {"level": 2, "x": 18, "z": 32.4, "why": "the stool in front of the camera"},
   {"level": 2, "x": 18, "z": 34.1, "why": "the studio's paper backdrop on its stands"},
-  {"level": 2, "x": 8.4, "z": 32.8, "why": "the pantry's island"}
+  {"level": 2, "x": 8.4, "z": 32.8, "why": "the pantry's island"},
+  {"level": -1, "x": 38.2, "z": -9.9, "why": "two rows of shelves back to back, with an aisle on each side, as a store room has them"},
+  {"level": -1, "x": 42.6, "z": -9.9, "why": "the second pair of shelf rows"},
+  {"level": 0, "x": 43.9, "z": 3.6, "why": "the low table between the two sofas of the corner lounge"},
+  {"level": 0, "x": 3.9, "z": 3.7, "why": "a sofa on the lounge's rug, facing the other across their table"},
+  {"level": 0, "x": 3.9, "z": 5.6, "why": "the low table between those two sofas"},
+  {"level": 0, "x": 3.9, "z": 7.5, "why": "the other of the pair"},
+  {"level": 0, "x": 29.4, "z": 9.8, "why": "a turnstile's cabinet, in the row of them"},
+  {"level": 0, "x": 29.4, "z": 11.0, "why": "a turnstile's cabinet, in the row of them"},
+  {"level": 0, "x": 27.5, "z": 22.0, "why": "the screen wall inside the restroom's open doorway"},
+  {"level": 0, "x": 44.3, "z": 25.5, "why": "the light on its stand, in front of the recliner it was for"},
+  {"level": 0, "x": 12.2, "z": 34.7, "why": "the kitchen's work table, with the cook line on one side of it and the fridges on the other"},
+  {"level": 0, "x": 21.1, "z": 35.3, "why": "a cafe table and its chairs"},
+  {"level": 0, "x": 23.9, "z": 35.3, "why": "a cafe table and its chairs"},
+  {"level": 0, "x": 17.9, "z": 35.4, "why": "a cafe table and its chairs"},
+  {"level": 0, "x": 2.5, "z": 38.9, "why": "the changing bench, between the two rows of lockers"}
 ]

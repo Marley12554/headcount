@@ -7,6 +7,7 @@ import { sign, pipeLabel } from '../game/things.js';
 import { emergency, powerTroffers, pipeRun, pipeCap, pipeCollar, pipeFlange, pipeValve, pipeHangers, pipeHelpCyl } from './common.js';
 import { mulberry32 } from '../util.js';
 import { wardrobeHide, cupboardHide } from './hideouts.js';
+import { plantEnd, storeEnd } from './b2rooms.js';
 
 const YEL = { bg: '#c9a227', fg: '#111' }, CARD = { bg: '#e6e0cc', fg: '#111' };
 
@@ -86,6 +87,9 @@ export function b2North(floor, B, g) {
     for (let x = x0 + 0.6; x < x1 - 0.2; x += 2.4) for (const dz of [-0.2, 0.2]) B.box('steel_dark', x, H - 0.63, z + dz, 0.012, 0.63, 0.012);
   };
   tray(0.6, 9.3, -2.95); tray(29.6 + 0.02, 47.38, -2.95);
+  // through the wall at the tunnel's end, packed round where it goes through
+  for (const x of [4.39, 4.61, 42.39, 42.61]) { const s = x % 1 < 0.5 ? -1 : 1; B.box('steel_dark', x + s * 0.004, H - 0.7, -2.95, 0.028, 0.24, 0.5); }
+  plantEnd(floor, B, g, H);
 
   // ---------------- middle tunnel (z -9.4 to -5.6, and its two legs) ----------------
   // the cold water main from the street, through the fire wall, round the tanks and up into the tower
@@ -166,32 +170,33 @@ export function b2North(floor, B, g) {
   g.rasterBox(30.55, -10.5, 33.2, -9.6, 2.1);
   for (const x of [31.2, 32.55]) pipeRun(B, 'steel_dark', [[x, 2.1, -10.0], [x, H, -10.0]], 0.07);
 
-  // ---------------- old storage (x 33.6 to 47.4, z -15.4 to -3.6) ----------------
-  // three bays between two part walls, shelved both sides, then everything that came down here and never went back
-  P.stackShelf(B, g, 38.05, -9.6, R90, { len: 5, h: 2.1, d: 0.6, seed: 231 });
-  P.stackShelf(B, g, 38.95, -10.6, R90, { len: 4, h: 2.1, d: 0.6, seed: 232 });
-  P.stackShelf(B, g, 42.95, -9.8, R90, { len: 5, h: 2.1, d: 0.6, seed: 233 });
+  // ---------------- old storage (x 33.6 to 47.4, z -15.4 to -3.6, and on to 0.4 at its east end) ----------------
+  // two rows of shelves, each two deep, back to back, the aisles between them wide enough for a cart, then everything that came down here
+  // and never went back
+  P.stackShelf(B, g, 37.9, -9.9, R90, { len: 5, h: 2.1, d: 0.6, seed: 231 }); P.stackShelf(B, g, 38.52, -9.9, R270, { len: 5, h: 2.1, d: 0.6, seed: 232 });
+  P.stackShelf(B, g, 42.2, -9.9, R90, { len: 5, h: 2.1, d: 0.6, seed: 233 }); P.stackShelf(B, g, 42.82, -9.9, R270, { len: 5, h: 2.1, d: 0.6, seed: 239 });
   P.stackShelf(B, g, 47.05, -11.0, R90, { len: 6, h: 2.1, d: 0.6, seed: 234 });
   for (const [x, z, a] of [[36.2, -15.11, R180], [36.62, -15.11, R180], [37.04, -15.11, R180], [44.4, -15.11, R180], [44.82, -15.11, R180]]) P.filing(B, g, x, z, a, { h: 1.3 });
   P.desk(B, g, 40.6, -14.96, R180, { seed: 235, w: 1.6, clutter: false, monitor: false });
   // the chairs that came with it: one beside the desk (the space under it kept clear), the rest lined up on the east wall
   for (const [x, z, a] of [[39.42, -14.98, R180 + 0.22], [46.97, -4.4, R90], [46.97, -5.05, R90], [46.97, -5.7, R90 + 0.06]]) P.chair(B, g, x, z, a);
   wardrobeHide(floor, B, g, { id: 'b-wardrobe', x: 45.75, z: -15.08, rot: R180, mat: 'desk', handle: 'steel', coats: false });
-  P.boxes(B, g, 34.65, -4.15, { n: 7, seed: 236, spread: 1.1 }); P.boxes(B, g, 42.13, -9.0, { n: 4, seed: 237, spread: 0.7, ry: R90 });
+  P.boxes(B, g, 34.65, -4.15, { n: 7, seed: 236, spread: 1.1 });
+  storeEnd(floor, B, g);
   P.boxes(B, g, 47.06, -7.0, { n: 5, seed: 238, spread: 0.9, ry: R90 });
 
   // ---------------- east tunnel (z -3.4 to 0.4) ----------------
-  P.extinguisher(B, 42.0, 0.9, 0.39, [0, -1]);
+  P.extinguisher(B, 41.9, 0.9, 0.39, [0, -1]);
   // the generator room's back way out: no handle on this side
   sign(B, 'NO ENTRY · EXIT ONLY', 40.5, 2.42, 0.385, Math.PI, 0.9, 0.12, { bg: '#5a1510', fg: '#eee' });
 
   // ---------------- and a cupboard where somebody worked out of one, further south ----------------
   cupboardHide(floor, B, g, { id: 'b-gen', x: 47.1, z: 3.2, rot: R90 });      // the generator's filters and belts, on the wall behind it
-  cupboardHide(floor, B, g, { id: 'b-cleaner', x: 10.34, z: 32.9, rot: R90 }); // the cleaner's, in the lobby by Stair B
+  cupboardHide(floor, B, g, { id: 'b-cleaner', x: 11.1, z: 32.9, rot: R90 }); // the cleaner's, in the lobby by Stair B
   cupboardHide(floor, B, g, { id: 'b-cages', x: 14.4, z: 28.9, rot: R180 });   // the caretaker's, across from the cages
 
   // ---------------- lights ----------------
-  powerTroffers(floor, B, [[13.5, 5.5], [5, -1.5], [12.4, -1.5, 'dying'], [15.0, -5.6], [19.5, -6.9], [28.2, -6.9, 'dying'], [31.4, -5.2], [36, -1.5], [44, -1.5, 'dying'],
+  powerTroffers(floor, B, [[13.5, 5.5], [7.5, -1.5], [2.5, -1.5], [12.4, -1.5, 'dying'], [15.0, -5.6], [19.5, -6.9], [28.2, -6.9, 'dying'], [31.4, -5.2], [36, -1.5], [44, -1.5, 'dying'],
     [6.5, -9.9], [4.4, -14.3], [11.7, -8.6], [23.4, -4.4], [18.5, -11.0], [29.9, -12.4], [36, -10], [40.8, -8.2], [45, -11.4, 'dying'], [40.5, -5.2]], { dist: 7, intensity: 1.0 });
   emergency(floor, B, 14.0, 2.6, -5.0, Math.PI / 2, { dist: 7, flicker: 'dying' });
   emergency(floor, B, 35.4, 2.6, -3.2, Math.PI, { dist: 7 });

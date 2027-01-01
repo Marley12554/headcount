@@ -86,10 +86,10 @@ export const lobby = {
     m.set(31, 23, 'l'); // off to the side, behind the reception desk's west end
     // wellness room
     m.rect(40, 23, 47, 28);
-    m.set(40, 25, 'j'); m.set(43, 28, 'y'); // and a way through to loading
+    m.set(40, 25, 'j'); // (its own door and no other: the way through it to loading is gone, loading has one from the hallway)
     // loading
     m.vline(30, 28, 35);
-    m.set(30, 31, 'n');
+    m.set(30, 31, 'n'); m.set(35, 28, 'y');
     // side entrance
     m.set(47, 8, 'h');
   },
@@ -100,7 +100,7 @@ export const lobby = {
     j: {},
     n: { kind: 'steel', lite: true },
     h: { kind: 'steel', name: 'side', monsterOk: false, blank: 1 }, // a fire exit: nothing to take hold of on the outside
-    y: {}, ...WING_DOORS,
+    y: { kind: 'steel', lite: true }, ...WING_DOORS,
   },
   build(floor, B, g) {
     const H = g.ceil;
@@ -283,7 +283,7 @@ export const lobby = {
     P.filing(B, g, 0.92, 18.6, -R90, { h: 1.3 });
     P.filing(B, g, 0.92, 18.18, -R90, { h: 1.3 });
     P.lockers(B, g, 3.5, 20.145, R0, { n: 4 }); // back to the wall at z 20.4
-    P.bin(B, g, 7.8, 14.0);
+    P.bin(B, g, 0.84, 17.75);
     // ---------------- mail room ----------------
     // two pigeonhole units side by side, west of the back door
     for (const x of [1.75, 4.05]) {
@@ -380,6 +380,7 @@ export const lobby = {
     wardrobeHide(floor, B, g, { id: 'l-wellness', x: 42.2, z: 23.93, rot: R180, mat: 'desk', handle: 'steel', coats: false }); // blankets, a yoga mat, once
     sign(B, 'WELLNESS ROOM', 40.398, 1.6, 24.55, -Math.PI / 2, 0.4, 0.1, { bg: '#2c2a26' });
     P.plant(B, g, 46.85, 27.1, { seed: 13, dead: true });
+    P.counter(B, g, 43.0, 28.09, 0, { w: 1.8, micro: false }); // somewhere to wash your hands and fill a glass
     // ---------------- service hall and the back wing ----------------
     dressWing(floor, B, g);
     // ---------------- loading ----------------
@@ -398,6 +399,8 @@ export const lobby = {
     boxHide(floor, B, g, { id: 'l-crate', kind: 'crate', sound: 'wood', x: 44.7, z: 34.9, rot: R0, w: 1.12, d: 0.98, h: 2.1, base: 0.12, mat: 'plywood', t: 0.022, stand: 0.8, swing: 1.6, az: -0.3, handle: null, rest: 0.05,
       vent: { type: 'v', u0: 0.03, u1: 1.08, y0: 0.2, y1: 1.98, n: 7, b: 0.108 }, trim: [[0.02, 1.09, 0.06, 0.16], [0.02, 1.09, 0.92, 1.02], [0.02, 1.09, 1.8, 1.9]], look: { range: 0.9, lean: 0.16 },
       extra: (b) => { for (const s of [-1, 1]) for (const y of [0.2, 1.05, 1.9]) b.box('plywood', s * 0.575, y, 0, 0.025, 0.1, 0.98); b.box('cardboard', 0.3, 0.12, 0.3, 0.34, 0.24, 0.3); } });
+    // what had come in and been signed for, on the shelf by the door to the hallway
+    P.stackShelf(B, g, 38.6, 28.9, 0, { len: 4, h: 2.0, d: 0.6, seed: 78 });
     // the pallet jack, parked along the east wall
     B.box('yellow_metal', 46.95, 0.04, 31.0, 0.16, 0.06, 1.15); B.box('yellow_metal', 46.6, 0.04, 31.0, 0.16, 0.06, 1.15); B.box('yellow_metal', 46.775, 0.04, 31.68, 0.5, 0.36, 0.26); B.cyl('steel_dark', 46.775, 0.78, 31.82, 0.018, 0.018, 0.78, 8, 0.12); B.box('rubber', 46.775, 1.16, 31.86, 0.34, 0.035, 0.035);
     for (const x of [46.6, 46.95]) B.cyl('rubber', x, 0.04, 30.5, 0.04, 0.04, 0.1, 10, 0, 0, Math.PI / 2); B.cyl('rubber', 46.775, 0.08, 31.78, 0.08, 0.08, 0.16, 12, 0, 0, Math.PI / 2);

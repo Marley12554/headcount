@@ -20,6 +20,7 @@ import { generatorSet, fuelFeed } from './genset.js';
 import { makePuddle } from '../world/puddle.js';
 import { boxHide, lockerHide } from './hideouts.js';
 import { boilerRoom, airHandlers } from './b2plant.js';
+import { trashRoom } from './b2rooms.js';
 
 defineMat('pipe_red', () => new THREE.MeshStandardMaterial({ color: 0x8a1f17, roughness: 0.55, metalness: 0.3 }));
 defineMat('pipe_green', () => new THREE.MeshStandardMaterial({ color: 0x2f4a33, roughness: 0.6, metalness: 0.3 }));
@@ -69,8 +70,8 @@ export const b2 = {
     // the generator, violet to the tunnels and in them, and slate by the service bay, where no line goes. The rooms stay bare
     [12, 13, 17, 23, { wall: 5 }],
     [13, 9, 28, 12, { wall: 4 }],
-    [12, 24, 46, 27, { wall: 7 }],
-    [13, 1, 15, 8, { wall: 6 }], [1, -3, 16, -1, { wall: 6 }], [14, -9, 16, -4, { wall: 6 }], [17, -9, 32, -7, { wall: 6 }], [30, -6, 32, -4, { wall: 6 }], [30, -3, 46, -1, { wall: 6 }],
+    [12, 24, 40, 27, { wall: 7 }],
+    [13, 1, 15, 8, { wall: 6 }], [5, -3, 16, -1, { wall: 6 }], [14, -9, 16, -4, { wall: 6 }], [17, -9, 32, -7, { wall: 6 }], [30, -6, 32, -4, { wall: 6 }], [30, -3, 41, -1, { wall: 6 }],
     [29, 28, 35, 35, { floor: 0 }],
   ],
   surface(x, z) { return (corridorPuddle && corridorPuddle.at(x, z)) || null; },
@@ -93,7 +94,9 @@ export const b2 = {
     m.rect(17, -6, 29, 0); m.set(23, -6, 'a'); m.set(17, -3, 'a');              // water tanks (the tunnel goes round them)
     m.rect(13, -16, 24, -10);         // pipe store
     m.rect(24, -16, 33, -10);        // street mains
-    m.rect(33, -16, 47, -4); m.set(33, -8, 'a'); m.set(40, -4, 'a'); m.vline(38, -13, -7); m.vline(42, -13, -7); // old storage
+    m.rect(33, -16, 47, -4); m.set(33, -8, 'a'); m.set(40, -4, 'a'); // old storage
+    m.vline(4, -4, 0); m.hline(1, 3, -4, '.'); m.vline(42, -4, 0); m.hline(43, 46, -4, '.'); // (each tunnel stops at its last door: past it, the room beside it goes on. b2rooms.js)
+    m.vline(41, 25, 27); // the trash room, where the south corridor ran on to a blank wall
     m.vline(24, -9, -7); m.set(24, -8, 'b');                                    // a fire door half way along the middle tunnel
     m.hline(0, 11, 26); m.set(8, 26, 'z'); m.stairB(); // Stair B in the corner, off its own small lobby south of the boilers
     m.rect(11, 28, 29, 35); m.set(20, 28, 'n');
@@ -101,7 +104,7 @@ export const b2 = {
     // doors in walls two rooms share go in after both are drawn, or the second room's wall covers them (the boiler
     // room's door to the cages was lost that way until now)
     for (const [x, z] of [[18, -10], [24, -13], [28, -10], [33, -13]]) m.set(x, z, 'a');
-    m.set(11, 30, 'w');
+    m.set(11, 30, 'w'); m.set(11, 27, 'z'); m.set(41, 26, 'n'); // (Stair B's own way out to the south corridor; the trash room)
   },
   doors: {
     a: { kind: 'steel' }, b: { kind: 'steel', lite: true },
@@ -403,6 +406,9 @@ export const b2 = {
     g.rasterBox(RX - 0.2, RZ - 0.2, 47.4, RZ + 0.2, H);
     P.extinguisher(B, 47.3, 0.9, 23.3, [1, 0]);
 
+    trashRoom(floor, B, g, H);
+    for (const x of [41.4, 41.6]) pipeCollar(B, 'pipe_red', [x, SY, 26.0], [x < 41.5 ? 40 : 43, SY, 26.0], 0.08);
+
     // ---------------- boiler room ----------------
     boilerRoom(floor, B, g, H, HWS, HWR);
 
@@ -530,7 +536,7 @@ export const b2 = {
 
     // ---------------- lights ----------------
     // (the stair door's exit sign and glow come from coreDressing; the lone green glows are gone)
-    powerTroffers(floor, B, [[20, 10.5], [15, 15], [15, 25.5], [26, 25.5], [35, 25.5, 'dying'], [35, 16], [22, 4], [6, 6], [38, 8.5], [5, 20], [5, 30], [20, 30.5], [44, 15]], { dist: 7, intensity: 1.0, rows: { x0: 12, z0: 0, x1: 34, z1: 34, s: 4 } });
+    powerTroffers(floor, B, [[20, 10.5], [15, 15], [15, 25.5], [26, 25.5], [35, 25.5, 'dying'], [35, 16], [22, 4], [6, 6], [38, 8.5], [5, 20], [5, 30], [20, 30.5], [44, 15], [44.5, 26.9]], { dist: 7, intensity: 1.0, rows: { x0: 12, z0: 0, x1: 34, z1: 34, s: 4 } });
     emergency(floor, B, 30.2, 2.6, 10.8, -Math.PI / 2, { dist: 7 });
     emergency(floor, B, 19.0, 2.6, 24.5, Math.PI, { dist: 7, flicker: 'dying' });
     floor.troffers(12, 0, 46, 34, { sx: 4, sz: 4, avoid: (x, z) => x > 29 || (x > 17 && x < 30 && z > 12 && z < 24) });

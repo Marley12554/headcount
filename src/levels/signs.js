@@ -12,8 +12,8 @@ export const ROOMS = {
   ],
   [BASEMENT]: [
     { at: [35, 5], text: 'GENERATOR', big: true }, { at: [6, 5], text: 'ELECTRICAL' }, { at: [22, 5], text: 'FACILITIES' }, { at: [5, 20], text: 'BOILER ROOM' }, { at: [22, 10], text: 'NORTH CORRIDOR', short: 'NORTH', kind: 'hall', box: [16, 9, 28, 12] }, { at: [22, 25], text: 'SOUTH CORRIDOR', kind: 'hall', box: [18, 24, 29, 27] }, { at: [35, 14], text: 'AIR HANDLERS', kind: 'hall', box: [30, 13, 39, 23] }, 
-    { at: [3, -10], text: 'COOLING PLANT' }, { at: [4, -2], text: 'WEST TUNNEL', kind: 'tunnel', box: [1, -3, 12, -1] }, { at: [20, -8], text: 'MIDDLE TUNNEL', kind: 'tunnel', box: [14, -9, 23, -1] }, { at: [40, -2], text: 'EAST TUNNEL', kind: 'tunnel', box: [30, -9, 46, -1] },
-    { at: [18, -13], text: 'PIPE STORE' }, { at: [28, -13], text: 'WATER AND POWER IN' }, { at: [23, -3], text: 'WATER TANKS' }, { at: [36, -10], text: 'OLD STORAGE' }, { at: [41, 31], text: 'SERVICE BAY' }, { at: [31, 30], text: 'DISPATCH' }, { at: [8, 30], text: '', kind: 'hall' },
+    { at: [3, -10], text: 'COOLING PLANT' }, { at: [8, -2], text: 'WEST TUNNEL', kind: 'tunnel', box: [5, -3, 12, -1] }, { at: [20, -8], text: 'MIDDLE TUNNEL', kind: 'tunnel', box: [14, -9, 23, -1] }, { at: [40, -2], text: 'EAST TUNNEL', kind: 'tunnel', box: [30, -9, 41, -1] },
+    { at: [18, -13], text: 'PIPE STORE' }, { at: [28, -13], text: 'WATER AND POWER IN' }, { at: [23, -3], text: 'WATER TANKS' }, { at: [36, -10], text: 'OLD STORAGE' }, { at: [41, 31], text: 'SERVICE BAY' }, { at: [31, 30], text: 'DISPATCH' }, { at: [44, 26], text: 'TRASH' }, { at: [8, 30], text: '', kind: 'hall' },
     { at: [20, 18], text: 'STAIR A', short: 'A', kind: 'stair' }, { at: [2, 30], text: 'STAIR B', short: 'B', kind: 'stair' }, { at: [24, 15], text: '', kind: 'lift' },
   ],
 };
@@ -37,7 +37,7 @@ const PUT = {
     w.sign({ text: 'STAFF CAFE', x: 19.5, y: 2.42, z: 31.4, ry: N, cap: 0.1 }).sign({ text: 'STAFF CAFE', x: 23.5, y: 2.42, z: 38.6, ry: S, cap: 0.1 });
     w.sign({ text: 'LOCKERS', x: 5.6, y: 2.4, z: 38.6, ry: E, cap: 0.1, flag: true });
     w.sign({ text: 'LOBBY', x: 14.5, y: 2.42, z: 28.6, ry: S, cap: 0.1 }).sign({ text: 'LOBBY', x: 24.5, y: 2.42, z: 28.6, ry: S, cap: 0.1 });
-    w.sign({ text: 'LOADING', x: 30.4, y: 2.42, z: 31.5, ry: W, cap: 0.12 });
+    w.sign({ text: 'LOADING', x: 30.4, y: 2.42, z: 31.5, ry: W, cap: 0.12 }).sign({ text: 'LOADING', x: 35.5, y: 2.42, z: 28.4, ry: N, cap: 0.12 }).sign({ text: 'LOBBY', x: 35.5, y: 2.42, z: 28.6, ry: S, cap: 0.1 });
     w.sign({ text: 'STAIR B', icon: 'stair', x: 4.6, y: 2.42, z: 29.45, ry: E, cap: 0.12, bg: GREEN, flag: true });
   },
   [BASEMENT]: (w) => {
@@ -60,6 +60,7 @@ const PUT = {
     w.sign({ text: 'ELECTRICAL', x: 12.6, y: 2.42, z: 10.5, ry: E });
     w.sign({ text: ['BOILER ROOM', 'STAIR B'], icon: 'stair', x: 11.6, y: 2.48, z: 18.5, ry: E, cap: 0.09 });
     w.sign({ text: 'STAIR B', icon: 'stair', x: 8.5, y: 2.42, z: 26.4, ry: N, bg: GREEN });
+    w.sign({ text: 'STAIR B', icon: 'stair', x: 11.6, y: 2.42, z: 27.5, ry: E, bg: GREEN }).sign({ text: 'SERVICE BAY', x: 11.4, y: 2.42, z: 27.5, ry: W, cap: 0.1 }).sign({ text: 'TRASH', x: 41.4, y: 2.42, z: 26.5, ry: W, cap: 0.12 });
     w.sign({ text: 'BOILER ROOM', x: 8.5, y: 2.42, z: 26.6, ry: S, cap: 0.1 });
     // under the plaza: every door off the tunnels, on the tunnel's side, and the tunnels' own names
     w.sign({ text: 'TUNNELS', x: 14.5, y: 2.42, z: 0.6, ry: S }).sign({ text: 'ELEVATORS', x: 14.5, y: 2.42, z: 0.4, ry: N });
@@ -78,7 +79,7 @@ const PUT = {
 // p: how far apart they run, painted; the maps spread them wider
 function plantLines(w) {
   const X = 14.4, routes = (p) => {
-    const z = 20.5, hall = 10.6, edge = X + p + 0.2, b = [[5.05, 28.4], [8.4, 28.4], [8.4, 25.4], [9.8, 25.4], [9.8, 18.5], [X - p, 18.5]];
+    const z = 20.5, hall = 10.6, edge = X + p + 0.2, b = [[5.05, 28.4], [8.4, 28.4], [8.4, 27.5], [X, 27.5], [X, 25.6 + 2 * p]];
     const bay = [[38.6, 28.05], [38.6, 25.4], [X, 25.4], [X, 0]], from = (d, ...to) => [...lane(bay, d).slice(0, 3), ...to]; // the corner, then where it goes
     return {
       boiler: from(2 * p, [X - 2 * p, 18.5 + 2 * p], [12.15, 18.5 + 2 * p]),
@@ -89,7 +90,7 @@ function plantLines(w) {
       boiler1: [[17.75, z + 1.5 * p], [edge, z + 1.5 * p]], electrical1: [[17.75, z + 0.5 * p], [edge, z + 0.5 * p]], cooling1: [[17.75, z - 0.5 * p], [edge, z - 0.5 * p]], generator1: [[17.75, z - 1.5 * p], [edge, z - 1.5 * p]],
       // the elevators: the ones that go west join the others at the corner
       electrical2: [[27.9, hall - p], [X - p, hall - p]], cooling2: [[27.9, hall - 2 * p], [X, hall - 2 * p]],
-      // Stair B's door: through the boiler room, stopping at the edge of the bundle
+      // Stair B's door: out to the south corridor, stopping at the edge of the bundle where it turns north
       electrical3: lane(b, p), cooling3: b, generator3: lane(b, -p),
       // past the tunnels' door the violet one divides
       plant: [[X, -2.6], [X, -7.4], [13.95, -7.4]], tanks: [[X + 0.12, -2.6], [16.95, -2.6]],
@@ -104,9 +105,9 @@ function plantLines(w) {
   for (const [k, t, c] of [['boiler1', 'BOILER ROOM', LINE.orange], ['electrical1', 'ELECTRICAL', LINE.white], ['cooling1', C, LINE.violet], ['generator1', 'GENERATOR', LINE.red]]) to(k, t, c, { ...q, names: [[1.4]] });
   to('electrical2', 'ELECTRICAL', LINE.white, { ...q, names: [[4.4, true], [10.6, true]] });
   to('cooling2', C, LINE.violet, { ...q, names: [[4.4, true], [10.6, true]] });
-  to('electrical3', 'ELECTRICAL', LINE.white, { ...q, names: [[1.7], [11.2]] });
-  to('cooling3', C, LINE.violet, { ...q, names: [[1.7], [11.2]] });
-  to('generator3', 'GENERATOR', LINE.red, { ...q, names: [[1.7], [11.2]] });
+  to('electrical3', 'ELECTRICAL', LINE.white, { ...q, names: [[1.7], [5.4]] });
+  to('cooling3', C, LINE.violet, { ...q, names: [[1.7], [5.4]] });
+  to('generator3', 'GENERATOR', LINE.red, { ...q, names: [[1.7], [5.4]] });
   to('plant', 'COOLING PLANT', LINE.violet, { quiet: true, names: [[2.3]], heads: [0.8] });
   to('tanks', 'WATER TANKS', LINE.violet, { quiet: true, names: [[1.1, true]] });
 }

@@ -34,7 +34,7 @@ export function cornerMarks(floor, B, g) {
   }
   // ---- first aid, on the wall you walk toward down the south corridor: the cabinet, and a stretcher strapped up beside it
   {
-    const x = 11.6, z = 26.95;
+    const x = 11.6, z = 22.95;
     B.box('painted_metal', x + 0.08, 1.2, z, 0.16, 0.62, 0.5); B.box('steel_dark', x + 0.162, 1.215, z, 0.004, 0.59, 0.47); B.box('painted_metal', x + 0.166, 1.225, z, 0.006, 0.57, 0.45);
     B.box('aid_green', x + 0.171, 1.33, z, 0.004, 0.36, 0.12); B.box('aid_green', x + 0.171, 1.45, z, 0.004, 0.12, 0.36); B.box('steel', x + 0.176, 1.48, z - 0.2, 0.014, 0.08, 0.02);
     sign(B, 'FIRST AID', x + 0.012, 1.98, z + 0.28, E, 1.02, 0.2, { bg: '#1d5b39', fg: '#eee6d6' });
