@@ -82,7 +82,7 @@ export const f11 = {
     [23, 18, 28, 22, { wall: 3, floor: 3, ceil: 0 }],
     [13, 1, 17, 5, { floor: 2 }],                                                   // copy and mail
     [37, 1, 46, 9, { floor: 4 }], [31, 1, 35, 5, { floor: 4 }],                     // conference, interviews
-    [33, 11, 46, 22, { wall: 1, floor: 1, ceil: 1 }],                               // where they were building
+    [33, 11, 47, 22, { wall: 1, floor: 1, ceil: 1 }],                               // where they were building
     [8, WCZ, 20, WCE, { wall: 0, floor: 4, ceil: 2 }],
     [21, 27, 28, 31, { floor: 2 }],                                                 // the kitchen
     [33, 27, 39, 31, { floor: 2 }], [41, 27, 46, 31, { floor: 2 }],                 // records, supplies

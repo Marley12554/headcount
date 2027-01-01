@@ -8,11 +8,14 @@ import { R0, R90, R270 } from '../world/props.js';
 import { defineMat } from '../render/materials.js';
 import { sign } from '../game/things.js';
 import { floorDrain } from '../world/drain.js';
+import { label } from '../render/textures.js';
+import { emergencyShower } from './b2marks.js';
 import { pipeRun, pipeCollar, pipeHangers } from './common.js';
 
 const E = Math.PI / 2, N = Math.PI, CARD = { bg: '#e6e0cc', fg: '#111' };
 defineMat('bin_bag', () => new THREE.MeshStandardMaterial({ color: 0x0e0f10, roughness: 0.38, metalness: 0.05 }));
 defineMat('bin_body', () => new THREE.MeshStandardMaterial({ color: 0x2c3a30, roughness: 0.7 }));
+defineMat('glove_rub', () => new THREE.MeshStandardMaterial({ color: 0x2c5044, roughness: 0.7 }));
 defineMat('sack_white', () => new THREE.MeshStandardMaterial({ color: 0x8f8b7e, roughness: 0.9 }));
 
 // a tied bag, sat on the floor or on others
@@ -71,16 +74,35 @@ export function plantEnd(floor, B, g, H) {
   sign(B, 'COOLING PLANT · MOTORS', X - 0.262, 2.0, Z, -E, 1.0, 0.07, { bg: '#c9a227', fg: '#111' });
   for (const z of [-2.5, -1.75, -1.0]) { const y = z < -2.4 ? H - 0.63 : H; pipeRun(B, 'steel', [[X + 0.05, 2.08, z], [X + 0.05, H, z]], 0.03); pipeCollar(B, 'steel', [X + 0.05, H, z], [X + 0.05, 2.08, z], 0.03); }
   B.box('rubber', X - 0.72, 0, Z, 0.8, 0.008, 2.5);
-  // what went in the tower's water: two drums stood in a tray, a pump on the wall over them, and its thin line up into the main
+  // what went in the tower's water: two drums stood in a tray, a pump for each over them, and their thin line up into the main
   B.push(1.05, 0, -2.3, R270); P.wallReg(B, 'drums in a tray', 1.5, 0.84, 0.95); B.pop();
   B.box('yellow_metal', 1.05, 0, -2.3, 0.84, 0.03, 1.5); for (const s of [-1, 1]) { B.box('yellow_metal', 1.05 + s * 0.41, 0, -2.3, 0.02, 0.16, 1.5); B.box('yellow_metal', 1.05, 0, -2.3 + s * 0.74, 0.84, 0.16, 0.02); }
   for (const z of [-2.65, -1.95]) { B.cyl('pipe_blue', 1.05, 0.03 + 0.44, z, 0.29, 0.29, 0.88, 28); for (const y of [0.05, 0.33, 0.62, 0.9]) B.cyl('pipe_blue', 1.05, y, z, 0.3, 0.3, 0.02, 28); B.cyl('steel_dark', 1.05, 0.915, z, 0.27, 0.27, 0.01, 24); B.cyl('steel', 1.17, 0.93, z + 0.1, 0.03, 0.03, 0.03, 12); }
   g.rasterBox(0.62, -3.05, 1.48, -1.55, 0.95, { occ: false });
-  B.box('plastic_gray', 0.69, 1.35, -2.3, 0.18, 0.26, 0.2); B.box('steel_dark', 0.69, 1.3, -2.3, 0.2, 0.05, 0.3); B.cyl('plastic_dark', 0.79, 1.5, -2.3, 0.03, 0.03, 0.02, 12, 0, 0, E);
-  B.pipe('plastic_dark', [0.72, 1.35, -2.36], [1.15, 0.94, -2.55], 0.009, 8);
-  const y = H - 0.5; pipeRun(B, 'steel', [[0.72, 1.6, -2.3], [0.72, y, -2.3], [1.35, y, -2.3], [1.35, y, -5.2]], 0.018); pipeHangers(B, [1.35, y, -2.5], [1.35, y, -5.1], 0.018, H, { step: 1.1, from: 0.4 });
+  // what's in each, on its label; the near one's the one you'd want the shower for
+  for (const [z, bg, lines] of [[-2.65, '#e6e0cc', ['SCALE INHIBITOR', 'COOLING TOWER']], [-1.95, '#c9a227', ['BIOCIDE', 'CORROSIVE']]]) {
+    const q = new THREE.CylinderGeometry(0.2935, 0.2935, 0.24, 14, 1, true, E - 0.62, 1.24);
+    B.geo(new THREE.MeshStandardMaterial({ map: label('', { w: 384, h: 256, lines, bg, fg: '#141414', font: 'bold 40px Arial', grime: 0.5, seed: 7 - z | 0 }), roughness: 0.8 }), q, 1.05, 0.475, z);
+  }
+  // a dosing pump for each on a shelf over them, its suction hose down into the drum's bung, and the two thin lines joined into one
+  const y = H - 0.5; B.box('steel_dark', 0.7, 1.3, -2.3, 0.2, 0.025, 0.72); for (const z of [-2.58, -2.02]) B.box('steel_dark', 0.66, 1.18, z, 0.1, 0.12, 0.02);
+  for (const [z, d] of [[-2.48, -2.65], [-2.12, -1.95]]) {
+    B.box('plastic_gray', 0.7, 1.325, z, 0.16, 0.2, 0.17); B.box('steel_dark', 0.783, 1.41, z, 0.006, 0.09, 0.13); B.cyl('plastic_dark', 0.795, 1.37, z, 0.026, 0.026, 0.02, 14, 0, 0, E); B.cyl('steel', 0.7, 1.55, z, 0.012, 0.012, 0.05, 10);
+    const hose = [[0.77, 1.34, z + Math.sign(d - z) * 0.085], [0.86, 1.25, z + (d - z) * 0.5], [1.05, 1.12, d + 0.06], [1.16, 1.06, d + 0.1], [1.17, 0.93, d + 0.1]]; for (let i = 0; i < 4; i++) { B.pipe('plastic_dark', hose[i], hose[i + 1], 0.008, 8); if (i) B.sphere('plastic_dark', ...hose[i], 0.0082); }
+    B.pipe('steel', [0.7, 1.57, z], [0.7, 1.72, z], 0.007, 8); B.pipe('steel', [0.7, 1.72, z], [0.72, 1.72, -2.3], 0.007, 8); B.sphere('steel', 0.7, 1.72, z, 0.0075);
+  }
+  pipeRun(B, 'steel', [[0.72, 1.7, -2.3], [0.72, y, -2.3], [1.35, y, -2.3], [1.35, y, -5.2]], 0.018); pipeHangers(B, [1.35, y, -2.5], [1.35, y, -5.1], 0.018, H, { step: 1.1, from: 0.4 });
   for (const q of [1.9, 2.5]) B.box('steel_dark', 0.66, q, -2.3, 0.12, 0.03, 0.05);
-  sign(B, 'TOWER WATER TREATMENT', 0.602, 1.95, -2.3 + 0.62, E, 0.8, 0.12, CARD); sign(B, 'GLOVES AND GOGGLES', 0.602, 1.78, -2.3 + 0.62, E, 0.8, 0.1, { bg: '#c9a227', fg: '#111' });
+  sign(B, 'TOWER WATER TREATMENT', 0.602, 2.05, -1.35, E, 0.8, 0.12, CARD); sign(B, 'GLOVES AND GOGGLES', 0.602, 1.88, -1.35, E, 0.8, 0.1, { bg: '#c9a227', fg: '#111' });
+  // and they're still there, on the two hooks under it
+  for (const z of [-1.58, -1.14]) { B.box('steel_dark', 0.606, 1.68, z, 0.012, 0.07, 0.03); B.pipe('steel', [0.61, 1.7, z], [0.68, 1.7, z], 0.005, 6); B.pipe('steel', [0.68, 1.7, z], [0.685, 1.725, z], 0.005, 6); }
+  for (const s of [-1, 1]) { // the gloves, by their cuffs
+    const x = 0.645 + s * 0.012, z = -1.58 + s * 0.05; B.push(x, 1.69, z, E + s * 0.1, 0, -s * 0.16);
+    B.box('glove_rub', 0, -0.17, 0, 0.084, 0.17, 0.02); B.box('glove_rub', 0, -0.25, 0, 0.074, 0.09, 0.022); for (let k = 0; k < 4; k++) B.cyl('glove_rub', -0.029 + k * 0.0193, -0.292 - (k === 1 || k === 2 ? 0.008 : 0), 0, 0.0105, 0.0095, 0.085, 8); B.cyl('glove_rub', s * 0.052, -0.232, 0, 0.011, 0.01, 0.075, 8, 0, 0, s * 0.6); B.pop();
+  }
+  { const z = -1.14; for (const s of [-1, 1]) { B.pipe('rubber', [0.665, 1.705, z], [0.64, 1.56, z + s * 0.082], 0.005, 6); B.cyl('plastic_dark', 0.648, 1.53, z + s * 0.04, 0.036, 0.04, 0.045, 18, 0, 0, E); B.cyl('glass_int', 0.672, 1.53, z + s * 0.04, 0.031, 0.031, 0.004, 18, 0, 0, E); } B.box('rubber', 0.64, 1.525, z, 0.02, 0.012, 0.02); }
+  // the shower, a few steps along the same wall, well away from the switchboard
+  emergencyShower(B, g, 0.6, -4.75);
   // salt for the softener, on its pallet in the corner
   P.pallet(B, g, 1.35, -0.28, 0); B.push(1.35, 0.13, -0.28, R0); P.wallReg(B, 'sacks', 1.1, 1.0, 0.6); B.pop();
   for (let i = 0; i < 4; i++) for (const s of [-1, 1]) { if (i === 3 && s > 0) continue; const o = i % 2; B.box('sack_white', 1.35 + (o ? 0 : s * 0.28), 0.13 + i * 0.125, -0.28 + (o ? s * 0.26 : 0), o ? 0.98 : 0.5, 0.12, o ? 0.48 : 0.98, (i * 3 + s) * 0.012); }

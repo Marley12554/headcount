@@ -473,7 +473,10 @@ export function counter(B, g, x, z, rot, { w = 2.4, sink = true, micro = true } 
 swanNeck(B, X, 0.924, 0.19);
   }
   if (micro) { B.box('plastic_dark', w / 4, 0.92, 0.05, 0.5, 0.3, 0.38); B.box('screen_off', w / 4 - 0.05, 0.96, -0.142, 0.3, 0.22, 0.005); }
-  B.box('plastic_dark', w / 2 - 0.25, 0.92, 0.1, 0.2, 0.35, 0.25);
+  { // the coffee machine: a tank up the back, the basket out over the pot on its plate
+    const X = w / 2 - 0.25, Y = 0.92; B.box('plastic_dark', X, Y, 0.08, 0.2, 0.035, 0.27); B.box('plastic_dark', X, Y + 0.035, 0.17, 0.2, 0.3, 0.09); B.box('plastic_dark', X, Y + 0.235, 0.06, 0.2, 0.1, 0.23); B.box('steel', X, Y + 0.262, -0.0565, 0.12, 0.05, 0.003); B.cyl('steel_dark', X, Y + 0.037, 0.035, 0.07, 0.07, 0.005, 20);
+    B.cyl('glass_int', X, Y + 0.103, 0.035, 0.05, 0.068, 0.126, 20); B.cyl('plastic_dark', X, Y + 0.172, 0.035, 0.052, 0.052, 0.014, 20); B.box('plastic_dark', X, Y + 0.07, -0.052, 0.018, 0.09, 0.014); for (const y of [0.07, 0.15]) B.box('plastic_dark', X, Y + y, -0.036, 0.016, 0.012, 0.03);
+  }
   B.pop();
   foot(g, x, z, w, 0.6, rot, 0.95);
 }

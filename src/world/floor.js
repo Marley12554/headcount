@@ -100,7 +100,7 @@ export class Floor {
     for (const [m, geo] of Object.entries(geos)) {
       const mesh = new THREE.Mesh(geo, M(m));
       mesh.receiveShadow = true; mesh.castShadow = !M(m).transparent;
-      mesh.matrixAutoUpdate = false;
+      mesh.matrixAutoUpdate = false; mesh.userData.wall = m;
       this.group.add(mesh);
     }
     yield;

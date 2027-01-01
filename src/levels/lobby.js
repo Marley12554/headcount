@@ -42,6 +42,22 @@ export function slatTex(grille) {
   }, { wrap: true });
 }
 
+// a mail cart: a steel frame on four wheels, a push bar at one end, a canvas bag hung in it, and a wire tray over that for what goes out first
+defineMat('cart_bag', () => new THREE.MeshStandardMaterial({ color: 0x5b5a4c, roughness: 0.95 }));
+function mailCart(B, g, x, z, mail) {
+  const W = 0.6, L = 1.0, T = 0.86; B.push(x, 0, z, 0); P.wallReg(B, 'mail cart', W, L, 1.0);
+  for (const a of [-1, 1]) for (const b of [-1, 1]) {
+    B.cyl('steel', a * (W / 2 - 0.02), 0.14 + (T - 0.14) / 2, b * (L / 2 - 0.02), 0.013, 0.013, T - 0.14, 8); B.cyl('rubber', a * (W / 2 - 0.02), 0.055, b * (L / 2 - 0.02), 0.055, 0.055, 0.03, 16, 0, 0, Math.PI / 2); B.box('steel_dark', a * (W / 2 - 0.02), 0.06, b * (L / 2 - 0.02), 0.045, 0.09, 0.03);
+  }
+  for (const y of [0.16, T]) { for (const a of [-1, 1]) B.pipe('steel', [a * (W / 2 - 0.02), y, -L / 2 + 0.02], [a * (W / 2 - 0.02), y, L / 2 - 0.02], 0.013, 8); for (const b of [-1, 1]) B.pipe('steel', [-W / 2 + 0.02, y, b * (L / 2 - 0.02)], [W / 2 - 0.02, y, b * (L / 2 - 0.02)], 0.013, 8); }
+  for (const a of [-1, 1]) B.pipe('steel', [a * (W / 2 - 0.02), T, L / 2 - 0.02], [a * (W / 2 - 0.02), 1.02, L / 2 + 0.06], 0.012, 8); B.pipe('steel', [-W / 2 + 0.02, 1.02, L / 2 + 0.06], [W / 2 - 0.02, 1.02, L / 2 + 0.06], 0.014, 8);
+  // the bag, open at the top, its hem over the frame's top rail
+  const w = W - 0.09, l = L - 0.09, y0 = 0.2, h = T - y0 - 0.005; B.box('cart_bag', 0, y0, 0, w - 0.05, 0.012, l - 0.05);
+  for (const a of [-1, 1]) { B.box('cart_bag', a * w / 2, y0, 0, 0.012, h, l, 0, 0, -a * 0.035); B.box('cart_bag', 0, y0, a * l / 2, w, h, 0.012, 0, a * 0.035); B.box('cart_bag', a * (W / 2 - 0.02), T - 0.05, 0, 0.036, 0.068, l); B.box('cart_bag', 0, T - 0.05, a * (L / 2 - 0.02), w, 0.068, 0.036); }
+  if (mail) { const r = mulberry32(77); for (let i = 0; i < 16; i++) B.box(i % 5 ? 'paper' : 'cardboard', (r() - 0.5) * 0.08, 0.215 + i * 0.013, (r() - 0.5) * 0.46, 0.2 + r() * 0.06, 0.012, 0.27, (r() - 0.5) * 0.7); }
+  B.pop(); g.rasterBox(x - W / 2, z - L / 2, x + W / 2, z + L / 2 + 0.08, 0.95, { occ: false });
+}
+
 export const lobby = {
   level: 0, name: 'Lobby', H: 3.9, reverb: 'hall', wet: 0.4,
   map: { w: 48, h: 43 }, foot: [[0.4, 0.4, 47.6, 35.6], [WING.x0, WING.z0, WING.x1, WING.z1]], // the back wing runs on past the tower (lobbywing.js)
@@ -58,7 +74,7 @@ export const lobby = {
     ...WING_REGIONS,
     [31, 29, 46, 34, { wall: 4, floor: 2, ceil: 2 }],
     [23, 18, 28, 22, { wall: 3, floor: 3, ceil: 1 }],
-    [30, 14, 46, 22, { wall: 0, floor: 3 }], [30, 13, 46, 13, { wall: 0 }],
+    [30, 14, 46, 22, { wall: 0, floor: 3 }], [29, 13, 47, 13, { wall: 1 }], // (the stone ends at the counter)
     [41, 24, 46, 27, { wall: 2, floor: 4, ceil: 1 }],
   ],
   glassMat: (cx, cz) => (cz === 0 ? 'glass' : null),
@@ -296,7 +312,7 @@ export const lobby = {
     B.box('cardboard', 0.95, 0.74, 25.4, 0.4, 0.3, 0.3, 0.3); B.box('cardboard', 0.9, 0.74, 24.7, 0.35, 0.2, 0.5, -0.1);
     note(floor, 'g_mail', 1.25, 0.745, 23.5, { ry: -Math.PI / 2 - 0.2 });
     // mail carts
-    for (const [x, z] of [[9.95, 22.0], [9.95, 23.3]]) { B.box('cardboard', x, 0.3, z, 0.8, 0.6, 1.1); B.box('steel_dark', x, 0, z, 0.82, 0.3, 1.12); g.rasterBox(x - 0.42, z - 0.57, x + 0.42, z + 0.57, 0.9); }
+    for (const [x, z, k] of [[9.98, 22.0, 1], [9.98, 23.35, 0]]) mailCart(B, g, x, z, k);
     // the mail room's envelopes and tape
     cupboardHide(floor, B, g, { id: 'l-mail', x: 8.3, z: 20.9, rot: R180 });
     // ---------------- reception ----------------

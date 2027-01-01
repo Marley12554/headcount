@@ -609,6 +609,11 @@ export function buildGridMeshes(g, matFor, baseFor = () => null) {
           }
         }
       }
+      // and in a doorway, the room is the one on that side of the door
+      if (!outside && isDoorChar(g.ch(mcx, mcz))) {
+        const q = (v) => { const m = ((v % SUB) + SUB) % SUB; return m > 2 ? 1 : m < 2 ? -1 : 0; }, dx = q(nx), dz = q(nz);
+        if (dx && openCell(g.ch(mcx + dx, mcz))) mcx += dx; else if (dz && openCell(g.ch(mcx, mcz + dz))) mcz += dz;
+      }
       const cm = outside ? -1 : g.cellMat[g.ci(Math.max(g.X0, Math.min(g.X1 - 1, mcx)), Math.max(g.Z0, Math.min(g.Z1 - 1, mcz)))];
       // stairwell-facing faces are drawn by the stairwell
       if (!outside && g.ch(Math.floor(nx / SUB), Math.floor(nz / SUB)) === 's') continue;

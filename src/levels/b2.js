@@ -73,6 +73,11 @@ export const b2 = {
     [12, 24, 40, 27, { wall: 7 }],
     [13, 1, 15, 8, { wall: 6 }], [5, -3, 16, -1, { wall: 6 }], [14, -9, 16, -4, { wall: 6 }], [17, -9, 32, -7, { wall: 6 }], [30, -6, 32, -4, { wall: 6 }], [30, -3, 41, -1, { wall: 6 }],
     [29, 28, 35, 35, { floor: 0 }],
+    // where one colour gives way to the next: at a corner or a door's frame, never part way along a wall (tools/bands.mjs)
+    [13, 9, 13, 9, { wall: 6 }],                                  // violet down to the electrical room's door, red from it
+    [12, 24, 12, 26, { wall: 5 }], // orange down to the door to Stair B
+    [39, 22, 39, 23, { wall: 7 }],                                // slate up to the riser room's
+    [23, -6, 24, -6, { wall: 6 }], [28, 13, 29, 13, { wall: 4 }],
   ],
   surface(x, z) { return (corridorPuddle && corridorPuddle.at(x, z)) || null; },
   // the room tone only. What else you hear down here comes from where it is: the
