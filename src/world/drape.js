@@ -93,13 +93,15 @@ class Sheet {
     const { n, X, Z, dx, dy, a0, fold } = this, R = ROWS, most = dx * 1.5;
     // (as long as it ever was: a part that leans hangs that much less far down)
     const Y = this.Y || (this.Y = new Float32Array(X.length)); for (let i = 0; i <= n; i++) { let y = this.top; for (let j = 0; j < R; j++) { const k = i * R + j; if (j) { const a = X[k] - X[k - 1], b = Z[k] - Z[k - 1]; y -= Math.sqrt(Math.max(dy * dy * 0.2, dy * dy - a * a - b * b)); } Y[k] = y; } }
+    // packed together, its folds stand out. How much, at each column: the strips on both sides of it have to agree, or there's a crack between them
+    const A = this.A || (this.A = new Float32Array(X.length)), wide = (i, j) => (i < 0 || i >= n || this.torn[i] ? -1 : clamp((dx + X[(i + 1) * R + j] - X[i * R + j]) / dx, 0, 1));
+    for (let i = 0; i <= n; i++) for (let j = 0; j < R; j++) { const a = wide(i - 1, j), b = wide(i, j), w = a < 0 ? (b < 0 ? 1 : b) : b < 0 ? a : (a + b) / 2; A[i * R + j] = (0.024 + 0.085 * (1 - w)) * this.full * (0.4 + 0.6 * j / (R - 1)); }
     for (let i = 0; i < n; i++) for (let j = 0; j < R; j++) {
       const k = i * R + j, q = k + R, xa = a0 + i * dx + X[k], xb = xa + dx + X[q] - X[k], za = Z[k], zb = Z[q], gap = Math.hypot(xb - xa, zb - za), keep = !this.torn[i] || gap <= most ? 1 : Math.max(0.02, most - (gap - most) * 1.2) / gap;
-      // packed together, its folds stand out
-      const wide = Math.max(0, Math.min(1.1, (xb - xa) / dx)), deep = (0.024 + 0.085 * (1 - Math.min(1, wide))) * this.full, hang = 0.4 + 0.6 * j / (R - 1), up = j ? k - 1 : k, dn = j < R - 1 ? k + 1 : k;
+      const up = j ? k - 1 : k, dn = j < R - 1 ? k + 1 : k;
       const sx = (X[dn] - X[up]) / ((dn - up) * dy), sz = (Z[dn] - Z[up]) / ((dn - up) * dy); // how far it leans, going down
       for (let s = 0; s <= SUB2; s++) {
-        const f = s / SUB2, u = i * SUB2 + s, x = xa + (xb - xa) * f * keep, a = deep * hang, z = za + (zb - za) * f * keep + fold[u] * a, y = Y[k] + (Y[q] - Y[k]) * f * keep, v = (o + (i * (SUB2 + 1) + s) * R + j) * 3;
+        const f = s / SUB2, u = i * SUB2 + s, x = xa + (xb - xa) * f * keep, a = A[k] + (A[q] - A[k]) * f, z = za + (zb - za) * f * keep + fold[u] * a, y = Y[k] + (Y[q] - Y[k]) * f * keep, v = (o + (i * (SUB2 + 1) + s) * R + j) * 3;
         const u0 = Math.max(0, u - 1), u1 = Math.min(this.cols - 1, u + 1), tx = Math.max(0.01, (xb - xa) * keep / SUB2) * (u1 - u0), tz = (zb - za) * keep / SUB2 * (u1 - u0) + (fold[u1] - fold[u0]) * a;
         // along it (tx, 0, tz), down it (sx, -1, sz): square to both
         let nx = tz, ny = tx * sz - tz * sx, nz = -tx; nx = -nx; nz = -nz; const l = Math.hypot(nx, ny, nz) || 1;
@@ -113,10 +115,10 @@ class Sheet {
 // every sheet on a floor is one drawing; only the ones being walked through are written again
 export class Drapes {
   constructor(floor) { this.floor = floor; this.sheets = []; this.time = 0; }
-  // one run, in widths a metre and a half or so across, hung edge to edge
+  // one run, in widths a metre and a half or so across, each hung a hand's width over the next
   add(o) {
     const len = o.a1 - o.a0, n = Math.max(1, Math.round(len / 1.5)), ends = []; for (let k = 0; k <= n; k++) ends.push(o.a0 + (k === 0 || k === n ? len * k / n : Math.round((len * k / n + 0.17 * Math.sin(k * 2.3 + o.c)) * 8) / 8));
-    for (let k = 0; k < n; k++) { const s = new Sheet(o, ends[k], ends[k + 1], o.a0, o.a1, this.sheets.length + 1); s.ax = o.axis === 'x'; s.sound = o.sound === undefined ? 'plastic' : o.sound; s.mat = o.mat || 'plastic'; this.sheets.push(s); }
+    for (let k = 0; k < n; k++) { const s = new Sheet(o, ends[k], ends[k + 1] + (k < n - 1 ? 0.08 : 0), o.a0, o.a1, this.sheets.length + 1); s.ax = o.axis === 'x'; s.sound = o.sound === undefined ? 'plastic' : o.sound; s.mat = o.mat || 'plastic'; this.sheets.push(s); }
     return this;
   }
   build() {
@@ -164,4 +166,9 @@ export function runsOf(cells) {
   const lines = new Map(); for (const s of cells) { const x = s.axis === 'x', c = (x ? s.cz : s.cx) + 0.5, key = s.axis + c; if (!lines.has(key)) lines.set(key, { axis: s.axis, c, at: [] }); lines.get(key).at.push(x ? s.cx : s.cz); }
   const out = []; for (const { axis, c, at } of lines.values()) { at.sort((a, b) => a - b); let a0 = at[0], e = a0; for (const v of [...at.slice(1), Infinity]) { if (v === e + 1) { e = v; continue; } out.push({ axis, c, a0, a1: e + 1 }); a0 = e = v; } }
   return out;
+}
+// the one that's within by metres of a place, or null. Nobody stops in one who has anywhere else to stand
+export function sheetAt(floor, x, z, by = 0.95) {
+  for (const d of (floor && floor.drapes) || []) for (const s of d.sheets) { const a = s.ax ? x : z; if (Math.abs((s.ax ? z : x) - s.c) < by && a > s.a0 - 0.2 && a < s.a1 + 0.2) return s; }
+  return null;
 }

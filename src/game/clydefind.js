@@ -2,6 +2,7 @@
 // heard you and the way you were going. Following (partner.js, clydefollow.js) works from that, never from where you
 // really are. Lost, he goes there, has a look round, tries the places nearby he hasn't seen, and in the end waits, then
 // goes and looks again. He isn't told: no walls seen through, no floor plan (clydemap.js).
+import { sheetAt } from '../world/drape.js';
 import * as THREE from 'three';
 import { G } from './state.js';
 import { earshot, youReach } from './earshot.js';
@@ -91,6 +92,13 @@ function vantage(pa, u) {
   }
   return best;
 }
+// it lost you at a hanging sheet: you went through it, so that's where he goes too, and looks from the other side (not from in it)
+function beyond(pa, same, u, x, z) {
+  if (!same || u.how === 'guess' || pa.zone.kind !== 'floor') return [x, z];
+  const s = sheetAt(pa.zone.floor, x, z, 1.3); if (!s) return [x, z];
+  const v = s.ax ? u.vz : u.vx, side = Math.abs(v) > 0.25 ? Math.sign(v) : -Math.sign((s.ax ? pa.pos.z : pa.pos.x) - s.c) || 1, at = s.c + side * 1.7, w = pa.kg.nearestWalkable(s.ax ? x : at, s.ax ? at : z, 0.6) || pa.zone.floor.grid.nearestWalkable(s.ax ? x : at, s.ax ? at : z, 0.6);
+  return w ? [(w[0] + 0.5) * 0.2, (w[1] + 0.5) * 0.2] : [x, z];
+}
 export function findYou(pa, dt, crouch) {
   const mz = pa.zone, calm = pa.tense < 0.4; if (!mz) return null;
   // not a sign of you yet since he was put here: you can't be far. He looks round about where he is. (He stood there till you came by)
@@ -104,7 +112,7 @@ export function findYou(pa, dt, crouch) {
   const same = u.zone && zkey(u.zone) === zkey(mz);
   if (!F.at) {
     // to where it last had you, and a step or two on the way you were going
-    const lead = u.how === 'guess' ? 0 : 1.1, x = u.x + u.vx * lead, z = u.z + u.vz * lead, d = Math.hypot(x - pa.pos.x, z - pa.pos.z), there = (ok) => { F.at = true; F.look = F.looked ? 1.1 : 0; F.looked = true; /* (a good look the first time; after that a glance does, or it adds up to him standing about) */ F.miss = ok === false ? (F.miss || 0) + 1 : 0; }; // (miss: no way through to there that he could make out)
+    const lead = u.how === 'guess' ? 0 : 1.1, [x, z] = beyond(pa, same, u, u.x + u.vx * lead, u.z + u.vz * lead), d = Math.hypot(x - pa.pos.x, z - pa.pos.z), there = (ok) => { F.at = true; F.look = F.looked ? 1.1 : 0; F.looked = true; /* (a good look the first time; after that a glance does, or it adds up to him standing about) */ F.miss = ok === false ? (F.miss || 0) + 1 : 0; }; // (miss: no way through to there that he could make out)
     // as near as he could get, but there's a machine, a shelf or the end of a wall between him and the very spot: he looks behind it
     // before he looks anywhere else. (You could stand still two steps from him while he searched the whole floor)
     const look = () => {
@@ -115,7 +123,7 @@ export function findYou(pa, dt, crouch) {
       const v = F.van; if (Math.hypot(v.x - pa.pos.x, v.z - pa.pos.z) < 0.45 || (F.vanT += dt) > 9) { F.van = null; look(); return null; }
       return pa.pathTo(v.x, v.z, dt, { crouch, stop: 0.35, exact: true, onArrive: () => { F.van = null; look(); } });
     }
-    if (same && mz.kind === 'floor') return pa.pathTo(x, z, dt, { run: calm && d > 3, crouch, stop: 0.9, onArrive: (ok) => (ok === false ? there(false) : look()) });
+    if (same && mz.kind === 'floor') return pa.pathTo(x, z, dt, { run: calm && d > 3, crouch, stop: x !== u.x + u.vx * lead || z !== u.z + u.vz * lead ? 0.4 : 0.9, onArrive: (ok) => (ok === false ? there(false) : look()) });
     if (same && mz.kind === 'outside') { if (d < 1.2 || F.t > 40) { there(); return null; } return outRoute(pa, x, z, dt, { run: calm && d > 3, crouch, stop: 1 }); }
     if (same && mz.kind === 'stair') { const st = mz.stair, me = along(st, pa.pos.x, pa.pos.y, pa.pos.z), to = along(st, u.x, u.y, u.z); if (Math.abs(me - to) < 0.6) { there(); return null; } return stairWalk(pa, st, to, dt, { run: calm, crouch }); }
     const o = followYou(pa, dt, crouch); if (o) { F.idle = 0; return o; }

@@ -14,6 +14,7 @@ import { nearLow } from '../world/shutter.js';
 import { inFoot } from '../world/world.js';
 import { STAIRS, nearestStair } from '../world/mapdraw.js';
 import { startOutsideLook, doOutsideLook } from './clydeoutside.js';
+import { sheetAt } from '../world/drape.js';
 import { followYou, wayOpts, stepOff } from './clydefollow.js';
 import { liftStep, takeLift } from './clydelift.js';
 import { Danger, wireDanger } from './clydedanger.js';
@@ -1358,6 +1359,9 @@ export class Partner {
     const dP = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
     const h = this.headPos(tv), fy = this.zone.floor.y;
     const los = !g.losBlocked(h.x, h.y - fy, h.z, p.pos.x, p.pos.y + 1.4 - fy, p.pos.z);
+    // stopped in a curtain: on through it, to your side (he'd stand there holding it open)
+    const cur = this.speed < 0.3 || this.sheetT > 0.5 ? sheetAt(this.zone.floor, this.pos.x, this.pos.z, 0.5) : null; this.sheetT = cur ? (this.sheetT || 0) + dt : 0;
+    if (this.sheetT > 0.5) { const side = Math.sign((cur.ax ? p.pos.z : p.pos.x) - cur.c) || 1, to = (s) => g.nearestWalkable(cur.ax ? this.pos.x : cur.c + s * 1.1, cur.ax ? cur.c + s * 1.1 : this.pos.z, 0.4), w = to(side) || to(-side); if (w) { this.stand = null; this.path = null; this.moving = true; return this.steer((w[0] + 0.5) * SS, (w[1] + 0.5) * SS, dt, { crouch }); } }
     this.pSlowT = p.speed < 1.0 ? (this.pSlowT || 0) + dt : 0;
     // a map on the wall it hasn't read, near you both, and you're in no hurry: it goes and reads it (clydemap.js)
     if (this.pSlowT > 1.5 && this.tense < 0.25 && dP < 8 && !close) {
@@ -1482,6 +1486,7 @@ export class Partner {
   standScore(c, g, ax, az, moving, close, p, pv) {
     const d = Math.hypot(c.x - ax, c.z - az), dYou = Math.hypot(c.x - p.pos.x, c.z - p.pos.z);
     if (dYou < 0.9) return -1e9;
+    if (sheetAt(this.zone && this.zone.floor, c.x, c.z)) return -1e9; // (not standing in a curtain, holding it open)
     if (!inFoot(c.x, c.z, this.level)) return -1e9; // (the floor's map runs on a little past the doors outside; it stays in)
     if (g.losBlocked(p.pos.x, 1.2, p.pos.z, c.x, 1.2, c.z)) return -1e9;
     if (this.gateBetweenPts(c, p.pos)) return -1e9;
