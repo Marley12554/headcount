@@ -144,10 +144,10 @@ function drawPoster(c, w, h, kind) {
 export function poster(B, kind, x, y, z, w, h, ry) { B.plane(posterMat(kind), x, y, z, w, h, ry); }
 
 // ---------------- office furniture ----------------
-export function desk(B, g, x, z, rot, { w = 1.6, d = 0.8, seed = 1, clutter = true, monitor = true, pedestal = true, dark = false, webcam = true } = {}) {
+export function desk(B, g, x, z, rot, { w = 1.6, d = 0.8, seed = 1, clutter = true, monitor = true, pedestal = true, dark = false, webcam = true, free = false } = {}) { // free: meant to stand out in the room (it faces whoever comes in)
   const r = mulberry32(seed);
   const top = dark ? 'desk_dark' : 'desk';
-  B.push(x, 0, z, rot);
+  B.push(x, 0, z, rot); wallReg(B, free ? 'free desk' : 'desk', w, d, 0.76);
   B.box(top, 0, 0.72, 0, w, 0.04, d);
   B.box('steel_dark', -w / 2 + 0.03, 0, 0, 0.04, 0.72, d - 0.06);
   B.box('steel_dark', w / 2 - 0.03, 0, 0, 0.04, 0.72, d - 0.06);
@@ -181,7 +181,7 @@ export function desk(B, g, x, z, rot, { w = 1.6, d = 0.8, seed = 1, clutter = tr
 export function knee(g, k) { if (g) (g.knees || (g.knees = [])).push(k); }
 
 export function chair(B, g, x, z, ry, { seed = 1, coll = true } = {}) {
-  B.push(x, 0, z, ry);
+  B.push(x, 0, z, ry); if (coll) wallReg(B, 'chair', 0.5, 0.5, 0.9);
   // gas lift from the star base up into the seat
   B.cyl('steel_dark', 0, 0.245, 0, 0.025, 0.025, 0.35, 8);
   for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; B.box('plastic_dark', Math.cos(a) * 0.14, 0.04, Math.sin(a) * 0.14, 0.28, 0.03, 0.04, -a); B.sphere('rubber', Math.cos(a) * 0.27, 0.025, Math.sin(a) * 0.27, 0.025); }
@@ -232,7 +232,7 @@ export function bookshelf(B, g, x, z, rot, { w = 1.0, h = 2.0, d = 0.4, seed = 2
 // double-sided tall archive shelf, length along local x
 export function stackShelf(B, g, x, z, rot, { len = 4, h = 2.3, d = 1.0, seed = 3, coll = true } = {}) {
   const r = mulberry32(seed);
-  B.push(x, 0, z, rot);
+  B.push(x, 0, z, rot); wallReg(B, 'stack shelf', len, d, h);
   for (let px = -len / 2; px <= len / 2 + 0.01; px += 1) B.box('painted_metal', Math.min(len / 2 - 0.02, Math.max(-len / 2 + 0.02, px)), 0, 0, 0.04, h, d);
   B.box('painted_metal', 0, 0, 0, len - 0.008, h - 0.006, 0.02);
   for (let i = 0; i < 6; i++) {

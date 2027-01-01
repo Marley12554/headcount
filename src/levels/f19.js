@@ -315,10 +315,10 @@ function execOffice(floor, B, g, o) {
   sign(B, o.name, nx, 1.58, nz, dir > 0 ? FN : FS, 0.5, 0.07, { bg: '#d9d2c0', fg: '#2a2016', font: 'bold 26px Georgia', grime: 0.05 });
   sign(B, o.title, nx, 1.5, nz, dir > 0 ? FN : FS, 0.5, 0.05, { bg: '#d9d2c0', fg: '#5a4a38', font: '18px Georgia', grime: 0.05 });
   // how they left
-  if (o.mess === 'boxes') { P.boxes(B, g, o.x0 + 2.0, front - dir * 0.9, { n: 4, seed: o.seed + 70, spread: 0.6 }); }
+  if (o.mess === 'boxes') { P.boxes(B, g, o.x0 + 2.0, front - dir * 0.55, { n: 4, seed: o.seed + 70, spread: 0.6 }); }
   if (o.mess === 'left') { if (eastSolid) B.box('coat', o.x1 + 0.34, 1.0, front - dir * 0.4, 0.1, 0.8, 0.45); B.cyl('mug', cx - 0.2, 0.775, deskZ - dir * 0.15, 0.04, 0.035, 0.1, 10); }
   if (o.mess === 'ames') {
-    P.boxes(B, g, o.x1 - 1.6, front - dir * 1.0, { n: 3, seed: 977, spread: 0.5 });
+    P.boxes(B, g, o.x1 - 1.6, front - dir * 0.55, { n: 3, seed: 977, spread: 0.5 });
     note(floor, 'f19_ames', cx - 0.15, 0.758, deskZ - dir * 0.18, { ry: dir > 0 ? 0.15 : Math.PI + 0.15 });
   }
 }
@@ -650,7 +650,7 @@ function anteroom(floor, B, g, r) {
   const y = floor.y;
   // M.'s desk guards the door: she faces the way in, the release is under her side of the top
   const dx = 44.1, dz = 10.7;
-  P.desk(B, g, dx, dz, FE, { w: 1.8, d: 0.85, seed: 1940, dark: true, clutter: false, monitor: false });
+  P.desk(B, g, dx, dz, FE, { free: true, w: 1.8, d: 0.85, seed: 1940, dark: true, clutter: false, monitor: false });
   webcamMonitor(B, dx - 0.15, dz + 0.15, FE);
   execChair(B, g, dx + 0.75, dz + 0.1, FW + 0.3);
   // phone with its message light going

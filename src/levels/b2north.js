@@ -125,7 +125,7 @@ export function b2North(floor, B, g) {
     g.rasterBox(x - len / 2, z - 0.3, x + len / 2, z + 0.3, h);
   };
   rack(18.2, -14.95, 7.0, 2.3, -1); rack(17.8, -12.3, 5.6, 1.9, 1);
-  P.boxes(B, g, 14.4, -10.4, { n: 4, seed: 226, spread: 0.6 });
+  P.boxes(B, g, 14.7, -9.9, { n: 4, seed: 226, spread: 0.6 });
   for (const [x, z] of [[22.2, -10.15], [23.3, -10.15]]) { B.box('plywood', x, 0, z, 0.9, 0.5, 0.8); B.box('plywood', x, 0.5, z, 0.94, 0.03, 0.84, 0.05); g.rasterBox(x - 0.47, z - 0.42, x + 0.47, z + 0.42, 0.55, { occ: false }); }
   for (let k = 0; k < 7; k++) B.cyl('rust', 22.0 + r() * 1.5, 0.555 + 0.02, -10.35 + r() * 0.4, 0.05, 0.05, 0.09, 10, r() * 3, 0, Math.PI / 2 * (k % 2));
   P.footAny(g, 22.7, -14.8, 0.1, 0.1, 0, 0.01, { occ: false });
@@ -158,11 +158,12 @@ export function b2North(floor, B, g) {
   P.stackShelf(B, g, 42.95, -9.8, R90, { len: 5, h: 2.1, d: 0.6, seed: 233 });
   P.stackShelf(B, g, 47.05, -11.0, R90, { len: 6, h: 2.1, d: 0.6, seed: 234 });
   for (const [x, z, a] of [[36.2, -15.11, R180], [36.62, -15.11, R180], [37.04, -15.11, R180], [44.4, -15.11, R180], [44.82, -15.11, R180]]) P.filing(B, g, x, z, a, { h: 1.3 });
-  P.desk(B, g, 40.6, -14.6, R180, { seed: 235, w: 1.6, clutter: false, monitor: false });
-  for (const [x, z, a] of [[39.0, -14.4, 0.7], [42.3, -14.7, 2.4], [45.3, -5.2, 1.2], [46.2, -4.7, 4.0], [45.6, -6.2, 5.3]]) P.chair(B, g, x, z, a);
+  P.desk(B, g, 40.6, -14.96, R180, { seed: 235, w: 1.6, clutter: false, monitor: false });
+  // the chairs that came with it: one beside the desk (the space under it kept clear), the rest lined up on the east wall, with one pulled out
+  for (const [x, z, a] of [[39.42, -14.98, R180 + 0.22], [46.97, -4.4, R90], [46.97, -5.05, R90], [46.97, -5.7, R90 + 0.06], [46.1, -4.8, R90 + 0.7]]) P.chair(B, g, x, z, a);
   wardrobeHide(floor, B, g, { id: 'b-wardrobe', x: 45.75, z: -15.08, rot: R180, mat: 'desk', handle: 'steel', coats: false });
-  P.boxes(B, g, 34.6, -5.0, { n: 7, seed: 236, spread: 1.1 }); P.boxes(B, g, 41.6, -9.0, { n: 4, seed: 237, spread: 0.7 });
-  P.boxes(B, g, 44.4, -8.4, { n: 5, seed: 238, spread: 0.9 });
+  P.boxes(B, g, 34.65, -4.15, { n: 7, seed: 236, spread: 1.1 }); P.boxes(B, g, 42.13, -9.0, { n: 4, seed: 237, spread: 0.7, ry: R90 });
+  P.boxes(B, g, 47.06, -7.0, { n: 5, seed: 238, spread: 0.9, ry: R90 });
 
   // ---------------- east tunnel (z -3.4 to 0.4) ----------------
   P.extinguisher(B, 42.0, 0.9, 0.39, [0, -1]);

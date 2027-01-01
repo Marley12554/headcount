@@ -145,7 +145,7 @@ export const f11 = {
     B.plane(M('blueprint'), 13.5, 0.75, 3.0, 0.9, 0.6, 0.1, -Math.PI / 2);
     for (let i = 0; i < 3; i++) B.cyl('blueprint', 14.1 + i * 0.03, 0.78, 2.8 + i * 0.1, 0.035, 0.035, 0.75, 8, 0, 0, Math.PI / 2);
     // ---------------- west: the old open office ----------------
-    for (const [x, z, ry] of [[2.2, 10.6, FN], [5.6, 14.3, FE + 0.2]]) P.desk(B, g, x, z, ry, { seed: Math.round(x * 10), clutter: false, monitor: false });
+    for (const [x, z, ry] of [[1.05, 10.9, FE], [1.05, 9.25, FE]]) P.desk(B, g, x, z, ry, { seed: Math.round(x * 10), clutter: false, monitor: false });
     flippedDesk(B, g, 2.3, 15.0, 0.3);
     for (const [x, z] of [[10.2, 10.6], [10.2, 11.4]]) chairStack(B, g, x, z, r);
     for (let i = 0; i < 4; i++) B.box('part', 10.8 + i * 0.12, 0, 13.4, 0.06, 1.35, 1.5, 0, 0, -0.2 - i * 0.02);
@@ -237,7 +237,7 @@ export const f11 = {
       if (tr() < 0.4) continue;
       P.chair(B, g, 38.5 + row * 1.25, 27.2 + k * 1.25, FE + (tr() - 0.5) * 0.3, { seed: row * 6 + k });
     }
-    for (const [x, z] of [[31.0, 31.0], [31.0, 32.0], [31.0, 33.0]]) chairStack(B, g, x, z, tr);
+    for (const [x, z] of [[29.95, 32.0], [29.95, 32.7], [29.95, 33.4]]) chairStack(B, g, x, z, tr);
     projector(floor, B, g);
     // ---------------- lights ----------------
     stringLights(floor, B, [[1.5, 7.4], [31.5, 7.4]], 3.0, r);

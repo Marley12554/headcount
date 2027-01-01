@@ -255,9 +255,9 @@ export const b2 = {
     }
     for (let k = 0; k < 108; k++) r(); // (keeps the rest of the floor's random dressing as it was)
     P.toolChest(B, g, 23.4, 0.86, R180);
-    P.desk(B, g, 25.6, 3.2, R0, { seed: 54, w: 1.6 });
-    P.chair(B, g, 25.5, 2.4, Math.PI + 0.5);
-    note(floor, 'b2_memo', 25.3, 0.76, 3.1, { ry: 0.25 });
+    P.desk(B, g, 25.6, 1.03, R180, { seed: 54, w: 1.6 }); // on the wall, between the tool chest and the files
+    P.chair(B, g, 25.75, 1.85, 0.4);
+    note(floor, 'b2_memo', 26.05, 0.76, 1.2, { ry: Math.PI + 0.25 });
     P.filing(B, g, 27.6, 0.91, R180, { h: 1.3 });
     P.filing(B, g, 28.02, 0.91, R180, { h: 1.3 }); // side by side, backs to the wall
     P.lockers(B, g, 16.855, 5.75, R270, { n: 3 }); // back to the wall at x 16.6
@@ -490,12 +490,12 @@ export const b2 = {
     const fill = mulberry32(58);
     for (const x of [13.6, 16.8, 20.0, 23.2, 26.4]) {
       P.boxes(B, g, x, 33.4, { n: 2 + Math.floor(fill() * 4), seed: x | 0, spread: 0.8 });
-      if (fill() < 0.5) { P.chair(B, g, x + 0.8, 32.7, fill() * 6); }
+      if (fill() < 0.5) { P.chair(B, g, x + 1.2, 34.0, (fill() - 0.5) * 0.4); }
     }
     B.box('plastic_gray', 26.4, 0, 33.6, 1.0, 1.4, 0.5); // fake tree box
     sign(B, 'HOLIDAY', 26.4, 1.1, 33.34, Math.PI, 0.3, 0.08, { bg: '#e6e0cc', fg: '#8a1a10' });
-    P.boxes(B, g, 15.8, 29.2, { n: 3, seed: 59, spread: 0.6 });
-    P.stackShelf(B, g, 25.5, 29.2, R0, { len: 4, h: 1.9, d: 0.6, seed: 60 });
+    P.boxes(B, g, 15.8, 28.85, { n: 3, seed: 59, spread: 0.6 });
+    P.stackShelf(B, g, 25.5, 28.9, R0, { len: 4, h: 1.9, d: 0.6, seed: 60 });
 
     // ---------------- the leak in the corridor ----------------
     // a coupling on the heating return has let go a little: a crusted, dark ring round the joint, a stain run

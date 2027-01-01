@@ -153,11 +153,11 @@ export const lobby = {
     g.rasterBox(18.05, 7.0, 18.55, 7.4, 1.5);
     floor.kiosk = kiosk;
     // seating clusters
-    P.couch(B, g, 6, 3.6, R0); P.couch(B, g, 6, 7.4, R180);
+    P.couch(B, g, 6, 4.05, R180); P.couch(B, g, 6, 6.95, R0); // facing each other over the table
     B.box('desk_dark', 6, 0, 5.5, 1.4, 0.4, 0.8); g.rasterBox(5.3, 5.1, 6.7, 5.9, 0.4, { occ: false });
     B.box('fl_carpet_exec', 6, 0.002, 5.5, 3.4, 0.004, 5.0);
     P.lobbyPot(B, g, 2.2, 2.0, { r0: 0.26, h: 0.56, seed: 54, kind: 's' }); P.lobbyPot(B, g, 9.6, 2.0, { r0: 0.26, h: 0.5, seed: 55, kind: 'w' });
-    P.couch(B, g, 40, 4.0, R0, { w: 2.4 }); B.box('desk_dark', 40, 0, 5.6, 1.2, 0.4, 0.6); g.rasterBox(39.4, 5.3, 40.6, 5.9, 0.4, { occ: false });
+    P.couch(B, g, 40, 1.5, R180, { w: 2.4 }); B.box('desk_dark', 40, 0, 2.75, 1.2, 0.4, 0.6); g.rasterBox(39.4, 2.45, 40.6, 3.05, 0.4, { occ: false }); // its back to the window
     // low planting and somewhere to wait, against the edges so the ways through stay clear (there used to be four
     // full bare trees in square boxes, one of them in the middle of the elevator hall)
     // the elevator hall: a long planter along the glass at its west end, benches in front, facing the lifts
@@ -210,7 +210,7 @@ export const lobby = {
       monitors.push(screen(B, 0.55, 0.36, x, 1.15, 13.797, 0, null));
     }
     floor.cctv = monitors;
-    P.chair(B, g, 4.2, 14.6, Math.PI + 0.3);
+    P.chair(B, g, 4.2, 14.45, 0.35);
     note(floor, 'g_guard', 5.6, 0.94, 13.65, { ry: 0.2 });
     B.box('plastic_dark', 6.6, 0.94, 13.6, 0.08, 0.25, 0.05); // radio
     B.cyl('plastic_beige', 3.2, 0.99, 13.5, 0.04, 0.035, 0.1, 10);
@@ -294,8 +294,8 @@ export const lobby = {
     B.box('led_green', 10.264, 2.005, 17.79, 0.008, 0.012, 0.012); // status light
     floor.fixture({ x: 10.12, y: 1.86, z: 17.6, color: 0x7dffa8, intensity: 0.45, dist: 1.5, on: true, flicker: 'steady' });
     recallSwitch(floor, B);
-    P.filing(B, g, 1.45, 18.6, R90, { h: 1.3 });
-    P.filing(B, g, 1.45, 17.9, R90, { h: 1.3 });
+    P.filing(B, g, 0.92, 18.6, R270, { h: 1.3 });
+    P.filing(B, g, 0.92, 18.18, R270, { h: 1.3 });
     P.lockers(B, g, 3.5, 20.145, R0, { n: 4 }); // back to the wall at z 20.4
     P.bin(B, g, 7.8, 14.0);
     // ---------------- mail room ----------------
@@ -310,7 +310,7 @@ export const lobby = {
     B.box('cardboard', 4.4, 0.74, 23.4, 0.4, 0.3, 0.3, 0.3); B.box('cardboard', 5.6, 0.74, 23.7, 0.5, 0.2, 0.35, -0.2);
     note(floor, 'g_mail', 5.2, 0.745, 23.1, { ry: -0.3 });
     // mail carts
-    for (const [x, z] of [[8.3, 21.8], [8.3, 25.0]]) { B.box('cardboard', x, 0.3, z, 0.8, 0.6, 1.1); B.box('steel_dark', x, 0, z, 0.82, 0.3, 1.12); g.rasterBox(x - 0.42, z - 0.57, x + 0.42, z + 0.57, 0.9); }
+    for (const [x, z] of [[9.95, 22.0], [9.95, 23.3]]) { B.box('cardboard', x, 0.3, z, 0.8, 0.6, 1.1); B.box('steel_dark', x, 0, z, 0.82, 0.3, 1.12); g.rasterBox(x - 0.42, z - 0.57, x + 0.42, z + 0.57, 0.9); }
     // ---------------- reception ----------------
     // where the café was: a long desk facing the way in from the side door, so you pass it before the gates,
     // with a back counter and the staff door behind it, and a few chairs to wait in by the windows
@@ -344,20 +344,20 @@ export const lobby = {
       B.box('plastic_dark', x, 0.76, DZ + 0.6, 0.5, 0.32, 0.03); B.box('screen_off', x, 0.79, DZ + 0.581, 0.47, 0.27, 0.004); B.box('plastic_dark', x, 0.76, DZ + 0.7, 0.18, 0.02, 0.14);
     }
     P.knee(g, { id: 'l-reception', x: 37.75, z: DZ + 0.45, rot: R180, w: 1.8, d: 0.8, x0: -0.6, x1: 0.6, top: 0.72, back: 0.38 });
-    P.chair(B, g, 36.2, DZ + 1.3, 0.4); P.chair(B, g, 39.0, DZ + 1.5, -2.6);
+    P.chair(B, g, 36.2, DZ + 1.3, 0.4); P.chair(B, g, 39.7, DZ + 1.3, -0.3);
     B.box('plastic_dark', 40.7, 0.76, DZ + 0.35, 0.22, 0.07, 0.2);
     P.papers(B, 37.8, DZ + 0.5, { n: 4, seed: 3, spread: 0.6, y: 0.762 });
     note(floor, 'g_visitor', 36.9, 1.13, DZ - 0.1, { ry: 0.1 });
     // the back counter and its cupboards along the old café wall
     // (east of the staff door, clear of its swing)
-    B.box('desk_dark', 40.2, 0, 22.35, 3.6, 0.9, 0.6); B.box('laminate', 40.2, 0.9, 22.35, 3.7, 0.04, 0.66);
-    g.rasterBox(38.35, 22.0, 42.05, 22.7, 1.0);
-    P.papers(B, 40.6, 22.35, { n: 3, seed: 9, spread: 0.4, y: 0.942 });
+    B.box('desk_dark', 40.2, 0, 23.09, 3.6, 0.9, 0.6); B.box('laminate', 40.2, 0.9, 23.07, 3.7, 0.04, 0.66);
+    g.rasterBox(38.35, 22.74, 42.05, 23.4, 1.0);
+    P.papers(B, 40.6, 23.05, { n: 3, seed: 9, spread: 0.4, y: 0.942 });
     // visitor chairs in a row under the east windows, a low table in front
     // (three, so the way up to the gate at the end of the counter stays clear)
-    for (const z of [10.4, 11.2, 12.0]) P.chair(B, g, 45.9, z, Math.PI / 2);
-    B.box('laminate', 44.9, 0.38, 11.2, 0.6, 0.04, 1.2); B.box('steel_dark', 44.9, 0, 11.2, 0.5, 0.38, 1.0);
-    g.rasterBox(44.55, 10.55, 45.25, 11.85, 0.42);
+    for (const z of [10.4, 11.2, 12.0]) P.chair(B, g, 47.0, z, Math.PI / 2);
+    B.box('laminate', 45.95, 0.38, 11.2, 0.6, 0.04, 1.2); B.box('steel_dark', 45.95, 0, 11.2, 0.5, 0.38, 1.0);
+    g.rasterBox(45.6, 10.55, 46.3, 11.85, 0.42);
     P.plant(B, g, 46, 19.6, { seed: 21 });
     P.plant(B, g, 30.7, 12.9, { seed: 23 });
     // the gate in the counter: waist high, hung off the counter's end, opens away from you like any door
