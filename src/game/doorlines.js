@@ -9,7 +9,7 @@ export const DOOR_LINES = {
   badge: ['It\'s locked. There\'s a badge reader.', 'The badge reader won\'t take it.', 'Locked.'],
   released: ['That badge reader won\'t take anything.', 'It\'s locked, and the reader isn\'t working.'],
   far: ['I think there\'s a deadbolt.', 'It\'s bolted from the other side.', 'Deadbolt.', 'Bolted from the inside.'],
-  pry: ['It\'s stuck.', 'It\'s really stuck.', 'It moves a little and then it\'s stuck.'],
+  pry: ['There\'s something heavy against it.', 'Something\'s blocking it on the other side.', 'It gives a little, then it hits something.'],
   chain: ['It\'s chained.', 'That chain\'s not coming off by hand.'],
   exit: ['No handle on this side.', 'Fire exit. No handle.'],
   sealed: ['That\'s sealed for good.', 'That\'s never going to open.', 'Nope. We\'re not getting through there.', 'Sealed up.'],

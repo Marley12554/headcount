@@ -1,5 +1,6 @@
-// 11: People & Culture, gutted. Bare studs, poly sheeting with flaps, an abatement tent, the contractor's
-// site office in the old training room, and three Wellbeing Conversation rooms walled up along the south corridor.
+// People & Culture: reception, offices, the open office and the claims team at the back, a kitchen, records, training. Half way through
+// a refit when everybody left: three offices on the east side are bare studs, and the three Wellbeing Conversation rooms off the
+// south hall are walled up.
 import { PEOPLE, CARD_SIGN, floorName } from '../world/tower.js';
 import * as THREE from 'three';
 import * as P from '../world/props.js';
@@ -12,16 +13,17 @@ import { note, readNote, paperMaterial, pickup, sign, tween, wait, takeIntoHand 
 import { heldModel } from '../game/viewmodel.js';
 import { PROOF } from '../game/notes.js';
 import { Builder } from '../world/builder.js';
-import { coreDressing, emergency, tileHole, camPath } from './common.js';
+import { coreDressing, emergency, tileHole, camPath, powerTroffers, cubeRowX, cubeDesksX } from './common.js';
+import { cafeChair, roundTable } from './lobbywing.js';
 import { jamDoor } from './jam.js';
 import { mulberry32, clamp, easeInOut } from '../util.js';
 import { boarded, brokenOut } from './patch.js';
 import { STAIRS } from '../world/mapdraw.js';
-import { lockerHide, cupboardHide } from './hideouts.js';
+import { lockerHide, cupboardHide, wardrobeHide } from './hideouts.js';
 import { hide, outline } from '../game/hiding.js';
 
 const FN = 0, FS = Math.PI, FE = -Math.PI / 2, FW = Math.PI / 2;
-const H = 2.8;
+const H = 3.2;
 const SUB = 5;
 
 defineMat('crowbar', () => new THREE.MeshStandardMaterial({ color: 0x5e1410, roughness: 0.45, metalness: 0.6 }));
@@ -29,24 +31,26 @@ defineMat('hardhat', () => new THREE.MeshStandardMaterial({ color: 0xc9a227, rou
 defineMat('hardhat_w', () => new THREE.MeshStandardMaterial({ color: 0xd8d6cf, roughness: 0.4 }));
 defineMat('blueprint', () => new THREE.MeshStandardMaterial({ color: 0x3a5a8a, roughness: 0.85, side: THREE.DoubleSide }));
 defineMat('trashbag', () => new THREE.MeshStandardMaterial({ color: 0x111214, roughness: 0.25, metalness: 0.1 }));
-defineMat('wastebag', () => new THREE.MeshStandardMaterial({ color: 0xa88a1a, roughness: 0.3 }));
 defineMat('cord', () => new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.6 }));
 defineMat('cord_orange', () => new THREE.MeshStandardMaterial({ color: 0x9a4a12, roughness: 0.6 }));
 defineMat('gypsum', () => new THREE.MeshStandardMaterial({ color: 0xb4afa3, roughness: 1 }));
 defineMat('gypsum_dust', () => new THREE.MeshStandardMaterial({ color: 0xcac6bc, roughness: 1, transparent: true, opacity: 0.55, depthWrite: false }));
-defineMat('tyvek', () => new THREE.MeshStandardMaterial({ color: 0xdedcd6, roughness: 0.9, side: THREE.DoubleSide }));
 defineMat('strap', () => new THREE.MeshStandardMaterial({ color: 0x18181a, roughness: 0.8 }));
 defineMat('ringlight_off', () => new THREE.MeshStandardMaterial({ color: 0xbfbfbf, roughness: 0.3, emissive: 0xffffff, emissiveIntensity: 0 }));
 
-// the three closed-in rooms: patch cell in the z = WCZ wall, room spans x0..x1. Stair B stands in the corner west of
-// them, and a hall runs behind them, so they have no windows
+// the three closed-in rooms: patch cell in the z = WCZ wall, room spans x0..x1. The claims team's wall is behind them, so they have
+// no windows
 const WC = [
   { n: 1, cx: 10, x0: 8.6, x1: 12.4 },
   { n: 2, cx: 14, x0: 12.6, x1: 16.4 },
   { n: 3, cx: 18, x0: 16.6, x1: 20.4, broken: true },
 ];
-const WCZ = 26, WCE = WCZ + 7; // (WCE: their back wall)
-const HOLES = [[5, 9], [9, 15], [2, 21], [14, 11], [21, 3], [27, 5], [31, 15], [36, 18], [41, 20], [44, 14], [16, 24], [24, 30], [22, 34], [6, 25], [11, 2], [17, 20], [5, 28]]; // (the last two: over the stair doors, where what jams them came down)
+const WCZ = 26, WCE = WCZ + 5; // (WCE: their back wall)
+const HOLES = [[14, 9], [27, 9], [15, 20], [6, 25], [22, 33], [31, 31], [6, 34], [40, 25]];
+// the ceiling's own lights. DEAD never come on again; LIT do, with the power
+const DEAD = [[3.5, 4.5], [9.5, 4.5], [15.5, 2.5], [21.5, 2.5], [33.5, 4.5], [39.5, 2.5], [44.5, 7.5], [3.5, 7.9], [13.5, 7.9], [33.5, 8.5], [5, 9.6], [8, 9.6], [5, 13.4], [11, 13.4], [8, 16.6], [5, 19.9], [11, 19.9], [21.5, 9.5], [31.2, 14.5], [31.2, 22.5],
+  [3.5, 25], [10.5, 25], [22.5, 25], [34.5, 25], [45, 25], [27.4, 29.5], [34, 31.8], [43.5, 29.5], [35.5, 34.5], [40, 40.5], [44.5, 34.5], [10.5, 33.5], [28, 33.5], [10, 36.1], [16, 36.1], [25, 36.1], [13, 38.9], [22, 38.9], [28, 38.9], [10, 41.2], [22.5, 41.2], [3.5, 36.5]];
+const LIT = [[24.5, 2.5], [27.8, 9.5, 'dying'], [9, 7.9], [11, 9.6, 'dying'], [8, 13.4], [15.6, 17.5], [5, 16.6, 'blink'], [31.2, 8.5], [31.2, 19, 'dying'], [41.5, 5.6], [16.5, 25, 'dying'], [28, 25], [24.6, 29.9], [36.5, 28.6, 'dying'], [40, 36.5], [35.5, 40.5, 'blink'], [16.5, 33.5], [13, 36.1, 'dying'], [22, 36.1], [16, 41.2], [3.2, 40.5, 'dying']];
 
 function blindsMat() {
   const t = canvasTex(64, 256, (c, w, h) => {
@@ -58,200 +62,160 @@ function blindsMat() {
 }
 
 export const f11 = {
-  level: PEOPLE, name: floorName(PEOPLE), H, reverb: 'reno', wet: 0.38, lightningMul: 0.85,
-  walls: ['wall_reno', 'wall_office', 'wall_core', 'wall_rest', 'wall_reno_fin'],
-  floors: ['fl_conc', 'fl_carpet', 'fl_vinyl', 'fl_tile', 'fl_carpet2'],
-  surf: ['conc', 'carpet', 'tile', 'tile', 'carpet'],
-  ceils: ['ce_tile_dirty', 'ce_conc', 'ce_tile', 'ce_dark'],
+  level: PEOPLE, name: floorName(PEOPLE), H, reverb: 'office', wet: 0.34, lightningMul: 0.85,
+  // the building's two lower storeys run on past the tower at the back: this one over the lobby's back rooms and the loading dock
+  map: { w: 48, h: 43 }, foot: [[0.4, 0.4, 47.6, 42.6]],
+  walls: ['wall_office', 'wall_reno', 'wall_core', 'wall_rest', 'wall_reno_fin'],
+  floors: ['fl_carpet', 'fl_conc', 'fl_vinyl', 'fl_tile', 'fl_carpet2'],
+  surf: ['carpet', 'conc', 'tile', 'tile', 'carpet'],
+  ceils: ['ce_tile', 'ce_dark', 'ce_tile_dirty', 'ce_conc'],
   doorKind: 'wood',
   regions: [
-    [18, 13, 29, 23, { wall: 2, ceil: 2 }],
-    [18, 8, 29, 12, { wall: 1, floor: 1, ceil: 2 }],
-    [23, 18, 28, 22, { wall: 3, floor: 3, ceil: 2 }],
-    [0, 24, 20, 25, { wall: 1 }],
-    [5, 26, 7, 35, { wall: 1 }],
-    [8, 34, 20, 35, { wall: 1 }],
-    [8, WCZ, 20, WCE, { wall: 1, floor: 4, ceil: 2 }],
-    [29, 24, 47, 35, { wall: 1, floor: 1, ceil: 2 }],
-    [34, 1, 44, 9, { ceil: 3 }],
+    [18, 13, 29, 23, { wall: 2, ceil: 0 }],
+    [18, 7, 35, 9, { floor: 4 }], [18, 10, 31, 12, { floor: 4 }], [19, 1, 29, 6, { floor: 4 }],                     // reception and the elevators
+    [23, 18, 28, 22, { wall: 3, floor: 3, ceil: 0 }],
+    [13, 1, 17, 5, { floor: 2 }],                                                   // copy and mail
+    [37, 1, 46, 9, { floor: 4 }], [31, 1, 35, 5, { floor: 4 }],                     // conference, interviews
+    [33, 11, 46, 22, { wall: 1, floor: 1, ceil: 1 }],                               // where they were building
+    [8, WCZ, 20, WCE, { wall: 0, floor: 4, ceil: 2 }],
+    [21, 27, 28, 31, { floor: 2 }],                                                 // the kitchen
+    [33, 27, 39, 31, { floor: 2 }], [41, 27, 46, 31, { floor: 2 }],                 // records, supplies
+    [33, 33, 46, 41, { floor: 4 }],                                                 // training
   ],
   skipCeil: (x, z) => HOLES.some(([a, b]) => a === x && b === z),
   amb: () => ({ room: 0.18 }),
   draw(m) {
     m.perimeter('W');
     m.core(PEOPLE);
-    // elevator lobby, its opening closed with poly and two flaps
-    m.vline(18, 8, 12); m.vline(29, 8, 12);
-    m.hline(18, 21, 8); m.hline(26, 29, 8);
-    m.hline(22, 25, 8, 'k'); m.set(23, 8, 'q'); m.set(24, 8, 'q');
-    m.set(29, 11, 'q'); // and a way out to the east side cut through its wall
-    // new offices framed along the north windows
-    m.hline(1, 16, 6, 'f'); m.vline(6, 1, 5, 'f'); m.vline(11, 1, 5, 'f'); m.vline(16, 1, 5);
-    m.set(3, 6, '.'); m.set(8, 6, '.'); m.set(13, 6, '.');
-    // the last of them already has its board up on the east side, and a sheet hangs from there to the dust wall
-    m.set(16, 7, 'k'); m.set(16, 8, 'q');
-    // dust wall around the stair side of the old open office
-    m.hline(13, 17, 9, 'k');
-    m.vline(13, 9, 23, 'k'); m.set(13, 18, 'q');
-    // what's left of two cubicle pods
-    m.hline(1, 7, 12, 'p'); m.hline(1, 7, 17, 'p'); m.vline(4, 13, 16, 'p');
-    // new stud partition up the old open office, and a dust sheet across it south of the pods
-    m.vline(9, 10, 19, 'f'); m.set(9, 14, '.');
-    m.hline(1, 12, 20, 'k'); m.set(0, 20, '#'); m.set(3, 20, 'q'); m.set(10, 20, 'q');
-    // Wellbeing Conversation rooms, closed in
-    m.hline(8, 20, WCZ); m.hline(8, 20, WCE); for (const x of [8, 12, 16, 20]) m.vline(x, WCZ, WCE);
-    m.set(10, WCZ, 'h'); m.set(14, WCZ, 'i'); m.set(18, WCZ, 'j');
-    // a sheet across the corridor between them and the core
-    m.set(20, 24, 'k'); m.set(20, 25, 'q');
-    // abatement containment
-    m.vline(33, 1, 10, 'k'); m.vline(45, 1, 10, 'k'); m.hline(34, 44, 10, 'k');
-    m.set(33, 5, 'q'); m.set(39, 10, 'q'); m.set(45, 4, 'q');
-    // and a sheet down the demolished side
-    m.vline(38, 12, 18, 'k'); m.set(38, 15, 'q');
-    // training room, now the site office
-    m.hline(29, 46, 24); m.vline(29, 24, 35);
-    m.set(34, 24, 't'); m.set(43, 24, 'u'); m.set(29, 30, 'w');
+    // north: two offices, copy and mail, reception open to the elevators, the interview room, the conference room
+    m.hline(1, 18, 6); m.vline(6, 1, 5); m.vline(12, 1, 5); m.vline(18, 1, 5);
+    m.set(4, 6, 'a'); m.set(10, 6, 'b'); m.set(16, 6, 'c');
+    m.vline(30, 1, 5); m.hline(30, 36, 6); m.set(30, 4, 'd'); m.vline(36, 1, 9); m.set(36, 8, 'g');
+    // west: the open office, and the wall between it and the south hall
+    m.hline(1, 15, 23); m.set(0, 23, '#');
+    cubeRowX(m, 3, 12, 11); cubeRowX(m, 3, 12, 18);
+    // east: three more offices being framed when the work stopped, sheets across the two ways in
+    m.hline(32, 46, 10); m.set(47, 10, '#'); m.set(38, 10, 'n'); m.vline(32, 10, 23); m.hline(32, 46, 23); m.set(47, 23, '#');
+    m.vline(41, 11, 22, 'f'); m.hline(42, 46, 14, 'f'); m.hline(42, 46, 18, 'f'); m.set(41, 12, '.'); m.set(41, 16, '.'); m.set(41, 21, '.');
+    for (const z of [13, 14]) m.set(32, z, 'q'); for (const x of [37, 38]) m.set(x, 23, 'q');
+    // south of the hall: the Wellbeing Conversation rooms, closed in; the kitchen; records, supplies and the training room
+    m.hline(8, 29, WCZ); m.hline(8, 20, WCE); for (const x of [8, 12, 16, 20]) m.vline(x, WCZ, WCE); m.vline(29, WCZ, WCE);
+    m.set(10, WCZ, 'h'); m.set(14, WCZ, 'i'); m.set(18, WCZ, 'j'); m.set(24, WCZ, '.'); m.set(25, WCZ, '.');
+    m.hline(32, 46, 26); m.set(47, 26, '#'); m.vline(32, 26, 41); m.hline(32, 46, 32); m.set(47, 32, '#'); m.vline(40, 26, 32);
+    m.set(36, 26, 'l'); m.set(43, 26, 't'); m.set(36, 32, 'm'); m.set(32, 37, 'u');
+    // the claims team, along the back
+    cubeRowX(m, 8, 17, 37); cubeRowX(m, 20, 29, 37);
     m.stairB();
   },
   doors: {
     h: { skip: true }, i: { skip: true }, j: { skip: true },
-    t: {}, u: {}, w: {},
+    a: {}, b: {}, c: {}, d: { lite: true }, g: { lite: true }, n: {}, l: {}, t: {}, m: {}, u: { lite: true },
   },
   build(floor, B, g) {
     const r = mulberry32(1111);
     coreDressing(floor, B, g, { seed: 11 });
-    // ---------------- elevator lobby ----------------
-    sign(B, 'HAVERLY  ·  PEOPLE & CULTURE', 20.4, 1.95, 8.62, 0, 2.8, 0.2, { bg: '#26292c', fg: '#d8d2c2', font: 'bold 30px Arial' });
-    sign(B, floorName(PEOPLE), 27.6, 1.95, 8.62, 0, 0.36, 0.3, { bg: '#26292c', fg: '#d8d2c2', font: 'bold 54px Arial' });
-    // carpet protection, taped seams
-    B.box('plywood', 23.5, 0.003, 10.5, 8.0, 0.006, 3.4);
-    for (const x of [21.1, 23.5, 25.9]) B.box('yellow_metal', x, 0.007, 10.5, 0.05, 0.002, 3.4);
-    // site board: permit, sign-in
-    B.box('plywood', 18.613, 0.95, 10.4, 0.025, 1.15, 1.7);
-    sign(B, 'BUILDING PERMIT', 18.628, 1.75, 9.95, FW, 0.42, 0.56, { bg: '#a39e8e', fg: '#111', lines: ['CITY OF —', 'BUILDING PERMIT', 'INTERIOR ALT.', 'FLOOR ' + floorName(PEOPLE), 'KESSLER & DAUGHTERS', 'PERMIT # 23-0417'], font: 'bold 18px Arial' });
-    sign(B, 'SIGN IN', 18.628, 1.35, 10.75, FW, 0.3, 0.4, { bg: '#a39e8e', fg: '#161616', lines: ['SITE SIGN-IN', 'R. OKAFOR   7:02', 'D. KESSLER  7:15', 'R. OKAFOR   7:01', 'R. OKAFOR   6:58', '—', '—'], font: '16px Courier New' });
-    sign(B, 'HARD HAT AREA', 18.628, 1.25, 9.85, FW, 0.34, 0.22, { bg: '#c9a227', fg: '#111', lines: ['HARD HAT', 'AREA'], font: 'bold 26px Arial' });
-    P.workLight(B, 27.6, 9.6, 1.7);
-    floor.fixture({ x: 27.6, y: 1.55, z: 9.45, color: 0xfff0d8, intensity: 5, dist: 7, on: () => G.flag('power'), flicker: 'buzz' });
-    cord(B, [[27.62, 1.0, 9.6], [27.62, 0.02, 9.62], [28.4, 0.01, 10.6], [28.4, 0.01, 12.2]]); strip(B, 28.4, 12.33, 0);
-    // ---------------- north: framed offices ----------------
-    for (const [x, z, ry] of [[11.41, 3.4, FE], [16.36, 2.0, FE]]) leanBoards(B, x, z, ry);
-    boardsHide(floor, B, g, 0.6, 2.75);
-    P.drywallStack(B, g, 8.6, 3.2, 0, { n: 9 });
-    P.ladder(B, g, 3.6, 2.2, 0.4);
-    P.bucket(B, g, 7.2, 1.3);
-    for (const [x, z, w, d] of [[2.51, 6.45, 0.1, 0.05], [7.4, 6.45, 0.1, 0.05], [12.4, 6.45, 0.1, 0.05], [6.45, 2.485, 0.05, 0.1], [11.45, 4.085, 0.05, 0.1]]) B.box('steel', x, 1.1, z, w, 0.1, d);
-    B.box('yellow_metal', 9.8, 0, 5.1, 0.25, 0.08, 0.08, 0.6); B.box('plastic_dark', 9.75, 0.05, 5.15, 0.07, 0.18, 0.07, 0.6, 0.4);
-    P.table(B, g, 13.6, 3.0, 0, { w: 1.8, d: 0.8, mat: 'plywood' });
-    B.plane(M('blueprint'), 13.5, 0.75, 3.0, 0.9, 0.6, 0.1, -Math.PI / 2);
-    for (let i = 0; i < 3; i++) B.cyl('blueprint', 14.1 + i * 0.03, 0.78, 2.8 + i * 0.1, 0.035, 0.035, 0.75, 8, 0, 0, Math.PI / 2);
-    // ---------------- west: the old open office ----------------
-    for (const [x, z, ry] of [[1.05, 10.9, FE], [1.05, 9.25, FE]]) P.desk(B, g, x, z, ry, { seed: Math.round(x * 10), clutter: false, monitor: false });
-    flippedDesk(B, g, 2.3, 15.0, 0.3);
-    for (const [x, z] of [[10.2, 10.6], [10.2, 11.4]]) chairStack(B, g, x, z, r);
-    for (let i = 0; i < 4; i++) B.box('part', 10.8 + i * 0.12, 0, 13.4, 0.06, 1.35, 1.5, 0, 0, -0.2 - i * 0.02);
-    g.rasterBox(10.7, 12.6, 11.5, 14.2, 1.4); // the leaning panels, base to tipped top
-    for (let i = 0; i < 3; i++) P.boxes(B, g, 1.1 + i * 0.6, 18.9, { n: 2, seed: 1110 + i, spread: 0.3 });
-    carpetRolls(B, g, 5.2, 22.4);
-    P.filing(B, g, 0.95, 23.0, FE, { h: 1.35 }); P.filing(B, g, 0.95, 23.45, FE, { h: 1.35, drawers: 3 });
-    dumpster(B, g, 8.8, 21.5, 0.2);
-    for (let i = 0; i < 6; i++) bag(B, g, 7.4 + r() * 2.6, 22.5 + r() * 0.8, r);
-    P.papers(B, 4.5, 11.0, { n: 9, seed: 1120, spread: 3 });
-    // a troffer left hanging by one corner
-    B.push(6.9, H - 0.02, 9.2, 0.3, 0.55, 0.12); B.box('steel', 0, -0.03, 0.6, 0.62, 0.03, 1.22); B.box('em_troffer', 0, -0.035, 0.6, 0.56, 0.006, 1.16); B.pop();
-    B.pipe('cord', [6.9, H - 0.02, 9.2], [7.1, H - 0.5, 9.9], 0.004, 3);
-    // ---------------- stair side: scaffold, crowbar ----------------
-    P.scaffold(B, g, 15.9, 21.9, 0, { w: 2.4, d: 1.2, h: 1.9 });
-    B.box('hardhat_w', 16.6, 1.94, 21.95, 0.001, 0.001, 0.001);
-    hardHat(B, 16.7, 1.94, 22.1, 'hardhat_w', 0.6);
-    for (let i = 0; i < 7; i++) B.box('steel', 15.8 + r() * 0.8, 1.945, 21.6 + r() * 0.6, 0.006, 0.006, 0.04, r() * 3);
-    P.bucket(B, g, 14.6, 20.2);
-    leanBoards(B, 18.36, 15.2, FE);
-    // what holds the stair doors shut (jam.js)
-    floor.jams = Object.fromEntries(STAIRS.map((st) => [st.id, jamDoor(floor, g, st)]));
+    // ---------------- reception: the desk faces the elevators, the company's name on its front, and somewhere to wait beside it ----------------
+    for (const [x, s] of [[23.4, 5], [25.6, 9]]) { P.desk(B, g, x, 3.35, FN, { w: 2.1, d: 0.8, seed: s, dark: true }); P.chair(B, g, x + (s - 7) * 0.12, 2.4, FS + (s - 7) * 0.2, { seed: s }); }
+    B.box('desk_dark', 24.5, 0, 3.84, 4.6, 1.06, 0.06); B.box('walnut_dark', 24.5, 1.06, 3.76, 4.7, 0.045, 0.34); for (const s of [-1, 1]) B.box('desk_dark', 24.5 + s * 2.27, 0, 3.4, 0.06, 1.06, 0.84);
+    g.rasterBox(22.15, 3.6, 26.85, 3.95, 1.1); for (const s of [-1, 1]) g.rasterBox(24.5 + s * 2.27 - 0.1, 2.95, 24.5 + s * 2.27 + 0.1, 3.9, 1.1);
+    sign(B, 'HAVERLY  ·  PEOPLE & CULTURE', 24.5, 0.62, 3.878, 0, 3.0, 0.22, { bg: '#26201a', fg: '#d8d2c2', font: 'bold 30px Arial' });
+    B.box('fl_carpet_exec', 20.5, 0.002, 3.3, 3.2, 0.004, 3.8);
+    P.couch(B, g, 19.05, 3.3, FE, { w: 2.4 }); lowTable(B, g, 20.55, 3.3, 0.7, 1.2); P.lobbyPot(B, g, 19.1, 1.15, { r0: 0.26, h: 0.56, seed: 61, kind: 's' });
+    P.papers(B, 20.55, 3.2, { n: 3, seed: 12, spread: 0.35, y: 0.392 });
+    P.frame(B, 18.62, 1.65, 4.9, FE, 0.5, 0.7, 'team'); P.frame(B, 30.38, 1.65, 2.2, FW, 0.6, 0.84, 'smile');
+    P.lobbyPot(B, g, 29.85, 1.15, { r0: 0.26, h: 0.56, seed: 62, kind: 'w' }); P.cooler(B, g, 30.15, 3.1);
+    // ---------------- two offices: one as it was, one packed up ----------------
+    plateBy(B, 5.35, 6.612, 0, 'R. HOLLIS', 'DIRECTOR, PEOPLE');
+    P.desk(B, g, 3.6, 2.7, FN, { w: 1.8, d: 0.8, seed: 41, dark: true }); P.chair(B, g, 3.5, 1.75, FS + 0.2, { seed: 41 });
+    for (const x of [3.1, 4.2]) P.chair(B, g, x, 3.75, FN + (x - 3.6) * 0.3, { seed: x * 10 | 0 });
+    P.bookshelf(B, g, 6.19, 2.4, FW, { w: 1.8, h: 2.0, d: 0.4, seed: 43, mat: 'walnut', fill: 0.85 }); wardrobeHide(floor, B, g, { id: 'p-coats', x: 6.08, z: 4.3, rot: FW });
+    P.plant(B, g, 1.0, 1.0, { seed: 44 }); P.frame(B, 1.9, 1.6, 6.38, 0, 0.6, 0.84, 'art2');
+    plateBy(B, 11.35, 6.612, 0, '', 'EMPLOYEE RELATIONS');
+    P.desk(B, g, 9.5, 2.7, FN, { w: 1.8, d: 0.8, seed: 51, dark: true, clutter: false, monitor: false }); P.chair(B, g, 9.5, 1.95, FS, { seed: 51 });
+    P.boxes(B, g, 11.7, 1.25, { n: 4, seed: 1115, spread: 0.4 }); P.boxes(B, null, 9.3, 2.75, { n: 1, seed: 1117, coll: false, y: 0.76 });
+    P.bookshelf(B, g, 6.81, 2.4, FE, { w: 1.8, h: 2.0, d: 0.4, seed: 53, mat: 'walnut', fill: 0.12 }); P.filing(B, g, 6.91, 4.1, FE, { h: 1.3 }); P.filing(B, g, 6.91, 4.52, FE, { h: 1.3 });
+    // ---------------- copy and mail ----------------
+    plateBy(B, 17.35, 6.612, 0, '', 'COPY  ·  MAIL');
+    mailWall(B, g, 12.61, 2.9, r);
+    P.copier(B, g, 18.08, 1.7, FW); P.copier(B, g, 18.08, 2.95, FW); P.bookshelf(B, g, 18.18, 4.5, FW, { w: 1.4, h: 2.0, d: 0.42, seed: 55, fill: 0.9 });
+    P.table(B, g, 15.3, 1.05, 0, { w: 2.0, d: 0.7, mat: 'laminate' }); P.papers(B, 15.2, 1.05, { n: 5, seed: 56, spread: 0.7, y: 0.742 }); P.bin(B, g, 13.9, 0.95);
+    cupboardHide(floor, B, g, { id: 'p-paper', x: 13.4, z: 6.11, rot: FN });
+    // ---------------- interviews: one chair this side, two that side ----------------
+    plateBy(B, 30.388, 5.35, FE, '', 'INTERVIEWS');
+    P.table(B, g, 33.5, 2.9, 0, { w: 1.8, d: 0.9 }); P.chair(B, g, 33.5, 2.05, FS, { seed: 71 }); for (const x of [33.0, 34.0]) P.chair(B, g, x, 3.75, FN + (x - 33.5) * 0.3, { seed: x });
+    B.box('paper', 33.9, 0.74, 2.8, 0.12, 0.07, 0.1); B.box('paper', 33.9, 0.81, 2.8, 0.03, 0.025, 0.02); P.papers(B, 33.3, 3.1, { n: 2, seed: 72, spread: 0.2, y: 0.742 });
+    P.frame(B, 36.38, 1.6, 3.0, FW, 0.7, 0.98, 'art1'); P.plant(B, g, 35.9, 1.05, { seed: 73 });
+    // ---------------- the conference room ----------------
+    plateBy(B, 36.388, 9.35, FE, '', 'CONFERENCE');
+    P.table(B, g, 42, 4.4, 0, { w: 6.4, d: 1.5, chairs: 1, seed: 74 }); P.chair(B, g, 38.25, 4.4, FE, { seed: 75 });
+    B.box('plastic_dark', 36.66, 1.15, 4.4, 0.06, 0.95, 1.65); B.box('screen_off', 36.695, 1.18, 4.4, 0.006, 0.88, 1.58); B.box('steel_dark', 36.62, 1.4, 4.4, 0.04, 0.4, 0.5);
+    P.whiteboard(B, 42.6, 1.0, 10.36, 0, 2.4, 1.1);
+    B.box('walnut_dark', 45.6, 0, 10.14, 2.2, 0.78, 0.46); for (let i = 0; i < 4; i++) { B.box('walnut', 44.79 + i * 0.54, 0.05, 9.904, 0.52, 0.68, 0.012); B.box('brass', 44.79 + i * 0.54 + (i % 2 ? -0.2 : 0.2), 0.45, 9.89, 0.02, 0.1, 0.016); } g.rasterBox(44.5, 9.88, 46.7, 10.4, 0.8);
+    B.cyl('steel', 45.1, 0.92, 10.15, 0.07, 0.08, 0.28, 12); for (let i = 0; i < 5; i++) B.cyl('mug', 45.5 + (i % 3) * 0.12, 0.83, 10.08 + Math.floor(i / 3) * 0.14, 0.04, 0.035, 0.1, 10);
+    // ---------------- the open office: twelve desks, back to back ----------------
+    cubeDesksX(B, g, 3, 12, 11, { seed: 1121 }); cubeDesksX(B, g, 3, 12, 18, { seed: 1122 });
+    // along the core: the staff files, a row of fireproof cabinets with one gone from it (jam.js). The week's figures over them
+    P.frame(B, 18.38, 1.95, 15.6, FW, 0.5, 0.7, 'index');
+    // the south wall: low shelves, and where the coats went
+    P.bookshelf(B, g, 2.4, 23.18, FN, { w: 2.0, h: 1.2, d: 0.42, seed: 1124, fill: 0.7 }); P.bookshelf(B, g, 4.5, 23.18, FN, { w: 2.0, h: 1.2, d: 0.42, seed: 1125, fill: 0.5 });
+    wardrobeHide(floor, B, g, { id: 'p-hall', x: 8.2, z: 23.08, rot: FN, mat: 'laminate', handle: 'steel' }); P.plant(B, g, 9.4, 23.05, { seed: 1126 }); P.plant(B, g, 15.4, 23.05, { seed: 1127 });
+    P.whiteboard(B, 12.4, 1.0, 23.38, 0, 2.4, 1.1);
+    P.papers(B, 14.6, 15.0, { n: 7, seed: 1120, spread: 2.2 });
+    // ---------------- the offices they were building ----------------
+    siteWork(floor, B, g, r);
     buildCrowbar(floor);
-    // ---------------- the south corridor and the closed-in rooms ----------------
+    // ---------------- the south hall and the closed-in rooms ----------------
     sign(B, 'WELLBEING CONVERSATIONS', 14.5, 2.3, WCZ + 0.38, FS, 1.6, 0.12, { bg: '#26292c', fg: '#d8d2c2', font: 'bold 24px Arial' });
     for (const wc of WC) buildWC(floor, B, g, wc, r);
     note(floor, 'f11_evac', 19.2, 1.5, 24.02, { flat: false, ry: 0, w: 0.56, h: 0.46 });
-    // the hall behind them, along the windows, and the landing outside Stair B: board and mud waiting for somebody
-    leanBoards(B, 13.6, 33.64, FN); leanBoards(B, 14.9, 33.64, FN); leanBoards(B, 8.36, 30.4, FE);
-    P.bucket(B, g, 17.4, 34.0); P.bucket(B, g, 17.75, 34.1);
-    stringLights(floor, B, [[7.0, 34.6], [19.0, 34.6]], 3.0, r);
-    // ---------------- south staging ----------------
-    P.drywallStack(B, g, 24.0, 31.0, 0, { n: 16 }); P.drywallStack(B, g, 24.0, 32.8, 0.04, { n: 11 });
-    P.pallet(B, g, 26.9, 32.4, -0.3);
-    for (let i = 0; i < 6; i++) B.box('ce_tile', 26.9, 0.13 + i * 0.016, 32.4, 0.6, 0.015, 1.2, -0.3 + (r() - 0.5) * 0.06);
-    P.footAny(g, 26.9, 32.4, 0.6, 1.2, -0.3, 0.226, { occ: false, surf: 'plenum' });
-    P.ladder(B, g, 26.0, 28.4, 1.1);
-    P.sawhorse(B, g, 22.7, 26.9, 0); P.sawhorse(B, g, 22.7, 28.4, 0);
-    B.box('door_wood', 22.7, 0.83, 27.65, 0.9, 0.045, 2.1); g.rasterBox(22.2, 26.5, 23.2, 28.8, 0.85, { occ: false });
-    P.toolChest(B, g, 27.8, 34.6, FS);
-    P.bucket(B, g, 24.4, 34.8); P.bucket(B, g, 24.8, 34.6);
-    P.workLight(B, 24.0, 27.6, 1.75);
-    floor.fixture({ x: 24.0, y: 1.6, z: 27.45, color: 0xfff0d8, intensity: 5, dist: 8, on: () => G.flag('power'), flicker: 'buzz' });
-    cord(B, [[24.02, 1.05, 27.6], [24.02, 0.02, 27.62], [23.6, 0.01, 25.6], [19.0, 0.01, 25.5], [14.0, 0.01, 25.6], [13.6, 0.01, 23.9]]); strip(B, 13.58, 23.77, 0.1);
-    // ---------------- east: demolished office ----------------
-    for (const z of [14.2, 14.65, 15.1]) P.filing(B, g, 29.93, z, FE, { h: 1.35 }); // what was left when they cleared it, against the core
-    B.box('painted_metal', 30.31, 0.75, 14.65, 0.5, 0.14, 0.36); // a drawer left out
-    // where the tent's crew changed: their lockers, against the core on this side
-    P.lockers(B, g, 29.855, 18.4, FE, { n: 4 }); lockerHide(floor, B, g, { id: 'p-lockers', x: 29.866, z: 19.46, rot: FE });
-    tilePile(B, g, 42.6, 21.3, r);
-    for (let i = 0; i < 5; i++) bag(B, g, 41.0 - (i % 3) * 0.62 + r() * 0.08, 21.0 + Math.floor(i / 3) * 0.6 + r() * 0.08, r); // by the tiles they were filled from
-    hepa(B, g, 33.0, 11.4);
-    // cable bundles hanging out of the ceiling holes
-    for (const [cx, cz] of [[31, 15], [36, 18], [41, 20]]) for (let i = 0; i < 4; i++) {
-      const x = cx + 0.25 + r() * 0.1, z = cz + 0.25 + r() * 0.1;
-      B.pipe(i % 2 ? 'cord' : 'plastic_dark', [x, H + 0.1, z], [x + (r() - 0.5) * 0.4, H - 0.4 - r() * 0.9, z + (r() - 0.5) * 0.4], 0.006, 3);
-    }
-    // ---------------- abatement tent ----------------
-    for (let i = 0; i < 9; i++) bag(B, g, 34.4 + (i % 5) * 0.66 + r() * 0.06, 1.2 + Math.floor(i / 5) * 0.64 + r() * 0.06, r, 'wastebag'); // lined up to go out
-    sign(B, 'DANGER', 33.465, 1.55, 3.2, FE, 0.5, 0.5, { bg: '#8f8a7a', fg: '#5a0c06', lines: ['DANGER', 'ASBESTOS', 'CANCER AND LUNG', 'DISEASE HAZARD', 'AUTHORIZED', 'PERSONNEL ONLY'], font: 'bold 20px Arial' });
-    sign(B, 'DANGER', 40.5, 1.6, 10.465, FS, 0.5, 0.5, { bg: '#8f8a7a', fg: '#5a0c06', lines: ['DANGER', 'ASBESTOS', 'CANCER AND LUNG', 'DISEASE HAZARD', 'AUTHORIZED', 'PERSONNEL ONLY'], font: 'bold 20px Arial' });
-    P.ladder(B, g, 38.6, 5.4, 2.2);
-    tyvek(B, g, 44.0, 9.0);
-    B.box('rubber', 40.6, 0, 7.7, 0.14, 0.08, 0.1, 0.6); B.cyl('plastic_beige', 40.68, 0.06, 7.76, 0.035, 0.035, 0.03, 8, Math.PI / 2, 0.6);
-    // the grid with every tile gone, wires hanging out of the dark
-    for (let x = 34.2; x < 44.5; x += 1.2) B.box('frame_light', x, H - 0.02, 5.0, 0.024, 0.025, 8.8);
-    for (let z = 1.2; z < 9.6; z += 1.2) B.box('frame_light', 39.3, H - 0.02, z, 10.2, 0.025, 0.024);
-    for (let i = 0; i < 10; i++) { const x = 34.5 + r() * 9.5, z = 1.0 + r() * 8.2; B.pipe('steel', [x, H, z], [x + (r() - 0.5) * 0.2, H - 0.3 - r() * 0.8, z], 0.003, 3); }
-    B.push(41.4, H - 0.02, 3.6, 0.2, -0.7, 0.1); B.box('ce_tile_dirty', 0, -0.006, -0.3, 0.6, 0.012, 0.6); B.pop();
-    // ---------------- site office (the old training room) ----------------
-    P.table(B, g, 32.6, 27.0, 0, { w: 2.2, d: 0.9, mat: 'laminate' });
-    P.table(B, g, 34.9, 27.0, 0, { w: 2.2, d: 0.9, mat: 'laminate' });
-    B.plane(M('blueprint'), 34.6, 0.745, 27.0, 1.1, 0.75, 0.05, -Math.PI / 2);
-    B.plane(M('blueprint'), 35.4, 0.747, 26.9, 0.8, 0.6, -0.3, -Math.PI / 2);
-    for (let i = 0; i < 4; i++) B.cyl('blueprint', 31.8 + i * 0.05, 0.78, 26.7 + i * 0.12, 0.035, 0.035, 0.8, 8, 0, 0.1, Math.PI / 2);
-    hardHat(B, 32.3, 0.74, 27.25, 'hardhat', 0.3); hardHat(B, 36.0, 0.74, 26.75, 'hardhat', 2.0);
-    B.cyl('steel', 33.6, 0.88, 26.75, 0.045, 0.045, 0.28, 10); B.cyl('plastic_dark', 33.6, 1.03, 26.75, 0.035, 0.035, 0.04, 10);
-    B.box('plastic_dark', 34.0, 0.74, 27.25, 0.07, 0.2, 0.04, 0.3); B.cyl('plastic_dark', 34.02, 1.0, 27.25, 0.006, 0.006, 0.16, 4);
-    note(floor, 'f11_clip', 33.1, 0.745, 27.05, { ry: 0.15 });
-    for (const [x, z, ry] of [[32.2, 26.15, FS + 0.4], [33.4, 27.9, 0.2], [35.4, 27.95, -0.5]]) P.chair(B, g, x, z, ry);
-    P.toolChest(B, g, 30.4, 25.6, FW);
-    cupboardHide(floor, B, g, { id: 'p-site', x: 41.4, z: 24.886, rot: FS });
-    P.cooler(B, g, 30.3, 34.6);
-    // whiteboard schedule on the north wall
-    P.whiteboard(B, 38.5, 1.0, 24.62, FS, 2.0, 1.1);
-    B.plane(scheduleMat(), 38.5, 1.57, 24.66, 1.94, 1.04, 0);
-    // what's left of the training: rows of chairs facing the screen, the rest stacked
+    P.plant(B, g, 46.9, 24.05, { seed: 81 }); P.plant(B, g, 1.1, 24.0, { seed: 82 }); P.slatBench(B, g, 1.05, 25.1, FE, { w: 1.2 });
+    P.frame(B, 9.0, 1.6, 23.62, FS, 0.6, 0.84, 'art3'); P.frame(B, 12.0, 1.6, 23.62, FS, 0.6, 0.84, 'art1');
+    // ---------------- the kitchen: everything along the one wall, tables in front, open to the claims team ----------------
+    P.fridge(B, g, 29.03, 27.15, FW); P.counter(B, g, 29.09, 29.35, FW, { w: 3.0 }); wallCupboards(B, 29.2, 29.35, 3.0);
+    P.vending(B, g, 21.02, 27.6, FE); P.cooler(B, g, 20.85, 28.5); P.bin(B, g, 20.85, 29.0);
+    for (const [x, z, s] of [[24.6, 28.6, 3], [24.6, 31.1, 8]]) { roundTable(B, g, x, z, 0.5); P.tableChairs(B, g, x, z, { n: 4, seed: s, start: Math.PI / 4, chair: (b, gr, cx, cz, ry) => cafeChair(b, gr, cx, cz, ry, 'fabric_blue') }); }
+    B.cyl('mug', 24.75, 0.79, 28.45, 0.04, 0.035, 0.1, 10); P.papers(B, 24.5, 31.2, { n: 1, seed: 9, spread: 0.1, y: 0.742 });
+    sign(B, 'KITCHEN', 23.2, 1.6, WCZ + 0.38, FS, 0.5, 0.13, { bg: '#26292c', fg: '#d8d2c2', font: 'bold 34px Arial' });
+    // ---------------- staff records: shelves either side of a straight way through ----------------
+    plateBy(B, 37.35, 26.388, FS, '', 'STAFF RECORDS'); plateBy(B, 37.35, 32.612, 0, '', 'STAFF RECORDS');
+    P.stackShelf(B, g, 34.55, 29.5, Math.PI / 2, { len: 4, seed: 1131 }); P.stackShelf(B, g, 38.3, 29.5, Math.PI / 2, { len: 4, seed: 1132 });
+    P.bookshelf(B, g, 32.81, 29.5, FE, { w: 4.4, h: 2.3, d: 0.4, seed: 1133, fill: 0.9 });
+    P.filing(B, g, 40.09, 27.6, FW, { h: 1.35 }); P.filing(B, g, 40.09, 28.02, FW, { h: 1.35 }); P.filing(B, g, 40.09, 28.44, FW, { h: 1.35 });
+    P.papers(B, 36.6, 30.6, { n: 9, seed: 1134, spread: 1.0 });
+    // ---------------- supplies ----------------
+    plateBy(B, 44.35, 26.388, FS, '', 'SUPPLIES');
+    P.bookshelf(B, g, 40.81, 28.0, FE, { w: 2.0, h: 2.1, d: 0.4, seed: 1135, fill: 0.8 }); P.bookshelf(B, g, 40.81, 30.4, FE, { w: 2.0, h: 2.1, d: 0.4, seed: 1136, fill: 0.7 });
+    P.bookshelf(B, g, 43.0, 32.19, FN, { w: 2.0, h: 2.1, d: 0.4, seed: 1137, fill: 0.6 }); cupboardHide(floor, B, g, { id: 'p-supply', x: 45.2, z: 32.11, rot: FN });
+    for (let i = 0; i < 2; i++) chairStack(B, g, 46.9 - 0.05, 27.1 + i * 0.7, r); P.boxes(B, g, 46.6, 30.0, { n: 4, seed: 1138, spread: 0.4, ry: Math.PI / 2 });
+    // ---------------- the training room: rows of chairs facing the screen ----------------
+    plateBy(B, 32.388, 38.35, FE, '', 'TRAINING');
     const tr = mulberry32(1150);
-    for (let row = 0; row < 6; row++) for (let k = 0; k < 6; k++) {
-      if (tr() < 0.4) continue;
-      P.chair(B, g, 38.5 + row * 1.25, 27.2 + k * 1.25, FE + (tr() - 0.5) * 0.3, { seed: row * 6 + k });
-    }
-    for (const [x, z] of [[29.95, 32.0], [29.95, 32.7], [29.95, 33.4]]) chairStack(B, g, x, z, tr);
-    projector(floor, B, g);
-    // ---------------- lights ----------------
-    stringLights(floor, B, [[1.5, 7.4], [31.5, 7.4]], 3.0, r);
-    stringLights(floor, B, [[15.6, 10.4], [15.6, 19.4]], 3.0, r);
-    stringLights(floor, B, [[1.5, 25.8], [28.5, 25.8]], 3.0, r);
-    stringLights(floor, B, [[37.6, 12.0], [37.6, 22.5]], 3.5, r);
-    emergency(floor, B, 46.95, 2.45, 30.0, FW, { dist: 8, flicker: 'dying', intensity: 0.9 });
-    for (const [x, z] of [[33.3, 30.0], [39.3, 30.0], [44.1, 30.0], [33.3, 33.6]]) P.troffer(B, x, H, z);
-    for (const wc of WC) P.troffer(B, wc.cx + 0.3, H, 30.4);
-    // missing tiles all over
-    for (const [cx, cz] of HOLES) tileHole(floor, B, cx + 0.2, cz + 0.2, { mat: 'ce_tile_dirty', void: true });
-    for (const [cx, cz] of HOLES) if (r() < 0.7) B.box('ce_tile_dirty', cx + 0.3 + r() * 0.4, 0.002, cz + 0.3 + r() * 0.4, 0.6, 0.012, 0.6, r() * 0.8);
+    for (let row = 0; row < 4; row++) for (let k = 0; k < 6; k++) { if (k === 3 && row === 2 || row === 0 && k === 4) continue; cafeChair(B, g, 36.2 + row * 1.25, 34.5 + k * 0.95 + (k > 2 ? 0.75 : 0), FE + (tr() - 0.5) * 0.14, 'fabric_blue'); }
+    projector(floor, B, g, 37.55);
+    P.desk(B, g, 45.4, 34.6, FE, { w: 1.5, d: 0.7, seed: 1151 }); P.chair(B, g, 46.2, 34.7, FW, { seed: 1152 });
+    P.table(B, g, 34.3, 42.05, 0, { w: 2.0, d: 0.6, mat: 'laminate' }); for (let i = 0; i < 3; i++) B.box('paper', 33.7 + i * 0.5, 0.74, 42.05, 0.22, 0.05 + i * 0.03, 0.3);
+    P.whiteboard(B, 41.4, 1.0, 32.64, FS, 2.4, 1.1); for (const z of [33.15, 33.9]) chairStack(B, g, 32.95, z, tr);
+    // ---------------- the claims team ----------------
+    cubeDesksX(B, g, 8, 17, 37, { seed: 1141 }); cubeDesksX(B, g, 20, 29, 37, { seed: 1142 });
+    sign(B, 'CLAIMS SUPPORT', 14.5, 2.2, 31.62, 0, 1.4, 0.16, { bg: '#26292c', fg: '#d8d2c2', font: 'bold 30px Arial' });
+    P.copier(B, g, 10.0, 31.92, FS); P.bookshelf(B, g, 12.0, 31.81, FS, { w: 2.0, h: 1.3, d: 0.4, seed: 1143, fill: 0.7 }); P.whiteboard(B, 17.6, 1.0, 31.64, FS, 2.4, 1.1);
+    for (let i = 0; i < 3; i++) P.filing(B, g, 32.09, 39.4 + i * 0.42, FW, { h: 1.35 }); P.plant(B, g, 32.0, 41.9, { seed: 83 });
+    wardrobeHide(floor, B, g, { id: 'p-claims', x: 32.08, z: 34.2, rot: FW, mat: 'laminate', handle: 'steel' });
+    P.papers(B, 18.6, 35.6, { n: 6, seed: 1144, spread: 1.6 });
+    // by the west windows, where they ate lunch: a couch under the window, one against the stairwell's wall, a low table between
+    B.box('fl_carpet_exec', 3.3, 0.002, 38.5, 4.2, 0.004, 3.8);
+    P.couch(B, g, 1.03, 39.0, FE, { w: 2.2 }); P.couch(B, g, 3.5, 36.03, FS, { w: 2.2 }); lowTable(B, g, 3.2, 38.6, 1.2, 1.2); P.lobbyPot(B, g, 1.2, 41.7, { r0: 0.28, h: 0.62, seed: 64, kind: 's' }); P.lobbyPot(B, g, 1.2, 36.3, { r0: 0.22, h: 0.4, seed: 65, kind: 'w' });
+    P.papers(B, 3.2, 38.6, { n: 3, seed: 14, spread: 0.4, y: 0.392 }); P.fallenLeaves(B, 1.9, 41.0, { n: 6, seed: 33, w: 0.8, d: 0.6 });
+    // what holds the stair doors shut (jam.js)
+    floor.jams = Object.fromEntries(STAIRS.map((st) => [st.id, jamDoor(floor, g, st)]));
+    // ---------------- lights: the ceiling's own, a few of which still come on ----------------
+    for (const [x, z] of DEAD) P.troffer(B, x, H, z);
+    powerTroffers(floor, B, LIT);
+    for (const wc of WC) P.troffer(B, wc.cx + 0.3, H, 29.0);
+    emergency(floor, B, 46.95, 2.5, 25.6, FW, { dist: 9, flicker: 'dying', intensity: 0.9 }); emergency(floor, B, 6.5, 2.5, 23.9, 0, { dist: 9, intensity: 0.9 });
+    // a tile down here and there, where something's leaked
+    for (const [cx, cz] of HOLES) tileHole(floor, B, cx + 0.2, cz + 0.2, { mat: 'ce_tile', void: true });
+    for (const [cx, cz] of HOLES) B.box('ce_tile_dirty', cx + 0.3 + r() * 0.3, 0.002, cz + 0.3 + r() * 0.3, 0.6, 0.012, 0.6, r() * 0.8);
   },
   afterBuild(floor) {
     for (const wc of WC) wc.seal && wc.seal();
@@ -285,7 +249,7 @@ function buildWC(floor, B, g, wc, r) {
   const bm = blindsMat();
   bm.map.repeat.set(1, 3.4);
   B.plane(bm, (wc.x0 + wc.x1) / 2, 1.7, WCE + 0.39, wc.x1 - wc.x0 - 0.1, 1.72, FS);
-  const cz = WCZ + 4.5, tz = WCZ + 6.55;
+  const cz = WCZ + 2.6, tz = WCZ + 4.55;
   P.table(B, g, X, tz, 0, { w: 1.0, d: 0.5, mat: 'desk_dark' });
   // monitor, facing the chair
   B.box('plastic_dark', X, 0.74, tz + 0.05, 0.22, 0.02, 0.16); B.box('plastic_dark', X, 0.76, tz + 0.08, 0.04, 0.12, 0.03);
@@ -301,8 +265,8 @@ function buildWC(floor, B, g, wc, r) {
   B.box('plastic_dark', X, 1.2, tz + 0.06, 0.08, 0.04, 0.04); B.cyl('glass', X, 1.22, tz + 0.035, 0.012, 0.012, 0.01, 8, Math.PI / 2); B.box('led_cam', X + 0.03, 1.235, tz + 0.038, 0.006, 0.006, 0.004);
   // ring light on a stand behind the monitor
   if (!wc.broken) {
-    B.cyl('steel_dark', X, 0.8, tz + 0.52, 0.012, 0.012, 1.6, 6);
-    B.geo('ringlight_off', new THREE.TorusGeometry(0.24, 0.025, 8, 28), X, 1.42, tz + 0.5, 0);
+    B.cyl('steel_dark', X, 0.8, tz + 0.5, 0.012, 0.012, 1.6, 6);
+    B.geo('ringlight_off', new THREE.TorusGeometry(0.24, 0.025, 8, 28), X, 1.42, tz + 0.48, 0);
   } else {
     // knocked over
     B.push(X - 0.9, 0.03, tz - 0.2, 0.7, 0, Math.PI / 2 - 0.05); B.cyl('steel_dark', 0, 0.8, 0, 0.012, 0.012, 1.6, 6); B.pop();
@@ -373,6 +337,51 @@ function buildWC(floor, B, g, wc, r) {
   });
 }
 
+// ---------------- where they were building ----------------
+// a big bare room over the old claims floor, three offices framed down its window side, the ceiling's tiles out. The first of the
+// three has the contractor's table in it
+function siteWork(floor, B, g, r) {
+  const X0 = 32.6, X1 = 47.4, Z0 = 10.6, Z1 = 23.4;
+  sign(B, 'BUILDING PERMIT', 32.388, 1.62, 12.0, FE, 0.42, 0.56, { bg: '#a39e8e', fg: '#111', lines: ['CITY OF \u2014', 'BUILDING PERMIT', 'INTERIOR ALT.', 'FLOOR ' + floorName(PEOPLE), 'KESSLER & DAUGHTERS', 'PERMIT # 23-0417'], font: 'bold 18px Arial' });
+  sign(B, 'HARD HAT AREA', 32.388, 1.62, 15.75, FE, 0.5, 0.32, { bg: '#c9a227', fg: '#111', lines: ['HARD HAT', 'AREA'], font: 'bold 26px Arial' }); sign(B, 'HARD HAT AREA', 36.1, 1.62, 23.612, 0, 0.5, 0.32, { bg: '#c9a227', fg: '#111', lines: ['HARD HAT', 'AREA'], font: 'bold 26px Arial' });
+  // the ceiling's grid, most of its tiles out
+  for (let x = X0 + 0.6; x < X1; x += 1.2) B.box('frame_light', x, H - 0.02, (Z0 + Z1) / 2, 0.024, 0.025, Z1 - Z0); for (let z = Z0 + 0.6; z < Z1; z += 0.6) B.box('frame_light', (X0 + X1) / 2, H - 0.021, z, X1 - X0, 0.024, 0.022);
+  for (let i = 0; i < 20; i++) { const a = Math.floor(r() * 11), c = Math.floor(r() * 20); B.box(r() < 0.5 ? 'ce_tile' : 'ce_tile_dirty', X0 + 0.9 + a * 1.2 + 0.3 * (i % 2 ? 1 : 1), H - 0.004, Z0 + 0.9 + c * 0.6, 1.17, 0.012, 0.57); }
+  for (const [x, z] of [[36.8, 13.2], [38.4, 18.9], [43.6, 19.9]]) for (let i = 0; i < 4; i++) { const a = x + r() * 0.1, c = z + r() * 0.1; B.pipe(i % 2 ? 'cord' : 'plastic_dark', [a, H, c], [a + (r() - 0.5) * 0.4, H - 0.4 - r() * 0.7, c + (r() - 0.5) * 0.4], 0.006, 3); }
+  // the crew's lockers by the door through to the conference room, their cupboard, board stood ready along the wall
+  P.lockers(B, g, 34.0, Z0 + 0.26, FS, { n: 4 }); lockerHide(floor, B, g, { id: 'p-lockers', x: 35.07, z: Z0 + 0.27, rot: FS });
+  cupboardHide(floor, B, g, { id: 'p-site', x: X0 + 0.286, z: 21.4, rot: FE }); boardsHide(floor, B, g, X0, 17.0);
+  // the scaffold stands under the part of the ceiling they were at
+  P.scaffold(B, g, 38.6, 16.4, 0, { w: 2.4, d: 1.2, h: 1.9 }); hardHat(B, 39.4, 1.94, 16.6, 'hardhat_w', 0.6);
+  for (let i = 0; i < 7; i++) B.box('steel', 38.5 + r() * 0.8, 1.945, 16.1 + r() * 0.6, 0.006, 0.006, 0.04, r() * 3);
+  P.workLight(B, 36.6, 19.6, 1.75); floor.fixture({ x: 36.6, y: 1.6, z: 19.45, color: 0xfff0d8, intensity: 5, dist: 8, on: () => G.flag('power'), flicker: 'buzz' });
+  cord(B, [[36.62, 1.05, 19.6], [36.62, 0.02, 19.62], [34.6, 0.01, 20.2], [33.9, 0.01, 22.5]]); strip(B, 33.9, 22.66, 0);
+  // the bench they cut on: a door laid over two trestles; and what they'd swept up, bagged, by the way out
+  P.sawhorse(B, g, 39.7, 20.2, 0); P.sawhorse(B, g, 39.7, 21.7, 0); B.box('door_wood', 39.7, 0.83, 20.95, 0.9, 0.045, 2.1); g.rasterBox(39.2, 19.9, 40.2, 22.0, 0.85, { occ: false });
+  for (let i = 0; i < 5; i++) bag(B, g, 33.3 + (i % 3) * 0.64 + 0.9, 23.0 - Math.floor(i / 3) * 0.62, r); leanBoards(B, 40.3, Z1 - 0.04, FN);
+  // the first of the new offices: their table, with the drawings on it and the week on the wall
+  P.table(B, g, 44.4, Z0 + 0.5, 0, { w: 2.4, d: 0.9, mat: 'laminate' }); B.plane(M('blueprint'), 45.0, 0.745, Z0 + 0.5, 1.0, 0.7, 0.05, -Math.PI / 2);
+  for (let i = 0; i < 4; i++) B.cyl('blueprint', 46.3 + i * 0.08, 0.4, Z0 + 0.14 + (i % 2) * 0.05, 0.035, 0.035, 0.8, 8);
+  hardHat(B, 43.5, 0.74, Z0 + 0.3, 'hardhat', 0.3); B.cyl('steel', 45.5, 0.88, Z0 + 0.25, 0.045, 0.045, 0.28, 10); B.cyl('plastic_dark', 45.5, 1.03, Z0 + 0.25, 0.035, 0.035, 0.04, 10);
+  note(floor, 'f11_clip', 44.05, 0.745, Z0 + 0.6, { ry: 0.15 }); P.chair(B, g, 44.3, Z0 + 1.5, FN + 0.3); P.toolChest(B, g, 42.45, Z0 + 0.27, FS);
+  P.whiteboard(B, 44.4, 1.05, Z0 + 0.02, FS, 2.0, 1.1); B.plane(scheduleMat(), 44.4, 1.62, Z0 + 0.06, 1.94, 1.04, 0);
+  // the second has the board for them all; the third, the carpet, and the ladder where they'd got to
+  P.drywallStack(B, g, 45.3, 16.5, Math.PI / 2, { n: 14 }); P.bucket(B, g, 46.9, 14.95); P.bucket(B, g, 46.55, 14.9); carpetRolls(B, g, 46.0, 20.6); P.ladder(B, g, 43.3, 20.1, 0.4);
+  stringLights(floor, B, [[34.0, 12.4], [40.6, 12.4]], 3.3, r); stringLights(floor, B, [[35.4, 14.8], [35.4, 22.6]], 3.5, r); stringLights(floor, B, [[44.4, 12.6], [44.4, 21.6]], 3.0, r);
+}
+// a name and what the room is, beside its door: dark plastic, white letters. ry as for a sign
+function plateBy(B, x, z, ry, name, room) { sign(B, room, x, 1.55, z, ry, 0.34, name ? 0.15 : 0.1, { bg: '#26292c', fg: '#d8d2c2', lines: name ? [name, room] : [room], font: `bold ${name ? 20 : 26}px Arial` }); }
+function lowTable(B, g, x, z, w, d) { B.box('desk_dark', x, 0.34, z, w, 0.05, d); for (const a of [-1, 1]) for (const b of [-1, 1]) B.box('steel_dark', x + a * (w / 2 - 0.06), 0, z + b * (d / 2 - 0.06), 0.035, 0.34, 0.035); g.rasterBox(x - w / 2, z - d / 2, x + w / 2, z + d / 2, 0.4, { occ: false }); }
+// wall cupboards over a counter that faces -x: x is the middle of them
+function wallCupboards(B, x, z, w) { const n = Math.round(w / 0.6); B.box('laminate', x, 1.5, z, 0.38, 0.72, w); for (let i = 0; i < n; i++) { const c = z - w / 2 + 0.3 + i * 0.6; B.box('laminate', x - 0.196, 1.515, c, 0.012, 0.69, 0.57); B.box('steel', x - 0.212, 1.54, c + (i % 2 ? -0.2 : 0.2), 0.02, 0.12, 0.014); } }
+// the post: a counter along the wall with pigeonholes over it, its back at x, facing +x
+function mailWall(B, g, x, z, r) {
+  const w = 3.8, n = 9; B.box('laminate', x + 0.32, 0, z, 0.62, 0.86, w - 0.04); B.box('desk', x + 0.33, 0.86, z, 0.66, 0.04, w); g.rasterBox(x, z - w / 2, x + 0.66, z + w / 2, 0.95);
+  B.box('laminate', x + 0.01, 1.25, z, 0.016, 1.0, w); for (let j = 0; j <= 4; j++) B.box('laminate', x + 0.17, 1.25 + j * 0.245, z, 0.32, 0.02, w); for (let i = 0; i <= n; i++) B.box('laminate', x + 0.17, 1.25, z - w / 2 + i * (w - 0.02) / n + 0.01, 0.318, 1.0, 0.018);
+  for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) if (r() < 0.45) B.box('paper', x + 0.17, 1.27 + j * 0.245, z - w / 2 + (i + 0.5) * w / n, 0.27, 0.02 + r() * 0.09, 0.3);
+  B.box('cardboard', x + 0.34, 0.9, z + 1.2, 0.4, 0.26, 0.5, 0.1); B.box('plastic_gray', x + 0.34, 0.9, z - 1.3, 0.34, 0.16, 0.42);
+}
+
 // ---------------- the crowbar ----------------
 function buildCrowbar(floor) {
   const y = floor.y;
@@ -384,21 +393,21 @@ function buildCrowbar(floor) {
   const chisel = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.008, 0.028), M('steel_dark')); chisel.position.set(0.43, -0.006, 0); chisel.rotation.z = -0.25; grp.add(chisel);
   grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   // lying on the deck, hook end over the edge
-  grp.position.set(14.92, 1.952, 21.72); grp.rotation.y = -0.62;
+  grp.position.set(37.62, 1.952, 16.22); grp.rotation.y = -0.62;
   floor.group.add(grp);
   heldModel('crowbar', grp);
   let taken = false;
   takes('crowbar', () => { taken = true; if (grp.parent) grp.parent.remove(grp); });
   floor.interact({
-    pos: new THREE.Vector3(14.64, y + 1.9, 21.5), radius: 0.24, reach: 1.9, looseAim: true, hlObj: grp, itemName: 'Crowbar',
+    pos: new THREE.Vector3(37.34, y + 1.9, 16.0), radius: 0.24, reach: 1.9, looseAim: true, hlObj: grp, itemName: 'Crowbar',
     enabled: () => !taken,
     use() {
       taken = true;
       const pl = G.player, cam = G.cam, p0 = cam.position.clone(), yaw = pl.yaw, pitch = pl.pitch;
       const pos = pl.pos.clone();
       // reach up on your toes and drag it off the edge
-      const toward = Math.atan2(-(14.64 - p0.x), -(21.5 - p0.z));
-      const up = Math.atan2(y + 1.9 - p0.y, Math.hypot(14.64 - p0.x, 21.5 - p0.z));
+      const toward = Math.atan2(-(37.34 - p0.x), -(16.0 - p0.z));
+      const up = Math.atan2(y + 1.9 - p0.y, Math.hypot(37.34 - p0.x, 16.0 - p0.z));
       camPath({
         dur: 1.05,
         keys: [
@@ -407,7 +416,7 @@ function buildCrowbar(floor) {
           { t: 1, x: p0.x, y: p0.y, z: p0.z, yaw: toward, pitch: Math.max(pitch, up - 0.5) },
         ],
         events: [{ t: 0.4, fn: () => {
-          G.audio.play('clack', { pos: { x: 14.8, y: y + 1.95, z: 21.6 }, vol: 0.5 });
+          G.audio.play('clack', { pos: { x: 37.5, y: y + 1.95, z: 16.1 }, vol: 0.5 });
           takeIntoHand(grp, { id: 'crowbar', name: 'Crowbar', desc: 'Somebody wrote "Ray" on it.' });
         } }],
         end: { x: pos.x, y: pos.y, z: pos.z, yaw: toward, pitch: Math.max(pitch, up - 0.5) },
@@ -458,14 +467,6 @@ function chairStack(B, g, x, z, r) {
   }
   g.rasterBox(x - 0.28, z - 0.28, x + 0.28, z + 0.28, 1.4, { occ: false });
 }
-function flippedDesk(B, g, x, z, ry) {
-  B.push(x, 0, z, ry);
-  B.box('desk', 0, 0, 0, 1.6, 0.8, 0.04);
-  B.box('steel_dark', -0.75, 0.04, 0.38, 0.05, 0.05, 0.7); B.box('steel_dark', 0.75, 0.04, 0.38, 0.05, 0.05, 0.7);
-  B.box('painted_metal', 0.5, 0.05, 0.25, 0.4, 0.5, 0.42);
-  B.pop();
-  P.foot(g, x, z, 1.7, 0.5, ry, 0.85);
-}
 function carpetRolls(B, g, x, z) {
   for (let i = 0; i < 4; i++) B.cyl('fl_carpet', x + (i % 2) * 0.3, 0.14 + Math.floor(i / 2) * 0.26, z + (i % 2) * 0.13, 0.13, 0.13, 1.9, 12, Math.PI / 2, 0.1, 0);
   for (let i = 0; i < 10; i++) B.box('fl_carpet2', x + 1.2, i * 0.012, z - 0.1, 0.5, 0.011, 0.5, i * 0.04);
@@ -473,50 +474,14 @@ function carpetRolls(B, g, x, z) {
   g.rasterBox(x - 0.2, z - 1.0, x + 0.5, z + 1.1, 0.5, { occ: false });
   g.rasterBox(x + 0.92, z - 0.38, x + 1.48, z + 0.18, 0.12, { occ: false, surf: 'carpet' });
 }
-function dumpster(B, g, x, z, ry) {
-  B.push(x, 0, z, ry);
-  B.box('car_paint2', 0, 0.15, 0, 1.6, 0.85, 0.9);
-  B.box('steel_dark', 0, 0.99, 0, 1.64, 0.03, 0.94);
-  for (const sx of [-0.65, 0.65]) for (const sz of [-0.35, 0.35]) B.cyl('rubber', sx, 0.07, sz, 0.07, 0.07, 0.05, 8, Math.PI / 2);
-  B.box('part', -0.2, 0.95, 0.05, 1.1, 0.04, 0.6, 0.3, 0.2, 0.1);
-  B.box('ce_tile_dirty', 0.4, 1.0, -0.1, 0.6, 0.012, 0.6, 0.8, 0.3, 0);
-  B.pop();
-  P.foot(g, x, z, 1.7, 1.0, ry, 1.1);
-}
-function tilePile(B, g, x, z, r) {
-  const T = [];
-  for (let i = 0; i < 22; i++) { const m = r() < 0.6 ? 'ce_tile_dirty' : 'ce_tile', tx = x + (r() - 0.5) * 0.9, tz = z + (r() - 0.5) * 0.9, a = r() * 3; B.box(m, tx, i * 0.013, tz, 0.6, 0.012, 0.6, a, (r() - 0.5) * 0.08, (r() - 0.5) * 0.08); T.push({ x: tx, z: tz, a, y: i * 0.013 + 0.012 }); }
-  // as high as the tiles are, all over: low at the edges where one sticks out, higher where they lie on one another
-  for (let sz = Math.floor((z - 0.8) * 5); sz <= (z + 0.8) * 5; sz++) for (let sx = Math.floor((x - 0.8) * 5); sx <= (x + 0.8) * 5; sx++) {
-    const cx = (sx + 0.5) / 5, cz = (sz + 0.5) / 5; let h = 0;
-    for (const t of T) { const c = Math.cos(t.a), s = Math.sin(t.a), dx = cx - t.x, dz = cz - t.z; if (Math.abs(dx * c - dz * s) < 0.32 && Math.abs(dx * s + dz * c) < 0.32) h = Math.max(h, t.y); }
-    if (h > 0.02) g.rasterBox(cx - 0.09, cz - 0.09, cx + 0.09, cz + 0.09, h, { occ: false, surf: 'plenum' });
-  }
-}
-function hepa(B, g, x, z) {
-  B.box('painted_metal', x, 0.08, z, 0.7, 0.9, 0.6);
-  for (const sx of [-0.28, 0.28]) for (const sz of [-0.22, 0.22]) B.cyl('rubber', x + sx, 0.05, z + sz, 0.05, 0.05, 0.04, 8, Math.PI / 2);
-  B.box('black', x, 0.35, z - 0.301, 0.5, 0.45, 0.004);
-  for (let i = 0; i < 6; i++) B.cyl('flexduct', x + 0.1, 1.0 + i * 0.002, z - 0.15 - i * 0.27, 0.15, 0.15, 0.24, 12, Math.PI / 2 + 0.05 * i, 0, 0);
-  g.rasterBox(x - 0.4, z - 0.35, x + 0.4, z + 0.35, 1.0);
-}
-function tyvek(B, g, x, z) {
-  g.rasterBox(x - 0.3, z - 0.1, x + 0.3, z + 0.2, 1.9, { occ: false });
-  B.box('steel', x, 1.8, z, 0.02, 0.02, 0.1); B.box('steel', x, 0, z - 0.07, 0.04, H, 0.04); // the tent's corner post, with the hook
-  B.push(x, 0, z + 0.06, 0.1);
-  B.box('tyvek', 0, 0.95, 0, 0.45, 0.85, 0.12); B.box('tyvek', -0.13, 0.15, 0, 0.16, 0.8, 0.1); B.box('tyvek', 0.13, 0.15, 0, 0.16, 0.8, 0.1);
-  B.box('tyvek', -0.27, 1.05, 0, 0.1, 0.72, 0.09, 0, 0, 0.08); B.box('tyvek', 0.27, 1.05, 0, 0.1, 0.72, 0.09, 0, 0, -0.08);
-  B.box('tyvek', 0, 1.78, -0.02, 0.24, 0.24, 0.1, 0, 0.3);
-  B.pop();
-}
 function scheduleMat() {
   const t = canvasTex(512, 276, (c, w, h) => {
     c.clearRect(0, 0, w, h);
     const mk = (s, x, y, sz, col, rot = 0) => { c.save(); c.translate(x, y); c.rotate(rot); c.font = `${sz}px 'Segoe Print', 'Bradley Hand', 'Marker Felt', 'Comic Sans MS', cursive`; c.fillStyle = col; c.globalAlpha = 0.85; c.fillText(s, 0, 0); c.restore(); };
     mk(`FL ${floorName(PEOPLE)} — LOOK AHEAD`, 18, 36, 26, '#1a2a6a');
-    mk('MON  demo N side / studs', 20, 78, 20, '#222');
-    mk('TUE  abatement (tent) — KEEP SEALED', 20, 108, 20, '#222');
-    mk('WED  board + tape N offices', 20, 138, 20, '#222');
+    mk('MON  demo / studs, 3 offices', 20, 78, 20, '#222');
+    mk('TUE  ceiling grid down / wire', 20, 108, 20, '#222');
+    mk('WED  board + tape 3 offices', 20, 138, 20, '#222');
     mk('THU  close in WC 1-2-3  (per R.H.)', 20, 168, 20, '#7a1a10');
     mk('FRI  paint', 20, 198, 20, '#222');
     c.strokeStyle = '#7a1a10'; c.lineWidth = 3; c.beginPath(); c.moveTo(14, 160); c.lineTo(380, 158); c.stroke();
@@ -524,14 +489,14 @@ function scheduleMat() {
   }, { srgb: true });
   return new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.5 });
 }
-function projector(floor, B, g) {
+function projector(floor, B, g, Z) {
   // pull-down screen hung in front of the east windows
-  B.box('steel_dark', 46.9, H - 0.08, 30.0, 0.08, 0.08, 2.6);
-  B.box('emissive_white', 46.95, 1.0, 30.0, 0.005, H - 1.08, 2.4);
-  B.box('steel_dark', 46.93, 0.98, 30.0, 0.03, 0.03, 2.45);
-  B.box('plastic_beige', 40.2, 0.74, 30.0, 0.32, 0.12, 0.28);
-  B.cyl('glass', 40.37, 0.8, 30.0, 0.035, 0.035, 0.02, 10, 0, 0, Math.PI / 2);
-  P.table(B, g, 40.2, 30.0, 0, { w: 0.7, d: 0.5, mat: 'laminate' });
+  B.box('steel_dark', 46.9, H - 0.08, Z, 0.08, 0.08, 2.6);
+  B.box('emissive_white', 46.95, 1.0, Z, 0.005, H - 1.08, 2.4);
+  B.box('steel_dark', 46.93, 0.98, Z, 0.03, 0.03, 2.45);
+  B.box('plastic_beige', 41.6, 0.74, Z, 0.32, 0.12, 0.28);
+  B.cyl('glass', 41.77, 0.8, Z, 0.035, 0.035, 0.02, 10, 0, 0, Math.PI / 2);
+  P.table(B, g, 41.6, Z, 0, { w: 0.7, d: 0.5, mat: 'laminate' });
   const slide = canvasTex(512, 340, (c, w, h) => {
     c.fillStyle = '#f2f0ea'; c.fillRect(0, 0, w, h);
     c.fillStyle = '#2b3a55'; c.fillRect(0, 0, w, 54);
@@ -543,9 +508,9 @@ function projector(floor, B, g) {
     c.fillStyle = '#333'; c.font = '13px Arial'; c.fillText('Participants retained: 14 of 31', 24, 330);
   });
   const sm = new THREE.MeshStandardMaterial({ map: slide, emissive: 0xffffff, emissiveMap: slide, emissiveIntensity: 0, roughness: 0.9 });
-  B.plane(sm, 46.94, 1.84, 30.0, 2.3, 1.53, FE);
-  floor.fixture({ x: 46.2, y: 1.8, z: 30.0, color: 0xdfe6ff, intensity: 1.5, dist: 6, on: () => G.flag('power'), flicker: 'steady', mat: sm, matInt: 0.55 });
-  floor.fixture({ x: 40.5, y: 0.9, z: 30.0, color: 0xdfe6ff, intensity: 0.5, dist: 2, on: () => G.flag('power'), flicker: 'steady' });
+  B.plane(sm, 46.94, 1.84, Z, 2.3, 1.53, FE);
+  floor.fixture({ x: 46.2, y: 1.8, z: Z, color: 0xdfe6ff, intensity: 1.5, dist: 6, on: () => G.flag('power'), flicker: 'steady', mat: sm, matInt: 0.55 });
+  floor.fixture({ x: 41.9, y: 0.9, z: Z, color: 0xdfe6ff, intensity: 0.5, dist: 2, on: () => G.flag('power'), flicker: 'steady' });
 }
 // temporary construction lights: caged bulbs on a sagging cord
 function stringLights(floor, B, [[ax, az], [bx, bz]], step, r) {

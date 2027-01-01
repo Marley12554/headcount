@@ -566,6 +566,7 @@ function tryLock(door, lock, side) {
       rattle(); return false;
     case 'jammed':
       if (G.has('crowbar') && lock.crowbar) { lock.crowbar(); return false; }
+      if (door.onPush && door.onPush(side)) { door.saidT = G.t; return false; } // (it's on your side: you're pushing that, not the door)
       // it gives half an inch, meets what's against it and stops
       door.give = 0.42; A && A.play('bang', { pos, vol: 0.55 }); A && A.play('creak', { pos, vol: 0.3, dur: 0.4, f: 150, delay: 0.06 }); G.noise(pos.x, door.y, pos.z, 6, 'rattle');
       if (door.onGive) door.onGive(); return false;

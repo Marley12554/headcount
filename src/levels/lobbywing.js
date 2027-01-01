@@ -46,7 +46,7 @@ export const WING_REGIONS = [
 
 // ---------- pieces ----------
 const mug = (B, x, y, z, mat = 'plate_white') => { B.cyl(mat, x, y + 0.05, z, 0.04, 0.035, 0.1, 10); B.box(mat, x + 0.045, y + 0.03, z, 0.015, 0.05, 0.01); };
-function cafeChair(B, g, x, z, ry, mat = 'plastic_dark') {
+export function cafeChair(B, g, x, z, ry, mat = 'plastic_dark') {
   B.push(x, 0, z, ry);
   for (const [lx, lz] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) B.box('steel_dark', lx, 0, lz, 0.025, 0.44, 0.025);
   B.box(mat, 0, 0.44, 0, 0.42, 0.04, 0.42);
@@ -54,7 +54,7 @@ function cafeChair(B, g, x, z, ry, mat = 'plastic_dark') {
   B.pop();
   if (g) g.rasterBox(x - 0.22, z - 0.22, x + 0.22, z + 0.22, 0.85, { occ: false });
 }
-function roundTable(B, g, x, z, r = 0.5) {
+export function roundTable(B, g, x, z, r = 0.5) {
   B.cyl('laminate', x, 0.72, z, r, r, 0.035, 24); B.cyl('steel_dark', x, 0.36, z, 0.04, 0.04, 0.7, 8); B.cyl('steel_dark', x, 0.015, z, 0.26, 0.26, 0.03, 14);
   g.rasterBox(x - r * 0.8, z - r * 0.8, x + r * 0.8, z + r * 0.8, 0.75, { occ: false });
 }

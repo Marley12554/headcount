@@ -84,17 +84,20 @@ export class Game {
   }
   setupPry() {
     const st = G.world.stair;
-    // People & Culture's stair doors: jammed shut from the floor side; a crowbar does it
+    // People & Culture's stair doors: a full filing cabinet across each, on the floor's side (levels/jam.js). A crowbar walks it clear; the door's
+    // then there to open like any other
     for (const w of G.world.stairs) {
       const d10 = w.door(PEOPLE);
       if (!d10) continue;
       const pos = () => ({ x: w.place.doorX, y: PEOPLE * 4 + 1, z: w.place.doorZ });
-      pryable(d10.interactable, {
-        sec: 2.6, pos,
+      const jam = () => { const f = G.world.floors.get(PEOPLE); return f && f.jams && f.jams[w.id]; };
+      const it = pryable(d10.interactable, {
+        sec: 3.4, pos, noise: 18,
         can: () => G.has('crowbar') && d10.lock && d10.lock.type === 'jammed',
-        onTick: (k) => { d10.theta = Math.sin(G.t * 40) * 0.006 * k; d10.pivot.rotation.y = d10.base + d10.theta; },
-        onDone: () => { d10.lock = null; d10.theta = 0; G.audio.play('pop', { pos: pos(), vol: 1 }); d10.open(G.player.pos.x, G.player.pos.z, 0.6); const f10 = G.world.floors.get(PEOPLE); if (f10 && f10.def.onDoorPried) f10.def.onDoorPried(f10, w.place); },
-      });
+        onTick: (k) => { const j = jam(); if (j) j.lever(k); },
+        onDone: () => { d10.lock = null; d10.theta = 0; const f10 = G.world.floors.get(PEOPLE); if (f10 && f10.def.onDoorPried) f10.def.onDoorPried(f10, w.place); },
+      }), begin = it.onHoldStart;
+      it.onHoldStart = () => { begin(); const j = jam(), p = G.player.pos; if (j) j.start(d10.sideOf(p.x, p.z)); };
     }
     // roof door: padlocked chain through the push bar, stair side
     const dR = st.door(ROOF);

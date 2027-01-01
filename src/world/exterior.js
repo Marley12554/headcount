@@ -59,8 +59,10 @@ defineMat('turf', () => antiTile(new THREE.MeshStandardMaterial({ map: floorTex(
 // the clearing: everything inside the fence. R1 is the campus, R2 the road in up to its gate
 const R1 = [LOT_W - 1, -31, 66, 44], R2 = [14, -47, 32, -31];
 // rough grass inside the fence, at the plaza's height
-// the back wing's outline, one storey (levels/lobbywing.js)
-const WING = [0.4, 35.0, 29.6, 42.6];
+// the back wing's outline on the ground (levels/lobbywing.js), and over it and the loading dock the second storey, the tower's full
+// width (levels/f11.js): from UNDER, its underside, to a flat roof at BACK_Y
+const WING = [0.4, 35.0, 29.6, 42.6], BACK = [0.4, 35.6, 47.6, 42.6], UNDER = 3.66, BACK_Y = 8.0;
+const BACK_POSTS = [[32.3, 42.15], [44.9, 42.15], [44.9, 39.0]]; // what holds its corner up, over the dock
 const VERGES = [[R1[0], -31, 19, -29], [29, -31, 66, -29], [R1[0], -29, LOT_W, 43], [R1[0], 43, -4, 44], [54, 43, 66, 44], [65, -29, 66, 43], [14, -47, 19, -31], [29, -47, 32, -31]];
 // the rest of the ground at that height. LAWN: grass and dirt (the strip between the plaza and the road, the ground along
 // the tower's blind west side and behind the lobby's back wing, where nobody ever had to walk). WALKS: poured concrete, only
@@ -160,7 +162,7 @@ uniform vec3 fpos; uniform vec3 fdir; uniform float fon; uniform float flash; un
 varying float vA; varying vec3 vW;
 void main(){
   if (vW.x > foot.x && vW.x < foot.z && vW.z > foot.y && vW.z < foot.w && vW.y < roofY) discard;
-  if (vW.x > 0.3 && vW.x < 29.7 && vW.z > 35.0 && vW.z < 42.7 && vW.y < 4.2) discard; // the back wing
+  if (vW.x > 0.3 && vW.x < 47.7 && vW.z > 35.0 && vW.z < 42.7 && vW.y < 8.1 && (vW.x < 29.7 || vW.y > -0.3)) discard; // the back of the building, and the dry ground under it
   if (vW.y < -4.5) discard;
   vec3 d = vW - fpos; float L = length(d);
   float cone = smoothstep(0.82, 0.95, dot(d / L, fdir)) * fon * 3.0 / (1.0 + L * L * 0.08);
@@ -335,7 +337,7 @@ export class Exterior {
       if (nn && t0 > 1e-4 && t0 < best) { best = t0; n.set(0, 0, 0); n.setComponent(nn[0], nn[1]); }
     };
     test(0.4, 0.4, 47.6, 35.6, ROOF_Y);
-    test(...WING, 4.42);
+    test(...WING, 4.42); test(...BACK, BACK_Y + 0.42, UNDER);
     for (const b of this.boxes) if (!b.see) test(b.x0, b.z0, b.x1, b.z1, b.h);
     if (best >= maxT) return null;
     return { t: best, n };
@@ -813,15 +815,19 @@ export class Exterior {
       this.box(5.5 + X, Z - 1.2, 14.8 + X, Z + 1.2, 3.2);
     }
     // -------- the back wing's outside --------
-    // its walls are the lobby's own (the grid's outer faces). Here: the flat roof with a coping round it, plant on it,
-    // rain pipes down the back, and the steel door by the dock, flush and without a handle like Stair B's
-    B.box('ce_conc', 15, 3.9, 39.25, 29.9, 0.28, 7.5);
-    for (const [x, z, w, d] of [[15, 42.9, 30.0, 0.24], [0.16, 39.28, 0.24, 6.98], [29.84, 39.28, 0.24, 6.98]]) B.box('facade', x, 3.86, z, w, 0.56, d);
-    for (const [x, z, w, h, d] of [[6.5, 39.6, 2.2, 1.0, 1.5], [20.5, 39.2, 1.6, 0.9, 1.6], [12.2, 38.6, 0.9, 0.7, 0.9]]) {
-      B.box('steel_dark', x, 4.18, z, w + 0.1, 0.12, d + 0.1); B.box('painted_metal', x, 4.3, z, w, h, d);
-      for (let k = 0; k < 6; k++) B.box('steel_dark', x, 4.42 + k * (h - 0.25) / 6, z + d / 2 + 0.004, w * 0.8, 0.05, 0.012);
+    // its walls are the lobby's own (the grid's outer faces). Over it, and out over the dock on concrete columns, the second storey's
+    // back part (its outside is in buildShell). Here: that storey's underside, its flat roof with a coping round it, which floor 3
+    // looks out on, the plant up there, rain pipes down the back, and the steel door by the dock, flush and without a handle
+    B.box('ce_conc', 38.6, UNDER, 39.1, 17.9, 3.94 - UNDER, 6.9);
+    for (const z of [36.9, 39.3, 41.7]) B.box('wall_conc', 38.6, UNDER - 0.3, z, 17.7, 0.3, 0.34); // the beams under it
+    for (const [x, z] of BACK_POSTS) { B.box('wall_conc', x, 0, z, 0.46, UNDER - 0.3, 0.46); B.box('yellow_metal', x, 0.02, z, 0.49, 1.1, 0.49); this.box(x - 0.25, z - 0.25, x + 0.25, z + 0.25, UNDER); }
+    B.box('ce_conc', 24, BACK_Y - 0.2, 39.14, 47.0, 0.24, 6.9);
+    for (const [x, z, w, d] of [[24, 42.62, 47.5, 0.24], [0.38, 39.1, 0.24, 6.8], [47.62, 39.1, 0.24, 6.8]]) B.box('facade', x, BACK_Y - 0.1, z, w, 0.5, d);
+    for (const [x, z, w, h, d] of [[6.5, 39.6, 2.2, 1.0, 1.5], [20.5, 39.2, 1.6, 0.9, 1.6], [12.2, 38.6, 0.9, 0.7, 0.9], [37.5, 39.8, 2.2, 1.0, 1.5]]) {
+      B.box('steel_dark', x, BACK_Y + 0.04, z, w + 0.1, 0.12, d + 0.1); B.box('painted_metal', x, BACK_Y + 0.16, z, w, h, d);
+      for (let k = 0; k < 6; k++) B.box('steel_dark', x, BACK_Y + 0.28 + k * (h - 0.25) / 6, z + d / 2 + 0.004, w * 0.8, 0.05, 0.012);
     }
-    for (const x of [7.5, 21.5]) { B.box('steel_dark', x, 0.12, 42.67, 0.1, 3.76, 0.1); for (const y of [0.6, 2.0, 3.3]) B.box('steel_dark', x, y, 42.65, 0.2, 0.04, 0.08); }
+    for (const x of [7.5, 21.5]) { B.box('steel_dark', x, 0.12, 42.72, 0.1, BACK_Y - 0.22, 0.1); for (const y of [0.6, 2.0, 3.3, 5.0, 6.8]) B.box('steel_dark', x, y, 42.68, 0.2, 0.04, 0.08); }
     for (const s of [-1, 1]) B.box('steel_dark', 29.64, 0, 40.5 + s * 0.56, 0.1, 2.18, 0.08);
     B.box('steel_dark', 29.64, 2.1, 40.5, 0.1, 0.08, 1.2); B.box('door_steel', 29.625, 0, 40.5, 0.05, 2.1, 1.04); B.box('steel_dark', 30.1, 2.6, 40.5, 1.0, 0.1, 1.6);
     B.plane(new THREE.MeshStandardMaterial({ map: label('EXIT ONLY  \u00b7  DELIVERIES AT DOCK', { w: 640, h: 96, bg: '#1d2a22', fg: '#cfe8d8', font: 'bold 34px Arial' }), roughness: 0.6 }), 29.655, 1.55, 40.5, 0.7, 0.105, Math.PI / 2);
@@ -896,7 +902,7 @@ export class Exterior {
     };
     const B = new Builder(); B.zstep = 0.0012; B.zsteps = 4;
     // blank: the cells of Stair B's shaft, which stands in the south-west corner on every storey: no windows there
-    const side = (axis, n, fixed, out, blank, flip) => {
+    const side = (axis, n, fixed, out, blank, flip, from = 1, to = ROOF - 1) => {
       const normal = axis === 'z' ? [0, 0, out] : [out, 0, 0], at = (s, y) => (axis === 'z' ? [s, y, fixed] : [fixed, y, s]);
       const kindOf = (c, L) => {
         if (blank(c)) return 1;
@@ -906,7 +912,7 @@ export class Exterior {
         const gap = front && c >= 37 && c < 42 && built.has(L);
         return gap ? 'gap' : lit ? 'lit' : 0;
       };
-      for (let L = 1; L < ROOF; L++) {
+      for (let L = from; L <= to; L++) {
         const y0 = L === 1 ? 3.9 : L * 4, y1 = L * 4 + 4, wa = L * 4 + 0.85, wb = L * 4 + 2.55;
         const put = (g, a, b, ya, yb, k) => { const s0 = Math.max(a, 0.38), s1 = Math.min(b, n - 0.38), [l, r] = flip ? [s1, s0] : [s0, s1]; quad(g, at(l, ya), at(r, ya), at(r, yb), at(l, yb), normal, k); };
         for (let c = 0; c < n;) {
@@ -926,9 +932,11 @@ export class Exterior {
       }
     };
     side('z', 48, 0.38, -1, () => false, true);
-    side('z', 48, 35.62, 1, (c) => c < 5, false);
-    side('x', 36, 0.38, -1, (c) => c > 26, false);
-    side('x', 36, 47.62, 1, () => false, true);
+    side('z', 48, 35.62, 1, (c) => c < 5, false, 2);
+    side('x', 36, 0.38, -1, (c) => c > 26, false, 2); side('x', 36, 47.62, 1, () => false, true, 2);
+    // the second storey runs on over the back
+    side('z', 48, BACK[3] + 0.02, 1, () => false, false, 1, 1);
+    side('x', 43, 0.38, -1, (c) => c > 26 && c < 36, false, 1, 1); side('x', 43, 47.62, 1, () => false, true, 1, 1);
     const mk = (g) => {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(g.P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(g.N, 3)); geo.setAttribute('kind', new THREE.Float32BufferAttribute(g.K, 1)); geo.setIndex(g.I);
@@ -937,8 +945,8 @@ export class Exterior {
     mk(sets.all);
     this.plugs = new Map(); for (const [id, g] of plugs) this.plugs.set(mk(g), id);
     // the band that finishes the lobby's glass off and carries the storeys above
-    B.box('frame', 24, 3.8, 0.29, 47.42, 0.2, 0.22); B.box('frame', 24, 3.8, 35.71, 47.42, 0.2, 0.22);
-    B.box('frame', 0.29, 3.8, 18, 0.22, 0.2, 35.64); B.box('frame', 47.71, 3.8, 18, 0.22, 0.2, 35.64);
+    B.box('frame', 24, 3.8, 0.29, 47.42, 0.2, 0.22); B.box('frame', 24, 3.8, 42.71, 47.42, 0.2, 0.22);
+    B.box('frame', 0.29, 3.8, 21.5, 0.22, 0.2, 42.64); B.box('frame', 47.71, 3.8, 21.5, 0.22, 0.2, 42.64);
     // the roof's edge: the panels go on up over the parapet, under a metal cap. (Open at the window platform's gate, which has
     // a piece of the same panel on it: see roof.js)
     for (const [x0, x1] of [[0.38, 38.9], [40.1, 47.62]]) { B.box('facade', (x0 + x1) / 2, ROOF_Y - 0.01, 0.36, x1 - x0, 1.06, 0.05); B.box('frame', (x0 + x1) / 2, ROOF_Y + 1.03, 0.36, x1 - x0 + 0.02, 0.13, 0.2); }
