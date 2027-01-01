@@ -250,11 +250,11 @@ export class Monster {
   // its way instead, to whichever side he's on, and what it can't shift of him it goes round
   solidHim(dt) {
     const pa = G.partner; if (!pa || !pa.enabled || !pa.alive || pa.dead || pa.seizedBy || ['kill', 'take', 'carry'].includes(this.state) || !pa.zone || G.state !== 'play') return;
-    const where = this.brain.where, same = where === 'floor' ? pa.onFloor && pa.level === this.level : where === 'stair' && pa.zone.kind === 'stair'; if (!same || Math.abs(pa.pos.y - this.pos.y) > 1.2) return;
+    const where = this.brain.where, pz = placeOf(pa.pos, pa.zone), same = where === 'floor' ? pz.where === 'floor' && pz.level === this.level : where === 'stair' && pa.zone.kind === 'stair'; if (!same || Math.abs(pa.pos.y - this.pos.y) > 1.2) return;
     const B = this.brain, dx = pa.pos.x - this.pos.x, dz = pa.pos.z - this.pos.z, d = Math.hypot(dx, dz), r = 0.66, fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), ahead = (dx * fx + dz * fz) / (d || 1);
     if (d > 1.15 || this.blockedTo(pa.pos)) return;
     // (a step further off, and only what's in front of it: that's the grab. You nearer still, and in reach: you first)
-    const p = G.player, dy = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z), you = p.zone && p.zone.kind === 'floor' && p.zone.level === this.level && !inSafe(p) && G.hiding.state === 'out' && dy < d + 0.5;
+    const p = G.player, dy = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z), yz = placeOf(p.pos, p.zone), you = yz.where === 'floor' && yz.level === this.level && !inSafe(p) && G.hiding.state === 'out' && dy < d + 0.5;
     if (where === 'floor' && pa.huntable(this.level) && !you && !B.rip && ahead > 0.1 && G.t > (B.k.tookT ?? -999) + 60) { this.takePartner(pa); return; }
     if (d >= r) return;
     const s = dx * fz - dz * fx >= 0 ? 1 : -1, Z = pa.zone, x0 = pa.pos.x, z0 = pa.pos.z, need = r - d, go = Math.min(need + 0.02, (1.5 + this.body.speed) * dt), ux = d > 1e-3 ? dx / d : 0, uz = d > 1e-3 ? dz / d : 0;
@@ -346,6 +346,7 @@ export class Monster {
     const f = this.floor; if (!f || this.brain.where !== 'floor') return false;
     // (over a gate or a counter it reaches, and in under a half-shut shutter; through a pane of glass or a door it can't)
     const dx = q.x - this.pos.x, dz = q.z - this.pos.z, d = Math.hypot(dx, dz); if (d < 0.05) return false;
+    const el = G.world.elev; if (el && (el.playerInside(q) || el.playerInside(this.pos))) return f.grid.losBlocked(this.pos.x, 1.45, this.pos.z, q.x, 1.3, q.z) && f.grid.losBlocked(this.pos.x, 0.6, this.pos.z, q.x, 0.6, q.z); // (into the lift, or out of it)
     f.grid.agent = 'monster'; const at = (y) => !!f.grid.raycast(this.pos.x, y, this.pos.z, dx / d, 0, dz / d, d); const r = at(1.45) && at(0.6); f.grid.agent = null; return r;
   }
   followPath(dt, speed, { stopAt = 0.5, quietDoors = true } = {}) {

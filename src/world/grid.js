@@ -292,7 +292,7 @@ export class FloorGrid {
       const t1 = Math.min(tmx, tmz, 1);
       if (this.in(sx, sz)) {
         const i = this.si(sx, sz);
-        if (this.oh0[i] > this.ol0[i]) {
+        if (this.oh0[i] > this.ol0[i] && !(this.k[i] === K.SHAFT && this.shaftOpen && this.shaftOpen(sx, sz))) { // (in at the lift, stood open: its doors see to the rest)
           const y0 = ay + dy * t0, y1 = ay + dy * t1;
           const ylo = Math.min(y0, y1), yhi = Math.max(y0, y1);
           if (yhi > this.ol0[i] && ylo < this.oh0[i]) return true;

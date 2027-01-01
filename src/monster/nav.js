@@ -47,7 +47,8 @@ export function placeOf(pos, zone) {
   if (k !== 'floor' && atTheGate(pos)) return { where: 'floor', level: ROOF };
   if (k === 'floor' || k === 'plenum') return { where: 'floor', level: zone.level };
   if (k === 'stair') return { where: 'stair', level: Math.round(pos.y / 4), stair: zone.stair || nearestStair(pos.x, pos.z) };
-  if (k === 'elev') return { where: 'elev', level: Math.round(pos.y / 4) };
+  // (in the lift with its doors open: that's only a small room off that floor)
+  if (k === 'elev') { const el = G.world.elev; return { where: el && !el.moving && el.doorT >= 0.5 ? 'floor' : 'elev', level: Math.round(pos.y / 4) }; }
   return { where: 'outside', level: null };
 }
 
@@ -264,6 +265,11 @@ export class Nav {
     const mo = this.mo, b = mo.body;
     if (!this.legs || this.li >= this.legs.length) { b.speed = damp(b.speed, 0, 8, dt); return false; }
     const w = this.legs[this.li], o = this.goOpts;
+    // stood in the lift: out of it first, the way it came in
+    if (this.where === 'floor' && G.world.elev && G.world.elev.playerInside(mo.pos)) {
+      const X = LANDING[0], off = mo.pos.x - X, z = Math.abs(off) > 0.5 && mo.pos.z > 14.35;
+      mo.path = [[mo.pos.x, mo.pos.z], [X + clamp(off, -0.4, 0.4), z ? 14.3 : LANDING[1]]]; mo.pi = 1; mo.doorWait = null; mo.followPath(dt, Math.min(o.speed, 2.2), { stopAt: 0.1, quietDoors: false }); this.legPath = null; return true;
+    }
     const last = this.li === this.legs.length - 1;
     if (w.kind === 'floor') {
       if (this.where === 'shaft') {
@@ -355,7 +361,8 @@ export class Nav {
     if (w.kind === 'pry') {
       // prise the lift's landing doors apart, slowly, then slip through the gap
       const el = G.world.elev;
-      if (el && el.level === w.level && !el.moving) { b.speed = 0; this.waitCar = (this.waitCar || 0) + dt; if (this.waitCar > 6) { this.legs = null; } return true; }
+      if (el && el.moving) { b.speed = 0; return true; } // (not in under it, or on top of it)
+      if (el && el.level === w.level) { b.speed = 0; this.waitCar = (this.waitCar || 0) + dt; if (this.waitCar > 6) { this.waitCar = 0; this.legs = null; } return true; }
       this.waitCar = 0;
       this.pryT = (this.pryT || 0) + dt;
       this.pry(w.level, clamp(this.pryT / 1.3, 0, 1));

@@ -27,6 +27,7 @@ const Z_LAND = 13.635, Z_CAR = 13.72, Z_FRONT = 13.76;
 // ---------- how it moves ----------
 const OPEN_V = 0.62, SHUT_V = 0.26, DOOR_A = 0.9; // the doors, in shares of their way a second: about two seconds open, four shut
 const DWELL = 5, AGAIN = 2.5, SOON = 0.5;         // s stood open: as it gets there or is called, after something was in the way, once it's told to shut
+const PRISED = 0.62;                                // how far it forces the landing's doors (a share of their way)
 const SPEED = 1.5, GETGO = 1.7, REST = 0.45;      // the car: m/s, s to get up to it (and to stop), and a moment with the doors shut before it goes
 // how far along a trip of d metres it is, t seconds in: gently up to speed, along, and gently to a stop
 const tripT = (d) => (d >= SPEED * GETGO ? d / SPEED + GETGO : 2 * d / (SPEED * 1) );
@@ -300,8 +301,19 @@ export class Elevator {
   aboard() { return this.bodies().filter(({ b }) => this.playerInside(b.pos) && Math.abs(b.pos.y - this.y) < 1).map((q) => q.b); }
   // is there somebody where the doors go? (the light curtain between the two pairs of them: it sees whatever's in it, whoever it is)
   blocked() {
-    for (const { b, r } of this.bodies()) if (Math.abs(b.pos.y - this.y) < 1 && Math.abs(b.pos.x - X) < HW + r * 0.5 && b.pos.z > 13.6 - r * 0.9 && b.pos.z < 13.78 + r * 0.9) return b;
+    for (const { b, r, mo } of this.bodies()) if (mo && !this.climber() && this.playerInside(b.pos) && Math.abs(b.pos.y - this.y) < 1 || Math.abs(b.pos.y - this.y) < 1 && Math.abs(b.pos.x - X) < HW + r * 0.5 && b.pos.z > 13.6 - r * 0.9 && b.pos.z < 13.78 + r * 0.9) return b;
     return null;
+  }
+  // in the hoistway, on its own: the car stays where it is till it's out again (it would go through it)
+  climber() { const mo = G.monster; return !!(mo && mo.active && mo.brain && mo.brain.where === 'shaft'); }
+  // the landing's doors, prised: with it in them they stay that far apart, and they slide to behind it, no faster than a door does
+  prise(dt) {
+    const mo = G.monster;
+    for (const [lv, ld] of this.landing) {
+      let to = ld.pry || 0; if (!to && !ld.pried) continue;
+      if (ld.pried > 0.05 && mo && mo.active && Math.abs(mo.pos.y - lv * 4) < 1.5 && Math.abs(mo.pos.x - X) < 1.3 && mo.pos.z > 13 && mo.pos.z < 14.3) to = 1;
+      ld.pried = to > (ld.pried || 0) ? Math.min(to, (ld.pried || 0) + dt / 0.9) : Math.max(to, ld.pried - dt / 1.1);
+    }
   }
   // the leaves, pushed along towards where they're going: no jump in how fast they go, either way
   drive(to, vmax, dt) {
@@ -311,6 +323,7 @@ export class Elevator {
     return false;
   }
   update(dt) {
+    this.prise(dt);
     const A = G.audio, at = { x: X, y: this.y + 1, z: 13.65 };
     if (this.target === undefined) this.target = null;
     if (held() && this.state === 'idle' && !this.moving && this.level === 0) this.openDoors();
@@ -339,7 +352,7 @@ export class Elevator {
         if (this.onArrive) this.onArrive(this.level);
       }
     } else {
-      this.rest -= dt; if (this.calls.size && this.rest <= 0) { this.target = this.next(); this.calls.delete(this.target); this.startMove(); }
+      this.rest -= dt; if (this.calls.size && this.rest <= 0 && !this.climber()) { this.target = this.next(); this.calls.delete(this.target); this.startMove(); }
     }
     // the motor as hard as it's working, and the rollers as fast as the doors go
     const v = this.moving ? Math.abs(this.y - (this.y0 ?? this.y)) / Math.max(dt, 1e-3) / SPEED : 0; this.y0 = this.y;
@@ -361,7 +374,7 @@ export class Elevator {
       const op = lv === this.level && !this.moving ? this.doorT : 0;
       ld.open = op;
       // prised a little way apart from inside the shaft (or the hall) by something that came through
-      const pr = Math.max(op, (ld.pry || 0) * 0.42);
+      const pr = Math.max(op, (ld.pried || 0) * PRISED);
       for (const d of ld.panels) d.m.position.x = X + d.s * (LEAF / 2 + pr * TRAVEL);
     }
     this.car.position.y = this.y;

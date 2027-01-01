@@ -939,7 +939,7 @@ export class Partner {
     return null;
   }
   huntable(level) {
-    return this.enabled && this.alive && !this.seizedBy && this.onFloor && this.level === level && G.state === 'play';
+    return this.enabled && this.alive && !this.seizedBy && G.state === 'play' && (this.onFloor ? this.level === level : this.zone && this.zone.kind === 'elev' && Math.round(this.pos.y / 4) === level && !G.world.elev.moving && G.world.elev.doorT >= 0.5);
   }
   seized(mo) { this.seizedBy = mo; this.danger.reset(); this.cur = null; this.talkQ = []; this.ui.talk.classList.remove('show'); this.closeWheel(false); }
   // it's gone: the lights in it go out and it falls where it was taken

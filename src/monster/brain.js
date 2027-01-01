@@ -81,7 +81,7 @@ export class Brain extends Nav {
   sight(pos, zone, { light = false, crouch = false, fast = false } = {}) {
     const mo = this.mo, me = this.myPlace(), them = placeOf(pos, zone);
     if (them.where === 'outside') return 0;
-    if (them.where === 'elev') { const el = G.world.elev; if (!el || el.moving || el.doorT < 0.5) return 0; them.where = 'floor'; }
+    if (them.where === 'elev') return 0; // (its doors shut, or on its way)
     const h = this.headPos(tv), c = tv2.set(pos.x, pos.y + (crouch ? 0.7 : 1.2), pos.z), d = h.distanceTo(c);
     // how far off it makes you out: with a torch in your hand, by the light where you are, or only as a shape in the dark. Standing in
     // plain view down a hall, it does, whatever the light: that takes it longer, that's all. Down low in the dark it has to be nearer
@@ -275,7 +275,7 @@ export class Brain extends Nav {
   // there is, before anything else, or no way it works out would ever start
   offFloor(dt) {
     const mo = this.mo, f = this.where === 'floor' && mo.floor; if (!f || this.lunge || this.rip || mo.body.den) { this.offT = 0; return false; }
-    if (f.grid.nearestWalkable(mo.pos.x, mo.pos.z, 0.3)) { this.offT = 0; return false; }
+    if (f.grid.nearestWalkable(mo.pos.x, mo.pos.z, 0.3) || G.world.elev && G.world.elev.playerInside(mo.pos)) { this.offT = 0; return false; }
     if ((this.offT = (this.offT || 0) + dt) < 0.6) return false;
     const w = f.grid.nearestWalkable(mo.pos.x, mo.pos.z, 3); if (!w) return false;
     if (this.offT - dt < 0.6) this.note(`off the floor at ${mo.pos.x.toFixed(1)},${mo.pos.z.toFixed(1)} on ${mo.level}`);
@@ -506,6 +506,11 @@ export class Brain extends Nav {
     }
     // nothing in between: straight at you, not from point to point
     if (vis && !(pd.round > G.t) && this.where === 'floor' && mo.floor && dy < 0.8 && d < 12 && placeOf(prey.pos, prey.zone).where === 'floor' && mo.floor.grid.walkLine(mo.pos.x, mo.pos.z, prey.pos.x, prey.pos.z)) { mo.path = [[mo.pos.x, mo.pos.z], [prey.pos.x, prey.pos.z]]; mo.pi = 1; mo.doorWait = null; bd.gait = 'run'; mo.followPath(dt, this.speed(), { stopAt: 0.2, quietDoors: false }); this.legPath = null; return; }
+    // you're in the lift and it's standing open: in between the doors, and in after you
+    if (vis && this.where === 'floor' && mo.floor && dy < 0.8 && prey.zone && prey.zone.kind === 'elev' && Math.hypot(mo.pos.x - LANDING[0], mo.pos.z - LANDING[1]) < 6) {
+      const X = LANDING[0], side = Math.abs(mo.pos.x - X) > 0.5 && mo.pos.z < 14.2, to = side ? [X, LANDING[1]] : mo.pos.z < 13.9 ? [X + clamp(prey.pos.x - X, -0.4, 0.4), 14.3] : [prey.pos.x, prey.pos.z];
+      if (mo.pos.z > 13.2 || mo.floor.grid.walkLine(mo.pos.x, mo.pos.z, X, LANDING[1])) { mo.path = [[mo.pos.x, mo.pos.z], to]; mo.pi = 1; mo.doorWait = null; bd.gait = side || mo.pos.z < 12 ? 'run' : 'walk'; mo.followPath(dt, side || mo.pos.z < 12 ? this.speed() : Math.min(this.speed(), 2.2), { stopAt: 0.15, quietDoors: false }); this.legPath = null; return; }
+    }
     if (this.goOpts) this.goOpts.speed = this.speed(); this.walk(dt);
   }
   // (from a standstill, right by you: a stride or two before it's at full speed)
