@@ -116,7 +116,7 @@ const once = (k, f) => {
 // while loading: every sheet the building uses, a piece at a time, with a breath (see game/inpieces.js) between pieces
 export async function warmSheets(breathe) {
   const list = listing = [];
-  try { for (const f of [noiseSheet, paintSheet, concreteSheet, asphaltSheet, paverSheet, stoneSheet, ceilingSheet, woodSheet, drywallSheet, carpetSheet, plainSheet, twillSheet, tickSheet]) f(); } finally { listing = null; }
+  try { for (const f of [noiseSheet, paintSheet, concreteSheet, asphaltSheet, paverSheet, stoneSheet, ceilingSheet, woodSheet, drywallSheet, carpetSheet, plainSheet, twillSheet, tickSheet, leatherSheet]) f(); } finally { listing = null; }
   for (const [k, f] of list) {
     if (cache[k]) continue;
     let v = f();
@@ -179,6 +179,14 @@ function* cloth(w, seed, { thread, twill = 0, fuzz = 0.1, slub = 0.1, stripe = n
 export const plainSheet = () => once('cplain', () => cloth(512, 71, { thread: 4, size: 0.24 }));
 export const twillSheet = () => once('ctwill', () => cloth(512, 75, { thread: 6.4, twill: 1, fuzz: 0.55, slub: 0.16, size: 0.26 }));
 export const tickSheet = () => once('ctick', () => cloth(512, 79, { thread: 4, twill: 1, fuzz: 0.05, size: 0.24, stripe: (x) => { const q = (x * 6) % 1; return (q > 0.36 && q < 0.54) || (q > 0.62 && q < 0.66) || (q > 0.24 && q < 0.28) ? 1 : 0; } }));
+
+// leather: a fine pebbled grain, and the creases it has taken
+export const leatherSheet = () => once('leather', function* () {
+  const w = 512, a = noise(w, w, 74, 74, 2, 83), b = noise(w, w, 9, 9, 4, 84); yield;
+  const g = white(w * w, 85), k = new Float32Array(w * w), H = new Float32Array(w * w);
+  for (let i = 0; i < k.length; i++) { const p = Math.min(1, Math.abs(a[i]) * 1.5), c = Math.max(0, 1 - Math.abs(b[i]) * 9); H[i] = p * 1.3 - c * 1.1; k[i] = 0.7 + p * 0.07 - c * 0.07 + g[i] * 0.02; }
+  return { map: colorTex(k, w, w), normal: normalTex(H, w, w), size: 0.24, base: 0.73 };
+});
 
 // asphalt: stones of many sizes and greys packed in dark binder
 export const asphaltSheet = () => once('asph', function* () {

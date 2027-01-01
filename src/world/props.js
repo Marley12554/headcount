@@ -1,5 +1,6 @@
 // Prop factories. All add geometry to a Builder B and rasterize collision into grid g.
 // Coordinates are floor-local world meters. rot is in radians (multiples of PI/2 for colliders).
+import { chairPads, armPad, castor, lounger } from './soft.js';
 import { PEOPLE, floorName } from './tower.js';
 import * as THREE from 'three';
 import { mulberry32 } from '../util.js';
@@ -50,9 +51,6 @@ defineMat('unit_paint', () => new THREE.MeshStandardMaterial({ color: 0x6f7a6c, 
 defineMat('led_off', () => new THREE.MeshBasicMaterial({ color: 0x220806 }));
 defineMat('string', () => new THREE.MeshStandardMaterial({ color: 0xc8c0b0, roughness: 0.9 }));
 defineMat('lanyard', () => new THREE.MeshStandardMaterial({ color: 0x1a2a5a, roughness: 0.8 }));
-defineMat('coat', () => new THREE.MeshStandardMaterial({ color: 0x2a2826, roughness: 0.95 }));
-defineMat('coat2', () => new THREE.MeshStandardMaterial({ color: 0x5a4a38, roughness: 0.95 }));
-defineMat('blanket', () => new THREE.MeshStandardMaterial({ color: 0x3a4250, roughness: 1 }));
 defineMat('duct', () => new THREE.MeshStandardMaterial({ color: 0x8c9094, roughness: 0.45, metalness: 0.7 }));
 defineMat('flexduct', () => new THREE.MeshStandardMaterial({ color: 0x9a9690, roughness: 0.5, metalness: 0.4 }));
 defineMat('mug', () => new THREE.MeshStandardMaterial({ color: 0xd8d2c4, roughness: 0.3 }));
@@ -183,18 +181,22 @@ export function knee(g, k) { if (g) (g.knees || (g.knees = [])).push(k); }
 
 export function chair(B, g, x, z, ry, { seed = 1, coll = true } = {}) {
   B.push(x, 0, z, ry); if (coll) wallReg(B, 'chair', 0.5, 0.5, 0.9);
-  // gas lift from the star base up into the seat
-  B.cyl('steel_dark', 0, 0.245, 0, 0.025, 0.025, 0.35, 8);
-  for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; B.box('plastic_dark', Math.cos(a) * 0.14, 0.04, Math.sin(a) * 0.14, 0.28, 0.03, 0.04, -a); B.sphere('rubber', Math.cos(a) * 0.27, 0.025, Math.sin(a) * 0.27, 0.025); }
-  B.box('plastic_dark', 0, 0.4, 0, 0.3, 0.03, 0.3); // seat plate on the lift
-  B.box('chair', 0, 0.43, 0, 0.48, 0.08, 0.46);
-  // back on a spine that comes out from under the seat
-  B.box('plastic_dark', 0, 0.4, 0.222, 0.06, 0.24, 0.03);
-  B.box('chair', 0, 0.5, 0.235, 0.44, 0.5, 0.06, 0, -0.1);
-  // arms on posts from the seat
-  for (const s of [-1, 1]) { B.box('plastic_dark', s * 0.23, 0.48, 0.02, 0.025, 0.08, 0.04); B.box('plastic_dark', s * 0.23, 0.56, 0.02, 0.04, 0.03, 0.26); }
+  officeChair(B);
   B.pop();
   if (coll && g) g.rasterBox(x - 0.25, z - 0.25, x + 0.25, z + 0.25, 1.0, { occ: false });
+}
+// the chair itself, at the origin, its sitter facing -z
+export function officeChair(B, mat = 'chair') {
+  // gas lift from the star base up into the seat
+  B.cyl('steel_dark', 0, 0.245, 0, 0.018, 0.018, 0.35, 10); B.cyl('plastic_dark', 0, 0.15, 0, 0.027, 0.032, 0.17, 10);
+  for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); B.box('plastic_dark', c * 0.14, 0.055, s * 0.14, 0.27, 0.026, 0.038, -a, 0, 0.05); castor(B, c * 0.265, s * 0.265, -a + 0.5 + i); }
+  B.box('plastic_dark', 0, 0.408, 0, 0.3, 0.02, 0.3); B.box('plastic_dark', 0, 0.428, 0.01, 0.4, 0.012, 0.36); // seat plate on the lift, and the pan under the foam
+  B.cyl('steel_dark', 0.2, 0.405, -0.02, 0.006, 0.006, 0.16, 6, 0, 0, Math.PI / 2); // its lever
+  // back on a spine that comes out from under the seat
+  B.box('plastic_dark', 0, 0.392, 0.17, 0.06, 0.022, 0.22); B.box('plastic_dark', 0, 0.4, 0.276, 0.06, 0.34, 0.018, 0, -0.06);
+  chairPads(B, mat);
+  // arms on posts from the seat
+  for (const s of [-1, 1]) { B.box('plastic_dark', s * 0.262, 0.42, 0.02, 0.018, 0.16, 0.045); B.box('plastic_dark', s * 0.2, 0.405, 0.02, 0.14, 0.018, 0.045); armPad(B, 'plastic_dark', s * 0.262, 0.592, 0.01); }
 }
 
 export function filing(B, g, x, z, rot, { h = 1.3, drawers = 4, mat = 'painted_metal', w = 0.4 } = {}) {
@@ -278,11 +280,7 @@ export function table(B, g, x, z, rot, { w = 3, d = 1.2, h = 0.74, mat = 'desk_d
 
 export function couch(B, g, x, z, rot, { w = 2.0, mat = 'couch' } = {}) {
   B.push(x, 0, z, rot); wallReg(B, 'couch', w, 0.8, 0.8);
-  B.box(mat, 0, 0.1, 0, w, 0.32, 0.8);
-  B.box(mat, 0, 0.1, 0.3, w, 0.7, 0.2);
-  B.box(mat, -w / 2 + 0.1, 0.1, 0, 0.2, 0.55, 0.8); B.box(mat, w / 2 - 0.1, 0.1, 0, 0.2, 0.55, 0.8);
-  B.box('steel_dark', -w / 2 + 0.1, 0, -0.3, 0.05, 0.1, 0.05); B.box('steel_dark', w / 2 - 0.1, 0, -0.3, 0.05, 0.1, 0.05);
-  B.box('steel_dark', -w / 2 + 0.1, 0, 0.3, 0.05, 0.1, 0.05); B.box('steel_dark', w / 2 - 0.1, 0, 0.3, 0.05, 0.1, 0.05);
+  lounger(B, mat, w, { d: 0.8, h: 0.8, arm: Math.min(0.18, w * 0.15), armH: 0.62, seat: 0.43, seed: Math.round(Math.abs(x * 7 + z * 13)) });
   B.pop();
   foot(g, x, z, w, 0.8, rot, 0.8);
 }

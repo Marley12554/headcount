@@ -1,5 +1,6 @@
 // The basement: mechanical. The generator won't run until fuel reaches it, and the valve is shut, in Fuel Storage.
 // The pipe overhead shows the way.
+import { floorMattress, heap } from '../world/soft.js';
 import { BASEMENT, floorName } from '../world/tower.js';
 import * as THREE from 'three';
 import * as P from '../world/props.js';
@@ -36,7 +37,6 @@ defineMat('chainlink_b', () => {
 });
 defineMat('pipe_blue', () => new THREE.MeshStandardMaterial({ color: 0x2b4a68, roughness: 0.55, metalness: 0.3 }));
 defineMat('tank_steel', () => new THREE.MeshStandardMaterial({ color: 0x8b9294, roughness: 0.5, metalness: 0.45 }));
-defineMat('fabric_blue', () => new THREE.MeshStandardMaterial({ color: 0x23324a, roughness: 1 }));
 defineMat('lamp_off_red', () => new THREE.MeshStandardMaterial({ color: 0x3a0806, emissive: 0xff2010, emissiveIntensity: 0, roughness: 0.3 }));
 defineMat('lamp_off_green', () => new THREE.MeshStandardMaterial({ color: 0x06300c, emissive: 0x30ff50, emissiveIntensity: 0, roughness: 0.3 }));
 defineMat('lamp_off_amber', () => new THREE.MeshStandardMaterial({ color: 0x3a2406, emissive: 0xffa020, emissiveIntensity: 0, roughness: 0.3 }));
@@ -178,12 +178,12 @@ export const b2 = {
     for (const z of [4.5, 7.0]) for (const d of [-0.5, -0.2, 0.1, 0.4]) { pipeRun(B, 'steel', [[0.78, 2.28, z + d], [0.78, H, z + d]], 0.03); pipeCollar(B, 'steel', [0.78, H, z + d], [0.78, 2.28, z + d], 0.03); }
     B.box('rubber', 5.4, 0, 2.35, 8.0, 0.008, 0.95);
     // someone was sleeping down here: in the corner farthest from both doors, with a wall on two sides
-    B.box('couch', 1.06, 0, 11.3, 0.8, 0.08, 2.0, 0.04); // (a mattress on the floor: you walk over it; it used to stop you dead, with a box wider than the mattress)
-    B.box('fabric_blue', 1.02, 0.08, 11.05, 0.75, 0.05, 1.4, 0.1);
+    B.push(1.06, 0, 11.3, Math.PI / 2 + 0.04); floorMattress(B, 1.96, 0.82, { h: 0.1, seed: 5 }); B.pop(); // (a mattress on the floor: you walk over it; it used to stop you dead, with a box wider than the mattress)
+    B.push(1.02, 0.1, 11.5, 0.2); heap(B, 'wool', 0.84, 1.25, { h: 0.1, seed: 11 }); B.pop();
     B.box('plastic_beige', 1.72, 0, 11.9, 0.14, 0.1, 0.14);
     // empty cans, beside where their head was: lying ones rest on their side, standing ones on their base
     for (let k = 0; k < 6; k++) { const cx = 1.7 + r() * 0.6, cz = 10.9 + r() * 0.8, lie = r() < 0.4; B.cyl('steel', cx, lie ? 0.04 : 0.055, cz, 0.04, 0.04, 0.11, 8, lie ? Math.PI / 2 : 0, r() * 3); }
-    B.box('plastic_dark', 0.9, 0.08, 10.45, 0.18, 0.06, 0.05, 0.6); // dead flashlight, on the end of the mattress
+    B.box('plastic_dark', 0.9, 0.1, 10.45, 0.18, 0.06, 0.05, 0.6); // dead flashlight, on the end of the mattress
     P.papers(B, 2.1, 10.5, { n: 5, seed: 53, spread: 0.5 });
 
     // ---------------- maintenance office ----------------

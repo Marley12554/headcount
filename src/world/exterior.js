@@ -2,6 +2,7 @@
 // gatehouse, the plaza, the parking lot (carpark.js), the service entrance and its ramp (service.js), the loading dock, a
 // chain-link fence round the clearing with the forest behind it, rain, lightning, and the tower's facade shell above
 // the lobby.
+import { hungCoat } from './soft.js';
 import { BMU, EXEC, ROOF, ROOF_Y } from './tower.js';
 import './facade.js';
 import * as THREE from 'three';
@@ -38,7 +39,7 @@ function brickTex() {
 }
 defineMat('hydrant_red', () => new THREE.MeshStandardMaterial({ color: 0x8e1810, roughness: 0.55, metalness: 0.15 }));
 defineMat('hydrant_cap', () => new THREE.MeshStandardMaterial({ color: 0x6e6a62, roughness: 0.5, metalness: 0.4 }));
-defineMat('hivis', () => new THREE.MeshStandardMaterial({ color: 0xb8c21c, roughness: 0.8 }));
+defineMat('hivis', () => new THREE.MeshStandardMaterial({ color: 0xb8c21c, roughness: 0.8, side: THREE.DoubleSide }));
 defineMat('brick', () => { const t = brickTex(); t.repeat.set(1, 1); return new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 }); });
 defineMat('granite', () => new THREE.MeshStandardMaterial({ color: 0x2c2b2a, roughness: 0.3, metalness: 0.1 }));
 // flagpoles: brushed aluminium gone dull, a gilt ball, white rope gone grey. Little metalness: out here there's nothing bright
@@ -741,13 +742,10 @@ export class Exterior {
       for (let k = 0; k < 4; k++) B.box('paper', x1 - 0.45 + k * 0.03, Y + 0.952 + k * 0.004, cz + 0.95 - k * 0.04, 0.21, 0.003, 0.29, k * 0.2);
       // the chair, pushed back and turned
       const chx = x1 - 1.05, chz = cz - 0.25;
-      for (let k = 0; k < 5; k++) { const a = k * Math.PI * 2 / 5; B.box('plastic_dark', chx + Math.cos(a) * 0.14, Y + 0.03, chz + Math.sin(a) * 0.14, 0.28, 0.03, 0.04, -a); B.sphere('rubber', chx + Math.cos(a) * 0.27, Y + 0.025, chz + Math.sin(a) * 0.27, 0.025); }
-      B.cyl('steel', chx, Y + 0.26, chz, 0.022, 0.022, 0.42, 8);
-      B.box('fabric_blue', chx, Y + 0.47, chz, 0.46, 0.08, 0.46, 0.5);
-      B.box('fabric_blue', chx - 0.21, Y + 0.55, chz + 0.1, 0.06, 0.55, 0.42, 0.5);
+      B.push(chx, Y, chz, -Math.PI / 2 + 0.5); P.officeChair(B, 'fabric_blue'); B.pop();
       // hook and vest on the west wall, a calendar beside it
       B.box('steel', x0 + t + 0.02, Y + 1.7, cz + 0.9, 0.04, 0.03, 0.03);
-      B.box('hivis', x0 + t + 0.035, Y + 1.05, cz + 0.9, 0.03, 0.66, 0.42);
+      B.push(x0 + t + 0.05, Y + 1.74, cz + 0.9, -Math.PI / 2); hungCoat(B, 'hivis', { l: 0.66, w: 0.44, d: 0.1, sleeves: false, seed: 6 }); B.pop();
       const calTex = canvasTex(128, 192, (c, w, h) => {
         c.fillStyle = '#e8e4d6'; c.fillRect(0, 0, w, h); c.fillStyle = '#7a2a1a'; c.fillRect(0, 0, w, 52); c.fillStyle = '#eee'; c.font = 'bold 18px Arial'; c.textAlign = 'center'; c.fillText('OCTOBER', w / 2, 32);
         c.strokeStyle = '#9a968a'; for (let i = 0; i <= 7; i++) { c.beginPath(); c.moveTo(6 + i * 16.6, 64); c.lineTo(6 + i * 16.6, 184); c.stroke(); } for (let j = 0; j <= 5; j++) { c.beginPath(); c.moveTo(6, 64 + j * 24); c.lineTo(122, 64 + j * 24); c.stroke(); }

@@ -1,6 +1,7 @@
 // What you can hide in: lockers, cupboards, wardrobes, the empty section of a machine, a crate, a restroom stall, the space
 // under a desk. Each is a real, hollow thing with a working door, built where such a thing would stand anyway, and it signs
 // itself up with game/hiding.js. All of them face local -z (their back is +z) before `rot` turns them, like the props do.
+import { hungCoat } from '../world/soft.js';
 import * as THREE from 'three';
 import { Builder } from '../world/builder.js';
 import { HIDING, hide, outline } from '../game/hiding.js';
@@ -95,7 +96,7 @@ export const wardrobeHide = (floor, B, g, o) => {
     vent: { type: 'h', u0: 0.07, u1: 0.46, y0: 1.24, y1: 1.94, n: 15, b: 0.022, d: 0.02, tilt: 0.7 },
     slots: [{ type: 'h', u0: 0.07, u1: 0.46, y0: 0.2, y1: 1.12, n: 20, b: 0.034, d: 0.02, tilt: 0.7 }],
     ax: -0.12, az: -0.1, look: { range: 0.85, lean: 0.12 },
-    extra: (b) => { b.cyl('brass', 0, 1.86, 0.02, 0.012, 0.012, 1.06, 8, 0, 0, Math.PI / 2); if (o.coats !== false) for (const [x, k] of [[0.42, 1], [0.35, 0.92]]) { b.box('coat', x, 0.72, 0.03, 0.055, 1.06 * k, 0.44); b.box('coat', x, 1.7, 0.03, 0.03, 0.1, 0.3); b.box('steel', x, 1.79, 0.03, 0.006, 0.08, 0.006); } },
+    extra: (b) => { b.cyl('brass', 0, 1.86, 0.02, 0.012, 0.012, 1.06, 8, 0, 0, Math.PI / 2); if (o.coats !== false) for (const [x, k] of [[0.42, 1], [0.35, 0.92]]) { b.push(x, 1.77, 0.03, Math.PI / 2 + 0.1 * (x - 0.38)); hungCoat(b, k < 1 ? 'coat2' : 'coat', { l: 0.98 * k, w: 0.43, d: 0.07, sleeves: false, flat: false, hanger: true, seed: k * 9 }); b.pop(); b.box('steel', x, 1.75, 0.03, 0.006, 0.12, 0.006); } },
     ...o, mat: wood,
   });
 };

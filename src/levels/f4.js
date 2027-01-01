@@ -1,5 +1,6 @@
 // 4: Claims. Open office. Low cubicle walls you can see over, a glass manager's office, the copy room
 // with its tile off, a break room, and the town hall where the Smile Week party never got cleaned up.
+import { stackChair, thrownOver, hungCoat, heap } from '../world/soft.js';
 import { CLAIMS, CARD, CARD_SIGN, floorName } from '../world/tower.js';
 import * as THREE from 'three';
 import { keyMat, plateMat } from '../game/keycolors.js';
@@ -25,9 +26,6 @@ defineMat('string', () => new THREE.MeshStandardMaterial({ color: 0xc8c0b0, roug
 defineMat('lanyard', () => new THREE.MeshStandardMaterial({ color: 0x1a2a5a, roughness: 0.8 }));
 defineMat('card_white', () => new THREE.MeshStandardMaterial({ color: 0xe8e8e4, roughness: 0.35 }));
 defineMat('cork', () => new THREE.MeshStandardMaterial({ color: 0x8a6a42, roughness: 0.95 }));
-defineMat('coat', () => new THREE.MeshStandardMaterial({ color: 0x2a2826, roughness: 0.95 }));
-defineMat('coat2', () => new THREE.MeshStandardMaterial({ color: 0x5a4a38, roughness: 0.95 }));
-defineMat('blanket', () => new THREE.MeshStandardMaterial({ color: 0x3a4250, roughness: 1 }));
 defineMat('duct', () => new THREE.MeshStandardMaterial({ color: 0x8c9094, roughness: 0.45, metalness: 0.7 }));
 defineMat('flexduct', () => new THREE.MeshStandardMaterial({ color: 0x9a9690, roughness: 0.5, metalness: 0.4 }));
 defineMat('mug', () => new THREE.MeshStandardMaterial({ color: 0xd8d2c4, roughness: 0.3 }));
@@ -45,11 +43,7 @@ const STAFF = ['Kayla M.', 'Ben O.', 'Rachel T.', 'Marcus L.', 'Sunil T.', 'Pris
 const GONE = ['D. Ferreira', 'H. Imbert', 'T. Gill', 'A. Kowalczyk', 'J. Oyelaran'];
 
 function cafeChair(B, g, x, z, ry, mat = 'plastic_dark') {
-  B.push(x, 0, z, ry);
-  for (const [lx, lz] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) B.box('steel_dark', lx, 0, lz, 0.025, 0.44, 0.025);
-  B.box(mat, 0, 0.44, 0, 0.42, 0.04, 0.42);
-  B.box(mat, 0, 0.48, 0.2, 0.42, 0.38, 0.03, 0, -0.08);
-  B.pop();
+  B.push(x, 0, z, ry); stackChair(B, mat); B.pop();
   if (g) g.rasterBox(x - 0.22, z - 0.22, x + 0.22, z + 0.22, 0.85, { occ: false });
 }
 function roundTable(B, g, x, z, r = 0.55) {
@@ -62,13 +56,6 @@ function mug(B, x, y, z, mat = 'mug') { B.cyl(mat, x, y + 0.05, z, 0.04, 0.035, 
 function deskPlant(B, x, y, z, dead = true) {
   B.cyl('pot', x, y + 0.05, z, 0.06, 0.05, 0.1, 10);
   for (let i = 0; i < 5; i++) { const a = i * 1.3; B.box(dead ? 'plant_dead' : 'plant', x + Math.cos(a) * 0.03, y + 0.1, z + Math.sin(a) * 0.03, 0.01, 0.16 + (i % 2) * 0.06, 0.01, a, 0, 0.3 + (i % 3) * 0.25); }
-}
-function coatOnChairUnused(B, x, z, ry, mat = 'coat') {
-  B.push(x, 0, z, ry);
-  B.box(mat, 0, 0.62, 0.25, 0.5, 0.5, 0.05, 0, -0.1);
-  B.box(mat, 0, 0.3, 0.29, 0.46, 0.34, 0.04, 0, 0.05);
-  B.box(mat, -0.27, 0.35, 0.18, 0.06, 0.45, 0.08, 0, 0, 0.15);
-  B.pop();
 }
 function marker(c, text, x, y, size, color, rot = 0) {
   c.save(); c.translate(x, y); c.rotate(rot);
@@ -156,8 +143,8 @@ export const f4 = {
       else if (k < 0.32) { const [px, pz] = along(-0.55); mug(B, px, 0.76, pz); }
       if (r() < 0.12) {
         const mat = r() < 0.5 ? 'coat' : 'coat2';
-        if (axis === 'x') { const zc = z - s * 0.48; B.box(mat, x - 0.5, 1.0, zc, 0.42, 0.4, 0.26, (r() - 0.5) * 0.15); }
-        else { const xc = x - s * 0.48; B.box(mat, xc, 1.0, z - 0.5, 0.26, 0.4, 0.42, (r() - 0.5) * 0.15); }
+        if (axis === 'x') { const zc = z - s * 0.48; B.push(x - 0.5, 1.4, zc, (s < 0 ? 0 : Math.PI) + (r() - 0.5) * 0.06); thrownOver(B, mat, { w: 0.46, t: 0.115, front: 0.42, back: 0.3, sleeves: true, seed: Math.round(x * 3 + z) }); B.pop(); }
+        else { const xc = x - s * 0.48; B.push(xc, 1.4, z - 0.5, (s < 0 ? Math.PI / 2 : -Math.PI / 2) + (r() - 0.5) * 0.06); thrownOver(B, mat, { w: 0.46, t: 0.115, front: 0.42, back: 0.3, sleeves: true, seed: Math.round(x + z * 3) }); B.pop(); }
       }
     };
     const spineName = (info, name) => {
@@ -311,7 +298,7 @@ export const f4 = {
     P.plant(B, g, 1.3, 13.3, { seed: 51, h: 1.5 });
     // coat stand with her coat still on it
     B.cyl('steel_dark', 7.6, 0.9, 13.3, 0.015, 0.015, 1.8, 8); B.cyl('steel_dark', 7.6, 0.01, 13.3, 0.2, 0.2, 0.02, 12);
-    B.box('coat2', 7.6, 0.75, 13.38, 0.42, 1.0, 0.12, 0.3); B.box('coat2', 7.6, 1.55, 13.32, 0.2, 0.2, 0.1, 0.3);
+    B.cyl('steel_dark', 7.6, 1.74, 13.37, 0.008, 0.008, 0.14, 6, Math.PI / 2); B.push(7.6, 1.76, 13.44, Math.PI + 0.2); hungCoat(B, 'coat2', { l: 1.0, seed: 3, flat: false }); B.pop();
     g.rasterBox(7.35, 13.05, 7.85, 13.55, 1.8);
     // desk things: phone with a blinking message light, closed laptop, papers
     B.box('plastic_dark', 3.95, 0.765, 17.05, 0.2, 0.06, 0.22, 0.3);
@@ -637,8 +624,7 @@ function buildPlenum(floor, B, g) {
   for (const x of [2.4, 5.4]) { B.pipe('pipe_red', [x, 3.62, 18.9], [x, top + 0.05, 18.9], 0.015, 6); }
   B.box('steel_dark', (PL.x0 + PL.x1) / 2, 3.5, 21.6, PL.x1 - PL.x0, 0.3, 0.12); B.box('steel_dark', (PL.x0 + PL.x1) / 2, 3.47, 21.6, PL.x1 - PL.x0, 0.03, 0.3);
   // someone lived up here for a few days
-  B.box('blanket', 1.5, top + 0.01, 13.9, 1.3, 0.06, 0.8, 0.25);
-  B.box('blanket', 1.2, top + 0.05, 13.6, 0.5, 0.08, 0.4, 0.9);
+  B.push(1.5, top + 0.004, 13.9, 0.25); heap(B, 'blanket', 1.35, 0.95, { h: 0.15, seed: 7 }); B.pop();
   for (const [bx, bz, rr] of [[2.5, 13.3, 0], [2.7, 13.5, 1.57], [0.95, 14.6, 1.2]]) { if (rr) B.cyl('glass_int', bx, top + 0.04, bz, 0.035, 0.035, 0.22, 10, 0, 0, rr); else B.cyl('glass_int', bx, top + 0.11, bz, 0.035, 0.035, 0.22, 10); }
   B.box('cardboard', 2.2, top, 14.6, 0.3, 0.06, 0.2, 0.4);
   B.box('plastic_dark', 1.95, top + 0.012, 14.15, 0.075, 0.009, 0.15, 0.5);

@@ -53,6 +53,7 @@ const conc = (color, o) => surf(S.concreteSheet(), color, { rough: 0.94, bump: 0
 // the same wall with its bottom 1.25 m painted, a colour for each side of a floor (see dado in antitile.js)
 const dado = (make, wall, color, o) => { const a = new THREE.Color(wall), b = new THREE.Color(color); return make(wall, { ...o, dadoH: 1.25, dado: [b.r / a.r, b.g / a.g, b.b / a.b] }); };
 const soft = (sheet, color, o) => { const m = surf(sheet, color, { rough: 1, bump: 0.8, cloth: true, ...o }); m.side = THREE.DoubleSide; return m; };
+const hide = (color) => soft(S.leatherSheet(), color, { rough: 0.5, bump: 0.6, dirt: 0.55 });
 const ceil = (color, o, smooth) => surf(S.ceilingSheet(!smooth), color, { rough: 1, bump: 0.6, grid: [2, 2], shade: 0.035, dirt: 0.22, leak: 0.5, ...o });
 const wood = (color, o) => surf(S.woodSheet(), color, { rough: 0.5, bump: 0.5, shade: 0.12, dirt: 0.15, joint: 0.004, ...o });
 // the lobby's polished stone: slabs cut from one long sheet, thin joints, a little dulled by dust
@@ -179,9 +180,15 @@ const defs = {
   plastic_dark: () => std({ color: 0x1d1e20, roughness: 0.45 }),
   plastic_gray: () => std({ color: 0x6b6e71, roughness: 0.6 }),
   plastic_beige: () => std({ color: 0xb1a990, roughness: 0.65 }),
-  chair: () => fromSet(T.fabric('chair', '#2c2f33', { seed: 72 }), { rough: 1 }),
-  leather: () => std({ color: 0x1e1410, roughness: 0.45 }),
-  couch: () => fromSet(T.fabric('couch', '#4b4641', { seed: 73 }), { rough: 1 }),
+  chair: () => soft(S.plainSheet(), '#2e3135', { dirt: 0.45 }),
+  leather: () => hide('#241812'),
+  leather_ox: () => hide('#42231a'),
+  leather_blk: () => hide('#191715'),
+  couch: () => soft(S.twillSheet(), '#4b4641', { dirt: 0.7 }),
+  fabric_blue: () => soft(S.plainSheet(), '#23324a', { dirt: 0.45 }),
+  coat: () => soft(S.twillSheet(), '#2a2826', { dirt: 0.4 }),
+  coat2: () => soft(S.twillSheet(), '#5a4a38', { dirt: 0.45 }),
+  blanket: () => soft(S.twillSheet(), '#3a4250', { dirt: 0.5, bump: 1.1 }),
   // bedding and the like (world/soft.js): uv in metres
   ticking: () => soft(S.tickSheet(), '#7f7561', { dirt: 1, leak: 1.4 }),
   ticking_cord: () => soft(S.plainSheet(), '#6d6656', { dirt: 0.8 }),

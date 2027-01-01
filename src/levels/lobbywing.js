@@ -1,6 +1,7 @@
 // The lobby's back wing: a one-storey block behind the tower (z 36 to 42, x 0 to 29) and the rooms that open off it.
 // Service corridor along the front, kitchen and staff cafe in the middle, a back hall behind them, lockers in the
 // corner by Stair B, and a cross hall at each end, so there's always a second way round.
+import { stackChair } from '../world/soft.js';
 import { floorDrain } from '../world/drain.js';
 import { FLOORS_WORD, ROOF as TOP_STOREYS } from '../world/tower.js';
 import * as THREE from 'three';
@@ -47,11 +48,7 @@ export const WING_REGIONS = [
 // ---------- pieces ----------
 const mug = (B, x, y, z, mat = 'plate_white') => { B.cyl(mat, x, y + 0.05, z, 0.04, 0.035, 0.1, 10); B.box(mat, x + 0.045, y + 0.03, z, 0.015, 0.05, 0.01); };
 export function cafeChair(B, g, x, z, ry, mat = 'plastic_dark') {
-  B.push(x, 0, z, ry);
-  for (const [lx, lz] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) B.box('steel_dark', lx, 0, lz, 0.025, 0.44, 0.025);
-  B.box(mat, 0, 0.44, 0, 0.42, 0.04, 0.42);
-  B.box(mat, 0, 0.48, 0.2, 0.42, 0.38, 0.03, 0, -0.08);
-  B.pop();
+  B.push(x, 0, z, ry); stackChair(B, mat); B.pop();
   if (g) g.rasterBox(x - 0.22, z - 0.22, x + 0.22, z + 0.22, 0.85, { occ: false });
 }
 export function roundTable(B, g, x, z, r = 0.5) {

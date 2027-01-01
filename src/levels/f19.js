@@ -1,5 +1,6 @@
 // 19: Executive. Carpet, walnut and glass. Every office looks onto the corridor and the corridor looks into
 // every office. Haverly's corner office is the only room with solid walls, and the only one with a light on when you first see the place from the road (world/litroom.js).
+import { chairPads, armPad, castor, lounger, thrownOver, heap, hungCoat } from '../world/soft.js';
 import { EXEC, floorName } from '../world/tower.js';
 import * as THREE from 'three';
 import { keyMat, plateMat } from '../game/keycolors.js';
@@ -21,8 +22,6 @@ const H = 3.0;
 
 defineMat('walnut', () => new THREE.MeshStandardMaterial({ color: 0x3b2619, roughness: 0.42 }));
 defineMat('walnut_dark', () => new THREE.MeshStandardMaterial({ color: 0x24160e, roughness: 0.4 }));
-defineMat('leather_ox', () => new THREE.MeshStandardMaterial({ color: 0x3a1d15, roughness: 0.48 }));
-defineMat('leather_blk', () => new THREE.MeshStandardMaterial({ color: 0x141312, roughness: 0.42 }));
 defineMat('brass', () => new THREE.MeshStandardMaterial({ color: 0x8a6c32, roughness: 0.32, metalness: 0.85 }));
 defineMat('marble', () => new THREE.MeshStandardMaterial({ color: 0xcfcac0, roughness: 0.22 }));
 defineMat('rug', () => new THREE.MeshStandardMaterial({ color: 0x2e2420, roughness: 1 }));
@@ -210,29 +209,22 @@ function execChair(B, g, x, z, ry, { mat = 'leather_blk', tip = 0 } = {}) {
   // knocked over: it lies on its back and the edge of its base, lifted so nothing goes through the floor
   B.push(x, tip ? 0.316 : 0, z, ry, tip, 0);
   B.cyl('steel_dark', 0, 0.23, 0, 0.028, 0.028, 0.34, 8);
-  for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; B.box('steel', Math.cos(a) * 0.15, 0.04, Math.sin(a) * 0.15, 0.3, 0.03, 0.045, -a); B.sphere('rubber', Math.cos(a) * 0.29, 0.025, Math.sin(a) * 0.29, 0.026); }
-  B.box(mat, 0, 0.4, 0, 0.56, 0.12, 0.54);
-  B.box(mat, 0, 0.52, 0.26, 0.54, 0.74, 0.1, 0, -0.1);
-  for (const s of [-1, 1]) { B.box(mat, s * 0.29, 0.5, 0.02, 0.07, 0.06, 0.4); B.box('steel_dark', s * 0.29, 0.4, 0.02, 0.03, 0.12, 0.03); }
+  for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; B.box('steel', Math.cos(a) * 0.15, 0.04, Math.sin(a) * 0.15, 0.3, 0.03, 0.045, -a); castor(B, Math.cos(a) * 0.29, Math.sin(a) * 0.29, -a + 0.4 + i); }
+  chairPads(B, mat, { big: true, y: 0.4 }); B.box('plastic_dark', 0, 0.394, 0.01, 0.47, 0.014, 0.44);
+  for (const s of [-1, 1]) { armPad(B, mat, s * 0.31, 0.625, 0.02, 0.07, 0.05, 0.4); for (const t of [-0.12, 0.14]) B.box('steel_dark', s * 0.31, 0.4, t, 0.022, 0.21, 0.03); B.box('steel_dark', s * 0.22, 0.392, 0.01, 0.2, 0.016, 0.29); }
   B.pop();
   if (g && !tip) g.rasterBox(x - 0.28, z - 0.28, x + 0.28, z + 0.28, 1.0, { occ: false });
   if (g && tip) P.footAny(g, x + Math.sin(ry) * 0.5, z + Math.cos(ry) * 0.5, 0.66, 1.6, ry, 0.7, { occ: false });
 }
 function armchair(B, g, x, z, ry, mat = 'leather_ox') {
   B.push(x, 0, z, ry);
-  B.box(mat, 0, 0.12, 0, 0.76, 0.32, 0.74);
-  B.box(mat, 0, 0.12, 0.3, 0.76, 0.68, 0.16);
-  for (const s of [-1, 1]) B.box(mat, s * 0.34, 0.12, 0.02, 0.1, 0.5, 0.72);
-  for (const [sx, sz] of [[-0.32, -0.3], [0.32, -0.3], [-0.32, 0.3], [0.32, 0.3]]) B.box('walnut_dark', sx, 0, sz, 0.05, 0.12, 0.05);
+  lounger(B, mat, 0.76, { d: 0.74, h: 0.8, arm: 0.12, armH: 0.62, seat: 0.45, seats: 1, legs: 'walnut_dark', legH: 0.12, seed: Math.round(Math.abs(x * 7 + z * 13)) });
   B.pop();
   if (g) g.rasterBox(x - 0.4, z - 0.4, x + 0.4, z + 0.4, 0.8, { occ: false });
 }
 function sofa(B, g, x, z, rot, { w = 2.2, mat = 'leather_ox' } = {}) {
   B.push(x, 0, z, rot);
-  B.box(mat, 0, 0.12, 0, w, 0.32, 0.86);
-  B.box(mat, 0, 0.12, 0.33, w, 0.66, 0.2);
-  for (const s of [-1, 1]) B.box(mat, s * (w / 2 - 0.08), 0.12, 0.02, 0.16, 0.5, 0.84);
-  for (const s of [-1, 1]) for (const t of [-1, 1]) B.box('walnut_dark', s * (w / 2 - 0.1), 0, t * 0.36, 0.05, 0.12, 0.05);
+  lounger(B, mat, w, { d: 0.86, h: 0.8, arm: 0.17, armH: 0.62, seat: 0.45, legs: 'walnut_dark', legH: 0.12, seed: Math.round(Math.abs(x * 7 + z * 13)) });
   B.pop();
   P.foot(g, x, z, w, 0.86, rot, 0.78);
 }
@@ -331,7 +323,7 @@ function execOffice(floor, B, g, o) {
   // how they left: part way through packing up, or with a coat still on its hook
   if (o.mess === 'boxes') P.boxes(B, g, far(0.75), Z(deep - 0.55), { n: 4, seed: o.seed + 70, spread: 0.6 });
   if (o.mess === 'left') {
-    const cz = Z(deep - 0.45); B.box('brass', far(0.03), 1.78, cz, 0.11, 0.02, 0.02); B.box('coat', far(0.07), 0.95, cz, 0.1, 0.84, 0.42);
+    const cz = Z(deep - 0.45); B.box('brass', far(0.03), 1.78, cz, 0.11, 0.02, 0.02); B.push(far(0.055), 1.79, cz, o.back === 'E' ? -Math.PI / 2 : Math.PI / 2); hungCoat(B, o.seed % 2 ? 'coat' : 'coat2', { l: 0.92, seed: o.seed }); B.pop();
     const [qx, qz] = on(fr(0.15), -0.2); B.cyl('mug', qx, 0.806, qz, 0.04, 0.035, 0.1, 10);
   }
   if (o.mess === 'ames') {
@@ -482,7 +474,7 @@ function haverlyOffice(floor, B, g, r) {
   execDesk(B, g, dx, dz, FN, { w: 2.3, d: 1.0, mat: 'walnut_dark', drawer: true });
   execChair(B, g, 41.3, 1.55, 0.35, { mat: 'leather_ox' });
   // his jacket over the chair back
-  B.push(41.3, 0, 1.55, 0.35); B.box('coat', 0, 0.62, 0.32, 0.6, 0.62, 0.06, 0, 0.12); B.box('coat', 0.3, 0.3, 0.3, 0.12, 0.55, 0.05, 0, 0.1, 0.1); B.pop();
+  B.push(41.3, 1.268, 1.55, 0.35); B.push(0, 0, 0.3, Math.PI, 0.1); thrownOver(B, 'coat', { w: 0.56, t: 0.055, front: 0.62, back: 0.3, sleeves: true, seed: 4 }); B.pop(); B.pop();
   rug(B, 41.5, 3.6, 4.6, 3.6);
   // the lantern: battery, warm. It went out with the ceiling lights, as you walked up to the building (world/litroom.js)
   const lx = 40.62, lz = 2.6;
@@ -507,8 +499,8 @@ function haverlyOffice(floor, B, g, r) {
     g.rasterBox(bx - 0.14, bz - 0.14, bx + 0.14, bz + 0.14, 0.24, { occ: false, step: false });
   }
   sofa(B, g, 46.9, 4.6, FW, { w: 2.4, mat: 'leather_blk' });
-  B.box('blanket', 46.75, 0.44, 4.4, 0.8, 0.06, 1.7, 0.1, 0, 0.08);
-  B.box('paper', 46.6, 0.45, 5.4, 0.35, 0.12, 0.25, 0.3);
+  B.push(46.72, 0.468, 4.25, 0.1); heap(B, 'blanket', 0.72, 1.1, { h: 0.11, seed: 5 }); B.pop();
+  B.box('paper', 46.6, 0.462, 5.4, 0.35, 0.12, 0.25, 0.3);
   P.bookshelf(B, g, 36.78, 4.0, FE, { w: 2.0, h: 2.4, d: 0.36, mat: 'walnut', seed: 19 });
   B.box('walnut', 36.87, 0, 6.75, 0.5, 0.86, 1.2); B.cyl('bottle_a', 36.85, 1.0, 6.5, 0.05, 0.06, 0.28, 10); B.cyl('bottle_c', 36.8, 0.99, 6.95, 0.04, 0.05, 0.26, 10); B.cyl('glass_int', 36.98, 0.905, 6.72, 0.035, 0.03, 0.09, 10);
   g.rasterBox(36.6, 6.15, 37.12, 7.35, 0.88);
@@ -738,7 +730,7 @@ function anteroom(floor, B, g, r) {
   // her files behind her, under the window
   B.box('walnut_dark', 47.13, 0, 10.9, 0.46, 0.66, 2.2); g.rasterBox(46.9, 9.8, 47.4, 12.0, 0.7);
   B.cyl('walnut_dark', 46.3, 0.9, 12.7, 0.02, 0.02, 1.8, 6); B.cyl('walnut_dark', 46.3, 0.02, 12.7, 0.2, 0.22, 0.04, 10);
-  B.box('coat2', 46.3, 1.0, 12.62, 0.4, 0.7, 0.12, 0.3);
+  B.cyl('walnut_dark', 46.3, 1.74, 12.64, 0.008, 0.008, 0.14, 6, Math.PI / 2); B.push(46.3, 1.76, 12.58, 0.1); hungCoat(B, 'coat2', { l: 0.95, seed: 2, flat: false }); B.pop();
   g.rasterBox(46.05, 12.45, 46.55, 12.95, 1.8, { occ: false });
   P.plant(B, g, 47.0, 9.1, { seed: 1981, h: 1.4 });
   // his name by his own door

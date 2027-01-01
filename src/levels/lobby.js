@@ -1,4 +1,5 @@
 // Ground floor: atrium, security office, mail room, café, service hall, loading.
+import { recliner } from '../world/soft.js';
 import { BASEMENT, EXEC, floorName as numberOf } from '../world/tower.js';
 import * as THREE from 'three';
 import { keyMat, plateMat } from '../game/keycolors.js';
@@ -386,7 +387,7 @@ export const lobby = {
     }
     // ---------------- wellness room ----------------
     // a recliner with its back to the end wall, and what's been set up in front of it
-    B.box('leather', 46.3, 0, 25.5, 0.9, 0.5, 1.0); B.box('leather', 46.72, 0.5, 25.5, 0.2, 0.72, 1.0, 0, 0, -0.22); for (const s of [-1, 1]) B.box('leather', 46.3, 0.5, 25.5 + s * 0.44, 0.8, 0.16, 0.14); B.box('leather', 45.6, 0.2, 25.5, 0.5, 0.24, 0.7); for (const s of [-1, 1]) B.box('steel_dark', 45.66, 0.2, 25.5 + s * 0.28, 0.5, 0.025, 0.02, 0, 0, 0.0);
+    B.push(46.4, 0, 25.5, R90); recliner(B, 'leather', { seed: 2 }); B.pop();
     g.rasterBox(45.2, 24.95, 46.95, 26.05, 1.0);
     B.cyl('steel_dark', 44.3, 0.7, 25.5, 0.015, 0.015, 1.4, 6); for (let k = 0; k < 3; k++) { const a = k * 2.094; B.pipe('steel_dark', [44.3, 0.3, 25.5], [44.3 + Math.cos(a) * 0.28, 0.012, 25.5 + Math.sin(a) * 0.28], 0.009, 6); }
     B.box('plastic_dark', 44.3, 1.4, 25.5, 0.08, 0.06, 0.08); B.box('led_red', 44.342, 1.43, 25.5, 0.005, 0.008, 0.008);

@@ -1,4 +1,5 @@
 import { BASEMENT, PEOPLE, ROOF } from './tower.js';
+import { officeChair } from './props.js';
 import * as THREE from 'three';
 import { Builder } from './builder.js';
 import * as P from './props.js';
@@ -244,7 +245,7 @@ export class Stairwell {
         bb.box('painted_metal', S.x0 + 0.35, L * 4, 20.5, 0.6, 1.3, 0.5, 0.1);
         bb.box('painted_metal', S.x0 + 0.35, L * 4 + 1.3, 20.4, 0.55, 1.3, 0.45, -0.15, 0, 0.05);
         bb.box('desk', S.x0 + 0.75, L * 4, 20.6, 0.8, 0.75, 1.5, 0.3);
-        bb.box('chair', S.x0 + 0.9, L * 4 + 0.75, 20.4, 0.5, 0.5, 0.5, 0.6, 0.4);
+        bb.push(S.x0 + 0.95, L * 4 + 1.4, 20.35, 0.6, Math.PI - 0.12); bb.push(0, -0.5, 0); officeChair(bb); bb.pop(); bb.pop(); // upside down on it
         bb.box('cardboard', S.x0 + 0.5, L * 4, 19.75, 0.5, 0.45, 0.45, 0.3);
         bb.finish(this.group);
         d.barricade = true;

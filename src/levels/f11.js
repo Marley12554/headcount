@@ -1,6 +1,7 @@
 // People & Culture: reception, offices, the open office and the claims team at the back, a kitchen, records, training. Half way through
 // a refit when everybody left: three offices on the east side are bare studs, and the three Wellbeing Conversation rooms off the
 // south hall are walled up.
+import { stackChair } from '../world/soft.js';
 import { PEOPLE, CARD_SIGN, floorName } from '../world/tower.js';
 import * as THREE from 'three';
 import * as P from '../world/props.js';
@@ -296,7 +297,7 @@ function buildWC(floor, B, g, wc, r) {
     P.chair(B, g, X, cz, FS, { seed: wc.n * 7 });
     for (const s of [-1, 1]) { B.box('strap', X + s * 0.26, 0.6, cz - 0.05, 0.06, 0.035, 0.07); if (wc.n === 2) B.box('strap', X + s * 0.26, 0.565, cz - 0.05, 0.07, 0.01, 0.075); }
   } else {
-    B.push(X + 0.5, 0, cz + 0.4, 1.9, 0, Math.PI / 2); B.box('chair', 0, 0.25, 0, 0.5, 0.08, 0.5); B.box('chair', 0, 0.3, 0.22, 0.48, 0.55, 0.06); B.pop();
+    B.push(X + 0.12, 0.288, cz + 0.3, 1.9, 0, Math.PI / 2 - 0.077); B.push(0, -0.62, 0); P.officeChair(B); B.pop(); B.pop();
     g.rasterBox(X + 0.2, cz + 0.1, X + 0.8, cz + 0.7, 0.55, { occ: false }); // the chair on its side
     for (let i = 0; i < 2; i++) B.box('strap', X + 0.1 + i * 0.6, 0.005, cz - 0.4 + i * 0.3, 0.06, 0.006, 0.28, r() * 3); // cut through
   }
@@ -479,9 +480,7 @@ function chairStack(B, g, x, z, r) {
   for (let i = 0; i < 5; i++) {
     const ry = (r() - 0.5) * 0.1;
     B.push(x, i * 0.11, z, ry);
-    B.box('fabric_blue', 0, 0.42, 0, 0.46, 0.05, 0.44); B.box('fabric_blue', 0, 0.47, 0.2, 0.44, 0.38, 0.04, 0, -0.12);
-    B.box('steel_dark', 0, 0, -0.2, 0.46, 0.02, 0.02); B.box('steel_dark', 0, 0, 0.2, 0.46, 0.02, 0.02);
-    for (const s of [-1, 1]) { B.box('steel_dark', s * 0.22, 0, -0.2, 0.02, 0.44, 0.02); B.box('steel_dark', s * 0.22, 0, 0.2, 0.02, 0.44, 0.02); }
+    stackChair(B, 'fabric_blue', { pad: 0.03 });
     B.pop();
   }
   g.rasterBox(x - 0.28, z - 0.28, x + 0.28, z + 0.28, 1.4, { occ: false });
