@@ -9,7 +9,7 @@ const FINAL_FS = `
 precision highp float;
 varying vec2 vUv;
 uniform sampler2D tScene; uniform sampler2D tBloom; uniform sampler2D tMask;
-uniform float huddle; uniform float hlOn, hlPulse; uniform vec2 hlPx; uniform vec3 hlCol;
+uniform float huddle, gasp; uniform float hlOn, hlPulse; uniform vec2 hlPx; uniform vec3 hlCol;
 uniform float time, exposure, grain, vignette, fade, flash, aberr, bloomAmt, gamma, desat, warp, redTint, frame, winded, tunnel, tpulse;
 uniform vec2 res;
 // integer hash (PCG): no visible structure at any scale, and a fresh value every pixel every frame. The old
@@ -62,8 +62,8 @@ void main(){
   col = mix(col, vec3(lw), max(edgeW * 0.6, tE * tPeak * 0.85));
   // tunnel vision: the edges go dark, throbbing darker with each beat
   col *= 1.0 - tE * mix(0.82, 0.97, tunnel) * (0.84 + 0.16 * tpulse);
-  // shut in somewhere: darker, and closing in from the edges
-  if (huddle > 0.0) { vec2 hp = (vUv - 0.5) * vec2(1.0, 0.94); col *= mix(1.0, 0.8 * (1.0 - 0.93 * smoothstep(0.2, 0.66, length(hp))), huddle); }
+  // shut in somewhere: tunnel vision. The edges close in, and draw in and let go with each breath; the middle stays as it is
+  if (huddle > 0.0) { vec2 hp = (vUv - 0.5) * vec2(1.0, 0.96); col *= 1.0 - huddle * 0.97 * smoothstep(0.24 - 0.075 * gasp, 0.66 - 0.105 * gasp, length(hp)); }
   // film grain, stronger in darks: one fine, random speck per pixel per frame, the same in all three
   // channels (film grain has no colour), its size bell-shaped like real grain rather than flat
   vec3 r = rnd3();
@@ -131,7 +131,7 @@ export class Renderer {
       tScene: { value: this.rt.texture }, tBloom: { value: this.bA.texture }, time: { value: 0 }, exposure: { value: 1 },
       grain: { value: 0.06 }, vignette: { value: 0.22 }, fade: { value: 0 }, flash: { value: 0 }, aberr: { value: 0.012 },
       bloomAmt: { value: 0.55 }, gamma: { value: 1 }, desat: { value: 0.12 }, warp: { value: 0.03 }, res: { value: new THREE.Vector2() }, redTint: { value: 0 }, frame: { value: 0 }, winded: { value: 0 }, tunnel: { value: 0 }, tpulse: { value: 0 },
-      tMask: { value: null }, huddle: { value: 0 }, hlOn: { value: 0 }, hlPulse: { value: 0 }, hlPx: { value: new THREE.Vector2() }, hlCol: { value: new THREE.Color(1.0, 0.93, 0.7) },
+      tMask: { value: null }, huddle: { value: 0 }, gasp: { value: 0 }, hlOn: { value: 0 }, hlPulse: { value: 0 }, hlPx: { value: new THREE.Vector2() }, hlCol: { value: new THREE.Color(1.0, 0.93, 0.7) },
     };
     this.finalMat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FINAL_FS, uniforms: this.uniforms, depthTest: false, depthWrite: false });
     this.brightMat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: BRIGHT_FS, uniforms: { t: { value: this.rt.texture }, thr: { value: 0.9 } }, depthTest: false, depthWrite: false });

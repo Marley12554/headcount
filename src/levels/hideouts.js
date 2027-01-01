@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { Builder } from '../world/builder.js';
 import { HIDING, hide, outline } from '../game/hiding.js';
 import { foot, wallReg } from '../world/props.js';
+import { gripOn } from '../game/hidemoves.js';
 import { Floor } from '../world/floor.js';
 import { M, defineMat } from '../render/materials.js';
 
@@ -64,7 +65,8 @@ export function boxHide(floor, B, g, o) {
   foot(g, x, z, w, d + 0.06, rot, h);
   const F = at(0, -H2 - stand), A = at(o.ax || 0, o.az ?? -0.06);
   return hide(floor, {
-    id, kind, mat: o.sound || 'metal', front: { x: F.x, z: F.z }, at: { x: A.x, y: 0, z: A.z }, eye, yaw: wrap(rot), door: true, rest: o.rest ?? 0.09, obj: root, small, reach: o.reach || 1.95,
+    id, kind, mat: o.sound || 'metal', front: { x: F.x, z: F.z }, at: { x: A.x, y: 0, z: A.z }, eye, yaw: wrap(rot), door: true, rest: o.rest ?? 0.09, obj: root,
+    grips: leaves.map(([pv, q]) => gripOn(pv, { out: handle ? [q * (lw - 0.055), 0.945, -t / 2 - 0.022] : [q * (lw - 0.006), 1.0, -t / 2], hold: [q * (lw - 0.012), 1.02, t / 2 + 0.008], push: [q * lw * 0.6, 1.12, t / 2] })), small, reach: o.reach || 1.95,
     look: { range: 0.75, up: 0.45, down: 0.5, lean: 0.07, ...(o.look || {}) },
     hit: boxOf(at, -w / 2, -H2 - 0.09, w / 2, H2, 0.05, h),
     set(k) { leaves.forEach(([pv, q], i) => { pv.rotation.y = q * swing * (two && k < 0.12 ? k * (i ? 0.35 : 1) : k); }); },
@@ -114,7 +116,7 @@ export function kneeHide(floor, g, k) {
   const n = (v) => Math.round(v * 10);
   return hide(floor, {
     id: k.id || `d${floor.level}:${n(x)},${n(z)}`, kind: 'desk', mat: 'cloth', front: { x: F.x, z: F.z }, at: { x: A.x, y: 0, z: A.z }, eye, yaw: wrap(rot), inYaw: wrap(rot + Math.PI), outYaw: wrap(rot),
-    door: false, bias: 0.45, reach: 2.3, obj, low: see ? { eye: gap - 0.06, fwd: 0.18 } : null, look: { range: see ? 2.85 : 1.3, up: 0.35, down: 0.55, lean: Math.min(0.1, (x1 - x0) / 2 - 0.2) },
+    door: false, top: top + 0.04, open: d / 2 + az, bias: 0.45, reach: 2.3, obj, low: see ? { eye: gap - 0.06, fwd: 0.18 } : null, look: { range: see ? 2.85 : 1.3, up: 0.35, down: 0.55, lean: Math.min(0.1, (x1 - x0) / 2 - 0.2) },
     hit: boxOf(at, -k.w / 2, -d / 2, k.w / 2, d / 2, 0.04, top + 0.05),
   });
 }

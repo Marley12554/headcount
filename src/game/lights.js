@@ -104,7 +104,8 @@ export class Flashlight {
     this.spot.target.position.copy(this.pos).addScaledVector(this.dir, 4);
     this.spot.target.updateMatrixWorld();
     const tgt = this.on ? 1 : 0;
-    this.level = damp(this.level, tgt, this.on ? 40 : 60, dt);
+    // (hush: how far it's being covered or let go again, getting into a hiding place and out: hiding.js)
+    this.raw = damp(this.raw ?? this.level, tgt, this.on ? 40 : 60, dt); this.level = this.raw * (1 - (this.hush || 0));
     const lv = this.level * this.power;
     let near = 25;
     // something standing in the beam counts as a wall too
@@ -122,7 +123,7 @@ export class Flashlight {
     this.spill.target.updateMatrixWorld();
     this.spill.intensity = this.baseInt * this.spillK * lv * this.adapt;
     // bounce light, off what it's falling on
-    if (G.world && lv > 0.01) {
+    if (G.world && (lv > 0.01 || this.on && this.hush)) { // (covered, it still takes in what it's facing: no glare as it comes back)
       const f = this.feel(cam, fwd, Math.max(0, off.dot(fwd)) * this.inK, dt), d = this.hitDist = 1 / f.inv; this.gazeDist = d;
       // reflected light fills the space between you and what you're lighting. kept well off the surface,
       // or it paints its own bright spot that slides around with the beam

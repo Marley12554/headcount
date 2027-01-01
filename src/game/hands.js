@@ -171,6 +171,20 @@ const PINCH = {
   wrist: V(0.056, -0.108, 0.036), elbow: V(0.150, -0.370, 0.26), back: V(0.8, 0, -0.6),
 };
 
+// closed round an upright handle or an edge, the arm coming straight at it: as above, with the wrist round behind the knuckles
+const HOOK = () => { const b = gripBones(0.0115); return { fingers: b.fingers, thumb: [V(0.034, 0.050, -0.036), V(0.012, 0.040, -0.046), V(-0.012, 0.026, -0.040), V(-0.024, 0.006, -0.030)], wrist: V(0.046, 0.078, -0.002), elbow: V(0.150, 0.560, 0.150), back: V(1, 0.1, 0) }; };
+// open and flat, put down on something to lean on or shove: fingers ahead (-z), the back of the hand up (+y)
+const FLAT = {
+  fingers: [
+    [V(-0.031, 0.002, -0.004), V(-0.037, 0.005, -0.046), V(-0.041, -0.001, -0.071), V(-0.044, -0.009, -0.090)],
+    [V(-0.010, 0.004, -0.008), V(-0.012, 0.007, -0.053), V(-0.013, 0.000, -0.081), V(-0.014, -0.009, -0.101)],
+    [V(0.011, 0.003, -0.004), V(0.014, 0.006, -0.046), V(0.017, 0.000, -0.072), V(0.019, -0.009, -0.092)],
+    [V(0.030, 0.000, 0.006), V(0.037, 0.003, -0.026), V(0.042, -0.002, -0.046), V(0.045, -0.009, -0.063)],
+  ],
+  thumb: [V(-0.026, -0.004, 0.054), V(-0.052, -0.004, 0.028), V(-0.069, -0.005, 0.002), V(-0.078, -0.010, -0.020)],
+  wrist: V(0.000, 0.006, 0.082), elbow: V(0.050, 0.390, 0.600), back: V(0, 1, 0.1),
+};
+
 // a fine grain in the surface, worked out from where on the hand a pixel is: leather and cloth, not plastic
 const grain = (f, k) => (sh) => {
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGr;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGr = position;');
@@ -191,10 +205,10 @@ function mats() {
   cloth = new THREE.MeshStandardMaterial({ color: 0x343a44, roughness: 0.95, metalness: 0, vertexColors: true, side: THREE.DoubleSide });
   cloth.onBeforeCompile = grain(900, 0.3); cloth.customProgramCacheKey = () => 'cloth'; glove.customProgramCacheKey = () => 'glove';
 }
-function* shape(how) { const b = how === 'pinch' ? PINCH : gripBones(how), g = yield* mesh(skin(b)); made.set(how, [g, sleeve(b.wrist, b.elbow)]); }
+function* shape(how) { const b = how === 'pinch' ? PINCH : how === 'hook' ? HOOK() : how === 'flat' ? FLAT : gripBones(how), g = yield* mesh(skin(b)); made.set(how, [g, sleeve(b.wrist, b.elbow)]); }
 // make the shapes ahead of time, a few milliseconds at a go
-export async function warmHands(breathe) { for (const how of [GRIP.torch, GRIP.bar, GRIP.pinch]) for (const _ of shape(how)) await breathe(); }
-export const GRIP = { torch: 0.016, bar: 0.0125, pinch: 'pinch' };
+export async function warmHands(breathe) { for (const how of [GRIP.torch, GRIP.bar, GRIP.pinch, GRIP.hook, GRIP.flat]) for (const _ of shape(how)) await breathe(); }
+export const GRIP = { torch: 0.016, bar: 0.0125, pinch: 'pinch', hook: 'hook', flat: 'flat' };
 // a hand, by what it's doing: 'pinch', or a bar's radius to close round
 export function buildHand(how) {
   mats();

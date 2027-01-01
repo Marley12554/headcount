@@ -14,6 +14,7 @@ import { K, SUB } from '../world/grid.js';
 import { HEAD } from '../game/doors.js';
 import { Builder } from '../world/builder.js';
 import { hide, outline } from '../game/hiding.js';
+import { gripOn } from '../game/hidemoves.js';
 
 defineMat('mirror', () => new THREE.MeshStandardMaterial({ color: 0x9aa0a4, roughness: 0.04, metalness: 1.0 }));
 defineMat('porcelain', () => new THREE.MeshStandardMaterial({ color: 0xd8d6cf, roughness: 0.25 }));
@@ -211,7 +212,7 @@ export function unisexRestroom(floor, B, g, { seed = 1, tile = 'wall_rest' } = {
     DB.finish(pv); floor.group.add(pv);
     const all = outline([[(s < 0 ? X0 + cx : cx + X1) / 2, 0, (Z0 + SF) / 2, Math.abs(cx - X0) - 0.01, PT + 0.04, Math.abs(SF - Z0)]]); floor.group.add(all);
     hide(floor, {
-      id: `wc${floor.level}${k ? 'e' : 'w'}`, kind: 'stall', mat: 'metal', front: { x: c, z: SF + 0.75 }, at: { x: c, y: 0, z: Z0 + 0.42 }, eye: 1.17, yaw: Math.PI, door: true, rest: 1, obj: all,
+      id: `wc${floor.level}${k ? 'e' : 'w'}`, kind: 'stall', mat: 'metal', front: { x: c, z: SF + 0.75 }, at: { x: c, y: 0, z: Z0 + 0.42 }, eye: 1.17, yaw: Math.PI, door: true, rest: 1, obj: all, grips: [gripOn(pv, { out: [DW - 0.05, 0.85, 0], hold: [DW - 0.028, 0.85, s < 0 ? -0.02 : 0.02], inside: s < 0 ? -1 : 1 })],
       look: { range: 0.95, up: 0.6, down: 0.85, lean: 0 }, hit: [c - DW / 2, PB, SF - 0.06, c + DW / 2, PB + 1.7, SF + 0.06],
       set(q) { const u = a * Math.min(1, q); pv.rotation.y = s < 0 ? u : Math.PI - u; }, tilt(q) { pv.rotation.z = -0.07 * q; },
     });
