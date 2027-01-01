@@ -395,7 +395,7 @@ export const lobby = {
     // the pallet jack, parked along the east wall
     B.box('yellow_metal', 46.95, 0.04, 31.0, 0.16, 0.06, 1.15); B.box('yellow_metal', 46.6, 0.04, 31.0, 0.16, 0.06, 1.15); B.box('yellow_metal', 46.775, 0.04, 31.68, 0.5, 0.36, 0.26); B.cyl('steel_dark', 46.775, 0.78, 31.82, 0.018, 0.018, 0.78, 8, 0.12); B.box('rubber', 46.775, 1.16, 31.86, 0.34, 0.035, 0.035);
     for (const x of [46.6, 46.95]) B.cyl('rubber', x, 0.04, 30.5, 0.04, 0.04, 0.1, 10, 0, 0, Math.PI / 2); B.cyl('rubber', 46.775, 0.08, 31.78, 0.08, 0.08, 0.16, 12, 0, 0, Math.PI / 2);
-    g.rasterBox(46.45, 30.4, 47.1, 31.95, 1.15);
+    g.rasterBox(46.45, 30.4, 47.6, 31.95, 1.15);
     // ---------------- lights ----------------
     // exit signs only over real ways out, each with its own green glow: the side door, the front doors (chained),
     // and the back hall's door to the dock (its own, in lobbywing.js; the stair doors' come from coreDressing). There used to be green
