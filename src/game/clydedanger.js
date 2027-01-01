@@ -55,12 +55,13 @@ export class Danger {
     this.start(e.who);
   }
   start(who) {
-    const pa = this.pa; if (this.on || G.state !== 'play') return; if (pa.mode === 'flee' || pa.mode === 'hide' || pa.hideHere) { /* already seeing to it */ }
+    const pa = this.pa; if (this.on || G.state !== 'play') return; if (G.t < (this.heedT ?? -1) && who !== 'clyde') { const m = this.it(); if (!m || dist(m, pa.pos) > 5) return; } if (pa.mode === 'flee' || pa.mode === 'hide' || pa.hideHere) { /* already seeing to it */ }
     pa.coverFailed = []; this.on = true; this.low = null; this.goal = null; this.planT = 0; this.t0 = G.t; this.was = null; void who;
     pa.endCheckQuiet(); pa.resumeSeek = null; pa.fleeUrgent = true; pa.setMode('flee'); pa.fleeT = 0; pa.fleeGoal = null; pa.pauseT = 0; pa.mapT = 0;
     // (once for each time it comes. Whether he'd shouted the time before has nothing to do with it)
     const p = G.player, n = G.monster.encounter; if (!this.youHid && (this.shoutN !== n || G.t - this.shoutT > 40) && p.zone === pa.zone && dist(p.pos, pa.pos) < 13) { this.shoutN = n; this.shoutT = G.t; pa.warnedRun = true; pa.say('spotted', { now: true }); }
   }
+  off() { if (!this.on) return; this.on = false; this.goal = null; this.was = null; }
   // where it is, as far as he knows
   it() { const pa = this.pa, m = pa.threatAt() || (pa.mem && G.t - pa.mem.t < 12 ? pa.mem : null) || (this.last && this.last.level === pa.level && G.t - this.last.t < 12 ? this.last : null); return m; }
   you() { const pa = this.pa, q = pa.lastSawP; return this.youHid ? this.youHid.at : q && q.level === pa.level && G.t - q.t < 25 ? q : null; }

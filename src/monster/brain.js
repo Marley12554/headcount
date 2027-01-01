@@ -457,8 +457,7 @@ export class Brain extends Nav {
         this.goOpts.speed = this.speed() * (Math.hypot(spot.front.x - mo.pos.x, spot.front.z - mo.pos.z) < 3 ? 0.6 : 1); this.walk(dt); return;
       }
     }
-    // Clyde in its way (nearer than you, and right there): it takes him
-    const pa = G.partner; if (isP && pa && pa.huntable && mo.level !== null && pa.huntable(mo.level) && near) { const dA = Math.hypot(pa.pos.x - mo.pos.x, pa.pos.z - mo.pos.z); if (dA < 1.2 && dA < d - 1 && Math.abs(pa.pos.y - mo.pos.y) < 1.2 && G.t > (K.tookT ?? -999) + 240 && !mo.blockedTo(pa.pos)) { mo.takePartner(pa); return; } }
+    // (Clyde in its way: monster.js, solidHim)
     // you're on the way down, or half way on to it: it leans out through the open gate and has you
     if (isP && d < 2.1 && dy < 1.25 && mo.level === ROOF && atTheGate(p.pos) && Math.abs(mo.pos.x - p.pos.x) < 0.7 && near && !mo.blockedTo(p.pos)) { mo.kill(); return; }
     const free = !hidden() || !isP;

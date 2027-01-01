@@ -216,7 +216,7 @@ export class Monster {
     if (this.state === 'kill') this.doKill(dt); else if (this.state === 'take') this.doTake(dt); else if (this.state === 'carry') this.doCarry(dt);
     if (!this.active) { this.updateAudio(dt, null); return; }
     if (s) this.react(dt, s);
-    this.solid();
+    this.solid(); this.solidHim(dt);
     // the head turns only so far on that neck: past that the body comes round
     if (b.lookW > 0 && b.speed < 0.3 && !b.headGoal && !b.den && this.state !== 'kill' && this.state !== 'take' && this.mode !== 'spot') {
       const want = Math.atan2(b.look.x - this.pos.x, b.look.z - this.pos.z);
@@ -245,6 +245,24 @@ export class Monster {
     if (this.mode === 'chase') { this.kill(); return; }
     const B = this.brain; if (this.mode !== 'spot') { B.believe({ who: 'player', ...whereabouts(p.pos, p.zone), kind: 'seen', vx: 0, vz: 0 }); B.lastSee = G.t; B.hunt('player', 'they walked into it'); }
     if (d < r && d > 1e-4) { const z = p.zone, c = z && z.collide ? z.collide(this.pos.x + dx / d * r, this.pos.z + dz / d * r, p.r, p.pos.y) : [this.pos.x + dx / d * r, this.pos.z + dz / d * r]; p.pos.x = c[0]; p.pos.z = c[1]; }
+  }
+  // nor does it go through Clyde. He's right there in front of it: it has him. If it had him not long ago it shoulders him out of
+  // its way instead, to whichever side he's on, and what it can't shift of him it goes round
+  solidHim(dt) {
+    const pa = G.partner; if (!pa || !pa.enabled || !pa.alive || pa.dead || pa.seizedBy || ['kill', 'take', 'carry'].includes(this.state) || !pa.zone || G.state !== 'play') return;
+    const where = this.brain.where, same = where === 'floor' ? pa.onFloor && pa.level === this.level : where === 'stair' && pa.zone.kind === 'stair'; if (!same || Math.abs(pa.pos.y - this.pos.y) > 1.2) return;
+    const B = this.brain, dx = pa.pos.x - this.pos.x, dz = pa.pos.z - this.pos.z, d = Math.hypot(dx, dz), r = 0.66, fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), ahead = (dx * fx + dz * fz) / (d || 1);
+    if (d > 1.15 || this.blockedTo(pa.pos)) return;
+    // (a step further off, and only what's in front of it: that's the grab. You nearer still, and in reach: you first)
+    const p = G.player, dy = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z), you = p.zone && p.zone.kind === 'floor' && p.zone.level === this.level && !inSafe(p) && G.hiding.state === 'out' && dy < d + 0.5;
+    if (where === 'floor' && pa.huntable(this.level) && !you && !B.rip && ahead > 0.1 && G.t > (B.k.tookT ?? -999) + 60) { this.takePartner(pa); return; }
+    if (d >= r) return;
+    const s = dx * fz - dz * fx >= 0 ? 1 : -1, Z = pa.zone, x0 = pa.pos.x, z0 = pa.pos.z, need = r - d, go = Math.min(need + 0.02, (1.5 + this.body.speed) * dt), ux = d > 1e-3 ? dx / d : 0, uz = d > 1e-3 ? dz / d : 0;
+    const shove = (k) => { const x = ux * 0.5 + fz * k, z = uz * 0.5 - fx * k, l = Math.hypot(x, z) || 1, c = Z.collide ? Z.collide(x0 + x / l * go, z0 + z / l * go, pa.r, pa.pos.y) : [x0 + x / l * go, z0 + z / l * go]; return c; };
+    let c = shove(s); if (Math.hypot(c[0] - x0, c[1] - z0) < go * 0.4) { const q = shove(-s); if (Math.hypot(q[0] - x0, q[1] - z0) > Math.hypot(c[0] - x0, c[1] - z0)) c = q; }
+    pa.pos.x = c[0]; pa.pos.z = c[1]; if (!(this.shovedT > G.t - 2)) { this.shovedT = G.t; if (G.audio && G.audio.ok) G.audio.play('bag', { pos: { x: pa.pos.x, y: pa.pos.y + 1, z: pa.pos.z }, vol: 0.9 }); } if (pa.danger) pa.danger.start('clyde');
+    // (against a wall, say: it's the one that gives)
+    const ax = this.pos.x - pa.pos.x, az = this.pos.z - pa.pos.z, e = Math.hypot(ax, az); if (e < r - 0.06) { const k = (r - 0.06 - e), bx = e > 1e-3 ? ax / e : -fz * s, bz = e > 1e-3 ? az / e : fx * s; if (where === 'floor') this.move(bx * k, bz * k); }
   }
   // the player's reaction to seeing it: a breath in, a flinch
   react(dt, s) {

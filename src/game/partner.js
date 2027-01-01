@@ -700,7 +700,7 @@ export class Partner {
     }
   }
   command(id) {
-    const p = G.player; heardYouSpeak(this);
+    const p = G.player; heardYouSpeak(this); this.danger.heedT = G.t + 3; // (what you've just told him counts for a moment, whatever's coming; then he looks after himself again)
     if (id === 'talk') { this.smallTalk(); return; }
     if (id === 'follow') {
       this.setMode('follow'); this.closeUntil = G.t + CLOSE_SECS; this.searchCool = 20;
@@ -767,6 +767,7 @@ export class Partner {
     this.mode = m; this.path = null; this.pi = 0; this.stuckT = 0; this.hideHere = false; this.moving = false;
     if (m !== 'check' && m !== 'return') this.careful = false;
     if (m === 'follow') { this.way = null; this.outR = null; this.outStand = null; }
+    if (m !== 'flee' && this.danger) this.danger.off(); // (off at something else, by your order or his own: then he isn't getting away from it, and the next time it comes he has to know that)
   }
 
   // ================= start, respawn, being caught =================
