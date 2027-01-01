@@ -256,15 +256,15 @@ function displays(floor, B) {
   B.box('desk_dark', X + 0.02, 1.02, board, 0.04, 1.76, 2.8); B.plane(new THREE.MeshStandardMaterial({ map: el, color: 0x7d7a72, roughness: 0.9 }), X + 0.042, 1.9, board, 2.72, 1.68, R90);
   for (const [z, k] of [[24.3, 'art1'], [25.5, 'art2'], [26.7, 'art3']]) P.frame(B, X + 0.015, 1.7, z, -R90, 0.62, 0.86, k);
 }
-// what the company says it stands for, a board 2.8 m wide. (x, y, z): its middle, on the face of the wall; ry: the way it faces, 0 or half a turn
-export function valuesBoard(B, x, y, z, ry) {
+// what the company says it stands for, a board 2.8 m wide, k times that. (x, y, z): its middle, on the face of the wall; ry: the way it faces, 0 or half a turn
+export function valuesBoard(B, x, y, z, ry, k = 1) {
   const val = canvasTex(1024, 640, (c, w, h) => {
     c.fillStyle = '#27333a'; c.fillRect(0, 0, w, h);
     const q = mulberry32(45); for (let i = 0; i < 400; i++) { c.fillStyle = `rgba(${q() < 0.5 ? '255,255,255' : '0,0,0'},${q() * 0.03})`; c.fillRect(q() * w, q() * h, 20 + q() * 200, 1 + q() * 4); }
     c.fillStyle = '#e0d9c6'; c.textAlign = 'center'; c.font = '300 88px Helvetica Neue, Arial'; ['WE CARE.', 'WE LISTEN.', 'WE COVER YOU.'].forEach((s, i) => c.fillText(s, w / 2, 190 + i * 130));
     c.fillStyle = '#a49c86'; c.fillRect(w / 2 - 70, 520, 140, 3); c.font = '26px Helvetica Neue, Arial'; c.fillText('HAVERLY MUTUAL', w / 2, 572);
   });
-  const o = Math.cos(ry); B.box('desk_dark', x, y - 0.88, z + o * 0.02, 2.8, 1.76, 0.04); B.plane(new THREE.MeshStandardMaterial({ map: val, roughness: 0.7 }), x, y, z + o * 0.042, 2.72, 1.68, ry);
+  const o = Math.cos(ry); B.box('desk_dark', x, y - 0.88 * k, z + o * 0.02, 2.8 * k, 1.76 * k, 0.04); B.plane(new THREE.MeshStandardMaterial({ map: val, roughness: 0.7 }), x, y, z + o * 0.042, 2.72 * k, 1.68 * k, ry);
 }
 
 export function dressWing(floor, B, g) {

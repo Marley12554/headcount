@@ -822,7 +822,7 @@ export class Exterior {
     for (const z of [36.9, 39.3, 41.7]) B.box('wall_conc', 38.6, UNDER - 0.3, z, 17.7, 0.3, 0.34); // the beams under it
     for (const [x, z] of BACK_POSTS) { B.box('wall_conc', x, 0, z, 0.46, UNDER - 0.3, 0.46); B.box('yellow_metal', x, 0.02, z, 0.49, 1.1, 0.49); this.box(x - 0.25, z - 0.25, x + 0.25, z + 0.25, UNDER); }
     B.box('ce_conc', 24, BACK_Y - 0.2, 39.14, 47.0, 0.24, 6.9);
-    for (const [x, z, w, d] of [[24, 42.62, 47.5, 0.24], [0.38, 39.1, 0.24, 6.8], [47.62, 39.1, 0.24, 6.8]]) B.box('facade', x, BACK_Y - 0.1, z, w, 0.5, d);
+    for (const [x, z, w, d] of [[24, 42.62, 47.5, 0.24], [0.38, 39.1, 0.24, 6.8], [47.62, 39.1, 0.24, 6.8]]) B.box('wall_conc', x, BACK_Y - 0.1, z, w, 0.5, d);
     for (const [x, z, w, h, d] of [[6.5, 39.6, 2.2, 1.0, 1.5], [20.5, 39.2, 1.6, 0.9, 1.6], [12.2, 38.6, 0.9, 0.7, 0.9], [37.5, 39.8, 2.2, 1.0, 1.5]]) {
       B.box('steel_dark', x, BACK_Y + 0.04, z, w + 0.1, 0.12, d + 0.1); B.box('painted_metal', x, BACK_Y + 0.16, z, w, h, d);
       for (let k = 0; k < 6; k++) B.box('steel_dark', x, BACK_Y + 0.28 + k * (h - 0.25) / 6, z + d / 2 + 0.004, w * 0.8, 0.05, 0.012);

@@ -345,7 +345,8 @@ export const lobby = {
       B.box('plastic_gray', TX - 0.42, 1.13, TZ, 0.17, 0.13, 0.19); B.box('black', TX - 0.42, 1.19, TZ - 0.096, 0.11, 0.012, 0.002); sign(B, 'TAKE YOUR BADGE', TX - 0.42, 1.235, TZ - 0.0965, Math.PI, 0.13, 0.02, { bg: '#16181a', fg: '#9aa3a8', font: 'bold 20px Arial' });
     }
     // what the company says it stands for, on the wall everybody signing in looks at
-    valuesBoard(B, 40.2, 2.25, 23.4, R180);
+    // (low enough that the rail along the counter's glass doesn't cross it from where you'd stand)
+    valuesBoard(B, 40.2, 1.72, 23.4, R180, 0.72);
     // the back counter and its cupboards under it (east of the staff door, clear of its swing)
     B.box('desk_dark', 40.2, 0, 23.09, 3.6, 0.9, 0.6); B.box('laminate', 40.2, 0.9, 23.07, 3.7, 0.04, 0.66);
     g.rasterBox(38.35, 22.74, 42.05, 23.4, 1.0);
@@ -358,8 +359,8 @@ export const lobby = {
     P.desk(B, g, 46.98, 17.2, R90, { seed: 41 }); P.chair(B, g, 46.1, 17.25, -R90 + 0.25, { seed: 41 });
     P.desk(B, g, 46.98, 19.9, R90, { seed: 42 }); P.chair(B, g, 46.05, 19.8, -R90 - 0.2, { seed: 42 });
     P.plant(B, g, 46.85, 22.8, { seed: 21 });
-    // visitors' chairs, backs to the east windows, clear of the gate at the counter's end
-    for (const z of [10.3, 11.0, 11.7]) P.chair(B, g, 47.0, z, R90);
+    // somewhere for visitors to wait to be fetched: a couch under the east windows, clear of the gate at the counter's end
+    P.couch(B, g, 46.98, 10.9, R90, { w: 2.0 });
     P.plant(B, g, 30.2, 13.25, { seed: 23 });
     // the gate in the counter: waist high, hung off the counter's end, opens away from you like any door
     {

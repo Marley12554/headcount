@@ -5,6 +5,15 @@ const [B, C, P, X] = [BASEMENT, CLAIMS, PEOPLE, EXEC].map(floorName), R = 'Recor
 // plain thing. Nothing clipped, nothing mysterious: it's strange because of what it says, not how it's put.
 // a page out of somebody's notepad: a heading, and what they wrote under it
 const jot = (by, ...pad) => ({ style: 'pad', by, hand: by === 'crew' ? 'Hand Crew' : 'Hand Plant', pad, html: pad.map((l, i) => (i ? `<p class="${by === 'crew' ? 'say' : 'it'}">${l}</p>` : `<h1>${l}</h1>`)).join('') });
+// floor 2 as the people who worked there had it on the wall: each room's own walls, to scale (levels/f11.js draws the real ones).
+// [west, north, east, south, name, red for the rooms that were closed in; name alone: no walls round it]
+const PLAN2 = `<div style="position:relative;height:380px;border:2px solid #222;margin-top:8px;font-family:Arial;font-size:11.5px;line-height:1.15;font-weight:bold">${[
+  [0, 0, 6, 6.5, 'Office'], [6, 0, 12, 6.5, 'Office'], [12, 0, 18, 6.5, 'Copy, mail'], [18, 1.6, 30, 6.5, 'Reception', 2], [30, 0, 36, 6.5, 'Inter-<br>views'], [36, 0, 48, 10.5, 'Conference'],
+  [0, 12.5, 17, 17, 'Open office', 2], [18, 13, 30, 23.5, '<br>Elevators<br><br>\u25c2 Stair A'], [32, 10.5, 48, 23.5, 'Offices<br>(being refitted)'], [0, 23.5, 16, 23.6, ''], [5, 24.1, 16, 26, 'corridor', 2],
+  [0, 26.9, 5, 35.5, 'Stair<br>B \u25b8'], [8, 26.5, 12, 31.5, 'WC-1', 1], [12, 26.5, 16, 31.5, 'WC-2', 1], [16, 26.5, 20.5, 31.5, 'WC-3', 1], [20.5, 27.5, 29.5, 31.5, 'Kitchen', 2], [29.4, 26.5, 29.5, 31.5, ''],
+  [32, 26.5, 40, 32.5, 'Records'], [40, 26.5, 48, 32.5, 'Supplies'], [32, 32.5, 48, 43, 'Training'], [7, 35.5, 31, 40, 'Claims support', 2], [18.7, 23.7, 31, 26, '\u25cf YOU ARE HERE', 2],
+].map(([x0, z0, x1, z1, t, k]) => `<div style="position:absolute;box-sizing:border-box;left:${(x0 / 0.48).toFixed(1)}%;top:${(z0 / 0.43).toFixed(1)}%;width:${((x1 - x0) / 0.48).toFixed(1)}%;height:${((z1 - z0) / 0.43).toFixed(1)}%;padding:${k === 1 ? '3px 1px' : '3px'};${k === 2 ? '' : 'border:2px solid #222;'}${k === 1 ? 'font-size:10.5px;background:rgba(150,30,25,.12)' : ''}${z1 - z0 > 10 && x0 === 18 ? 'text-align:center' : ''}">${t}</div>`).join('')}</div>
+`;
 // what you came for: one particular file, and you keep it (levels/f11.js)
 export const PROOF = { id: 'sessionfile', name: 'Session file', desc: 'The wellbeing session file for Carla Brandt. This is the proof.' };
 // Every document in the building. html is rendered on the paper overlay.
@@ -137,19 +146,7 @@ export const NOTES = {
   f11_evac: {
     style: 'print', paper: 'map',
     html: `<h1>Floor ${P} Evacuation Plan</h1>
-<div style="position:relative;height:300px;border:2px solid #222;margin-top:8px;font-family:Arial;font-size:14px;font-weight:bold">
- <div style="position:absolute;box-sizing:border-box;left:38%;top:36%;width:24%;height:30%;border:2px solid #222;text-align:center;padding-top:30px">CORE<br>Stair A ◂</div>
- <div style="position:absolute;box-sizing:border-box;left:0;top:75%;width:10%;height:25%;border:2px solid #222;border-left:0;border-bottom:0;padding:4px">Stair B ▸</div>
- <div style="position:absolute;box-sizing:border-box;left:4%;top:4%;width:30%;height:24%;border:2px solid #222;padding:4px">Open office</div>
- <div style="position:absolute;box-sizing:border-box;left:66%;top:4%;width:30%;height:24%;border:2px solid #222;padding:4px">Open office</div>
- <div style="position:absolute;box-sizing:border-box;left:17%;top:73%;width:8.5%;height:19%;border:2px solid #222;padding:3px 2px;font-size:12px;background:rgba(150,30,25,.12)">WC-1</div>
- <div style="position:absolute;box-sizing:border-box;left:25.5%;top:73%;width:8.5%;height:19%;border:2px solid #222;padding:3px 2px;font-size:12px;background:rgba(150,30,25,.12)">WC-2</div>
- <div style="position:absolute;box-sizing:border-box;left:34%;top:73%;width:8.5%;height:19%;border:2px solid #222;padding:3px 2px;font-size:12px;background:rgba(150,30,25,.12)">WC-3</div>
- <div style="position:absolute;box-sizing:border-box;left:12%;top:65%;width:26%;height:7%;border-bottom:1px dashed #222;padding:2px">corridor</div>
- <div style="position:absolute;box-sizing:border-box;left:66%;top:72%;width:30%;height:24%;border:2px solid #222;padding:4px">Training</div>
- <div style="position:absolute;box-sizing:border-box;left:40%;top:66.5%;font-size:14px;font-weight:bold">● YOU ARE HERE</div>
-</div>
-<p style="font-size:13px;margin-top:6px">WC = Wellbeing Conversation rooms. Rev. 03/2023.</p>`,
+${PLAN2}<p style="font-size:13px;margin-top:6px">WC = Wellbeing Conversation rooms. Rev. 03/2023.</p>`,
   },
   f11_clip: {
     style: 'log', paper: 'clip',
