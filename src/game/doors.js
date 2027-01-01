@@ -319,7 +319,7 @@ export class Door {
         const x = this.hx + ca * u + sa * off, z = this.hz - sa * u + ca * off;
         const sx = Math.floor(x * 5), sz = Math.floor(z * 5);
         if (!g.in(sx, sz)) continue; // outside the building: the exterior's business
-        if (g.blockedAt(sx, sz)) return true;
+        if (g.blockedAt(sx, sz) || g.top[g.si(sx, sz)] > 0.02) return true; // (you step over a pallet; a door doesn't)
       }
       return false;
     };

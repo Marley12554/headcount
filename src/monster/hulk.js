@@ -199,7 +199,8 @@ export class Hulk {
     const w = tv2.copy(pole).addScaledVector(u, -pole.dot(u)).normalize(); mid.copy(a).addScaledVector(u, l1 * c).addScaledVector(w, l1 * s); end.copy(a).addScaledVector(u, d); return mid;
   }
   ground(x, y, z) { // how high the floor is under there (the stairs: the step nearest where it's going)
-    const mo = G.monster; if (!mo || !mo.brain || mo.brain.where !== 'stair') return this.root.position.y;
+    const mo = G.monster; if (mo && mo.brain && mo.brain.where === 'floor' && mo.floor) return mo.pos.y + mo.floor.grid.topAt(x, z, 0.1);
+    if (!mo || !mo.brain || mo.brain.where !== 'stair') return this.root.position.y;
     for (let h = 0.5; h > -0.7; h -= 0.05) if (stairSolid(x, y + h - 0.05, z) && !stairSolid(x, y + h, z)) return y + h; return y;
   }
   land(L, gait, sp, force) {

@@ -505,7 +505,7 @@ function haverlyOffice(floor, B, g, r) {
   for (let i = 0; i < 5; i++) {
     const bx = 37.4 + r() * 0.9, lie = r() < 0.4, bz = 6.1 + r() * 1.3; r(); const ry = r() * 3;
     B.cyl('bottle_c', bx, lie ? 0.035 : 0.12, bz, 0.035, 0.035, 0.24, 10, lie ? Math.PI / 2 : 0, ry);
-    g.rasterBox(bx - 0.14, bz - 0.14, bx + 0.14, bz + 0.14, 0.24, { occ: false });
+    g.rasterBox(bx - 0.14, bz - 0.14, bx + 0.14, bz + 0.14, 0.24, { occ: false, step: false });
   }
   sofa(B, g, 46.9, 4.6, FW, { w: 2.4, mat: 'leather_blk' });
   B.box('blanket', 46.75, 0.44, 4.4, 0.8, 0.06, 1.7, 0.1, 0, 0.08);

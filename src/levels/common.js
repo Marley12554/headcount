@@ -260,7 +260,7 @@ export function janitorCloset(floor, B, g, { seed = 1 } = {}) {
   B.cyl('steel', mx, 0.95, 17.6 + 0.06, 0.018, 0.018, 0.2, 10, Math.PI / 2);
   B.cyl('steel', mx, 0.9, 17.6 + 0.15, 0.016, 0.016, 0.1, 10);
   B.cyl('steel_dark', mx, 1.2, 17.6 + 0.03, 0.01, 0.01, 0.5, 6); // pipe up the wall
-  g.rasterBox(22.6, 17.6, 23.26, 18.26, 0.3, { occ: false });
+  g.rasterBox(22.6, 17.6, 23.26, 18.26, 0.3, { occ: false, step: false });
   P.bucket(B, g, 23.75, 18.0);
   B.cyl('steel_dark', 23.9, 0.75, 18.0, 0.012, 0.012, 1.3, 6, 0, 0, 0.12); // mop handle, resting in the bucket
   bookshelfAt(B, g, 25.1, 19.6, Math.PI / 2, 2.4, seed * 3 + 1);

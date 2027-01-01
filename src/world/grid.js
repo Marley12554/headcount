@@ -4,6 +4,7 @@ import * as THREE from 'three';
 
 export const SUB = 5;
 export const SS = 1 / SUB;
+export const STEP = 0.345; // as high as anybody steps up without climbing
 
 // kinds
 export const K = {
@@ -39,9 +40,11 @@ export class FloorGrid {
     const N = this.SW * this.SH;
     this.k = new Uint8Array(N);
     this.mv = new Uint8Array(N); // movement block
+    this.top = new Float32Array(N); // how high you stand on what's there: something low enough to step up on (STEP), else 0
     this.lo0 = new Float32Array(N).fill(1); this.hi0 = new Float32Array(N).fill(0);
     this.lo1 = new Float32Array(N).fill(1); this.hi1 = new Float32Array(N).fill(0);
     this.ol0 = new Float32Array(N).fill(1); this.oh0 = new Float32Array(N).fill(0); // occlusion interval (single)
+    this.topSurf = new Map(); // what that sounds like, where it isn't what the floor does
     this.rend = new Uint8Array(N); // renders faces
     this.dyn = []; // dynamic blockers (doors etc) : objects with intersectSeg / collide
     this.cellMat = new Array(this.W * this.Hc).fill(0); // wall material id per cell
@@ -60,7 +63,7 @@ export class FloorGrid {
   setSub(sx, sz, kind, iv, { mv = 1, occ = true, rend = true } = {}) {
     if (!this.in(sx, sz)) return;
     const i = this.si(sx, sz);
-    this.k[i] = kind; this.mv[i] = mv ? 1 : 0; this.rend[i] = rend ? 1 : 0;
+    this.k[i] = kind; this.mv[i] = mv ? 1 : 0; this.rend[i] = rend ? 1 : 0; this.top[i] = 0;
     this.lo0[i] = iv[0] ? iv[0][0] : 1; this.hi0[i] = iv[0] ? iv[0][1] : 0;
     this.lo1[i] = iv[1] ? iv[1][0] : 1; this.hi1[i] = iv[1] ? iv[1][1] : 0;
     if (occ === true && iv[0]) {
@@ -171,7 +174,9 @@ export class FloorGrid {
   }
 
   // rasterize a prop footprint (world coords relative to floor). subcells whose centers lie inside.
-  rasterBox(x0, z0, x1, z1, h, { mv = 1, occ = true, kind = K.PROP, y0 = 0 } = {}) {
+  // Anything standing on the floor and no higher than a step isn't in the way: you step up on it and over it (and so do Clyde and it). surf: what it sounds like underfoot
+  // step: false is for the few low things nobody could put a foot on (a stuffed bag, a bottle)
+  rasterBox(x0, z0, x1, z1, h, { mv = 1, occ = true, kind = K.PROP, y0 = 0, step = true, surf = null } = {}) {
     let sx0 = Math.ceil(x0 * SUB - 0.5 + 1e-4), sx1 = Math.floor(x1 * SUB - 0.5 - 1e-4);
     let sz0 = Math.ceil(z0 * SUB - 0.5 + 1e-4), sz1 = Math.floor(z1 * SUB - 0.5 - 1e-4);
     // a box thinner than a cell that misses every cell centre (a glass panel, a rail) still has to block:
@@ -182,7 +187,9 @@ export class FloorGrid {
       if (!this.in(sx, sz)) continue;
       const i = this.si(sx, sz);
       if (this.k[i] !== K.EMPTY && this.k[i] !== K.PROP) continue;
-      this.k[i] = kind; this.mv[i] = mv ? 1 : 0; this.rend[i] = 0;
+      const was = this.k[i] === K.PROP && this.mv[i], low = mv && step && kind === K.PROP && !was && y0 <= Math.max(0.02, this.top[i] + 0.02) && y0 + h <= STEP && y0 + h > 0.02;
+      this.top[i] = low ? Math.max(this.top[i], y0 + h) : 0; if (low && surf) this.topSurf.set(i, surf);
+      this.k[i] = kind; this.mv[i] = mv && !low ? 1 : 0; this.rend[i] = 0;
       this.lo0[i] = y0; this.hi0[i] = y0 + h; this.lo1[i] = 1; this.hi1[i] = 0;
       if (occ) { this.ol0[i] = y0; this.oh0[i] = y0 + h; } else { this.ol0[i] = 1; this.oh0[i] = 0; }
     }
@@ -194,8 +201,14 @@ export class FloorGrid {
       if (!this.in(sx, sz)) continue;
       const i = this.si(sx, sz);
       if (this.k[i] !== K.PROP) continue;
-      this.k[i] = K.EMPTY; this.mv[i] = 0; this.lo0[i] = 1; this.hi0[i] = 0; this.ol0[i] = 1; this.oh0[i] = 0;
+      this.k[i] = K.EMPTY; this.mv[i] = 0; this.top[i] = 0; this.lo0[i] = 1; this.hi0[i] = 0; this.ol0[i] = 1; this.oh0[i] = 0;
     }
+  }
+  // how high what's underfoot is at x, z: the highest of it within r (you're up as soon as some of your foot is on it)
+  topAt(x, z, r = 0.14) {
+    let t = 0;
+    for (let sz = Math.floor((z - r) * SUB); sz <= Math.floor((z + r) * SUB); sz++) for (let sx = Math.floor((x - r) * SUB); sx <= Math.floor((x + r) * SUB); sx++) if (this.in(sx, sz)) t = Math.max(t, this.top[this.si(sx, sz)]);
+    return t;
   }
   // is a world-rect free of movement blockers?
   boxFree(x0, z0, x1, z1) {
@@ -495,7 +508,7 @@ export class FloorGrid {
         if (st[ni] === gen + 1) continue;
         const ex = extra ? extra(nx, nz) : 0;
         if (ex >= 1e6) continue; // (shut to this walker: a locked door it knows of)
-        const ng = gs[c] + cost + (this.clear[ni] < 4 ? 0.4 : 0) + ex;
+        const ng = gs[c] + cost + (this.clear[ni] < 4 ? 0.4 : 0) + (this.top[ni] > 0.05 ? 0.5 : 0) + ex; // (round something lying there, if that's as easy)
         if (st[ni] !== gen || ng < gs[ni]) { gs[ni] = ng; par[ni] = c; st[ni] = gen; push(ni, ng + h(ni)); }
       }
     }

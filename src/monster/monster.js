@@ -222,7 +222,9 @@ export class Monster {
       const want = Math.atan2(b.look.x - this.pos.x, b.look.z - this.pos.z);
       if (Math.abs(angDiff(this.yaw, want)) > 0.9) this.yaw = dampAngle(this.yaw, want, 2.2, dt);
     }
-    b.root.position.copy(this.pos); b.root.rotation.y = this.yaw; b.mode = this.mode; b.hunting = B.plan === 'hunt' || this.state === 'kill' || this.state === 'take';
+    // (over something low that's lying there its feet go up on it, hulk.js, and the rest of it with them)
+    this.lift = damp(this.lift || 0, B.where === 'floor' && this.floor ? this.floor.grid.topAt(this.pos.x, this.pos.z, 0.3) * 0.85 : 0, 9, dt);
+    b.root.position.copy(this.pos); b.root.position.y += this.lift; b.root.rotation.y = this.yaw; b.mode = this.mode; b.hunting = B.plan === 'hunt' || this.state === 'kill' || this.state === 'take';
     b.update(dt, false); b.headWorld(this.face);
     // drawn only where it could be seen from where you are (it's still there either way)
     const w = G.world, where = B.where;

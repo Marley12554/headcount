@@ -519,7 +519,7 @@ export function boxes(B, g, x, z, { n = 4, seed = 6, spread = 0.6, coll = true, 
     maxH = Math.max(maxH, b.top + h);
   }
   // each box blocks its own footprint, not the square round the whole pile
-  if (coll && g) for (const b of base) footAny(g, b.x, b.z, b.w, b.d, b.a, maxH);
+  if (coll && g) for (const b of base) footAny(g, b.x, b.z, b.w, b.d, b.a, maxH, { surf: 'raised' });
 }
 
 // chairs round a table: n of them evenly spaced and facing it, tucked in; with mess, one or two pushed
@@ -779,7 +779,7 @@ export function drywallStack(B, g, x, z, rot, { n = 12 } = {}) {
   B.box('plywood', 0, 0, 0, 2.4, 0.08, 1.2);
   for (let i = 0; i < n; i++) B.box('wall_reno_fin', 0, 0.08 + i * 0.016, 0, 2.4, 0.015, 1.2);
   B.pop();
-  foot(g, x, z, 2.4, 1.2, rot, 0.3, { occ: false });
+  foot(g, x, z, 2.4, 1.2, rot, 0.08 + n * 0.016, { occ: false, surf: 'wood' });
 }
 export function bucket(B, g, x, z) { B.cyl('plastic_beige', x, 0.2, z, 0.15, 0.13, 0.4, 12); if (g) g.rasterBox(x - 0.2, z - 0.2, x + 0.2, z + 0.2, 0.4, { occ: false }); }
 export function ladder(B, g, x, z, rot) {
@@ -820,5 +820,5 @@ export function pallet(B, g, x, z, rot, { y = 0 } = {}) {
   for (let i = 0; i < 5; i++) B.box('plywood', -0.48 + i * 0.24, 0.1, 0, 0.12, 0.03, 1.2);
   for (const s of [-0.5, 0, 0.5]) B.box('plywood', 0, 0, s, 1.2, 0.1, 0.1);
   B.pop();
-  footAny(g, x, z, 1.2, 1.2, rot, y + 0.13, { occ: false });
+  footAny(g, x, z, 1.2, 1.2, rot, y + 0.13, { occ: false, surf: 'wood' });
 }
