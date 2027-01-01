@@ -116,7 +116,7 @@ const once = (k, f) => {
 // while loading: every sheet the building uses, a piece at a time, with a breath (see game/inpieces.js) between pieces
 export async function warmSheets(breathe) {
   const list = listing = [];
-  try { for (const f of [noiseSheet, paintSheet, concreteSheet, asphaltSheet, paverSheet, stoneSheet, ceilingSheet, woodSheet, drywallSheet, carpetSheet]) f(); } finally { listing = null; }
+  try { for (const f of [noiseSheet, paintSheet, concreteSheet, asphaltSheet, paverSheet, stoneSheet, ceilingSheet, woodSheet, drywallSheet, carpetSheet, plainSheet, twillSheet, tickSheet]) f(); } finally { listing = null; }
   for (const [k, f] of list) {
     if (cache[k]) continue;
     let v = f();
@@ -161,6 +161,24 @@ export const concreteSheet = () => once('conc', function* () {
   yield;
   return { map: colorTex(k, w, h), normal: normalTex(H, w, h), size: 3, base: 0.76 };
 });
+
+// cloth, a sheet of it 20 to 30 cm across, woven thread by thread. plain: over one, under one (canvas, cotton); twill: over two,
+// each row one further along, and brushed up (wool); tick: a mattress's close twill, in stripes
+function* cloth(w, seed, { thread, twill = 0, fuzz = 0.1, slub = 0.1, stripe = null, size }) {
+  const k = new Float32Array(w * w), H = new Float32Array(w * w), g = white(w * w, seed), f = grain(w, w, 2, seed + 1), r = mulberry32(seed + 2), N = Math.round(w / thread), warp = [], weft = [];
+  for (let i = 0; i < N; i++) { warp.push((r() - 0.5) * slub); weft.push((r() - 0.5) * slub); } yield;
+  const warm = stripe ? new Float32Array(w * w) : null;
+  for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, a = x / w * N, b = y / w * N, m = Math.floor(a), n = Math.floor(b), up = twill ? ((m + n) % 4 + 4) % 4 < 2 : (m + n) % 2 === 0;
+    const e = up ? a - m - 0.5 : b - n - 0.5, l = up ? b - n - 0.5 : a - m - 0.5, hi = (1 - e * e * 3.2) * (1 - l * l * (twill ? 0.5 : 1.3)) * (1 + (up ? warp[m] : weft[n]) * 2);
+    H[i] = hi * 0.9 * (1 - fuzz) + f[i] * fuzz * 1.5; k[i] = (0.62 + 0.13 * hi + (up ? warp[m] : weft[n]) * 0.5 + f[i] * 0.1 * fuzz + g[i] * (0.05 + 0.1 * fuzz));
+    if (stripe) { const q = stripe(y / w); if (q) { k[i] *= 1 - 0.52 * q; warm[i] = -0.2 * q; } }
+  }
+  yield; return { map: colorTex(k, w, w, { warm }), normal: normalTex(H, w, w), size, base: 0.69 };
+}
+export const plainSheet = () => once('cplain', () => cloth(512, 71, { thread: 4, size: 0.24 }));
+export const twillSheet = () => once('ctwill', () => cloth(512, 75, { thread: 6.4, twill: 1, fuzz: 0.55, slub: 0.16, size: 0.26 }));
+export const tickSheet = () => once('ctick', () => cloth(512, 79, { thread: 4, twill: 1, fuzz: 0.05, size: 0.24, stripe: (x) => { const q = (x * 6) % 1; return (q > 0.36 && q < 0.54) || (q > 0.62 && q < 0.66) || (q > 0.24 && q < 0.28) ? 1 : 0; } }));
 
 // asphalt: stones of many sizes and greys packed in dark binder
 export const asphaltSheet = () => once('asph', function* () {

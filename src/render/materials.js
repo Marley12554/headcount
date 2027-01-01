@@ -49,9 +49,10 @@ function surf(sheet, color, { rough = 0.85, metal = 0, bump = 1, ...lay } = {}) 
 }
 const paint = (color, o) => surf(S.paintSheet(), color, { rough: 0.92, bump: 0.5, world: true, dirt: 0.3, wall: 1, ...o });
 export const concrete = (color, o) => conc(color, o);
-const conc = (color, o) => surf(S.concreteSheet(), color, { rough: 0.94, bump: 0.55, world: true, dirt: 0.7, ...o });
+const conc = (color, o) => surf(S.concreteSheet(), color, { rough: 0.94, bump: 0.55, world: true, dirt: 0.7, fine: true, ...o });
 // the same wall with its bottom 1.25 m painted, a colour for each side of a floor (see dado in antitile.js)
 const dado = (make, wall, color, o) => { const a = new THREE.Color(wall), b = new THREE.Color(color); return make(wall, { ...o, dadoH: 1.25, dado: [b.r / a.r, b.g / a.g, b.b / a.b] }); };
+const soft = (sheet, color, o) => { const m = surf(sheet, color, { rough: 1, bump: 0.8, cloth: true, ...o }); m.side = THREE.DoubleSide; return m; };
 const ceil = (color, o, smooth) => surf(S.ceilingSheet(!smooth), color, { rough: 1, bump: 0.6, grid: [2, 2], shade: 0.035, dirt: 0.22, leak: 0.5, ...o });
 const wood = (color, o) => surf(S.woodSheet(), color, { rough: 0.5, bump: 0.5, shade: 0.12, dirt: 0.15, joint: 0.004, ...o });
 // the lobby's polished stone: slabs cut from one long sheet, thin joints, a little dulled by dust
@@ -181,6 +182,13 @@ const defs = {
   chair: () => fromSet(T.fabric('chair', '#2c2f33', { seed: 72 }), { rough: 1 }),
   leather: () => std({ color: 0x1e1410, roughness: 0.45 }),
   couch: () => fromSet(T.fabric('couch', '#4b4641', { seed: 73 }), { rough: 1 }),
+  // bedding and the like (world/soft.js): uv in metres
+  ticking: () => soft(S.tickSheet(), '#7f7561', { dirt: 1, leak: 1.4 }),
+  ticking_cord: () => soft(S.plainSheet(), '#6d6656', { dirt: 0.8 }),
+  pillowcase: () => soft(S.plainSheet(), '#8a8474', { dirt: 0.9, leak: 1.6 }),
+  canvas_cot: () => soft(S.plainSheet(), '#4a4a36', { dirt: 0.7 }),
+  wool: () => soft(S.twillSheet(), '#57584f', { dirt: 0.55, bump: 1.1 }),
+  wool_band: () => soft(S.twillSheet(), '#2b2f38', { dirt: 0.4, bump: 1.1 }),
   paper: () => std({ color: 0xd8d4c8, roughness: 0.9 }),
   cardboard: () => fromSet(T.plywood('card', { seed: 74 }), { color: 0xcfa874, rough: 0.95 }),
   plywood: () => fromSet(T.plywood('ply', { seed: 75 }), { rough: 0.9 }),

@@ -11,6 +11,7 @@ import { lowWays } from '../world/shutter.js';
 import { sign, wait, note } from '../game/things.js';
 import { slatTex } from './lobby.js';
 import * as P from '../world/props.js';
+import { cot } from '../world/soft.js';
 
 const N = Math.PI, S = 0, W = -Math.PI / 2, EE = Math.PI / 2;
 export const WAY = { x: 47.6, z0: 29, z1: 33, z: 31, top: 3.2, ajar: 0.12 }; // the shutter's opening; ajar: how far up it's stuck when you arrive
@@ -168,9 +169,11 @@ export function buildBay(floor, B, g) {
   P.chair(B, g, 33.95, 31.35, EE + 0.25);
   P.filing(B, g, 31.0, 28.9, N, { h: 1.3 }); P.filing(B, g, 31.45, 28.9, N, { h: 1.3 });
   // behind the partition: somebody has been sleeping here
-  B.box('steel_dark', 33.9, 0.3, 34.98, 1.95, 0.04, 0.72); for (const [x, z] of [[33.0, 34.68], [34.8, 34.68], [33.0, 35.28], [34.8, 35.28]]) B.box('steel_dark', x, 0, z, 0.04, 0.3, 0.04);
-  B.box('fabric_blue', 33.9, 0.34, 34.98, 1.9, 0.09, 0.7); B.box('fabric_blue', 34.55, 0.43, 34.98, 0.4, 0.09, 0.5, 0.05); g.rasterBox(32.92, 34.62, 34.88, 35.38, 0.55);
-  B.box('desk_dark', 35.05, 0, 33.3, 0.5, 0.5, 0.5); g.rasterBox(34.8, 33.05, 35.3, 33.55, 0.5); // a crate for a table
+  B.push(33.9, 0, 34.98); cot(B, { seed: 3 }); B.pop(); g.rasterBox(32.92, 34.62, 34.88, 35.38, 0.55);
+  // a slatted crate for a table: boards with gaps, held by a post in each corner
+  B.push(35.05, 0, 33.3, 0.06); for (const a of [-1, 1]) for (const b of [-1, 1]) B.box('desk', a * 0.215, 0.005, b * 0.215, 0.04, 0.475, 0.04);
+  for (let i = 0; i < 4; i++) { const y0 = 0.02 + i * 0.116; for (const s of [-1, 1]) { B.box('desk', 0, y0, s * 0.243, 0.5, 0.096, 0.014); B.box('desk', s * 0.243, y0, 0, 0.014, 0.096, 0.472); } B.box('desk', 0, 0.48, -0.188 + i * 0.1253, 0.5, 0.016, 0.112, (i % 2 ? 1 : -1) * 0.004); }
+  B.pop(); g.rasterBox(34.8, 33.05, 35.3, 33.55, 0.5); // a crate for a table
   // a battery lantern on the crate, and a battery light on the wall by the ways out. Neither needs the building
   B.cyl('plastic_dark', 35.05, 0.53, 33.3, 0.09, 0.1, 0.06, 16); B.cyl('em_lamp', 35.05, 0.64, 33.3, 0.06, 0.06, 0.16, 16); B.cyl('plastic_dark', 35.05, 0.74, 33.3, 0.08, 0.06, 0.05, 16);
   floor.fixture({ x: 34.85, y: 0.95, z: 33.35, color: 0xffd9a0, intensity: 7, dist: 7, on: true, flicker: 'steady' });

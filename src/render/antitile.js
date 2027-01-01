@@ -70,6 +70,23 @@ float brH(vec2 p, out vec2 id, out float e) {
 vec2 brId, brSlope; float brE, brF;
 `;
 
+// within arm's reach a sheet laid out 3 m wide is a blur: from there on it's read again much smaller, over the top, and its own coarse
+// relief lies down. (Nothing more is read further off)
+const FINE = `
+  float atNr = 1.0 - smoothstep(2.0, 5.0, length(vAtW - cameraPosition));
+  vec2 atFu = mat2(0.92, 0.39, -0.39, 0.92) * atUv * 5.7; vec2 atFx = mat2(0.92, 0.39, -0.39, 0.92) * atDx * 5.7, atFy = mat2(0.92, 0.39, -0.39, 0.92) * atDy * 5.7;
+  if (atNr > 0.0) {
+    // (only its grain, not its clouds: those would come round every foot or so)
+    float atGr = textureGrad(map, atFu, atFx, atFy).g / max(textureGrad(map, atFu, atFx * 40.0 + 0.03, atFy * 40.0 + 0.03).g, 0.05) - 1.0;
+    // and the air holes get their rims back: where the blur falls past halfway is where the edge was
+    float atV = sampledDiffuseColor.g * 1.84, atHole = 1.0 - smoothstep(0.62, 0.71, atV + atGr * 0.16);
+    diffuseColor.rgb *= mix(1.0, (1.0 + atGr * 1.2) * (1.0 - 0.42 * atHole) * (1.0 + 0.5 * (clamp(atV, 0.8, 1.2) - 1.0)) / max(atV, 0.3), atNr);
+  }
+`;
+const FINE_N = `
+  if (atNr > 0.0) { vec3 atFn = textureGrad(normalMap, atFu, atFx, atFy).xyz * 2.0 - 1.0; mapN.xy = mapN.xy * (1.0 - 0.8 * atNr) + atFn.xy * mat2(0.92, 0.39, -0.39, 0.92) * 0.4 * atNr; }
+`;
+
 const LAY = {
   // (see BRICK) the eye looks down into the joints: the point it really meets is found by walking along its line of
   // sight, near by only; further off the slopes and then the joints fade out before they could flicker
@@ -142,6 +159,12 @@ const LAY = {
   ${o.board ? 'atUv = vec2(atHand < 0.0 ? 1.0 - atFr.x : atFr.x, atFr.y) * atK; if (atHand < 0.0) { atDx.x = -atDx.x; atDy.x = -atDy.x; }' : 'float atFl = atCell.w < 0.5 ? -1.0 : 1.0; atUv = vec2(atFr.x * atFl, atFr.y * (0.85 + 0.35 * atCell.y)) * atK + atCell.xy * 5.0; atDx.x *= atFl; atDy.x *= atFl;'}
   ${o.board ? '' : `{ float t = atP.y, k = atCell.z * 40.0; atUv.x += (sin(t * 1.31 + k) * 0.034 + sin(t * 2.9 + k * 1.7) * 0.013 + sin(atFr.x * 7.0 + k * 0.6) * 0.03) / ${f(o.size[0])}; }`}
   atJoint = max(atLine((0.5 - abs(atFr.x - 0.5)) * ${f(o.plank[0])}, ${f(o.joint)}), atLine((0.5 - abs(atFr.y - 0.5)) * ${f(o.plank[1])}, ${f(o.joint)}));`,
+  // cloth cut and sewn into something: its uv is metres of itself, and its dirt and stains are where they are on it, not in the building
+  cloth: (o) => `
+  atP = vMapUv; atQ = vMapUv; atUp = 1.0; atA = texture(atNoise, atQ * 0.31 + 0.17);
+  atB = (texture(atNoise, mat2(0.8, 0.6, -0.6, 0.8) * atQ * 0.93 + 0.43) + texture(atNoise, mat2(0.28, -0.96, 0.96, 0.28) * atQ * 0.67 + 0.09) - 1.0) * 0.72 + 0.5;
+  atTuv = vMapUv / vec2(${f(o.size[0])}, ${f(o.size[1])}); atDx = dFdx(atTuv); atDy = dFdy(atTuv); atUv = atTuv;
+  vec4 atCell = vec4(0.5);`,
   // one whole thing with its own uv (a door): each takes its grain from a different part of the sheet
   thing: () => `
   atTuv = vMapUv; atDx = dFdx(vMapUv); atDy = dFdy(vMapUv); vec4 atCell = atHash(floor(vAtO.xz * 3.0 + vAtO.y));
@@ -267,11 +290,11 @@ function overlay(o) {
 export function antiTile(m, o) {
   if (!m || !m.map || m.userData.antiTile) return m;
   m.userData.antiTile = true;
-  const lay = ['brick', 'world', 'grid', 'slab', 'plank', 'thing'].find((k) => o[k]) || 'world';
+  const lay = ['brick', 'world', 'grid', 'slab', 'plank', 'cloth', 'thing'].find((k) => o[k]) || 'world';
   const size = Array.isArray(o.size) ? o.size : [o.size || 1, o.size || 1];
   nums = [];
   const body = PLACE + LAY[lay]({ ...o, size }) + '\n', over = overlay(o), vals = nums;
-  const key = 'at:' + lay + (o.still ? ':still:' : ':') + body + over;
+  const key = 'at:' + lay + (o.still ? ':still' : '') + (o.fine ? ':fine:' : ':') + body + over;
   const prev = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     if (prev) prev(sh, r);
@@ -291,10 +314,10 @@ export function antiTile(m, o) {
     const C = THREE.ShaderChunk;
     sh.fragmentShader = (o.still ? '#define AT_STILL\n' : '') + sh.fragmentShader
       .replace('#include <common>', `#include <common>\nuniform float atU[${vals.length}];\n` + HEAD + (lay === 'brick' ? BRICK : o.pour || o.extra ? 'vec2 brSlope;\n' : '') + (obj ? 'flat varying vec3 vAtO;\n' : ''))
-      .replace('#include <map_fragment>', body + C.map_fragment.replace('texture2D( map, vMapUv )', 'textureGrad( map, atUv, atDx, atDy )').replace('diffuseColor *= sampledDiffuseColor;', 'diffuseColor.rgb *= sampledDiffuseColor.rgb;') + over)
+      .replace('#include <map_fragment>', body + C.map_fragment.replace('texture2D( map, vMapUv )', 'textureGrad( map, atUv, atDx, atDy )').replace('diffuseColor *= sampledDiffuseColor;', 'diffuseColor.rgb *= sampledDiffuseColor.rgb;') + (o.fine ? FINE : '') + over)
       .replace('#include <roughnessmap_fragment>', C.roughnessmap_fragment + '\nroughnessFactor = clamp(roughnessFactor + atRough * (atRough > 0.0 ? 1.0 - roughnessFactor : roughnessFactor), 0.05, 1.0);\n')
       .replace('#include <normal_fragment_begin>', C.normal_fragment_begin.replace(/#if defined\( USE_NORMALMAP \)\s*vNormalMapUv/, '#if defined( USE_NORMALMAP )\n\t\t\tatTuv'))
-      .replace('#include <normal_fragment_maps>', C.normal_fragment_maps.replaceAll('texture2D( normalMap, vNormalMapUv )', 'textureGrad( normalMap, atUv, atDx, atDy )')
+      .replace('#include <normal_fragment_maps>', C.normal_fragment_maps.replaceAll('texture2D( normalMap, vNormalMapUv )', 'textureGrad( normalMap, atUv, atDx, atDy )').replace('mapN.xy *= normalScale;', (o.fine ? FINE_N : '') + 'mapN.xy *= normalScale;')
         // no two slabs are laid quite level: each catches the light at its own hair's breadth of an angle
         + (lay === 'slab' ? '\nnormal = normalize(normal + mat3(viewMatrix) * (atCell.zwx - 0.5) * 0.014);\n' : '')
         + (lay === 'brick' || o.pour || o.extra ? '\nif (atUp > 0.5) normal = normalize(normal + mat3(viewMatrix) * vec3(-brSlope.x, 0.0, -brSlope.y));\n' : ''));
