@@ -21,12 +21,12 @@ function bloomIR(ctx, sec = 0.2) {
   b.copyToChannel(x, 1); return b;
 }
 // the shaft: walls 3.8 and 7.8 m apart, a landing every 4 m, a lid on top. Hard returns first, each a little duller, then the tail
-export function shaftIR(ctx, sec = 3) {
+export function shaftIR(ctx, sec = 4) {
   const sr = ctx.sampleRate, n = Math.floor(sr * sec), b = ctx.createBuffer(2, n, sr);
-  const HITS = [[11, 0.8, -0.6], [17, 0.6, 0.7], [23, 0.72, 0.1], [34, 0.5, -0.5], [47, 0.62, 0.4], [70, 0.44, -0.2], [94, 0.4, 0.3], [118, 0.27, -0.4], [141, 0.24, 0.5], [188, 0.15, 0]];
+  const HITS = [[11, 0.8, -0.6], [17, 0.6, 0.7], [23, 0.72, 0.1], [34, 0.5, -0.5], [47, 0.62, 0.4], [70, 0.44, -0.2], [94, 0.4, 0.3], [118, 0.27, -0.4], [141, 0.3, 0.5], [188, 0.34, 0], [262, 0.24, -0.3], [372, 0.17, 0.3]];
   for (let c = 0; c < 2; c++) {
     const d = b.getChannelData(c); let s = 0;
-    for (let i = 0; i < n; i++) { const t = i / sr, k = 0.55 * Math.exp(-t / 0.7) + 0.07; s += (Math.random() * 2 - 1 - s) * k; d[i] = s * 0.062 * Math.sqrt(1 / k) * Math.min(1, t / 0.05) * Math.exp(-t * 6.9 / 2.5) * clamp((sec - t) / 0.3); }
+    for (let i = 0; i < n; i++) { const t = i / sr, k = 0.55 * Math.exp(-t / 0.9) + 0.09; s += (Math.random() * 2 - 1 - s) * k; d[i] = s * 0.1 * Math.sqrt(1 / k) * Math.min(1, t / 0.05) * Math.exp(-t * 6.9 / 3.5) * clamp((sec - t) / 0.3); }
     for (const [ms, v, p] of HITS) { const at = Math.floor((ms + c * 0.6 * p) / 1000 * sr), w = Math.max(3, Math.floor(sr * (0.00012 + ms * 0.000003))), g = v * (1 + (c ? p : -p) * 0.5) / Math.sqrt(w); for (let i = -w; i <= w; i++) if (at + i >= 0) d[at + i] += g * 0.7 * (0.5 + 0.5 * Math.cos(Math.PI * i / w)); }
   }
   return b;
