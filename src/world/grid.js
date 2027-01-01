@@ -724,7 +724,7 @@ export function buildPlanes(g, matArr, y, up, skip) {
     const cx = x + X, cz = z + Z, own = skip(cx, cz) ? -1 : (matArr[z * W + x] ?? -1), ch = g.ch(cx, cz);
     const wall = own >= 0 && (WALLISH.has(ch) || isDoorChar(ch));
     for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
-      let m = own;
+      let m = own >= 0 && skip(cx, cz, i, j) ? -1 : own; // (a quarter can be missing by itself: a tile out of the ceiling)
       if (wall) for (const [dx, dz] of [[0, j * 2 - 1], [i * 2 - 1, 0], [i * 2 - 1, j * 2 - 1]]) {
         if (!openCell(g.ch(cx + dx, cz + dz)) || skip(cx + dx, cz + dz)) continue;
         const o = matArr[(z + dz) * W + x + dx]; if (o >= 0) m = o; break;
@@ -733,7 +733,7 @@ export function buildPlanes(g, matArr, y, up, skip) {
     }
   }
   const used = new Uint8Array(W2 * H2);
-  const buckets = new Map();
+  const buckets = new Map(), all = [], onX = new Map(), onZ = new Map(); // every corner, by the line it's on
   for (let z = 0; z < H2; z++) for (let x = 0; x < W2; x++) {
     const i = z * W2 + x, m = mat[i];
     if (used[i] || m < 0) continue;
@@ -759,14 +759,21 @@ export function buildPlanes(g, matArr, y, up, skip) {
       }
       rects = nr;
     }
-    for (const [x0, z0, x1, z1] of rects) {
-    const base = b.p.length / 3;
-    if (up) b.p.push(x0, y, z1, x1, y, z1, x1, y, z0, x0, y, z0);
-    else b.p.push(x0, y, z0, x1, y, z0, x1, y, z1, x0, y, z1);
-    for (let k = 0; k < 4; k++) b.n.push(0, up ? 1 : -1, 0);
-    if (up) b.u.push(x0, -z1, x1, -z1, x1, -z0, x0, -z0); else b.u.push(x0, z0, x1, z0, x1, z1, x0, z1);
-    b.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    for (const r of rects) {
+      all.push([b, r]);
+      for (const x of [r[0], r[2]]) for (const z of [r[1], r[3]]) { if (!onX.has(x)) onX.set(x, new Set()); onX.get(x).add(z); if (!onZ.has(z)) onZ.set(z, new Set()); onZ.get(z).add(x); }
     }
+  }
+  // where another piece's corner touches the middle of an edge, the edge gets a point there too: without it the two don't quite meet,
+  // and a row of black specks shows along the seam
+  const mids = (m, k, a, c) => [...m.get(k)].filter((v) => v > a && v < c).sort((p, q) => p - q);
+  for (const [b, [x0, z0, x1, z1]] of all) {
+    const n = mids(onZ, z0, x0, x1), e = mids(onX, x1, z0, z1), s = mids(onZ, z1, x0, x1).reverse(), w = mids(onX, x0, z0, z1).reverse();
+    const ring = [[x0, z0], ...n.map((x) => [x, z0]), [x1, z0], ...e.map((z) => [x1, z]), [x1, z1], ...s.map((x) => [x, z1]), [x0, z1], ...w.map((z) => [x0, z])];
+    const base = b.p.length / 3, N = ring.length, hub = N > 4; if (hub) ring.push([(x0 + x1) / 2, (z0 + z1) / 2]);
+    for (const [x, z] of ring) { b.p.push(x, y, z); b.n.push(0, up ? 1 : -1, 0); b.u.push(x, up ? -z : z); }
+    const tri = (i, j, k) => { if (up) b.idx.push(base + i, base + k, base + j); else b.idx.push(base + i, base + j, base + k); };
+    if (hub) for (let i = 0; i < N; i++) tri(N, i, (i + 1) % N); else { tri(0, 1, 2); tri(0, 2, 3); }
   }
   const out = {};
   for (const [m, b] of buckets) {

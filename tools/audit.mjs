@@ -1121,7 +1121,7 @@ if (run('wallprops')) {
       if (p.kind === 'free desk') continue;
       if (p.kind === 'stack shelf') { if (gf < gb) gb = gf; gf = 9; }
       if (p.kind === 'desk' && gb >= 0.45) { const pair = props.some((q) => q !== p && q.L === p.L && q.kind === 'desk' && p.fx * q.fx + p.fz * q.fz < -0.9 && Math.hypot(q.x - p.x, q.z - p.z) < 1.2); if (!pair) fail.push(`${where}: its back is to nothing (${gb > 3 ? 'no wall' : (gb * 100).toFixed(0) + ' cm to the wall'})`); }
-      if (p.kind === 'couch') { const back = castAny(g, p.x - p.fx * 0.5, p.z - p.fz * 0.5, -p.fx, -p.fz, 0.3), fore = castAny(g, p.x + p.fx * 0.5, p.z + p.fz * 0.5, p.fx, p.fz, 0.3); if (back < 1.6 && fore > 2 && cast(g, p.x, p.z, -p.fx, -p.fz, 0.3) > back + 0.6) fail.push(`${where}: its back is to its own table`); }
+      if (p.kind === 'couch') { const back = castAny(g, p.x - p.fx * 0.5, p.z - p.fz * 0.5, -p.fx, -p.fz, 0.3), fore = Math.min(...[-0.6, -0.3, 0, 0.3, 0.6].map((k) => castAny(g, p.x + p.fx * 0.5 - p.fz * k, p.z + p.fz * 0.5 + p.fx * k, p.fx, p.fz, 0.3))); if (back < 1.6 && fore > 2 && cast(g, p.x, p.z, -p.fx, -p.fz, 0.3) > back + 0.6) fail.push(`${where}: its back is to its own table`); }
       if (gf < 0.35 && gb > gf + 0.2) fail.push(`${where}: faces into a wall ${(gf * 100).toFixed(0)} cm in front of it (${gb > 3 ? 'open' : (gb * 100).toFixed(0) + ' cm'} behind)`);
       else if (FLUSH.has(p.kind) && gb > 0.06 && gb < 0.45 && gf > gb) fail.push(`${where}: stands ${(gb * 100).toFixed(0)} cm off the wall behind it`);
       if (gb < -0.015) fail.push(`${where}: its back is ${(-gb * 100).toFixed(0)} cm into the wall`);

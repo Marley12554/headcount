@@ -351,7 +351,7 @@ export function wallMount(g, x, y, z, off = 0.02, reach = 0.9) {
 // lit troffers that only come back on emergency power
 // `rows`: the ceiling's own grid of dead panels (first cell, step), where it has one. A powered panel takes the nearest place in
 // it, light and all, instead of hanging a metre off the row it was meant to be part of
-export function powerTroffers(floor, B, list, { intensity = 1.4, dist = 7, flicker = 'buzz', rows = null } = {}) {
+export function powerTroffers(floor, B, list, { intensity = 1.4, dist = 7, flicker = 'buzz', rows = null, fit = false } = {}) {
   const taken = new Set();
   const inRow = (x, z) => {
     const g = floor.grid, { x0, z0, x1, z1, s } = rows; let best = null, bd = 3.2;
@@ -365,7 +365,7 @@ export function powerTroffers(floor, B, list, { intensity = 1.4, dist = 7, flick
   };
   for (let [x, z, fl] of list) {
     if (rows) [x, z] = inRow(x, z);
-    P.troffer(B, x, floor.grid.ceil, z, { lit: true });
+    P.troffer(B, x, floor.grid.ceil, z, { lit: true, fit });
     floor.fixture({ x, y: floor.grid.ceil - 0.25, z, color: 0xe8eeff, intensity: intensity * 7, dist: dist * 1.3, on: () => G.flag('power'), flicker: fl || flicker });
   }
 }
@@ -585,21 +585,21 @@ export function rectMinus(x0, z0, x1, z1, holes) {
 }
 // a 2ft ceiling tile opening (x0,z0 on the 0.6m tile grid) inside one ceiling cell the floor def skips.
 // Fills the rest of the cell, adds the T-bar grid around it. Returns the hole rect.
-export function tileHole(floor, B, x0, z0, { mat = 'ce_tile', void: voidAbove = false } = {}) {
-  const H = floor.grid.ceil;
+export function tileHole(floor, B, x0, z0, { mat = 'ce_tile', void: voidAbove = false, s = 0.6, cut = true } = {}) {
+  const H = floor.grid.ceil, h = s / 2, L = s + 0.02; // (s: the tile's size; cut false: the ceiling already leaves the space)
   const cx = Math.floor(x0 + 0.01), cz = Math.floor(z0 + 0.01);
-  const hole = [x0, z0, x0 + 0.6, z0 + 0.6];
-  for (const r of rectMinus(cx, cz, cx + 1, cz + 1, [hole])) B.flat(mat, r[0], r[1], r[2], r[3], H, false);
+  const hole = [x0, z0, x0 + s, z0 + s];
+  if (cut) for (const r of rectMinus(cx, cz, cx + 1, cz + 1, [hole])) B.flat(mat, r[0], r[1], r[2], r[3], H, false);
   // T-bar edges (they hang 2cm below the tile face)
-  B.box('frame_light', x0 + 0.3, H - 0.02, z0, 0.62, 0.025, 0.024);
-  B.box('frame_light', x0 + 0.3, H - 0.02, z0 + 0.6, 0.62, 0.025, 0.024);
-  B.box('frame_light', x0, H - 0.02, z0 + 0.3, 0.024, 0.025, 0.62);
-  B.box('frame_light', x0 + 0.6, H - 0.02, z0 + 0.3, 0.024, 0.025, 0.62);
+  B.box('frame_light', x0 + h, H - 0.02, z0, L, 0.025, 0.024);
+  B.box('frame_light', x0 + h, H - 0.02, z0 + s, L, 0.025, 0.024);
+  B.box('frame_light', x0, H - 0.02, z0 + h, 0.024, 0.025, L);
+  B.box('frame_light', x0 + s, H - 0.02, z0 + h, 0.024, 0.025, L);
   if (voidAbove) {
-    B.box('black', x0 + 0.3, H + 0.45, z0 + 0.3, 0.6, 0.02, 0.6);
-    for (const [x, z, w, d] of [[x0 + 0.3, z0, 0.6, 0.01], [x0 + 0.3, z0 + 0.6, 0.6, 0.01], [x0, z0 + 0.3, 0.01, 0.6], [x0 + 0.6, z0 + 0.3, 0.01, 0.6]]) B.box('black', x, H, z, w, 0.45, d);
+    B.box('black', x0 + h, H + 0.45, z0 + h, s, 0.02, s);
+    for (const [x, z, w, d] of [[x0 + h, z0, s, 0.01], [x0 + h, z0 + s, s, 0.01], [x0, z0 + h, 0.01, s], [x0 + s, z0 + h, 0.01, s]]) B.box('black', x, H, z, w, 0.45, d);
   }
-  (floor.ceilHoles ||= []).push({ x: x0 + 0.3, z: z0 + 0.3, hole });
+  (floor.ceilHoles ||= []).push({ x: x0 + h, z: z0 + h, hole });
   return hole;
 }
 // a ceiling tile as a movable mesh with world-aligned UVs (so its pattern matches the ceiling around it)

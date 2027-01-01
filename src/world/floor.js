@@ -107,7 +107,7 @@ export class Floor {
     // floors & ceilings
     const skipF = (x, z) => { const c = g.ch(x, z); return c === 's' || c === 'v' || c === ' ' || c === 'X'; };
     const skipFl = def.skipFloor ? (x, z) => skipF(x, z) || def.skipFloor(x, z) : skipF;
-    const skipCe = def.skipCeil ? (x, z) => skipF(x, z) || def.skipCeil(x, z) : skipF;
+    const skipCe = def.skipCeil ? (x, z, i, j) => skipF(x, z) || def.skipCeil(x, z, i, j) : skipF;
     const fl = buildPlanes(g, g.floorMat, 0, true, skipFl);
     for (const [m, geo] of Object.entries(fl)) {
       const key = pal.floor[m] || pal.floor[0];

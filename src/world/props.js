@@ -554,15 +554,16 @@ export function papers(B, x, z, { n = 6, seed = 7, spread = 1.5, y = 0.002 } = {
 }
 
 defineMat('em_troffer_on', () => new THREE.MeshStandardMaterial({ color: 0xc9c9c2, emissive: 0xf2f4ff, emissiveIntensity: 0, roughness: 0.5 }));
-export function troffer(B, x, y, z, { lit = false, rot = 0 } = {}) {
+export function troffer(B, x, y, z, { lit = false, rot = 0, fit = false } = {}) {
   // a ceiling grid can land a plain fitting on top of a lit one placed first: keep the first
   B.push(x, 0, z, rot);
   const e = B.top.elements, wx = e[12], wy = e[13] + y, wz = e[14];
   const placed = B._troffers || (B._troffers = []);
   if (placed.some((t) => Math.abs(t.y - wy) < 0.05 && Math.hypot(t.x - wx, t.z - wz) < 0.9)) { B.pop(); return; }
   placed.push({ x: wx, y: wy, z: wz });
-  B.box('steel', 0, y - 0.03, 0, 0.62, 0.03, 1.22);
-  B.box(lit ? 'em_troffer_on' : 'em_troffer', 0, y - 0.035, 0, 0.56, 0.006, 1.16);
+  const w = fit ? 0.5 : 0.6, l = fit ? 1 : 1.2; // (fit: two of our half-metre tiles, so it sits in the grid)
+  B.box('steel', 0, y - 0.03, 0, w + 0.02, 0.03, l + 0.02);
+  B.box(lit ? 'em_troffer_on' : 'em_troffer', 0, y - 0.035, 0, w - 0.04, 0.006, l - 0.04);
   B.pop();
 }
 
@@ -764,11 +765,16 @@ export function frame(B, x, y, z, ry, w, h, kind) {
   B.plane(posterMat(kind), 0, 0, -0.001, w, h, Math.PI);
   B.pop();
 }
+defineMat('wb_rail', () => new THREE.MeshStandardMaterial({ color: 0xa6a9ab, roughness: 0.45, metalness: 0.15 }));
+defineMat('wb_face', () => new THREE.MeshStandardMaterial({ color: 0xcfcfc9, roughness: 0.3 }));
 export function whiteboard(B, x, y, z, ry, w = 2, h = 1.1) {
   B.push(x, y, z, ry); wallReg(B, 'whiteboard', w, 0.02, h, { mount: true, back: 0.02 });
-  B.box('frame_light', 0, 0, 0.01, w + 0.04, h + 0.04, 0.02);
-  B.box('laminate', 0, 0.02, 0, w, h, 0.02);
-  B.box('frame_light', 0, -0.02, -0.04, w * 0.8, 0.02, 0.08);
+  // the board, an aluminium rail right round it that stands proud of its face, and a tray along the bottom with a pen and a rubber left on it
+  const R = 0.034; B.box('wb_face', 0, 0.02, 0.006, w, h, 0.014);
+  for (const s of [-1, 1]) B.box('wb_rail', s * (w / 2 + 0.005), 0.02 - R / 2, 0.003, R, h + R, 0.034);
+  for (const v of [0.02 - R / 2, 0.02 + h - R / 2]) B.box('wb_rail', 0, v, 0.0035, w - R + 0.012, R, 0.033);
+  B.box('wb_rail', 0, -0.012, -0.045, w * 0.62, 0.012, 0.07); B.box('wb_rail', 0, 0, -0.0775, w * 0.62, 0.016, 0.005);
+  B.cyl('plastic_dark', w * 0.14, 0.009, -0.05, 0.009, 0.009, 0.13, 8, 0, 0, Math.PI / 2); B.box('plastic_dark', -w * 0.18, 0, -0.047, 0.13, 0.032, 0.048);
   B.pop();
 }
 export function stanchion(B, g, x, z) {

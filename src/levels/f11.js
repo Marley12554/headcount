@@ -46,6 +46,11 @@ const WC = [
   { n: 3, cx: 18, x0: 16.6, x1: 20.4, broken: true },
 ];
 const WCZ = 26, WCE = WCZ + 5; // (WCE: their back wall)
+// one tile off the ceiling, lying on the floor: its face, a board's thickness of edge
+function fallenTile(B, x, z, ry) {
+  const q = new THREE.PlaneGeometry(0.47, 0.47); q.rotateX(-Math.PI / 2); const uv = q.attributes.uv; for (let i = 0; i < 4; i++) uv.setXY(i, 0.03 + uv.getX(i) * 0.44, 0.03 + uv.getY(i) * 0.44);
+  B.box('gypsum', x, 0.002, z, 0.47, 0.012, 0.47, ry); B.geo('ce_tile_dirty', q, x, 0.0175, z, ry);
+}
 const HOLES = [[14, 9], [25, 9], [15, 20], [6, 25], [22, 33], [31, 31], [6, 34], [40, 25]];
 // the ceiling's own lights. DEAD never come on again; LIT do, with the power
 const DEAD = [[3.5, 4.5], [9.5, 4.5], [15.5, 2.5], [21.5, 2.5], [33.5, 4.5], [39.5, 2.5], [44.5, 7.5], [3.5, 7.9], [13.5, 7.9], [33.5, 8.5], [5, 9.6], [8, 9.6], [5, 13.4], [11, 13.4], [8, 16.6], [5, 19.9], [11, 19.9], [21.5, 9.5], [31.2, 14.5], [31.2, 22.5],
@@ -66,13 +71,14 @@ export const f11 = {
   // the building's two lower storeys run on past the tower at the back: this one over the lobby's back rooms and the loading dock
   map: { w: 48, h: 43 }, foot: [[0.4, 0.4, 47.6, 42.6]],
   walls: ['wall_office', 'wall_reno', 'wall_core', 'wall_rest', 'wall_reno_fin'],
-  floors: ['fl_carpet', 'fl_conc', 'fl_vinyl', 'fl_tile', 'fl_carpet2'],
-  surf: ['carpet', 'conc', 'tile', 'tile', 'carpet'],
+  floors: ['fl_carpet', 'fl_conc', 'fl_vinyl', 'fl_tile', 'fl_carpet2', 'fl_stone'],
+  surf: ['carpet', 'conc', 'tile', 'tile', 'carpet', 'tile'],
   ceils: ['ce_tile', 'ce_dark', 'ce_tile_dirty', 'ce_conc'],
   doorKind: 'wood',
   regions: [
     [18, 13, 29, 23, { wall: 2, ceil: 0 }],
     [18, 7, 35, 9, { floor: 4 }], [18, 10, 31, 12, { floor: 4 }], [19, 1, 29, 6, { floor: 4 }],                     // reception and the elevators
+    [18, 10, 29, 12, { floor: 5 }], [22, 4, 26, 9, { floor: 5 }],                   // stone in front of the elevators, and from there to the desk
     [23, 18, 28, 22, { wall: 3, floor: 3, ceil: 0 }],
     [13, 1, 17, 5, { floor: 2 }],                                                   // copy and mail
     [37, 1, 46, 9, { floor: 4 }], [31, 1, 35, 5, { floor: 4 }],                     // conference, interviews
@@ -82,7 +88,7 @@ export const f11 = {
     [33, 27, 39, 31, { floor: 2 }], [41, 27, 46, 31, { floor: 2 }],                 // records, supplies
     [33, 33, 46, 41, { floor: 4 }],                                                 // training
   ],
-  skipCeil: (x, z) => HOLES.some(([a, b]) => a === x && b === z),
+  skipCeil: (x, z, i, j) => i === 1 && j === 0 && HOLES.some(([a, b]) => a === x && b === z), // (one tile, a quarter of the square)
   amb: () => ({ room: 0.18 }),
   draw(m) {
     m.perimeter('W');
@@ -122,8 +128,16 @@ export const f11 = {
     B.box('fl_carpet_exec', 20.5, 0.002, 3.3, 3.2, 0.004, 3.8);
     P.couch(B, g, 19.05, 3.3, FE, { w: 2.4 }); lowTable(B, g, 20.55, 3.3, 0.7, 1.2); P.lobbyPot(B, g, 19.1, 1.15, { r0: 0.26, h: 0.56, seed: 61, kind: 's' });
     P.papers(B, 20.55, 3.2, { n: 3, seed: 12, spread: 0.35, y: 0.392 });
-    P.frame(B, 18.62, 1.65, 4.9, FE, 0.5, 0.7, 'team'); P.frame(B, 30.38, 1.65, 2.2, FW, 0.6, 0.84, 'smile');
-    P.lobbyPot(B, g, 29.85, 1.15, { r0: 0.26, h: 0.56, seed: 62, kind: 'w' }); P.cooler(B, g, 30.15, 3.1);
+    P.frame(B, 18.62, 1.65, 4.9, FE, 0.5, 0.7, 'team');
+    // two armchairs close the seating off from the hall, and planters stand in line with the walls either side: the way in is between them
+    for (const x of [20.0, 21.15]) P.couch(B, g, x, 5.32, FN, { w: 0.98 });
+    P.planterBox(B, g, 20.2, 6.02, 0, { w: 3.1, d: 0.5, h: 0.62, seed: 63, plants: 'sw.sws' }); P.planterBox(B, g, 28.75, 6.02, 0, { w: 2.9, d: 0.5, h: 0.62, seed: 66, plants: 'w.sw' });
+    wardrobeHide(floor, B, g, { id: 'p-visitors', x: 30.08, z: 1.75, rot: FW }); P.cooler(B, g, 30.15, 2.9);
+    // brass where the stone meets the carpet
+    for (const x of [22, 27]) B.box('brass', x, 0.001, 7.0, 0.03, 0.004, 6.0); for (const [a, b] of [[18.0, 22], [27, 30]]) B.box('brass', (a + b) / 2, 0.001, 10, b - a, 0.004, 0.03); for (const x of [18, 30]) B.box('brass', x, 0.001, 11.7, 0.03, 0.004, 3.4);
+    // the wall beside the elevators: the company's name, and a bench under it between two pots
+    sign(B, 'HAVERLY', 21.2, 1.92, 13.38, FS, 1.7, 0.3, { bg: '#26201a', fg: '#d8d2c2', font: 'bold 60px Arial' }); sign(B, 'PEOPLE & CULTURE', 21.2, 1.66, 13.38, FS, 1.7, 0.14, { bg: '#26201a', fg: '#d8d2c2', font: 'bold 44px Arial' });
+    P.slatBench(B, g, 21.2, 13.14, FN, { w: 1.9 }); for (const [x, s] of [[19.85, 67], [22.55, 68]]) P.lobbyPot(B, g, x, 13.1, { r0: 0.24, h: 0.52, seed: s, kind: s === 67 ? 's' : 'w' });
     // ---------------- two offices: one as it was, one packed up ----------------
     plateBy(B, 5.35, 6.612, 0, 'R. HOLLIS', 'DIRECTOR, PEOPLE');
     P.desk(B, g, 3.6, 2.7, FN, { w: 1.8, d: 0.8, seed: 41, dark: true, free: true }); P.chair(B, g, 3.5, 1.75, FS + 0.2, { seed: 41 });
@@ -149,7 +163,7 @@ export const f11 = {
     plateBy(B, 36.388, 9.35, FE, '', 'CONFERENCE');
     P.table(B, g, 42, 4.4, 0, { w: 6.4, d: 1.5, chairs: 1, seed: 74 }); P.chair(B, g, 38.25, 4.4, FE, { seed: 75 });
     B.box('plastic_dark', 36.66, 1.15, 4.4, 0.06, 0.95, 1.65); B.box('screen_off', 36.695, 1.18, 4.4, 0.006, 0.88, 1.58); B.box('steel_dark', 36.62, 1.4, 4.4, 0.04, 0.4, 0.5);
-    P.whiteboard(B, 42.6, 1.0, 10.38, 0, 2.4, 1.1);
+    P.whiteboard(B, 42.6, 1.0, 10.38, 0, 2.4, 1.1); wardrobeHide(floor, B, g, { id: 'p-meeting', x: 40.4, z: 10.08, rot: FN });
     B.box('walnut_dark', 45.6, 0, 10.14, 2.2, 0.78, 0.46); for (let i = 0; i < 4; i++) { B.box('walnut', 44.79 + i * 0.54, 0.05, 9.904, 0.52, 0.68, 0.012); B.box('brass', 44.79 + i * 0.54 + (i % 2 ? -0.2 : 0.2), 0.45, 9.89, 0.02, 0.1, 0.016); } g.rasterBox(44.5, 9.88, 46.7, 10.4, 0.8);
     B.cyl('steel', 45.1, 0.92, 10.15, 0.07, 0.08, 0.28, 12); for (let i = 0; i < 5; i++) B.cyl('mug', 45.5 + (i % 3) * 0.12, 0.83, 10.08 + Math.floor(i / 3) * 0.14, 0.04, 0.035, 0.1, 10);
     // ---------------- the open office: twelve desks, back to back ----------------
@@ -169,6 +183,7 @@ export const f11 = {
     for (const wc of WC) buildWC(floor, B, g, wc, r);
     note(floor, 'f11_evac', 19.2, 1.5, 24.02, { flat: false, ry: 0, w: 0.56, h: 0.46 });
     P.plant(B, g, 46.9, 24.05, { seed: 81 }); P.plant(B, g, 1.1, 24.0, { seed: 82 }); P.slatBench(B, g, 1.05, 25.1, FE, { w: 1.2 });
+    cupboardHide(floor, B, g, { id: 'p-cleaner', x: 3.3, z: 23.9, rot: FS }); // the cleaner's, by the stairs
     P.frame(B, 9.0, 1.6, 23.62, FS, 0.6, 0.84, 'art3'); P.frame(B, 12.0, 1.6, 23.62, FS, 0.6, 0.84, 'art1'); for (const [z, k] of [[16.4, 'art2'], [20.4, 'art1']]) P.frame(B, 29.62, 1.6, z, FE, 0.6, 0.84, k);
     // ---------------- the kitchen: everything along the one wall, tables in front, open to the claims team ----------------
     P.fridge(B, g, 29.03, 27.15, FW); P.counter(B, g, 29.09, 29.35, FW, { w: 3.0 }); wallCupboards(B, 29.2, 29.35, 3.0);
@@ -209,13 +224,15 @@ export const f11 = {
     // what holds the stair doors shut (jam.js)
     floor.jams = Object.fromEntries(STAIRS.map((st) => [st.id, jamDoor(floor, g, st)]));
     // ---------------- lights: the ceiling's own, a few of which still come on ----------------
-    for (const [x, z] of DEAD) P.troffer(B, x, H, z);
-    powerTroffers(floor, B, LIT);
-    for (const wc of WC) P.troffer(B, wc.cx + 0.3, H, 29.0);
+    // (each in two tiles of the grid, the long way along z)
+    const inGrid = ([x, z, f]) => [Math.floor(x * 2) / 2 + 0.25, Math.round(z * 2) / 2, f];
+    for (const q of DEAD) { const [x, z] = inGrid(q); P.troffer(B, x, H, z, { fit: true }); }
+    powerTroffers(floor, B, LIT.map(inGrid), { fit: true });
+    for (const wc of WC) P.troffer(B, wc.cx + 0.25, H, 29.0, { fit: true });
     emergency(floor, B, 46.95, 2.5, 25.6, FW, { dist: 9, flicker: 'dying', intensity: 0.9 }); emergency(floor, B, 6.5, 2.5, 23.9, 0, { dist: 9, intensity: 0.9 });
     // a tile down here and there, where something's leaked
-    for (const [cx, cz] of HOLES) tileHole(floor, B, cx + 0.2, cz + 0.2, { mat: 'ce_tile', void: true });
-    for (const [cx, cz] of HOLES) B.box('ce_tile_dirty', cx + 0.3 + r() * 0.3, 0.002, cz + 0.3 + r() * 0.3, 0.6, 0.012, 0.6, r() * 0.8);
+    for (const [cx, cz] of HOLES) tileHole(floor, B, cx + 0.5, cz, { void: true, s: 0.5, cut: false });
+    for (const [cx, cz] of HOLES) fallenTile(B, cx + 0.55 + r() * 0.3, cz + 0.1 + r() * 0.3, r() * 0.8);
   },
   afterBuild(floor) {
     for (const wc of WC) wc.seal && wc.seal();
