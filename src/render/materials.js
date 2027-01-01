@@ -85,7 +85,10 @@ const defs = {
   wall_reno: () => surf(S.drywallSheet(), '#d4d0c6', { rough: 0.95, plank: [1.22, 2.44], board: true, shade: 0.03, mark: 0.09, dirt: 0.25, joint: 0 }),
   wall_reno_fin: () => paint('#c9c4b8', { rough: 0.95, wall: 0.25, dirt: 0.15 }),
   wall_white: () => paint('#d1ccc0', { rough: 0.9, wall: 0.85 }),
-  __base: () => std({ color: 0x1c1b1a, roughness: 0.6 }),
+  // baseboards: painted wood, honed stone, and the rubber strip of a service corridor
+  base_wood: () => antiTile(std({ color: 0xb5ad9b, roughness: 0.6 }), { size: 1.2, world: true, dirt: 0.5 }),
+  base_stone: () => antiTile(std({ color: 0x3b3936, roughness: 0.45 }), { size: 1.2, world: true, dirt: 0.35 }),
+  base_rubber: () => std({ color: 0x35332f, roughness: 0.8 }),
   part: () => { const t = T.fabric('part', '#4f5863', { seed: 20 }), m = std({ roughness: 1 }); m.map = t.map; m.normalMap = t.normal; m.normalScale = new THREE.Vector2(0.4, 0.4); return antiTile(m, { size: 0.4, world: true, dirt: 0.3 }); },
   part_cap: () => std({ color: 0x55585c, roughness: 0.6, metalness: 0.3 }),
   frame: () => std({ color: 0x2b2d30, roughness: 0.5, metalness: 0.6 }),

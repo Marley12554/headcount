@@ -16,7 +16,7 @@ import { boxHide } from './hideouts.js';
 for (const [n, c] of [['black', 0x2b2c2d], ['grey', 0x7d8080], ['white', 0xd8d8d0]]) defineMat('keytag_' + n, () => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6 }));
 import { Door } from '../game/doors.js';
 import { recallSwitch } from './recall.js';
-import { drawWing, dressWing, WING, WING_DOORS, WING_REGIONS, WING_LIGHTS, BACK_DOOR } from './lobbywing.js';
+import { drawWing, dressWing, valuesBoard, WING, WING_DOORS, WING_REGIONS, WING_LIGHTS, BACK_DOOR } from './lobbywing.js';
 
 export function slatTex(grille) {
   return canvasTex(128, 256, (c, w, h) => {
@@ -49,6 +49,7 @@ export const lobby = {
   floors: ['fl_stone', 'fl_vinyl', 'fl_conc', 'fl_tile', 'fl_carpet'],
   surf: ['stone', 'tile', 'conc', 'tile', 'carpet'],
   ceils: ['ce_lobby', 'ce_tile', 'ce_conc'],
+  base: { wall_core: 'base_stone' }, // the halls round the core have the lobby's stone floor
   regions: [
     [0, 0, 47, 12, { wall: 1 }],
     [1, 13, 9, 26, { wall: 2, floor: 1, ceil: 1 }],
@@ -57,7 +58,7 @@ export const lobby = {
     ...WING_REGIONS,
     [31, 29, 46, 34, { wall: 4, floor: 2, ceil: 2 }],
     [23, 18, 28, 22, { wall: 3, floor: 3, ceil: 1 }],
-    [30, 13, 46, 22, { wall: 0, floor: 3 }],
+    [30, 14, 46, 22, { wall: 0, floor: 3 }], [30, 13, 46, 13, { wall: 0 }],
     [41, 24, 46, 27, { wall: 2, floor: 4, ceil: 1 }],
   ],
   glassMat: (cx, cz) => (cz === 0 ? 'glass' : null),
@@ -89,8 +90,6 @@ export const lobby = {
     // loading
     m.vline(30, 28, 35);
     m.set(30, 31, 'n');
-    // two walls across the front, to break up the view from one end to the other
-    m.vline(9, 3, 7); m.vline(37, 2, 5);
     // side entrance
     m.set(47, 8, 'h');
   },
@@ -139,50 +138,37 @@ export const lobby = {
     // first cabinet, and down the west side as before
     glassRun(10.6, 8.5, 28.8, 8.5);
     glassRun(10.6, 8.5, 10.6, 12.3);
-    // visitor check-in kiosk: a floor plate, a slim column with a badge printer, a tilted screen in a bezel
-    // and a lit header saying what it is, so it reads as a kiosk with the power out
-    B.box('steel_dark', 18.3, 0, 7.22, 0.52, 0.025, 0.42);
-    B.box('steel_dark', 18.3, 0.025, 7.24, 0.26, 1.075, 0.2);
-    B.box('plastic_dark', 18.3, 0.78, 7.135, 0.2, 0.08, 0.012); B.box('black', 18.3, 0.81, 7.128, 0.13, 0.008, 0.002); // badge slot
-    sign(B, 'TAKE YOUR BADGE', 18.3, 0.735, 7.127, Math.PI, 0.16, 0.025, { bg: '#16181a', fg: '#9aa3a8', font: 'bold 20px Arial' });
-    B.box('plastic_dark', 18.3, 1.1, 7.1, 0.5, 0.42, 0.06, 0, 0.25);
-    B.box('plastic_dark', 18.3, 1.5, 7.2, 0.5, 0.11, 0.06); // on the top edge of the tilted screen housing
-    sign(B, 'VISITOR CHECK-IN', 18.3, 1.555, 7.168, Math.PI, 0.46, 0.08, { bg: '#1a2633', fg: '#d8e4ec', font: 'bold 26px Arial' });
-    const kiosk = screen(B, 0.44, 0.3, 18.3, 1.31, 7.05, Math.PI, null);
-    B.box('plastic_dark', 18.3, 1.5, 7.1, 0.06, 0.04, 0.04); B.box('led_cam', 18.32, 1.515, 7.078, 0.006, 0.006, 0.004);
-    g.rasterBox(18.05, 7.0, 18.55, 7.4, 1.5);
-    floor.kiosk = kiosk;
-    // seating clusters
-    P.couch(B, g, 6, 4.05, R180); P.couch(B, g, 6, 6.95, R0); // facing each other over the table
-    B.box('desk_dark', 6, 0, 5.5, 1.4, 0.4, 0.8); g.rasterBox(5.3, 5.1, 6.7, 5.9, 0.4, { occ: false });
-    B.box('fl_carpet_exec', 6, 0.002, 5.5, 3.4, 0.004, 5.0);
-    P.lobbyPot(B, g, 2.2, 2.0, { r0: 0.26, h: 0.56, seed: 54, kind: 's' }); P.lobbyPot(B, g, 9.6, 2.0, { r0: 0.26, h: 0.5, seed: 55, kind: 'w' });
-    P.couch(B, g, 40, 1.5, R180, { w: 2.4 }); B.box('desk_dark', 40, 0, 2.75, 1.2, 0.4, 0.6); g.rasterBox(39.4, 2.45, 40.6, 3.05, 0.4, { occ: false }); // its back to the window
-    // low planting and somewhere to wait, against the edges so the ways through stay clear (there used to be four
-    // full bare trees in square boxes, one of them in the middle of the elevator hall)
+    // ---- the front hall is the same either side of the doors: a mat to walk in over, a planter under the glass and a bench before it in
+    // the next bay, and a place to sit in each corner, against the windows, so the middle stays open to walk through
+    B.box('mat_rubber', 24, 0.001, 2.1, 4.2, 0.012, 2.4); for (const s of [-1, 1]) { B.box('steel', 24, 0.001, 2.1 + s * 1.215, 4.26, 0.014, 0.03); B.box('steel', 24 + s * 2.115, 0.001, 2.1, 0.03, 0.014, 2.46); }
+    for (const [x, seed, plants] of [[15, 146, 'w.swsws'], [33, 148, 'sw.wssw']]) {
+      P.planterBox(B, g, x, 0.98, 0, { w: 4.4, d: 0.6, seed, plants });
+      for (const s of [-1, 1]) P.slatBench(B, g, x + s * 1.1, 1.58, 0, { w: 1.8 });
+      P.fallenLeaves(B, x - 1.6, 2.1, { n: 7, seed: seed - 114, w: 1.0, d: 0.5 });
+    }
+    // west: two couches facing each other and one across the end, its back to the window, round a low table
+    const lowTable = (x, z, w, d) => { B.box('desk_dark', x, 0.34, z, w, 0.05, d); for (const a of [-1, 1]) for (const b of [-1, 1]) B.box('steel_dark', x + a * (w / 2 - 0.06), 0, z + b * (d / 2 - 0.06), 0.035, 0.34, 0.035); g.rasterBox(x - w / 2, z - d / 2, x + w / 2, z + d / 2, 0.4, { occ: false }); };
+    B.box('fl_carpet_exec', 3.5, 0.002, 5.6, 5.0, 0.004, 5.2);
+    P.couch(B, g, 1.5, 5.6, -R90, { w: 2.2 }); P.couch(B, g, 3.9, 3.7, R180, { w: 2.2 }); P.couch(B, g, 3.9, 7.5, R0, { w: 2.2 }); lowTable(3.9, 5.6, 1.5, 0.75);
+    P.lobbyPot(B, g, 1.25, 1.35, { r0: 0.28, h: 0.62, seed: 54, kind: 's' }); P.lobbyPot(B, g, 1.95, 1.2, { r0: 0.22, h: 0.4, seed: 55, kind: 'w' });
+    P.fallenLeaves(B, 2.0, 2.0, { n: 5, seed: 31, w: 0.7, d: 0.6 });
+    // east: a couch under each window, meeting at the corner
+    B.box('fl_carpet_exec', 43.9, 0.002, 3.5, 4.4, 0.004, 4.4);
+    P.couch(B, g, 43.0, 1.35, R180, { w: 2.2 }); P.couch(B, g, 46.5, 4.0, R90, { w: 2.2 }); lowTable(43.9, 3.6, 0.9, 0.9);
+    P.lobbyPot(B, g, 46.4, 1.35, { r0: 0.28, h: 0.62, seed: 51, kind: 's' }); P.lobbyPot(B, g, 45.65, 1.2, { r0: 0.23, h: 0.42, seed: 52, kind: 'w' });
+    P.fallenLeaves(B, 45.6, 2.0, { n: 6, seed: 34, w: 0.7, d: 0.6 });
     // the elevator hall: a long planter along the glass at its west end, benches in front, facing the lifts
     P.planterBox(B, g, 11.0, 10.4, R90, { w: 3.2, d: 0.6, seed: 145, plants: 'sws.ws' });
     P.slatBench(B, g, 11.6, 9.5, R90, { w: 1.4 }); P.slatBench(B, g, 11.6, 11.25, R90, { w: 1.4 });
     P.fallenLeaves(B, 12.1, 10.3, { n: 7, seed: 31, w: 0.5, d: 1.8 });
-    // the front windows west of the doors: a planter under the glass and a bench looking in
-    P.planterBox(B, g, 14.6, 1.5, 0, { w: 3.4, d: 0.6, seed: 146, plants: 'w.swsw' });
-    P.slatBench(B, g, 14.2, 2.15, 0, { w: 1.8 });
-    P.fallenLeaves(B, 15.6, 2.2, { n: 6, seed: 32, w: 0.9, d: 0.5 });
-    // east of them, the same again the other way about
-    P.planterBox(B, g, 33.4, 1.5, 0, { w: 3.4, d: 0.6, seed: 148, plants: 'sw.wss' });
-    P.slatBench(B, g, 34.0, 2.15, 0, { w: 1.8 });
-    P.fallenLeaves(B, 32.5, 2.2, { n: 5, seed: 33, w: 0.9, d: 0.5 });
-    // the corner by the east couch: three pots together
-    P.lobbyPot(B, g, 46.0, 1.7, { r0: 0.28, h: 0.62, seed: 51, kind: 's' }); P.lobbyPot(B, g, 45.35, 1.55, { r0: 0.23, h: 0.42, seed: 52, kind: 'w' }); P.lobbyPot(B, g, 46.15, 2.4, { r0: 0.22, h: 0.36, seed: 53, kind: 'w' });
-    P.fallenLeaves(B, 45.5, 2.3, { n: 6, seed: 34, w: 0.7, d: 0.6 });
     // directory board on the core
     B.box('desk_dark', 20.2, 1.1, 13.38, 1.2, 1.2, 0.04);
     note(floor, 'g_directory', 20.2, 1.7, 13.33, { flat: false, ry: Math.PI, w: 1.0, h: 1.0, kind: 'typed' });
     // all-staff memo pinned on the board next to it
     B.box('cardboard', 26.4, 1.0, 13.39, 0.9, 0.8, 0.02);
     note(floor, 'g_memo', 26.3, 1.45, 13.34, { flat: false, ry: Math.PI + 0.03 });
-    // index poster
-    P.poster(B, 'smile', 47.398, 1.7, 6.5, 0.7, 1.0, -Math.PI / 2);
+    // index poster, by the staff's own way through to the back
+    P.poster(B, 'smile', 26.3, 1.6, 28.398, 0.7, 1.0, Math.PI);
     // front doors: chained (static glass doors in the curtain wall)
     for (const x of [22, 23, 24, 25]) {
       B.box('frame', x + 0.5, 0, 0.5, 1.0, 0.1, 0.14); B.box('frame', x + 0.03, 0, 0.5, 0.06, 2.4, 0.14);
@@ -294,8 +280,8 @@ export const lobby = {
     B.box('led_green', 10.264, 2.005, 17.79, 0.008, 0.012, 0.012); // status light
     floor.fixture({ x: 10.12, y: 1.86, z: 17.6, color: 0x7dffa8, intensity: 0.45, dist: 1.5, on: true, flicker: 'steady' });
     recallSwitch(floor, B);
-    P.filing(B, g, 0.92, 18.6, R270, { h: 1.3 });
-    P.filing(B, g, 0.92, 18.18, R270, { h: 1.3 });
+    P.filing(B, g, 0.92, 18.6, -R90, { h: 1.3 });
+    P.filing(B, g, 0.92, 18.18, -R90, { h: 1.3 });
     P.lockers(B, g, 3.5, 20.145, R0, { n: 4 }); // back to the wall at z 20.4
     P.bin(B, g, 7.8, 14.0);
     // ---------------- mail room ----------------
@@ -305,10 +291,10 @@ export const lobby = {
       for (let i = 0; i < 6; i++) for (let j = 0; j < 9; j++) { B.box('desk_dark', x - 1.05 + j * 0.25, 0.4 + i * 0.25, 26.99, 0.01, 0.24, 0.02); if (r() < 0.4) B.box('paper', x - 0.95 + j * 0.25, 0.42 + i * 0.25, 27.1, 0.2, 0.02, 0.25); }
       g.rasterBox(x - 1.1, 27.0, x + 1.1, 27.4, 1.9); // back on the wall at 27.4
     }
-    P.table(B, g, 5, 23.5, R0, { w: 3.6, d: 1.2, mat: 'laminate' });
+    P.table(B, g, 1.08, 24.3, R90, { w: 3.6, d: 0.95, mat: 'laminate' }); // the sorting table, along the wall, a step from the pigeonholes
     P.boxes(B, g, 2.0, 21.4, { n: 6, seed: 11, spread: 1.0 }); // parcels waiting, squared up in the corner
-    B.box('cardboard', 4.4, 0.74, 23.4, 0.4, 0.3, 0.3, 0.3); B.box('cardboard', 5.6, 0.74, 23.7, 0.5, 0.2, 0.35, -0.2);
-    note(floor, 'g_mail', 5.2, 0.745, 23.1, { ry: -0.3 });
+    B.box('cardboard', 0.95, 0.74, 25.4, 0.4, 0.3, 0.3, 0.3); B.box('cardboard', 0.9, 0.74, 24.7, 0.35, 0.2, 0.5, -0.1);
+    note(floor, 'g_mail', 1.25, 0.745, 23.5, { ry: -Math.PI / 2 - 0.2 });
     // mail carts
     for (const [x, z] of [[9.95, 22.0], [9.95, 23.3]]) { B.box('cardboard', x, 0.3, z, 0.8, 0.6, 1.1); B.box('steel_dark', x, 0, z, 0.82, 0.3, 1.12); g.rasterBox(x - 0.42, z - 0.57, x + 0.42, z + 0.57, 0.9); }
     // ---------------- reception ----------------
@@ -348,18 +334,29 @@ export const lobby = {
     B.box('plastic_dark', 40.7, 0.76, DZ + 0.35, 0.22, 0.07, 0.2);
     P.papers(B, 37.8, DZ + 0.5, { n: 4, seed: 3, spread: 0.6, y: 0.762 });
     note(floor, 'g_visitor', 36.9, 1.13, DZ - 0.1, { ry: 0.1 });
-    // the back counter and its cupboards along the old café wall
-    // (east of the staff door, clear of its swing)
+    // visitors sign themselves in on the public side of the glass: a small screen on a stand, and the badge printer next to it
+    {
+      const TX = 39.4, TZ = DZ - 0.1;
+      B.cyl('steel_dark', TX, 1.136, TZ, 0.085, 0.085, 0.012, 20); B.box('steel_dark', TX, 1.14, TZ + 0.03, 0.03, 0.14, 0.02);
+      B.box('plastic_dark', TX, 1.2, TZ, 0.31, 0.215, 0.016, 0, 0.35);
+      floor.kiosk = screen(B, 0.285, 0.19, TX, 1.307, TZ - 0.047, Math.PI, null, { rx: 0.35 });
+      B.box('plastic_gray', TX - 0.42, 1.13, TZ, 0.17, 0.13, 0.19); B.box('black', TX - 0.42, 1.19, TZ - 0.096, 0.11, 0.012, 0.002); sign(B, 'TAKE YOUR BADGE', TX - 0.42, 1.235, TZ - 0.0965, Math.PI, 0.13, 0.02, { bg: '#16181a', fg: '#9aa3a8', font: 'bold 20px Arial' });
+    }
+    // what the company says it stands for, on the wall everybody signing in looks at
+    valuesBoard(B, 40.2, 2.25, 23.4, R180);
+    // the back counter and its cupboards under it (east of the staff door, clear of its swing)
     B.box('desk_dark', 40.2, 0, 23.09, 3.6, 0.9, 0.6); B.box('laminate', 40.2, 0.9, 23.07, 3.7, 0.04, 0.66);
     g.rasterBox(38.35, 22.74, 42.05, 23.4, 1.0);
     P.papers(B, 40.6, 23.05, { n: 3, seed: 9, spread: 0.4, y: 0.942 });
-    // visitor chairs in a row under the east windows, a low table in front
-    // (three, so the way up to the gate at the end of the counter stays clear)
-    for (const z of [10.4, 11.2, 12.0]) P.chair(B, g, 47.0, z, Math.PI / 2);
-    B.box('laminate', 45.95, 0.38, 11.2, 0.6, 0.04, 1.2); B.box('steel_dark', 45.95, 0, 11.2, 0.5, 0.38, 1.0);
-    g.rasterBox(45.6, 10.55, 46.3, 11.85, 0.42);
-    P.plant(B, g, 46, 19.6, { seed: 21 });
-    P.plant(B, g, 30.7, 12.9, { seed: 23 });
+    // down the west wall: the copier, the visitors' files, a shelf for parcels somebody's coming back for. Two desks under the east windows
+    P.copier(B, g, 30.05, 16.4, -R90); for (let i = 0; i < 3; i++) P.filing(B, g, 29.93, 17.6 + i * 0.42, -R90, { h: 1.3 });
+    P.bookshelf(B, g, 29.84, 20.1, -R90, { w: 1.6, h: 2.0, d: 0.42, seed: 12, fill: 0.5 });
+    P.desk(B, g, 46.98, 17.2, R90, { seed: 41 }); P.chair(B, g, 46.1, 17.25, -R90 + 0.25, { seed: 41 });
+    P.desk(B, g, 46.98, 19.9, R90, { seed: 42 }); P.chair(B, g, 46.05, 19.8, -R90 - 0.2, { seed: 42 });
+    P.plant(B, g, 46.85, 22.8, { seed: 21 });
+    // visitors' chairs, backs to the east windows, clear of the gate at the counter's end
+    for (const z of [10.3, 11.0, 11.7]) P.chair(B, g, 47.0, z, R90);
+    P.plant(B, g, 30.2, 13.25, { seed: 23 });
     // the gate in the counter: waist high, hung off the counter's end, opens away from you like any door
     {
       const d = new Door({ cx: 45, cz: DZ - 0.5, axis: 'x', a0: RX1, a1: GATE1, y: floor.y, level: floor.level, kind: 'gate', h: 1.08, hinge: 0, swingSide: 0, name: 'reception gate' });
@@ -367,14 +364,16 @@ export const lobby = {
       floor.addDoor(d, {});
     }
     // ---------------- wellness room ----------------
-    B.box('leather', 44, 0, 25.5, 0.9, 0.5, 1.6); B.box('leather', 44.35, 0.5, 25.5, 0.2, 0.6, 1.6, 0, 0, -0.3);
-    g.rasterBox(43.5, 24.7, 44.6, 26.3, 1.0);
-    B.cyl('steel_dark', 42.3, 0.7, 25.5, 0.015, 0.015, 1.4, 6); B.box('plastic_dark', 42.3, 1.4, 25.5, 0.08, 0.06, 0.08);
-    B.box('led_red', 42.26, 1.43, 25.5, 0.005, 0.008, 0.008);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.02, 8, 30), M('plastic_gray')); ring.position.set(42.3, 1.42, 25.5); ring.rotation.y = Math.PI / 2; floor.group.add(ring);
-    g.rasterBox(42.1, 25.3, 42.5, 25.7, 1.5, { occ: false });
+    // a recliner with its back to the end wall, and what's been set up in front of it
+    B.box('leather', 46.3, 0, 25.5, 0.9, 0.5, 1.0); B.box('leather', 46.72, 0.5, 25.5, 0.2, 0.72, 1.0, 0, 0, -0.22); for (const s of [-1, 1]) B.box('leather', 46.3, 0.5, 25.5 + s * 0.44, 0.8, 0.16, 0.14); B.box('leather', 45.6, 0.2, 25.5, 0.5, 0.24, 0.7); for (const s of [-1, 1]) B.box('steel_dark', 45.66, 0.2, 25.5 + s * 0.28, 0.5, 0.025, 0.02, 0, 0, 0.0);
+    g.rasterBox(45.2, 24.95, 46.95, 26.05, 1.0);
+    B.cyl('steel_dark', 44.3, 0.7, 25.5, 0.015, 0.015, 1.4, 6); for (let k = 0; k < 3; k++) { const a = k * 2.094; B.pipe('steel_dark', [44.3, 0.3, 25.5], [44.3 + Math.cos(a) * 0.28, 0.012, 25.5 + Math.sin(a) * 0.28], 0.009, 6); }
+    B.box('plastic_dark', 44.3, 1.4, 25.5, 0.08, 0.06, 0.08); B.box('led_red', 44.342, 1.43, 25.5, 0.005, 0.008, 0.008);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.02, 8, 30), M('plastic_gray')); ring.position.set(44.3, 1.42, 25.5); ring.rotation.y = Math.PI / 2; floor.group.add(ring);
+    g.rasterBox(44.1, 25.3, 44.5, 25.7, 1.5, { occ: false });
+    B.box('walnut', 46.95, 0, 24.3, 0.5, 0.55, 0.5); g.rasterBox(46.7, 24.05, 47.2, 24.55, 0.55, { occ: false }); B.box('paper', 46.95, 0.55, 24.3, 0.12, 0.07, 0.22);
     sign(B, 'WELLNESS ROOM', 40.398, 1.6, 24.55, -Math.PI / 2, 0.4, 0.1, { bg: '#2c2a26' });
-    P.plant(B, g, 46.3, 27.2, { seed: 13, dead: true });
+    P.plant(B, g, 46.85, 27.1, { seed: 13, dead: true });
     // ---------------- service hall and the back wing ----------------
     dressWing(floor, B, g);
     // ---------------- loading ----------------
@@ -385,14 +384,18 @@ export const lobby = {
       const st = M('steel_dark'); B.box(st, x, 3.2, 35.25, 3.4, 0.3, 0.3);
       sign(B, 'DOCK ' + (x === 34 ? 1 : 2), x, 3.0, 35.28, Math.PI, 0.5, 0.14, { bg: '#c9a227', fg: '#111' });
     }
-    // pallets squared up in front of the dock doors
-    P.pallet(B, g, 34, 32.6, 0.04); P.boxes(B, g, 34, 32.6, { n: 6, seed: 31, spread: 0.9, y: 0.13, ry: 0.04 });
-    P.pallet(B, g, 40, 32.4, Math.PI / 2 - 0.03);
+    // the floor in front of each dock door is striped to be kept clear; what came in waits between them, against the wall
+    for (const x of [34, 40]) { for (const s of [-1, 1]) B.box('yellow_metal', x + s * 1.65, 0.002, 33.75, 0.08, 0.002, 2.7); B.box('yellow_metal', x, 0.002, 32.4, 3.38, 0.002, 0.08); for (let k = 0; k < 6; k++) B.box('yellow_metal', x - 1.05 + k * 0.42, 0.002, 33.75, 0.07, 0.0015, 2.75, 0.38); }
+    P.pallet(B, g, 37, 34.7, 0.03); P.boxes(B, g, 37, 34.7, { n: 6, seed: 31, spread: 0.9, y: 0.13, ry: 0.03 });
+    for (let k = 0; k < 4; k++) P.pallet(B, g, 31.25, 33.6, Math.PI / 2 + [0.02, -0.03, 0.01, 0.04][k], { y: k * 0.13 }); // empties, stacked to go back
     // a tall crate that never got unpacked, stood on end against the wall: one side's been levered off and leans in place
     boxHide(floor, B, g, { id: 'l-crate', kind: 'crate', sound: 'wood', x: 44.7, z: 34.9, rot: R0, w: 1.12, d: 0.98, h: 2.1, base: 0.12, mat: 'plywood', t: 0.022, stand: 0.8, swing: 1.6, az: -0.3, handle: null, rest: 0.05,
       vent: { type: 'v', u0: 0.03, u1: 1.08, y0: 0.2, y1: 1.98, n: 7, b: 0.108 }, trim: [[0.02, 1.09, 0.06, 0.16], [0.02, 1.09, 0.92, 1.02], [0.02, 1.09, 1.8, 1.9]], look: { range: 0.9, lean: 0.16 },
       extra: (b) => { for (const s of [-1, 1]) for (const y of [0.2, 1.05, 1.9]) b.box('plywood', s * 0.575, y, 0, 0.025, 0.1, 0.98); b.box('cardboard', 0.3, 0.12, 0.3, 0.34, 0.24, 0.3); } });
-    B.box('yellow_metal', 42.5, 0, 33.2, 0.6, 0.15, 1.2); B.box('yellow_metal', 42.5, 0.15, 33.85, 0.5, 1.1, 0.1); g.rasterBox(42.1, 32.5, 42.9, 34, 1.2);
+    // the pallet jack, parked along the east wall
+    B.box('yellow_metal', 46.95, 0.04, 31.0, 0.16, 0.06, 1.15); B.box('yellow_metal', 46.6, 0.04, 31.0, 0.16, 0.06, 1.15); B.box('yellow_metal', 46.775, 0.04, 31.68, 0.5, 0.36, 0.26); B.cyl('steel_dark', 46.775, 0.78, 31.82, 0.018, 0.018, 0.78, 8, 0.12); B.box('rubber', 46.775, 1.16, 31.86, 0.34, 0.035, 0.035);
+    for (const x of [46.6, 46.95]) B.cyl('rubber', x, 0.04, 30.5, 0.04, 0.04, 0.1, 10, 0, 0, Math.PI / 2); B.cyl('rubber', 46.775, 0.08, 31.78, 0.08, 0.08, 0.16, 12, 0, 0, Math.PI / 2);
+    g.rasterBox(46.45, 30.4, 47.1, 31.95, 1.15);
     // ---------------- lights ----------------
     // exit signs only over real ways out, each with its own green glow: the side door, the front doors (chained),
     // and the back hall's door to the dock (its own, in lobbywing.js; the stair doors' come from coreDressing). There used to be green
@@ -450,7 +453,7 @@ export const lobby = {
       floor.drawLock(false);
       head.on(0.8);
       head.draw((c, w, h) => { c.fillStyle = '#020a04'; c.fillRect(0, 0, w, h); c.fillStyle = '#7dff9a'; c.font = 'bold 34px Courier New'; c.fillText('IN BUILDING', 16, 52); c.font = 'bold 64px Courier New'; c.fillText('2', w - 70, 82); });
-      kiosk.on(0.8);
+      const kiosk = floor.kiosk; kiosk.on(0.8);
       kiosk.draw((c, w, h) => {
         c.fillStyle = '#0c1620'; c.fillRect(0, 0, w, h); c.fillStyle = '#e6eef4'; c.textAlign = 'center';
         c.font = '22px Arial'; c.fillText('VISITOR CHECK-IN', w / 2, 42);

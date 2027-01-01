@@ -532,8 +532,12 @@ export class FloorGrid {
 
 // ---------- mesh generation from grid ----------
 // matFor(kind, cellMatId, outside) -> material key; returns map of key -> BufferGeometry
-export function buildGridMeshes(g, matFor, { baseboard = true } = {}) {
+// baseFor(cellMatId): what the baseboard of a room with those walls is made of, null for a room that has none. It runs round the whole
+// room, under its windows too: a piece of it on one wall reads as a mistake
+const BASE_H = 0.11, BASE_T = { base_wood: 0.018, base_stone: 0.021, base_rubber: 0.013 }; // (not two alike: where two kinds meet at a corner, neither lies in the other's face)
+export function buildGridMeshes(g, matFor, baseFor = () => null) {
   const H = g.ceil;
+  const bases = new Map();
   const runs = new Map(); // key -> {dir, plane, lo, hi, mat, segs:[[a,b]]}
   const tops = new Map();
   const ivOf = (i) => {
@@ -605,10 +609,11 @@ export function buildGridMeshes(g, matFor, { baseboard = true } = {}) {
         let r = runs.get(key);
         if (!r) { r = { d, plane, lo, hi, mat, segs: [] }; runs.set(key, r); }
         r.segs.push(along);
-        if (baseboard && lo < 0.01 && (kind === K.WALL || kind === K.FILL || kind === K.WINDOW) && !outside) {
-          const kb = `${d}|${plane.toFixed(3)}|0|0.1|__base`;
-          let rb = runs.get(kb);
-          if (!rb) { rb = { d, plane, lo: 0, hi: 0.1, mat: '__base', segs: [], off: 0.012 }; runs.set(kb, rb); }
+        const bm = lo < 0.01 && hi > 0.5 && (kind === K.WALL || kind === K.FILL || kind === K.WINDOW) && !outside ? baseFor(cm) : null;
+        if (bm) {
+          const kb = `${d}|${plane.toFixed(3)}|${bm}`;
+          let rb = bases.get(kb);
+          if (!rb) { rb = { d, plane, mat: bm, segs: [] }; bases.set(kb, rb); }
           rb.segs.push(along);
         }
       }
@@ -640,7 +645,7 @@ export function buildGridMeshes(g, matFor, { baseboard = true } = {}) {
   };
   for (const r of runs.values()) {
     const b = getB(r.mat);
-    const off = r.off || 0;
+    const off = 0;
     for (const [a0, a1] of merge(r.segs)) {
       const A0 = a0 * SS, A1 = a1 * SS;
       const y0 = r.lo, y1 = r.hi;
@@ -657,6 +662,21 @@ export function buildGridMeshes(g, matFor, { baseboard = true } = {}) {
         const z = r.plane - off;
         quad(b, [A1, y0, z], [A0, y0, z], [A0, y1, z], [A1, y1, z], [0, 0, -1], [[-A1 / 2, y0 / 2.8], [-A0 / 2, y0 / 2.8], [-A0 / 2, y1 / 2.8], [-A1 / 2, y1 / 2.8]]);
       }
+    }
+  }
+  // the baseboards: a board with a face, a sloped top and two ends. Each runs its own thickness past the end of its wall, so two
+  // meet at an outside corner, and run into the next wall at an inside one
+  for (const r of bases.values()) {
+    const b = getB(r.mat), sx = r.d === 0 ? 1 : r.d === 1 ? -1 : 0, sz = r.d === 2 ? 1 : r.d === 3 ? -1 : 0, flip = r.d === 1 || r.d === 2;
+    // (a: along the wall, o: out from it)
+    const P = (a, y, o) => (sx ? [r.plane + sx * o, y, a] : [a, y, r.plane + sz * o]), N = (a, y, o) => (sx ? [sx * o, y, a] : [a, y, sz * o]);
+    const face = (q, n, u) => (flip ? quad(b, ...q, n, u) : quad(b, q[1], q[0], q[3], q[2], n, [u[1], u[0], u[3], u[2]]));
+    const T = BASE_T[r.mat] || 0.018, H1 = BASE_H - 0.02, H2 = BASE_H;
+    for (const [s0, s1] of merge(r.segs)) {
+      const A0 = s0 * SS - T, A1 = s1 * SS + T, uv = (v0, v1) => [[A0, v0], [A1, v0], [A1, v1], [A0, v1]];
+      face([P(A0, 0, T), P(A1, 0, T), P(A1, H1, T), P(A0, H1, T)], N(0, 0, 1), uv(0, H1));
+      face([P(A0, H1, T), P(A1, H1, T), P(A1, H2, 0.004), P(A0, H2, 0.004)], N(0, 0.573, 0.819), uv(H1, H2));
+      for (const [a, e] of [[A0, -1], [A1, 1]]) { const q = [P(a, 0, 0), P(a, 0, T), P(a, H1, T), P(a, H2, 0)], u = [[0, 0], [T, 0], [T, H1], [0, H2]], n = N(e, 0, 0); if ((e < 0) === flip) quad(b, ...q, n, u); else quad(b, q[1], q[0], q[3], q[2], n, [u[1], u[0], u[3], u[2]]); }
     }
   }
   for (const r of tops.values()) {

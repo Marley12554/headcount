@@ -161,7 +161,9 @@ export class Floor {
       if (outside) return def.facade || 'facade';
       return pal.wall[cm] || pal.wall[0];
     };
-    const geos = buildGridMeshes(g, matFor);
+    // painted wood in the offices, dark stone under the lobby's stone, a rubber strip in the service rooms; bare concrete and tile have none
+    const baseFor = (cm) => { const k = pal.wall[cm] || pal.wall[0]; return def.base && def.base[k] !== undefined ? def.base[k] : /conc|rest|tile|reno$/.test(k) ? null : /lobby|stone/.test(k) ? 'base_stone' : /core|wall_base/.test(k) ? 'base_rubber' : 'base_wood'; };
+    const geos = buildGridMeshes(g, matFor, baseFor);
     for (const [m, geo] of Object.entries(geos)) {
       const mesh = new THREE.Mesh(geo, M(m));
       mesh.receiveShadow = true; mesh.castShadow = !M(m).transparent;

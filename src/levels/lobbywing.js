@@ -160,11 +160,11 @@ function cafe(floor, B, g) {
   });
   B.box('desk_dark', 17.6, 1.35, 31.62, 1.36, 0.88, 0.03); B.plane(new THREE.MeshStandardMaterial({ map: menu, roughness: 0.85 }), 17.6, 1.79, 31.637, 1.28, 0.8, 0);
   // three tables, chairs pushed about
-  for (const [tx, tz, n, s] of [[17.7, 36.0, 3, 5], [20.9, 35.8, 4, 8], [24.0, 34.6, 3, 12]]) {
+  for (const [tx, tz, n, s] of [[18.0, 35.3, 4, 5], [21.0, 35.3, 4, 8], [24.0, 35.3, 4, 12]]) {
     roundTable(B, g, tx, tz);
-    P.tableChairs(B, g, tx, tz, { n, dist: 0.76, seed: s, start: s * 0.7, mess: 0.6, chair: (B2, g2, x, z, ry) => cafeChair(B2, g2, x, z, ry) });
+    P.tableChairs(B, g, tx, tz, { n, dist: 0.76, seed: s, start: Math.PI / 4, mess: 0.6, chair: (B2, g2, x, z, ry) => cafeChair(B2, g2, x, z, ry) });
   }
-  mug(B, 17.55, 0.7375, 35.85); mug(B, 24.15, 0.7375, 34.4); plates(B, 21.05, 0.7375, 36.0, 2); B.box('plastic_gray', 20.8, 0.7375, 35.6, 0.42, 0.018, 0.3, 0.5); B.box('paper', 23.8, 0.738, 34.75, 0.21, 0.002, 0.297, 0.5);
+  mug(B, 17.85, 0.7375, 35.15); mug(B, 24.15, 0.7375, 35.1); plates(B, 21.15, 0.7375, 35.5, 2); B.box('plastic_gray', 20.9, 0.7375, 35.1, 0.42, 0.018, 0.3, 0.5); B.box('paper', 23.8, 0.738, 35.45, 0.21, 0.002, 0.297, 0.5);
   // where the trays go back, by the kitchen door
   B.push(16.0, 0, 36.75, FE); P.wallReg(B, 'tray return', 1.1, 0.7, 1.0);
   B.box('laminate', 0, 0, 0, 1.1, 0.98, 0.7); B.box('desk', 0, 0.98, 0, 1.14, 0.03, 0.74); for (const s of [-1, 1]) { B.box('black', s * 0.27, 0.66, -0.352, 0.34, 0.18, 0.006); B.box('steel_dark', s * 0.27, 0.05, -0.352, 0.44, 0.54, 0.008); }
@@ -233,9 +233,11 @@ function backDoor(floor, B, g) {
   floor.interact({ pos: new THREE.Vector3(at.x, at.y, at.z), radius: 0.4, reach: 1.6, use() { G.audio.play('rattle', { pos: at, vol: 0.7 }); G.noise(at.x, 0, at.z, 8, 'rattle'); } });
 }
 
-// ---------- the front of the lobby: two walls across the long view ----------
+// ---------- what hangs on the lobby's walls ----------
+// The long wall between the elevators' hall and the service hall, that everybody going to the stairs walks along: the building,
+// drawn floor by floor, and three prints
 function displays(floor, B) {
-  // west, facing the front doors: the building, drawn floor by floor. Its other side: prints over the couches
+  const X = 10.6, board = 15.9;
   const el = canvasTex(1024, 640, (c, w, h) => {
     c.fillStyle = '#d8d1be'; c.fillRect(0, 0, w, h);
     const q = mulberry32(44); for (let i = 0; i < 500; i++) { c.fillStyle = `rgba(90,74,48,${q() * 0.05})`; c.fillRect(q() * w, q() * h, 20 + q() * 160, 1 + q() * 4); }
@@ -248,17 +250,18 @@ function displays(floor, B) {
     c.font = '300 74px Helvetica Neue, Arial'; c.fillText('4400', 64, 150); c.fillText('CAPSTAN', 64, 226); c.fillRect(66, 252, 120, 3);
     c.font = '24px Helvetica Neue, Arial'; ['Home of Haverly Mutual.', FLOORS_WORD + ' floors, one family.'].forEach((s, i) => c.fillText(s, 66, 304 + i * 36));
   });
-  B.box('desk_dark', 9.62, 1.02, 5.5, 0.04, 1.76, 2.8); B.plane(new THREE.MeshStandardMaterial({ map: el, color: 0x7d7a72, roughness: 0.9 }), 9.642, 1.9, 5.5, 2.72, 1.68, R90);
-  for (const [z, k] of [[4.3, 'art1'], [5.5, 'art2'], [6.7, 'art3']]) P.frame(B, 9.385, 1.75, z, R90, 0.62, 0.86, k);
-  // east, facing the front doors: what the company says it stands for. Its other side, over the couch: prints
+  B.box('desk_dark', X + 0.02, 1.02, board, 0.04, 1.76, 2.8); B.plane(new THREE.MeshStandardMaterial({ map: el, color: 0x7d7a72, roughness: 0.9 }), X + 0.042, 1.9, board, 2.72, 1.68, R90);
+  for (const [z, k] of [[24.3, 'art1'], [25.5, 'art2'], [26.7, 'art3']]) P.frame(B, X + 0.015, 1.7, z, -R90, 0.62, 0.86, k);
+}
+// what the company says it stands for, a board 2.8 m wide. (x, y, z): its middle, on the face of the wall; ry: the way it faces, 0 or half a turn
+export function valuesBoard(B, x, y, z, ry) {
   const val = canvasTex(1024, 640, (c, w, h) => {
     c.fillStyle = '#27333a'; c.fillRect(0, 0, w, h);
     const q = mulberry32(45); for (let i = 0; i < 400; i++) { c.fillStyle = `rgba(${q() < 0.5 ? '255,255,255' : '0,0,0'},${q() * 0.03})`; c.fillRect(q() * w, q() * h, 20 + q() * 200, 1 + q() * 4); }
     c.fillStyle = '#e0d9c6'; c.textAlign = 'center'; c.font = '300 88px Helvetica Neue, Arial'; ['WE CARE.', 'WE LISTEN.', 'WE COVER YOU.'].forEach((s, i) => c.fillText(s, w / 2, 190 + i * 130));
     c.fillStyle = '#a49c86'; c.fillRect(w / 2 - 70, 520, 140, 3); c.font = '26px Helvetica Neue, Arial'; c.fillText('HAVERLY MUTUAL', w / 2, 572);
   });
-  B.box('desk_dark', 37.38, 1.02, 4.0, 0.04, 1.76, 2.8); B.plane(new THREE.MeshStandardMaterial({ map: val, roughness: 0.7 }), 37.358, 1.9, 4.0, 2.72, 1.68, -R90);
-  for (const [z, k] of [[3.1, 'art2'], [4.0, 'art1'], [4.9, 'art3']]) P.frame(B, 37.615, 1.75, z, -R90, 0.5, 0.7, k);
+  const o = Math.cos(ry); B.box('desk_dark', x, y - 0.88, z + o * 0.02, 2.8, 1.76, 0.04); B.plane(new THREE.MeshStandardMaterial({ map: val, roughness: 0.7 }), x, y, z + o * 0.042, 2.72, 1.68, ry);
 }
 
 export function dressWing(floor, B, g) {
