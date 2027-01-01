@@ -260,7 +260,7 @@ export class Audio {
       const t = ctx.currentTime; this.setDuck(0.4, 0.04); this.duck.gain.setTargetAtTime(1, t + long - 0.3, 0.3);
       d.connect(p); p.connect(this.loud); const c = ctx.createConvolver(); w.gain.value = rev * 0.6 * this.revWet; c.buffer = this.irs[this.curRev]; p.connect(c); c.connect(w); w.connect(this.master);
     }
-    s.start(0, buf.from); // (in at full height, not rising to it)
+    this.roarT = ctx.currentTime + long; s.start(0, buf.from); // (in at full height, not rising to it)
     this.blaring = { s, g, w, wet: w.gain.value, ring: pos ? 0.5 : 0 };
   }
   blareEnd(wait = 0.49, fade = 0.06) {
@@ -574,7 +574,7 @@ export class Audio {
     to(this.boxHi.gain, -21 * k); to(this.boxLo.gain, 4.5 * k); to(this.mboxHi.gain, -9 * k); this.boxG.gain.cancelScheduledValues(t); to(this.boxG.gain, 1 - 0.3 * k);
   }
   // global duck (death etc). v: 1 normal, 0 silent
-  chaseMix(on) { if (this.ok && !!on !== !!this.chased) { this.chased = !!on; this.post.gain.setTargetAtTime(on ? 0.52 : 1, this.ctx.currentTime, on ? 0.25 : 1); } }
+  chaseMix(on, tc = on ? 0.25 : 1) { if (this.ok && !!on !== !!this.chased) { this.chased = !!on; this.post.gain.setTargetAtTime(on ? 0.52 : 1, this.ctx.currentTime, tc); } }
   setDuck(v, tc = 0.05) { if (!this.ok) return; const g = this.duck.gain, t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(v, t, tc); }
 
   // persistent positional loop: returns handle {set(vol), pos(v), stop()}

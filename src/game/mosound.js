@@ -166,9 +166,11 @@ export class MoSound {
     if (you) {
       this.encounter = enc; const close = clamp(1.15 - (e.d ?? 10) / 40, 0.5, 1);
       A.dip(0, 0.008, 0.5, 0.5);
-      this.tapped(this.put('sting', A.loud, { vol: lerp(0.9, 1.05, close) }));
+      // (on top of its scream at Clyde, still going: the two together were more than a speaker has room for)
+      const over = (A.roarT || 0) > t ? 0.5 : 1; if (over < 1) A.chaseMix(true, 0.01);
+      this.tapped(this.put('sting', A.loud, { vol: lerp(0.9, 1.05, close) * over }));
       // the scream comes from it, wherever that is, and the building can't take the edge off it: it never reaches you as less than this
-      const lv = Math.max(0.0001, this.near), k = Math.min(3, Math.max(1, 0.35 / lv)), near = clamp(1.1 - this.far.d / 16), rate = rr(0.97, 1.03); this.say('spot', { vol: 1.15 * k, over: true, rate }); this.put('spot', A.loud, { vol: 0.42 * near, rate }); // (and near, a little of it straight into your head, so that it's a shock from behind you too)
+      const lv = Math.max(0.0001, this.near), k = Math.min(3, Math.max(1, 0.35 / lv)), near = clamp(1.1 - this.far.d / 16), rate = rr(0.97, 1.03); this.say('spot', { vol: 1.15 * k, over: true, rate }); this.put('spot', A.loud, { vol: 0.42 * near * over, rate }); // (and near, a little of it straight into your head, so that it's a shock from behind you too)
       this.mouth.lp.frequency.setTargetAtTime(Math.max(3000, Math.min(this.far.voice.fc, top(this.far.d))), t, 0.005); this.accT = 0.7;
       this.go('seen');
     } else { this.say('spot', { vol: 1.1, over: true }); if (this.near > 0.07) { this.tapped(this.put('sting', A.duck, { vol: 0.35 })); this.go('seen'); } }

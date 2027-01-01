@@ -517,7 +517,7 @@ export class Monster {
     b.headGoal = this.headGoalFor(goal, e, b.headGoal || new THREE.Vector3());
     b.bite = lerp(0.9, -1, clamp((t - K_ROAR + 0.02) / 0.05, 0, 1)); // (its jaw goes as the scream does)
     b.tilt = damp(b.tilt, 0.3, 6, dt); b.look.copy(e); b.lookW = 1;
-    if (t >= K_ROAR && !E.roar) { E.roar = true; G.audio.blare(); G.audio.setDuck(0, 0.04); p.shake = 0.06; } // (the chase runs straight into it, and only then falls away under it)
+    if (t >= K_ROAR && !E.roar) { E.roar = true; G.audio.blare(); G.audio.setDuck(0, 0.015); p.shake = 0.06; } // (the chase runs straight into it, and only then falls away under it)
     if (sc && !E.screamed) { E.screamed = true; emit('mon:kill', { who: 'player' }); }
     const rx = uz, rz = -ux; // right of the line from it to the player
     // its hands on your shoulders, at the edges of what you can see, its arms coming round from either side
@@ -565,7 +565,7 @@ export class Monster {
     const B = this.brain, E = this.enc, b = this.body, ck = G.checkpoint;
     G.state = 'cut'; b.speed = 0;
     E.blackT += dt;
-    if (E.blackT > 0.22 && !E.quiet) { E.quiet = true; G.audio.setDuck(0.12, 0.01); }
+    if (E.blackT > 0.22 && !E.quiet) { E.quiet = true; G.audio.setDuck(0.06, 0.01); }
     if (E.blackT > 0.3 && !E.tear) { E.tear = true; G.audio.play('tear', { vol: 0.8 }); playTear('bcrunch', { vol: 0.8 }); }
     if (E.blackT > 1.0 && !E.drop) { E.drop = true; G.audio.setDuck(0.8, 0.01); G.audio.play('hit', { vol: 0.8 }); playTear('hknock', { vol: 0.6 }); emit('mon:gone', {}); }
     if (E.drop && !E.off) {
