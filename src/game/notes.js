@@ -6,13 +6,13 @@ const [B, C, P, X] = [BASEMENT, CLAIMS, PEOPLE, EXEC].map(floorName), R = 'Recor
 // a page out of somebody's notepad: a heading, and what they wrote under it
 const jot = (by, ...pad) => ({ style: 'pad', by, hand: by === 'crew' ? 'Hand Crew' : 'Hand Plant', pad, html: pad.map((l, i) => (i ? `<p class="${by === 'crew' ? 'say' : 'it'}">${l}</p>` : `<h1>${l}</h1>`)).join('') });
 // floor 2 as the people who worked there had it on the wall: each room's own walls, to scale (levels/f11.js draws the real ones).
-// [west, north, east, south, name, red for the rooms that were closed in; name alone: no walls round it]
+// [west, north, east, south, name, 1: closed in, so red, 2: no walls round it, 3: only a wall]
 const PLAN2 = `<div style="position:relative;height:380px;border:2px solid #222;margin-top:8px;font-family:Arial;font-size:11.5px;line-height:1.15;font-weight:bold">${[
   [0, 0, 6, 6.5, 'Office'], [6, 0, 12, 6.5, 'Office'], [12, 0, 18, 6.5, 'Copy, mail'], [18, 1.6, 30, 6.5, 'Reception', 2], [30, 0, 36, 6.5, 'Inter-<br>views'], [36, 0, 48, 10.5, 'Conference'],
-  [0, 12.5, 17, 17, 'Open office', 2], [18, 13, 30, 23.5, '<br>Elevators<br><br>\u25c2 Stair A'], [32, 10.5, 48, 23.5, 'Offices<br>(being refitted)'], [0, 23.5, 16, 23.6, ''], [5, 24.1, 16, 26, 'corridor', 2],
-  [0, 26.9, 5, 35.5, 'Stair<br>B \u25b8'], [8, 26.5, 12, 31.5, 'WC-1', 1], [12, 26.5, 16, 31.5, 'WC-2', 1], [16, 26.5, 20.5, 31.5, 'WC-3', 1], [20.5, 27.5, 29.5, 31.5, 'Kitchen', 2], [29.4, 26.5, 29.5, 31.5, ''],
+  [0, 12.5, 17, 17, 'Open office', 2], [18, 13, 30, 23.5, '<br>Elevators<br><br>\u25c2 Stair A'], [32, 10.5, 48, 23.5, 'Offices<br>(being refitted)'], [0, 23.4, 16, 23.7, '', 3], [1, 24, 16, 26, 'corridor', 2],
+  [0, 26.9, 5, 35.5, 'Stair<br>B \u25b8'], [8, 26.5, 12, 31.5, 'WC-1', 1], [12, 26.5, 16, 31.5, 'WC-2', 1], [16, 26.5, 20.5, 31.5, 'WC-3', 1], [20.5, 27.5, 29.5, 31.5, 'Kitchen', 2], [29.3, 26.5, 29.6, 31.5, '', 3],
   [32, 26.5, 40, 32.5, 'Records'], [40, 26.5, 48, 32.5, 'Supplies'], [32, 32.5, 48, 43, 'Training'], [7, 35.5, 31, 40, 'Claims support', 2], [18.7, 23.7, 31, 26, '\u25cf YOU ARE HERE', 2],
-].map(([x0, z0, x1, z1, t, k]) => `<div style="position:absolute;box-sizing:border-box;left:${(x0 / 0.48).toFixed(1)}%;top:${(z0 / 0.43).toFixed(1)}%;width:${((x1 - x0) / 0.48).toFixed(1)}%;height:${((z1 - z0) / 0.43).toFixed(1)}%;padding:${k === 1 ? '3px 1px' : '3px'};${k === 2 ? '' : 'border:2px solid #222;'}${k === 1 ? 'font-size:10.5px;background:rgba(150,30,25,.12)' : ''}${z1 - z0 > 10 && x0 === 18 ? 'text-align:center' : ''}">${t}</div>`).join('')}</div>
+].map(([x0, z0, x1, z1, t, k]) => `<div style="position:absolute;box-sizing:border-box;left:${(x0 / 0.48).toFixed(1)}%;top:${(z0 / 0.43).toFixed(1)}%;width:${((x1 - x0) / 0.48).toFixed(1)}%;height:${((z1 - z0) / 0.43).toFixed(1)}%;padding:${k === 3 ? 0 : k === 1 ? '3px 1px' : '3px'};${k === 3 ? 'background:#222;' : k === 2 ? '' : 'border:2px solid #222;'}${k === 1 ? 'font-size:10.5px;background:rgba(150,30,25,.12)' : ''}${z1 - z0 > 10 && x0 === 18 ? 'text-align:center' : ''}">${t}</div>`).join('')}</div>
 `;
 // what you came for: one particular file, and you keep it (levels/f11.js)
 export const PROOF = { id: 'sessionfile', name: 'Session file', desc: 'The wellbeing session file for Carla Brandt. This is the proof.' };
