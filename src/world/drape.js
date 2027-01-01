@@ -56,7 +56,7 @@ class Sheet {
       for (let s = -1; s < 2; s += 2) if (i + s >= 0 && i + s <= n && !this.torn[s < 0 ? i - 1 : i]) { const q = k + s * R; fx += CLOTH * (X[q] - X[k]) + RUB * (VX[q] - VX[k]); fz += CLOTH * (Z[q] - Z[k]) + RUB * (VZ[q] - VZ[k]); }
       if (j) { fx += RUB * (VX[k - 1] - VX[k]); fz += RUB * (VZ[k - 1] - VZ[k]); } if (below) { fx += RUB * (VX[k + 1] - VX[k]); fz += RUB * (VZ[k + 1] - VZ[k]); }
       if (blow && j) fz += blow * (0.7 + 0.3 * Math.sin(G.t * 8 + (a0 + i * dx) * 2.1)) * j / R;
-      const d = j ? DRAG : 7; VX[k] += (fx - d * VX[k]) * dt; VZ[k] += (fz - d * VZ[k]) * dt;
+      const d = j ? DRAG + (this.calm ? 2.6 : 0) : 7; VX[k] += (fx - d * VX[k]) * dt; VZ[k] += (fz - d * VZ[k]) * dt;
       X[k] += VX[k] * dt; if (j) Z[k] += VZ[k] * dt;
     }
     let open = 0;
@@ -84,7 +84,7 @@ class Sheet {
     // never past the ends of its rail; and what the pushing did is its speed now
     let most = 0;
     for (let i = 0; i <= n; i++) for (let j = 0; j < R; j++) { const k = i * R + j, at = a0 + i * dx; X[k] = clamp(X[k], this.r0 + Math.min(i * 0.004, 0.1) - at, this.r1 - Math.min((n - i) * 0.004, 0.1) - at); VX[k] = clamp((X[k] - X0[k]) / dt, -VMAX, VMAX); if (j) VZ[k] = clamp((Z[k] - Z0[k]) / dt, -VMAX, VMAX); most = Math.max(most, Math.abs(X[k]), Math.abs(Z[k]), Math.abs(VX[k]) * 0.15, Math.abs(VZ[k]) * 0.15); }
-    this.open = open; return most;
+    this.open = open; this.calm = !open && most < 0.07; return most; // (the last of a swing dies away sooner)
   }
   rest() { this.torn.fill(0); for (const k of ['X', 'Z', 'VX', 'VZ']) this[k].fill(0); this.awake = false; this.open = 0; }
   // the points into the drawing. Each strip between two columns has its own edges, so where two columns have been pushed apart the
@@ -148,7 +148,7 @@ export class Drapes {
       if (!s.awake) { s.awake = true; s.still = 0; }
       const was = s.open, k = Math.ceil(dt / 0.0125); let most = 0; for (let i = 0; i < k; i++) most = s.step(dt / k, who);
       s.blow = Math.max(0, s.blow - dt * 0.7); if (s.open > 0.05 && was <= 0.05) this.say(s, 0.6);
-      s.still = by || s.blow > 0 || most > 0.004 ? 0 : s.still + dt; if (s.still > 0.25) s.rest();
+      s.still = by || s.blow > 0 || most > 0.006 ? 0 : s.still + dt; if (s.still > 0.25) s.rest();
       const A = s.lot.geo.attributes; s.draw(A.position.array, A.normal.array, s.at);
       for (const a of [A.position, A.normal]) { a.addUpdateRange(s.at * 3, s.verts * 3); a.needsUpdate = true; }
       any = true;
