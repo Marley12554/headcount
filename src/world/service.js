@@ -4,7 +4,8 @@
 // headroom bar hanging from it, floodlights on the frame, a street light at the corner where you turn in.
 // People come along the plaza and cross at the painted walk, which goes on down the ramp's tower side.
 import * as THREE from 'three';
-import { defineMat } from '../render/materials.js';
+import { defineMat, concrete } from '../render/materials.js';
+import './rampmat.js';
 import { canvasTex, label } from '../render/textures.js';
 import { RAMP } from './ramp.js';
 import { mulberry32 } from '../util.js';
@@ -37,6 +38,30 @@ defineMat('steel_weathered', () => {
   return new THREE.MeshStandardMaterial({ map: t, roughness: 0.78, metalness: 0.25 });
 });
 
+// the guard rail: yellow once, rubbed through to the steel in long scrapes, and the steel rusted
+defineMat('guard_rail', () => {
+  const t = canvasTex(1024, 128, (c, w, h) => {
+    const r = mulberry32(31); c.fillStyle = '#b0901e'; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 260; i++) { c.fillStyle = `rgba(${r() < 0.6 ? '40,36,24' : '205,185,110'},${0.03 + r() * 0.06})`; c.beginPath(); c.ellipse(r() * w, r() * h, 6 + r() * 26, 4 + r() * 16, r() * 3, 0, 7); c.fill(); }
+    // where vans have rubbed: paint gone in ragged patches along the middle, bare steel under it, rust round their edges
+    for (let n = 0; n < 9; n++) { const x = r() * w, y = (0.35 + r() * 0.3) * h, L = 40 + r() * 130; for (const [k, f] of [[1.25, '78,48,30'], [1, '92,92,90']]) for (let i = 0; i < 26; i++) { c.fillStyle = `rgba(${f},${k > 1 ? 0.3 : 0.75})`; const q = (r() - 0.5) * 2; c.beginPath(); c.ellipse(x + q * L, y + (r() - 0.5) * 34 * k * (1 - q * q * 0.7), (10 + r() * 26) * k, (1.5 + r() * 5) * k, 0, 0, 7); c.fill(); } }
+    for (let i = 0; i < 22; i++) { c.strokeStyle = r() < 0.6 ? 'rgba(20,19,18,0.5)' : 'rgba(150,150,145,0.5)'; c.lineWidth = 1 + r() * 1.5; const x = r() * w, y = (0.15 + r() * 0.7) * h; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 30 + r() * 160, y + (r() - 0.5) * 10); c.stroke(); }
+    for (let i = 0; i < 160; i++) { const e = r() < 0.5 ? r() * 8 : h - r() * 8; c.fillStyle = `rgba(74,42,24,${0.3 + r() * 0.5})`; c.beginPath(); c.ellipse(r() * w, e, 2 + r() * 12, 1 + r() * 5, 0, 0, 7); c.fill(); }
+  }, { wrap: true });
+  return new THREE.MeshStandardMaterial({ map: t, roughness: 0.7, metalness: 0.25 });
+});
+// the curb: bare concrete, paler than the floor, its edge knocked off and black from tires
+defineMat('ramp_curb', () => concrete('#7c7970', { rough: 0.95, dirt: 1 }));
+// the channel's iron grating: bars across it, black between them
+defineMat('trench_grate', () => {
+  const t = canvasTex(1024, 64, (c, w, h) => {
+    const r = mulberry32(8); c.fillStyle = '#060606'; c.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x += 8) { const g = 62 + r() * 22 | 0; c.fillStyle = `rgb(${g + 8},${g - 2},${g - 10})`; c.fillRect(x, 0, 4, h); }
+    for (const y of [0, 29, h - 6]) { c.fillStyle = '#4d453e'; c.fillRect(0, y, w, 6); } for (let x = 0; x < w; x += 256) { c.fillStyle = '#4d453e'; c.fillRect(x, 0, 8, h); c.fillStyle = '#000'; c.fillRect(x + 8, 0, 2, h); }
+  });
+  return new THREE.MeshStandardMaterial({ map: t, roughness: 0.75, metalness: 0.45 });
+});
+
 // A small steel canopy over a door, on the wall at (x, z) facing ry, w wide and d deep, its back edge at height y: an angle bolted to
 // the wall, two arms and a front rail, ribbed sheet laid on them with a fall to a gutter, flashing where it meets the wall, two tie rods
 // back up to it, and the light under it, dead for years
@@ -60,7 +85,7 @@ export function canopy(B, x, y, z, ry, { w = 1.7, d = 1.25, rod = 0.72 } = {}) {
   for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.5, cx = Math.cos(a), cz = Math.sin(a); B.pipe('rust', [cx * 0.06, -0.12, d * 0.5 + cz * 0.06], [cx * 0.05, -0.225, d * 0.5 + cz * 0.05], 0.0028, 5); B.pipe('rust', [cx * 0.05, -0.225, d * 0.5 + cz * 0.05], [0, -0.238, d * 0.5], 0.0028, 5); }
   B.pop();
   // flashing: a strip on the wall, and one lying out over the sheet
-  B.box(S, 0, 0.0, 0.006, w + 0.08, 0.13, 0.012); B.box(S, 0, 0.028, 0.06, w + 0.08, 0.006, 0.13, 0, 0.32); B.box('black', 0, 0.13, 0.005, w + 0.08, 0.008, 0.01);
+  B.box(S, 0, 0.0, 0.006, w + 0.08, 0.13, 0.012); B.box(S, 0, 0.028, 0.06, w + 0.08, 0.006, 0.13, 0, 0.32); B.box('black', 0, 0.127, 0.0045, w + 0.07, 0.01, 0.009);
   // tie rods: a plate on the wall, a lug on the front corner, the rod between with its turnbuckle
   for (const s of [-1, 1]) {
     const sx = s * (w / 2 - 0.1), a = [sx, rod, 0.035], b = [sx, -drop + 0.04, d - 0.08], at = (t) => a.map((v, i) => v + (b[i] - v) * t);
@@ -75,16 +100,37 @@ export function buildService(ext, B) {
   const Y = -0.149, cx = (X0 + X1) / 2;
   // -------- the ramp: from the yard, level with it, down to the apron --------
   const run = Z1 - Z0, ang = Math.atan2(TOP - BOT, run);
-  B.box('fl_conc_wet', 51, (TOP + BOT) / 2 - 0.12, (Z0 + Z1) / 2, 4, 0.12, Math.hypot(run, TOP - BOT), 0, ang);
-  // painted on it and laid along its slope: the walk down the tower side, and stripes across at the top
-  B.push(0, (TOP + BOT) / 2 + 0.0015, (Z0 + Z1) / 2, 0, ang);
-  B.box('paint_yellow', 50.15, 0, 0.1, 0.1, 0.002, run - 0.5);
-  for (let k = 0; k < 4; k++) B.box('paint_yellow', 51.55, 0.002, -run / 2 + 0.5 + k * 0.55, 2.6, 0.002, 0.22);
-  B.pop();
+  B.box('ramp_floor', 51, (TOP + BOT) / 2 - 0.12, (Z0 + Z1) / 2, 4, 0.12, Math.hypot(run, TOP - BOT), 0, ang);
+  // (its paint, grooves, joints and wear are in its concrete: rampmat.js)
+  // where the asphalt ends: a channel across the mouth that takes the yard's water, an iron grating in a steel frame
+  {
+    const z = Z0 - 0.17, w = X1 - X0;
+    B.box('steel_dark', cx, TOP - 0.02, z, w, 0.023, 0.34); B.box('trench_grate', cx, TOP, z, w - 0.04, 0.006, 0.25);
+  }
+  // along the lane's wall a curb, and over it a guard rail to take the scrapes; on the walk's side a handrail. All of it follows the slope
+  {
+    const L = Math.hypot(run, TOP - BOT);
+    B.push(0, (TOP + BOT) / 2, (Z0 + Z1) / 2, 0, ang);
+    B.box('ramp_curb', X1 - 0.07, -0.02, 0.1, 0.14, 0.15, L - 0.6);
+    for (let k = 0, n = 6, p = (L - 1.2) / n; k < n; k++) { // (up to where the slope ends: the rail goes on level along the apron, below)
+      const z = -L / 2 + 0.6 + p * (k + 0.5); B.box('guard_rail', X1 - 0.055, 0.42, z, 0.05, 0.2, p - 0.03);
+      for (const s of [-1, 1]) { B.box('steel_dark', X1 - 0.015, 0.39, z + s * (p / 2 - 0.35), 0.03, 0.26, 0.09); B.cyl('steel', X1 - 0.083, 0.52, z + s * (p / 2 - 0.35), 0.016, 0.016, 0.01, 6, 0, 0, Math.PI / 2); }
+    }
+    const hx = X0 + 0.07, z0 = -L / 2 + 1.6, z1 = L / 2 - 0.3; // (from behind the sign frame's leg)
+    B.pipe('steel_weathered', [hx, 0.95, z0], [hx, 0.95, z1], 0.021, 12);
+    for (const z of [z0, z1]) { B.sphere('steel_weathered', hx, 0.95, z, 0.0215); }
+    for (let k = 0; k < 8; k++) { const z = z0 + 0.3 + k * (z1 - z0 - 0.6) / 7; B.pipe('steel_weathered', [hx, 0.93, z], [X0 - 0.005, 0.87, z], 0.008, 6); B.cyl('steel_weathered', X0 + 0.0, 0.87, z, 0.03, 0.03, 0.012, 10, 0, 0, Math.PI / 2); }
+    B.pop();
+    ext.box(X1 - 0.16, Z0 + 0.3, X1 + 0.01, Z1, 1.0);
+    // the same guard round the apron's two walls, at the same height
+    const gy = BOT + 0.42, seg = (x, z, w, d) => { B.box('guard_rail', x, gy, z, w, 0.2, d); };
+    for (let k = 0; k < 3; k++) { const z = Z1 + 0.35 + 2.55 * (k + 0.5); seg(X1 - 0.055, z, 0.05, 2.5); for (const s of [-0.85, 0.85]) B.box('steel_dark', X1 - 0.015, gy - 0.03, z + s, 0.03, 0.26, 0.09); }
+    for (let k = 0; k < 2; k++) { const x = 48.55 + 2.1 * (k + 0.5); seg(x, 34 - 0.055, 2.05, 0.05); for (const s of [-0.7, 0.7]) B.box('steel_dark', x + s, gy - 0.03, 34 - 0.015, 0.09, 0.26, 0.03); }
+  }
   // -------- the yard's paint --------
   // where people cross to the ramp from the end of the side door's walk: kept clear, hatched, with an edge line
   const w0 = 48.96, w1 = 50.2;
-  B.box('paint_yellow', w1 - 0.05, Y, Z0 / 2, 0.1, 0.002, Z0);
+  B.box('paint_yellow', w1 - 0.05, Y, (Z0 - 0.35) / 2, 0.1, 0.002, Z0 - 0.35);
   for (let z = 0.6; z < Z0 - 0.6; z += 1.2) B.box('paint_yellow', (w0 + w1) / 2, Y, z, 1.5, 0.002, 0.1, 0.7);
   for (const [z, d] of [[-7.4, 17.2]]) B.box('paint_line', 53.96, Y, z, 0.1, 0.002, d); // the lane into the ramp, off the drive
   for (let z = -15; z < 10; z += 3) B.box('paint_line', 53.96, Y, z + 11.5 > 12 ? 11 : z + 1.5, 0.1, 0.002, 1.5);

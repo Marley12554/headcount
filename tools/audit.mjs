@@ -588,6 +588,38 @@ if (run('pipes') || run('held')) {
   if (run('held')) { if (only.length) res.held.fail = res.held.fail.filter((t) => only.some((l) => t.startsWith(l + ' '))); report('held', res.held); }
 }
 
+// ---------- hung: outside, what runs through what, and what holds the flat things up ----------
+// (the side door's canopy once had the ramp sign's post straight through it, and was itself a bare slab with one edge against the wall)
+//  - a post or a leg (thin, upright) that goes in at one side of a flat slab or a sign and comes out at the other
+//  - a slab out over your head (a canopy, a shelf of roof) that touches something only along one edge, with no bracket, rod or post
+if (run('hung')) {
+  const res = await ev(() => {
+    const G = __G, T = G.THREE, bb = new T.Box3(), P = [], fail = new Map(), S = [];
+    G.scene.updateMatrixWorld(true);
+    const ext = G.world.ext, src = (q) => { const l = window.__SRCLINES && q[8] ? (window.__SRCLINES[q[8] - 1] || '').trim().slice(0, 110) : ''; return `${q[0]} ${q[7] || ''} ${l}`.trim(); };
+    ext.group.traverse((m) => {
+      if (!m.isMesh || !m.userData.pieces) return;
+      for (const q of m.userData.pieces) { bb.min.set(q[1], q[2], q[3]); bb.max.set(q[4], q[5], q[6]); bb.applyMatrix4(m.matrixWorld); const b = { q, pipe: !!q[9], x0: bb.min.x, y0: bb.min.y, z0: bb.min.z, x1: bb.max.x, y1: bb.max.y, z1: bb.max.z }; b.w = b.x1 - b.x0; b.h = b.y1 - b.y0; b.d = b.z1 - b.z0; P.push(b); }
+    });
+    const say = (k, b) => { const e = fail.get(k) || []; fail.set(k, e); e.push(`${((b.x0 + b.x1) / 2).toFixed(2)},${((b.y0 + b.y1) / 2).toFixed(2)},${((b.z0 + b.z1) / 2).toFixed(2)}`); };
+    const posts = P.filter((b) => b.h > 0.9 && Math.max(b.w, b.d) < 0.42), flats = P.filter((b) => b.h < 0.35 && Math.min(b.w, b.d) > 0.55 && b.h < Math.min(b.w, b.d) * 0.4), signs = P.filter((b) => b.h > 0.25 && Math.min(b.w, b.d) < 0.25 && Math.max(b.w, b.d) > 0.45 && Math.max(b.w, b.d) < 6);
+    for (const a of posts) for (const b of flats) if (b !== a && a.y0 < b.y0 - 0.12 && a.y1 > b.y1 + 0.12 && b.y0 > ext.ground((a.x0 + a.x1) / 2, (a.z0 + a.z1) / 2) + 0.3 && a.x0 > b.x0 && a.x1 < b.x1 && a.z0 > b.z0 && a.z1 < b.z1) say(`goes through: ${src(a.q)} THROUGH ${src(b.q)}`, a);
+    for (const a of P) { if (a.pipe || Math.max(a.w, a.d, a.h) < 0.3) continue; for (const b of signs) { if (b === a) continue; const thinX = b.w < b.d, t0 = thinX ? b.x0 : b.z0, t1 = thinX ? b.x1 : b.z1, u0 = thinX ? a.x0 : a.z0, u1 = thinX ? a.x1 : a.z1, v = (p) => (thinX ? [p.z0, p.z1] : [p.x0, p.x1]), [a0, a1] = v(a), [b0, b1] = v(b);
+      if (u0 < t0 - 0.03 && u1 > t1 + 0.03 && a0 > b0 + 0.02 && a1 < b1 - 0.02 && a.y0 > b.y0 + 0.02 && a.y1 < b.y1 - 0.02) say(`goes through a panel: ${src(a.q)} THROUGH ${src(b.q)}`, a); } }
+    const TOWER = [{ x0: 0.38, y0: -4, z0: 0.38, x1: 47.62, y1: 12, z1: 35.62 }]; for (const t of TOWER) Object.assign(t, { w: 47, h: 16, d: 35 }); // (its faces are one mesh of their own: facade.js)
+    const near = (a, b, e) => a.x0 - e < b.x1 && a.x1 + e > b.x0 && a.y0 - e < b.y1 && a.y1 + e > b.y0 && a.z0 - e < b.z1 && a.z1 + e > b.z0; let over = 0;
+    for (const b of flats) {
+      const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2; if (b.y0 < ext.ground(cx, cz) + 1.6 || b.y0 > 11 || b.w * b.d < 0.6 || (cx > 0.5 && cx < 47.5 && cz > 0.5 && cz < 35.5)) continue; over++;
+      const H = P.concat(TOWER).filter((p) => p !== b && near(p, b, 0.03) && !(p.w < b.w * 0.5 && p.d < b.d * 0.5 && p.h < 0.2 && p.y1 < b.y1 - 0.01 && !p.pipe)); // (not what only hangs from it, like a lamp)
+      // how far across it its holders reach, either way: both less than a third, all at one edge
+      const span = (k0, k1) => { let lo = 1, hi = 0; for (const p of H) { lo = Math.min(lo, Math.max(0, (p[k0] - b[k0]) / (b[k1] - b[k0]))); hi = Math.max(hi, Math.min(1, (p[k1] - b[k0]) / (b[k1] - b[k0]))); } return hi - lo; };
+      const sx = H.length ? span('x0', 'x1') : 0, sz = H.length ? span('z0', 'z1') : 0; if (Math.min(sx, sz) < 0.34) say(`held by one edge only (${b.w.toFixed(1)} x ${b.d.toFixed(1)} m): ${src(b.q)}`, b);
+    }
+    return { fail: [...fail].map(([k, a]) => `${k} at ${a.slice(0, 5).join(' / ')}${a.length > 5 ? ` and ${a.length - 5} more` : ''}`), summary: `${P.length} pieces outside, ${posts.length} posts, ${flats.length} flat ones, ${over} of them overhead` };
+  });
+  report('hung', res);
+}
+
 // ---------- stranded: what stands out on the floor by itself ----------
 // Each floor's collision map, in its 20 cm cells: whatever's blocked and isn't a wall is grouped with what it touches (or nearly), and a
 // group that comes within 80 cm of no wall, door or partition stands by itself (room to get behind a machine, no more). Some things do, in a real building: a generator on its

@@ -48,6 +48,7 @@ function surf(sheet, color, { rough = 0.85, metal = 0, bump = 1, ...lay } = {}) 
   return antiTile(m, { size: sheet.size, ...lay });
 }
 const paint = (color, o) => surf(S.paintSheet(), color, { rough: 0.92, bump: 0.5, world: true, dirt: 0.3, wall: 1, ...o });
+export const concrete = (color, o) => conc(color, o);
 const conc = (color, o) => surf(S.concreteSheet(), color, { rough: 0.94, bump: 0.55, world: true, dirt: 0.7, ...o });
 // the same wall with its bottom 1.25 m painted, a colour for each side of a floor (see dado in antitile.js)
 const dado = (make, wall, color, o) => { const a = new THREE.Color(wall), b = new THREE.Color(color); return make(wall, { ...o, dadoH: 1.25, dado: [b.r / a.r, b.g / a.g, b.b / a.b] }); };

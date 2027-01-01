@@ -297,6 +297,7 @@ export class Exterior {
     if (onIsland(x, z)) return 'grass';
     if (onRampUp(x, z)) return 'pavement';
     if (PLAZA.some((R) => inRect(R, x, z))) return 'brick';
+    if (this.onApron(x, z) || this.onRamp(x, z)) return 'conc';
     return this.ground(x, z) < -0.07 ? 'asphalt' : 'pavement';
   }
   collide(x, z, r) {
@@ -769,19 +770,19 @@ export class Exterior {
     }
     // -------- east: service drive, garage ramp --------
     // ramp walls (retaining, with a pipe rail on top)
-    const rz = RAMP.z0, nz = APRON.n - 0.12, wallS = (x, z0, z1, w) => B.box('wall_conc', x, -4, (z0 + z1) / 2, w, 5.0, z1 - z0);
+    const rz = RAMP.z0, nz = APRON.n - 0.12, wallS = (x, z0, z1, w) => B.box('ramp_wall', x, -4, (z0 + z1) / 2, w, 5.0, z1 - z0);
     wallS(48.9, rz, nz - 0.125, 0.25); // (stops at the cross wall instead of running into it: their tops flickered)
     B.pipe('steel', [48.9, 1.0, rz + 0.8], [48.9, 1.0, nz], 0.03); // (from behind the sign frame's leg)
-    B.box('wall_conc', 48.3, -4, nz, 1.5, 5.0, 0.25); B.pipe('steel', [47.6, 1.0, nz], [49.0, 1.0, nz], 0.03);
+    B.box('ramp_wall', 48.3, -4, nz, 1.5, 5.0, 0.25); B.pipe('steel', [47.6, 1.0, nz], [49.0, 1.0, nz], 0.03);
     wallS(53.15, rz, 34.3, 0.3); B.pipe('steel', [53.15, 1.0, rz + 0.8], [53.15, 1.0, 34.3], 0.03);
-    B.box('wall_conc', 50.3, -4, 34.15, 5.4, 5.0, 0.3); // (stops at the side wall)
+    B.box('ramp_wall', 50.3, -4, 34.15, 5.4, 5.0, 0.3); // (stops at the side wall)
     this.box(48.78, rz, 49.02, APRON.n); this.box(47.6, APRON.n - 0.24, 49.02, APRON.n); this.box(53.0, rz, 53.3, 34.3); this.box(47.6, 34.0, 53.3, 34.3);
     buildService(this, B); // (the ramp itself, and what's round its mouth)
     // the apron at the bottom
-    B.box('fl_conc_wet', 50.3, -4.2, (RAMP.z1 + 34) / 2, 5.4, 0.203, 34 - RAMP.z1); // 3 mm over the slab edge it meets
+    B.box('ramp_floor', 50.3, -4.2, (RAMP.z1 + 34) / 2, 5.4, 0.203, 34 - RAMP.z1); // 3 mm over the slab edge it meets
     // garage roll-up door in the building wall below grade
     // (either side of the opening and over it: a hair inside the tower's own wall faces and under its floor, so the two never share a face)
-    B.box('wall_conc', 47.5, -4, (APRON.n + 29) / 2 - 0.1, 0.18, 3.99, 29.2 - APRON.n); B.box('wall_conc', 47.5, -4, 33.5, 0.18, 3.99, 1.0); B.box('wall_conc', 47.5, -0.77, 31, 0.14, 0.76, 3.94); // (inside the bay's own lintel, which is 0.2 thick)
+    B.box('ramp_wall', 47.5, -4, (APRON.n + 29) / 2 - 0.1, 0.18, 3.99, 29.2 - APRON.n); B.box('ramp_wall', 47.5, -4, 33.5, 0.18, 3.99, 1.0); B.box('ramp_wall', 47.5, -0.77, 31, 0.14, 0.76, 3.94); // (inside the bay's own lintel, which is 0.2 thick)
     // the frame, seen from the ramp: guide rails, a steel head, and the coil housing over it. The curtain itself moves (levels/bay.js)
     for (const s of [-1, 1]) {
       B.box('steel_dark', 47.66, -4, 31 + s * 2.2, 0.12, 3.4, 0.2); // jamb
@@ -828,7 +829,7 @@ export class Exterior {
     }
     for (const x of [7.5, 21.5]) { B.box('steel_dark', x, 0.12, 42.72, 0.1, BACK_Y - 0.22, 0.1); for (const y of [0.6, 2.0, 3.3, 5.0, 6.8]) B.box('steel_dark', x, y, 42.68, 0.2, 0.04, 0.08); }
     for (const s of [-1, 1]) B.box('steel_dark', 29.64, 0, 40.5 + s * 0.56, 0.1, 2.18, 0.08);
-    B.box('steel_dark', 29.64, 2.1, 40.5, 0.1, 0.08, 1.2); B.box('door_steel', 29.625, 0, 40.5, 0.05, 2.1, 1.04); B.box('steel_dark', 30.1, 2.6, 40.5, 1.0, 0.1, 1.6);
+    B.box('steel_dark', 29.64, 2.1, 40.5, 0.1, 0.08, 1.2); B.box('door_steel', 29.625, 0, 40.5, 0.05, 2.1, 1.04); canopy(B, 29.62, 2.74, 40.5, Math.PI / 2, { w: 1.5, d: 0.9, rod: 0.62 });
     B.plane(new THREE.MeshStandardMaterial({ map: label('EXIT ONLY  \u00b7  DELIVERIES AT DOCK', { w: 640, h: 96, bg: '#1d2a22', fg: '#cfe8d8', font: 'bold 34px Arial' }), roughness: 0.6 }), 29.655, 1.55, 40.5, 0.7, 0.105, Math.PI / 2);
     // -------- puddles (only after rain) --------
     if (G.rain) for (const [x, z, rx, rz] of [[24, -22, 2.5, 1.2], [36, -20, 1.6, 0.8], [15, -26.5, 3, 1.1], [-8, 10, 2.2, 1.4], [51, 31, 1.8, 1.2], [33, 40.3, 2, 0.7], [4, -9, 1.2, 0.8], [46, -24, 2.2, 0.9]]) {

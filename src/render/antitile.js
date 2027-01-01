@@ -251,6 +251,9 @@ function overlay(o) {
     float st = texture(atNoise, mat2(0.6, 0.8, -0.8, 0.6) * atP * vec2(6.0, 0.9)).g;
     atCol *= mix(vec3(0.62, 0.56, 0.5), mix(vec3(0.62, 0.66, 0.4), vec3(1.0, 0.92, 0.62), atB.r) * (0.35 + 1.5 * st), g * ${f(o.turf)});
   }`;
+  // a surface's own GLSL (the service ramp: world/rampmat.js); it may tip the floor's slope with brSlope
+  if (o.extra) s += `
+  brSlope = vec2(0.0);` + o.extra;
   if (o.slab || o.plank) s += `
   atCol *= 1.0 - atJoint * ${f(o.plank ? 0.62 : 0.6)}; atRough += atJoint * 0.6;`;
   return s + `
@@ -287,14 +290,14 @@ export function antiTile(m, o) {
 }`);
     const C = THREE.ShaderChunk;
     sh.fragmentShader = (o.still ? '#define AT_STILL\n' : '') + sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nuniform float atU[${vals.length}];\n` + HEAD + (lay === 'brick' ? BRICK : o.pour ? 'vec2 brSlope;\n' : '') + (obj ? 'flat varying vec3 vAtO;\n' : ''))
+      .replace('#include <common>', `#include <common>\nuniform float atU[${vals.length}];\n` + HEAD + (lay === 'brick' ? BRICK : o.pour || o.extra ? 'vec2 brSlope;\n' : '') + (obj ? 'flat varying vec3 vAtO;\n' : ''))
       .replace('#include <map_fragment>', body + C.map_fragment.replace('texture2D( map, vMapUv )', 'textureGrad( map, atUv, atDx, atDy )').replace('diffuseColor *= sampledDiffuseColor;', 'diffuseColor.rgb *= sampledDiffuseColor.rgb;') + over)
       .replace('#include <roughnessmap_fragment>', C.roughnessmap_fragment + '\nroughnessFactor = clamp(roughnessFactor + atRough * (atRough > 0.0 ? 1.0 - roughnessFactor : roughnessFactor), 0.05, 1.0);\n')
       .replace('#include <normal_fragment_begin>', C.normal_fragment_begin.replace(/#if defined\( USE_NORMALMAP \)\s*vNormalMapUv/, '#if defined( USE_NORMALMAP )\n\t\t\tatTuv'))
       .replace('#include <normal_fragment_maps>', C.normal_fragment_maps.replaceAll('texture2D( normalMap, vNormalMapUv )', 'textureGrad( normalMap, atUv, atDx, atDy )')
         // no two slabs are laid quite level: each catches the light at its own hair's breadth of an angle
         + (lay === 'slab' ? '\nnormal = normalize(normal + mat3(viewMatrix) * (atCell.zwx - 0.5) * 0.014);\n' : '')
-        + (lay === 'brick' || o.pour ? '\nif (atUp > 0.5) normal = normalize(normal + mat3(viewMatrix) * vec3(-brSlope.x, 0.0, -brSlope.y));\n' : ''));
+        + (lay === 'brick' || o.pour || o.extra ? '\nif (atUp > 0.5) normal = normalize(normal + mat3(viewMatrix) * vec3(-brSlope.x, 0.0, -brSlope.y));\n' : ''));
   };
   m.customProgramCacheKey = () => key;
   m.needsUpdate = true;

@@ -9,6 +9,7 @@ const VAN = { len: 5.98, wide: 2.05, base: 3.7, front: 0.98, kerb: 6.7 }; // a l
 const SPARE = 0.15, old = process.argv[2] === 'old', n = process.argv.slice(2).map(Number);
 const A = old ? { n: 28.22, e: 53, s: 34, posts: [[49.5, 29.4, 0.18], [49.5, 32.6, 0.18]] } : { ...APRON, ...(n.length === 3 ? { n: n[0], e: n[1], s: n[2] } : {}) };
 const rects = [
+  ...(old ? [] : [[52.84, 9.9, 53, 25.6], [52.915, 26, 53, 34], [47.6, 33.915, 53, 34]]), // the ramp's curb, and the guard rails round the apron (service.js)
   [46, -20, 49.02, A.n], [53, -20, 58, 40], [A.e, 0, 58, 40], [40, A.s, 58, 40], // the ramp's walls and the apron's
   [47.4, 20, 47.72, 28.955], [47.4, 33.045, 47.72, 40], [38, 27, 47.4, 28.6], [42, 28.6, 46, 29.28], [38, 35.3, 47.4, 40], // the wall and the shutter's rails; the bay and its shelves
 ];
