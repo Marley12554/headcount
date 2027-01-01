@@ -15,7 +15,7 @@ import { HeadOff, playTear } from './headoff.js';
 const SS = 0.2;
 // the kill, in seconds from the moment it has you: its hands on your shoulders, up off the floor, the scream with its
 // face coming into yours, and black at the top of it. Short on purpose: drawn out, it loses its peak
-const K_LIFT = 0.24, K_SCREAM = 0.72, K_BLACK = 1.32, K_BACK = 1.5;
+const K_LIFT = 0.24, K_SCREAM = 0.72, K_BLACK = 1.32, K_BACK = 2.15, K_ROAR = 0.06; // (K_ROAR: a breath of silence as it takes hold, and then it screams, all the way through)
 const K_RAISE = 0.42;              // how far it lifts you (less under a low ceiling)
 // the same done to Clyde, a little slower to read from outside: then his head off, and the rest of him dropped
 const C_LIFT = 0.42, C_SCREAM = 0.95, C_REACH = 1.4, C_TEAR = 1.55, C_DROP = 1.85, C_DONE = 2.35;
@@ -314,7 +314,7 @@ export class Monster {
         if (a === b.arms[0] && k > 0) { a.target.lerp(tv.set(h.x + rx * a.sx * (0.13 + 0.45 * y), h.y + 0.1 + 0.2 * y, h.z + rz * a.sx * (0.13 + 0.45 * y)), k); a.elbow.y += 0.3 * k; }
       }
     }
-    if (t > C_TEAR && !e.torn) { e.torn = true; if (G.audio) G.audio.blareEnd(); this.headOff.tear(pa, b.handWorld(0, tv)); pa.lightsOut(); }
+    if (t > C_TEAR && !e.torn) { e.torn = true; this.headOff.tear(pa, b.handWorld(0, tv)); pa.lightsOut(); }
     if (e.torn && !e.tossed) this.headOff.carry(b.handWorld(0, tv), dt);
     if (t > C_TEAR + 0.2 && !e.tossed) { e.tossed = true; this.headOff.toss(tv.set(-uz * 1.4 - ux * 0.4, 1.3, ux * 1.4 - uz * 0.4)); }
     if (t > C_DROP && !e.held) { e.held = true; pa.taken(); this.letGo(); }
@@ -513,10 +513,11 @@ export class Monster {
     const goal = e.clone(); goal.x += ux * lerp(0.62, 0.34, z * z); goal.z += uz * lerp(0.62, 0.34, z * z); goal.y -= 0.02;
     if (sc) { goal.x += (Math.random() - 0.5) * 0.02; goal.y += (Math.random() - 0.5) * 0.02; goal.z += (Math.random() - 0.5) * 0.02; }
     b.headGoal = this.headGoalFor(goal, e, b.headGoal || new THREE.Vector3());
-    b.bite = sc ? lerp(0.9, -1, clamp((t - K_SCREAM) / 0.08, 0, 1)) : 0.9 * smooth(t / 0.22);
+    b.bite = lerp(0.9, -1, clamp((t - K_ROAR + 0.02) / 0.09, 0, 1)); // (its jaw goes as the scream does)
     b.tilt = damp(b.tilt, 0.3, 6, dt); b.look.copy(e); b.lookW = 1;
-        if (t > K_SCREAM - 0.13 && !E.hush) { E.hush = true; G.audio.setDuck(0, 0.02); } // everything stops for a moment
-    if (sc && !E.screamed) { E.screamed = true; emit('mon:kill', { who: 'player' }); G.audio.blare(); }
+    if (!E.hush) { E.hush = true; G.audio.setDuck(0, 0.006); } // everything else stops
+    if (t > K_ROAR && !E.roar) { E.roar = true; G.audio.blare(); }
+    if (sc && !E.screamed) { E.screamed = true; emit('mon:kill', { who: 'player' }); }
     const rx = uz, rz = -ux; // right of the line from it to the player
     // its hands on your shoulders, at the edges of what you can see, its arms coming round from either side
     for (const a of b.arms) {
@@ -524,10 +525,10 @@ export class Monster {
       this.reach(a, e, ux, uz, rx, rz, 0.33, 0.2, 0.25, 0.85, 1.0, 0.02);
     }
     if (t >= K_BLACK && !E.black) {
-      // black, at the height of the blare: everything else is cut with it, the blare holds on for half a second more
+      // black. The scream goes on over it, and dies away before you're back
       E.black = true;
       G.ui.fadeBlack(1, 0);
-      G.audio.setDuck(0.0, 0.012); G.audio.blareEnd();
+      G.audio.setDuck(0.0, 0.012);
       G.deaths++;
       p.encShake = 0; p.shake = 0;
       this.letGo(); b.bite = 0;
@@ -563,7 +564,7 @@ export class Monster {
     const B = this.brain, E = this.enc, b = this.body, ck = G.checkpoint;
     G.state = 'cut'; b.speed = 0;
     E.blackT += dt;
-    if (E.blackT > 0.22 && !E.quiet) { E.quiet = true; G.audio.setDuck(0.8, 0.01); }
+    if (E.blackT > 0.22 && !E.quiet) { E.quiet = true; G.audio.setDuck(0.3, 0.01); }
     if (E.blackT > 0.3 && !E.tear) { E.tear = true; G.audio.play('tear', { vol: 0.8 }); playTear('bcrunch', { vol: 0.8 }); }
     if (E.blackT > 0.78 && !E.drop) { E.drop = true; G.audio.play('hit', { vol: 0.8 }); playTear('hknock', { vol: 0.6 }); emit('mon:gone', {}); }
     if (E.drop && !E.off) {
