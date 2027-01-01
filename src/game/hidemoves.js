@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { G } from './state.js';
 import { buildHand, GRIP } from './hands.js';
+import { ready } from './ready.js';
 import { clamp, lerp, smooth, angDiff } from '../util.js';
 
 const V3 = THREE.Vector3, UP = new V3(0, 1, 0);
@@ -30,6 +31,7 @@ function make(side) {
 }
 export function stow() { for (const h of [R, L]) if (h) h.g.visible = false; }
 export function warmMoves() { if (!R) { R = make(1); L = make(-1); } return [R.g, L.g]; }
+ready(warmMoves);
 // shoulder: under and beside your eyes
 const shoulder = (cam, side, out) => out.set(side * 0.19, -0.3, 0.06).applyQuaternion(cam.quaternion).add(cam.position);
 // closed round an upright bar at p, the arm coming from the shoulder

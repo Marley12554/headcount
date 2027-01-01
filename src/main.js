@@ -33,6 +33,7 @@ import { Heart } from './game/heart.js';
 import { Partner } from './game/partner.js';
 import { Viewmodel } from './game/viewmodel.js';
 import { warmHands } from './game/hands.js';
+import { makeReady } from './game/ready.js';
 import { Highlight } from './game/highlight.js';
 import { setupPWA } from './game/pwa.js';
 import { setupWheelTouch } from './game/wheeltouch.js';
@@ -142,7 +143,9 @@ async function boot() {
   // stairwell, the elevator and the outside shown and nothing culled. That compiles every shader the way
   // the game will use it, uploads every texture and builds the shadow casters. Then put it all back.
   catchShadows(scene);
+  const unready = await makeReady(scene, breathe); // (and what's otherwise only made once you need it)
   await warmUp(renderer, scene, cam, (k) => bar(BUILT + (1 - BUILT) * k));
+  unready();
   await G.viewmodel.warmDraw(breathe);
   $('loading').classList.add('hidden'); setTimeout(() => $('loading').classList.add('off'), 480);
   // installed on a phone: it updates itself from the site; say so once when it just did

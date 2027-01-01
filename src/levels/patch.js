@@ -12,6 +12,7 @@ import { buildHand, GRIP } from '../game/hands.js';
 import { handsOn, ease, halfW } from '../game/handson.js';
 import { wait } from '../game/things.js';
 import { jotter } from '../game/jotter.js';
+import { ready } from '../game/ready.js';
 import { mulberry32, clamp, damp, lerp } from '../util.js';
 
 const T = 0.016, FRONT = -0.092; // the board's thickness, and where it hangs: flush with the corridor's wall
@@ -172,6 +173,8 @@ export function boarded(floor, wc, X, zc, { opened, knock }) {
     bar.position.set(0, 0, -0.16); bar.rotation.y = -Math.PI / 2; arm.add(fist, bar);
     arm.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } }); rig.add(arm);
   }
+  // (the arm, and the board's own stuff as it looks in bits: a lot of small pieces are drawn another way from one)
+  ready(() => { hands(); const m = new THREE.InstancedMesh(new THREE.BoxGeometry(0.01, 0.01, 0.01), M('gypsum'), 1); m.castShadow = false; m.setMatrixAt(0, new THREE.Matrix4()); return m; });
   // held ready, drawn right back, and (worked out from where it lands) in the board
   const READY = { p: [0.21, -0.25, -0.33], r: [0.62, 0.16, -0.2] }, BACK = { p: [0.33, 0.0, -0.2], r: [1.5, 0.3, -0.35] }, DOWN = { p: [0.34, -0.62, -0.2], r: [0.3, 0.1, -0.2] };
   const _t = new THREE.Vector3(), landed = (x, yy, deep, up, across = 0.3) => { // the claw at (x across, yy up) on the board
