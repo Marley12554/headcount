@@ -33,7 +33,7 @@ function fallen(duct, LEN) {
   if (duct) {
     B.box('steel', 0, 0, 0, 0.3, LEN, 0.16); for (const y of [0.0, 0.94, LEN - 0.04]) B.box('steel_dark', 0, y, 0, 0.34, 0.04, 0.2); // sheet metal, its flanges
     B.box('rust', 0, LEN - 0.3, 0, 0.304, 0.24, 0.164); B.box('rust', 0, 0.06, 0, 0.304, 0.16, 0.164); B.box('black', 0, LEN - 0.002, 0, 0.26, 0.004, 0.12);
-    B.box('steel_dark', 0.05, 1.5, 0.098, 0.03, 0.42, 0.004, 0, 0, 0.25); // a strap it hung by
+    B.box('steel_dark', 0.05, 1.5, 0.082, 0.03, 0.42, 0.004, 0, 0, 0.25); // a strap it hung by
   } else {
     B.cyl('rust', 0, LEN / 2, 0, 0.055, 0.055, LEN, 18); for (const y of [0.05, 1.12]) B.cyl('rust', 0, y, 0, 0.078, 0.072, 0.11, 18);
     B.cyl('black', 0, LEN + 0.001, 0, 0.042, 0.042, 0.002, 14); B.cyl('steel_dark', 0, 1.62, 0, 0.066, 0.066, 0.03, 16); B.box('steel_dark', 0.075, 1.606, 0, 0.05, 0.03, 0.028); // the clamp it hung by
