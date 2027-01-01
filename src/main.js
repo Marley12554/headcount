@@ -79,6 +79,7 @@ async function boot() {
   input.init(renderer.r.domElement);
   G.input = input;
   G.audio = new Audio();
+  if (!G.debug || /[?&]tap\b/.test(location.search)) G.audio.makeTheme(); // (the title's, in a worker, first thing: it's ready by the tap)
   G.ui = new UI();
   G.interact = new Interact();
   G.flashlight = new Flashlight(scene);

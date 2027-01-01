@@ -277,7 +277,7 @@ export class Game {
   waitForTap() {
     if (this.tapped) return; this.tapped = true;
     if (G.debug && !/[?&]tap\b/.test(location.search)) return; // (the tests go straight to the menu, all but the one for this)
-    const tap = $('tapOn'), title = $('title'); G.audio.makeTheme(); tap.classList.remove('hidden'); title.classList.add('hidden');
+    const tap = $('tapOn'), title = $('title'); tap.classList.remove('hidden'); title.classList.add('hidden');
     const go = (e) => {
       if (e.type === 'keydown' && (e.repeat || e.ctrlKey || e.metaKey || e.altKey || /^(Control|Meta|Alt|Shift|Tab)/.test(e.key))) return;
       e.preventDefault(); e.stopPropagation(); tap.removeEventListener('click', go); window.removeEventListener('keydown', go, true);

@@ -5,7 +5,8 @@
 // Made here, with nothing to download, in a worker so that the title doesn't stutter while it's worked out (a second or two).
 // A minute long. Everything in it goes round a whole number of times, and what's still ringing at the end is laid over the
 // start (it's played through the room twice, and the second time kept), so there's no place where it begins.
-export const THEME = { sr: 22050, sec: 60, rms: 0.05 };
+// (from: where it's brought in, a few seconds into a swell. It was heard from a thin part, and too quiet: "seems like its gone")
+export const THEME = { sr: 22050, sec: 60, rms: 0.15, from: 8 };
 // (whole in itself: its text is all that the worker gets)
 export function makeTheme(sr, sec, rms) {
   const N = Math.floor(sr * sec), P = Math.PI * 2, L = new Float32Array(N), R = new Float32Array(N), S = new Float32Array(4097);
@@ -15,7 +16,7 @@ export function makeTheme(sr, sec, rms) {
   const hump = (x) => (x <= 0 || x >= 1 ? 0 : 0.5 - 0.5 * Math.cos(x * P));
   // (a phone's speaker plays next to nothing under 150 or so: the weight is above that, with the depth under it for headphones)
   // the bed: pairs a fraction of a turn a second apart. Each breathes at its own pace
-  const bed = [[55, 0.17, 2, 0], [55.13, 0.14, 3, 0.4], [110, 0.2, 3, 0.2], [110.27, 0.2, 4, 0.7], [164.4, 0.15, 5, 0.1], [165.2, 0.15, 3, 0.6], [220.4, 0.11, 4, 0.35], [233.1, 0.08, 7, 0.8], [329.2, 0.05, 5, 0.5], [349.6, 0.036, 7, 0.15]];
+  const bed = [[55, 0.12, 2, 0], [55.13, 0.1, 3, 0.4], [110, 0.15, 3, 0.2], [110.27, 0.15, 4, 0.7], [164.4, 0.15, 5, 0.1], [165.2, 0.15, 3, 0.6], [220.4, 0.18, 4, 0.35], [233.1, 0.13, 7, 0.8], [329.2, 0.12, 5, 0.5], [349.6, 0.085, 7, 0.15]];
   for (const [f0, a, turns, ph] of bed) {
     const f = q(f0), pan = 0.5 + 0.3 * Math.sin(f0 * 1.7);
     for (let i = 0; i < N; i++) { const t = i / sr, u = t / sec, v = sin(f * t + 0.002 * f * sin(u * turns + ph)) * a * (0.62 + 0.38 * sin(u * turns + ph)); L[i] += v * (1 - pan); R[i] += v * pan; }
@@ -28,7 +29,7 @@ export function makeTheme(sr, sec, rms) {
     for (let j = 0; j < n; j++) {
       const x = j / n, t = j / sr, k = f * (1 - sag * x * x) * (1 + 0.0035 * sin(t * 4.1 + 0.3 * sin(t * 0.31)) * x);
       p1 += k / sr; p2 += k * 1.0043 / sr;
-      const e = hump(Math.pow(x, 0.8)) * a * 1.5, v = e * (sin(p1) * 0.6 + sin(p2) * 0.5 + (sin(p1 * 2) * 0.34 + sin(p2 * 3) * 0.16 * x) * e / a);
+      const e = hump(Math.pow(x, 0.8)) * a * 1.5, v = e * (sin(p1) * 0.6 + sin(p2) * 0.5 + (sin(p1 * 2) * 0.5 + sin(p2 * 3) * 0.26 * x) * e / a);
       const i = (s0 + j) % N; L[i] += v * (1 - pan); R[i] += v * pan;
     }
   }

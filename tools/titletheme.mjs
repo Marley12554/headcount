@@ -1,4 +1,4 @@
-// The loading bar and the title's theme: the bar isn't full before the game's ready; no theme before a touch, in gently, the volume's,
+// The loading bar and the title's theme: the bar isn't full before the game's ready; no theme before a touch, at once, the volume's,
 // out with the game in the background, through Settings and back, round its end without a click, and gone once a run starts.
 //   NO_DRAW=1 node tools/titletheme.mjs
 import { open } from './harness.mjs';
@@ -12,7 +12,7 @@ await page.waitForFunction(() => __G.audio.themePcm, null, { timeout: 30000 }); 
 const spot = await ev(() => { const t = document.getElementById('title'); t.classList.remove('hidden'); const r = document.getElementById('startBtn').getBoundingClientRect(); t.classList.add('hidden'); return [r.x + r.width / 2, r.y + r.height / 2]; });
 const n0 = Date.now(); await page.mouse.click(...spot); await page.mouse.click(...spot); const t0 = Date.now() - n0; // (where New game is about to be, twice)
 await w(0.3); say(await ev(() => __G.state === 'title' && !document.getElementById('title').classList.contains('hidden')), 'the tap brings the menu and presses nothing on it');
-await w(0.2); const a = await rms(); await w(5.5); const b = await rms(); say(b > 0.01 && a < b * 0.6, 'a tap on the title brings it in gently', JSON.stringify({ a, b, tapMs: t0, state: await ev(() => __G.audio.ctx.state) }));
+await w(1.5); const a = await rms(); await w(5); const b = await rms(); say(a > 0.05 && b > 0.05, 'a tap on the title brings it in at once, and it stays up (titlesound.mjs has the rest)', JSON.stringify({ a, b, tapMs: t0, state: await ev(() => __G.audio.ctx.state) }));
 await ev(() => { const v = document.getElementById('sVol'); v.value = 0.2; v.dispatchEvent(new Event('input')); }); await w(1.6); say(await ev(() => document.getElementById('tapOn').classList.contains('hidden') && getComputedStyle(document.getElementById('titleAll')).opacity === '1' && document.getElementById('title').className === ''), 'the menu is all there'); const c = await rms(); say(c < b * 0.45 && c > 0, 'the volume setting turns it down', c); await ev(() => { const v = document.getElementById('sVol'); v.value = 0.8; v.dispatchEvent(new Event('input')); });
 await ev(() => { document.getElementById('titleSettings').click(); }); await w(1.6); const d = await rms(); await ev(() => { document.getElementById('resumeBtn').click(); }); say(d > 0.008 && await ev(() => __G.state === 'title' && !!__G.audio.themeSrc), 'still there behind Settings, and after it', d);
 await ev(() => __G.audio.hidden(true)); await w(1.2); const st = await ev(() => __G.audio.ctx.state); const e = st === 'running' ? await rms() : 0; await ev(() => __G.audio.hidden(false)); await w(1.8); const f = await rms(); say(e < 0.0005 && f > 0.008, 'silent in the background, back after', JSON.stringify({ st, e, f }));

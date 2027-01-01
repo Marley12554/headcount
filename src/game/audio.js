@@ -287,14 +287,16 @@ export class Audio {
       if (done) knock(0.6);
     }
   }
-  // the title's (theme.js). Worked out as soon as the title is up; heard once there's been a tap, since a phone allows no sound
+  // the title's (theme.js). Worked out while the game loads (main.js), so that it's there for the tap; heard once there's been a tap, since a phone allows no sound
   // before one. It goes round until a game starts, fades, and is let go
   makeTheme() { if (!this.themePcm && !this.themeOver) themeInWorker().then((p) => { this.themePcm = p; if (this.themeWant) this.theme(true); }, (e) => console.warn('no title theme:', e.message)); }
   theme(on) {
     this.themeWant = on; if (!this.ok) return; const ctx = this.ctx, t = ctx.currentTime;
     if (on && this.themePcm && !this.themeSrc) {
       const b = ctx.createBuffer(2, this.themePcm[0].length, THEME.sr); this.themePcm.forEach((x, i) => b.copyToChannel(x, i));
-      const s = this.src(b, true, 1), g = this.gain(0); s.connect(g); g.connect(this.master); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 5); s.start(); this.themeSrc = { s, g };
+      const s = this.src(b, true, 1), g = this.gain(0); s.connect(g); g.connect(this.loud); // (past the compressor, which would pump with its swells)
+      // (after a tap the gate opens over half a second by itself: openGate. This only keeps clear of the moment before it shuts for that)
+      g.gain.setValueAtTime(0, t + 0.08); g.gain.linearRampToValueAtTime(1, t + 0.3); s.start(t, THEME.from); this.themeSrc = { s, g };
     } else if (!on) {
       this.themePcm = null; this.themeOver = true;
       if (this.themeSrc) { const { s, g } = this.themeSrc, v = g.gain.value; this.themeSrc = null; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(v, t); for (let i = 1; i <= 16; i++) g.gain.linearRampToValueAtTime(v * (0.5 + 0.5 * Math.cos(Math.PI * i / 16)), t + THEME_OUT * i / 16); s.stop(t + THEME_OUT + 0.1); }
