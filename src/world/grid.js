@@ -605,7 +605,7 @@ export function buildGridMeshes(g, matFor, { baseboard = true } = {}) {
         let r = runs.get(key);
         if (!r) { r = { d, plane, lo, hi, mat, segs: [] }; runs.set(key, r); }
         r.segs.push(along);
-        if (baseboard && lo < 0.01 && (kind === K.WALL || kind === K.FILL) && !outside) {
+        if (baseboard && lo < 0.01 && (kind === K.WALL || kind === K.FILL || kind === K.WINDOW) && !outside) {
           const kb = `${d}|${plane.toFixed(3)}|0|0.1|__base`;
           let rb = runs.get(kb);
           if (!rb) { rb = { d, plane, lo: 0, hi: 0.1, mat: '__base', segs: [], off: 0.012 }; runs.set(kb, rb); }
