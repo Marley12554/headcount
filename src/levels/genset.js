@@ -78,7 +78,7 @@ export function generatorSet(B, g, H) {
 
 // the yellow line from the day tank: along on hangers, down beside the engine, a valve, and in at the pump
 export function fuelFeed(B, H) {
-  const y = 2.7, r = 0.04; pipeRun(B, 'pipe_yellow', [[44.5, 1.6, 9.5], [44.5, y, 9.5], [36.6, y, 9.5], [36.6, y, 6.25], [36.6, 0.86, 6.25], [36.6, 0.86, 5.68]], r);
-  pipeHangers(B, [44.5, y, 9.5], [36.6, y, 9.5], r, H, { step: 2.4, from: 1.4 }); pipeHangers(B, [36.6, y, 9.5], [36.6, y, 6.25], r, H, { step: 2, from: 1.2 });
+  const y = 2.7, r = 0.04; pipeRun(B, 'pipe_yellow', [[46.3, 1.7, 11.3], [46.3, y, 11.3], [36.6, y, 11.3], [36.6, y, 6.25], [36.6, 0.86, 6.25], [36.6, 0.86, 5.68]], r);
+  pipeHangers(B, [46.3, y, 11.3], [36.6, y, 11.3], r, H, { step: 2.4, from: 1.4 }); pipeHangers(B, [36.6, y, 11.3], [36.6, y, 6.25], r, H, { step: 2, from: 1.2 });
   pipeCollar(B, 'steel_dark', [36.6, 0.86, 5.72], [36.6, 0.86, 6.25], r); pipeValve(B, 'pipe_yellow', [36.6, 1.4, 6.25], [36.6, y, 6.25], r, [0, 0, 1], 'pipe_red');
 }

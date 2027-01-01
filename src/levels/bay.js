@@ -105,7 +105,7 @@ export function buildBay(floor, B, g) {
   // ---- the bay: where a van pulled in, with what it brought still standing about
   for (const z of [29.2, 32.8]) B.box('paint_yellow', 43.2, 0.001, z, 7.6, 0.003, 0.1);
   B.box('rubber', 39.6, 0, 31, 0.15, 0.12, 1.83); g.rasterBox(39.5, 30.08, 39.7, 31.92, 0.12, { mv: 0, occ: false }); // wheel stop
-  P.pallet(B, g, 44.6, 34.5, 0.04); P.pallet(B, g, 44.62, 34.52, 0.1, { y: 0.13 }); P.boxes(B, g, 42.6, 34.5, { n: 4, seed: 31, spread: 0.6 });
+  P.pallet(B, g, 44.6, 34.74, 0); P.pallet(B, g, 44.62, 34.72, 0.05, { y: 0.13 }); P.pallet(B, g, 43.1, 34.74, 0); P.boxes(B, g, 43.1, 34.74, { n: 3, seed: 31, spread: 0.25, y: 0.13 }); // along the wall, the last delivery still on its pallet
   P.stackShelf(B, g, 44.0, 28.9, 0, { len: 4, h: 2.0, d: 0.6, seed: 77 });
   // the diesel tank's fill point, by the shutter: a capped coupling on the end of the line that runs to it (b2.js)
   B.cyl('steel_dark', 46.4, 1.02, 28.95, 0.06, 0.06, 0.1, 16); B.cyl('steel', 46.4, 1.0, 29.03, 0.055, 0.055, 0.14, 16, Math.PI / 2); B.cyl('door_fire', 46.4, 1.0, 29.12, 0.065, 0.065, 0.05, 16, Math.PI / 2);
@@ -165,6 +165,7 @@ export function buildBay(floor, B, g) {
 
   // ---- the office
   P.desk(B, g, 34.6, 31.42, EE, { free: true, seed: 12, w: 1.1, monitor: false }); // under the counter
+  P.chair(B, g, 33.95, 31.35, EE + 0.25);
   P.filing(B, g, 31.0, 28.9, N, { h: 1.3 }); P.filing(B, g, 31.45, 28.9, N, { h: 1.3 });
   // behind the partition: somebody has been sleeping here
   B.box('steel_dark', 33.9, 0.3, 34.98, 1.95, 0.04, 0.72); for (const [x, z] of [[33.0, 34.68], [34.8, 34.68], [33.0, 35.28], [34.8, 35.28]]) B.box('steel_dark', x, 0, z, 0.04, 0.3, 0.04);

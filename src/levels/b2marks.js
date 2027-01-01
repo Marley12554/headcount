@@ -51,7 +51,7 @@ export function cornerMarks(floor, B, g) {
     for (const y of [0.6, 1.9]) B.box('steel_dark', x + 0.05, y, z, 0.1, 0.03, 0.06);
     B.cyl('aid_green', X, 2.12, z, 0.03, 0.15, 0.09, 24); // the rose
     B.pipe('steel', [X - 0.2, 2.28, z + 0.024], [X - 0.2, 1.72, z + 0.024], 0.005); B.pipe('steel', [X - 0.2, 1.72, z + 0.024], [X - 0.29, 1.58, z + 0.024], 0.006); B.pipe('steel', [X - 0.2, 1.72, z + 0.024], [X - 0.11, 1.58, z + 0.024], 0.006); B.pipe('steel', [X - 0.29, 1.58, z + 0.024], [X - 0.11, 1.58, z + 0.024], 0.007); // its pull
-    B.cyl('aid_green', x + 0.32, 0.98, z, 0.17, 0.06, 0.1, 24); B.cyl('steel_dark', x + 0.32, 1.032, z, 0.155, 0.155, 0.004, 24); pipeRun(B, 'aid_green', [[x + 0.1, 0.9, z], [x + 0.32, 0.9, z]], 0.02); // the bowl
+    B.cyl('aid_green', x + 0.32, 0.98, z, 0.17, 0.06, 0.1, 24); B.cyl('steel_dark', x + 0.32, 1.032, z, 0.155, 0.155, 0.004, 24); pipeRun(B, 'aid_green', [[x + 0.1, 0.9, z], [x + 0.32, 0.9, z], [x + 0.32, 0.935, z]], 0.02); // the bowl
     for (const d of [-0.05, 0.05]) B.cyl('steel', x + 0.32, 1.06, z + d, 0.012, 0.012, 0.06, 10);
     B.box('steel', x + 0.36, 1.0, z + 0.2, 0.12, 0.012, 0.09, 0, 0, 0.3);
     sign(B, 'EMERGENCY SHOWER', x + 0.012, 1.42, z - 0.62, E, 0.72, 0.17, { bg: '#1d5b39', fg: '#eee6d6' });

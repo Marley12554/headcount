@@ -21,6 +21,10 @@
 //   swing      every stair door opens the way people escape: from its floor into the stairwell, and at
 //              ground level from the stairwell into the lobby; and each still opens wide enough to pass
 //   pipes      every pipe, duct and conduit end meets another pipe, a fitting or fixture, or a wall/floor/ceiling
+//   held       (runs with pipes) every level stretch of pipe or duct has something you can see holding it up, a hanger, a bracket, a
+//              stand, a wall or a machine, within 2.6 m of any point along it, and no run is joined to nothing but itself
+//   stranded   nothing stands out on a floor by itself unless a real room would have it there: each thing that touches no wall is
+//              either on the list in tools/islands.json with the reason it stands there, or it fails
 //   facade     outside: rays from all round the tower at every floor's height meet the facade itself, never
 //              pass through it into the building or out to the sky (no see-through gaps from the ground)
 // usage: npm run dev && CHROME_PATH=... node tools/audit.mjs [section ...]   (default: all)
@@ -28,7 +32,8 @@
 import { open } from './harness.mjs';
 import fs from 'fs';
 
-const want = new Set(process.argv.slice(2));
+const only = process.argv.slice(2).filter((a) => /^L-?\d$/.test(a)); // (stranded and held take a floor, as L1)
+const want = new Set(process.argv.slice(2).filter((a) => !/^L-?\d$/.test(a)));
 const run = (name) => !want.size || want.has(name);
 const { ev, close, page } = await open({ w: 640, h: 360, query: 'trace' });
 await ev(() => { const G = __G; G.game.startHeadless(); G.game.powerOn(); for (const f of G.world.floors.values()) for (const [id, j] of Object.entries(f.jams || {})) { const w = G.world.stairs.find((q) => q.id === id); w.door(f.level).lock = null; j.put(); } /* (the jammed stair doors, forced) */ G.director.cool = 1e9; if (G.monster) { G.monster.active = false; G.monster.update = () => {}; } });
@@ -477,7 +482,7 @@ if (run('float')) {
 // each end of every pipe, duct or conduit segment has to meet something: another pipe (a joint or a tee),
 // a fitting, fixture or unit, or a wall, floor or ceiling it goes through. An end touching nothing is a
 // run that stops in midair.
-if (run('pipes')) {
+if (run('pipes') || run('held')) {
   const res = await ev(() => {
     const G = __G, W = G.world, T = G.THREE, fail = [];
     G.scene.updateMatrixWorld(true);
@@ -560,9 +565,57 @@ if (run('pipes')) {
       }
     });
     for (const [k, g] of groups) fail.push(`${k}: ${g.n} dead end(s) at ${g.at.join(' / ')}`);
-    return { fail, summary: `${S.length} pipe segments, ${ends} ends, ${dead} ending in midair (${hanging} loose cable ends hanging from the ceiling, allowed)` };
+    // ---- what holds each one up
+    const held = [], ceilOf = (q) => { for (const f of W.floors.values()) if (q.y >= f.y - 0.05 && q.y <= f.y + f.grid.ceil + 0.05) return [f.y, f.y + f.grid.ceil]; return null; };
+    const grows = (b, e) => ({ x0: b.x0 - e, y0: b.y0 - e, z0: b.z0 - e, x1: b.x1 + e, y1: b.y1 + e, z1: b.z1 + e }), hits = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0 && a.z0 < b.z1 && a.z1 > b.z0;
+    const firm = (b, lim) => b.y1 > lim[1] - 0.04 || b.y0 < lim[0] + 0.13 || Math.max(b.x1 - b.x0, b.z1 - b.z0) > 0.5 && b.y1 - b.y0 > 0.3
+      || [[b.x0 - 0.03, 0], [b.x1 + 0.03, 0], [0, b.z0 - 0.03], [0, b.z1 + 0.03]].some(([x, z]) => solidAt(new T.Vector3(x || (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, z || (b.z0 + b.z1) / 2)));
+    let level = 0; const inside = (v) => v.x > 0.4 && v.x < 47.6 && v.z < 35.6 && v.z > -15.6, bad = new Map();
+    S.forEach((s, i) => {
+      const L = s.a.distanceTo(s.b); if (s.r < 0.03 || L < 1.2 || Math.abs(s.a.y - s.b.y) > L * 0.4 || s.zone[0] !== 'L' || !inside(s.a) || !inside(s.b)) return; const lim = ceilOf(s.a); if (!lim) return; level++;
+      const near = [], box = grows({ x0: Math.min(s.a.x, s.b.x), y0: Math.min(s.a.y, s.b.y), z0: Math.min(s.a.z, s.b.z), x1: Math.max(s.a.x, s.b.x), y1: Math.max(s.a.y, s.b.y), z1: Math.max(s.a.z, s.b.z) }, s.r + 0.05), at = (b) => Math.max(0, Math.min(L, new T.Vector3((b.x0 + b.x1) / 2, s.a.y, (b.z0 + b.z1) / 2).sub(s.a).dot(s.b.clone().sub(s.a)) / L));
+      const Z = P.filter((b) => b.zone === s.zone), touch = Z.filter((b) => hits(b, box));
+      for (const b of touch) { if (firm(b, lim)) near.push(at(b)); else { const g = grows(b, 0.03); if (Z.some((q) => q !== b && hits(q, g) && firm(q, lim))) near.push(at(b)); } }
+      for (const [pt, o, t] of [[s.a, s.b, 0], [s.b, s.a, L]]) { if (solidAt(pt.clone().addScaledVector(pt.clone().sub(o).normalize(), 0.06))) near.push(t); S.forEach((q, j) => { if (j !== i && segDist(pt, q.a, q.b) < q.r + s.r + 0.03 && Math.abs(q.a.y - q.b.y) > 0.5) near.push(t); }); }
+      // (lying along a wall, it's clipped to it all the way)
+      let gap = 0, where = 0; for (let t = 0; t <= L; t += 0.2) { const d = near.length ? Math.min(...near.map((n) => Math.abs(n - t))) : 99; if (d > gap) { gap = d; where = t; } }
+      if (gap > 2.6 || !near.length) { const q = s.a.clone().lerp(s.b, where / L), code = s.line && window.__SRCLINES ? (window.__SRCLINES[s.line - 1] || '').trim().slice(0, 120) : '', k = `${s.zone} | ${s.src} | ${code}`; if (!bad.has(k)) bad.set(k, []); bad.get(k).push(`${q.x.toFixed(1)},${q.y.toFixed(1)},${q.z.toFixed(1)} (${near.length ? gap.toFixed(1) + ' m from a support' : 'nothing holds it'})`); }
+    });
+    for (const [k, a] of bad) held.push(`${k}: ${a.slice(0, 8).join(' / ')}`);
+    return { held: { fail: held, summary: `${level} level runs, ${[...bad.values()].reduce((n, a) => n + a.length, 0)} with nothing to hold them` }, fail, summary: `${S.length} pipe segments, ${ends} ends, ${dead} ending in midair (${hanging} loose cable ends hanging from the ceiling, allowed)` };
   });
-  report('pipes', res);
+  if (run('pipes')) report('pipes', res);
+  if (run('held')) { if (only.length) res.held.fail = res.held.fail.filter((t) => only.some((l) => t.startsWith(l + ' '))); report('held', res.held); }
+}
+
+// ---------- stranded: what stands out on the floor by itself ----------
+// Each floor's collision map, in its 20 cm cells: whatever's blocked and isn't a wall is grouped with what it touches (or nearly), and a
+// group that comes within 80 cm of no wall, door or partition stands by itself (room to get behind a machine, no more). Some things do, in a real building: a generator on its
+// pad, a table with its chairs. Those are listed in tools/islands.json, each with why. Anything else has to go to a wall, or go.
+// One floor at a time: node tools/audit.mjs stranded held L1   (L-1 the basement, L0 the lobby, L1, L2, L3)
+if (run('stranded')) {
+  const known = JSON.parse(fs.readFileSync(new URL('./islands.json', import.meta.url)));
+  const res = await ev((known) => {
+    const G = __G, fail = [], props = globalThis.__WALL_PROPS || [], WALL = new Set([1, 2, 3, 4, 5, 6, 9, 10, 11, 12, 13, 14]); let n = 0, ok = 0; const used = new Set();
+    for (const [lv, f] of G.world.floors) {
+      const g = f.grid, X0 = Math.floor(g.X0 * 5), Z0 = Math.floor(g.Z0 * 5), X1 = Math.ceil(g.X1 * 5), Z1 = Math.ceil(g.Z1 * 5), seen = new Set(), key = (x, z) => x * 4096 + z;
+      const prop = (x, z) => { if (!g.in(x, z)) return false; const i = g.si(x, z); return g.k[i] === 7 && g.hi0[i] - g.lo0[i] > 0.3 && g.lo0[i] < 1; }, wall = (x, z) => { if (!g.in(x, z)) return true; return WALL.has(g.k[g.si(x, z)]); };
+      for (let sz = Z0; sz < Z1; sz++) for (let sx = X0; sx < X1; sx++) {
+        if (seen.has(key(sx, sz)) || !prop(sx, sz)) continue; const q = [[sx, sz]]; seen.add(key(sx, sz)); let at = false, x0 = sx, x1 = sx, z0 = sz, z1 = sz, top = 0;
+        while (q.length) { const [x, z] = q.pop(); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); top = Math.max(top, g.hi0[g.si(x, z)]);
+          for (let dz = -4; dz <= 4; dz++) for (let dx = -4; dx <= 4; dx++) { const a = x + dx, b = z + dz; if (wall(a, b)) at = true; else if (Math.abs(dx) < 4 && Math.abs(dz) < 4 && !seen.has(key(a, b)) && prop(a, b)) { seen.add(key(a, b)); q.push([a, b]); } } }
+        if (at) continue; n++;
+        const b = [x0 / 5, z0 / 5, (x1 + 1) / 5, (z1 + 1) / 5], k = known.findIndex((w) => w.level === lv && w.x > b[0] - 0.3 && w.x < b[2] + 0.3 && w.z > b[1] - 0.3 && w.z < b[3] + 0.3); if (k >= 0) { ok++; used.add(k); continue; }
+        const what = props.filter((p) => p.L === lv && p.x > b[0] - 0.2 && p.x < b[2] + 0.2 && p.z > b[1] - 0.2 && p.z < b[3] + 0.2).map((p) => p.kind);
+        if (what.length && what.every((w) => w === 'chair') && b[2] - b[0] < 0.9 && b[3] - b[1] < 0.9) { n--; continue; } // (a chair: wallprops asks what it's at)
+        fail.push(`L${lv} ${f.name || ''} at ${((b[0] + b[2]) / 2).toFixed(1)},${((b[1] + b[3]) / 2).toFixed(1)}: ${(b[2] - b[0]).toFixed(1)} x ${(b[3] - b[1]).toFixed(1)} m, ${top.toFixed(1)} high${what.length ? ', ' + [...new Set(what)].join(' + ') : ''}`);
+      }
+    }
+    const gone = known.filter((w, i) => !used.has(i)).map((w) => `L${w.level} ${w.x},${w.z} ${w.why}`);
+    return { fail, summary: `${n} things stand clear of every wall, ${ok} of them for a reason` + (gone.length ? `; on the list but not there any more: ${gone.join(' / ')}` : '') };
+  }, known);
+  if (only.length) res.fail = res.fail.filter((t) => only.some((l) => t.startsWith(l + ' ')));
+  report('stranded', res);
 }
 
 if (run('stairs')) {

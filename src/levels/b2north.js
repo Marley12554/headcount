@@ -64,7 +64,14 @@ export function b2North(floor, B, g) {
   pipeRun(B, 'rust', [[1.35, H - 0.5, -5.2], [1.35, H - 0.5, -14.2], [1.35, H, -14.2]], 0.13);
   pipeCap(B, 'rust', [1.35, H - 0.5, -5.2], [1.35, H - 0.5, -14.2], 0.13); pipeCollar(B, 'rust', [1.35, H, -14.2], [1.35, H - 0.5, -14.2], 0.13);
   pipeHangers(B, [1.35, H - 0.5, -5.2], [1.35, H - 0.5, -14.2], 0.13, H, { step: 2.4, from: 0.5 });
-  P.ladder(B, g, 3.6, -15.0, R90);
+  // the condenser water: it comes up through the floor into each pump's end, the pumps push it into the main overhead, and off that a
+  // branch crosses the aisle under the slab and comes down into the near end of each chiller's second barrel
+  for (const z of [-11.6, -8.4]) { pipeRun(B, 'rust', [[0.88, 0, z], [0.88, 0.5, z], [1.2, 0.5, z]], 0.08); pipeCollar(B, 'rust', [0.88, 0.12, z], [0.88, 0.5, z], 0.08); }
+  for (const z of [-12.2, -7.6]) {
+    const zc = z + 0.52, y = H - 0.5, x = 3.95; B.sphere('rust', 1.35, y, zc, 0.155);
+    pipeRun(B, 'rust', [[1.35, y, zc], [x, y, zc], [x, 0.85, zc], [4.3, 0.85, zc]], 0.08); pipeHangers(B, [1.35, y, zc], [x, y, zc], 0.08, H, { step: 1.2, from: 0.8 });
+    pipeFlange(B, 'rust', [4.24, 0.85, zc], [x, 0.85, zc], 0.08); pipeValve(B, 'rust', [x, 1.6, zc], [x, y, zc], 0.08, [-1, 0, 0]); B.box('steel_dark', x, 0.12, zc, 0.08, 0.66, 0.08); g.rasterBox(x - 0.12, zc - 0.12, 4.3, zc + 0.12, 2.4);
+  }
   P.extinguisher(B, 13.39, 0.9, -9.4, [-1, 0]);
 
   // ---------------- west tunnel (z -3.4 to 0.4) ----------------
@@ -112,8 +119,9 @@ export function b2North(floor, B, g) {
   pipeHangers(B, [21.6, MY, -5.2], [21.6, MY, TZ], 0.08, H, { step: 2.4, from: 0.7 }); pipeHangers(B, [22.2, MY, TZ], [TX[2], MY, TZ], 0.08, H, { step: 2.6, from: 0.6 });
 
   // ---------------- pipe store (x 13.6 to 24.4, z -15.4 to -9.6) ----------------
-  // two cantilever racks of long pipe, one on the wall and one standing free, fittings in crates
-  const rack = (x, z, len, h, back) => {
+  // two cantilever racks of long pipe, one on each of two walls and the floor between them clear to swing a length round in, fittings in crates by the door
+  const rack = (x0, z0, rot, len, h, back) => {
+    const x = 0, z = 0; B.push(x0, 0, z0, rot);
     for (const dx of [-len / 2 + 0.3, 0, len / 2 - 0.3]) {
       B.box('yellow_metal', x + dx, 0, z + back * 0.32, 0.1, h, 0.1); B.box('yellow_metal', x + dx, 0, z, 0.1, 0.08, 0.8);
       for (let y = 0.45; y < h - 0.1; y += 0.5) B.box('yellow_metal', x + dx, y, z - back * 0.02, 0.07, 0.06, 0.62);
@@ -122,13 +130,11 @@ export function b2North(floor, B, g) {
       const rr = [0.075, 0.055, 0.04, 0.03][k % 4], n = Math.floor(0.52 / (rr * 2.05)), m = ['rust', 'pipe_green', 'steel', 'steel_dark'][(k + (back > 0 ? 1 : 0)) % 4];
       for (let i = 0; i < n; i++) if (r() < 0.8) { const l = len * (0.72 + r() * 0.26); B.pipe(m, [x - l / 2 + (r() - 0.5) * 0.2, y + 0.06 + rr, z - back * (0.27 - rr - i * rr * 2.05)], [x + l / 2, y + 0.06 + rr, z - back * (0.27 - rr - i * rr * 2.05)], rr, 8); }
     }
-    g.rasterBox(x - len / 2, z - 0.3, x + len / 2, z + 0.3, h);
+    B.pop(); P.footAny(g, x0, z0, len, 0.8, rot, h);
   };
-  rack(18.2, -14.95, 7.0, 2.3, -1); rack(17.8, -12.3, 5.6, 1.9, 1);
-  P.boxes(B, g, 14.7, -9.9, { n: 4, seed: 226, spread: 0.6 });
+  rack(19.4, -14.97, 0, 7.0, 2.3, -1); rack(14.03, -12.5, R90, 4.6, 2.0, -1);
   for (const [x, z] of [[22.2, -10.15], [23.3, -10.15]]) { B.box('plywood', x, 0, z, 0.9, 0.5, 0.8); B.box('plywood', x, 0.5, z, 0.94, 0.03, 0.84, 0.05); g.rasterBox(x - 0.47, z - 0.42, x + 0.47, z + 0.42, 0.55, { occ: false }); }
   for (let k = 0; k < 7; k++) B.cyl('rust', 22.0 + r() * 1.5, 0.555 + 0.02, -10.35 + r() * 0.4, 0.05, 0.05, 0.09, 10, r() * 3, 0, Math.PI / 2 * (k % 2));
-  P.footAny(g, 22.7, -14.8, 0.1, 0.1, 0, 0.01, { occ: false });
 
   // ---------------- street mains (x 24.6 to 33.4, z -15.4 to -9.6) ----------------
   // the water comes in from the street through the north wall: strainer, meter, two valves, then up and south.
@@ -159,8 +165,8 @@ export function b2North(floor, B, g) {
   P.stackShelf(B, g, 47.05, -11.0, R90, { len: 6, h: 2.1, d: 0.6, seed: 234 });
   for (const [x, z, a] of [[36.2, -15.11, R180], [36.62, -15.11, R180], [37.04, -15.11, R180], [44.4, -15.11, R180], [44.82, -15.11, R180]]) P.filing(B, g, x, z, a, { h: 1.3 });
   P.desk(B, g, 40.6, -14.96, R180, { seed: 235, w: 1.6, clutter: false, monitor: false });
-  // the chairs that came with it: one beside the desk (the space under it kept clear), the rest lined up on the east wall, with one pulled out
-  for (const [x, z, a] of [[39.42, -14.98, R180 + 0.22], [46.97, -4.4, R90], [46.97, -5.05, R90], [46.97, -5.7, R90 + 0.06], [46.1, -4.8, R90 + 0.7]]) P.chair(B, g, x, z, a);
+  // the chairs that came with it: one beside the desk (the space under it kept clear), the rest lined up on the east wall
+  for (const [x, z, a] of [[39.42, -14.98, R180 + 0.22], [46.97, -4.4, R90], [46.97, -5.05, R90], [46.97, -5.7, R90 + 0.06]]) P.chair(B, g, x, z, a);
   wardrobeHide(floor, B, g, { id: 'b-wardrobe', x: 45.75, z: -15.08, rot: R180, mat: 'desk', handle: 'steel', coats: false });
   P.boxes(B, g, 34.65, -4.15, { n: 7, seed: 236, spread: 1.1 }); P.boxes(B, g, 42.13, -9.0, { n: 4, seed: 237, spread: 0.7, ry: R90 });
   P.boxes(B, g, 47.06, -7.0, { n: 5, seed: 238, spread: 0.9, ry: R90 });
