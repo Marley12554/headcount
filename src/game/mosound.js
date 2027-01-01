@@ -202,6 +202,7 @@ export class MoSound {
     else if (S === 'after') { this.level('chase', 0, 1.2); this.level('near', 0, 0.8); this.level('drum', 0, 0.8); this.level('search', 0, 5); if (T > 12) this.go('calm'); }
     else if (S === 'hush') { for (const k in this.lay) this.level(k, 0, 0.04); }
     else for (const k in this.lay) this.level(k, 0, 1.5);
+    this.A.chaseMix(S === 'chase' || S === 'seen');
     if (G.state === 'play' || G.state === 'cut') this.drums(); this.trim();
     if (active && (G.state === 'play' || G.state === 'cut')) this.voice(dt, mode);
     this.jaw(mo); this.hiding(dt, mo);

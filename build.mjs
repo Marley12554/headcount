@@ -6,7 +6,7 @@ const r = await esbuild.build({
   entryPoints: ['src/main.js'], bundle: true, format: 'iife', minify: !dev,
   sourcemap: false, write: false, target: ['es2020'], legalComments: 'none',
   define: { 'process.env.NODE_ENV': '"production"', __HCBUILD__: '"__HCBUILD__"' },
-  loader: { '.png': 'dataurl', '.bin': 'binary' },
+  loader: { '.png': 'dataurl', '.wav': 'dataurl', '.bin': 'binary' },
 });
 const js = r.outputFiles[0].text;
 const html = fs.readFileSync('src/index.html', 'utf8');

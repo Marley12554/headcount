@@ -5,7 +5,7 @@ import { HUSH, hush, thump } from './tapesound.js';
 import { clamp, rr } from '../util.js';
 import { renderStep } from './steps.js';
 import { TURNSTILE_CLIPS } from './turnstileClips.js';
-import { BLARE } from './blareClip.js';
+import SCREAM from '../sounds/scream.wav';
 import { renderBreath } from './breath.js';
 import { cricketPatch } from './crickets.js';
 import { MoSound } from './mosound.js';
@@ -143,7 +143,7 @@ export class Audio {
     for (const e of ['touchend', 'click', 'keydown']) window.addEventListener(e, () => this.back(), { capture: true, passive: true });
     // the turnstile's recorded pieces and the kill's blare, decoded once
     this.tsBufs = {};
-    for (const [k, url] of Object.entries({ ...TURNSTILE_CLIPS, blare: BLARE })) {
+    for (const [k, url] of Object.entries({ ...TURNSTILE_CLIPS, blare: SCREAM })) {
       const bin = atob(url.split(',')[1]), arr = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
       ctx.decodeAudioData(arr.buffer).then((b) => { this.tsBufs[k] = b; }, () => {});
@@ -162,11 +162,14 @@ export class Audio {
     comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = 0.005; comp.release.value = 0.2;
     this.master.connect(comp);
     // the compressor lets the first few milliseconds of a hard knock through, and several at once (the generator put on and
-    // the building coming alive) went just past the loudest a speaker can be given, which is a crackle. Up to 0.85 this
-    // changes nothing at all; above it the peaks are rounded over, and never get past 0.98
+    // the building coming alive) went just past the loudest a speaker can be given, which is a crackle. Up to 0.93 this
+    // changes nothing at all; above it the peaks are rounded over, and never get past 0.985
     const lim = ctx.createWaveShaper(), quarter = this.gain(0.25), c = new Float32Array(8193);
-    for (let i = 0; i < c.length; i++) { const x = (i / 4096 - 1) * 4, m = Math.abs(x); c[i] = m <= 0.85 ? x : Math.sign(x) * (0.85 + 0.13 * Math.tanh((m - 0.85) / 0.13)); }
-    lim.curve = c; comp.connect(quarter); quarter.connect(lim); lim.connect(this.gate);
+    for (let i = 0; i < c.length; i++) { const x = (i / 4096 - 1) * 4, m = Math.abs(x); c[i] = m <= 0.93 ? x : Math.sign(x) * (0.93 + 0.055 * Math.tanh((m - 0.93) / 0.055)); }
+    lim.curve = c;
+    // (in a chase all of it together comes out of the compressor at its loudest, whatever goes in: it's turned down after that, so the kill is
+    // the loudest thing there is, and the drums and its voice on top of each other no longer run into the limiter)
+    this.post = this.gain(1); comp.connect(this.post); this.post.connect(quarter); quarter.connect(lim); lim.connect(this.gate);
     // the kill has a way out of its own, past the compressor (which held it down to about the level of everything else) and
     // straight to the limiter. Your volume setting still turns it down
     this.loud = this.gain(this.vol); this.loud.connect(quarter);
@@ -241,32 +244,24 @@ export class Audio {
     if (!audioSessionType(on) || !this.ok || document.hidden) return;
     this.ctx.suspend().then(() => this.wake(), () => this.wake());
   }
-  // the kill's blare. It runs on into the black, where everything else is cut: so it goes round the duck, with an echo of
-  // its own. Your own death: right in your ears, close, and echo and all it stops dead. At `pos`: from there, in the room
-  // you're in, and the room rings on a little. blareEnd says where the death
-  // came (0.6 s in, later if the frames are slow), and it stops 0.55 s after that; by itself, 1.66 s in
-  blare({ pos = null, vol = 0.9, rev = 0.35 } = {}) {
+  // the kill's scream: one real recording (src/sounds/scream.wav: put another file there and that's the scream), played just as it is.
+  // Nothing's laid over it, and nothing drives it: what it was turned down for was sounding distorted. It goes round the duck and the
+  // compressor, its peaks just clear of the limiter. Your own death: right in your ears, dry, on the very frame it has you, and it stops as
+  // short as it was recorded. At `pos`: from there, in the room you're in
+  blare({ pos = null, vol = 1, rev = 0.35 } = {}) {
     const buf = this.ok && this.tsBufs.blare; if (!buf) return;
-    const ctx = this.ctx, s = this.src(buf, false), g = this.gain(1), d = this.gain(vol); s.connect(g); let last = d; const mine = !pos;
-    if (mine) {
-      // weight in the low middle, an edge where a phone's speaker is loudest, and driven till it's all one wall of sound; with
-      // the attack of a door slammed under it: a deep drop, a knock a phone can play, and a crack of noise
-      const bq = (type, f, q, dB) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.gain.value = dB; return b; };
-      const lo = bq('peaking', 260, 0.7, 6), hi = bq('peaking', 2400, 0.8, 4), dr = this.gain(1.9), sh = ctx.createWaveShaper(), c = new Float32Array(2049); for (let i = 0; i < 2049; i++) c[i] = Math.tanh((i / 1024 - 1) * 4) * 0.93;
-      sh.curve = c; const q4 = this.gain(0.25); g.connect(lo); lo.connect(hi); hi.connect(dr); dr.connect(q4); q4.connect(sh); sh.connect(d); d.gain.value = vol * 1.1;
-      const t = ctx.currentTime, hit = this.gain(1); hit.connect(g);
-      for (const [f0, f1, v, len] of [[120, 42, 0.9, 0.4], [420, 170, 0.6, 0.13]]) { const o = ctx.createOscillator(), a = this.gain(0); o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len * 0.6); a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(v, t + 0.003); a.gain.exponentialRampToValueAtTime(0.001, t + len); o.connect(a); a.connect(hit); o.start(t); o.stop(t + len + 0.02); }
-      const n = this.src(this.white, false), na = this.gain(0), nf = bq('lowpass', 5200, 0.5, 0); na.gain.setValueAtTime(0, t); na.gain.linearRampToValueAtTime(0.7, t + 0.002); na.gain.exponentialRampToValueAtTime(0.001, t + 0.09); n.connect(nf); nf.connect(na); na.connect(hit); n.start(t); n.stop(t + 0.12);
-    } else g.connect(d);
-    if (pos) {
-      last = ctx.createPanner(); last.panningModel = 'HRTF'; last.distanceModel = 'inverse'; last.refDistance = 2.4; last.rolloffFactor = 1; last.maxDistance = 80;
-      if (last.positionX) { last.positionX.value = pos.x; last.positionY.value = pos.y; last.positionZ.value = pos.z; } else last.setPosition(pos.x, pos.y, pos.z);
-      d.connect(last);
+    if (!buf.top) { let m = 0.01; for (let c = 0; c < buf.numberOfChannels; c++) for (const v of buf.getChannelData(c)) m = Math.max(m, Math.abs(v)); buf.top = m; let i = 0; const x = buf.getChannelData(0); while (i < x.length && Math.abs(x[i]) < m * 0.2) i++; buf.from = Math.max(0, i / buf.sampleRate - 0.001); }
+    const ctx = this.ctx, mine = !pos, s = this.src(buf, false), g = this.gain(1), d = this.gain(mine ? 0.92 / buf.top / Math.max(0.8, this.vol) : vol) /* (0.8: what the volume's set to unless you change it) */, long = buf.duration - buf.from, w = this.gain(0); s.connect(g); g.connect(d);
+    if (mine) d.connect(this.loud);
+    else {
+      const p = ctx.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = 2.4; p.rolloffFactor = 1; p.maxDistance = 80;
+      if (p.positionX) { p.positionX.value = pos.x; p.positionY.value = pos.y; p.positionZ.value = pos.z; } else p.setPosition(pos.x, pos.y, pos.z);
+      // (the rest makes room for it: the chase starting up again on top of it was more than there's room for, and the sum of them crackled)
+      const t = ctx.currentTime; this.setDuck(0.4, 0.04); this.duck.gain.setTargetAtTime(1, t + long - 0.3, 0.3);
+      d.connect(p); p.connect(this.loud); const c = ctx.createConvolver(); w.gain.value = rev * 0.6 * this.revWet; c.buffer = this.irs[this.curRev]; p.connect(c); c.connect(w); w.connect(this.master);
     }
-    last.connect(mine ? this.loud : this.master);
-    const c = ctx.createConvolver(), w = this.gain(rev * 0.6 * (pos ? this.revWet : 0.25)); c.buffer = this.irs[pos ? this.curRev : 'outside']; last.connect(c); c.connect(w); w.connect(this.master);
-    if (mine) s.start(0, 0.035); else s.start(); // (in at full height, not rising to it)
-    this.blaring = { s, g, w, wet: w.gain.value, ring: pos ? 0.5 : 0 }; this.blareEnd(1.6);
+    s.start(0, buf.from); // (in at full height, not rising to it)
+    this.blaring = { s, g, w, wet: w.gain.value, ring: pos ? 0.5 : 0 };
   }
   blareEnd(wait = 0.49, fade = 0.06) {
     const B = this.blaring; if (!B) return;
@@ -579,7 +574,8 @@ export class Audio {
     to(this.boxHi.gain, -21 * k); to(this.boxLo.gain, 4.5 * k); to(this.mboxHi.gain, -9 * k); this.boxG.gain.cancelScheduledValues(t); to(this.boxG.gain, 1 - 0.3 * k);
   }
   // global duck (death etc). v: 1 normal, 0 silent
-  setDuck(v, tc = 0.05) { if (this.ok) this.duck.gain.setTargetAtTime(v, this.ctx.currentTime, tc); }
+  chaseMix(on) { if (this.ok && !!on !== !!this.chased) { this.chased = !!on; this.post.gain.setTargetAtTime(on ? 0.52 : 1, this.ctx.currentTime, on ? 0.25 : 1); } }
+  setDuck(v, tc = 0.05) { if (!this.ok) return; const g = this.duck.gain, t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(v, t, tc); }
 
   // persistent positional loop: returns handle {set(vol), pos(v), stop()}
   loop(kind, pos, vol = 1) {
