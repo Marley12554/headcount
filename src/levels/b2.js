@@ -93,9 +93,13 @@ export const b2 = {
     m.rect(17, -6, 29, 0); m.set(23, -6, 'a'); m.set(17, -3, 'a');              // water tanks (the tunnel goes round them)
     m.rect(13, -16, 24, -10);         // pipe store
     m.rect(24, -16, 33, -10);        // street mains
-    m.rect(33, -16, 47, -4); m.set(33, -8, 'a'); m.set(40, -4, 'a'); m.vline(38, -13, -7); m.vline(42, -13, -7); // old storage
+    m.rect(33, -16, 47, -4); m.set(33, -8, 'a'); m.set(40, -4, 'a'); // old storage
     m.vline(24, -9, -7); m.set(24, -8, 'b');                                    // a fire door half way along the middle tunnel
     m.hline(0, 11, 26); m.set(8, 26, 'z'); m.stairB(); // Stair B in the corner, off its own small lobby south of the boilers
+    m.set(11, 27, 'j'); // and its own door out to the south corridor
+    // the tunnels stop after their last doors: what was left over past them belongs to the cooling plant and the old storage
+    m.vline(4, -4, 0); m.hline(1, 3, -4, '.'); m.vline(42, -4, 0); m.hline(43, 46, -4, '.');
+    m.vline(41, 24, 28); m.set(41, 26, 'j'); // the trash room, in what was the south corridor's dead end
     m.rect(11, 28, 29, 35); m.set(20, 28, 'n');
     drawBay(m);
     // doors in walls two rooms share go in after both are drawn, or the second room's wall covers them (the boiler
@@ -110,7 +114,7 @@ export const b2 = {
     g: { kind: 'steel', lock: { type: 'key', id: 'genkey' }, name: 'gen' },
     h: { kind: 'steel', lock: { type: 'oneway', side: -1 } },
     u: { kind: 'steel', name: 'fuel', hinge: 0 },
-    i: { kind: 'steel' }, y: { kind: 'steel' }, w: { kind: 'steel' }, z: { kind: 'steel', lite: true }, n: { kind: 'steel' }, m: { kind: 'steel' },
+    i: { kind: 'steel' }, y: { kind: 'steel' }, w: { kind: 'steel' }, z: { kind: 'steel', lite: true }, n: { kind: 'steel' }, m: { kind: 'steel' }, j: { kind: 'steel' },
   },
   build(floor, B, g) {
     const H = g.ceil;

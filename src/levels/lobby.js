@@ -86,7 +86,7 @@ export const lobby = {
     m.set(31, 23, 'l'); // off to the side, behind the reception desk's west end
     // wellness room
     m.rect(40, 23, 47, 28);
-    m.set(40, 25, 'j'); m.set(43, 28, 'y'); // and a way through to loading
+    m.set(40, 25, 'j'); m.set(35, 28, 'y'); // (loading has its own door off the hall: it used to be through here)
     // loading
     m.vline(30, 28, 35);
     m.set(30, 31, 'n');
