@@ -534,7 +534,7 @@ export class FloorGrid {
 // matFor(kind, cellMatId, outside) -> material key; returns map of key -> BufferGeometry
 // baseFor(cellMatId): what the baseboard of a room with those walls is made of, null for a room that has none. It runs round the whole
 // room, under its windows too: a piece of it on one wall reads as a mistake
-const BASE_H = 0.11, BASE_T = { base_wood: 0.018, base_stone: 0.026, base_rubber: 0.013 }; // (not two alike: where two kinds meet at a corner, neither lies in the other's face)
+const BASE_H = 0.11, BASE_T = { base_wood: 0.018, base_stone: 0.026, base_rubber: 0.008 }; // (not two alike: where two kinds meet at a corner, neither lies in the other's face)
 export function buildGridMeshes(g, matFor, baseFor = () => null) {
   const H = g.ceil;
   const bases = new Map();
