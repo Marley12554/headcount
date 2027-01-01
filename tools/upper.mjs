@@ -11,7 +11,7 @@ for (const n of process.argv.slice(2).map(Number)) {
     const shutBy = f.doors.filter((d) => d.lock && !d.isOpen), gate = new Int16Array(N).fill(-1), gates = []; // gates: doorways and flaps, each one thing that could be shut or stood in
     const cellsOf = (axis, c, a0, a1) => { const o = []; const X = axis === 'x'; for (let sz = Math.floor((X ? c - .5 : a0) * 5 + .5); sz < (X ? c + .5 : a1) * 5; sz++) for (let sx = Math.floor((X ? a0 : c - .5) * 5 + .5); sx < (X ? a1 : c + .5) * 5; sx++) if (g.in(sx, sz)) o.push(g.si(sx, sz)); return o; };
     for (const d of f.doors) gates.push({ name: `door ${d.mid.x.toFixed(1)},${d.mid.z.toFixed(1)}`, d, locked: shutBy.includes(d), c: cellsOf(d.axis, d.c, d.a0, d.a1) });
-    for (const s of g.sheetCells || []) if (s.ch === 'q') gates.push({ name: `flap ${s.cx + .5},${s.cz + .5}`, c: cellsOf(s.axis, (s.axis === 'x' ? s.cz : s.cx) + .5, s.axis === 'x' ? s.cx : s.cz, (s.axis === 'x' ? s.cx : s.cz) + 1) });
+    // (a hung sheet is no gate: you can walk through it anywhere)
     gates.forEach((q, i) => q.c.forEach((k) => { gate[k] = i; }));
     const flood = (x, z, shut = -1) => { const w = g.nearestWalkable(x, z, 1.5), D = new Int32Array(N).fill(-1), Q = [w]; D[g.si(...w)] = 0;
       for (let h = 0; h < Q.length; h++) { const [a, b] = Q[h], i = g.si(a, b); for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const c = a + u, d = b + v; if (!g.in(c, d)) continue; const j = g.si(c, d); if (D[j] >= 0 || !g.walk[j] || (gate[j] >= 0 && (gate[j] === shut || gates[gate[j]].locked))) continue; D[j] = D[i] + 1; Q.push([c, d]); } }

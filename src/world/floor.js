@@ -9,76 +9,9 @@ import { STAIR, STAIRS, FOOT, nearestStair } from './mapdraw.js';
 import { clamp, damp } from '../util.js';
 import { sign } from '../game/things.js';
 import { cutOpening } from './elevator.js';
+import { hang, runsOf } from './drape.js';
 
 // hanging plastic sheet geometry with soft vertical folds
-function sheetGeo(w, h, seed) {
-  const geo = new THREE.PlaneGeometry(w, h, 10, 6);
-  const p = geo.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i);
-    const fold = Math.sin(x * 9 + seed) * 0.025 + Math.sin(x * 23 + seed * 3) * 0.008;
-    p.setZ(i, fold * (0.4 + 0.6 * (0.5 - y / h)));
-  }
-  geo.computeVertexNormals();
-  return geo;
-}
-
-// plastic flap doorway: two sheets hinged at the top that swing away from whoever pushes through
-class Flap {
-  constructor(floor, sc) {
-    this.floor = floor; this.sc = sc;
-    const H = floor.grid.ceil;
-    this.axis = sc.axis;
-    this.c = sc.axis === 'x' ? sc.cz + 0.5 : sc.cx + 0.5;
-    this.a0 = sc.axis === 'x' ? sc.cx : sc.cz;
-    this.H = H;
-    this.parts = [];
-    for (let k = 0; k < 2; k++) {
-      const piv = new THREE.Group();
-      const m = new THREE.Mesh(sheetGeo(0.5, H - 0.02, k * 2 + sc.cx), M('plastic'));
-      m.position.set(0, -(H - 0.02) / 2, 0);
-      piv.add(m);
-      const along = this.a0 + 0.25 + k * 0.5;
-      if (sc.axis === 'x') { piv.position.set(along, H, this.c); }
-      else { piv.position.set(this.c, H, along); piv.rotation.y = Math.PI / 2; }
-      floor.group.add(piv);
-      this.parts.push({ piv, ang: 0, along });
-    }
-    this.wasOpen = false;
-  }
-  update(dt) {
-    const agents = [];
-    const p = G.player;
-    if (p && p.zone && p.zone.floor === this.floor) agents.push(p.pos);
-    const mo = G.monster;
-    if (mo && mo.active && mo.level === this.floor.level) agents.push(mo.pos);
-    let any = false;
-    for (const part of this.parts) {
-      let target = 0;
-      for (const a of agents) {
-        const across = this.axis === 'x' ? a.z - this.c : a.x - this.c;
-        const along = this.axis === 'x' ? a.x : a.z;
-        const da = Math.abs(along - part.along);
-        if (Math.abs(across) < 0.75 && da < 0.7) {
-          const push = (1 - Math.abs(across) / 0.75) * (1 - Math.max(0, da - 0.2) / 0.5);
-          target = -Math.sign(across || 1) * Math.min(1.25, push * 1.6);
-          any = true;
-        }
-      }
-      if (this.gust > 0) target = target || this.gustDir * Math.min(1.1, this.gust * 1.4) * (0.85 + 0.15 * Math.sin(G.t * 9 + part.along));
-      part.ang = damp(part.ang, target, target ? 9 : 2.5, dt);
-      if (this.axis === 'x') part.piv.rotation.x = -part.ang; else part.piv.rotation.z = part.ang;
-    }
-    if (this.gust > 0) {
-      if (!this.gusting && G.audio) G.audio.play('plastic', { pos: { x: this.axis === 'x' ? this.a0 + 0.5 : this.c, y: this.floor.y + 1.2, z: this.axis === 'x' ? this.c : this.a0 + 0.5 }, vol: 0.5 });
-      this.gusting = true;
-      this.gust = Math.max(0, this.gust - dt * 0.6);
-    } else this.gusting = false;
-    if (any && !this.wasOpen && G.audio) G.audio.play('plastic', { pos: { x: this.axis === 'x' ? this.a0 + 0.5 : this.c, y: this.floor.y + 1.2, z: this.axis === 'x' ? this.c : this.a0 + 0.5 }, vol: 0.6 });
-    this.wasOpen = any;
-  }
-}
-
 export class Floor {
   constructor(def, map) {
     this.def = def;
@@ -401,18 +334,10 @@ export class Floor {
   }
   sheets() {
     const g = this.grid, B = this.B, H = g.ceil;
-    this.flaps = [];
-    let seed = 1;
     for (const sc of g.sheetCells || []) {
       const { cx, cz, ch, axis } = sc;
       const ax = axis === 'x';
-      if (ch === 'k') {
-        seed++;
-        const geo = sheetGeo(1.0, H - 0.04, seed);
-        if (ax) B.geo('plastic', geo, cx + 0.5, (H - 0.04) / 2 + 0.03, cz + 0.5, 0); else B.geo('plastic', geo, cx + 0.5, (H - 0.04) / 2 + 0.03, cz + 0.5, Math.PI / 2);
-        // tape line at the ceiling
-        if (ax) B.box('steel_dark', cx + 0.5, H - 0.05, cz + 0.5, 1.0, 0.05, 0.03); else B.box('steel_dark', cx + 0.5, H - 0.05, cz + 0.5, 0.03, 0.05, 1.0);
-      } else if (ch === 'f') {
+      if (ch === 'f') {
         // metal studs at 40cm with top/bottom track
         for (let k = 0; k < 3; k++) {
           const a = (k === 0 ? 0.0 : k === 1 ? 0.4 : 0.8) + 0.02;
@@ -420,13 +345,13 @@ export class Floor {
         }
         if (ax) { B.box('steel', cx + 0.5, 0, cz + 0.5, 1.0, 0.04, 0.1); B.box('steel', cx + 0.5, H - 0.04, cz + 0.5, 1.0, 0.04, 0.1); }
         else { B.box('steel', cx + 0.5, 0, cz + 0.5, 0.1, 0.04, 1.0); B.box('steel', cx + 0.5, H - 0.04, cz + 0.5, 0.1, 0.04, 1.0); }
-      } else if (ch === 'q') {
-        const f = new Flap(this, sc);
-        this.flaps.push(f);
-        if (ax) B.box('steel_dark', cx + 0.5, H - 0.05, cz + 0.5, 1.0, 0.05, 0.03); else B.box('steel_dark', cx + 0.5, H - 0.05, cz + 0.5, 0.03, 0.05, 1.0);
       }
     }
-    if (this.flaps.length) this.updaters.push((dt) => { for (const f of this.flaps) f.update(dt); });
+    // every sheet hangs from a rail and can be walked through anywhere along it (world/drape.js): 'k' and 'q' are the same thing
+    const runs = runsOf((g.sheetCells || []).filter((s) => s.ch !== 'f'));
+    if (!runs.length) return;
+    for (const o of runs) { const m = (o.a0 + o.a1) / 2, l = o.a1 - o.a0; if (o.axis === 'x') B.box('steel_dark', m, H - 0.05, o.c, l, 0.05, 0.03); else B.box('steel_dark', o.c, H - 0.05, m, 0.03, 0.05, l); }
+    hang(this, ...runs.map((o) => ({ ...o, top: H - 0.045, bottom: 0.03 })));
   }
   breakPane(cx, cz) {
     const p = this.panes && this.panes.get(cx + ',' + cz);

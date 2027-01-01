@@ -266,12 +266,10 @@ export const f11 = {
     // the stairwell pulls the air: every sheet on the floor breathes in once
     const f = floor || G.world.floors.get(PEOPLE);
     if (f.jams && f.jams[st.id]) f.jams[st.id].free();
-    for (const fl of f.flaps || []) {
-      const cx = fl.axis === 'x' ? fl.a0 + 0.5 : fl.c, cz = fl.axis === 'x' ? fl.c : fl.a0 + 0.5;
-      const d = Math.hypot(cx - st.doorX, cz - st.doorZ);
+    for (const d of f.drapes || []) for (const s of d.sheets) {
+      const m = (s.a0 + s.a1) / 2, x = s.ax ? m : s.c, z = s.ax ? s.c : m;
       // sheets lean toward the open door
-      fl.gustDir = fl.axis === 'x' ? Math.sign(st.doorZ - fl.c || 1) : Math.sign(st.doorX - fl.c || 1);
-      wait(d * 0.03, () => { fl.gust = 1; });
+      wait(Math.hypot(x - st.doorX, z - st.doorZ) * 0.03, () => d.gust(s, Math.sign((s.ax ? st.doorZ : st.doorX) - s.c || 1)));
     }
   },
 };

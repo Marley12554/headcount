@@ -146,14 +146,14 @@ export class FloorGrid {
           else this.setSub(bx + 2, bz + i, K.RAIL, [[0, 1.05]], { mv: 1, occ: false, rend: false });
         }
       } else if (c === 'f' || c === 'k') {
-        // studs: solid but see-through. plastic sheeting: solid and blocks sight (you see shapes, not detail)
+        // studs: solid but see-through. plastic sheeting: blocks sight (you see shapes, not detail), and you walk through it anywhere (drape.js)
         const kind = c === 'f' ? K.STUD : K.PLASTIC;
         const same = (n) => n === 'f' || n === 'k' || n === 'q' || connects(n);
         const ax = same(nE) || same(nW);
-        const occ = c === 'k' ? [0, H] : false;
+        const occ = c === 'k' ? [0, H] : false, mv = c === 'k' ? 0 : 1;
         for (let i = 0; i < SUB; i++) {
-          if (ax) this.setSub(bx + i, bz + 2, kind, [], { mv: 1, occ, rend: false });
-          else this.setSub(bx + 2, bz + i, kind, [], { mv: 1, occ, rend: false });
+          if (ax) this.setSub(bx + i, bz + 2, kind, [], { mv, occ, rend: false });
+          else this.setSub(bx + 2, bz + i, kind, [], { mv, occ, rend: false });
         }
         this.sheetCells = this.sheetCells || [];
         this.sheetCells.push({ cx, cz, ch: c, axis: ax ? 'x' : 'z' });
