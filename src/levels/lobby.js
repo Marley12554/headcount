@@ -12,7 +12,7 @@ import { note, pickup, sign, tween, wait } from '../game/things.js';
 import { coreDressing, emergency, powerTroffers, exitFixture, screen } from './common.js';
 import { pushBox } from '../world/stair.js';
 import { mulberry32 } from '../util.js';
-import { boxHide } from './hideouts.js';
+import { boxHide, cupboardHide, wardrobeHide } from './hideouts.js';
 for (const [n, c] of [['black', 0x2b2c2d], ['grey', 0x7d8080], ['white', 0xd8d8d0]]) defineMat('keytag_' + n, () => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6 }));
 import { Door } from '../game/doors.js';
 import { recallSwitch } from './recall.js';
@@ -297,6 +297,8 @@ export const lobby = {
     note(floor, 'g_mail', 1.25, 0.745, 23.5, { ry: -Math.PI / 2 - 0.2 });
     // mail carts
     for (const [x, z] of [[9.95, 22.0], [9.95, 23.3]]) { B.box('cardboard', x, 0.3, z, 0.8, 0.6, 1.1); B.box('steel_dark', x, 0, z, 0.82, 0.3, 1.12); g.rasterBox(x - 0.42, z - 0.57, x + 0.42, z + 0.57, 0.9); }
+    // the mail room's envelopes and tape
+    cupboardHide(floor, B, g, { id: 'l-mail', x: 8.3, z: 20.9, rot: R180 });
     // ---------------- reception ----------------
     // where the café was: a long desk facing the way in from the side door, so you pass it before the gates,
     // with a back counter and the staff door behind it, and a few chairs to wait in by the windows
@@ -348,6 +350,8 @@ export const lobby = {
     B.box('desk_dark', 40.2, 0, 23.09, 3.6, 0.9, 0.6); B.box('laminate', 40.2, 0.9, 23.07, 3.7, 0.04, 0.66);
     g.rasterBox(38.35, 22.74, 42.05, 23.4, 1.0);
     P.papers(B, 40.6, 23.05, { n: 3, seed: 9, spread: 0.4, y: 0.942 });
+    // the desk staff's coats
+    wardrobeHide(floor, B, g, { id: 'l-coats', x: 44.0, z: 23.07, rot: R0, mat: 'desk_dark', handle: 'steel' });
     // down the west wall: the copier, the visitors' files, a shelf for parcels somebody's coming back for. Two desks under the east windows
     P.copier(B, g, 30.05, 16.4, -R90); for (let i = 0; i < 3; i++) P.filing(B, g, 29.93, 17.6 + i * 0.42, -R90, { h: 1.3 });
     P.bookshelf(B, g, 29.84, 20.1, -R90, { w: 1.6, h: 2.0, d: 0.42, seed: 12, fill: 0.5 });
@@ -372,6 +376,7 @@ export const lobby = {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.02, 8, 30), M('plastic_gray')); ring.position.set(44.3, 1.42, 25.5); ring.rotation.y = Math.PI / 2; floor.group.add(ring);
     g.rasterBox(44.1, 25.3, 44.5, 25.7, 1.5, { occ: false });
     B.box('walnut', 46.95, 0, 24.3, 0.5, 0.55, 0.5); g.rasterBox(46.7, 24.05, 47.2, 24.55, 0.55, { occ: false }); B.box('paper', 46.95, 0.55, 24.3, 0.12, 0.07, 0.22);
+    wardrobeHide(floor, B, g, { id: 'l-wellness', x: 42.2, z: 23.93, rot: R180, mat: 'desk', handle: 'steel', coats: false }); // blankets, a yoga mat, once
     sign(B, 'WELLNESS ROOM', 40.398, 1.6, 24.55, -Math.PI / 2, 0.4, 0.1, { bg: '#2c2a26' });
     P.plant(B, g, 46.85, 27.1, { seed: 13, dead: true });
     // ---------------- service hall and the back wing ----------------

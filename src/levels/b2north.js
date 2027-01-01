@@ -6,7 +6,7 @@ import { R0, R90, R180, R270 } from '../world/props.js';
 import { sign, pipeLabel } from '../game/things.js';
 import { emergency, powerTroffers, pipeRun, pipeCap, pipeCollar, pipeFlange, pipeValve, pipeHangers, pipeHelpCyl } from './common.js';
 import { mulberry32 } from '../util.js';
-import { wardrobeHide } from './hideouts.js';
+import { wardrobeHide, cupboardHide } from './hideouts.js';
 
 const YEL = { bg: '#c9a227', fg: '#111' }, CARD = { bg: '#e6e0cc', fg: '#111' };
 
@@ -74,6 +74,9 @@ export function b2North(floor, B, g) {
   }
   P.extinguisher(B, 13.39, 0.9, -9.4, [-1, 0]);
 
+  // the plant's spares: gaskets, belts, strainers
+  cupboardHide(floor, B, g, { id: 'b-cooling', x: 10.6, z: -3.9, rot: 0 });
+
   // ---------------- west tunnel (z -3.4 to 0.4) ----------------
   // a cable tray along its north side, heavy cables sagging in it. Otherwise bare: it's a way through
   const tray = (x0, x1, z) => {
@@ -118,6 +121,9 @@ export function b2North(floor, B, g) {
   pipeRun(B, 'pipe_blue', [[21.6, MY, TZ], [TX[0], MY, TZ]], 0.08);
   pipeHangers(B, [21.6, MY, -5.2], [21.6, MY, TZ], 0.08, H, { step: 2.4, from: 0.7 }); pipeHangers(B, [22.2, MY, TZ], [TX[2], MY, TZ], 0.08, H, { step: 2.6, from: 0.6 });
 
+  // the water treatment things, across from the tanks
+  cupboardHide(floor, B, g, { id: 'b-tanks', x: 27.9, z: -5.1, rot: R180 });
+
   // ---------------- pipe store (x 13.6 to 24.4, z -15.4 to -9.6) ----------------
   // two cantilever racks of long pipe, one on each of two walls and the floor between them clear to swing a length round in, fittings in crates by the door
   const rack = (x0, z0, rot, len, h, back) => {
@@ -135,6 +141,9 @@ export function b2North(floor, B, g) {
   rack(19.4, -14.97, 0, 7.0, 2.3, -1); rack(14.03, -12.5, R90, 4.6, 2.0, -1);
   for (const [x, z] of [[22.2, -10.15], [23.3, -10.15]]) { B.box('plywood', x, 0, z, 0.9, 0.5, 0.8); B.box('plywood', x, 0.5, z, 0.94, 0.03, 0.84, 0.05); g.rasterBox(x - 0.47, z - 0.42, x + 0.47, z + 0.42, 0.55, { occ: false }); }
   for (let k = 0; k < 7; k++) B.cyl('rust', 22.0 + r() * 1.5, 0.555 + 0.02, -10.35 + r() * 0.4, 0.05, 0.05, 0.09, 10, r() * 3, 0, Math.PI / 2 * (k % 2));
+
+  // the small fittings and the threading tools, locked up once
+  cupboardHide(floor, B, g, { id: 'b-fittings', x: 16.2, z: -9.9, rot: 0 });
 
   // ---------------- street mains (x 24.6 to 33.4, z -15.4 to -9.6) ----------------
   // the water comes in from the street through the north wall: strainer, meter, two valves, then up and south.
@@ -175,6 +184,11 @@ export function b2North(floor, B, g) {
   P.extinguisher(B, 42.0, 0.9, 0.39, [0, -1]);
   // the generator room's back way out: no handle on this side
   sign(B, 'NO ENTRY · EXIT ONLY', 40.5, 2.42, 0.385, Math.PI, 0.9, 0.12, { bg: '#5a1510', fg: '#eee' });
+
+  // ---------------- and a cupboard where somebody worked out of one, further south ----------------
+  cupboardHide(floor, B, g, { id: 'b-gen', x: 47.1, z: 3.2, rot: R90 });      // the generator's filters and belts, on the wall behind it
+  cupboardHide(floor, B, g, { id: 'b-cleaner', x: 10.34, z: 32.9, rot: R90 }); // the cleaner's, in the lobby by Stair B
+  cupboardHide(floor, B, g, { id: 'b-cages', x: 14.4, z: 28.9, rot: R180 });   // the caretaker's, across from the cages
 
   // ---------------- lights ----------------
   powerTroffers(floor, B, [[13.5, 5.5], [5, -1.5], [12.4, -1.5, 'dying'], [15.0, -5.6], [19.5, -6.9], [28.2, -6.9, 'dying'], [31.4, -5.2], [36, -1.5], [44, -1.5, 'dying'],

@@ -12,7 +12,7 @@ import { G } from '../game/state.js';
 import { sign } from '../game/things.js';
 import { exitFixture, emergency } from './common.js';
 import { mulberry32 } from '../util.js';
-import { lockerHide } from './hideouts.js';
+import { lockerHide, cupboardHide } from './hideouts.js';
 
 const FN = 0, FS = Math.PI, FE = -Math.PI / 2, FW = Math.PI / 2; // which way a prop's front faces
 export const WING = { x0: 0.4, z0: 35.4, x1: 29.6, z1: 42.6 };
@@ -134,6 +134,8 @@ function kitchen(floor, B, g) {
   for (let i = 0; i < 9; i++) B.cyl(i % 3 ? 'steel' : 'painted_metal', -0.7 + (i % 5) * 0.16, 1.12 + 0.06, -0.1 + Math.floor(i / 5) * 0.17, 0.05, 0.05, 0.12, 12);
   for (let i = 0; i < 4; i++) B.cyl('plastic_beige', 0.2 + i * 0.16, 0.64 + 0.09, 0.02 * (i % 2), 0.06, 0.06, 0.18, 12);
   B.pop(); g.rasterBox(14.85, 35.45, 15.4, 37.15, 1.9);
+  // dry stores, in the corner by the back door
+  cupboardHide(floor, B, g, { id: 'l-stores', x: 14.1, z: 38.1, rot: 0, mat: 'steel' });
   // rubber mats along the line, a drain
   for (const z of [33.6, 35.2]) { B.box('mat_rubber', 10.0, 0.001, z, 0.8, 0.012, 1.45); }
   floorDrain(B, 10.75, 0, 35.0);
@@ -209,7 +211,8 @@ function halls(floor, B, g) {
   const cart = (x, z, ry) => { B.push(x, 0, z, ry); B.box('plastic_gray', 0, 0.12, 0, 0.62, 0.82, 0.58); B.box('plastic_dark', 0, 0.94, 0, 0.66, 0.05, 0.64); for (const s of [-1, 1]) B.cyl('rubber', s * 0.27, 0.1, 0.27, 0.1, 0.1, 0.06, 14, 0, 0, Math.PI / 2); for (const s of [-1, 1]) B.box('plastic_gray', s * 0.27, 0, -0.24, 0.05, 0.12, 0.05); B.cyl('plastic_dark', 0, 0.93, 0.35, 0.016, 0.016, 0.5, 8, 0, 0, Math.PI / 2); B.pop(); g.rasterBox(x - 0.35, z - 0.35, x + 0.35, z + 0.35, 1.0); };
   cart(27.2, 42.0, 0.04); cart(28.05, 42.0, -0.03);
   P.boxes(B, g, 29.75, 34.7, { n: 4, seed: 24, spread: 0.4 });
-  // a mop and bucket by the kitchen's back door
+  // a mop and bucket by the kitchen's back door, and the cupboard they came out of
+  cupboardHide(floor, B, g, { id: 'l-cleaner', x: 8.9, z: 38.9, rot: R180 });
   P.bucket(B, g, 10.6, 38.95); B.push(10.72, 0.05, 38.86, 0, -0.13); B.cyl('desk', 0, 0.75, 0, 0.012, 0.012, 1.4, 8); B.cyl('plastic_beige', 0, 0.06, 0, 0.05, 0.07, 0.12, 10); B.pop();
   P.extinguisher(B, 26.71, 0.95, 33.4, [-1, 0]);
   // pipes and a cable tray along the back hall's ceiling
