@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { defineMat } from '../render/materials.js';
 import { canvasTex, label } from '../render/textures.js';
 import { RAMP } from './ramp.js';
+import { mulberry32 } from '../util.js';
 
 export const YARD_W = 48.9;                       // the yard's edge against the plaza and the side door's walk
 const { x0: X0, x1: X1, z0: Z0, z1: Z1, top: TOP, bot: BOT } = RAMP;
@@ -21,6 +22,54 @@ defineMat('em_service', () => {
 });
 defineMat('em_flood', () => new THREE.MeshStandardMaterial({ color: 0x333333, emissive: 0xfff0d2, emissiveIntensity: 2.2, roughness: 0.3 }));
 defineMat('hazard', () => { const t = canvasTex(128, 32, (c, w, h) => { c.fillStyle = '#b8901c'; c.fillRect(0, 0, w, h); c.fillStyle = '#15130f'; for (let k = -1; k < 5; k++) { c.beginPath(); c.moveTo(k * 32, h); c.lineTo(k * 32 + 16, h); c.lineTo(k * 32 + 48, 0); c.lineTo(k * 32 + 32, 0); c.fill(); } }, { wrap: true }); return new THREE.MeshStandardMaterial({ map: t, roughness: 0.7 }); });
+
+// painted steel that's stood out in the weather: the paint chalked and streaked, rust coming through at the edges
+defineMat('glass_dusty', () => new THREE.MeshStandardMaterial({ color: 0x4a4c46, roughness: 0.45, metalness: 0 })); // a lamp's jar gone grey with dust
+defineMat('steel_weathered', () => {
+  const t = canvasTex(256, 256, (c, w, h) => {
+    const r = mulberry32(77); c.fillStyle = '#4b504e'; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 260; i++) { c.fillStyle = `rgba(${r() < 0.5 ? '20,22,20' : '150,152,140'},${0.02 + r() * 0.05})`; c.beginPath(); c.ellipse(r() * w, r() * h, 6 + r() * 30, 4 + r() * 16, r() * 3, 0, 7); c.fill(); }
+    for (let i = 0; i < 60; i++) { const x = r() * w, y = r() * h, l = 20 + r() * 90, g = c.createLinearGradient(0, y, 0, y + l); g.addColorStop(0, `rgba(92,52,26,${0.1 + r() * 0.3})`); g.addColorStop(1, 'rgba(92,52,26,0)'); c.fillStyle = g; c.fillRect(x, y, 1 + r() * 4, l); }
+    // rust: creeping in from the edges, and a few spots of bubbled paint in clusters
+    for (let i = 0; i < 260; i++) { const a = Math.pow(r(), 2.5) * 9, k = r() * 4 | 0, q = r() * 256; c.fillStyle = `rgba(${70 + r() * 30 | 0},${40 + r() * 14 | 0},24,${0.2 + r() * 0.35})`; c.beginPath(); c.ellipse(k < 2 ? q : k < 3 ? a : w - a, k < 1 ? a : k < 2 ? h - a : q, 1 + r() * 4, 1 + r() * 3, r() * 3, 0, 7); c.fill(); }
+    for (let n = 0; n < 5; n++) { const x = r() * w, y = r() * h; for (let i = 0; i < 30; i++) { const d = Math.pow(r(), 2) * 26, t = r() * 7; c.fillStyle = `rgba(74,46,28,${0.06 + r() * 0.16})`; c.beginPath(); c.ellipse(x + Math.cos(t) * d, y + Math.sin(t) * d, 0.5 + r() * 3.5, 0.5 + r() * 2, r() * 3, 0, 7); c.fill(); } }
+  }, { wrap: true });
+  return new THREE.MeshStandardMaterial({ map: t, roughness: 0.78, metalness: 0.25 });
+});
+
+// A small steel canopy over a door, on the wall at (x, z) facing ry, w wide and d deep, its back edge at height y: an angle bolted to
+// the wall, two arms and a front rail, ribbed sheet laid on them with a fall to a gutter, flashing where it meets the wall, two tie rods
+// back up to it, and the light under it, dead for years
+export function canopy(B, x, y, z, ry, { w = 1.7, d = 1.25, rod = 0.72 } = {}) {
+  const S = 'steel_weathered', tilt = 0.055, e = d - 0.03, drop = Math.sin(tilt) * d;
+  B.push(x, y, z, ry);
+  B.box(S, 0, -0.13, 0.025, w + 0.02, 0.13, 0.05);                                  // the angle on the wall
+  for (const s of [-0.42, -0.14, 0.14, 0.42]) B.cyl('steel', s * w, -0.07, 0.056, 0.014, 0.014, 0.014, 6, Math.PI / 2);
+  B.push(0, 0, 0.0, 0, tilt);
+  for (const s of [-1, 1]) B.box(S, s * (w / 2 - 0.02), -0.11, d / 2 + 0.02, 0.04, 0.11, d - 0.04);          // arms
+  B.box(S, 0, -0.11, e, w - 0.082, 0.11, 0.04); B.box(S, 0, -0.07, d * 0.5, w - 0.082, 0.05, 0.03);          // front rail, and a purlin half way
+  B.box(S, 0, 0.001, d / 2 + 0.03, w + 0.04, 0.008, d + 0.02);                                               // the sheet
+  for (let i = 0, n = Math.round(w / 0.19); i <= n; i++) B.box(S, -w / 2 + (i * w) / n, 0.009, d / 2 + 0.05, 0.022, 0.022, d - 0.04); // its ribs
+  // the gutter along the front, a spout out of one end
+  B.box(S, 0, -0.085, d + 0.075, w + 0.06, 0.006, 0.09); B.box(S, 0, -0.085, d + 0.12, w + 0.06, 0.082, 0.006); B.box(S, 0, -0.085, d + 0.03, w + 0.06, 0.07, 0.006);
+  for (const s of [-1, 1]) B.box(S, s * (w / 2 + 0.028), -0.085, d + 0.075, 0.005, 0.08, 0.09);
+  B.cyl('rust', w / 2 - 0.1, -0.13, d + 0.075, 0.022, 0.02, 0.1, 10);
+  // the light: a round base on the purlin, a glass jar in a wire guard
+  B.cyl(S, 0, -0.085, d * 0.5, 0.075, 0.075, 0.03, 16); B.cyl('steel_dark', 0, -0.115, d * 0.5, 0.05, 0.06, 0.03, 16);
+  B.cyl('glass_dusty', 0, -0.175, d * 0.5, 0.045, 0.036, 0.09, 14);
+  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.5, cx = Math.cos(a), cz = Math.sin(a); B.pipe('rust', [cx * 0.06, -0.12, d * 0.5 + cz * 0.06], [cx * 0.05, -0.225, d * 0.5 + cz * 0.05], 0.0028, 5); B.pipe('rust', [cx * 0.05, -0.225, d * 0.5 + cz * 0.05], [0, -0.238, d * 0.5], 0.0028, 5); }
+  B.pop();
+  // flashing: a strip on the wall, and one lying out over the sheet
+  B.box(S, 0, 0.0, 0.006, w + 0.08, 0.13, 0.012); B.box(S, 0, 0.028, 0.06, w + 0.08, 0.006, 0.13, 0, 0.32); B.box('black', 0, 0.13, 0.005, w + 0.08, 0.008, 0.01);
+  // tie rods: a plate on the wall, a lug on the front corner, the rod between with its turnbuckle
+  for (const s of [-1, 1]) {
+    const sx = s * (w / 2 - 0.1), a = [sx, rod, 0.035], b = [sx, -drop + 0.04, d - 0.08], at = (t) => a.map((v, i) => v + (b[i] - v) * t);
+    B.box(S, sx, rod - 0.08, 0.006, 0.11, 0.16, 0.012); for (const q of [-0.055, 0.055]) B.cyl('steel', sx, rod + q, 0.016, 0.011, 0.011, 0.012, 6, Math.PI / 2);
+    B.box(S, sx, rod - 0.03, 0.03, 0.012, 0.06, 0.05); B.box(S, sx, -drop + 0.005, d - 0.08, 0.012, 0.06, 0.07);
+    B.pipe('steel', a, b, 0.008, 8); B.pipe('steel_dark', at(0.62), at(0.74), 0.016, 8);
+  }
+  B.pop();
+}
 
 export function buildService(ext, B) {
   const Y = -0.149, cx = (X0 + X1) / 2;
@@ -42,27 +91,33 @@ export function buildService(ext, B) {
   // an arrow down the lane, pointing at the ramp
   for (const z of [-10, 3]) { B.box('paint_line', 52.05, Y, z, 0.18, 0.002, 2.2); for (const s of [-1, 1]) B.box('paint_line', 52.05 + s * 0.32, Y, z + 1.0, 0.18, 0.002, 1.0, -s * 0.7); }
   // -------- the frame over the ramp's mouth --------
-  const zf = Z0 - 0.45, H = 3.55;
-  for (const x of [48.72, 53.42]) {
-    const gy = x < 49 ? 0 : TOP;
-    B.box('steel_dark', x, gy, zf, 0.2, H - gy, 0.2); B.box('steel_dark', x, gy, zf, 0.36, 0.03, 0.36);
-    B.box('hazard', x, gy + 0.05, zf, 0.215, 1.0, 0.215);
-    ext.box(x - 0.13, zf - 0.13, x + 0.13, zf + 0.13, H).see = true;
+  // its legs stand on the ramp's own two walls, just in from their ends: out of the walk, clear of the side door's canopy
+  const zf = Z0 + 0.5, H = 3.55, FX = [48.9, 53.15], WT = 1.0;
+  for (const x of FX) {
+    const w = x < 50 ? 0.25 : 0.3;
+    B.box('steel_dark', x, WT + 0.012, zf, 0.18, H - WT - 0.212, 0.18); B.box('steel_dark', x, WT, zf, w - 0.01, 0.02, 0.44);
+    for (const s of [-1, 1]) { B.cyl('steel', x, WT + 0.03, zf + s * 0.17, 0.016, 0.016, 0.03, 6); B.box('steel_dark', x, WT + 0.02, zf + s * 0.13, 0.014, 0.16, 0.09); } // bolts, and a stiffener each side
+    B.box('hazard', x, WT + 0.25, zf, 0.19, 0.7, 0.19);
+    // the end of the wall, where a van that's cut it too fine would hit: a steel guard, striped
+    B.box('hazard', x, TOP, Z0 - 0.008, w + 0.02, WT - TOP + 0.004, 0.02); ext.box(x - 0.1, zf - 0.1, x + 0.1, zf + 0.1, H).see = true;
   }
-  const mx = (48.72 + 53.42) / 2;
-  B.box('steel_dark', mx, H - 0.2, zf, 4.9, 0.2, 0.2);
+  const mx = (FX[0] + FX[1]) / 2;
+  B.box('steel_dark', mx, H - 0.2, zf, FX[1] - FX[0] + 0.3, 0.2, 0.2);
+  for (const s of [-1, 1]) B.box('steel_dark', mx + s * 1.88, H - 0.36, zf, 0.34, 0.03, 0.1, 0, 0, s * 0.72); // a brace in each corner
   // the lit sign on top of the beam, facing the way you come
   B.box('steel_dark', mx, H, zf, 4.1, 0.8, 0.2); B.plane('em_service', mx, H + 0.4, zf - 0.1, 4.0, 0.75, Math.PI);
   // the headroom bar on two chains
   for (const s of [-1.6, 1.6]) B.pipe('steel', [mx + s, H - 0.2, zf], [mx + s, 3.02, zf], 0.008, 5);
-  B.box('hazard', mx, 2.86, zf, 3.6, 0.16, 0.05);
-  B.plane(new THREE.MeshStandardMaterial({ map: label('CLEARANCE  9 FT 10 IN', { w: 512, h: 64, bg: '#d9d3bd', fg: '#14130f', font: 'bold 38px Arial', grime: 0.2 }), roughness: 0.6 }), mx, 2.94, zf - 0.026, 1.3, 0.15, Math.PI);
+  B.box('hazard', mx, 2.86, zf, 3.6, 0.2, 0.05);
+  // (yellow on black: it hangs right under the floodlights, and on a pale ground the words went out in the glare)
+  B.box('steel_dark', mx, 2.85, zf - 0.03, 2.1, 0.22, 0.012);
+  B.plane(new THREE.MeshStandardMaterial({ map: label('CLEARANCE  9 FT 10 IN', { w: 1024, h: 100, bg: '#0c0c0a', fg: '#f2b91c', font: 'bold 82px Arial', grime: 0.05 }), color: 0xa8a8a8, roughness: 1 }), mx, 2.96, zf - 0.037, 2.06, 0.2, Math.PI);
   // two floodlights under the beam, tipped at the ground in front and down the ramp. One light each way does for the pair
   for (const x of [49.4, 52.7]) {
     B.box('lamp_pole', x, H - 0.3, zf - 0.16, 0.06, 0.12, 0.14);
     B.push(x, H - 0.34, zf - 0.28, 0, 0.75); B.box('lamp_pole', 0, -0.07, 0, 0.34, 0.16, 0.12); B.box('em_flood', 0, -0.05, -0.062, 0.29, 0.12, 0.006); B.pop();
   }
-  ext.fx({ x: mx, y: 3.7, z: zf - 2.3, color: 0xffedcf, intensity: 62, dist: 21, flicker: 'steady', on: true });
+  ext.fx({ x: mx, y: 3.7, z: Z0 - 2.75, color: 0xffedcf, intensity: 62, dist: 21, flicker: 'steady', on: true });
   // half way down, on the ramp's outer wall: a bulkhead light, so the bottom isn't a black hole
   B.box('lamp_pole', 52.95, -0.35, 22, 0.1, 0.2, 0.3); B.box('em_flood', 52.89, -0.32, 22, 0.03, 0.14, 0.24);
   ext.fx({ x: 52.6, y: -0.3, z: 22, color: 0xffedcf, intensity: 16, dist: 10, flicker: 'buzz', on: true });

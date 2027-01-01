@@ -18,7 +18,7 @@ import { pushBox } from './stair.js';
 import * as P from './props.js';
 import { makePuddle } from './puddle.js';
 import { RAMP_X, RAMPS, buildLot, islandRects, ISLANDS, LOT_E, LOT_W, onIsland, onRampUp, rampY } from './carpark.js';
-import { YARD_W, buildService } from './service.js';
+import { YARD_W, buildService, canopy } from './service.js';
 import { RAMP, APRON, rampDown } from './ramp.js';
 
 // ---------- textures ----------
@@ -463,14 +463,13 @@ export class Exterior {
     B.box('steel_dark', 24, 3.6, -1.4, 10, 0.25, 3.6);
     for (const x of [19.2, 28.8]) { B.cyl('steel_dark', x, 1.8, -2.9, 0.1, 0.1, 3.6, 10); this.circles.push({ x, z: -2.9, r: 0.14 }); }
     // side door canopy, its bulb long gone: it's an exit, and nothing about it should call you over
-    B.box('steel_dark', 48.4, 2.6, 8.5, 1.6, 0.12, 2.0);
-    B.box('glass_int', 48.1, 2.5, 8.5, 0.1, 0.1, 0.1);
+    canopy(B, 47.63, 2.74, 8.5, Math.PI / 2, { w: 1.7, d: 1.12 });
     // Stair B's exit on the west side: a flush steel door with no handle out here (it only opens from the stairs), a
     // small canopy and a sign
     for (const s of [-1, 1]) B.box('steel_dark', 0.36, 0, 28.5 + s * 0.56, 0.1, 2.18, 0.08);
     B.box('steel_dark', 0.36, 2.1, 28.5, 0.1, 0.08, 1.2);
     B.box('door_steel', 0.375, 0, 28.5, 0.05, 2.1, 1.04);
-    B.box('steel_dark', -0.1, 2.6, 28.5, 1.0, 0.1, 1.6);
+    canopy(B, 0.37, 2.74, 28.5, -Math.PI / 2, { w: 1.5, d: 0.9, rod: 0.62 });
     B.plane(new THREE.MeshStandardMaterial({ map: label('EXIT ONLY  ·  NO ENTRY', { w: 512, h: 96, bg: '#1d2a22', fg: '#cfe8d8', font: 'bold 40px Arial' }), roughness: 0.6 }), 0.345, 1.55, 28.5, 0.6, 0.11, -Math.PI / 2);
     // -------- the service yard: where the east drive ends at the back fence --------
     // The service drive round the east side turns west along the back to the loading dock; past the turn it used
@@ -772,9 +771,9 @@ export class Exterior {
     // ramp walls (retaining, with a pipe rail on top)
     const rz = RAMP.z0, nz = APRON.n - 0.12, wallS = (x, z0, z1, w) => B.box('wall_conc', x, -4, (z0 + z1) / 2, w, 5.0, z1 - z0);
     wallS(48.9, rz, nz - 0.125, 0.25); // (stops at the cross wall instead of running into it: their tops flickered)
-    B.pipe('steel', [48.9, 1.0, rz], [48.9, 1.0, nz], 0.03);
+    B.pipe('steel', [48.9, 1.0, rz + 0.8], [48.9, 1.0, nz], 0.03); // (from behind the sign frame's leg)
     B.box('wall_conc', 48.3, -4, nz, 1.5, 5.0, 0.25); B.pipe('steel', [47.6, 1.0, nz], [49.0, 1.0, nz], 0.03);
-    wallS(53.15, rz, 34.3, 0.3); B.pipe('steel', [53.15, 1.0, rz], [53.15, 1.0, 34.3], 0.03);
+    wallS(53.15, rz, 34.3, 0.3); B.pipe('steel', [53.15, 1.0, rz + 0.8], [53.15, 1.0, 34.3], 0.03);
     B.box('wall_conc', 50.3, -4, 34.15, 5.4, 5.0, 0.3); // (stops at the side wall)
     this.box(48.78, rz, 49.02, APRON.n); this.box(47.6, APRON.n - 0.24, 49.02, APRON.n); this.box(53.0, rz, 53.3, 34.3); this.box(47.6, 34.0, 53.3, 34.3);
     buildService(this, B); // (the ramp itself, and what's round its mouth)
