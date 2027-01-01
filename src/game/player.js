@@ -8,6 +8,8 @@ const UP = new THREE.Vector3(0, 1, 0);
 // m/s. a walk you can keep up forever, a sprint that's an actual flat-out run
 const OWN_WELL = 2.6; // (how much a stairwell answers your own feet)
 const WALK = 1.95, RUN = 6.0, CROUCH = 1.05;
+const WINDED = 1; // s: run dry, and it's this long before you can run again, whatever you do meanwhile
+const FRESH = 2;  // s: asked for this lately, sprint outlasts running dry
 const runAmt = (speed) => clamp((speed - WALK) / (RUN - WALK), 0, 1);
 
 export class Player {
@@ -73,14 +75,19 @@ export class Player {
     const wantCrouch = !this.lockMove && (keyCrouch || input.crouchLatch);
     // shift is held; the touch button is a toggle
     // run dry and sprint turns itself off, and stays off until you turn it back on: the touch toggle goes off,
-    // and a held Shift does nothing until you let go and press it again
+    // and a held Shift does nothing until you let go and press it again. Every press counts, always the same way: you
+    // run, or if you're winded, you run the moment the breather's over. (Two used to be lost. One let go of and pressed
+    // again between two frames never looked let go of. And one made on your last breath ran out with it a moment later: sprint
+    // was off again under a key you'd only just pressed, and stayed off, full bar or not, till you thought to let go)
     const shift = input.down('ShiftLeft') || input.down('ShiftRight');
-    if (!shift) this.shiftSpent = false;
+    const again = input.hit('ShiftLeft') || input.hit('ShiftRight');
+    if (!shift || again) this.shiftSpent = false;
+    this.runAsked = again || input.hit('run') || !(shift || input.runLatch) ? 0 : (this.runAsked || 0) + dt;
     const runHeld = (shift && !this.shiftSpent) || input.runLatch;
     const wasOut = this.exhausted;
     stepBody(this, dt, { mx, mz, crouch: wantCrouch, run: runHeld });
     if (G.partner && !this.tucked) G.partner.keepOff(this, dt); // (Clyde's as solid as you are)
-    if (this.exhausted && !wasOut) {
+    if (this.exhausted && !wasOut && this.runAsked > FRESH) {
       if (shift) this.shiftSpent = true;
       if (input.runLatch) { input.runLatch = false; const rb = document.getElementById('tbRun'); if (rb) rb.classList.remove('on'); }
     }
@@ -176,13 +183,15 @@ export class Player {
   eyePos(v = new THREE.Vector3()) { return v.set(this.pos.x, this.pos.y + this.eye, this.pos.z); }
 }
 
+const winded = (b, dt) => { if (b.exhausted && (b.outT = (b.outT || 0) - dt) <= 0) b.exhausted = false; };
+
 // one step of a body on its feet: crouch, walk, sprint and stamina, momentum, collision, ground, stride
 // and footsteps. The player drives it from the controls, the AI partner from its own wants; same numbers.
 // intent: { mx, mz } (local: -z forward, +x right, each -1..1), crouch, run
 export function stepBody(b, dt, { mx = 0, mz = 0, crouch = false, run = false } = {}) {
   if (b.tucked) { // in a hiding place (hiding.js): still, and getting your breath back
     b.vel.set(0, 0); b.speed = 0; b.sprinting = false; b.stillT += dt; b.crouchT = damp(b.crouchT, b.crouching ? 1 : 0, 10, dt);
-    b.stamina = Math.min(1, b.stamina + dt / 3); if (b.exhausted && b.stamina >= 0.25) b.exhausted = false; return;
+    b.stamina = Math.min(1, b.stamina + dt / 3); winded(b, dt); return;
   }
   const zone = b.zone;
   const forceCrouch = zone && (zone.forceCrouch || (zone.crouchAt && zone.crouchAt(b.pos, b)));
@@ -203,13 +212,13 @@ export function stepBody(b, dt, { mx = 0, mz = 0, crouch = false, run = false } 
   if (zone && zone.speedMul) target *= zone.speedMul;
   if (b.stumble) target *= 1 - 0.5 * b.stumble;
   // stamina drains only while actually sprinting and starts coming back the moment you stop. run it dry
-  // and it has to come back a quarter of the way before you can run again
+  // and there's a breather before you can run again
   b.sprinting = wantRun && target > 2.4;
-  if (b.sprinting) { b.stamina -= dt / 9.5; if (b.stamina <= 0) { b.stamina = 0; b.exhausted = true; } }
+  if (b.sprinting) { b.stamina -= dt / 9.5; if (b.stamina <= 0) { b.stamina = 0; b.exhausted = true; b.outT = WINDED; } }
   else {
     // your breath comes back quicker standing still or crouched in hiding than walking on
     const T = G.tune || {}, rec = T.regen === 'old' ? 6 : (b.crouching || target < 0.3 ? 3 : 4);
-    b.stamina = Math.min(1, b.stamina + dt / rec); if (b.exhausted && b.stamina >= 0.25) b.exhausted = false;
+    b.stamina = Math.min(1, b.stamina + dt / rec); winded(b, dt);
   }
   // momentum. speed changes are limited along the direction of travel: walking pace comes and goes
   // quickly, getting up to a sprint and back down from one takes a moment. turning stays responsive.

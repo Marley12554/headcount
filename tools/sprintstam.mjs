@@ -4,9 +4,11 @@
 //   2. the run button on a phone: run dry and it turns itself off
 //   3. the bar is amber only while you're sprinting it down below the low mark, red while spent, and plain while
 //      it comes back (no red, amber, plain on the way up); the runner icon and the run button never change colour
+//   4. every press of Shift or the run button counts: let go of and pressed again at any moment round running dry, however
+//      quickly (between two frames, even), you run at once, or when the breather's over, a second after running dry, always the same
 // usage: npm run dev && CHROME_PATH=... node tools/sprintstam.mjs
 import { open } from './harness.mjs';
-const { ev, close } = await open({ w: 640, h: 360 });
+const { ev, page, close } = await open({ w: 640, h: 360 });
 const r = await ev(() => {
   const G = __G; G.game.startHeadless(); G.director.cool = 1e9; G.monster.reset(); G.monster.active = false; G.director.canHunt = () => false;
   if (G.partner) G.partner.enable(false);
@@ -46,6 +48,25 @@ const r = await ev(() => {
   if (!seen.lowDrain) fails.push('the bar never went amber while sprinting it down');
   if (seen.lowRegen) fails.push('the bar went amber while it was coming back');
   if (seen.iconCls) fails.push('the runner icon or the run button changed colour');
+  // 4: let go and pressed again, real key events, at all sorts of moments round running dry; how long till you run
+  const key = (t, d) => window.dispatchEvent(new KeyboardEvent(t, { code: 'ShiftLeft', key: 'Shift', shiftKey: d, bubbles: true }));
+  const step = () => { const a = G.t * 0.25; p.yaw = Math.atan2(Math.cos(a), -Math.sin(a)); G.game.sim(1 / 60, () => {}); input.pressed = {}; };
+  const worst = {};
+  for (const mode of ['key', 'button']) for (const gap of [0, 1, 3, 10]) for (let at = -1.8; at < 1.4; at += 0.1) {
+    input.keys = { KeyW: true }; input.pressed = {}; input.runLatch = false; step(); p.stamina = 0.3; p.exhausted = false;
+    const on = () => { if (mode === 'key') key('keydown', true); else { input.runLatch = true; input.pressed.run = true; } }, off = () => { if (mode === 'key') key('keyup', false); else input.runLatch = false; };
+    on(); let n = 0, dry = null, since = null, out = 0, cur = 0, wait = 0, lostIt = false; const T = Math.round((0.3 * 9.5 + at) * 60);
+    for (; n < 60 * 9; n++) {
+      if (n === T) off(); if (n === T + gap) { on(); since = n; }
+      step(); if (p.exhausted) { if (dry === null) dry = n; } 
+      if (p.exhausted) wait = 0; else if (since !== null && n > since + 1 && !p.sprinting) wait = (wait || 0) + 1; // (could run, and isn't)
+      if (since !== null && n > since + 1 && !p.sprinting) { cur++; out = Math.max(out, cur); } else cur = 0;
+      if (wait > 3) { lostIt = true; break; }
+      if (since !== null && dry !== null && Math.min(n - since, n - dry) > 72) break;
+    }
+    off(); const w = worst[mode + gap] || (worst[mode + gap] = { max: 0, lost: 0, n: 0 }); w.n++; w.max = Math.max(w.max, out / 60); if (lostIt) w.lost++;
+  }
+  for (const k in worst) { const w = worst[k]; rows.push(`${k.replace(/\d+/, ' again after $& frames')}: ${w.n} goes, longest wait ${w.max.toFixed(2)} s, not running when it could ${w.lost}`); if (w.lost || w.max > 1.05) fails.push(`a press of the ${k} went missing`); }
   return { rows, fails };
 });
 r.rows.forEach((s) => console.log('  ' + s));

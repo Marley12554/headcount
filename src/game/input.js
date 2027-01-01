@@ -17,13 +17,23 @@ export const input = {
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Tab' || e.code === 'Space' || (e.ctrlKey && e.code !== 'ControlLeft')) e.preventDefault();
       if (e.code === 'Tab') e.preventDefault();
-      heal(e); if (e.code === 'Space') this.workPress(); if (!this.keys[e.code] && !e.repeat) this.pressed[e.code] = true; // (a key held on through a pause is down, but it isn't a new press)
+      const sh = e.key === 'Shift' || e.code.startsWith('Shift'); if (sh) { if (!e.repeat) shiftAt = performance.now(); } else heal(e);
+      if (e.code === 'Space') this.workPress(); if ((!this.keys[e.code] || sh) && !e.repeat) this.pressed[e.code] = true; // (a key held on through a pause is down, but it isn't a new press)
       this.keys[e.code] = true;
     });
     // (a Mac says nothing of keys let go of while Cmd is down)
-    window.addEventListener('keyup', (e) => { this.keys[e.code] = false; if (e.key === 'Meta') this.keys = {}; });
-    // a button or a modifier let go of where the page couldn't see it: the next event says so
-    const heal = (e) => { if (!e.isTrusted) return; if (!e.shiftKey) this.keys.ShiftLeft = this.keys.ShiftRight = false; if (!e.ctrlKey) this.keys.ControlLeft = this.keys.ControlRight = false; };
+    window.addEventListener('keyup', (e) => { this.keys[e.code] = false; if (e.key === 'Meta') this.keys = {}; if (e.code.startsWith('Shift')) { shiftAt = performance.now(); if (!e.shiftKey) this.keys.ShiftLeft = this.keys.ShiftRight = false; } });
+    // a button or a modifier let go of where the page couldn't see it: the next event says so. And the other way for Shift: one
+    // that's down and was missed or forgotten (the window lost and got back, the game's menu) is down. What an event says of Shift
+    // isn't taken over the key itself just after that moved: the mouse's word can be older than the key's, and with a quick
+    // let-go-and-press it switched off a Shift that was being held
+    let shiftAt = -1e9;
+    const heal = (e) => {
+      if (!e.isTrusted) return;
+      if (!e.ctrlKey) this.keys.ControlLeft = this.keys.ControlRight = false;
+      if (performance.now() - shiftAt < 200) return;
+      if (!e.shiftKey) this.keys.ShiftLeft = this.keys.ShiftRight = false; else if (!this.keys.ShiftLeft && !this.keys.ShiftRight) this.keys.ShiftLeft = true;
+    };
     // no page zoom while the game is open: a pinch on the trackpad, Ctrl/Cmd + scroll, Ctrl/Cmd with + - 0,
     // and Safari's own pinch gestures all stop here (a zoomed page looks like something happening in game)
     window.addEventListener('wheel', (e) => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); return; } this.wheel += e.deltaY; }, { passive: false });
@@ -148,7 +158,7 @@ export const input = {
         const crouch = act === 'crouch';
         if (crouch) this.crouchLatch = !this.crouchLatch; else this.runLatch = !this.runLatch;
         if (crouch && this.crouchLatch) this.runLatch = false;
-        if (!crouch && this.runLatch) this.crouchLatch = false;
+        if (!crouch && this.runLatch) { this.crouchLatch = false; this.pressed.run = true; }
         const rb = document.getElementById('tbRun'), cb = document.getElementById('tbCrouch');
         if (rb) rb.classList.toggle('on', this.runLatch);
         if (cb) cb.classList.toggle('on', this.crouchLatch);
