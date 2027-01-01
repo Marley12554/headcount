@@ -182,6 +182,7 @@ export const f11 = {
     P.drywallStack(B, g, 24.0, 31.0, 0, { n: 16 }); P.drywallStack(B, g, 24.0, 32.8, 0.04, { n: 11 });
     P.pallet(B, g, 26.9, 32.4, -0.3);
     for (let i = 0; i < 6; i++) B.box('ce_tile', 26.9, 0.13 + i * 0.016, 32.4, 0.6, 0.015, 1.2, -0.3 + (r() - 0.5) * 0.06);
+    P.footAny(g, 26.9, 32.4, 0.6, 1.2, -0.3, 0.226, { occ: false, surf: 'plenum' });
     P.ladder(B, g, 26.0, 28.4, 1.1);
     P.sawhorse(B, g, 22.7, 26.9, 0); P.sawhorse(B, g, 22.7, 28.4, 0);
     B.box('door_wood', 22.7, 0.83, 27.65, 0.9, 0.045, 2.1); g.rasterBox(22.2, 26.5, 23.2, 28.8, 0.85, { occ: false });
@@ -425,7 +426,7 @@ function bag(B, g, x, z, r, mat = 'trashbag') {
   const s = 0.28 + r() * 0.12;
   B.sphere(mat, x, s * 0.55, z, s, 1, 0.75 + r() * 0.25, 0.9);
   B.box(mat, x, s * 1.1, z, 0.06, 0.1, 0.05, r() * 3);
-  g.rasterBox(x - s * 0.85, z - s * 0.8, x + s * 0.85, z + s * 0.8, s * 1.1, { occ: false });
+  g.rasterBox(x - s * 0.85, z - s * 0.8, x + s * 0.85, z + s * 0.8, s * 1.1, { occ: false, step: false });
 }
 // (x, z): 4 cm off the face they lean on; ry: the way to it
 function leanBoards(B, x, z, ry) {
@@ -472,7 +473,7 @@ function carpetRolls(B, g, x, z) {
   for (let i = 0; i < 10; i++) B.box('fl_carpet2', x + 1.2, i * 0.012, z - 0.1, 0.5, 0.011, 0.5, i * 0.04);
   // the rolls lie along z, side by side in x; the cut squares sit beside them
   g.rasterBox(x - 0.2, z - 1.0, x + 0.5, z + 1.1, 0.5, { occ: false });
-  g.rasterBox(x + 0.9, z - 0.4, x + 1.5, z + 0.2, 0.15, { occ: false });
+  g.rasterBox(x + 0.92, z - 0.38, x + 1.48, z + 0.18, 0.12, { occ: false, surf: 'carpet' });
 }
 function dumpster(B, g, x, z, ry) {
   B.push(x, 0, z, ry);
@@ -485,8 +486,14 @@ function dumpster(B, g, x, z, ry) {
   P.foot(g, x, z, 1.7, 1.0, ry, 1.1);
 }
 function tilePile(B, g, x, z, r) {
-  for (let i = 0; i < 22; i++) B.box(r() < 0.6 ? 'ce_tile_dirty' : 'ce_tile', x + (r() - 0.5) * 0.9, i * 0.013, z + (r() - 0.5) * 0.9, 0.6, 0.012, 0.6, r() * 3, (r() - 0.5) * 0.08, (r() - 0.5) * 0.08);
-  g.rasterBox(x - 0.75, z - 0.75, x + 0.75, z + 0.75, 0.3, { occ: false });
+  const T = [];
+  for (let i = 0; i < 22; i++) { const m = r() < 0.6 ? 'ce_tile_dirty' : 'ce_tile', tx = x + (r() - 0.5) * 0.9, tz = z + (r() - 0.5) * 0.9, a = r() * 3; B.box(m, tx, i * 0.013, tz, 0.6, 0.012, 0.6, a, (r() - 0.5) * 0.08, (r() - 0.5) * 0.08); T.push({ x: tx, z: tz, a, y: i * 0.013 + 0.012 }); }
+  // as high as the tiles are, all over: low at the edges where one sticks out, higher where they lie on one another
+  for (let sz = Math.floor((z - 0.8) * 5); sz <= (z + 0.8) * 5; sz++) for (let sx = Math.floor((x - 0.8) * 5); sx <= (x + 0.8) * 5; sx++) {
+    const cx = (sx + 0.5) / 5, cz = (sz + 0.5) / 5; let h = 0;
+    for (const t of T) { const c = Math.cos(t.a), s = Math.sin(t.a), dx = cx - t.x, dz = cz - t.z; if (Math.abs(dx * c - dz * s) < 0.32 && Math.abs(dx * s + dz * c) < 0.32) h = Math.max(h, t.y); }
+    if (h > 0.02) g.rasterBox(cx - 0.09, cz - 0.09, cx + 0.09, cz + 0.09, h, { occ: false, surf: 'plenum' });
+  }
 }
 function hepa(B, g, x, z) {
   B.box('painted_metal', x, 0.08, z, 0.7, 0.9, 0.6);

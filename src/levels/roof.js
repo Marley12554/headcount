@@ -234,7 +234,7 @@ function buildPlant(floor, B, g) {
   B.cyl('steel', mx, mh + 1.025, mz, 0.015, 0.03, 2, 6);
   B.box('em_avia', mx, mh + 2.0, mz, 0.14, 0.12, 0.14);
   floor.fixture({ x: mx, y: mh + 1.9, z: mz, color: 0xff2010, intensity: 5, dist: 16, flicker: 'slowpulse', on: true, mat: M('em_avia'), matInt: 3 });
-  for (const [ax, az] of [[38, 34.6], [46.8, 24], [46.8, 34.6]]) { B.pipe('steel', [mx, mh * 0.7, mz], [ax, 0.05, az], 0.006, 4); B.box('steel_dark', ax, 0, az, 0.2, 0.1, 0.2); g.rasterBox(ax - 0.15, az - 0.15, ax + 0.15, az + 0.15, 0.1, { occ: false }); }
+  for (const [ax, az] of [[38, 34.6], [46.8, 24], [46.8, 34.6]]) { B.pipe('steel', [mx, mh * 0.7, mz], [ax, 0.05, az], 0.006, 4); B.box('steel_dark', ax, 0, az, 0.2, 0.1, 0.2); g.rasterBox(ax - 0.15, az - 0.15, ax + 0.15, az + 0.15, 0.1, { occ: false, step: false }); }
   g.rasterBox(mx - 0.75, mz - 0.75, mx + 0.75, mz + 0.75, 2.5);
   // a satellite dish on a ballast frame
   for (const [x, z, s] of [[17.2, 33.4, 0.8]]) {

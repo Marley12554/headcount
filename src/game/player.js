@@ -254,12 +254,16 @@ export function stepBody(b, dt, { mx = 0, mz = 0, crouch = false, run = false } 
     nx = c[0]; nz = c[1];
     G.collAgent = null;
   }
-  const moved = Math.hypot(nx - b.pos.x, nz - b.pos.z);
+  const moved = Math.hypot(nx - b.pos.x, nz - b.pos.z), onX = dt > 0 ? (nx - b.pos.x) / dt : 0, onZ = dt > 0 ? (nz - b.pos.z) / dt : 0;
   b.speed = dt > 0 ? moved / dt : 0;
   b.pos.x = nx; b.pos.z = nz;
   if (zone) {
-    const gy = zone.ground(nx, nz, b.pos.y);
-    b.pos.y = zone.snap || Math.abs(gy - b.pos.y) > 1.5 ? gy : damp(b.pos.y, gy, 16, dt);
+    let gy = zone.ground(nx, nz, b.pos.y);
+    // (your foot's going up before you're there)
+    if (zone.kind === 'floor') { const g = zone.floor.grid; gy += Math.max(0, g.topAt(nx + onX * 0.14, nz + onZ * 0.14) - g.topAt(nx, nz)); }
+    // (up onto a pallet is a step, not a jolt: no quicker than a leg does it, a bit quicker the faster you're going)
+    const lim = zone.kind === 'floor' ? (1.1 + b.speed * 0.4) * dt : 9;
+    b.pos.y = zone.snap || Math.abs(gy - b.pos.y) > 1.5 ? gy : b.pos.y + clamp(damp(b.pos.y, gy, 16, dt) - b.pos.y, -lim, lim);
   }
   // steps & bob
   // stride lengthens with speed so the steps stay in time with how fast you're actually going

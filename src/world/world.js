@@ -58,8 +58,8 @@ export class World {
       collide: (x, z, r) => f.grid.collide(x, z, r),
       // the last collide ended still overlapping something (a gap too narrow to stand in)
       stuck: () => f.grid.lastResidual > 0.02,
-      ground: (x, z) => f.y + (def.groundAt ? def.groundAt(x, z) : 0),
-      surface: (x, z) => (def.surface && def.surface(x, z)) || f.surfaceAt(x, z),
+      ground: (x, z) => f.y + (def.groundAt ? def.groundAt(x, z) : 0) + f.grid.topAt(x, z), // (and up on anything low that's lying there)
+      surface: (x, z) => f.grid.topAt(x, z) > 0 && f.grid.topSurf.get(f.grid.si(Math.floor(x * 5), Math.floor(z * 5))) || (def.surface && def.surface(x, z)) || f.surfaceAt(x, z),
       reverb: def.reverb || 'office', wet: def.wet ?? 0.3,
       noiseMul: def.noiseMul,
       crouchAt: (p, b) => !!f.lows && ducks(f, p, b),
