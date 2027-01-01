@@ -91,6 +91,7 @@ export class Game {
       if (!d10) continue;
       const pos = () => ({ x: w.place.doorX, y: PEOPLE * 4 + 1, z: w.place.doorZ });
       const jam = () => { const f = G.world.floors.get(PEOPLE); return f && f.jams && f.jams[w.id]; };
+      if (jam()) jam().ready();
       const it = pryable(d10.interactable, {
         sec: 3.4, pos, noise: 18,
         can: () => G.has('crowbar') && d10.lock && d10.lock.type === 'jammed',

@@ -97,10 +97,13 @@ export function jamDoor(floor, g, st) {
       // three heaves, each up on its end and down a bit further along
       tween(1.2, (u) => { const n = Math.min(2, Math.floor(u * 3)), q = u * 3 - n, e = q * q * (3 - 2 * q); at(z0 + (ASIDE - z0) * (n + e) / 3, u >= 1 ? 0 : Math.sin(q * Math.PI) * 0.05); }, () => at(ASIDE));
     },
+    ready: () => hook(),
     // a run put back
     put() { hook(); const d = door(), off = !!d && !d.lock; tip = want = rock = 0; if (off) { at(ASIDE); clear(); } else { at(DOOR); if (jam.off) { g.clearBox(...FREE); block(SHUT); g.buildNav(0.3); } } jam.off = off; },
   };
-  const hook = () => { const d = door(); if (!d || hooked) return; hooked = true; d.onGive = () => jam.knock(); d.onPush = (side) => jam.push(side); };
+  // (how far the door swings is worked out with this moved clear, before any run's put back: it's locked till then, and a door saved wide
+  // open has to come back wide open)
+  const hook = () => { const d = door(); if (!d || hooked) return; hooked = true; g.clearBox(...SHUT); block(FREE); d.limitSwingSide(g, st.out); g.clearBox(...FREE); block(SHUT); d.onGive = () => jam.knock(); d.onPush = (side) => jam.push(side); };
   floor.updaters.push((dt) => { // (the stairwells are built after the floors)
     if (!hooked) hook(); if (jam.off) return;
     if (tip === want && !rock) return;
