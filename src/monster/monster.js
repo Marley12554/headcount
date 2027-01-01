@@ -15,7 +15,7 @@ import { HeadOff, playTear } from './headoff.js';
 const SS = 0.2;
 // the kill, in seconds from the moment it has you: its hands on your shoulders, up off the floor, the scream with its
 // face coming into yours, and black at the top of it. Short on purpose: drawn out, it loses its peak
-const K_LIFT = 0.24, K_SCREAM = 0.72, K_BLACK = 1.32, K_BACK = 2.15, K_ROAR = 0.06; // (K_ROAR: a breath of silence as it takes hold, and then it screams, all the way through)
+const K_LIFT = 0.24, K_SCREAM = 0.72, K_BLACK = 1.32, K_BACK = 2.3, K_ROAR = 0; // (K_ROAR: when it screams: on the very frame it has you, straight out of the chase, with the jolt and its face filling the view)
 const K_RAISE = 0.42;              // how far it lifts you (less under a low ceiling)
 // the same done to Clyde, a little slower to read from outside: then his head off, and the rest of him dropped
 const C_LIFT = 0.42, C_SCREAM = 0.95, C_REACH = 1.4, C_TEAR = 1.55, C_DROP = 1.85, C_DONE = 2.35;
@@ -477,8 +477,8 @@ export class Monster {
       // and pulled in toward it as you're lifted
       const pull = 0.035 * smooth(t / 0.3), pt = Math.atan2(f.y - eyeY, Math.max(0.05, fl - pull));
       p.pitch = lerp(pitch0, pt, kk);
-      // the view closing in on the face, hard as the scream starts
-      const zoom = 1 - 0.1 * smooth(t / 0.25) - 0.16 * smooth((t - pre - K_SCREAM) / 0.12), cf = fov0 * zoom; if (Math.abs(G.cam.fov - cf) > 0.01) { G.cam.fov = cf; G.cam.updateProjectionMatrix(); }
+      // the view closing in on the face, all at once as it screams
+      const zoom = 1 - 0.1 * smooth(t / 0.25) - 0.16 * smooth((t - pre - K_ROAR + 0.02) / 0.05), cf = fov0 * zoom; if (Math.abs(G.cam.fov - cf) > 0.01) { G.cam.fov = cf; G.cam.updateProjectionMatrix(); }
       const cam = G.cam, sh = p.shake || 0;
       cam.position.set(p.pos.x + fx / fl * pull, eyeY, p.pos.z + fz / fl * pull); if (k < 1) cam.position.lerp(c0, (1 - k) * (1 - k)); // (from wherever they were: over a panel, a note)
       cam.position.x += (Math.random() - 0.5) * sh; cam.position.y += (Math.random() - 0.5) * sh; cam.position.z += (Math.random() - 0.5) * sh;
@@ -488,16 +488,16 @@ export class Monster {
       p.fwd.set(0, 0, -1).applyQuaternion(cam.quaternion);
       return true;
     };
-    p.vel.set(0, 0); p.shake = 0.035; p.encShake = 0.03;
-    emit('mon:grab', { who: 'player' }); G.audio.play('hit', { vol: 0.6 });
+    p.vel.set(0, 0); p.shake = 0; p.encShake = 0;
+    emit('mon:grab', { who: 'player' }); if (pre) G.audio.play('hit', { vol: 0.6 });
     if (G.director) G.director.onKill();
   }
   doKill(dt) {
     const b = this.body, p = G.player, E = this.enc, t = this.t - (E.pre || 0);
     if (t < 0) { this.haul(p.pos, (y) => { p.eye = y; }, 1.55); p.encShake = 0.02; b.look.copy(this.eye(tv3)); b.lookW = 1; return; }
     b.speed = 0; b.gait = 'run';
-    // a jolt as it takes hold, steady while it lifts you, and then the scream shakes everything
-    p.encShake = t < 0.2 ? 0.03 : t < K_SCREAM ? 0.005 : lerp(0.02, 0.05, clamp((t - K_SCREAM) / (K_BLACK - K_SCREAM), 0, 1));
+    // a jolt with the scream, and then it shakes everything
+    p.encShake = t < K_SCREAM ? 0.02 : lerp(0.02, 0.05, clamp((t - K_SCREAM) / (K_BLACK - K_SCREAM), 0, 1));
     E.lift = E.up * smooth((t - K_LIFT) / (K_SCREAM - K_LIFT));
     if (E.drag) { const D = E.drag, k = smooth(t / 0.26); p.pos.x = lerp(D.x0, D.x, k); p.pos.z = lerp(D.z0, D.z, k); p.eye = lerp(D.e0, 1.55, k); }
     const e = this.eye(new THREE.Vector3()); e.y += E.lift;
@@ -513,10 +513,9 @@ export class Monster {
     const goal = e.clone(); goal.x += ux * lerp(0.62, 0.34, z * z); goal.z += uz * lerp(0.62, 0.34, z * z); goal.y -= 0.02;
     if (sc) { goal.x += (Math.random() - 0.5) * 0.02; goal.y += (Math.random() - 0.5) * 0.02; goal.z += (Math.random() - 0.5) * 0.02; }
     b.headGoal = this.headGoalFor(goal, e, b.headGoal || new THREE.Vector3());
-    b.bite = lerp(0.9, -1, clamp((t - K_ROAR + 0.02) / 0.09, 0, 1)); // (its jaw goes as the scream does)
+    b.bite = lerp(0.9, -1, clamp((t - K_ROAR + 0.02) / 0.05, 0, 1)); // (its jaw goes as the scream does)
     b.tilt = damp(b.tilt, 0.3, 6, dt); b.look.copy(e); b.lookW = 1;
-    if (!E.hush) { E.hush = true; G.audio.setDuck(0, 0.006); } // everything else stops
-    if (t > K_ROAR && !E.roar) { E.roar = true; G.audio.blare(); }
+    if (t >= K_ROAR && !E.roar) { E.roar = true; G.audio.blare(); G.audio.setDuck(0, 0.3); p.shake = 0.13; } // (the chase runs straight into it, and only then falls away under it)
     if (sc && !E.screamed) { E.screamed = true; emit('mon:kill', { who: 'player' }); }
     const rx = uz, rz = -ux; // right of the line from it to the player
     // its hands on your shoulders, at the edges of what you can see, its arms coming round from either side

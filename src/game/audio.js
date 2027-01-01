@@ -245,10 +245,10 @@ export class Audio {
   // Nothing's laid over it, and nothing drives it: what it was turned down for was sounding distorted. It goes round the duck and the
   // compressor, as loud as it can go with its peaks still clear of the limiter, whatever the volume's set to. Your own death: right in
   // your ears, dry, on over the black, and it dies away before you're back. At `pos`: from there, in the room you're in, to its own end
-  blare({ pos = null, vol = 1, rev = 0.35, secs = 3.4 } = {}) {
+  blare({ pos = null, vol = 1, rev = 0.35, secs = 3.45 } = {}) {
     const buf = this.ok && this.tsBufs.blare; if (!buf) return;
-    if (!buf.top) { let m = 0.01; for (let c = 0; c < buf.numberOfChannels; c++) for (const v of buf.getChannelData(c)) m = Math.max(m, Math.abs(v)); buf.top = m; let i = 0; const x = buf.getChannelData(0); while (i < x.length && Math.abs(x[i]) < m * 0.3) i++; buf.from = Math.max(0, i / buf.sampleRate - 0.012); }
-    const ctx = this.ctx, mine = !pos, s = this.src(buf, false), g = this.gain(1), d = this.gain(mine ? Math.min(1.6, 0.8 / (buf.top * Math.max(0.05, this.vol))) : vol), long = buf.duration - buf.from, w = this.gain(0); s.connect(g); g.connect(d);
+    if (!buf.top) { let m = 0.01; for (let c = 0; c < buf.numberOfChannels; c++) for (const v of buf.getChannelData(c)) m = Math.max(m, Math.abs(v)); buf.top = m; let i = 0; const x = buf.getChannelData(0); while (i < x.length && Math.abs(x[i]) < m * 0.2) i++; buf.from = Math.max(0, i / buf.sampleRate - 0.001); }
+    const ctx = this.ctx, mine = !pos, s = this.src(buf, false), g = this.gain(1), d = this.gain(mine ? Math.min(1.6, 0.84 / (buf.top * Math.max(0.05, this.vol))) : vol), long = buf.duration - buf.from, w = this.gain(0); s.connect(g); g.connect(d);
     if (mine) d.connect(this.loud);
     else {
       const p = ctx.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = 2.4; p.rolloffFactor = 1; p.maxDistance = 80;
