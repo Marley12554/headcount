@@ -144,7 +144,7 @@ function drawPoster(c, w, h, kind) {
 export function poster(B, kind, x, y, z, w, h, ry) { B.plane(posterMat(kind), x, y, z, w, h, ry); }
 
 // ---------------- office furniture ----------------
-export function desk(B, g, x, z, rot, { w = 1.6, d = 0.8, seed = 1, clutter = true, monitor = true, pedestal = true, dark = false, webcam = true, free = false } = {}) { // free: meant to stand out in the room (it faces whoever comes in)
+export function desk(B, g, x, z, rot, { w = 1.6, d = 0.8, seed = 1, clutter = true, monitor = true, pedestal = true, dark = false, webcam = true, free = false, packed = 0 } = {}) { // packed: archive boxes pushed in under it, so many, and then there's no getting in there yourself. free: meant to stand out in the room (it faces whoever comes in)
   const r = mulberry32(seed);
   const top = dark ? 'desk_dark' : 'desk';
   B.push(x, 0, z, rot); wallReg(B, free ? 'free desk' : 'desk', w, d, 0.76);
@@ -171,8 +171,9 @@ export function desk(B, g, x, z, rot, { w = 1.6, d = 0.8, seed = 1, clutter = tr
     if (r() < 0.25) { B.box('desk_dark', w / 2 - 0.4, 0.76, d / 2 - 0.12, 0.16, 0.12, 0.02, 0.2, -0.2); } // photo frame
     if (r() < 0.3) for (let i = 0; i < 3; i++) B.box('cardboard', -w / 2 + 0.15 + i * 0.05, 0.76, d / 2 - 0.12, 0.04, 0.24, 0.18); // binders
   }
+  for (let i = 0; i < packed; i++) { const up = i > 1, h = up ? 0.27 : 0.29; B.push(-w / 2 + 0.34 + (i % 2) * 0.44 + (r() - 0.5) * 0.03, up ? 0.29 : 0, 0.02 + (r() - 0.5) * 0.06, (r() - 0.5) * 0.08); B.box('cardboard', 0, 0, 0, 0.4, h, 0.5); B.box('paper', 0, 0.11, -0.2515, 0.14, 0.08, 0.003); B.pop(); }
   B.pop();
-  foot(g, x, z, w, d, rot, 0.76);
+  foot(g, x, z, w, d, rot, 0.76); if (packed) return;
   const kr = pedestal ? w / 2 - 0.47 : w / 2 - 0.06;
   knee(g, { x, z, rot, w, d, x0: -w / 2 + 0.06, x1: kr, top: 0.72, gap: 0.3, box: [[0, 0.7, 0, w, 0.06, d], [-w / 2 + 0.03, 0, 0, 0.04, 0.72, d - 0.06], [pedestal ? w / 2 - 0.23 : w / 2 - 0.03, 0, 0, pedestal ? 0.44 : 0.04, 0.72, d - 0.06], [0, 0.3, d / 2 - 0.05, w - 0.1, 0.4, 0.02]] });
 }

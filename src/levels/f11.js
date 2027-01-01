@@ -153,7 +153,7 @@ export const f11 = {
     B.box('walnut_dark', 45.6, 0, 10.14, 2.2, 0.78, 0.46); for (let i = 0; i < 4; i++) { B.box('walnut', 44.79 + i * 0.54, 0.05, 9.904, 0.52, 0.68, 0.012); B.box('brass', 44.79 + i * 0.54 + (i % 2 ? -0.2 : 0.2), 0.45, 9.89, 0.02, 0.1, 0.016); } g.rasterBox(44.5, 9.88, 46.7, 10.4, 0.8);
     B.cyl('steel', 45.1, 0.92, 10.15, 0.07, 0.08, 0.28, 12); for (let i = 0; i < 5; i++) B.cyl('mug', 45.5 + (i % 3) * 0.12, 0.83, 10.08 + Math.floor(i / 3) * 0.14, 0.04, 0.035, 0.1, 10);
     // ---------------- the open office: twelve desks, back to back ----------------
-    cubeDesksX(B, g, 3, 12, 11, { seed: 1121 }); cubeDesksX(B, g, 3, 12, 18, { seed: 1122 });
+    cubeDesksX(B, g, 3, 12, 11, { seed: 1121, cb: packed([1, 4, 5]) }); cubeDesksX(B, g, 3, 12, 18, { seed: 1122, cb: packed([2, 3, 6]) });
     // along the core: the staff files, a row of fireproof cabinets with one gone from it (jam.js). The week's figures over them
     P.frame(B, 18.38, 1.95, 15.6, FW, 0.5, 0.7, 'index');
     // the south wall: low shelves, and where the coats went
@@ -196,7 +196,7 @@ export const f11 = {
     P.table(B, g, 34.3, 42.05, 0, { w: 2.0, d: 0.6, mat: 'laminate' }); for (let i = 0; i < 3; i++) B.box('paper', 33.7 + i * 0.5, 0.74, 42.05, 0.22, 0.05 + i * 0.03, 0.3);
     P.whiteboard(B, 41.4, 1.0, 32.62, FS, 2.4, 1.1); for (const z of [33.15, 33.9]) chairStack(B, g, 32.95, z, tr);
     // ---------------- the claims team ----------------
-    cubeDesksX(B, g, 8, 17, 37, { seed: 1141 }); cubeDesksX(B, g, 20, 29, 37, { seed: 1142 });
+    cubeDesksX(B, g, 8, 17, 37, { seed: 1141, cb: packed([1, 3, 4, 6]) }); cubeDesksX(B, g, 20, 29, 37, { seed: 1142, cb: packed([2, 3, 5, 6]) });
     sign(B, 'CLAIMS SUPPORT', 14.5, 2.2, 31.62, 0, 1.4, 0.16, { bg: '#26292c', fg: '#d8d2c2', font: 'bold 30px Arial' });
     P.copier(B, g, 10.0, 31.92, FS); P.bookshelf(B, g, 12.0, 31.81, FS, { w: 2.0, h: 1.3, d: 0.4, seed: 1143, fill: 0.7 }); P.whiteboard(B, 17.6, 1.0, 31.62, FS, 2.4, 1.1);
     for (let i = 0; i < 3; i++) P.filing(B, g, 32.09, 39.4 + i * 0.42, FW, { h: 1.35 }); P.plant(B, g, 32.0, 41.9, { seed: 83 });
@@ -369,6 +369,8 @@ function siteWork(floor, B, g, r) {
   P.drywallStack(B, g, 45.3, 16.5, Math.PI / 2, { n: 14 }); P.bucket(B, g, 46.9, 14.95); P.bucket(B, g, 46.55, 14.9); carpetRolls(B, g, 46.0, 20.6); P.ladder(B, g, 43.3, 20.1, 0.4);
   stringLights(floor, B, [[34.0, 12.4], [40.6, 12.4]], 3.3, r); stringLights(floor, B, [[35.4, 14.8], [35.4, 22.6]], 3.5, r); stringLights(floor, B, [[44.4, 12.6], [44.4, 21.6]], 3.0, r);
 }
+// some of them had their files boxed up for the move and shoved under the desk
+const packed = (which) => (q) => { if (which.includes(q.i)) q.desk = { packed: 2 + q.i % 3 }; };
 // a name and what the room is, beside its door: dark plastic, white letters. ry as for a sign
 function plateBy(B, x, z, ry, name, room) { sign(B, room, x, 1.55, z, ry, 0.34, name ? 0.15 : 0.1, { bg: '#26292c', fg: '#d8d2c2', lines: name ? [name, room] : [room], font: `bold ${name ? 20 : 26}px Arial` }); }
 function lowTable(B, g, x, z, w, d) { B.box('desk_dark', x, 0.34, z, w, 0.05, d); for (const a of [-1, 1]) for (const b of [-1, 1]) B.box('steel_dark', x + a * (w / 2 - 0.06), 0, z + b * (d / 2 - 0.06), 0.035, 0.34, 0.035); g.rasterBox(x - w / 2, z - d / 2, x + w / 2, z + d / 2, 0.4, { occ: false }); }

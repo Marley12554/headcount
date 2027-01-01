@@ -524,7 +524,7 @@ export function cubeRowZ(m, z0, z1, xc, { w = 3, depth = 2, sides = [-1, 1] } = 
   for (let z = z0; z <= z1; z += w) for (const s of sides) for (let d = 1; d <= depth; d++) m.set(xc + s * d, z, 'p');
 }
 // desks + chairs in cubicles made by cubeRowX. Desk backs onto the spine. cb(info) may return false to skip
-// the default furniture, or decorate around it. info: {x, z (desk centre), rot, s, i, cx (cubicle centre along x)}
+// the default furniture, set info.desk (more options for P.desk), or decorate around it. info: {x, z (desk centre), rot, s, i, cx (cubicle centre along x)}
 export function cubeDesksX(B, g, x0, x1, zc, { w = 3, sides = [-1, 1], seed = 1, cb } = {}) {
   const r = mulberry32(seed);
   let i = 0;
@@ -534,7 +534,7 @@ export function cubeDesksX(B, g, x0, x1, zc, { w = 3, sides = [-1, 1], seed = 1,
     i++;
     const info = { x: cx, z: dz, rot, s, i, axis: 'x' };
     if (cb && cb(info) === false) continue;
-    P.desk(B, g, cx, dz, rot, { seed: seed * 31 + i, w: 1.7, d: 0.7 });
+    P.desk(B, g, cx, dz, rot, { seed: seed * 31 + i, w: 1.7, d: 0.7, ...info.desk });
     if (r() < 0.86) P.chair(B, g, cx + (r() - 0.5) * 0.5, dz + s * (0.78 + r() * 0.3), (s < 0 ? Math.PI : 0) + (r() - 0.5) * 1.4, { seed: i });
     if (r() < 0.3) P.bin(B, g, cx + (r() < 0.5 ? -1.12 : 1.12), dz + s * 0.05);
     if (r() < 0.3) P.papers(B, cx, dz + s * 1.25, { n: 2 + Math.floor(r() * 4), seed: seed + i, spread: 0.7 });
