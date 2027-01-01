@@ -69,7 +69,7 @@ export class Game {
     const bay = world.floors.get(BASEMENT), way = makeWay(ext);
     way.curtain(ext.group, way.y, 47.62); way.curtain(bay.group, 0, 47.4);
     keep('bay.way', { save: () => (!way.shut && way.target > way.ajar ? 1 : undefined), load: () => way.set(1, false), reset: () => way.set(way.ajar, false) });
-    world.elev.onHeld = () => { if (this.heldT === undefined || G.t - this.heldT > 25) { this.heldT = G.t; youSay(['It\'s on hold.', 'Still on hold.'][this.heldN = ((this.heldN ?? -1) + 1) % 2], 4); } };
+    world.elev.onHeld = () => { if (this.heldT === undefined || G.t - this.heldT > 25) { this.heldT = G.t; youSay(['It says it\'s on hold.', 'It\'s still on hold.'][this.heldN = ((this.heldN ?? -1) + 1) % 2], 4); } };
     for (const s of world.stairs) { roofChain(s); if (s.place.id === 'B') westExit(s); }
     this.setupPry();
     // exit signs run on battery
@@ -314,9 +314,9 @@ export class Game {
     wait(saved ? 0.2 : 0.4, () => G.ui.fadeBlack(0, saved ? 1300 : 2600));
     if (saved) return;
     // your own first words, in the same caption as anything else you say, once the view has come up
-    wait(2.2, () => { if (G.state === 'play') youSay('Okay. In, get the proof, get out.', 4.2); });
+    wait(2.2, () => { if (G.state === 'play') youSay('Okay. We find one of those session files, and then we get out of here.', 4.2); });
   }
-  frontLine() { if (G.flag('saidFront')) return; G.setFlag('saidFront'); youSay('Yeah, front\'s chained.', 3); }
+  frontLine() { if (G.flag('saidFront')) return; G.setFlag('saidFront'); youSay('Yeah, the front doors are chained.', 3); }
   // debug: teleport
   tp(x, y, z, yaw = G.player.yaw, pitch = 0) {
     const p = G.player;
@@ -462,7 +462,7 @@ export class Game {
     const hh = mm >= 60 ? Math.floor(mm / 60) + ':' + String(mm % 60).padStart(2, '0') : String(mm);
     $('endText').innerHTML = `<div class="tbox"><div class="lname" role="img" aria-label="HEADCOUNT"><i></i></div></div>`
       + `<div class="ecount"><span>IN BUILDING</span><b>${off ? 0 : 1}</b></div>`
-      + `<div class="efoot"><div class="small">${G.flag('proof') ? 'You got the proof out.' : 'The proof is still in there.'}</div>`
+      + `<div class="efoot"><div class="small">${G.flag('proof') ? 'You got the session file out.' : 'The session file is still in there.'}</div>`
       + `<div class="small">${found} / ${SECRETS.length} &nbsp;·&nbsp; ${hh}:${ss}</div></div>`
       + `<div id="againBtn" class="mi on hidden">Begin again</div>`;
     G.audio.setDuck(0.0, 2.2);

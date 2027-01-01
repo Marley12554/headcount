@@ -6,13 +6,13 @@ import { youSay } from './earshot.js';
 
 export const DOOR_LINES = {
   key: ['I think it\'s locked.', 'Must be locked.', 'Locked.', 'Yeah, that\'s locked.'],
-  badge: ['It\'s locked. There\'s a badge reader.', 'The reader isn\'t having it.', 'Locked.'],
-  released: ['That reader isn\'t taking anything.', 'It\'s locked, and that reader\'s no help.'],
+  badge: ['It\'s locked. There\'s a badge reader.', 'The badge reader won\'t take it.', 'Locked.'],
+  released: ['That badge reader won\'t take anything.', 'It\'s locked, and the reader isn\'t working.'],
   far: ['I think there\'s a deadbolt.', 'It\'s bolted from the other side.', 'Deadbolt.', 'Bolted from the inside.'],
-  pry: ['It\'s stuck.', 'Stuck fast.', 'It gives, then it\'s stuck.'],
+  pry: ['It\'s stuck.', 'It\'s really stuck.', 'It moves a little and then it\'s stuck.'],
   chain: ['It\'s chained.', 'That chain\'s not coming off by hand.'],
   exit: ['No handle on this side.', 'Fire exit. No handle.'],
-  sealed: ['That\'s sealed for good.', 'That\'s never opening.', 'Nope. Nobody\'s getting through there.', 'Sealed up.'],
+  sealed: ['That\'s sealed for good.', 'That\'s never going to open.', 'Nope. We\'re not getting through there.', 'Sealed up.'],
 };
 // which kind of shut it is, from the side you're on
 export function shutKind(lock, side) {

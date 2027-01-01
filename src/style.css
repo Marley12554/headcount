@@ -120,7 +120,7 @@ body.touch #hotbar { pointer-events: auto; }
 #paper.pad { --l: calc(32px * var(--ui)); width: min(calc(520px * var(--ui)), 74vw); padding: calc(34px * var(--ui)) calc(30px * var(--ui)) calc(16px * var(--ui)); font: 400 calc(var(--l) * .92)/var(--l) var(--hand, 'Hand Plant'), 'Bradley Hand', cursive; color: #23293c; background: radial-gradient(circle at 50% 11px, #14120e 3px, transparent 3.7px) 0 0 / 16px 22px repeat-x, repeating-linear-gradient(transparent 0 calc(var(--l) - 1px), rgba(66,92,130,.3) calc(var(--l) - 1px) var(--l)) 0 calc(var(--l) * .95), #cfc6aa; }
 #paper.pad.crew { --hand: 'Hand Crew'; }
 #paper.pad h1 { font: inherit; font-size: 1.16em; letter-spacing: 0; text-transform: none; margin: 0; text-decoration: underline; text-decoration-thickness: .06em; text-underline-offset: .16em; }
-#paper.pad p { margin: 0; padding-left: calc(20px * var(--ui)); } #paper.pad p.it::before { content: '-'; position: absolute; margin-left: calc(-19px * var(--ui)); }
+#paper.pad p { margin: 0; padding-left: calc(20px * var(--ui)); } #paper.pad p.say { padding-left: 0; } #paper.pad p.it::before { content: '-'; position: absolute; margin-left: calc(-19px * var(--ui)); }
 #paper.print { background: #e6e4dc; }
 #paper .strike { text-decoration: line-through; opacity: .7; }
 #paper .stamp { display: inline-block; border: calc(3px * var(--ui)) solid rgba(150,30,25,.7); color: rgba(150,30,25,.75); font-family: Arial, sans-serif; font-weight: bold; padding: calc(4px * var(--ui)) calc(10px * var(--ui)); transform: rotate(-8deg); letter-spacing: .15em; margin-top: calc(8px * var(--ui)); }

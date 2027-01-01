@@ -12,17 +12,17 @@ const said = (id) => G.flag('say.' + id), has = (id) => G.has(id), flag = (k) =>
 
 // id, when it's true, what you say, how long after (s), and: true once it no longer needs saying (it's dropped unsaid)
 const GOALS = [
-  ['shut', () => flag('sealed'), 'We\'re shut in. Okay.', 2.2, () => flag('power')],
-  ['fuel', () => flag('noFuel'), 'Dry. Nothing\'s coming through.', 0.8, () => flag('fuelValve')],
-  ['open', () => flag('fuelValve') && !flag('power'), 'There\'s the fuel.', 0.9, () => flag('power')],
-  ['power', () => flag('power'), `They took people up to floor ${floorName(PEOPLE)}.`, 3.5, () => on(PEOPLE)],
-  ['lift', () => flag('liftReset'), 'There it goes.', 1.4, () => on(PEOPLE)],
-  ['card', () => has('card2') && !flag('proof'), 'Somebody\'s badge.', 1.4, () => flag('proof')],
-  ['proof', () => flag('proof'), 'That\'s it. That\'s the proof.', 0.7],
-  ['up', () => said('proof'), 'Everything\'s shuttered down there.', 5, () => on(EXEC) || has('bmukey')],
+  ['shut', () => flag('sealed'), 'Great. Now we\'re locked in.', 2.2, () => flag('power')],
+  ['fuel', () => flag('noFuel'), 'It\'s not getting any fuel.', 0.8, () => flag('fuelValve')],
+  ['open', () => flag('fuelValve') && !flag('power'), 'Okay, it should have fuel now.', 0.9, () => flag('power')],
+  ['power', () => flag('power'), `They did those wellbeing sessions up on floor ${floorName(PEOPLE)}.`, 3.5, () => on(PEOPLE)],
+  ['lift', () => flag('liftReset'), 'There, the elevator\'s working.', 1.4, () => on(PEOPLE)],
+  ['card', () => has('card2') && !flag('proof'), 'Somebody left their badge in here.', 1.4, () => flag('proof')],
+  ['proof', () => flag('proof'), 'This is it. This is the proof we came for.', 0.7],
+  ['up', () => said('proof'), 'The front\'s still shuttered. We need another way out.', 5, () => on(EXEC) || has('bmukey')],
   ['knock', () => flag('execKnock'), 'He\'s not answering.', 1.8, () => has('bmukey')],
-  ['key', () => has('bmukey'), 'BMU. Not a door key.', 1.2],
-  ['left', () => on(ROOF) && has('bmukey') && !flag('proof'), 'We came for the proof. We don\'t have it.', 1.5, () => flag('proof')],
+  ['key', () => has('bmukey'), 'It says BMU. I don\'t think it\'s for a door.', 1.2],
+  ['left', () => on(ROOF) && has('bmukey') && !flag('proof'), 'We still don\'t have the session file we came for.', 1.5, () => flag('proof')],
 ];
 
 const due = {};

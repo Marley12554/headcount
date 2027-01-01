@@ -7,6 +7,7 @@
 //
 // It is only ever written from a moment you could have been stood still in: never half way through a climb, a door
 // being forced or a catch. While one of those is going on, the last such moment (under a second old) is what's kept.
+import { PROOF } from './notes.js';
 import { BASEMENT, CLAIMS, TOP, ROOF, ROOF_Y, STACK_ID } from '../world/tower.js';
 import { G, floorName } from './state.js';
 import { BUILD } from './pwa.js';
@@ -215,6 +216,7 @@ export function apply(s) {
     for (const k of s.secrets || []) G.secrets[k] = true;
     // what you have, and what's no longer lying where it was
     for (const [id, nm, desc] of s.inv || []) G.give(id, nm, desc);
+    if (G.flag('proof') && !G.has(PROOF.id)) G.give(PROOF.id, PROOF.name, PROOF.desc); // (from before it was something you carried)
     G.got = [...new Set([...(s.got || []), ...G.got])]; G.used = (s.used || []).slice();
     for (const id of G.got) for (const fn of things.get(id) || []) fn();
     G.held = s.held && G.has(s.held) ? s.held : null;

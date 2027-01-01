@@ -1,39 +1,45 @@
 import { CLAIMS, PEOPLE, EXEC, TOP, LIFT_TOP, BASEMENT, floorName } from '../world/tower.js';
 const [B, C, P, X] = [BASEMENT, CLAIMS, PEOPLE, EXEC].map(floorName), R = 'Records', D = 'the data center'; // (C, R, D: only in notes that aren't in the building now) // the floors' numbers
 
-// a page out of somebody's notepad: a heading, and what they jotted under it
-const jot = (by, ...pad) => ({ style: 'pad', by, hand: by === 'crew' ? 'Hand Crew' : 'Hand Plant', pad, html: pad.map((l, i) => (i ? `<p class="it">${l}</p>` : `<h1>${l}</h1>`)).join('') });
+// How people write here: the way the person who wrote it would, to somebody they work with. Whole, ordinary sentences that say a
+// plain thing. Nothing clipped, nothing mysterious: it's strange because of what it says, not how it's put.
+// a page out of somebody's notepad: a heading, and what they wrote under it
+const jot = (by, ...pad) => ({ style: 'pad', by, hand: by === 'crew' ? 'Hand Crew' : 'Hand Plant', pad, html: pad.map((l, i) => (i ? `<p class="${by === 'crew' ? 'say' : 'it'}">${l}</p>` : `<h1>${l}</h1>`)).join('') });
+// what you came for: one particular file, and you keep it (levels/f11.js)
+export const PROOF = { id: 'sessionfile', name: 'Session file', desc: 'The wellbeing session file for Carla Brandt. This is the proof.' };
 // Every document in the building. html is rendered on the paper overlay.
 export const NOTES = {
   // ---------------- LOBBY ----------------
   g_visitor: {
     style: 'log', paper: 'clip',
-    html: `<h1>Visitor Log — 4400 Capstan</h1>
+    html: `<h1>Visitor Log, 4400 Capstan</h1>
 <table>
 <tr><td><b>Date</b></td><td><b>Name</b></td><td><b>Host</b></td><td><b>In</b></td><td><b>Out</b></td></tr>
 <tr><td>10/16</td><td>J. Whitlock, Kessler &amp; D.</td><td>P&amp;C, ${P}</td><td>07:50</td><td>12:05</td></tr>
 <tr><td>10/16</td><td>Carla Brandt</td><td>Wellbeing, ${P}</td><td>13:30</td><td></td></tr>
 <tr><td>10/17</td><td>Tom Brandt (husband)</td><td>"Carla"</td><td>09:15</td><td></td></tr>
 </table>
-<p style="margin-top:14px" class="hand">Mr. Brandt was told she left at 5. He is upset. Please don't sign him in again — Deb</p>`,
+<p style="margin-top:14px" class="hand">Mr. Brandt came in looking for his wife. I told him she left at 5 yesterday, like P&amp;C asked me to. He didn't believe me and he's really upset. Please don't sign him in again. Deb</p>`,
   },
   g_guard: {
     style: 'log', paper: 'clip',
-    html: `<h1>Night Log — Desk 1</h1>
-<p>22:10 &nbsp;Rounds done. Four people still badged in on ${P}. Called up, no answer. Facilities says those rooms are "in session."</p>
-<p>23:40 &nbsp;Badge 00000 through the service entrance. Nothing on camera.</p>
-<p>01:15 &nbsp;00000 again. Both stairs, every floor, in two seconds.</p>
-<p>02:02 &nbsp;Lockdown from EXEC ${X}. Haverly's credentials. Shutters down.</p>
-<p>02:30 &nbsp;Power out. Elevator's recalled to the lobby.</p>
-<p>02:31 &nbsp;Somebody standing on camera 6. Not moving. Going to look.</p>`,
+    html: `<h1>Night Log, Desk 1</h1>
+<p>22:10 &nbsp;Finished my rounds. Four people are still badged in on floor ${P}. I called up there and nobody picked up. Facilities says those rooms are in use and to leave them alone.</p>
+<p>23:40 &nbsp;Badge 00000 just opened the service entrance. I checked the camera and there was nobody there.</p>
+<p>01:15 &nbsp;Badge 00000 again. This time it opened both stairwells on every floor, all within two seconds. I think the badge system is broken. I'll call IT in the morning.</p>
+<p>02:02 &nbsp;Somebody on floor ${X} locked down the whole building with Mr. Haverly's login. All the shutters came down. He isn't answering his phone.</p>
+<p>02:30 &nbsp;The power went out. The elevator came down to the lobby by itself and now it's on hold.</p>
+<p>02:31 &nbsp;Camera 6 is still working and there's a person standing in front of it. They haven't moved since I started watching. I'm going to go see who it is.</p>`,
   },
   g_memo: {
     style: 'email',
     html: `<div class="hdr"><b>From:</b> People &amp; Culture<br><b>To:</b> All Haverly Staff<br><b>Subject:</b> Index changes for Q4</div>
-<p>From Monday your desk camera updates your Positive Affect Index every 30 seconds. There's nothing to change. Just be yourself!</p>
-<p>Scores under 60 for three days in a row will be followed by a short Wellbeing Conversation on Floor ${P}. These are supportive, not disciplinary.</p>
-<p>Smile, it's contagious!</p>
-<p>— P&amp;C</p>`,
+<p>Hi everyone,</p>
+<p>Starting Monday, your desk camera will update your Positive Affect Index every 30 seconds. You don't need to do anything differently. Just be yourself!</p>
+<p>If your score stays under 60 for three days in a row, someone from our team will invite you to a Wellbeing Conversation on floor ${P}. You are not in trouble. We just want to help.</p>
+<p>We fill out a session file while we talk to you. It stays in the room when you leave, so your manager and your team will never see it.</p>
+<p>Thank you for smiling!</p>
+<p>People &amp; Culture</p>`,
   },
   g_directory: {
     style: 'print',
@@ -51,22 +57,22 @@ export const NOTES = {
     style: 'email',
     html: `<div class="hdr"><b>From:</b> People &amp; Culture<br><b>To:</b> Mail Room<br><b>Subject:</b> Returned mail</div>
 <p>Hi Gary,</p>
-<p>Send back anything addressed to the people below. Please don't forward it to ${P}, and don't hand it to family members who come to the desk.</p>
-<p>A. Kowalczyk · C. Brandt · D. Ferreira · H. Imbert · J. Oyelaran · L. Marsh · M. Szabo · P. Natarajan · R. Delacroix-Hume · S. Tran · T. Gill</p>
-<p>The list will get longer.</p>
-<p>Thanks!</p>`,
+<p>We keep getting mail for people who don't work here anymore. Please send back anything that's addressed to the names below. Don't bring it up to floor ${P}, and don't give it to family members if they come to the desk and ask.</p>
+<p>A. Kowalczyk, C. Brandt, D. Ferreira, H. Imbert, J. Oyelaran, L. Marsh, M. Szabo, P. Natarajan, R. Delacroix-Hume, S. Tran, T. Gill</p>
+<p>I'll have a few more names for you next week.</p>
+<p>Thanks so much!</p>`,
   },
   // ---------------- B2 ----------------
   // (kept at the work: jotter.js hangs them, handson.js holds them up)
-  b2_panel: jot('plant', 'Starting her by hand', 'LOW FUEL lit = somebody shut the valve again. Fuel Storage', 'pull the PRIME lever right down, let it spring back, again, till FUEL is in the green. Half pulls do nothing', 'push START in and keep it in till she catches. Few secs if she\'s cold', 'rough at first. Slide SPEED up and down, keep HERTZ in the green till RUN stops flashing. Low she dies, high she trips', 'THEN shove the BREAKER up. Not before, it won\'t stay'),
-  f11_patch: jot('crew', 'WC 1 to 3, closing up', '1/2 in. board, no studs behind it, just the edges', 'if they ever want one opened: whole middle first. Big swings, taps take all night', 'then hook the edges and lean. 3 good pulls', 'do it when the floor\'s empty. It carries'),
+  b2_panel: jot('plant', 'How to start the generator by hand', 'If the LOW FUEL light is on, somebody closed the fuel valve again. It\'s in Fuel Storage.', 'Pull the PRIME lever all the way down and let it spring back. Keep doing that until the FUEL needle is in the green. Half pulls don\'t do anything.', 'Hold START in until the engine catches. It takes a few seconds when it\'s cold.', 'It runs rough at first. Use the SPEED slider to keep HERTZ in the green until the RUN light stops flashing. Too slow and it stalls, too fast and it shuts itself off.', 'Then push the BREAKER up. It won\'t stay up if you try it any earlier.'),
+  f11_patch: jot('crew', 'For whoever takes these walls out', 'The client might want back into these rooms someday, so I didn\'t put any studs behind the board. It\'s only screwed in around the edges.', 'Use a crowbar. Swing hard and knock the whole middle out first, or you\'ll be here all night.', 'Then hook the crowbar behind the strips that are left on the sides and pull them off.', 'Please do it after everyone has gone home. You can hear the banging all over this floor.'),
   b2_memo: {
     style: 'email',
     html: `<div class="hdr"><b>From:</b> R. Haverly<br><b>To:</b> Facilities<br><b>Subject:</b> Fuel storage</div>
-<p>Dave,</p>
-<p>After this month's test leave the fuel valve closed. Fully closed, every time.</p>
-<p>I'll explain when I can.</p>
-<p>R.</p>`,
+<p>Hi Dave,</p>
+<p>When you're done with this month's test, please close the fuel valve all the way and leave it closed. I know the sign says to keep it open. I don't want the generator turning on by itself if we lose power.</p>
+<p>I'd rather not explain this in an email. I'll come find you this week.</p>
+<p>Rob Haverly</p>`,
   },
   // ---------------- 2: CLAIMS ----------------
   f4_board: {
@@ -94,11 +100,11 @@ export const NOTES = {
   },
   f4_sticky: {
     style: 'sticky',
-    html: `<div class="hand">tape over the camera = written up.<br>ask me how I know</div>`,
+    html: `<div class="hand">Don't put tape over your camera. I did it once and Gwen wrote me up for it.</div>`,
   },
   f4_copy: {
     style: 'sticky',
-    html: `<div class="hand">IT: the ceiling tile over the copier is OFF so you can get to the cable tray. please put it back after!!!!</div>`,
+    html: `<div class="hand">IT took out the ceiling tile over the copier to get to the cables. Please put it back when you're done!</div>`,
   },
   f4_lena: {
     style: 'print', paper: 'typed',
@@ -111,76 +117,77 @@ export const NOTES = {
     style: 'phone', selfLit: true,
     html: `<h1>Notes</h1>
 <div class="ts">Thursday 03:12</div>
-<p>dont come down</p>
-<p>it stands under the tiles and waits. it can wait longer than you</p>
+<p>I'm up in the ceiling over the copier. It's standing right underneath me and I don't think it knows I'm here. Please don't come down if you're hiding too</p>
 <div class="ts">Thursday 05:40</div>
-<p>it went to the elevator. the broken one. it goes in sideways</p>
+<p>It finally left. It went into the broken elevator shaft</p>
 <div class="ts">Friday 01:02</div>
-<p>battery 4%. if someone finds this dont make noise up here. it hears the grid creak</p>`,
+<p>My battery is at 4%. If anyone finds this, be really quiet up here, because it can hear the ceiling creak</p>`,
   },
   // ---------------- 3: RECORDS ----------------
   f8_letter: {
     style: 'print',
-    html: `<p class="hand">I did the conversation. It's not a conversation. There is a monitor and a chair and you sit and it watches you smile and if you stop it waits.</p>
-<p class="hand">They let me go because I was good at it. I smiled for six hours. My face still hurts.</p>
-<p class="hand">The others are still in there. Nobody comes out the same way they went in, and some of them don't come out.</p>
-<p class="hand">— S. Tran</p>`,
+    html: `<p class="hand">They told me it was going to be a conversation, but nobody talks to you. You sit in front of the monitor and it watches you smile. If you stop, it waits until you start again.</p>
+<p class="hand">I kept it up for six hours, and now they say I can go home because my score was so good. My face still hurts.</p>
+<p class="hand">There are people in the rooms next to mine and I don't think they get to leave. I could hear somebody crying through the wall.</p>
+<p class="hand">If they invite you to one of these, please don't go.</p>
+<p class="hand">S. Tran</p>`,
     secret: 'tran',
   },
   // ---------------- 4: PEOPLE & CULTURE ----------------
   f11_evac: {
     style: 'print', paper: 'map',
-    html: `<h1>Floor ${P} — Evacuation Plan</h1>
-<div style="position:relative;height:300px;border:2px solid #222;margin-top:8px;font-family:Arial;font-size:11px">
- <div style="position:absolute;left:38%;top:36%;width:24%;height:30%;border:2px solid #222;text-align:center;padding-top:30px">CORE<br>Stair A ◂</div>
- <div style="position:absolute;left:0;top:75%;width:10%;height:25%;border:2px solid #222;border-left:0;border-bottom:0;padding:4px">Stair B ▸</div>
- <div style="position:absolute;left:4%;top:4%;width:30%;height:24%;border:1px solid #222;padding:4px">Open office</div>
- <div style="position:absolute;left:66%;top:4%;width:30%;height:24%;border:1px solid #222;padding:4px">Open office</div>
- <div style="position:absolute;left:17%;top:73%;width:8.5%;height:19%;border:2px solid #222;padding:4px;background:rgba(150,30,25,.12)">WC-1</div>
- <div style="position:absolute;left:25.5%;top:73%;width:8.5%;height:19%;border:2px solid #222;padding:4px;background:rgba(150,30,25,.12)">WC-2</div>
- <div style="position:absolute;left:34%;top:73%;width:8.5%;height:19%;border:2px solid #222;padding:4px;background:rgba(150,30,25,.12)">WC-3</div>
- <div style="position:absolute;left:12%;top:65%;width:31%;height:7%;border-bottom:1px dashed #222;padding:2px">corridor</div>
- <div style="position:absolute;left:66%;top:72%;width:30%;height:24%;border:1px solid #222;padding:4px">Training</div>
- <div style="position:absolute;left:46%;top:84%;font-size:16px">● YOU ARE HERE</div>
+    html: `<h1>Floor ${P} Evacuation Plan</h1>
+<div style="position:relative;height:300px;border:2px solid #222;margin-top:8px;font-family:Arial;font-size:14px;font-weight:bold">
+ <div style="position:absolute;box-sizing:border-box;left:38%;top:36%;width:24%;height:30%;border:2px solid #222;text-align:center;padding-top:30px">CORE<br>Stair A ◂</div>
+ <div style="position:absolute;box-sizing:border-box;left:0;top:75%;width:10%;height:25%;border:2px solid #222;border-left:0;border-bottom:0;padding:4px">Stair B ▸</div>
+ <div style="position:absolute;box-sizing:border-box;left:4%;top:4%;width:30%;height:24%;border:2px solid #222;padding:4px">Open office</div>
+ <div style="position:absolute;box-sizing:border-box;left:66%;top:4%;width:30%;height:24%;border:2px solid #222;padding:4px">Open office</div>
+ <div style="position:absolute;box-sizing:border-box;left:17%;top:73%;width:8.5%;height:19%;border:2px solid #222;padding:3px 2px;font-size:12px;background:rgba(150,30,25,.12)">WC-1</div>
+ <div style="position:absolute;box-sizing:border-box;left:25.5%;top:73%;width:8.5%;height:19%;border:2px solid #222;padding:3px 2px;font-size:12px;background:rgba(150,30,25,.12)">WC-2</div>
+ <div style="position:absolute;box-sizing:border-box;left:34%;top:73%;width:8.5%;height:19%;border:2px solid #222;padding:3px 2px;font-size:12px;background:rgba(150,30,25,.12)">WC-3</div>
+ <div style="position:absolute;box-sizing:border-box;left:12%;top:65%;width:26%;height:7%;border-bottom:1px dashed #222;padding:2px">corridor</div>
+ <div style="position:absolute;box-sizing:border-box;left:66%;top:72%;width:30%;height:24%;border:2px solid #222;padding:4px">Training</div>
+ <div style="position:absolute;box-sizing:border-box;left:40%;top:66.5%;font-size:14px;font-weight:bold">● YOU ARE HERE</div>
 </div>
-<p style="font-size:11px;margin-top:6px">WC = Wellbeing Conversation rooms. Rev. 03/2023.</p>`,
+<p style="font-size:13px;margin-top:6px">WC = Wellbeing Conversation rooms. Rev. 03/2023.</p>`,
   },
   f11_clip: {
     style: 'log', paper: 'clip',
-    html: `<h1>Kessler &amp; Daughters — Change Order ${P}-07</h1>
-<p>Per client (P&amp;C / R. Haverly): close in WC-1, WC-2, WC-3 along the south corridor. New partition, 5/8" board, NO DOOR, no access panel. Tape and finish to match.</p>
-<p>Client says rooms are "decommissioned, contents to remain."</p>
-<p class="hand">Rooms not empty. Chairs still there. Smell. Told Whitlock, he said do the job.</p>
-<p class="hand">Someone knocked from inside while Ray was taping. Ray quit.</p>`,
+    html: `<h1>Kessler &amp; Daughters, Change Order ${P}-07</h1>
+<p>The client (People &amp; Culture) wants rooms WC-1, WC-2 and WC-3 on the south corridor closed off. Build a new wall over each doorway with 1/2" board. No door and no access panel. Tape it and paint it to match the hallway.</p>
+<p>The client says to leave everything in the rooms where it is, including the paperwork.</p>
+<p class="hand">I asked Whitlock if we could at least clear the chairs out first, because it smells awful in there. He told me to just do the job.</p>
+<p class="hand">Somebody knocked on the wall from the inside while Ray was taping it. Ray walked off the site and he isn't coming back, so we need another taper by Monday.</p>`,
   },
   f11_cred: {
     style: 'sticky',
-    html: `<div class="hand">INDEX ADMIN<br>wb-admin<br>Sm1leAlways!</div>`,
+    html: `<div class="hand">Index admin login<br>user: wb-admin<br>password: Sm1leAlways!</div>`,
     secret: 'cred',
   },
   f11_transcript: {
     style: 'print',
-    html: `<h1>Wellbeing Conversation · WC-2 · Session 418</h1>
-<p>00:00 Participant seated. Index 52.</p>
-<p>00:40 Prompt: "Think of something that makes you happy." Index 61.</p>
-<p>03:15 Participant asks how long. No response given. Index 49.</p>
-<p>21:00 Participant crying. Index 12.</p>
-<p>58:30 Participant smiling. Index 88.</p>
-<p>2:10:00 Index 100.0. Matches Reference.</p>
-<p>2:10:01 Session complete. Participant marked for reference set.</p>
-<p style="font-size:12px">Do not remove participant. Do not open door.</p>`,
+    html: `<h1 style="background:#7c1f17;color:#efe6d2;padding:7px 10px">Wellbeing Session File</h1>
+<p><b>Employee:</b> Carla Brandt<br><b>Room:</b> WC-2 &nbsp; <b>Session:</b> 418</p>
+<p>00:00 &nbsp;Carla sat down. Her score is 52.</p>
+<p>00:40 &nbsp;We asked her to think of something that makes her happy. Her score went up to 61.</p>
+<p>03:15 &nbsp;She asked how long this is going to take. We didn't answer her. Her score dropped to 49.</p>
+<p>21:00 &nbsp;She is crying. Her score is 12.</p>
+<p>58:30 &nbsp;She has started smiling again. Her score is 88.</p>
+<p>2:10:00 &nbsp;Her score is 100. Her face is an exact match for the Reference.</p>
+<p>2:10:01 &nbsp;We ended the session. We are adding her to the reference set.</p>
+<p><b>She has to stay in the room. Do not open the door.</b></p>`,
     secret: 'transcript',
   },
   f15_ref: {
     style: 'print', selfLit: false,
-    html: `<h1>Reference Face · v41</h1><div id="refface"></div>
-<p style="font-size:12px">Composite of top 0.5% of all Index frames, eye region excluded. Used as the 100.0 target for scoring.</p>
-<p style="font-size:12px">v41 built with Wellbeing session data. Badge 00000 assigned to Reference for testing.</p>`,
+    html: `<h1>Reference Face, version 41</h1><div id="refface"></div>
+<p style="font-size:12px">We built this face from the best 0.5% of all the Index photos, without the eyes. It scores 100, and everyone else's score is how close they are to it.</p>
+<p style="font-size:12px">Version 41 also uses what we recorded in the Wellbeing sessions. We gave it badge number 00000 so we could test the badge readers.</p>`,
     secret: 'ref',
   },
   f15_badge: {
     style: 'log', paper: 'clip',
-    html: `<h1>Badge Activity · 00000</h1>
+    html: `<h1>Badge Activity, 00000</h1>
 <table>
 <tr><td>Holder</td><td>REFERENCE (test)</td></tr>
 <tr><td>Index today</td><td>100.0</td></tr>
@@ -188,31 +195,31 @@ export const NOTES = {
 <tr><td>Last read</td><td>STAIR A + B · ALL FLOORS</td></tr>
 <tr><td>Status</td><td>IN BUILDING</td></tr>
 </table>
-<p class="hand" style="margin-top:10px">This badge was never printed. — P.N.</p>`,
+<p class="hand" style="margin-top:10px">We never printed this badge. I checked twice. Priya N.</p>`,
   },
   // ---------------- 6: EXECUTIVE ----------------
   f19_assist: {
     style: 'sticky',
-    html: `<div class="hand">If he won't answer, the release is under my desk. Don't knock. He doesn't like knocking anymore.<br>— M.</div>`,
+    html: `<div class="hand">If he won't answer, the button that opens his door is under my desk. Please don't knock. He can't stand it anymore. Marta</div>`,
   },
   f19_ames: {
     style: 'email',
     html: `<div class="hdr"><b>From:</b> Dana Ames<br><b>To:</b> R. Haverly<br><b>Subject:</b> Re: turn it off</div>
 <p>Rob,</p>
-<p>I can't. Admin is on your console and nowhere else. You set it up that way.</p>
-<p>It was on ${P} again last night. I watched the feed. It looked straight into the camera and the floor average went to 100.</p>
-<p>Please open your door.</p>
-<p>D.</p>`,
+<p>I can't turn it off. The only place you can do that is the console in your office, because that's how you asked us to set it up.</p>
+<p>It was on floor ${P} again last night. I was watching the camera when it looked straight at me, and the average score for the whole floor went to 100.</p>
+<p>Please open your door and talk to me.</p>
+<p>Dana</p>`,
   },
   f19_letter: {
     style: 'print',
-    html: `<p class="hand">I built it to measure us. Then we started building ourselves to fit the measurement, and it started building itself out of what fit.</p>
-<p class="hand">I can turn the scoring off from here. I haven't, because when I sit at the console I can hear it in the hall outside, smiling.</p>
-<p class="hand">I locked the building so it stays inside with me.</p>
-<p class="hand">If you are reading this I'm sorry.</p>
-<p class="hand">— R.H.</p>`,
+    html: `<p class="hand">I built the Index because I wanted to know if the people who work here were happy. After a while everybody just learned to make the face that it wanted, and it learned from watching them. I don't know when it stopped being a computer program.</p>
+<p class="hand">I can turn the scoring off from this desk. I haven't done it, because every time I sit down here I can hear it walking around in the hall outside my door.</p>
+<p class="hand">I locked the building so that it couldn't get out. I knew there were still people inside when I did it.</p>
+<p class="hand">If you're reading this, I'm sorry.</p>
+<p class="hand">Rob Haverly</p>`,
     secret: 'haverly',
   },
   // ---------------- ROOF ----------------
-  r_bmu: jot('plant', 'Window platform', `green key's kept in the exec office, floor ${X}`, 'up off the rests, then out, then down level with the roof gate', 'out in ONE go. Let go once she\'s clear of the post, she coasts the rest', 'stop and start gets her swinging. SWING lamp on = hands off till the lamp quits', 'on board: hold DOWN, let go to stop', '2 people, 500 lb. Not in a wind'),
+  r_bmu: jot('plant', 'How to use the window platform', `The green key is kept in the executive office on floor ${X}.`, 'Lift it off its rests first. Then swing it out over the edge, and lower it until it\'s level with the gate.', 'Swing it out in one go. Let go of the button once it\'s past the post and it\'ll drift the rest of the way.', 'If you keep starting and stopping, it starts to sway. When the SWING light comes on, take your hands off until it goes out.', 'Once you\'re on board, hold DOWN to go down and let go to stop.', 'No more than 2 people or 500 lb, and don\'t use it when it\'s windy.'),
 };

@@ -16,6 +16,7 @@ function itemIcon(it, big = false) {
   if (/flashlight/.test(n)) d = 'M9 16h14l5-4v16l-5-4H9z M13 16v8';
   else if (/card|badge|pass|id\b/.test(n)) d = 'M8 12h24v16H8z M12 17h7 M12 21h10 M24 16h5v6h-5z';
   else if (/key/.test(n)) d = 'M9 20a5 5 0 1 0 10 0a5 5 0 1 0-10 0 M19 20h13 M28 20v4 M31 20v3';
+  else if (/file/.test(n)) d = 'M8 9h9l3 3h12v19H8z M12 18h16 M12 22h16 M12 26h10';
   else if (/crowbar|bar\b/.test(n)) d = 'M10 31L28 11 M28 11c2-2 4-1 4 1 M10 31l-2-1';
   else if (/extinguisher/.test(n)) d = 'M16 15h8v17h-8z M18 15v-3h4v3 M22 12h6 M16 22h8';
   else if (/fuse|battery/.test(n)) d = 'M13 14h14v14H13z M17 11h6v3h-6z M17 21h6';

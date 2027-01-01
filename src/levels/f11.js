@@ -8,8 +8,9 @@ import { canvasTex, label } from '../render/textures.js';
 import { G } from '../game/state.js';
 import { keep, takes } from '../game/save.js';
 import { keyMat, plateMat } from '../game/keycolors.js';
-import { note, paperMaterial, pickup, sign, tween, wait, takeIntoHand } from '../game/things.js';
+import { note, readNote, paperMaterial, pickup, sign, tween, wait, takeIntoHand } from '../game/things.js';
 import { heldModel } from '../game/viewmodel.js';
+import { PROOF } from '../game/notes.js';
 import { Builder } from '../world/builder.js';
 import { coreDressing, emergency, tileHole, camPath } from './common.js';
 import { jamDoor } from './jam.js';
@@ -172,7 +173,7 @@ export const f11 = {
     // ---------------- the south corridor and the closed-in rooms ----------------
     sign(B, 'WELLBEING CONVERSATIONS', 14.5, 2.3, WCZ + 0.38, FS, 1.6, 0.12, { bg: '#26292c', fg: '#d8d2c2', font: 'bold 24px Arial' });
     for (const wc of WC) buildWC(floor, B, g, wc, r);
-    note(floor, 'f11_evac', 19.2, 1.45, 24.02, { flat: false, ry: 0, w: 0.42, h: 0.3 });
+    note(floor, 'f11_evac', 19.2, 1.5, 24.02, { flat: false, ry: 0, w: 0.56, h: 0.46 });
     // the hall behind them, along the windows, and the landing outside Stair B: board and mud waiting for somebody
     leanBoards(B, 13.6, 33.64, FN); leanBoards(B, 14.9, 33.64, FN); leanBoards(B, 8.36, 30.4, FE);
     P.bucket(B, g, 17.4, 34.0); P.bucket(B, g, 17.75, 34.1);
@@ -322,12 +323,20 @@ function buildWC(floor, B, g, wc, r) {
   // notes
   if (wc.n === 1) note(floor, 'f11_cred', X + 0.24, 0.72, tz + 0.02, { flat: false, ry: FS });
   if (wc.n === 2) {
-    // the record of what they did to whoever sat here, on a clipboard in front of the screen. It's what you came for: read it and you keep it
-    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(0.21, 0.297), paperMaterial('typed', 'f11_transcript')); sheet.rotation.order = 'YXZ'; sheet.rotation.set(-Math.PI / 2, Math.PI + 0.1, 0); sheet.position.set(X + 0.03, 0.7475, tz - 0.12); sheet.receiveShadow = true;
-    const back = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.003, 0.32), M('plastic_dark')); back.rotation.y = 0.1; back.position.set(X + 0.03, 0.745, tz - 0.12); const rec = new THREE.Group(); rec.add(sheet, back); floor.group.add(rec);
-    const it = note(floor, 'f11_transcript', X + 0.03, 0.745, tz - 0.12, { ry: 0.1, mesh: false, onRead: () => G.setFlag('proof') });
-    it.enabled = () => !G.flag('proof'); it.hlObj = rec;
-    floor.updaters.push(() => { rec.visible = !G.flag('proof') || (!!G.ui.reading && rec.visible); });
+    // the record of what they did to whoever sat here. It's what you came for, so it's not a note like the others: a folder with a
+    // red spine and tab, and you take it with you (then you look at what you've got)
+    const file = pickup(floor, {
+      id: PROOF.id, name: PROOF.name, desc: PROOF.desc, x: X + 0.03, y: 0.743, z: tz - 0.12, radius: 0.2, reach: 1.9,
+      build(grp) {
+        const f = new THREE.Group(), add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); f.add(m); return m; }; f.rotation.y = Math.PI + 0.1; grp.add(f);
+        const card = new THREE.MeshStandardMaterial({ color: 0xa98752, roughness: 0.9 }), red = new THREE.MeshStandardMaterial({ color: 0x8e1d14, roughness: 0.8 });
+        add(new THREE.BoxGeometry(0.245, 0.003, 0.325), card, 0, 0.0015, 0); add(new THREE.BoxGeometry(0.022, 0.0042, 0.3252), red, -0.1116, 0.0021, 0); add(new THREE.BoxGeometry(0.03, 0.002, 0.085), red, 0.135, 0.0015, -0.085);
+        add(new THREE.PlaneGeometry(0.2, 0.283), paperMaterial('f11_transcript'), 0.012, 0.0042, 0).rotation.x = -Math.PI / 2;
+        add(new THREE.BoxGeometry(0.05, 0.004, 0.012), M('steel'), 0.012, 0.006, -0.139);
+      },
+      onTake() { G.setFlag('proof'); wait(0.25, () => { if (G.state === 'play') readNote('f11_transcript'); }); },
+    });
+    file.verb = 'Take the session file';
     // somebody's card, taken off them with the rest: on its lanyard, on the desk in front of the screen. It opens the executive floor
     pickup(floor, {
       id: 'card2', name: 'Blue access card', desc: 'On a lanyard. Executive · Floor ' + CARD_SIGN,
@@ -400,7 +409,7 @@ function buildCrowbar(floor) {
         ],
         events: [{ t: 0.4, fn: () => {
           G.audio.play('clack', { pos: { x: 14.8, y: y + 1.95, z: 21.6 }, vol: 0.5 });
-          takeIntoHand(grp, { id: 'crowbar', name: 'Crowbar', desc: 'Ray\'s.' });
+          takeIntoHand(grp, { id: 'crowbar', name: 'Crowbar', desc: 'Somebody wrote "Ray" on it.' });
         } }],
         end: { x: pos.x, y: pos.y, z: pos.z, yaw: toward, pitch: Math.max(pitch, up - 0.5) },
       });

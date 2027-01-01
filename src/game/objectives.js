@@ -13,7 +13,7 @@ export const TASKS = [
   ['in', 'Find a way into the building', () => G.flag('sealed')],
   ['gen', 'Find and start the generator', () => G.flag('power')],
   ['lift', `Get up to floor ${floorName(PEOPLE)}`, () => on(PEOPLE) || on(EXEC)],
-  ['proof', 'Find the proof', () => G.flag('proof')],
+  ['proof', 'Find a wellbeing session file as proof', () => G.flag('proof')],
   ['office', 'Find another way out', () => G.got.includes('bmukey')],
   ['roof', 'Get out of the building', () => !!(G.roofST && G.roofST.landed)],
 ];

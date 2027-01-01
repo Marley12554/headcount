@@ -4,7 +4,8 @@ import { G } from './state.js';
 import { label, canvasTex } from '../render/textures.js';
 import { defineMat, M } from '../render/materials.js';
 import { NOTES } from './notes.js';
-import { easeInOut, mulberry32 } from '../util.js';
+import { printed } from './print.js';
+import { easeInOut } from '../util.js';
 import { heldModel } from './viewmodel.js';
 import { takes } from './save.js';
 
@@ -23,32 +24,13 @@ export function updateTweens(dt) {
 export function wait(sec, fn) { return tween(sec, () => {}, fn); }
 
 // ---------- paper ----------
-const paperMats = {};
-function paperMat(kind = 'typed', seed = 1) {
-  const key = kind + seed;
-  if (paperMats[key]) return paperMats[key];
-  const t = canvasTex(128, 180, (c, w, h) => {
-    const r = mulberry32(seed * 13 + kind.length);
-    const bg = kind === 'sticky' ? '#d9c766' : kind === 'card' ? '#e8e8e2' : kind === 'clip' ? '#cfc9b8' : '#ddd8ca';
-    c.fillStyle = bg; c.fillRect(0, 0, w, h);
-    if (kind === 'typed' || kind === 'clip') {
-      c.fillStyle = 'rgba(30,30,30,.55)'; c.fillRect(12, 14, 50 + r() * 40, 5);
-      for (let y = 30; y < h - 14; y += 7) { if (r() < 0.12) continue; c.fillStyle = `rgba(40,40,40,${0.3 + r() * 0.2})`; c.fillRect(12, y, 70 + r() * 34, 2); }
-    } else if (kind === 'sticky') {
-      c.strokeStyle = 'rgba(30,30,80,.7)'; c.lineWidth = 2;
-      for (let y = 30; y < h - 30; y += 22) { c.beginPath(); c.moveTo(14, y); for (let x = 14; x < w - 14; x += 8) c.lineTo(x, y + (r() - 0.5) * 5); c.stroke(); }
-    } else if (kind === 'map') {
-      c.strokeStyle = 'rgba(20,20,20,.7)'; c.lineWidth = 2; c.strokeRect(10, 20, w - 20, h - 40);
-      for (let i = 0; i < 9; i++) { c.strokeRect(10 + r() * 80, 20 + r() * 110, 10 + r() * 30, 10 + r() * 30); }
-      c.fillStyle = '#a02020'; c.beginPath(); c.arc(30 + r() * 60, 60 + r() * 60, 4, 0, 7); c.fill();
-    } else if (kind === 'photo') {
-      c.fillStyle = '#eee'; c.fillRect(0, 0, w, h); c.fillStyle = '#333'; c.fillRect(8, 8, w - 16, h - 40);
-    }
-    for (let i = 0; i < 20; i++) { c.fillStyle = `rgba(80,60,30,${r() * 0.08})`; c.beginPath(); c.arc(r() * w, r() * h, r() * 30, 0, 7); c.fill(); }
-  });
-  const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.85, side: THREE.DoubleSide });
-  paperMats[key] = m;
-  return m;
+const sheets = {};
+// note `id` on a sheet of this shape (height over width; 0: as tall as it comes out): { mat, shape }
+function sheet(id, shape, wide = 512) {
+  if (sheets[id]) return sheets[id];
+  let t = null; const p = printed(id, shape, wide, () => { if (t) t.needsUpdate = true; });
+  t = new THREE.CanvasTexture(p.cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return (sheets[id] = { mat: new THREE.MeshStandardMaterial({ map: t, color: new THREE.Color().setScalar(0.34), roughness: 0.95, side: THREE.DoubleSide }) /* (toned down, or your own light bleaches the print off it) */, shape: p.shape });
 }
 
 // A readable document. flat=true lies on a surface (y = surface height), else pinned to a wall facing ry.
@@ -57,7 +39,7 @@ export function note(floor, id, x, y, z, { ry = 0, flat = true, kind, w = 0.21, 
   if (!n) throw new Error('missing note ' + id);
   const k = kind || n.paper || (n.style === 'sticky' ? 'sticky' : 'typed');
   if (k === 'sticky') { w = 0.076; h = 0.076; }
-  const mat = paperMat(k, id.length * 7 + id.charCodeAt(0));
+  let mat = null; if (mesh) { const s = sheet(id, k === 'map' ? 0 : h / w, w > 0.3 ? 1024 : 512); mat = s.mat; h = w * s.shape; } // (a map's sheet is cut to the map)
   const B = floor.B;
   if (mesh && flat) B.plane(mat, x, y + 0.004, z, w, h, ry, -Math.PI / 2 + tilt);
   else if (mesh) B.plane(mat, x, y, z, w, h, ry);
@@ -65,7 +47,7 @@ export function note(floor, id, x, y, z, { ry = 0, flat = true, kind, w = 0.21, 
   // the sheet's shape again, never drawn in the world: what gets the outline when you look at it
   let proxy = null;
   if (mesh) {
-    proxy = new THREE.Mesh(new THREE.PlaneGeometry(w, h), paperMat(k, id.length * 7 + id.charCodeAt(0)));
+    proxy = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
     proxy.rotation.order = 'YXZ';
     if (flat) { proxy.position.set(x, y + 0.004, z); proxy.rotation.set(-Math.PI / 2 + tilt, ry, 0); } else { proxy.position.set(x, y, z); proxy.rotation.set(0, ry, 0); }
     proxy.visible = false; proxy.userData.hlProxy = true;
@@ -85,7 +67,7 @@ export function readNote(id) {
   if (!G.secrets['read_' + id]) { G.secrets['read_' + id] = true; if (n.secret) G.secrets[n.secret] = true; }
   if (n.onRead) n.onRead();
 }
-export function paperMaterial(kind, id) { return paperMat(kind, id.length * 7 + id.charCodeAt(0)); }
+export const paperMaterial = (id, shape = 0.297 / 0.21) => sheet(id, shape).mat;
 
 // Taking something: it goes straight into the bag as the thing in your hand (the hotbar's picked slot, and
 // shown in your right hand). The copy in the world comes off where it lay and goes to your hand in a blink.

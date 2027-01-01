@@ -11,7 +11,7 @@ import { clamp, damp, mulberry32 } from '../util.js';
 
 // a page off it, w by h px: worn, ruled, holes along the top where the wire goes. entries: the first is the heading. Written as big as
 // they'll go and still fit
-function page(entries, w, h, seed, ink, left, hand) {
+function page(entries, w, h, seed, ink, left, hand, list = true) {
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   const draw = () => {
     const c = cv.getContext('2d'), r = mulberry32(seed); let size = h / 7.5, L = 0, lines = [];
@@ -27,8 +27,8 @@ function page(entries, w, h, seed, ink, left, hand) {
     c.lineWidth = Math.max(1, w / 900); for (let i = 1; L * (i + 0.56) < h; i++) { const y = L * (i + 0.56); c.strokeStyle = `rgba(66,92,130,${(0.26 + r() * 0.08).toFixed(2)})`; c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); }
     c.fillStyle = ink; c.textBaseline = 'alphabetic';
     lines.forEach(([txt, kind], i) => {
-      const item = kind === 1, more = kind === 2, y0 = L * (i + (i ? 1.5 : 1.3)), k = i ? 1 : 1.16; c.font = `${size * k}px '${hand}', cursive`; let x = w * (item || more ? 0.085 : left), drift = r() * 6;
-      if (item) { c.beginPath(); c.lineWidth = size * 0.07; c.lineCap = 'round'; c.strokeStyle = ink; c.moveTo(w * 0.042, y0 - size * 0.2 + r() * 2); c.lineTo(w * 0.042 + size * 0.26, y0 - size * 0.22 - r() * 2); c.stroke(); }
+      const item = kind === 1, more = kind === 2, y0 = L * (i + (i ? 1.5 : 1.3)), k = i ? 1 : 1.16; c.font = `${size * k}px '${hand}', cursive`; let x = w * (list && (item || more) ? 0.085 : left), drift = r() * 6;
+      if (item && list) { c.beginPath(); c.lineWidth = size * 0.07; c.lineCap = 'round'; c.strokeStyle = ink; c.moveTo(w * 0.042, y0 - size * 0.2 + r() * 2); c.lineTo(w * 0.042 + size * 0.26, y0 - size * 0.22 - r() * 2); c.stroke(); }
       for (const ch of txt) { c.save(); drift += 0.25; c.translate(x, y0 + Math.sin(drift) * size * 0.02 + (r() - 0.5) * size * 0.04); c.rotate((r() - 0.5) * 0.06); c.fillText(ch, 0, 0); c.restore(); x += c.measureText(ch).width; }
       if (!i) { c.beginPath(); c.lineWidth = size * 0.07; c.lineCap = 'round'; c.strokeStyle = ink; c.moveTo(w * (left - 0.005), y0 + size * 0.24); c.bezierCurveTo(w * (left + 0.1), y0 + size * 0.17, w * (left + 0.15), y0 + size * 0.3, x + 6, y0 + size * 0.2); c.stroke(); }
     });
@@ -43,8 +43,8 @@ function page(entries, w, h, seed, ink, left, hand) {
 // id: the note it is (NOTES[id].pad: what it says, entry by entry). It hangs at x, y, z (floor's frame), facing ry; the spine along the top.
 // hang: 'hook' (on a magnet) or 'tape'
 export function jotter(floor, id, x, y, z, { ry = 0, w = 0.18, h = 0.135, tilt = 0.03, hang = 'hook', reach = 1.8, ink = '#23293c' } = {}) {
-  const tex = page(NOTES[id].pad, 1280, Math.round(1280 * h / w), id.length * 91 + id.charCodeAt(3), ink, hang === 'tape' ? 0.09 : 0.045, NOTES[id].hand), grp = new THREE.Group(); grp.position.set(x, y, z); grp.rotation.order = 'YXZ'; grp.rotation.set(0, ry, tilt); floor.group.add(grp);
-  const face = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0 }), add = (geo, mat, px, py, pz) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); m.castShadow = false; m.receiveShadow = true; grp.add(m); return m; };
+  const tex = page(NOTES[id].pad, 1280, Math.round(1280 * h / w), id.length * 91 + id.charCodeAt(3), ink, hang === 'tape' ? 0.055 : 0.045, NOTES[id].hand, NOTES[id].by !== 'crew'), grp = new THREE.Group(); grp.position.set(x, y, z); grp.rotation.order = 'YXZ'; grp.rotation.set(0, ry, tilt); floor.group.add(grp);
+  const HOME = 0.45, face = new THREE.MeshStandardMaterial({ map: tex, color: new THREE.Color().setScalar(HOME), roughness: 0.92, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0 }), add = (geo, mat, px, py, pz) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); m.castShadow = false; m.receiveShadow = true; grp.add(m); return m; };
   const T = hang === 'tape' ? 0.0012 : 0.007;
   add(new THREE.BoxGeometry(w, h, T), M(hang === 'tape' ? 'paper' : 'plastic_dark'), 0, 0, T / 2); const front = add(new THREE.PlaneGeometry(w * 0.985, h * 0.985), face, 0, 0, T + 0.0006);
   if (hang === 'hook') { // the wire along the top, and the magnet hook it's hung on
@@ -71,7 +71,7 @@ export function jotter(floor, id, x, y, z, { ry = 0, w = 0.18, h = 0.135, tilt =
       const a = up ? 1 : 0, w0 = up ? 11 : 13; // a critically damped spring, the same at any frame rate
       { const e = Math.exp(-w0 * dt), d = k - a, q = v + w0 * d; k = a + (d + q * dt) * e; v = (v - w0 * q * dt) * e; if (!up && k < 0.002 && Math.abs(v) < 0.01) { k = 0; v = 0; } }
       hot = damp(hot, over && !up ? 1 : 0, 14, dt); const lit = clamp(k, 0, 1);
-      face.emissiveIntensity = 0.05 * hot + 0.54 * lit; face.color.setScalar(1 - 0.965 * lit); // (up close your light would bleach it)
+      face.emissiveIntensity = 0.05 * hot + 0.54 * lit; face.color.setScalar(HOME - (HOME - 0.035) * lit); // (up close your light would bleach it)
       if (k === 0) { grp.position.copy(home.p); grp.quaternion.copy(home.q); grp.scale.setScalar(1); if (hot > 0.01) { _v.set(0, 0, 0.012 * hot).applyQuaternion(home.q); grp.position.add(_v); } return; }
       // held up square to your eyes, as big as there's room for: at most four fifths of the screen's height, or half its width. It
       // goes where it touches neither the red X nor the task, which stay where they were (free: the parts of the screen there are)

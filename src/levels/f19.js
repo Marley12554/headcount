@@ -180,7 +180,7 @@ function haverlyDoorBefore() {
 
 function releaseDoor() {
   if (ST.released) return;
-  ST.released = true; youSay('That did something.', 2.6);
+  ST.released = true; youSay('I think that unlocked something.', 2.6);
   const d = ST.door;
   const pos = { x: d.mid.x, y: d.y + 1.6, z: d.mid.z };
   G.audio.play('maglock', { pos, vol: 0.9 });
