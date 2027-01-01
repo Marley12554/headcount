@@ -106,11 +106,26 @@ export class Viewmodel {
     const tmp = [];
     for (const id of ids) { const o = this.model(id); if (o) { const g = new THREE.Group(); g.add(o.clone()); g.position.set(0, 0, -0.5); this.scene.add(g); tmp.push(g); } }
     await breathe();
-    try { G.renderer.r.compile(this.scene, this.cam); } catch (e) { /* ignore */ }
+    // (for the picture they're drawn into: what's drawn to is part of what a shader is made for, and ones made for the screen were
+    // thrown away and made again the first time a key came into your hand)
+    const r = G.renderer.r, rt0 = r.getRenderTarget(); r.setRenderTarget(G.renderer.rt);
+    try { r.compile(this.scene, this.cam); } catch (e) { /* ignore */ }
+    r.setRenderTarget(rt0);
     for (const g of tmp) this.scene.remove(g);
     await breathe();
     // and every hotbar picture, now rather than mid-game
     for (const id of ids) { this.thumb(id); await breathe(); }
+  }
+  // and once everything's ready, each of them drawn in the hand that holds it, for its shapes and pictures to be sent over too
+  async warmDraw(breathe) {
+    const r = G.renderer.r, rt0 = r.getRenderTarget(), was = [this.shownR, this.R.visible, this.L.visible, this.hideK];
+    for (const id of ['_flashlight', ...Object.keys(MODELS)]) {
+      const o = this.model(id); if (!o) continue;
+      const g = new THREE.Group(); g.add(o.clone()); g.position.set(0, 0, -0.5); this.scene.add(g); for (const k in this.handR) this.handR[k].visible = true; this.R.visible = this.L.visible = true;
+      try { r.setRenderTarget(G.renderer.rt); r.render(this.scene, this.cam); } catch (e) { /* ignore */ }
+      this.scene.remove(g); await breathe();
+    }
+    r.setRenderTarget(rt0); [this.shownR, this.R.visible, this.L.visible, this.hideK] = was; for (const k in this.handR) this.handR[k].visible = k === 'torch';
   }
   model(id) {
     if (this.cache[id] !== undefined) return this.cache[id];

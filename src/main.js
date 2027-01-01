@@ -142,6 +142,7 @@ async function boot() {
   // the game will use it, uploads every texture and builds the shadow casters. Then put it all back.
   catchShadows(scene);
   await warmUp(renderer, scene, cam, (k) => bar(BUILT + (1 - BUILT) * k));
+  await G.viewmodel.warmDraw(breathe);
   $('loading').classList.add('hidden'); setTimeout(() => $('loading').classList.add('off'), 480);
   // installed on a phone: it updates itself from the site; say so once when it just did
   const pwa = setupPWA();
