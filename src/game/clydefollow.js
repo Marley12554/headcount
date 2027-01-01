@@ -5,9 +5,10 @@
 //   outside: a spot of his own near you, walked to on the grid of the grounds (clydeoutside.js)
 //   in the stairs: up or down the middle of the flights towards you, a few steps behind
 //   between floors, or in from outside and back out: a way he works out himself (route.js)
-//   the lift: in beside you if it's standing open, and out again after you
+//   the lift: in beside you, out again after you, and after you or by himself when that's the better way (clydelift.js)
 import { G } from './state.js';
-import { STAIR, STAIRS, ELEV } from '../world/mapdraw.js';
+import { STAIR, STAIRS } from '../world/mapdraw.js';
+import { afterYou, takeLift } from './clydelift.js';
 import { planRoute, enterLegs, canPass } from './route.js';
 import { wayIn, outRoute, nearYouOutside } from './clydeoutside.js';
 
@@ -89,6 +90,7 @@ function goTo(pa, to, dt, opt) {
     pa.way = { key, t: G.t, r: r2, off: o2 };
   }
   const r = pa.way.r;
+  if (!inStair && !to.stair && takeLift(pa, to.level, to)) { pa.noWayT = 0; return null; }
   if (!r || !r.length) {
     // it doesn't know a way there: on from the edge of what it does know, till it finds the stairs
     if (!inStair) { const o = pa.explore(null, null, dt, opt); if (o) { pa.noWayT = 0; return o; } }
@@ -141,10 +143,6 @@ function inStairs(pa, st, dt, opt) {
   return stairWalk(pa, st, you - Math.sign(you - me) * 1.8, dt, { ...opt, run: opt.run && d > 6 });
 }
 
-// ---------------- the lift ----------------
-const LIFT = { x: (ELEV.x0 + ELEV.x1) / 2, z: (ELEV.z0 + ELEV.z1) / 2, outZ: ELEV.doorZ - 1.1 };
-function liftOpen(y) { const e = G.world.elev; return !!e && e.state === 'open' && Math.abs(e.y - y) < 0.4; }
-
 // one frame of staying with you when you're not both on the same floor. null: it stands where it is
 export function followYou(pa, dt, crouch) {
   const p = pa.you(), pz = p.zone, mz = pa.zone;
@@ -160,9 +158,7 @@ export function followYou(pa, dt, crouch) {
   }
   pa.outStand = null;
   if (mz.kind === 'elev') {
-    if (both) return null;
-    // out after you, once it's standing open
-    return liftOpen(pa.pos.y) && pz.kind !== 'elev' ? steerOn(pa, LIFT.x, LIFT.outZ, dt, { crouch }) : null;
+    return null; // (clydelift.js sees to it, before this)
   }
   if (mz.kind !== 'floor' && mz.kind !== 'stair') return null;
   if (pz.kind === 'outside') {
@@ -182,10 +178,7 @@ export function followYou(pa, dt, crouch) {
   }
   if (pz.kind === 'floor') return goTo(pa, { level: pz.level, x: p.pos.x, z: p.pos.z }, dt, opt);
   if (pz.kind === 'elev') {
-    // in beside you while it stands open here. Gone without it: it waits to see where you get out
-    if (mz.kind !== 'floor' || !liftOpen(pa.pos.y)) return null;
-    if (Math.abs(pa.pos.x - LIFT.x) < 0.45 && pa.pos.z > LIFT.outZ - 0.5) return steerOn(pa, LIFT.x + (p.pos.x > LIFT.x ? -0.9 : 0.9) * (pa.pos.z > ELEV.doorZ + 0.3 ? 1 : 0), LIFT.z, dt, { crouch });
-    return pa.pathTo(LIFT.x, LIFT.outZ, dt, { ...opt, stop: 0.35, exact: true });
+    return afterYou(pa, dt, crouch); // in beside you while it stands here; gone without him, after you
   }
   return null; // somewhere only you fit (a crawl): it waits for you to come out
 }

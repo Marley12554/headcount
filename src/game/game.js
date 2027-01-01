@@ -543,6 +543,7 @@ export class Game {
     if (this.holding(dt)) return;
     const { world, player, flashlight, interact } = G;
     if (G.state === 'play') this.playT = (this.playT || 0) + dt;
+    if (world.elev) world.elev.update(dt); // (before anyone in it: they move with its floor, and not a frame behind it)
     player.zone = world.zoneFor(player.pos, player.zone);
     if (player.zone && player.zone.pre) player.zone.pre(dt);
     player.update(dt);

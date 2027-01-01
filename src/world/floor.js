@@ -8,6 +8,7 @@ import * as P from './props.js';
 import { STAIR, STAIRS, FOOT, nearestStair } from './mapdraw.js';
 import { clamp, damp } from '../util.js';
 import { sign } from '../game/things.js';
+import { cutOpening } from './elevator.js';
 
 // hanging plastic sheet geometry with soft vertical folds
 function sheetGeo(w, h, seed) {
@@ -129,7 +130,7 @@ export class Floor {
     else if (def.core !== false) g.excl = [[STAIR.x0, STAIR.z0, STAIR.x1, STAIR.z1], [22.6, 13.6, 26.4, 17.4]];
     const sb = STAIRS[1], hasB = g.ch(...sb.doorCell) === 'S';
     if (hasB) g.excl = [...(g.excl || []), [sb.x0, sb.z0, sb.x1, sb.z1]];
-    this.prepareDoorways();
+    this.prepareDoorways(); cutOpening(g);
     if (def.build) def.build(this, B, g);
     yield;
     // doors

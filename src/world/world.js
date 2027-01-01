@@ -270,6 +270,10 @@ export class World {
       if (k === 'plenum' && zone.raycast) return zone.raycast(o, d, maxT);
       const h = f.grid.raycast(o.x, o.y - f.y, o.z, d.x, d.y, d.z, maxT, skip, true); // (true: yours, through a low opening too)
       if (!h) return null;
+      // in at the lift, standing open: on to the inside of the car
+      if (d.z > 0 && this.elev && this.elev.level === zone.level) {
+        const c = this.intoCar(o, d, maxT); if (c && c.t > h.t) return c;
+      }
       return { t: h.t, n: _n.set(h.nx, h.ny, h.nz) };
     }
     if (k === 'stair') {
@@ -297,16 +301,28 @@ export class World {
       return { t: tt, n: _n.set(n[0], n[1], n[2]) };
     }
     if (k === 'elev') {
-      const y = this.elev.y;
-      return insideBoxRay(o, d, maxT, ELEV.x0, y, ELEV.z0, ELEV.x1, y + 2.4, ELEV.z1);
+      const e = this.elev, y = e.y, h = insideBoxRay(o, d, maxT, ELEV.x0, y, ELEV.z0, ELEV.x1, y + 2.4, ELEV.z1);
+      if (!h || h.n.z !== 1) return h;
+      // at its front: out between the doors onto the floor, as far apart as they are, or up against one
+      const q = Math.abs(o.x + d.x * h.t - ELEV.doorX), hy = o.y + d.y * h.t - y; if (q > ELEV.half || hy > ELEV.H) return h;
+      const f = this.floors.get(e.level), t = h.t + 0.11 / Math.max(0.05, -d.z), x = Math.abs(o.x + d.x * t - ELEV.doorX); if (e.moving || !f || x >= e.gap()) return t < maxT ? { t, n: _n.set(0, 0, 1) } : null;
+      const t0 = h.t + 0.262 / Math.max(0.05, -d.z), h2 = f.grid.raycast(o.x + d.x * t0, o.y + d.y * t0 - f.y, o.z + d.z * t0, d.x, d.y, d.z, maxT - t0, skip, true);
+      return h2 ? { t: t0 + h2.t, n: _n.set(h2.nx, h2.ny, h2.nz) } : null;
     }
     if (zone && zone.raycast) return zone.raycast(o, d, maxT);
     return null;
   }
+  // a ray from the hall between the lift's doors: where it meets the inside of the car
+  intoCar(o, d, maxT) {
+    const e = this.elev, at = (z) => { const t = (z - o.z) / d.z; return Math.abs(o.x + d.x * t - ELEV.doorX) < e.gap() && o.y + d.y * t - e.y < ELEV.H && o.y + d.y * t > e.y; };
+    if (e.gap() < 0.02 || !at(13.5) || !at(ELEV.z0)) return null;
+    const t0 = (ELEV.z0 + 0.001 - o.z) / d.z; if (t0 <= 0 || t0 >= maxT) return null;
+    _c.set(o.x + d.x * t0, o.y + d.y * t0, o.z + d.z * t0); const h = insideBoxRay(_c, d, maxT - t0, ELEV.x0, e.y, ELEV.z0, ELEV.x1, e.y + 2.4, ELEV.z1);
+    return h ? { t: t0 + h.t, n: h.n } : null;
+  }
   update(dt) {
     for (const f of this.floors.values()) f.update(dt);
     for (const s of this.stairs) { for (const d of s.doors.values()) d.update(dt); if (s.exitShutter) s.exitShutter.visible = !!G.flag('sealed'); }
-    if (this.elev) this.elev.update(dt);
     if (this.ext) this.ext.update(dt);
   }
 }

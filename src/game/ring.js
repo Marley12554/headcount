@@ -15,7 +15,7 @@ const FLOOR = -54, TOP = -16; // (dB at your ears: the faintest you'd make out o
 const KIND = {};
 const is = (k, s) => s.split(' ').forEach((n) => { KIND[n] = k; });
 is('steps', 'step climb mstep mdrag');
-is('door', 'door hideOpen hideShut locked blocked chain unlock elevDoor shutter maglock drawer');
+is('door', 'door hideOpen hideShut locked blocked chain unlock elevDoor elevShut shutter maglock drawer');
 is('voice', 'pchirp pshout pwhisper operator gasp pdown mjaw mclick mbreath');
 is('machine', 'beep deny accept ding tubeOn fanDown fanUp contactor crank sputter pump upsBeep alarmBeep buzz leverClunk leverTick limit clack valve keyturn keyclick turnstile unplug swing');
 is('water', 'drip gurgle');

@@ -622,6 +622,13 @@ const LOOPS = {
     // how fast it's turning, by the current it makes: 60 hertz is its working speed
     nodes.push({ key: 'hz', apply: (hz) => { const k = Math.max(0.5, hz / 60), t = this.ctx.currentTime; o.frequency.setTargetAtTime(29.5 * k, t, 0.05); o2.frequency.setTargetAtTime(59 * k, t, 0.05); lfo.frequency.setTargetAtTime(14.7 * k, t, 0.05); lg.gain.setTargetAtTime(0.25 + Math.min(0.2, Math.abs(1 - k) * 1.2), t, 0.1); } });
   },
+  // the lift's doors going along: weight on hard rollers, a low drone of the operator, and the joins in the track ticking by
+  liftDoors(g, nodes) {
+    const n = this.src(this.brown, true), lp = this.filt('lowpass', 260, 0.8), ng = this.gain(1.5); n.connect(lp); lp.connect(ng); ng.connect(g);
+    const r = this.src(this.pink, true), bp = this.filt('bandpass', 1150, 1.6), rg = this.gain(0.13), lfo = this.osc('triangle', 6.3), lg = this.gain(0.08); r.connect(bp); bp.connect(rg); rg.connect(g); lfo.connect(lg); lg.connect(rg.gain);
+    const o = this.osc('triangle', 74), og = this.gain(0.12); o.connect(og); og.connect(g);
+    for (const q of [n, r, lfo, o]) { q.start(); nodes.push(q); }
+  },
   motor(g, nodes) {
     const o = this.osc('sawtooth', 48); const f = this.filt('lowpass', 300, 1); const n = this.src(this.pink, true); const nf = this.filt('bandpass', 700, 1.2); const ng = this.gain(0.4);
     o.connect(f); f.connect(g); n.connect(nf); nf.connect(ng); ng.connect(g); o.start(); n.start(); nodes.push(o, n);
@@ -773,8 +780,10 @@ const SOUNDS = {
   clack(d, t) { this.noiseBurst(d, t, { dur: 0.03, f: 2000, q: 0.6, vol: 0.9 }); this.thump(d, t, { f: 80, vol: 0.9, dur: 0.18 }); this.tone(d, t, { f: 640, dur: 0.12, vol: 0.12, type: 'triangle' }); },
   tubeOn(d, t) { for (let i = 0; i < 5; i++) this.clicks(d, t + i * 0.12 + Math.random() * 0.1, 1, { f: 4000, vol: 0.18 }); this.tone(d, t + 0.6, { f: 120, dur: 1.2, vol: 0.05, type: 'sawtooth', a: 0.1, curve: 'lin' }); },
   ding(d, t) { [1046, 1569, 2093, 2637].forEach((f, i) => this.tone(d, t, { f, dur: 1.8 - i * 0.3, vol: [0.18, 0.08, 0.05, 0.03][i] })); },
-  // the lift's doors: a low motor, the rollers ticking over the joints in the track, and home
-  elevDoor(d, t) { this.tone(d, t, { f: 88 * rr(0.97, 1.03), f2: 104, dur: 1.25, vol: 0.13, type: 'triangle', a: 0.18, curve: 'lin' }); for (let i = 0; i < 6; i++) this.thump(d, t + 0.12 + i * 0.19 * rr(0.95, 1.05), { f: 210, vol: 0.07, dur: 0.03 }); this.thump(d, t + 1.3, { f: 90, vol: 0.35, dur: 0.1 }); },
+  // the lift's doors: the operator taking up, and the two leaves let go of each other (or turned back). Their running along the track is
+  // a loop (liftDoors) as loud as they're quick; and home, the two rubber edges meeting and the lock dropping in behind them
+  elevDoor(d, t) { this.thump(d, t, { f: 150, vol: 0.16, dur: 0.07 }); this.tone(d, t, { f: 62 * rr(0.97, 1.03), f2: 96, dur: 0.5, vol: 0.1, type: 'triangle', a: 0.08, curve: 'lin' }); this.thump(d, t + 0.06, { f: 420, vol: 0.05, dur: 0.03 }); }
+  ,elevShut(d, t) { this.thump(d, t, { f: 84, vol: 0.5, dur: 0.14 }); this.thump(d, t + 0.015, { f: 240, vol: 0.16, dur: 0.05 }); this.thump(d, t + 0.19, { f: 620, vol: 0.09, dur: 0.025 }); this.thump(d, t + 0.215, { f: 310, vol: 0.12, dur: 0.04 }); },
   shutter(d, t, o) {
     const dur = o.dur || 3;
     const n = this.src(this.white, true); const f = this.filt('bandpass', 1200, 0.7); const g = this.gain(0);

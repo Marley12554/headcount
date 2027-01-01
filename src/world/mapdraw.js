@@ -53,7 +53,9 @@ export const STAIRS = [new StairPlace('A', BOTTOM_FLOOR, ROOF), new StairPlace('
 export const stairAt = (x, z, pad = 0) => STAIRS.find((s) => s.inside(x, z, pad)) || null;
 // the stairwell whose door is nearest (on storey L, if given: only those that go there)
 export const nearestStair = (x, z, L = null) => { let b = null, bd = 1e9; for (const s of STAIRS) if (L === null || s.has(L)) { const d = s.toDoor(x, z); if (d < bd) { bd = d; b = s; } } return b || STAIRS[0]; };
-export const ELEV = { x0: 22.75, x1: 26.25, z0: 13.75, z1: 17.25, doorX: 24.5, doorZ: 13.5 };
+// the car's inside, the middle of its doorway, and half how wide that is (1.8 m, as a building this size has: the map's one cell for it is
+// opened out by elevator.js). H: how high the doorway is
+export const ELEV = { x0: 22.75, x1: 26.25, z0: 13.85, z1: 17.25, doorX: 24.5, doorZ: 13.5, half: 0.9, H: 2.1 };
 
 export class MapDraw {
   // (x0, z0): the world cell of the map's north-west corner. Every x, z here is a world cell

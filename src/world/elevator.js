@@ -8,11 +8,33 @@ import { M } from '../render/materials.js';
 import { canvasTex } from '../render/textures.js';
 import { G, floorName } from '../game/state.js';
 import { plate } from '../game/things.js';
-import { clamp, damp, easeInOut } from '../util.js';
+import { clamp } from '../util.js';
 import { pushBox } from './stair.js';
+import { K, SUB } from './grid.js';
 
 
 const ROWS = Math.ceil(LEVELS.length / 2); // of buttons
+
+// ---------- how it's put together, from the hall in (z) ----------
+//   13.40 to 13.60  the hall's wall, cut through: the opening, its steel lining, and you can stand in it
+//   13.615 to 13.655 the landing's two leaves, behind that wall. They slide along the back of it, into the hoistway's own wall
+//   13.70 to 13.74  the car's two leaves, across its front the same way
+//   13.76 to 13.85  the car's front wall, cut the same; then the car
+// A leaf is a little wider and taller than its half of the opening, so there's never a crack round it, and open it's all the way out of sight
+const X = E.doorX, HW = E.half, DH = E.H, LAP = 0.02, LEAF = HW + LAP, TRAVEL = HW + LAP;
+const CALL = X + HW + 0.32; // the call button
+const Z_LAND = 13.635, Z_CAR = 13.72, Z_FRONT = 13.76;
+// ---------- how it moves ----------
+const OPEN_V = 0.62, SHUT_V = 0.26, DOOR_A = 0.9; // the doors, in shares of their way a second: about two seconds open, four shut
+const DWELL = 5, AGAIN = 2.5, SOON = 0.5;         // s stood open: as it gets there or is called, after something was in the way, once it's told to shut
+const SPEED = 1.5, GETGO = 1.7, REST = 0.45;      // the car: m/s, s to get up to it (and to stop), and a moment with the doors shut before it goes
+// how far along a trip of d metres it is, t seconds in: gently up to speed, along, and gently to a stop
+const tripT = (d) => (d >= SPEED * GETGO ? d / SPEED + GETGO : 2 * d / (SPEED * 1) );
+function tripAt(d, t) {
+  const T = tripT(d), ta = d >= SPEED * GETGO ? GETGO : T / 2, v = d / (T - ta), ramp = (u) => v * ta * (u * u * u - u * u * u * u / 2);
+  if (t <= 0) return 0; if (t >= T) return d;
+  return t < ta ? ramp(t / ta) : t > T - ta ? d - ramp((T - t) / ta) : v * ta / 2 + v * (t - ta);
+}
 
 export class Elevator {
   constructor(scene, servedFloors) {
@@ -25,7 +47,8 @@ export class Elevator {
     this.landing = new Map(); // level -> {group, panels, collider}
     this.items = [];
     this.buttons = [];
-    this.queueDir = 0;
+    this.calls = new Set(); // the floors it's wanted at
+    this.dir = 1; this.doorV = 0; this.rest = 0; this.dwell = DWELL; this.soon = false;
     this.buildCar();
     this.motor = null;
     this.fixture = { pos: new THREE.Vector3(), color: 0xfff0dc, intensity: 9, dist: 6, elev: true, on: () => G.flag('power'), flicker: 'buzz' };
@@ -41,10 +64,15 @@ export class Elevator {
     B.box('steel', x0 - 0.03, 0, cz, 0.06, H, z1 - z0);
     B.box('steel', x1 + 0.03, 0, cz, 0.06, H, z1 - z0);
     B.box('steel', cx, 0, z1 + 0.03, x1 - x0 + 0.12, H, 0.06);
-    // front wall with opening x [24, 25]
-    B.box('steel', (x0 + 24) / 2 - 0.03, 0, z0 - 0.03, 24 - x0 + 0.06, H, 0.06);
-    B.box('steel', (25 + x1) / 2 + 0.03, 0, z0 - 0.03, x1 - 25 + 0.06, H, 0.06);
-    B.box('steel', 24.5, 2.12, z0 - 0.03, 1.0, H - 2.12, 0.06);
+    // front wall with its opening, and the sill. The doors run across the outside of it
+    const fz = (Z_FRONT + z0) / 2, ft = z0 - Z_FRONT, l = X - HW, r = X + HW;
+    B.box('steel', (x0 - 0.06 + l) / 2, 0, fz, l - x0 + 0.06, H, ft);
+    B.box('steel', (r + x1 + 0.06) / 2, 0, fz, x1 + 0.06 - r, H, ft);
+    B.box('steel', X, DH, fz, HW * 2, H - DH, ft);
+    B.box('steel', X, -0.1, (13.68 + z0) / 2, HW * 2 + 0.1, 0.1, z0 - 13.68); B.box('black', X, 0.0002, Z_CAR, HW * 2, 0.003, 0.012);
+    // the far ends and the top of the slot they run in: dark, like the hoistway
+    for (const x of [x0 - 0.055, x1 + 0.055]) B.box('black', x, 0, 13.72, 0.01, H, 0.08);
+    B.box('black', X, DH + 0.06, 13.72, x1 - x0 + 0.1, 0.01, 0.08);
     // handrail
     B.pipe('steel', [x0 + 0.06, 0.92, z0 + 0.3], [x0 + 0.06, 0.92, z1 - 0.2], 0.022);
     B.pipe('steel', [x0 + 0.2, 0.92, z1 - 0.06], [x1 - 0.2, 0.92, z1 - 0.06], 0.022);
@@ -62,6 +90,7 @@ export class Elevator {
       B.box('steel', xx, 0.91, z1 - 0.025, 0.02, 0.02, 0.05);
     }
     // panel on front-right inner wall
+    const DY = 64 + ROWS * 36 + 26; // (the two door buttons' row)
     const pnl = canvasTex(128, 320, (c, w, h) => {
       c.fillStyle = '#2a2c2e'; c.fillRect(0, 0, w, h);
       c.strokeStyle = '#777'; c.lineWidth = 2; c.strokeRect(4, 4, w - 8, h - 8);
@@ -69,46 +98,59 @@ export class Elevator {
       LEVELS.forEach((L, i) => { const col = i % 2, row = ROWS - 1 - Math.floor(i / 2); if (CARD.includes(L)) { c.fillStyle = KEYS.card2.css; c.fillRect(34 + col * 60 - 27, 64 + row * 36 - 22, 57, 33); } c.fillStyle = '#fff'; c.fillText(floorName(L), 34 + col * 60, 64 + row * 36); });
       c.font = '9px Arial'; c.fillText('HAVERLY MUTUAL', w / 2, 20); c.fillText(LIFT_SIGN, w / 2, 32);
       c.fillStyle = '#111'; c.fillRect(30, 296, 68, 12);
+      // doors open, doors shut
+      c.fillStyle = '#fff'; c.strokeStyle = '#fff';
+      [1, -1].forEach((o, i) => { const gx = 34 + i * 60, gy = DY - 5; c.fillRect(gx - 1, gy - 9, 2, 18); for (const k of [-1, 1]) { const tip = o > 0 ? 13 : 4, base = o > 0 ? 4 : 13; c.beginPath(); c.moveTo(gx + k * tip, gy); c.lineTo(gx + k * base, gy - 7); c.lineTo(gx + k * base, gy + 7); c.fill(); } });
     });
     const pm = new THREE.MeshStandardMaterial({ map: pnl, roughness: 0.4, metalness: 0.4 });
-    const px = x1 - 0.3, pz = z0 + 0.0; // (clear of the open doors: they slid across the left half of it)
+    const px = x1 - 0.42, pz = z0 + 0.0;
     B.plane(pm, px, 1.25, pz + 0.002, 0.32, 0.8, 0);
     // the card's plate under its slot: the two floors that need it are on the same blue
     B.plane(plateMat('card2', 0.16, 0.15, CARD_SIGN), px, 0.755, pz + 0.004, 0.17, 0.16, 0);
     B.finish(this.car);
     // buttons
-    LEVELS.forEach((L, i) => {
-      const col = i % 2, row = ROWS - 1 - Math.floor(i / 2);
-      const bx = px - 0.16 + (34 + col * 60) / 128 * 0.32 + 0.045, by = 1.25 + 0.4 - (64 + row * 36 - 5) / 320 * 0.8;
+    const knob = (col, cy) => {
+      const bx = px - 0.16 + (34 + col * 60) / 128 * 0.32 + 0.045, by = 1.25 + 0.4 - (cy - 5) / 320 * 0.8;
       const mat = new THREE.MeshStandardMaterial({ color: 0x8a8c8e, roughness: 0.3, metalness: 0.7, emissive: 0xffb050, emissiveIntensity: 0 });
       const m = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.012, 14), mat);
       m.rotation.x = Math.PI / 2;
       m.position.set(bx, by, pz + 0.008);
       this.car.add(m);
-      const btn = { L, mesh: m, mat, lit: 0 };
+      return { m, mat };
+    };
+    const inCar = (z) => z && z.kind === 'elev';
+    LEVELS.forEach((L, i) => {
+      const { m, mat } = knob(i % 2, 64 + (ROWS - 1 - Math.floor(i / 2)) * 36), btn = { L, mesh: m, mat, lit: 0 };
       this.buttons.push(btn);
       this.items.push({
-        pos: () => m.getWorldPosition(new THREE.Vector3()), radius: 0.075, reach: 1.5, noOcclusion: true, verb: () => (btn.L === this.level && !this.moving ? 'Open doors' : `Press ${floorName(btn.L)}`), // (the nearest to the crosshair wins: a thumb needn't be dead on)
-        zoneTest: (z) => z && z.kind === 'elev',
+        pos: () => m.getWorldPosition(new THREE.Vector3()), radius: 0.075, reach: 1.5, noOcclusion: true, verb: () => `Press ${floorName(btn.L)}`, // (the nearest to the crosshair wins: a thumb needn't be dead on)
+        zoneTest: inCar,
         use: () => this.press(btn),
         keyFor: () => (CARD.includes(L) && G.flag('power') ? 'card2' : null),
       });
+    });
+    // doors open, doors shut
+    this.dbtns = [true, false].map((open, i) => {
+      const { m, mat } = knob(i, DY), b = { open, mesh: m, mat, lit: 0 };
+      this.items.push({ pos: () => m.getWorldPosition(new THREE.Vector3()), radius: 0.075, reach: 1.5, noOcclusion: true, verb: open ? 'Open doors' : 'Close doors', zoneTest: inCar, use: () => this.pressDoor(b) });
+      return b;
     });
     // car indicator above door inside
     this.ind = canvasTex(128, 48, (c, w, h) => { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); });
     const im = new THREE.MeshBasicMaterial({ map: this.ind });
     const ind = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.09), im);
-    ind.position.set(24.5, 2.25, E.z0 + 0.01);
+    ind.position.set(X, 2.25, E.z0 + 0.01);
     this.car.add(ind);
     // car doors
-    this.cdoors = [];
-    for (const s of [-1, 1]) {
-      const p = new THREE.Mesh(new THREE.BoxGeometry(0.52, 2.1, 0.03), M('steel'));
-      p.position.set(24.5 + s * 0.25, 1.05, E.z0 + 0.04);
-      p.castShadow = true; p.receiveShadow = true;
-      this.car.add(p); this.cdoors.push({ m: p, s });
-    }
+    this.cdoors = [-1, 1].map((k) => this.leaf(k, 0, Z_CAR, this.car));
     this.drawInd('L');
+  }
+  // one leaf of a pair, k: -1 the west one, 1 the east one. The two meet in a strip of dark rubber
+  leaf(k, y, z, into) {
+    const m = new THREE.Group(), h = DH + LAP * 2, p = new THREE.Mesh(new THREE.BoxGeometry(LEAF - 0.003, h, 0.04), M('steel'));
+    p.position.y = h / 2 + 0.004; p.castShadow = p.receiveShadow = true; m.add(p);
+    const e = new THREE.Mesh(new THREE.BoxGeometry(0.008, h, 0.042), M('rubber')); e.position.set(-k * (LEAF / 2 - 0.004), h / 2 + 0.004, 0); m.add(e);
+    m.position.set(X + k * LEAF / 2, y, z); into.add(m); return { m, s: k };
   }
   drawInd(txt) {
     const c = this.ind.userData.canvas.getContext('2d');
@@ -126,69 +168,66 @@ export class Elevator {
     const y = L * 4;
     const grp = new THREE.Group();
     const B = new Builder();
-    const z = 13.5 - 0.15;
-    // The opening is 1 m (x 24 to 25) and 2.12 m high; the hall's wall face is at z 13.4. The leaves run in
-    // a slot 1 cm behind the wall face (z 13.41 to 13.44) and slide into the wall either side, out of sight.
     // frame: two jambs and a header in brushed steel, standing 3 cm proud of the wall
-    B.box('steel', 23.93, y, 13.345, 0.14, 2.27, 0.05); B.box('steel', 25.07, y, 13.345, 0.14, 2.27, 0.05);
-    B.box('steel', 24.5, y + 2.12, 13.345, 1.28, 0.15, 0.05);
-    // the returns: dark steel lining the cut through the wall, so no raw wall edge shows round the leaves
-    B.box('steel_dark', 23.985, y, 13.5, 0.03, 2.135, 0.24); B.box('steel_dark', 25.015, y, 13.5, 0.03, 2.135, 0.24);
-    B.box('steel_dark', 24.5, y + 2.12, 13.5, 1.06, 0.03, 0.24);
+    B.box('steel', X - HW - 0.07, y, 13.385, 0.14, DH + 0.15, 0.05); B.box('steel', X + HW + 0.07, y, 13.385, 0.14, DH + 0.15, 0.05);
+    B.box('steel', X, y + DH - 0.012, 13.385, HW * 2, 0.162, 0.05);
+    // the returns: dark steel lining the cut through the wall. The leaves go in behind them
+    B.box('steel_dark', X - HW + 0.006, y, 13.485, 0.012, DH, 0.232); B.box('steel_dark', X + HW - 0.006, y, 13.485, 0.012, DH, 0.232);
+    B.box('steel_dark', X, y + DH - 0.012, 13.485, HW * 2, 0.012, 0.232);
     // sill at the floor: a brushed plate with the leaves' guide groove
-    B.box('steel', 24.5, y, 13.39, 1.14, 0.006, 0.16); B.box('black', 24.5, y + 0.0005, 13.425, 1.06, 0.006, 0.008);
+    B.box('steel', X, y, 13.52, HW * 2, 0.005, 0.31); B.box('black', X, y + 0.0005, Z_LAND, HW * 2, 0.006, 0.008);
+    // the slot behind the wall that the leaves go into: dark at its ends and over the top
+    for (const q of [X - 1.885, X + 1.885]) B.box('black', q, y, 13.64, 0.01, DH + 0.2, 0.08);
+    B.box('black', X, y + DH + 0.07, 13.64, 3.76, 0.01, 0.08);
     // call panel: a plate with the button set in a bezel
-    B.box('steel', 25.56, y + 0.94, 13.385, 0.12, 0.32, 0.03); B.cyl('steel_dark', 25.56, y + 1.1, 13.368, 0.032, 0.032, 0.006, 18, Math.PI / 2);
+    B.box('steel', CALL, y + 0.94, 13.385, 0.12, 0.32, 0.03); B.cyl('steel_dark', CALL, y + 1.1, 13.368, 0.032, 0.032, 0.006, 18, Math.PI / 2);
     B.finish(grp);
-    const panels = [];
-    for (const s of [-1, 1]) {
-      // each leaf fills its half of the opening, a 6 mm seam between them; a dark rubber strip on the meeting edge
-      const p = new THREE.Group();
-      const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.494, 2.115, 0.03), M('steel'));
-      leaf.position.y = 2.115 / 2; leaf.castShadow = true; leaf.receiveShadow = true; p.add(leaf);
-      const edge = new THREE.Mesh(new THREE.BoxGeometry(0.008, 2.115, 0.032), M('rubber'));
-      edge.position.set(-s * 0.243, 2.115 / 2, 0); p.add(edge);
-      p.position.set(24.5 + s * 0.25, y, 13.425);
-      grp.add(p); panels.push({ m: p, s });
-    }
+    const panels = [-1, 1].map((k) => this.leaf(k, y, Z_LAND, grp));
     const cmat = new THREE.MeshStandardMaterial({ color: 0x777777, emissive: 0xffb050, emissiveIntensity: 0, roughness: 0.3, metalness: 0.6 });
     const cb = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.015, 14), cmat);
-    cb.rotation.x = Math.PI / 2; cb.position.set(25.56, y + 1.1, 13.361);
+    cb.rotation.x = Math.PI / 2; cb.position.set(CALL, y + 1.1, 13.361);
     grp.add(cb);
     const ind = canvasTex(128, 48, (c) => { c.fillStyle = '#050505'; c.fillRect(0, 0, 128, 48); });
     const indm = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.11), new THREE.MeshBasicMaterial({ map: ind }));
-    indm.rotation.y = Math.PI; indm.position.set(24.5, y + 2.42, 13.398);
+    indm.rotation.y = Math.PI; indm.position.set(X, y + 2.42, 13.398);
     grp.add(indm);
     floor.group.parent ? floor.group.parent.add(grp) : this.scene.add(grp);
     grp.name = 'landing' + L;
     const land = { L, grp, panels, cmat, ind, floor, open: 0 };
     this.landing.set(L, land);
-    // collider for closed landing doors
-    const self = this;
+    // the leaves are solid, as far across as they are, and so is the wall they go into. (gap: half of what's open between them)
+    const self = this, gap = () => (self.level === L && !self.moving ? self.gap() : 0);
     floor.grid.dyn.push({
       collide(x, zz, r) {
-        if (land.open > 0.8 && self.level === L && !self.moving) return null;
-        const res = pushBox(x, zz, r, 24, 13.32, 25, 13.42);
-        if (res[0] === x && res[1] === zz) return null;
-        const dx = res[0] - x, dz = res[1] - zz;
-        return [dx, dz, Math.hypot(dx, dz)];
+        if (zz < 13.6 - r || zz > 14.4 || x < X - 2 || x > X + 2) return null;
+        const h = gap(); let a = x, c = zz;
+        if (h < r) [a, c] = pushBox(a, c, r, X - 2, 13.61, X + 2, 14.4);
+        else { [a, c] = pushBox(a, c, r, X - 2, 13.61, X - h, 14.4); [a, c] = pushBox(a, c, r, X + h, 13.61, X + 2, 14.4); }
+        const dx = a - x, dz = c - zz, d = Math.hypot(dx, dz);
+        return d > 1e-6 ? [dx, dz, d] : null;
       },
       blocksSeg(ax, ay, az, bx, by, bz) {
-        if (land.open > 0.5 && self.level === L) return false;
-        if ((az - 13.4) * (bz - 13.4) > 0) return false;
-        const t = (13.4 - az) / (bz - az); const x = ax + (bx - ax) * t, yy = ay + (by - ay) * t;
-        return x > 24 && x < 25 && yy < 2.1;
+        if ((az - Z_LAND) * (bz - Z_LAND) > 0) return false;
+        const t = (Z_LAND - az) / (bz - az), x = ax + (bx - ax) * t, yy = ay + (by - ay) * t;
+        return Math.abs(x - X) < HW && Math.abs(x - X) >= gap() && yy < DH;
+      },
+      raycast(ox, oy, oz, dx, dy, dz, maxT) {
+        if (!dz) return null; const t = (Z_LAND - 0.02 * Math.sign(dz) - oz) / dz; if (!(t > 1e-4 && t < maxT)) return null;
+        const x = Math.abs(ox + dx * t - X), yy = oy + dy * t;
+        return x < HW && x >= gap() && yy > 0 && yy < DH ? { t, nx: 0, ny: 0, nz: -Math.sign(dz) } : null;
       },
     });
-    floor.grid.shaftOpen = (sx, sz) => self.level === L && !self.moving && land.open > 0.8 && sx >= 23 * 5 && sx < 26 * 5;
+    floor.grid.shaftOpen = (sx, sz) => self.level === L && !self.moving && self.doorT > 0.1 && sx >= 23 * 5 && sx < 26 * 5;
     this.items.push({
-      pos: new THREE.Vector3(25.56, y + 1.1, z - 0.02), radius: 0.13, reach: 1.7, level: L,
+      pos: new THREE.Vector3(CALL, y + 1.1, 13.33), radius: 0.13, reach: 1.7, level: L,
       use: () => this.call(L, land),
     });
   }
+  // half of what's open between the leaves
+  gap() { return this.moving ? 0 : Math.max(0, HW * Math.min(1, this.doorT * TRAVEL / HW)); }
   // the power's back: called to the lobby and held there, doors open, till the switch in the security room is turned
-  recall() { if (held()) { this.openTimer = 1e9; if (this.level !== 0 || this.moving) this.goTo(0); else this.openDoors(); this.drawInd('HOLD'); } }
-  released() { this.openTimer = 6; this.drawInd(floorName(this.level)); G.audio && G.audio.play('ding', { pos: { x: 24.5, y: this.y + 2.3, z: 13.4 }, vol: 0.8 }); }
+  recall() { if (held()) { this.calls.clear(); if (this.level !== 0 || this.moving) this.goTo(0); else this.openDoors(); this.drawInd('HOLD'); } }
+  released() { this.openTimer = DWELL; this.drawInd(floorName(this.level)); G.audio && G.audio.play('ding', { pos: { x: X, y: this.y + 2.3, z: 13.4 }, vol: 0.8 }); }
   allowed(L) {
     if (!G.flag('power') || held()) return false;
     if (LEVELS.includes(L) && !CARD.includes(L)) return true;
@@ -196,113 +235,153 @@ export class Elevator {
     return false;
   }
   call(L, land) {
-    const A = G.audio;
-    A && A.play('beep', { pos: { x: 25.55, y: L * 4 + 1.1, z: 13.3 }, vol: 0.6 });
-    if (!G.flag('power')) { A && A.play('buzz', { pos: { x: 25.55, y: L * 4 + 1.1, z: 13.3 }, dur: 0.05, vol: 0.2 }); return; }
-    if (held()) { A && A.play('deny', { pos: { x: 25.55, y: L * 4 + 1.1, z: 13.3 }, vol: 0.6 }); if (this.onHeld) this.onHeld(L); return; }
-    land.cmat.emissiveIntensity = 1.5;
+    const A = G.audio, pos = { x: CALL, y: L * 4 + 1.1, z: 13.3 };
+    A && A.play('beep', { pos, vol: 0.6 });
+    if (!G.flag('power')) { A && A.play('buzz', { pos, dur: 0.05, vol: 0.2 }); return; }
+    if (held()) { A && A.play('deny', { pos, vol: 0.6 }); if (this.onHeld) this.onHeld(L); return; }
     if (this.level === L && !this.moving) { this.openDoors(); return; }
+    land.cmat.emissiveIntensity = 1.5;
     this.goTo(L);
   }
   press(btn) {
-    const A = G.audio;
-    const p = this.car.position;
-    A && A.play('beep', { pos: { x: E.x1 - 0.3, y: this.y + 1.2, z: E.z0 + 0.1 }, vol: 0.5 });
+    const A = G.audio, pos = { x: E.x1 - 0.42, y: this.y + 1.2, z: E.z0 + 0.1 };
+    A && A.play('beep', { pos, vol: 0.5 });
     if (!G.flag('power')) return;
     if (!this.allowed(btn.L)) {
       btn.flash = 0.6; if (held() && this.onHeld) this.onHeld(this.level);
-      A && A.play('deny', { pos: { x: E.x1 - 0.3, y: this.y + 1.2, z: E.z0 + 0.1 }, vol: 0.7 });
+      A && A.play('deny', { pos, vol: 0.7 });
       return;
     }
     if (btn.L === this.level && !this.moving) { this.openDoors(); return; }
     btn.lit = 1;
     this.goTo(btn.L);
   }
-  goTo(L) {
-    this.target = L;
-    if (this.state === 'open' || this.state === 'opening') { this.state = 'closing'; G.audio && G.audio.play('elevDoor', { pos: { x: 24.5, y: this.y + 1, z: 13.6 }, vol: 0.8 }); }
-    else if (this.state === 'idle') this.startMove();
+  // the two door buttons. Open: back they come, or they stand open a while longer. Shut: it stops waiting, that's all. They go no faster for it
+  pressDoor(b) {
+    G.audio && G.audio.play('beep', { pos: { x: E.x1 - 0.42, y: this.y + 1, z: E.z0 + 0.1 }, vol: 0.4 });
+    if (!G.flag('power')) return;
+    b.lit = 0.4; if (this.moving) return;
+    if (b.open) this.openDoors(); else if (!held()) { this.soon = true; this.openTimer = Math.min(this.openTimer, SOON); }
   }
-  openDoors() {
-    if (this.state === 'open' || this.state === 'opening') { this.openTimer = 6; return; }
-    this.state = 'opening';
-    G.audio && G.audio.play('ding', { pos: { x: 24.5, y: this.y + 2.3, z: 13.4 }, vol: 0.6 });
-    G.audio && G.audio.play('elevDoor', { pos: { x: 24.5, y: this.y + 1, z: 13.6 }, vol: 0.8, delay: 0.3 });
-    G.noise(24.5, this.y, 13.4, 10, 'elevator');
+  // wanted at L. Anything it has already been asked for it does too, on the way or afterwards, as they all do
+  goTo(L) { if (!this.moving && L === this.level) { this.openDoors(); return; } this.calls.add(L); }
+  next() {
+    if (!this.calls.size) return null; const C = [...this.calls], on = C.filter((L) => (L - this.level) * this.dir > 0), l = on.length ? on : C;
+    return l.reduce((a, b) => (Math.abs(b - this.level) < Math.abs(a - this.level) ? b : a));
+  }
+  openDoors(dwell = DWELL) {
+    if (this.moving) return; this.soon = false; this.dwell = dwell;
+    if (this.state === 'open') { this.openTimer = Math.max(this.openTimer, dwell); return; }
+    if (this.state === 'opening') return;
+    const from = this.doorT; this.state = 'opening';
+    if (from < 0.02) { G.audio && G.audio.play('ding', { pos: { x: X, y: this.y + 2.3, z: 13.4 }, vol: 0.6 }); G.noise(X, this.y, 13.4, 10, 'elevator'); }
+    G.audio && G.audio.play('elevDoor', { pos: { x: X, y: this.y + 1, z: 13.65 }, vol: 0.8 });
   }
   startMove() {
-    this.state = 'moving'; this.moving = true;
-    this.from = this.y; this.to = this.target * 4;
-    this.dur = Math.max(2.5, Math.abs(this.to - this.from) / 3.6 + 1.6);
+    if (this.target === null) return;
+    this.state = 'moving'; this.moving = true; this.doorV = 0;
+    this.from = this.y; this.to = this.target * 4; this.dir = Math.sign(this.to - this.from) || this.dir;
+    this.dur = tripT(Math.abs(this.to - this.from));
     this.mt = 0;
-    if (!this.motor && G.audio) this.motor = G.audio.loop('motor', { x: 24.5, y: this.y, z: 15.5 }, 0.0);
-    this.motor && this.motor.set(0.25, 0.5);
+    if (!this.motor && G.audio) this.motor = G.audio.loop('motor', { x: X, y: this.y, z: 15.5 }, 0.0);
   }
   playerInside(p) {
     return p.x > E.x0 && p.x < E.x1 && p.z > E.z0 && p.z < E.z1;
   }
+  // everybody with a body, and how big round
+  bodies() {
+    const out = [], p = G.player, pa = G.partner, mo = G.monster;
+    if (p && p.pos && G.state !== 'title') out.push({ b: p, r: p.r });
+    if (pa && pa.enabled && pa.pos) out.push({ b: pa, r: pa.r || 0.3 });
+    if (mo && mo.active && mo.spawned !== false) out.push({ b: mo, r: 0.45, mo: true });
+    return out;
+  }
+  // stood in this car (or in its doorway, at this floor)
+  aboard() { return this.bodies().filter(({ b }) => this.playerInside(b.pos) && Math.abs(b.pos.y - this.y) < 1).map((q) => q.b); }
+  // is there somebody where the doors go? (the light curtain between the two pairs of them: it sees whatever's in it, whoever it is)
+  blocked() {
+    for (const { b, r } of this.bodies()) if (Math.abs(b.pos.y - this.y) < 1 && Math.abs(b.pos.x - X) < HW + r * 0.5 && b.pos.z > 13.6 - r * 0.9 && b.pos.z < 13.78 + r * 0.9) return b;
+    return null;
+  }
+  // the leaves, pushed along towards where they're going: no jump in how fast they go, either way
+  drive(to, vmax, dt) {
+    const d = to - this.doorT, v = Math.sign(d) * Math.min(vmax, Math.sqrt(2 * DOOR_A * 0.55 * Math.abs(d)) + 0.03), a = DOOR_A * 2 * dt;
+    this.doorV += clamp(v - this.doorV, -a, a); this.doorT = clamp(this.doorT + this.doorV * dt, 0, 1);
+    if (Math.abs(to - this.doorT) < 0.002) { this.doorT = to; this.doorV = 0; return true; }
+    return false;
+  }
   update(dt) {
-    const doorSpeed = 1 / 1.4;
-    const L = this.level;
-    const land = this.landing.get(L);
+    const A = G.audio, at = { x: X, y: this.y + 1, z: 13.65 };
+    if (this.target === undefined) this.target = null;
+    if (held() && this.state === 'idle' && !this.moving && this.level === 0) this.openDoors();
     if (this.state === 'opening') {
-      this.doorT = Math.min(1, this.doorT + dt * doorSpeed);
-      if (this.doorT >= 1) { this.state = 'open'; this.openTimer = 7; }
+      if (this.drive(1, OPEN_V, dt)) { this.state = 'open'; this.openTimer = this.soon ? SOON : this.dwell; }
     } else if (this.state === 'open') {
-      const p = G.player.pos;
-      const inDoor = Math.abs(p.x - 24.5) < 0.8 && p.z > 12.6 && p.z < 14.3 && Math.abs(p.y - this.y) < 1;
-      if (!inDoor && !held()) this.openTimer -= dt;
-      if (this.openTimer <= 0 || (this.target !== null && this.target !== L)) { this.state = 'closing'; G.audio && G.audio.play('elevDoor', { pos: { x: 24.5, y: this.y + 1, z: 13.6 }, vol: 0.8 }); }
+      if (held()) this.openTimer = DWELL;
+      else if (this.blocked()) this.openTimer = Math.max(this.openTimer, this.soon ? SOON : 1.5);
+      else this.openTimer -= dt;
+      if (this.openTimer <= 0) { this.state = 'closing'; this.soon = false; A && A.play('elevDoor', { pos: at, vol: 0.8 }); }
     } else if (this.state === 'closing') {
-      const p = G.player.pos;
-      const inDoor = Math.abs(p.x - 24.5) < 0.6 && p.z > 13.0 && p.z < 14.1 && Math.abs(p.y - this.y) < 1;
-      if (inDoor) { this.state = 'opening'; }
-      else {
-        this.doorT = Math.max(0, this.doorT - dt * doorSpeed);
-        if (this.doorT <= 0) { this.state = 'idle'; if (this.target !== null && this.target !== L) this.startMove(); else this.target = null; }
-      }
+      if (held() || this.blocked()) this.openDoors(AGAIN);
+      else if (this.drive(0, SHUT_V, dt)) { this.state = 'idle'; this.rest = REST; A && A.play('elevShut', { pos: at, vol: 0.9 }); }
     } else if (this.state === 'moving') {
       this.mt += dt;
-      const t = clamp(this.mt / this.dur, 0, 1);
-      this.y = this.from + (this.to - this.from) * easeInOut(t);
+      const D = Math.abs(this.to - this.from), t = this.mt * tripT(D) / (this.dur || 1); // (dur: a run saved on the old, quicker lift finishes its trip)
+      this.y = this.from + Math.sign(this.to - this.from) * tripAt(D, t);
       const lv = Math.round(this.y / 4);
       if (lv !== this.shownLevel) { this.shownLevel = lv; this.drawInd(held() ? 'HOLD' : floorName(lv)); }
-      if (t >= 1) {
-        this.y = this.to; this.level = this.target; this.moving = false; this.target = null;
+      if (t >= tripT(D)) {
+        this.y = this.to; this.level = Math.round(this.to / 4); this.moving = false; this.target = null; this.calls.delete(this.level);
         for (const b of this.buttons) if (b.L === this.level) b.lit = 0;
         const ld = this.landing.get(this.level); if (ld) ld.cmat.emissiveIntensity = 0;
-        this.motor && this.motor.set(0, 0.3);
         this.state = 'idle';
         this.openDoors();
         if (this.onArrive) this.onArrive(this.level);
       }
+    } else {
+      this.rest -= dt; if (this.calls.size && this.rest <= 0) { this.target = this.next(); this.calls.delete(this.target); this.startMove(); }
     }
-    if (this.motor) this.motor.move({ x: 24.5, y: this.y + 1, z: 15.5 });
-    // animate doors
-    const o = easeInOut(this.doorT);
-    for (const d of this.cdoors) d.m.position.x = 24.5 + d.s * (0.25 + o * 0.47);
-    for (const [lv, ld] of this.landing) {
-      const op = lv === this.level && !this.moving ? o : 0;
-      ld.open = op;
-      // prised a little way apart from inside the shaft (or the hall) by something that came through
-      const pr = Math.max(op, (ld.pry || 0) * 0.42);
-      for (const d of ld.panels) d.m.position.x = 24.5 + d.s * (0.25 + pr * 0.47);
-    }
-    this.car.position.y = this.y;
-    this.fixture.pos.set(24.5, this.y + 2.2, 15.5);
-    for (const b of this.buttons) {
+    // the motor as hard as it's working, and the rollers as fast as the doors go
+    const v = this.moving ? Math.abs(this.y - (this.y0 ?? this.y)) / Math.max(dt, 1e-3) / SPEED : 0; this.y0 = this.y;
+    if (this.motor) { this.motor.move({ x: X, y: this.y + 1, z: 15.5 }); const w = this.moving ? 0.1 + 0.15 * Math.min(1, v) : 0; if (w !== this.motorW) { this.motorW = w; this.motor.set(w, 0.15); } }
+    const dv = Math.round(Math.abs(this.doorV) / 0.3 * 20) / 20;
+    if (dv && !this.rollers && A) this.rollers = A.loop('liftDoors', at, 0);
+    if (this.rollers) { this.rollers.move(at); if (dv !== this.rollV) { this.rollV = dv; this.rollers.set(Math.min(1, dv) * 0.5, 0.06); } }
+    this.pose();
+    for (const b of [...this.buttons, ...this.dbtns]) {
       if (b.flash > 0) { b.flash -= dt; b.mat.emissiveIntensity = Math.sin(b.flash * 30) > 0 ? 1.2 : 0; }
       else b.mat.emissiveIntensity = b.lit ? 1.4 : 0;
     }
+    for (const b of this.dbtns) b.lit = Math.max(0, b.lit - dt);
+  }
+  // everything where it is
+  pose() {
+    for (const d of this.cdoors) d.m.position.x = X + d.s * (LEAF / 2 + this.doorT * TRAVEL);
+    for (const [lv, ld] of this.landing) {
+      const op = lv === this.level && !this.moving ? this.doorT : 0;
+      ld.open = op;
+      // prised a little way apart from inside the shaft (or the hall) by something that came through
+      const pr = Math.max(op, (ld.pry || 0) * 0.42);
+      for (const d of ld.panels) d.m.position.x = X + d.s * (LEAF / 2 + pr * TRAVEL);
+    }
+    this.car.position.y = this.y;
+    this.fixture.pos.set(X, this.y + 2.2, 15.5);
   }
   // zone
   ground() { return this.y; }
   collide(x, z, r) {
-    const open = this.doorT > 0.8 && !this.moving;
-    x = clamp(x, E.x0 + r, E.x1 - r);
-    if (!(open && x > 24 + r * 0.6 && x < 25 - r * 0.6)) z = Math.max(z, E.z0 + r);
-    else if (z < E.z0 + r) x = clamp(x, 24 + r * 0.9, 25 - r * 0.9);
-    z = Math.min(z, E.z1 - r);
+    x = clamp(x, E.x0 + r, E.x1 - r); z = Math.min(z, E.z1 - r);
+    if (z >= E.z0 + r) return [x, z];
+    // at the front: the wall, and as much of the doors as is across
+    const h = this.gap();
+    if (h < r) return [x, E.z0 + r];
+    for (let k = 0; k < 3; k++) { [x, z] = pushBox(x, z, r, E.x0 - 1, 13.61, X - h, E.z0); [x, z] = pushBox(x, z, r, X + h, 13.61, E.x1 + 1, E.z0); }
     return [x, z];
   }
+}
+// The map leaves one cell of the core's wall for the lift. The rest of a real one's width is cut out of the wall either side, with the wall
+// over it kept: before the floor's walls are made (floor.js)
+export function cutOpening(g) {
+  if (g.ch(24, 13) !== 'E') return;
+  for (let sx = Math.round((X - HW) * SUB); sx < Math.round((X + HW) * SUB); sx++) g.setSub(sx, 13 * SUB + 2, K.DOOR, [[DH, g.ceil]], { mv: 0, occ: true });
 }

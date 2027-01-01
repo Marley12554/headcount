@@ -15,6 +15,7 @@ import { inFoot } from '../world/world.js';
 import { STAIRS, nearestStair } from '../world/mapdraw.js';
 import { startOutsideLook, doOutsideLook } from './clydeoutside.js';
 import { followYou, wayOpts, stepOff } from './clydefollow.js';
+import { liftStep, takeLift } from './clydelift.js';
 import { Danger, wireDanger } from './clydedanger.js';
 import { ClydeMap } from './clydemap.js';
 import { told, whereYouAre, noticeYou, heardYouSpeak, withYou, youAsKnown, findYou, lookAgain, offDoorway } from './clydefind.js';
@@ -786,7 +787,7 @@ export class Partner {
     this.pos.set(x, y, z); this.yaw = yaw; this.vel.set(0, 0);
     this.zone = this.zoneAt();
     if (this.zone) { const c = this.zone.collide(x, z, this.r, y); this.pos.x = c[0]; this.pos.z = c[1]; this.pos.y = this.zone.ground(c[0], c[1], y); }
-    this.path = null; this.stuckT = 0; this.way = null; this.outR = null; this.outStand = null; this.stand = null;
+    this.path = null; this.stuckT = 0; this.way = null; this.trip = null; this.outR = null; this.outStand = null; this.stand = null;
   }
   // You were caught and you're back at the side door. It isn't: it's where it was, and it decides for itself.
   // If the thing is right by it, it stays hidden until it's gone; otherwise it makes its way to you, wary of where
@@ -845,6 +846,7 @@ export class Partner {
     if (!this.route && this.replanT > G.t) { this.lookSweep = Math.sin((this.replanT - G.t) * 4.5) * 1.1; return this.idle(dt, false); }
     if (!this.route) {
       this.lookSweep = 0; this.route = planRoute({ level: lvl, x: this.pos.x, z: this.pos.z, inStair: here.kind === 'stair' }, this.seekTo, wayOpts(this)); this.ri = 0;
+      if (here.kind === 'floor' && takeLift(this, this.seekTo.level, this.seekTo)) { this.route = null; return this.idle(dt, false); }
       this.offStairs = false; if (!this.route && here.kind === 'stair') { this.route = stepOff(this, here.stair); this.offStairs = !!this.route; }
       // it hasn't found the stairs here: it looks for them
       if (!this.route && here.kind === 'floor') { const o = this.explore(null, null, dt, { run: this.tense < 0.3 }); if (o) return o; }
@@ -1034,11 +1036,14 @@ export class Partner {
       if (this.closeUntil && G.t > this.closeUntil && this.mode === 'follow') { this.closeUntil = 0; this.searchCool = 4; if (this.tense < 0.3) this.say('closeEnd'); }
       if (this.pauseT > 0) this.pauseT -= dt;
       if (this.pendingSeek && G.t > this.pendingSeek.t && this.tense < 0.15 && (this.mode === 'wait' || this.mode === 'hide')) { this.pendingSeek = null; this.hideHere = false; this.startSeek(this.youAt, 'seekYou'); }
-      if (this.mode === 'flee') intent = this.doFlee(dt);
+      if (this.mode === 'flee' && this.trip && this.onFloor) this.trip = null;
+      const ride = this.zone && this.zone.kind === 'elev' || this.trip && (this.mode === 'follow' || this.mode === 'seek') ? this.onFloor && this.mode === 'follow' && this.danger.keepOff(dt, this.tense > 0.3) || liftStep(this, dt) : null;
+      if (ride) { intent = ride; this.moving = Math.abs(ride.mx) + Math.abs(ride.mz) > 0.05; }
+      else if (this.mode === 'flee') intent = this.doFlee(dt);
       else if (this.pauseT > 0 && (this.mode === 'follow' || this.mode === 'check')) intent = this.hold(dt, this.tense > 0.6);
       else if (this.mode === 'follow') intent = this.doFollow(dt);
       else if (this.mode === 'seek') intent = this.doSeek(dt);
-      if (this.mode === 'wait') intent = this.doWait(dt);
+      if (ride) { /* (as above) */ } else if (this.mode === 'wait') intent = this.doWait(dt);
       else if (this.mode === 'hide') intent = this.doHide(dt);
       else if (this.mode === 'watch') intent = this.doWatch(dt);
       else if (this.mode === 'lead') intent = this.doLead(dt);
