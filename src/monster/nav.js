@@ -368,6 +368,8 @@ export class Nav {
       this.pry(w.level, clamp(this.pryT / 1.3, 0, 1));
       b.speed = 0;
       if (!this.prying) { this.prying = true; emit('mon:door', { x: LANDING[0], y: w.level * 4 + 1, z: 13.4, how: 'pry' }); if (G.audio) G.audio.play('pry', { pos: { x: LANDING[0], y: w.level * 4 + 1, z: 13.4 }, vol: 0.6, through: true }); }
+      // (the car's come to stand in its way since it set off: it isn't going in there only to wait under it)
+      const up = this.where === 'floor' && el && !el.moving && this.legs.slice(this.li).find((q) => q.climb); if (up && el.y > Math.min(up.y, mo.pos.y) - 2.6 && el.y < Math.max(up.y, mo.pos.y) + 2.6) { this.pryT = 0; this.prying = false; this.pryHold = 0; this.pry(w.level, 0); this.k.carBlockT = G.t; this.note('the car is in the way'); this.legs = this.planLegs(this.dest); this.li = 0; this.legPath = null; return !!this.legs; }
       if (this.pryT > 1.4) { this.pryT = 0; this.prying = false; this.pryHold = 1.2; this.li++; }
       return true;
     }
