@@ -100,7 +100,7 @@ const T = {
     const r = await ev(() => {
       const G = __G, mo = G.monster, B = mo.brain, H = G.hiding; let n = 0, got = 0, ends = [], far = [];
       for (const s of H.spots) { const g = G.world.floors.get(s.level).grid, f = s.front, c = mo.candidates(s.level).all.find((c, i) => i % 3 === n % 3 && Math.hypot(c[0] - f.x, c[1] - f.z) > 2.5 && Math.hypot(c[0] - f.x, c[1] - f.z) < 7 && !g.losBlocked(c[0], 1.6, c[1], f.x, 1.2, f.z)); if (!c) continue;
-        fresh(s.level, f.x, f.z, s.yaw); s.broken = false; put(s.level, ...[...mo.candidates(s.level).all].sort((a, b) => Math.hypot(b[0] - f.x, b[1] - f.z) - Math.hypot(a[0] - f.x, a[1] - f.z))[0], 0); if (!H.enter(s)) continue; G.game.sim(1.2);
+        fresh(s.level, f.x, f.z, s.yaw); s.broken = false; put(s.level, ...[...mo.candidates(s.level).all].sort((a, b) => Math.hypot(b[0] - f.x, b[1] - f.z) - Math.hypot(a[0] - f.x, a[1] - f.z))[0], 0); if (!H.enter(s)) continue; G.game.sim(2.6);
         put(s.level, c[0], c[1], Math.atan2(f.x - c[0], f.z - c[1])); B.setPlan('patrol', 'test', { force: true, pause: 60 }); n++; H.leave(); let t = 0; while (t < 6 && B.plan !== 'hunt' && mo.state !== 'kill') { G.game.sim(1 / 30); t += 1 / 30; } if (B.plan === 'hunt' || mo.state === 'kill') got++; if (H.inside) H.release(); }
       return { n, got };
     });

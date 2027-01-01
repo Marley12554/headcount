@@ -85,7 +85,7 @@ export function enter(s) {
   s.uses = (s.uses || 0) + 1; HIDING.n = (HIDING.n || 0) + 1;
   p.lockMove = true; p.tucked = true; p.vel.set(0, 0); p.speed = 0; HIDING.light = !!(G.flashlight && G.flashlight.on);
   const mv = wayIn(s, p, slow ? 1.12 : hurry ? 0.84 : 1), snd = [...mv.sounds]; HIDING.dur = mv.dur; HIDING.move = null;
-  G.noise(s.mid.x, s.y, s.mid.z, slow ? 3 : hurry ? 9 : 4.5, 'hide');
+  G.noise(s.mid.x, s.y, s.mid.z, slow ? 3 : hurry ? (s.door ? 16 : 7) : 4.5, 'hide');
   emit('hide:enter', { spot: s, dur: mv.dur });
   p.camAnim = (dt) => {
     const t = HIDING.t += dt; play(s, mv, t, snd, hurry);

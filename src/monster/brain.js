@@ -164,6 +164,8 @@ export class Brain extends Nav {
   heard(n) {
     const K = this.k, partner = n.src === 'partner', nStair = inStairXZ(n.x, n.z) && n.kind !== 'door', b = K.belief, d = Math.hypot(n.x - this.mo.pos.x, n.z - this.mo.pos.z);
     if (this.plan === 'hunt' && (this.vis || partner || this.k.saw)) return;
+    // right behind you, and that was a door banged shut on somebody: it knows which (in slowly, or under something with no door, there's nothing much to hear)
+    if (n.kind === 'hide' && this.plan === 'hunt' && HIDING.inside && HIDING.inside.door && n.r > 8 && G.t - this.lastSee < 3) return this.sawIn(HIDING.inside);
     if (K.dull.some((q) => q.kind === n.kind && q.level === n.level && Math.hypot(q.x - n.x, q.z - n.z) < 3.5 && G.t - q.t < 90)) return;
     if (b && b.kind === 'seen' && G.t - b.t < 0.5) return;        // a fresh sighting outweighs a sound
     if (b && b.kind === 'heard' && G.t - b.t < 2 && n.r < (b.loud || 0) * 0.5) return; // and a loud one a faint one
@@ -191,7 +193,7 @@ export class Brain extends Nav {
   // you're getting into a hiding place. If it can see you doing it (or could a moment ago), it knows which one
   wentIn(spot) {
     const mo = this.mo, K = this.k; if (!mo.active || !spot) return;
-    if (this.vis && (this.seen > 0.5 || this.plan === 'hunt') || (this.enc && G.t - this.lastSee < 0.4)) return this.sawIn(spot);
+    if (this.vis && (this.seen > 0.5 || this.plan === 'hunt') || (this.enc && G.t - this.lastSee < KEEPS)) return this.sawIn(spot);
     // the same one again and again, right by it: that isn't hiding
     if (mo.level === spot.level && Math.hypot(spot.front.x - mo.pos.x, spot.front.z - mo.pos.z) < 7 && G.t - (K.spotN[spot.id] ?? -99) < 20 && ['search', 'investigate', 'hunt'].includes(this.plan)) return this.sawIn(spot);
     K.spotN[spot.id] = G.t;
