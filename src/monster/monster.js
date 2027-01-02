@@ -254,7 +254,7 @@ export class Monster {
     const pa = G.partner; if (!pa || !pa.enabled || !pa.alive || pa.dead || pa.seizedBy || ['kill', 'take', 'carry'].includes(this.state) || !pa.zone || G.state !== 'play') return;
     const where = this.brain.where, pz = placeOf(pa.pos, pa.zone), same = where === 'floor' ? pz.where === 'floor' && pz.level === this.level : where === 'stair' && pa.zone.kind === 'stair'; if (!same || Math.abs(pa.pos.y - this.pos.y) > 1.2) return;
     const B = this.brain, dx = pa.pos.x - this.pos.x, dz = pa.pos.z - this.pos.z, d = Math.hypot(dx, dz), r = 0.66, fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), ahead = (dx * fx + dz * fz) / (d || 1);
-    if (d > 1.15 || this.blockedTo(pa.pos)) return;
+    if (d > 1.15 || pa.nook && pa.nook.st === 'in' || this.blockedTo(pa.pos)) return;
     // (a step further off, and only what's in front of it: that's the grab. You nearer still, and in reach: you first)
     const p = G.player, dy = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z), yz = placeOf(p.pos, p.zone), you = yz.where === 'floor' && yz.level === this.level && !inSafe(p) && G.hiding.state === 'out' && dy < d + 0.5;
     if (where === 'floor' && pa.huntable(this.level) && !you && !B.rip && ahead > 0.1 && G.t > (B.k.tookT ?? -999) + 60) { this.takePartner(pa); return; }
@@ -274,7 +274,9 @@ export class Monster {
     p.fear = damp(p.fear || 0, target, target > (p.fear || 0) ? 3 : 0.6, dt);
   }
   takePartner(pa) {
-    const den = this.brain.pd.den && this.body.k.den > 0.25 ? this.brain.pd.den : null; this.brain.onKill('clyde'); this.setState('take', { kind: 'take', pa, held: false }); if (den) { const h = pa.headPos(tv3).y - pa.pos.y; this.haulFrom(den, pa.pos, h); this.enc.h = h; }
+    const hid = pa.nook ? pa.nook.s : null, den = this.brain.pd.den && this.body.k.den > 0.25 ? this.brain.pd.den : null; this.brain.onKill('clyde'); this.setState('take', { kind: 'take', pa, held: false });
+    if (hid) Object.assign(this.enc, { pre: 0.34, drag: { x0: pa.pos.x, z0: pa.pos.z, x: hid.front.x, z: hid.front.z, yaw0: pa.yaw } }); // (hauled out of it first, as you are)
+    if (den) { const h = pa.headPos(tv3).y - pa.pos.y; this.haulFrom(den, pa.pos, h); this.enc.h = h; }
     pa.seized(this);
     emit('mon:grab', { who: 'clyde' });
   }
@@ -288,6 +290,7 @@ export class Monster {
   // head torn off, the rest of him dropped. Then it goes straight back to looking for you
   doTake(dt) {
     const e = this.enc, b = this.body, pa = e.pa, t = this.t - (e.pre || 0);
+    if (t < 0 && e.drag) { const D = e.drag, u = smooth(1 + t / e.pre), dx = this.pos.x - pa.pos.x, dz = this.pos.z - pa.pos.z; pa.pos.x = lerp(D.x0, D.x, u); pa.pos.z = lerp(D.z0, D.z, u); b.speed = 0; b.gait = 'walk'; this.yaw = Math.atan2(-dx, -dz); const h = pa.headPos(new THREE.Vector3()), d = Math.hypot(dx, dz) || 1; b.look.copy(h); b.lookW = 1; for (const a of b.arms) { a.mode = 'ik'; a.grip = Math.min(1, (a.grip || 0) + dt * 6); this.reach(a, h, dx / d, dz / d, dz / d, -dx / d, 0.34, 0.08, 0.24, 0.82, 0.26, 0.0); } return; }
     if (t < 0) { this.haul(pa.pos, () => {}, e.h); b.look.copy(pa.headPos(tv3)); b.lookW = 1; return; }
     b.speed = 0; b.gait = 'walk';
     const dx = this.pos.x - pa.pos.x, dz = this.pos.z - pa.pos.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;

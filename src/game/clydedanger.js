@@ -12,6 +12,7 @@ import { G } from './state.js';
 import { on } from './events.js';
 import { told } from './clydefind.js';
 import { hears, placeOf, placeAt } from './carry.js';
+import { getIn } from './clydehide.js';
 
 const CARRY = { run: 34, lunge: 34, walk: 19, stalk: 10 };       // m its steps carry in the open, by how it's moving
 const QUIET = [11, 17];                                          // s of hearing nothing before he believes it
@@ -55,7 +56,10 @@ export class Danger {
     this.start(e.who);
   }
   start(who) {
-    const pa = this.pa; if (this.on || G.state !== 'play') return; if (G.t < (this.heedT ?? -1) && who !== 'clyde') { const m = this.it(); if (!m || dist(m, pa.pos) > 5) return; } if (pa.mode === 'flee' || pa.mode === 'hide' || pa.hideHere) { /* already seeing to it */ }
+    const pa = this.pa; if (this.on || G.state !== 'play') return;
+    // (shut in somewhere, or on his way in: there he stays, and not a sound)
+    if (pa.nook && pa.nook.st !== 'out going') { this.lie(this.low && this.low.told); pa.setMode('wait'); pa.hideHere = true; return; }
+    if (G.t < (this.heedT ?? -1) && who !== 'clyde') { const m = this.it(); if (!m || dist(m, pa.pos) > 5) return; } if (pa.mode === 'flee' || pa.mode === 'hide' || pa.hideHere) { /* already seeing to it */ }
     pa.coverFailed = []; this.on = true; this.low = null; this.goal = null; this.planT = 0; this.t0 = G.t; this.was = null; void who;
     pa.endCheckQuiet(); pa.resumeSeek = null; pa.fleeUrgent = true; pa.setMode('flee'); pa.fleeT = 0; pa.fleeGoal = null; pa.pauseT = 0; pa.mapT = 0;
     // (once for each time it comes. Whether he'd shouted the time before has nothing to do with it)
@@ -68,7 +72,7 @@ export class Danger {
   // somewhere to go to ground: away from it, not past it, and not where you are
   pickCover() {
     const pa = this.pa, m = this.it(), y = this.you();
-    return pa.findCover({ from: m, clear: m ? 7 : 0, avoid: y ? { x: y.x, z: y.z, r: 5.5 } : null });
+    return pa.findCover({ from: m, clear: m ? 7 : 0, avoid: y ? { x: y.x, z: y.z, r: 5.5 } : null, own: true });
   }
   // one frame of getting away
   escape(dt) {
@@ -82,14 +86,16 @@ export class Danger {
       this.goal.cover = !!c;
     }
     const g = this.goal, dg = dist(g, me);
+    // (you got to it first, or it's in bits)
+    if (g.spot && (g.spot.taken || g.spot.broken || G.hiding.inside === g.spot)) { this.goal = null; this.planT = 0; return pa.idle(dt, false); }
     // as good as there (something's in the way of the last foot of it), or getting nowhere
     if (!this.was || dist(this.was, me) > 0.35) this.was = { x: me.x, z: me.z, t: G.t };
-    if (G.t - this.was.t > 0.8 && G.t - this.t0 > 1) { if (dg < 1.1) { this.down(); return pa.idle(dt, true); } if (G.t - this.was.t > 1.6) { (pa.coverFailed = pa.coverFailed || []).push(g); this.goal = null; this.was = null; this.planT = 0; return pa.idle(dt, false); } }
+    if (G.t - this.was.t > 0.8 && G.t - this.t0 > 1) { if (dg < (g.spot ? 0.45 : 1.1)) { this.down(g, near); return pa.idle(dt, true); } if (G.t - this.was.t > 1.6) { (pa.coverFailed = pa.coverFailed || []).push(g); this.goal = null; this.was = null; this.planT = 0; return pa.idle(dt, false); } }
     if (G.t - this.t0 > 22) { this.down(); return pa.idle(dt, true); }
-    return pa.pathTo(g.x, g.z, dt, { run: dg > 2.5 || near < 8, crouch: dg < 1.4 && near > 6 && g.cover, stop: 0.4, onArrive: (ok) => {
+    return pa.pathTo(g.x, g.z, dt, { run: dg > 2.5 || near < 8, crouch: dg < 1.4 && near > 6 && g.cover && !g.spot, stop: g.spot ? 0.2 : 0.4, exact: !!g.spot, onArrive: (ok) => {
       if (ok === false) { (pa.coverFailed = pa.coverFailed || []).push(g); this.goal = null; this.planT = 0; return; }
       if (!g.cover && m && dist(m, pa.pos) < 14 && G.t - m.t < 3) { this.goal = null; this.planT = 0; return; } // (still right behind him: on)
-      this.down();
+      this.down(g, near);
     } });
   }
   toward(m) { const pa = this.pa, g = this.goal, a = Math.hypot(g.x - pa.pos.x, g.z - pa.pos.z) || 1, b = dist(m, pa.pos) || 1; return ((g.x - pa.pos.x) * (m.x - pa.pos.x) + (g.z - pa.pos.z) * (m.z - pa.pos.z)) / (a * b) > 0.5; }
@@ -105,7 +111,9 @@ export class Danger {
   past(P, m, r = 3.2) { const pa = this.pa; for (const q of P) if (Math.hypot(q[0] - pa.pos.x, q[1] - pa.pos.z) > 0.9 && Math.hypot(q[0] - m.x, q[1] - m.z) < r) return true; return false; }
   // in a stairwell when it kicks off: if it's in there with him he gets out of its way, otherwise he stays where he is, low
   lowOnStairs(dt) { this.down(); return this.pa.idle(dt, true); }
-  down() { const pa = this.pa; this.on = false; this.goal = null; this.low = { t: G.t, need: rr(...QUIET) }; pa.setMode('wait'); pa.hideHere = true; }
+  down(g = null, near = 99) { const pa = this.pa; this.on = false; this.goal = null; if (g && g.spot) getIn(pa, g.spot, near < 12); pa.setMode('wait'); pa.hideHere = true; this.lie(false); }
+  // lying low, from now. told: you asked him to, so it's a while whatever he hears, and as long as you're hiding too
+  lie(told) { this.low = { t: G.t, need: rr(...QUIET), told: !!told }; }
   // every time he takes stock (a few times a second)
   think(dt) {
     const pa = this.pa, H = G.hiding, p = G.player; if (!this.up) { this.on = false; this.low = null; return; }
@@ -115,11 +123,12 @@ export class Danger {
     if (!this.low) return;
     if (!pa.hideHere || pa.mode !== 'wait') { this.low = null; return; } // (you told him something else)
     // (its steps a good way off, on their own, don't keep him down for ever: half a minute of nothing nearer, and he goes)
-    const seenAgo = pa.mem && pa.mem.kind === 'seen' ? G.t - pa.mem.t : 1e9, near = Math.min(G.t - (this.nearT ?? -1e9), seenAgo), ago = near > 26 && G.t - this.low.t > 20 ? near : Math.min(G.t - (this.last ? this.last.t : -1e9), seenAgo);
+    const seenAgo = pa.mem && pa.mem.kind === 'seen' ? G.t - pa.mem.t : 1e9, near = Math.min(G.t - (this.nearT ?? -1e9), seenAgo), ago = near > 26 && G.t - this.low.t > (this.low.told ? 100 : 20) ? near : Math.min(G.t - (this.last ? this.last.t : -1e9), seenAgo);
     // it's coming his way and he's as good as found: off again
     const m = pa.threatAt(); if (m && pa.seeing && dist(m, pa.pos) < 5 && G.monster.prey === 'clyde') { this.start('clyde'); return; }
     this.draw(H, p); if (!this.low) return;
-    if (ago > this.low.need) {
+    const o = this.low; if (o.told && (G.t - o.t < (o.out ? 1.5 : 25) || this.youHid && H && H.state !== 'out' && G.t - o.t < 150)) return;
+    if (ago > (o.out ? Math.min(7, o.need) : o.need)) {
       this.low = null; pa.hideHere = false; pa.wasScared = false; const y = this.you(), L = pa.lastSawP;
       if (this.youHid && dist(this.youHid.at, pa.pos) < 9) { pa.setMode('follow'); pa.say('allClear'); }
       else if (L && G.t - L.t < 400 && !(L.level === pa.level && dist(L, pa.pos) < 4)) pa.startSeek(this.youHid ? { ...this.youHid.at, level: this.youHid.level } : L, null);
@@ -128,7 +137,7 @@ export class Danger {
   }
   // it's nosing about where he knows you're hiding, and he's well away, with somewhere else to go: he gives it something else to think about
   draw(H, p) {
-    const pa = this.pa, y = this.youHid; if (!y || !H || H.state !== 'in' || G.t - this.drewT < DRAW_COOL || G.t - this.low.t < 5 || !this.last || G.t - this.last.t > 2.5 || !pa.onFloor || y.level !== pa.level) return; void p;
+    const pa = this.pa, y = this.youHid; if (pa.nook || !y || !H || H.state !== 'in' || G.t - this.drewT < DRAW_COOL || G.t - this.low.t < 5 || !this.last || G.t - this.last.t > 2.5 || !pa.onFloor || y.level !== pa.level) return; void p;
     if (this.thought === G.monster.encounter) return; const m = this.last; if (dist(m, y.at) > 7.5 || dist(m, pa.pos) < 11 || dist(y.at, pa.pos) < 9) return;
     this.thought = G.monster.encounter; if (Math.random() < 0.45) return; // (he doesn't always have it in him)
     const to = pa.findCover({ from: m, clear: 9, avoid: { x: pa.pos.x, z: pa.pos.z, r: 7 } }); if (!to) return;
@@ -163,6 +172,6 @@ export function wireDanger() {
   on('hide:enter', to((d, e) => { const pa = d.pa, s = e.spot, L = pa.lastSawP; if (!s || !d.up || !L || G.t - L.t > 0.6) return; d.youHid = { t: G.t, level: s.level, at: s.front || s.at, spot: s }; }));
   // (he knows where you were, and he hears you getting out of it: no need to go looking)
   // (or he didn't know, and hears a door go or somebody getting up: that's you, or he'd have heard more than that)
-  on('hide:leave', to((d, e) => { const y = d.youHid, pa = d.pa, s = e.spot; if (!d.up) return; if (y && y.level === pa.level && dist(y.at, pa.pos) < 11 || s && s.front && d.hear({ x: s.front.x, y: s.y, z: s.front.z, level: s.level }, 12) > 0.08) told(pa); }));
+  on('hide:leave', to((d, e) => { const y = d.youHid, pa = d.pa, s = e.spot; if (!d.up) return; if (s && s.front && d.low && (d.hear({ x: s.front.x, y: s.y, z: s.front.z, level: s.level }, 12) > 0.05 || y && y.level === pa.level)) d.low.out = true; if (y && y.level === pa.level && dist(y.at, pa.pos) < 11 || s && s.front && d.hear({ x: s.front.x, y: s.y, z: s.front.z, level: s.level }, 12) > 0.08) told(pa); }));
   on('hide:out', to((d) => { if (d.pa.lastSawP && G.t - d.pa.lastSawP.t < 1) d.youHid = null; }));
 }

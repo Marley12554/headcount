@@ -118,7 +118,7 @@ export function kneeHide(floor, g, k) {
   const n = (v) => Math.round(v * 10);
   return hide(floor, {
     id: k.id || `d${floor.level}:${n(x)},${n(z)}`, kind: 'desk', mat: 'cloth', front: { x: F.x, z: F.z }, at: { x: A.x, y: 0, z: A.z }, eye, yaw: wrap(rot), inYaw: wrap(rot + Math.PI), outYaw: wrap(rot),
-    door: false, top: top + 0.04, open: d / 2 + az, bias: 0.45, reach: 2.3, obj, low: see ? { eye: gap - 0.06, fwd: 0.18 } : null, look: { range: see ? 2.85 : 1.3, up: 0.35, down: 0.55, lean: Math.min(0.1, (x1 - x0) / 2 - 0.2) },
+    door: false, span: x1 - x0, top: top + 0.04, open: d / 2 + az, bias: 0.45, reach: 2.3, obj, low: see ? { eye: gap - 0.06, fwd: 0.18 } : null, look: { range: see ? 2.85 : 1.3, up: 0.35, down: 0.55, lean: Math.min(0.1, (x1 - x0) / 2 - 0.2) },
     hit: boxOf(at, -k.w / 2, -d / 2, k.w / 2, d / 2, 0.04, top + 0.05),
   });
 }

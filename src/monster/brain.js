@@ -44,6 +44,7 @@ export class Brain extends Nav {
       kills: [],
       dull: [],                  // sounds it went to and found nothing behind: the same again there is ignored a while
       saw: null,                 // the hiding place it saw you get into {id, t}
+      sawHim: null,              // and Clyde, the same
       spotN: {},                 // hiding places it has heard someone get into: id -> when
       contactT: null,            // when it last had anything to do with you
       reliefT: 0,                // until when it keeps off the floor you're on (it has just been after you)
@@ -53,6 +54,7 @@ export class Brain extends Nav {
     this.enc = false;                     // it's after you: from when it sees you until it gives up
     this.log = [];
     on('hide:enter', ({ spot }) => this.wentIn(spot));
+    on('clyde:hide', ({ spot }) => this.himIn(spot));
   }
   info() {
     const b = this.k.belief;
@@ -113,6 +115,7 @@ export class Brain extends Nav {
       const pa = G.partner, can = play && pa && pa.active !== false && pa.huntable && mo.level !== null && pa.huntable(mo.level);
       const Ta = can ? this.sight(pa.pos, pa.zone, { light: pa.lightOn, crouch: pa.crouching }) : 0;
       this.seenPa = clamp(this.seenPa + (Ta > 0 ? st / (Ta * 1.6) : -st / 1.6), 0, 1); this.seePa = Ta > 0 && this.seenPa >= 1;
+      if (this.seePa) { this.lastSeePa = G.t; if (pa.nook && pa.nook.st === 'in going') this.himIn(pa.nook.s); }
       if (this.seePa && !this.seeP && !(this.plan === 'hunt' && this.prey() === p)) this.believe({ who: 'partner', where: 'floor', level: mo.level, x: pa.pos.x, y: pa.pos.y, z: pa.pos.z, kind: 'seen', vx: pa.vel ? pa.vel.x : 0, vz: pa.vel ? pa.vel.y : 0 });
       this.traces();
     }
@@ -163,6 +166,7 @@ export class Brain extends Nav {
   }
   heard(n) {
     const K = this.k, partner = n.src === 'partner', nStair = inStairXZ(n.x, n.z) && n.kind !== 'door', b = K.belief, d = Math.hypot(n.x - this.mo.pos.x, n.z - this.mo.pos.z);
+    if (partner && n.kind === 'hide' && this.plan === 'hunt' && this.mo.prey === 'clyde' && G.partner.nook && G.partner.nook.s.door && n.r > 8 && G.t - (this.lastSeePa ?? -99) < 3) return this.himIn(G.partner.nook.s, true); // (the same with him)
     if (this.plan === 'hunt' && (this.vis || partner || this.k.saw)) return;
     // right behind you, and that was a door banged shut on somebody: it knows which (in slowly, or under something with no door, there's nothing much to hear)
     if (n.kind === 'hide' && this.plan === 'hunt' && HIDING.inside && HIDING.inside.door && n.r > 8 && G.t - this.lastSee < 3) return this.sawIn(HIDING.inside);
@@ -203,6 +207,15 @@ export class Brain extends Nav {
     this.k.saw = { id: spot.id, t: G.t }; this.note('saw them get in: ' + spot.id);
     if (this.plan !== 'hunt') this.hunt('player', 'it saw where they hid'); else { this.legs = null; this.pd.reT = 0; }
   }
+  // Clyde getting into one: what goes for you goes for him
+  himIn(spot, heard = false) {
+    const mo = this.mo, K = this.k; if (!mo.active || !spot || K.sawHim && K.sawHim.id === spot.id) return;
+    if (!heard && !this.seePa && !(this.plan === 'hunt' && mo.prey === 'clyde' && G.t - (this.lastSeePa ?? -99) < KEEPS)) return;
+    if (G.t < (K.tookT ?? -999) + 60 || this.plan === 'hunt' && mo.prey !== 'clyde') return; // (it has just had him, or it's after you)
+    K.sawHim = { id: spot.id, t: G.t }; this.note('saw Clyde get in: ' + spot.id);
+    if (this.plan !== 'hunt') this.hunt('clyde', 'it saw where Clyde hid'); else { this.legs = null; this.pd.reT = 0; }
+  }
+  himSpot() { const q = this.k.sawHim, n = G.partner && G.partner.nook; return q && n && n.s.id === q.id && n.st !== 'out going' ? n.s : null; }
   sawSpot() { const s = this.k.saw; return s ? HIDING.spots.find((q) => q.id === s.id) || null : null; }
 
   // ================= deciding =================
@@ -235,7 +248,7 @@ export class Brain extends Nav {
   // the more often it has had you, the longer it's gone for after (someone who's stuck needs the time, not another scare)
   ease() { return 1 + 0.18 * Math.min(5, G.deaths || 0); }
   giveUp(why) {
-    const K = this.k, mo = this.mo, was = this.enc; this.enc = false; mo.prey = null; K.saw = null; K.belief = null; K.contactT = G.t; this.seen = 0;
+    const K = this.k, mo = this.mo, was = this.enc; this.enc = false; mo.prey = null; K.saw = null; K.sawHim = null; K.belief = null; K.contactT = G.t; this.seen = 0;
     if (was) { K.reliefT = G.t + rand(170, 240) * this.ease(); K.deafT = G.t + 75; emit('mon:giveup', this.at()); }
     this.setPlan('patrol', why, { force: true, leave: was });
   }
@@ -444,20 +457,16 @@ export class Brain extends Nav {
     if (pd.den && isP) return this.doDen(dt);
     if (this.lunge) return this.doLunge(dt);
     // you turn up while it's after him: you're the one it wants
-    if (!isP && this.seeP) { mo.prey = 'player'; pd.reT = 0; pd.t0 = G.t; return; }
+    if (!isP && this.seeP && !this.rip) { mo.prey = 'player'; K.sawHim = null; pd.reT = 0; pd.t0 = G.t; return; }
+    // it saw which one he got into
+    const his = isP ? null : this.himSpot(); if (!isP && this.rip) return this.doRip(dt); if (!isP && K.sawHim && !his) K.sawHim = null;
+    if (his) { if (G.t - K.sawHim.t > 14 || !this.toRip(dt, his)) { K.sawHim = null; this.lost('he got away'); } return; }
     if (!isP && (!prey.huntable || mo.level === null || !prey.huntable(mo.level) || G.t - pd.t0 > 9)) return this.lost('he got away');
     const spot = isP ? this.sawSpot() : null, d = Math.hypot(prey.pos.x - mo.pos.x, prey.pos.z - mo.pos.z), dy = Math.abs(prey.pos.y - mo.pos.y), vis = isP ? this.vis : this.seePa;
     if (spot && !(HIDING.inside === spot && HIDING.state !== 'leaving') && (this.vis || G.t - K.saw.t > 14)) K.saw = null; // (out again: after you)
     if (this.rip) return this.doRip(dt);
     if (spot && K.saw) {
-      if (HIDING.state === 'in' || !this.vis) {
-        const st = this.ripFrom(spot);
-        // (there, or as near as it's going to get: it has come for you, and it isn't going to stand about outside)
-        const far = mo.level === spot.level ? Math.hypot(st.x - mo.pos.x, st.z - mo.pos.z) : 9; pd.atIt = far < 1.6 ? (pd.atIt || 0) + dt : 0;
-        if (far < 0.5 || far < 0.9 && this.legs && this.arrived() || pd.atIt > 1.6 && !mo.doorWait) { this.rip = { t: 0, spot }; return this.doRip(dt); }
-        if (!this.legs || this.arrived() || (pd.reT -= dt) <= 0) { pd.reT = 0.6; if (!this.go({ where: 'floor', level: spot.level, x: st.x, z: st.z }, { speed: this.speed(), stopAt: 0.3, run: true })) { K.saw = null; return; } }
-        this.goOpts.speed = this.speed() * (Math.hypot(spot.front.x - mo.pos.x, spot.front.z - mo.pos.z) < 3 ? 0.6 : 1); this.walk(dt); return;
-      }
+      if (HIDING.state === 'in' || !this.vis) { if (!this.toRip(dt, spot)) K.saw = null; return; }
     }
     // (Clyde in its way: monster.js, solidHim)
     // you're on the way down, or half way on to it: it leans out through the open gate and has you
@@ -569,7 +578,7 @@ export class Brain extends Nav {
     this.giveUp('it can not get in there'); K.reliefT = G.t + rand(60, 90); K.deafT = Math.max(K.deafT || 0, G.t + 45); this.pd.brisk = true;
   }
   speed() { const T = G.tune || {}, pd = this.pd, k = this.plan === 'hunt' && pd.first && pd.dur < 1 ? lerp(0.5, 1, clamp((this.planT - pd.dur) / 0.7, 0, 1)) : 1; return k * (T.huntSpeed || SPEED.chase) * (this.mo.level === ROOF ? 0.9 : this.mo.level === EXEC ? 0.955 : 1); }
-  lost(why) { const b = this.k.belief; this.k.saw = null; this.rip = null; this.setPlan('search', why, { force: true, from: b ? b.t : G.t, b: b && { ...b } }); }
+  lost(why) { const b = this.k.belief; this.k.saw = null; this.k.sawHim = null; this.rip = null; this.setPlan('search', why, { force: true, from: b ? b.t : G.t, b: b && { ...b } }); }
   // the last couple of metres, all at once. It goes where you were when it went: step out of the way and it's past you
   doLunge(dt) {
     const mo = this.mo, L = this.lunge, bd = mo.body, prey = L.prey, p = G.player, dx = prey.pos.x - mo.pos.x, dz = prey.pos.z - mo.pos.z, d = Math.hypot(dx, dz) || 1;
@@ -582,6 +591,15 @@ export class Brain extends Nav {
     mo.move(L.ux / l * sp * dt, L.uz / l * sp * dt); mo.yaw = dampAngle(mo.yaw, Math.atan2(L.ux, L.uz), 12, dt); bd.speed = sp;
     if (L.t > 0.5 || Math.hypot(mo.pos.x - x0, mo.pos.z - z0) < sp * dt * 0.3) { end(); bd.speed = 2; mo.waitT = 0.25; }
   }
+  // up to a hiding place it knows somebody's in, and at it. false: no way there
+  toRip(dt, spot) {
+    const mo = this.mo, pd = this.pd, st = this.ripFrom(spot);
+    // (there, or as near as it's going to get: it has come for you, and it isn't going to stand about outside)
+    const far = mo.level === spot.level ? Math.hypot(st.x - mo.pos.x, st.z - mo.pos.z) : 9; pd.atIt = far < 1.6 ? (pd.atIt || 0) + dt : 0;
+    if (far < 0.5 || far < 0.9 && this.legs && this.arrived() || pd.atIt > 1.6 && !mo.doorWait) { this.rip = { t: 0, spot }; this.doRip(dt); return true; }
+    if (!this.legs || this.arrived() || (pd.reT = (pd.reT || 0) - dt) <= 0) { pd.reT = 0.6; if (!this.go({ where: 'floor', level: spot.level, x: st.x, z: st.z }, { speed: this.speed(), stopAt: 0.3, run: true })) return false; }
+    this.goOpts.speed = this.speed() * (Math.hypot(spot.front.x - mo.pos.x, spot.front.z - mo.pos.z) < 3 ? 0.6 : 1); this.walk(dt); return true;
+  }
   // where it stands to get at a hiding place: back from it by the length of its neck, as far as there's floor
   ripFrom(s) {
     if (s.ripAt) return s.ripAt; const g = G.world.floors.get(s.level).grid, ux = s.front.x - s.at.x, uz = s.front.z - s.at.z, l = Math.hypot(ux, uz) || 1; let b = { x: s.front.x, z: s.front.z };
@@ -593,9 +611,10 @@ export class Brain extends Nav {
     const mo = this.mo, R = this.rip, s = R.spot, p = G.player, bd = mo.body; R.t += dt;
     this.stand(dt, 14); mo.yaw = dampAngle(mo.yaw, Math.atan2(s.at.x - mo.pos.x, s.at.z - mo.pos.z), 12, dt); bd.rip = clamp(R.t / 0.3, 0, 1); this.encShake = 0.01;
     if (!R.go && R.t > 0.3) { R.go = true; emit('mon:rip', { spot: s }); if (s.burst) s.burst(); }
-    if (HIDING.inside !== s && R.t < 0.3 && this.vis) { this.rip = null; bd.rip = 0; this.k.saw = null; this.pd.reT = 0; return; }
+    if (mo.prey !== 'clyde' && HIDING.inside !== s && R.t < 0.3 && this.vis) { this.rip = null; bd.rip = 0; this.k.saw = null; this.pd.reT = 0; return; }
     if (R.t < 0.62) return;
-    this.rip = null; bd.rip = 0; this.k.saw = null;
+    this.rip = null; bd.rip = 0; this.k.saw = null; this.k.sawHim = null;
+    const pa = G.partner; if (mo.prey === 'clyde' && pa && pa.nook && pa.nook.s === s && pa.alive && !pa.dead && G.state === 'play') { mo.takePartner(pa); return; }
     if (HIDING.inside === s && G.state === 'play') mo.kill(); else { this.pd.reT = 0; if (!this.vis) this.lost('nobody in there'); }
   }
 
@@ -622,7 +641,7 @@ export class Brain extends Nav {
   }
   // you came back (at your checkpoint). It knows nothing of that: it was busy where it took you
   afterRespawn(ck) {
-    const K = this.k; K.belief = null; K.saw = null; this.seen = 0; this.vis = this.seeP = false; this.enc = false; this.mo.prey = null; K.contactT = G.t + 30; K.reliefT = G.t + rand(200, 270) * this.ease(); this.fedUntil = G.t + 105; K.deafT = G.t + 135; K.floorSeen.clear(); { const L = this.lastAt ? this.lastAt.level : this.mo.level; if (L !== null && L !== undefined) (K.floorDone || (K.floorDone = new Map())).set(L, G.t); }
+    const K = this.k; K.belief = null; K.saw = null; K.sawHim = null; this.seen = 0; this.vis = this.seeP = false; this.enc = false; this.mo.prey = null; K.contactT = G.t + 30; K.reliefT = G.t + rand(200, 270) * this.ease(); this.fedUntil = G.t + 105; K.deafT = G.t + 135; K.floorSeen.clear(); { const L = this.lastAt ? this.lastAt.level : this.mo.level; if (L !== null && L !== undefined) (K.floorDone || (K.floorDone = new Map())).set(L, G.t); }
     this.setPlan('fed', 'it has had you', { force: true, at: this.lastAt || { x: this.mo.pos.x, z: this.mo.pos.z }, alsoAway: ck ? { level: ck.L, x: ck.x, z: ck.z } : null });
   }
   // it has just taken Clyde. If you're about it goes on looking for you

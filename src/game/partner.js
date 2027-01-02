@@ -18,6 +18,7 @@ import { sheetAt } from '../world/drape.js';
 import { followYou, wayOpts, stepOff } from './clydefollow.js';
 import { liftStep, takeLift, offSill, rideLook } from './clydelift.js';
 import { Danger, wireDanger } from './clydedanger.js';
+import { pickHide, getIn, putIn, nookStep, nookLift, posed, dropNook, knownOf } from './clydehide.js';
 import { ClydeMap } from './clydemap.js';
 import { told, whereYouAre, noticeYou, heardYouSpeak, withYou, youAsKnown, findYou, lookAgain, offDoorway } from './clydefind.js';
 import { stairLeadWanted, startStairLead, doStairLead } from './clydestairs.js';
@@ -65,6 +66,8 @@ const LINES = {
   wait: ['I\'ll stay here.', 'Fine, I\'ll wait.', 'I\'ll keep watch.', 'Okay. Don\'t be long.'],
   hide: ['Okay, hiding.', 'I\'ll be quiet.', 'Good idea.'],
   hideNo: ['There\'s nowhere to hide here.', 'Hide where?'],
+  // you want the one he's in
+  hideYours: ['Okay, okay, get in.', 'You take it.', 'Go, get in.'],
   check: ['I\'ll take a look.', 'Okay, I\'ll check.', 'Give me a second.'],
   checkNo: ['Check where?', 'Where? Point at it.'],
   checkFar: ['I can\'t get there from here.', 'I can\'t do that from here.'],
@@ -454,6 +457,8 @@ export class Partner {
     // (bent over in a low gap it stays square: turned to look at you, his hand swung out through the frame)
     this.torso.rotation.y = (this.headYaw * 0.3 + Math.sin(G.t * 0.31) * 0.03 * st) * (1 - dl);
     this.head.rotation.y = this.headYaw * 0.7; this.head.rotation.x = this.headPitch + dk * 0.7; this.head.rotation.z = this.headRoll || 0;
+    for (const L of this.legs) L.hip.rotation.z = 0;
+    posed(this); // (shut in somewhere: clydehide.js)
     // mood on the chest light: calm blue, tense amber
     const m = this.mats;
     m.led.emissive.setRGB(lerp(0.44, 1.0, this.tense), lerp(0.7, 0.55, this.tense), lerp(1.0, 0.12, this.tense));
@@ -724,8 +729,9 @@ export class Partner {
     if (id === 'hide') {
       this.coverFailed = []; this.hideTries = 0;
       this.hideAvoided = false;
-      const spot = this.onFloor ? this.findCover() : null;
-      if (!spot) { this.say('hideNo', { now: true }); this.setMode('wait'); this.hideHere = true; return; }
+      if (this.nook && this.nook.st !== 'out going') { this.hideTold = G.t; this.setMode('wait'); this.hideHere = true; this.danger.lie(true); return; } // (he's in one already)
+      const spot = this.onFloor ? this.findCover() : null; this.hideTold = G.t;
+      if (!spot) { this.say('hideNo', { now: true }); this.lowByYou(); return; }
       this.setMode('hide'); this.goal = spot; this.path = null;
       this.say(spot.ok ? 'hideSame' : this.hideAvoided ? 'hideNotThere' : 'hide', { now: true });
       return;
@@ -783,7 +789,7 @@ export class Partner {
   // ================= start, respawn, being caught =================
   enable(on) {
     this.enabled = !!on;
-    if (!on) { this.root.visible = false; this.spot.intensity = 0; return; }
+    if (!on) { dropNook(this); this.root.visible = false; this.spot.intensity = 0; return; }
     this.alive = true; this.dead = false;
     const p = G.player, side = 1.15;
     // beside you, at your right shoulder
@@ -793,6 +799,7 @@ export class Partner {
     this.reactT = 25 + Math.random() * 20;
   }
   place(x, y, z, yaw) {
+    dropNook(this);
     this.pos.set(x, y, z); this.yaw = yaw; this.vel.set(0, 0);
     this.zone = this.zoneAt();
     if (this.zone) { const c = this.zone.collide(x, z, this.r, y); this.pos.x = c[0]; this.pos.z = c[1]; this.pos.y = this.zone.ground(c[0], c[1], y); }
@@ -948,9 +955,10 @@ export class Partner {
     return null;
   }
   huntable(level) {
+    if (this.nook && this.nook.st === 'in') return false; // (out of sight, shut in: monster/brain.js, himIn)
     return this.enabled && this.alive && !this.seizedBy && G.state === 'play' && (this.onFloor ? this.level === level : this.zone && this.zone.kind === 'elev' && Math.round(this.pos.y / 4) === level && !G.world.elev.moving && G.world.elev.doorT >= 0.5);
   }
-  seized(mo) { this.seizedBy = mo; this.danger.reset(); this.cur = null; this.talkQ = []; this.ui.talk.classList.remove('show'); this.closeWheel(false); }
+  seized(mo) { dropNook(this); this.seizedBy = mo; this.danger.reset(); this.cur = null; this.talkQ = []; this.ui.talk.classList.remove('show'); this.closeWheel(false); }
   // it's gone: the lights in it go out and it falls where it was taken
   // the lights in it go out
   lightsOut() {
@@ -1039,6 +1047,12 @@ export class Partner {
     this.map.look(dt);
     this.sense(dt);
     this.runPending();
+    // getting into a hiding place, in it, or getting out: that's all he's doing (clydehide.js)
+    if (this.nook && nookStep(this, dt)) {
+      this.zone = this.zoneAt(); this.updateLook(dt); this.animate(dt); this.updateLight(dt);
+      this.root.position.copy(this.pos); this.root.position.y += nookLift(this); this.root.rotation.set(0, this.yaw, 0); this.root.visible = this.visibleNow() && !this.inFace();
+      this.updateTalk(dt); this.updateMarks(dt); return;
+    }
     let intent = { mx: 0, mz: 0, crouch: false, run: false };
     if (G.state === 'play') {
       // Stay close runs out after a while, and it says so
@@ -1826,12 +1840,11 @@ export class Partner {
     this.side = best; this.sideK = best.m; this.stuckT = 0; this.path = null; // (and the way on worked out afresh from there)
     return this.sidestep(tx, tz, crouch);
   }
-  // somewhere out of the way near it: tight against walls and furniture, away from doorways, reachable
-  // how far it is on foot to everywhere within max metres of him, in 1/25 m: one spread out from where he stands. Not through a door
-  // that's locked, and not past the thing (from): nearer it than he is now he won't go. d is 0 where he can't get to
-  spread(g, locked, from, max) {
-    const r = Math.ceil(max / SS), w = 2 * r + 1, d = this.reachD && this.reachD.length === w * w ? this.reachD.fill(0) : (this.reachD = new Uint16Array(w * w)), X = Math.floor(this.pos.x / SS) - r, Z = Math.floor(this.pos.z / SS) - r;
-    const near = locked.filter((q) => Math.hypot(q.mid.x - this.pos.x, q.mid.z - this.pos.z) < max + 1), B = Array.from({ length: 8 }, () => []), top = max * 25; let c = 1, left = 1;
+  // how far it is on foot to everywhere within max metres of a point (at), in 1/25 m: one spread out from there, into d. Not through
+  // those doors, and not past the thing (from): nearer it than that he won't go. d is 0 where there's no getting to
+  spread(g, locked, from, max, at, d) {
+    const r = Math.ceil(max / SS), w = 2 * r + 1, X = Math.floor(at.x / SS) - r, Z = Math.floor(at.z / SS) - r;
+    const near = locked.filter((q) => Math.hypot(q.mid.x - at.x, q.mid.z - at.z) < max + 1), B = Array.from({ length: 8 }, () => []), top = max * 25; let c = 1, left = 1;
     const off = (i) => { const x = (X + i % w + 0.5) * SS, z = (Z + ((i / w) | 0) + 0.5) * SS; return from ? (x - from.x) ** 2 + (z - from.z) ** 2 : 1e9; };
     d[r * w + r] = 1; B[1].push(r * w + r);
     for (; left && c < top; c++) { const q = B[c & 7]; for (let k = 0; k < q.length; k++) { const i = q[k]; left--; if (d[i] !== c) continue; const x = i % w, z = (i / w) | 0, o = off(i);
@@ -1841,63 +1854,45 @@ export class Partner {
         d[j] = n; B[n & 7].push(j); left++; } } q.length = 0; }
     return { d, w, r };
   }
-  // opt: { from: where it is, clear: at least this far from it, avoid: {x, z, r} }
-  findCover(opt = {}) {
-    const g = this.kg, fy = this.zone.floor.y;
-    const sx0 = Math.floor(this.pos.x / SS), sz0 = Math.floor(this.pos.z / SS);
-    let best = null, bs = -1e9; const cands = [];
-    const R = 70; // subcells, 14 m
-    const locked = [...this.doors()].filter((d) => d.lock && !d.isOpen), far = this.spread(g, locked, opt.from, 18), fw = far.w;
-    for (let dz = -R; dz <= R; dz += 3) for (let dx = -R; dx <= R; dx += 3) {
-      const sx = sx0 + dx, sz = sz0 + dz;
-      if (!g.navOk(sx, sz)) continue;
-      const way = far.d[(dz + far.r) * fw + dx + far.r]; if (!way) continue; // (nowhere he can get to)
-      const c = g.clear[g.si(sx, sz)];
-      if (c === undefined || c < 1.7 || c > 4) continue;
-      const x = (sx + 0.5) * SS, z = (sz + 0.5) * SS, d = Math.hypot(x - this.pos.x, z - this.pos.z);
-      if (d > 14 || way * 0.04 > Math.min(18, d * 3 + 3)) continue;
-      if (opt.from && opt.clear && Math.hypot(opt.from.x - x, opt.from.z - z) < opt.clear) continue;
-      if (opt.avoid && Math.hypot(opt.avoid.x - x, opt.avoid.z - z) < opt.avoid.r) continue;
-      if (G.hiding && G.hiding.spots.some((h) => h.level === this.level && h.front && Math.hypot(h.front.x - x, h.front.z - z) < 1.2)) continue; // (not in front of somewhere you might want)
-      // how closed in: of eight directions, how many hit something within a metre and a half
-      let shut = 0;
-      for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; if (g.losBlocked(x, 0.6, z, x + Math.cos(a) * 1.5, 0.6, z + Math.sin(a) * 1.5)) shut++; }
-      let nearDoor = false;
-      for (const dd of this.doors()) if (Math.hypot(dd.mid.x - x, dd.mid.z - z) < 1.6) nearDoor = true;
-      const s = shut * 1.0 - d * 0.18 - (nearDoor ? 4 : 0) + (opt.from ? Math.min(12, Math.hypot(opt.from.x - x, opt.from.z - z)) * 0.3 - (Math.hypot(opt.from.x - x, opt.from.z - z) < way * 0.04 + 2 ? 8 : 0) : 0); // (it'd be there first)
-      // (a nook with things round it on three sides or more; failing that, against a wall or a big piece of
-      // furniture, out of the open)
-      // what happened the last times it hid near here: it found us there (never again), it walked past (good)
-      const hv = this.memory.hideVerdict(this.level, x, z);
-      if (hv.bad) { this.hideAvoided = true; continue; }
-      if (shut >= 2) cands.push({ x, z, s: s + (shut >= 3 ? 10 : 0) + hv.ok * 4, ok: hv.ok });
-    }
-    void fy; void best; void bs;
-    // the best few it can actually get to: a path there, not much longer than the straight line, and not
-    // through a door that's locked (or a spot it already failed to reach)
-    cands.sort((a, b) => b.s - a.s);
-    let tries = 0;
-    for (const c of cands) {
-      if (this.coverFailed && this.coverFailed.some((f) => Math.hypot(f.x - c.x, f.z - c.z) < 1)) continue;
-      if (++tries > 5) break;
-      if (g.findPath(this.pos.x, this.pos.z, c.x, c.z, 40000)) return { x: c.x, z: c.z, ok: c.ok };
-    }
-    return null;
+  // opt: { from: where it is, clear: at least this far from it, avoid: {x, z, r}, own: nobody told him to }: clydehide.js
+  findCover(opt = {}) { return this.onFloor ? pickHide(this, opt) : null; }
+  // nowhere worth the name: down low, by you if you're there, and the thing isn't
+  lowByYou() {
+    const p = G.player, d = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z), w = this.onFloor && p.zone === this.zone && withYou(this) && d > 1.8 && d < 12 && !knownOf(this) ? this.kg.nearestWalkable(p.pos.x + (this.pos.x - p.pos.x) / d * 1.1, p.pos.z + (this.pos.z - p.pos.z) / d * 1.1, 0.8) : null;
+    if (w) { this.setMode('hide'); this.goal = { x: (w[0] + 0.5) * SS, z: (w[1] + 0.5) * SS, last: true }; } else this.hidden();
   }
+  // he's where he's going to be, down and quiet, till it's quiet out there or you say so
+  hidden() { this.setMode('wait'); this.hideHere = true; this.goal = null; this.danger.lie(true); }
   doHide(dt) {
     const g = this.goal;
     if (!this.onFloor) { this.mode = 'wait'; this.hideHere = true; return this.idle(dt, true); }
     if (!g) return this.idle(dt, true);
-    const dg = Math.hypot(g.x - this.pos.x, g.z - this.pos.z);
+    const dg = Math.hypot(g.x - this.pos.x, g.z - this.pos.z), p = G.player;
+    // somebody else has it now (you, most likely)
+    if (g.spot && (g.spot.taken || g.spot.broken || G.hiding.inside === g.spot)) return this.hideElse(g, dt);
+    if (!g.was || dg < g.was - 0.12) { g.was = dg; g.wasT = G.t; }
+    // (getting nowhere: as good as there will do, down behind something; else another)
+    if (G.t - g.wasT > (g.spot && Math.hypot(p.pos.x - g.x, p.pos.z - g.z) < 0.7 ? 2.2 : 1.6) && !(this.doorWaitT > 0) && !this.peek) { if (!g.spot && dg < 0.7) { this.hidden(); return this.idle(dt, true); } if (g.spot && dg < 0.45 && getIn(this, g.spot)) return this.slipIn(dt); return this.hideElse(g, dt); }
+    const near = knownOf(this), loud = near && Math.hypot(near.x - this.pos.x, near.z - this.pos.z) < 14; // (not at a run with it in earshot)
     // it goes low for the last couple of metres
-    return this.pathTo(g.x, g.z, dt, { crouch: dg < 2, stop: 0.35, run: this.tense < 0.6 && dg > 3, onArrive: (ok) => {
-      if (ok !== false) { this.mode = 'wait'; this.hideHere = true; this.goal = null; return; }
-      // couldn't get there: the next best place, twice more, then where it stands
-      (this.coverFailed = this.coverFailed || []).push(g); this.hideTries = (this.hideTries || 0) + 1;
-      const next = this.hideTries < 3 ? this.findCover() : null;
-      if (next) { this.goal = next; this.path = null; return; }
-      this.say('hideNo'); this.mode = 'wait'; this.hideHere = true; this.goal = null;
+    return this.pathTo(g.x, g.z, dt, { crouch: !g.spot && dg < 2, stop: g.spot ? 0.2 : 0.3, exact: true, run: !loud && this.tense < 0.6 && dg > 3, onArrive: (ok) => {
+      if (ok === false) { this.hideElse(g, dt); return; }
+      if (g.spot) { if (getIn(this, g.spot)) this.slipIn(dt); else this.hideElse(g, dt); return; }
+      this.hidden();
     } });
+  }
+  // in one already, as he was when the game was saved
+  putIn(id) { return putIn(this, id); }
+  // (tests: straight into that one from in front of it)
+  tryIn(s) { if (!getIn(this, s)) return false; this.hidden(); return true; }
+  // in he goes, and there he stays
+  slipIn(dt) { this.hidden(); return this.idle(dt, false); }
+  // couldn't get there, or it's taken: the next best place, a few times over, then where he stands
+  hideElse(g, dt) {
+    (this.coverFailed = this.coverFailed || []).push(g); this.hideTries = (this.hideTries || 0) + 1; this.path = null;
+    const next = this.hideTries < 4 && !g.last ? this.findCover() : null;
+    if (next) this.goal = next; else { if (!g.last) this.say('hideNo'); this.hidden(); }
+    return this.idle(dt, true);
   }
   // what you're looking at: a door your view is on (the nearest to the middle of your view, as far as the view
   // goes), else the spot your view reaches, however far down a corridor that is

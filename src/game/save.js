@@ -127,13 +127,15 @@ function monster(all = doors()) {
   };
 }
 const CLYDE = ['deadT', 'reactT', 'stillSaidT', 'behindT', 'hintT', 'proT', 'reunionT', 'apartSaid', 'askedWhat', 'warnedCalm', 'balkSaid', 'gagDone', 'searchCool', 'seekSaidCareful', 'suggested', 'floorL', 'floorT', 'shareCool', 'peekSaidT'];
+// lying low: the place he's in (or nearly), where he'd come out of it, and whether you told him to
+const hidOf = (c) => { const n = c.nook && c.nook.st !== 'out going' ? c.nook.s : null, d = c.danger; return !c.dead && !c.seizedBy && (n || c.hideHere) ? { id: n ? n.id : undefined, f: n ? [r2(n.front.x), r2(n.front.z)] : undefined, told: d.low && d.low.told ? 1 : 0, for: d.low ? r2(G.t - d.low.t) : 0 } : undefined; };
 function clyde(all) {
   const c = G.partner; if (!c || !c.enabled) return null;
   const set = (s) => (s ? [...s].map((d) => nameOf(all, d)).filter(Boolean) : []), num = {};
   for (const k of CLYDE) if (['number', 'boolean', 'string'].includes(typeof c[k]) && c[k] === c[k]) num[k] = c[k];
   return {
     x: r2(c.pos.x), y: r2(c.pos.y), z: r2(c.pos.z), yaw: r2(c.yaw), dead: !!c.dead || !!c.seizedBy, // (in its hands: that's him gone)
-    wait: c.mode === 'wait' && !c.hideHere, num, line: { ...c.lastLine },
+    wait: c.mode === 'wait' && !c.hideHere, hid: hidOf(c), num, line: { ...c.lastLine },
     map: c.map.save(), you: c.u && Number.isFinite(c.u.x) ? { x: r2(c.u.x), y: r2(c.u.y), z: r2(c.u.z) } : null, // what he has found of the place, and where he thinks you are
     ev: c.memory.ev.slice(-80), been: c.been ? [...c.been] : [], locked: set(c.lockedDoors), tried: set(c.triedDoors), diedAt: c.diedAt || null, lastSawP: c.lastSawP || null,
     marks: (c.marks || []).filter((m) => m.kind === 'danger').map((m) => ({ x: r2(m.x), y: r2(m.y), z: r2(m.z), level: m.level, t: m.t })),
@@ -369,6 +371,8 @@ function putClyde(c, all) {
   pa.u = y ? { x: y.x, y: y.y, z: y.z, zone: c.map ? G.world.zoneFor({ x: y.x, y: y.y, z: y.z }, G.world.ext.zone) : p.zone, vx: 0, vz: 0, speed: 0, t: G.t - 5, how: 'guess' } : null; pa.find = null;
   { const H = G.hiding, q = H && H.state !== 'out' && H.inside; if (pa.u && q && q.front && Math.hypot(pa.u.x - q.at.x, pa.u.z - q.at.z) < 1.6 && Math.abs(pa.u.y - q.y) < 1) { pa.u.x = q.front.x; pa.u.z = q.front.z; } } // (you're in a hiding place he knows of: he goes to the front of it. Older saves had him going to the inside, which nobody can)
   if (c.dead) { pa.lightsOut(); pa.alive = false; pa.dead = true; pa.mode = 'gone'; pa.dropV = 0; pa.lift = 0; pa.fallT = 0.98; pa.deadT = c.num.deadT || 0; return; }
-  if (c.wait) pa.setMode('wait');
+  // (that one's gone since, or torn open: he's on the floor by it, low)
+  if (c.hid) { if (c.hid.f && c.hid.f.every(Number.isFinite)) { pa.place(c.hid.f[0], c.y, c.hid.f[1], c.yaw); if (c.hid.id) pa.putIn(c.hid.id); } pa.setMode('wait'); pa.hideHere = true; pa.danger.lie(!!c.hid.told); pa.danger.low.t = G.t - (+c.hid.for || 0); }
+  else if (c.wait) pa.setMode('wait');
   else pa.setMode('follow');
 }

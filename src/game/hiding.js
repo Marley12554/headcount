@@ -5,7 +5,7 @@
 // a place: { id, kind, level, front: {x, z} (the floor right outside: you go in and come out from here, and it stands here),
 //   at: {x, y, z} (your feet), eye (height of your eyes in there), yaw (the way you look out), door (it has one that can be
 //   torn open), look: { range, up, down, lean }, set(k) (its door: 0 shut .. 1 open), rest (how far open it stands on its own),
-//   taken ('clyde' while he's in it), broken (torn open once: no use to anybody) }
+//   taken ('clyde' while he's in it, or on his way in or out: clydehide.js), broken (torn open once: no use to anybody) }
 import * as THREE from 'three';
 import { G } from './state.js';
 import { input } from './input.js';
@@ -13,9 +13,10 @@ import { emit } from './events.js';
 import { outline } from './outline.js';
 import { keep } from './save.js';
 import { wayIn, wayOut, stow } from './hidemoves.js';
+import { giveUp } from './clydehide.js';
 import { clamp, lerp, damp, smooth, angDiff } from '../util.js';
 
-export const HIDING = { spots: [], inside: null, state: 'out', t: 0, dur: 0, k: 0, release, enter, leave, update, can, swing }; // state: 'out' | 'entering' | 'in' | 'leaving'
+export const HIDING = { spots: [], inside: null, state: 'out', t: 0, dur: 0, k: 0, release, enter, leave, update, can }; // state: 'out' | 'entering' | 'in' | 'leaving'
 G.hiding = HIDING;
 export const spotsOn = (level) => HIDING.spots.filter((s) => s.level === level);
 // out of sight altogether: shut in, and not on the way in or out
@@ -61,7 +62,7 @@ function boxHit(h, y, e, d) {
 // could you get in, right now?
 export function can(s) {
   const p = G.player, mo = G.monster;
-  if (HIDING.state !== 'out' || s.broken || s.taken || s.tearing || G.state !== 'play' || !p || p.camAnim || p.lockMove || G.atWork) return false;
+  if (HIDING.state !== 'out' || s.broken || s.tearing || G.state !== 'play' || !p || p.camAnim || p.lockMove || G.atWork) return false;
   return !(mo && ['kill', 'carry', 'take'].includes(mo.state));
 }
 
@@ -75,6 +76,9 @@ const sound = (s, what, hard) => {
 
 export function enter(s) {
   if (!can(s)) return false;
+  // (Clyde's in it: he gets out of it for you, and in you go)
+  if (s.taken) { if (G.partner && G.partner.nook && G.partner.nook.s === s) { giveUp(G.partner, s); HIDING.next = { s, t: 0 }; return true; } s.taken = null; }
+  HIDING.next = null;
   const p = G.player, slow = p.crouching, hurry = p.speed > 3;
   Object.assign(HIDING, { inside: s, state: 'entering', t: 0 });
   s.uses = (s.uses || 0) + 1; HIDING.n = (HIDING.n || 0) + 1;
@@ -155,23 +159,22 @@ function burst(s) {
 }
 function wreck(s) { s.broken = true; s.tearing = 0; s.want = null; if (s.set) s.set(s.k = 1.12); if (s.tilt) s.tilt(1); }
 
-// somebody else (Clyde) opening one and shutting it: open to 1, hold, and back
-export function swing(s, sec = 0.9, hard = false) { if (s.broken || s.tearing || HIDING.inside === s) return; s.swing = { t: 0, sec }; sound(s, 'Open', hard); }
+// the sound of somebody else (Clyde) at it
+export const latch = (s, what, hard = false) => sound(s, what, hard);
 
 let fill = null; const _r = new THREE.Vector3();
 export function update(dt) {
-  const p = G.player, s = HIDING.inside;
+  const p = G.player, s = HIDING.inside, N = HIDING.next;
+  // (waiting for Clyde to be out of the one you want. You've walked off, or something else has happened: never mind)
+  if (N) { if ((N.t += dt) > 2.5 || !p || Math.hypot(p.pos.x - N.s.front.x, p.pos.z - N.s.front.z) > 1.9 || !can(N.s)) HIDING.next = null; else if (!N.s.taken) enter(N.s); }
   for (const q of HIDING.spots) {
     if (q.small && p) { const near = Math.abs(p.pos.y - q.y) < 3 && Math.hypot(p.pos.x - q.mid.x, p.pos.z - q.mid.z) < 9; if (near !== q.near) { q.near = near; for (const m of q.small) m.visible = near; } }
     if (q.tearing) {
       q.tearing += dt; const u = clamp(q.tearing / 0.33, 0, 1);
       q.set(lerp(q.k0, 1.12, u * u * (3 - 2 * u)) + (u < 1 ? Math.sin(u * 50) * 0.02 : 0)); if (q.tilt) q.tilt(clamp((u - 0.4) / 0.6, 0, 1));
       if (u >= 1) wreck(q);
-    } else if (q.swing) {
-      q.swing.t += dt; const u = clamp(q.swing.t / q.swing.sec, 0, 1); q.set && q.set(q.k = lerp(q.rest, 1, Math.sin(u * Math.PI)));
-      if (u >= 1) { q.swing = null; q.want = q.rest; sound(q, 'Shut', false); }
     } else if (q.want !== null && q.set) {
-      q.k += clamp(q.want - q.k, -1.6 * dt, 1.6 * dt); q.set(q.k); if (Math.abs(q.k - q.want) < 1e-3) q.want = null;
+      q.k += clamp(q.want - q.k, -(q.rate || 1.6) * dt, (q.rate || 1.6) * dt); q.set(q.k); if (Math.abs(q.k - q.want) < 1e-3) q.want = null;
     }
   }
   if (HIDING.state === 'in') {
