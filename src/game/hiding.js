@@ -184,7 +184,7 @@ export function update(dt) {
     if (s.low) { const b = smooth(clamp((Math.abs(off) - 1.25) / 0.9, 0, 1)); p.forced = lerp(s.eye, s.low.eye, b); p.pos.x += Math.sin(s.yaw) * -s.low.fwd * b; p.pos.z += Math.cos(s.yaw) * -s.low.fwd * b; }
     if (!s.tearing && G.state === 'play' && !G.ui.reading && !G.ui.invOpen) {
       G.interact.target = outItem(s); G.ui.setReticle(0, 0);
-      if (HIDING.t > 0.3 && input.hit('KeyE')) leave();
+      if (HIDING.t > OUT_AT && input.hit('KeyE')) leave();
     }
   }
   // dark in there, and the more so for your own light being out: the picture closes in round the gap you see through
@@ -218,8 +218,8 @@ function shiver(dt, p) {
   const c = k * S.calm, [a, e, f] = S.n;
   h.y = c * (b * 0.011 + e * 0.004); h.x = c * a * 0.005; h.pitch = c * (b * 0.010 + e * 0.006); h.yaw = c * a * 0.006; h.roll = c * ((b - 0.4) * 0.007 + f * 0.006);
 }
-// (E's name shows for a moment the first few times, down out of the way; after that you know)
-const _out = { verb: 'Get out', radius: 0.12, low: true, use: () => leave(), quiet: () => HIDING.n > 3 || HIDING.t < 0.6 || HIDING.t > 4 };
+// (what E does in there, for as long as it would do it, down out of the way of what you see through)
+const OUT_AT = 0.3, _out = { verb: 'Exit', radius: 0.12, low: true, by: 'tbUse', use: () => leave(), quiet: () => HIDING.t <= OUT_AT };
 function outItem(s) { const a = G.player.yaw; _out.pos = _out.pos || new THREE.Vector3(); _out.pos.set(s.at.x - Math.sin(a) * 0.6, s.y + s.eye - 0.16, s.at.z - Math.cos(a) * 0.6); return _out; }
 
 // kept: the one you're in, and the ones it has torn open

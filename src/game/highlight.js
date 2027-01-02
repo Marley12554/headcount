@@ -107,6 +107,8 @@ export class Highlight {
     if (this.key) this.key.textContent = input.touchMode ? '' : 'E';
     el.classList.toggle('touchy', !!input.touchMode);
     const W = view.w, H = view.h, ew = el.offsetWidth || 120, eh = el.offsetHeight || 40, put = (x, y) => { el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; };
+    // (nothing in the world to point at, on a phone: beside the button that does it)
+    if (it.by && input.touchMode) { const q = $(it.by).getBoundingClientRect(); if (q.width) { put(q.left - 10 - ew, q.top + q.height / 2 - eh / 2); return; } }
     if (it.low) { put((W - ew) / 2, H * 0.86 - eh / 2); return; } // (nothing to point at: low down, out of the way)
     const r = this.rect(); if (!r) return;
     // beside it, never on it: to its right, or else its left, under it or over it, whichever first has the room (and it stays on the side
