@@ -1,10 +1,10 @@
 // "Hide": where does Clyde go? From many places on every floor, with the thing heard near, heard far off and not heard at all: how far,
 // how long, whether he went towards it, what of him shows, and whether it's a real hiding place. Then the rules round it.
-// usage: npm run dev && NO_DRAW=1 NO_TREES=1 CHROME_PATH=... node tools/clydehide.mjs [only=1,2] [floor=1] [n=12] [v=1]
+// usage: npm run dev && NO_DRAW=1 NO_TREES=1 CHROME_PATH=... node tools/clydehide.mjs [only=1,2,3,4] [floor=1] [n=12] [v=1]
 import { open } from './harness.mjs';
 const arg = (k, d) => { const a = process.argv.find((x) => x.startsWith(k + '=')); return a ? a.slice(k.length + 1) : d; }, only = arg('only', '').split(',').filter(Boolean).map(Number), run = (k) => !only.length || only.includes(k);
 const N = +arg('n', 12), floors = arg('floor', '-1,0,1,2').split(',').map(Number), V = arg('v', '');
-const { ev, close } = await open({ w: 320, h: 180, query: 'save' });
+const { ev, close, page } = await open({ w: 320, h: 180, query: 'save' });
 await ev(() => {
   window.requestAnimationFrame = () => 0;
   const G = __G, mo = G.monster, pa = G.partner; G.game.startHeadless(); G.game.powerOn(); G.setFlag('sealed'); pa.enable(true); mo.update = () => {}; mo.active = false; G.director.update = () => {};
@@ -23,6 +23,8 @@ await ev(() => {
   // one go. o: { L, P, C, M (the thing), gait, sec, all (he knows the floor) }
   window.go = (o) => {
     clean(o.L, o.P, o.yaw || 0, o.C, o.cyaw || 0); if (o.all) pa.map.learnAll(); if (o.open) for (const d of G.world.floors.get(o.L).doors) if (Math.hypot(d.mid.x - o.open[0], d.mid.z - o.open[1]) < 1) d.open(o.P[0], o.P[1], 1, true);
+    // (the way he'd have come there: with you from the lift, eyes open)
+    if (o.via) { const W = grid(o.L).findPath(...o.via, ...o.C, 60000) || []; let d = 9; for (let i = 1; i < W.length; i++) { const dx = W[i][0] - W[i - 1][0], dz = W[i][1] - W[i - 1][1], l = Math.hypot(dx, dz); for (let k = 0; k < l; k += 0.5) { d += 0.5; if (d < 2.5) continue; d = 0; pa.place(W[i - 1][0] + dx * k / l, o.L * 4, W[i - 1][1] + dz * k / l, Math.atan2(-dx, -dz)); for (let q = 0; q < 12; q++) pa.map.look(1 / 30); } } pa.place(o.C[0], o.L * 4, o.C[1], o.cyaw || 0); }
     for (let i = 0; i < 8; i++) { pa.yaw = (o.cyaw || 0) + i * 0.785; G.game.sim(0.15); } // (a look round)
     if (o.at) pa.place(o.C[0], o.L * 4, o.C[1], o.cyaw || 0);
     const R = room(o.L, pa.pos.x, pa.pos.z), hear = (t) => { if (!o.M) return; if (t === undefined || (hear.t = (hear.t || 0) - 1 / 30) <= 0) { hear.t = 0.62; step([o.L, ...o.M], o.gait || 'walk'); } };
@@ -44,7 +46,7 @@ if (run(2)) {
     const r = await ev(([L, n, k]) => { seed(L * 100 + n); const g = grid(L), f = G = __G.world.floors.get(L), R = Math.random; let P, C; const lift = near(L, 24.5, 12.4, 4) || near(L, 24, 20, 6);
       for (let i = 0; i < 400; i++) { P = near(L, 1.5 + R() * 45, 1.5 + R() * 40, 0.3); if (!P || !f.inside(...P) || !g.findPath(lift[0], lift[1], P[0], P[1], 60000)) { P = null; continue; } C = near(L, P[0] + R() * 3 - 1.5, P[1] + R() * 3 - 1.5, 0.6); if (C && Math.hypot(C[0] - P[0], C[1] - P[1]) > 0.8 && g.walkLine(...P, ...C)) break; C = null; }
       if (!P || !C) return null; let M = null; if (k !== 'none') for (let i = 0; i < 600; i++) { const m = near(L, P[0] + R() * 40 - 20, P[1] + R() * 40 - 20, 0.3); if (!m || !f.inside(...m)) continue; const d = Math.hypot(m[0] - P[0], m[1] - P[1]); if (k === 'near' ? d < 6 || d > 10 : d < 12 || d > 18) continue; if (!g.losBlocked(C[0], 1.5, C[1], m[0], 1.5, m[1])) continue; if (!g.findPath(m[0], m[1], P[0], P[1], 60000)) continue; M = m; break; }
-      if (k !== 'none' && !M) return null; return { ...go({ L, P, C, M, yaw: R() * 6, cyaw: R() * 6, sec: 24, gait: 'walk', all: n % 2 }), k, L }; }, [L, n, k]);
+      if (k !== 'none' && !M) return null; return { ...go({ L, P, C, M, yaw: R() * 6, cyaw: R() * 6, sec: 24, gait: 'walk', all: n % 2, via: n % 2 ? null : lift }), k, L }; }, [L, n, k]);
     if (!r) continue; all.push(r); if (V) console.log(`2 floor ${L} ${k} ${n}: ` + show(r));
   }
   const pc = (l, f) => `${Math.round(100 * l.filter(f).length / l.length)}%`, av = (l, f) => (l.reduce((a, r) => a + f(r), 0) / l.length).toFixed(1);
@@ -88,5 +90,13 @@ if (run(3)) {
     }
     return rows.join('\n');
   }));
+}
+// put away with him in there, and opened again: in there he is, and out he comes when called
+if (run(4)) for (const id of ['p-meeting', 'd-1:256,10']) {
+  const raw = await ev((id) => { const G = __G, pa = G.partner, s = G.hiding.spots.find((q) => q.id === id), P = near(s.level, s.front.x - 2.5, s.front.z + 2, 3); clean(s.level, P, 0, [s.front.x, s.front.z], 0); G.begun = true; pa.map.learnAll(); pa.tryIn(s); pa.danger.lie(true); G.game.sim(3); const v = G.Save.now(); G.saves = false; return JSON.stringify(v); }, id);
+  await page.evaluate((v) => localStorage.setItem('headcount.run', v), raw); await page.reload(); await page.waitForFunction(() => window.__G && document.getElementById('loading').classList.contains('hidden'), null, { timeout: 120000 });
+  console.log(await ev((id) => { window.requestAnimationFrame = () => 0; document.getElementById('contBtn').click(); const G = __G, pa = G.partner, H = G.hiding; for (let i = 0; i < 300 && G.game.holdT > 0; i++) G.game.sim(1 / 30); G.monster.active = false; G.monster.update = () => {}; G.game.sim(2); const s = H.spots.find((q) => q.id === id), inn = pa.nook && pa.nook.s === s && pa.nook.st === 'in' && s.taken === 'clyde', told = pa.danger.low && pa.danger.low.told; pa.command('follow'); let t = 0; for (; t < 6 && pa.nook; t += 1 / 30) G.game.sim(1 / 30); G.game.sim(2);
+    return `${inn && told && t < 3 && !s.taken && pa.freeAt(pa.pos.x, pa.pos.z) ? 'ok' : 'FAIL'} 4 opened again, in ${id}: ${inn}, still lying low ${told}; out when called ${t.toFixed(1)} s`; }, id));
+  if (id === 'p-meeting') await ev(() => { window.near = (L, x, z, r = 3) => { const w = __G.world.floors.get(L).grid.nearestWalkable(x, z, r); return w && [(w[0] + 0.5) * 0.2, (w[1] + 0.5) * 0.2]; }; window.clean = (L, P, y, C) => { const G = __G, pa = G.partner; G.game.tp(P[0], L * 4, P[1], y); pa.enable(true); pa.danger.reset(); pa.place(C[0], L * 4, C[1], 0); }; });
 }
 await close(); process.exit(0);
