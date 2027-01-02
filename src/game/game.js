@@ -20,6 +20,7 @@ import * as Save from './save.js';
 import { keep } from './save.js';
 import { goals } from './goals.js';
 import { objectives } from './objectives.js';
+import { met, noPower, tryLine } from './met.js';
 import { makeWay, SAFE } from '../levels/bay.js';
 import { recallPowered } from '../levels/recall.js';
 
@@ -70,7 +71,8 @@ export class Game {
     const bay = world.floors.get(BASEMENT), way = makeWay(ext);
     way.curtain(ext.group, way.y, 47.62); way.curtain(bay.group, 0, 47.4);
     keep('bay.way', { save: () => (!way.shut && way.target > way.ajar ? 1 : undefined), load: () => way.set(1, false), reset: () => way.set(way.ajar, false) });
-    world.elev.onHeld = () => { if (this.heldT === undefined || G.t - this.heldT > 25) { this.heldT = G.t; youSay(['It says it\'s on hold.', 'It\'s still on hold.'][this.heldN = ((this.heldN ?? -1) + 1) % 2], 4); } };
+    world.elev.onDead = noPower; world.elev.onBadge = () => { if (G.flag('proof')) met('exec'); tryLine('badge', ['It needs a badge for that floor.']); };
+    world.elev.onHeld = () => { met('hold'); if (this.heldT === undefined || G.t - this.heldT > 25) { this.heldT = G.t; youSay(['It says it\'s on hold.', 'It\'s still on hold.'][this.heldN = ((this.heldN ?? -1) + 1) % 2], 4); } };
     for (const s of world.stairs) { roofChain(s); if (s.place.id === 'B') westExit(s); }
     this.setupPry();
     // exit signs run on battery

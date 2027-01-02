@@ -238,7 +238,7 @@ export class Elevator {
   call(L, land) {
     const A = G.audio, pos = { x: CALL, y: L * 4 + 1.1, z: 13.3 };
     A && A.play('beep', { pos, vol: 0.6 });
-    if (!G.flag('power')) { A && A.play('buzz', { pos, dur: 0.05, vol: 0.2 }); return; }
+    if (!G.flag('power')) { A && A.play('buzz', { pos, dur: 0.05, vol: 0.2 }); if (this.onDead) this.onDead(); return; }
     if (held()) { A && A.play('deny', { pos, vol: 0.6 }); if (this.onHeld) this.onHeld(L); return; }
     if (this.level === L && !this.moving) { this.openDoors(); return; }
     land.cmat.emissiveIntensity = 1.5;
@@ -249,7 +249,7 @@ export class Elevator {
     A && A.play('beep', { pos, vol: 0.5 });
     if (!G.flag('power')) return;
     if (!this.allowed(btn.L)) {
-      btn.flash = 0.6; if (held() && this.onHeld) this.onHeld(this.level);
+      btn.flash = 0.6; if (held()) { if (this.onHeld) this.onHeld(this.level); } else if (this.onBadge) this.onBadge();
       A && A.play('deny', { pos, vol: 0.7 });
       return;
     }

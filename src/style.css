@@ -56,13 +56,14 @@ body.invOpen #hotbar, body.invOpen #hotName { opacity: 0; }
 #task .tick { stroke-width: 2.8; stroke-dasharray: 1.02; stroke-dashoffset: 1.02; opacity: 0; }
 #task .pen { position: absolute; left: 0; top: 0; width: 100%; height: 100%; stroke-width: calc(var(--t) * .075); }
 #task .pen path { stroke-dasharray: 1.02; stroke-dashoffset: 1.02; animation: drawn .3s cubic-bezier(.4,0,.5,1) both; }
-#task.in { animation: taskIn .4s ease-out both; }
-#task.quiet { animation: none; }
-#task.done b, #task.done i path:first-child { opacity: .5; transition: opacity .6s .45s; }
-#task.done .pen, #task.done .tick { stroke: #d8d1bd; }
-#task.done .tick { opacity: 1; stroke-dashoffset: 0; transition: stroke-dashoffset .26s cubic-bezier(.5,0,.4,1); }
-#task.out { opacity: 0; transition: opacity .4s; }
-#task.none { visibility: hidden; opacity: 0; transition: opacity .4s, visibility 0s .4s; }
+#task .row.in { animation: taskIn .4s ease-out both; }
+#task .row.sub { font-size: .84em; line-height: .86em; margin: calc(var(--t) * .2) 0 0 calc(var(--t) * .62); }
+#task .row.sub i { width: calc(var(--t) * .5); height: calc(var(--t) * .5); margin-top: calc(var(--t) * .11); }
+#task .done b, #task .done i path:first-child { opacity: .5; transition: opacity .6s .45s; }
+#task .done .pen, #task .done .tick { stroke: #d8d1bd; }
+#task .done .tick { opacity: 1; stroke-dashoffset: 0; transition: stroke-dashoffset .26s cubic-bezier(.5,0,.4,1); }
+#task .row.out { opacity: 0; transition: opacity .4s; }
+#task .row.none { display: none; }
 @keyframes taskIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes drawn { from { stroke-dashoffset: 1.02; } to { stroke-dashoffset: 0; } }
 /* on a phone too it sits at the bottom, between the stick and the buttons, clear of the home bar, and takes

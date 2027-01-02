@@ -11,6 +11,7 @@ import { canvasTex, label } from '../render/textures.js';
 import { G } from '../game/state.js';
 import { keep, takes } from '../game/save.js';
 import { youSay } from '../game/earshot.js';
+import { met } from '../game/met.js';
 import { note, sign, plate, tween, wait, readNote, takeIntoHand } from '../game/things.js';
 import { heldModel } from '../game/viewmodel.js';
 import { coreDressing, emergency, screen, camPath } from './common.js';
@@ -167,7 +168,7 @@ function haverlyDoorBefore() {
   if (ST.released) return true;
   const d = ST.door;
   const pos = { x: d.mid.x, y: d.y + 1.2, z: d.mid.z };
-  ST.knocks++; G.setFlag('execKnock');
+  ST.knocks++; G.setFlag('execKnock'); if (G.flag('proof')) met('office');
   d.bump = 0.25;
   G.audio.play('knock', { pos, vol: 1.0 });
   G.noise(pos.x, d.y, pos.z, 34, 'knock');
@@ -177,7 +178,7 @@ function haverlyDoorBefore() {
 
 function releaseDoor() {
   if (ST.released) return;
-  ST.released = true; youSay('I think that unlocked something.', 2.6);
+  ST.released = true; G.setFlag('execOpen'); youSay('I think that unlocked something.', 2.6);
   const d = ST.door;
   const pos = { x: d.mid.x, y: d.y + 1.6, z: d.mid.z };
   G.audio.play('maglock', { pos, vol: 0.9 });

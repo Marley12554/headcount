@@ -68,7 +68,7 @@ export function firstLook() { first = new Map([...doors()].map(([k, d]) => [k, [
 export function progress() {
   if (G.begun) return true;
   const z = G.player.zone;
-  G.begun = !!((z && z.kind !== 'outside') || G.got.length || Object.keys(G.secrets).length || Object.keys(G.flags).some((k) => !['saidFront', 'lampOut'].includes(k) && G.flags[k]));
+  G.begun = !!((z && z.kind !== 'outside') || G.got.length || Object.keys(G.secrets).length || Object.keys(G.flags).some((k) => !/^(saidFront$|lampOut$|q$|q\.|nudge\.)/.test(k) && G.flags[k]));
   return G.begun;
 }
 // is this a moment to keep?

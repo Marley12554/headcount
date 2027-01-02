@@ -17,6 +17,7 @@ import { Builder } from '../world/builder.js';
 import { coreDressing, emergency, tileHole, camPath, powerTroffers, cubeRowX, cubeDesksX } from './common.js';
 import { cafeChair, roundTable } from './lobbywing.js';
 import { jamDoor } from './jam.js';
+import { met, tryLine } from '../game/met.js';
 import { mulberry32, clamp, easeInOut } from '../util.js';
 import { boarded, brokenOut } from './patch.js';
 import { STAIRS } from '../world/mapdraw.js';
@@ -237,7 +238,7 @@ export const f11 = {
     for (const [cx, cz] of HOLES) fallenTile(B, cx + 0.55 + r() * 0.3, cz + 0.1 + r() * 0.3, r() * 0.8);
   },
   afterBuild(floor) {
-    for (const wc of WC) wc.seal && wc.seal();
+    for (const wc of WC) wc.seal && wc.seal(); floor.walled = WC;
     floor.grid.buildNav(0.3);
     keep('f11.rooms', {
       save: () => ({ open: WC.filter((w) => w.isOpen && !w.broken).map((w) => w.n), knocked: !!floor.knockedBack, hurt: Object.fromEntries(WC.filter((w) => w.hurt).map((w) => [w.n, w.hurt()])) }),
@@ -347,7 +348,7 @@ function buildWC(floor, B, g, wc, r) {
     knock(wp) {
       G.audio.play('knock', { pos: wp, vol: 0.5, rev: 0.6 });
       G.noise(wp.x, wp.y, wp.z, 6, 'knock');
-      G.player.shake = Math.max(G.player.shake, 0.003);
+      G.player.shake = Math.max(G.player.shake, 0.003); met('walls'); tryLine('walls', ['This was a door. They walled it up.', 'I can\'t get through this with my hands.'], 3);
       if (floor.knockedBack) return;
       floor.knockedBack = true;
       // something on the other side of WC-2 knocks back. Once.

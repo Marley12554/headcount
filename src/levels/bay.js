@@ -10,6 +10,7 @@ import { HOLE } from '../world/grid.js';
 import { lowWays } from '../world/shutter.js';
 import { sign, wait, note } from '../game/things.js';
 import { slatTex } from './lobby.js';
+import { shuttered } from '../game/met.js';
 import * as P from '../world/props.js';
 import { cot } from '../world/soft.js';
 
@@ -84,6 +85,12 @@ export function makeWay(ext) {
     },
     onHoldCancel() { if (w.k > w.ajar) { w.target = w.ajar; w.speed = 1.6; G.audio.play('rattle', { pos: pos(), vol: 0.6 }); } },
     use() { w.target = 1; w.speed = 1.1; G.audio.play('shutter', { pos: pos(), dur: 0.5, vol: 0.7 }); G.noise(47.6, -4, w.z, 12, 'shutter'); },
+  });
+  // from the inside, once it's down: shut for good
+  G.interact.add({
+    pos: () => new THREE.Vector3(47.28, w.y + 0.95, Math.max(w.z0 + 0.4, Math.min(w.z1 - 0.4, G.player.pos.z))), radius: 0.95, reach: 2.2, noOcclusion: true, verb: 'Lift', framed: true, hlObj: () => { const q = w.meshes.find((m) => m.x < 47.55); return q && [q.mesh, q.bar, q.grip]; },
+    zoneTest: (z) => !!z && z.kind === 'floor' && z.level === w.level, enabled: () => w.shut && w.k === 0,
+    use() { G.audio.play('rattle', { pos: pos(), vol: 0.7 }); G.player.shake = Math.max(G.player.shake, 0.003); G.noise(47.3, w.y, w.z, 8, 'rattle'); shuttered(); },
   });
   return w;
 }

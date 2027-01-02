@@ -9,6 +9,7 @@ import { G } from '../game/state.js';
 import { keep } from '../game/save.js';
 import * as P from '../world/props.js';
 import { slatTex } from './lobby.js';
+import { shuttered } from '../game/met.js';
 
 
 // (a side here is -1 for the floor's side of the door and 1 for the stairs', whichever way the stairwell stands)
@@ -68,6 +69,6 @@ export function westExit(stair) {
   const sh = stair.exitShutter = new THREE.Mesh(new THREE.PlaneGeometry(1.26, 2.3), m);
   sh.position.set(wx - 0.11, 1.15, zc); sh.rotation.y = -Math.PI / 2; sh.visible = false; stair.group.add(sh);
   const outer = outline([[0.37, 0, T.Z(zc), 0.07, 2.1, 1.04]]); stair.group.parent ? stair.group.parent.add(outer) : 0; // (the same door from the yard, where there's no shutter)
-  const at = new THREE.Vector3(T.X(wx - 0.12), 1.05, T.Z(zc)), it = { pos: at, radius: 0.4, reach: 1.6, anyZone: true, framed: true, hlObj: () => (G.player.pos.x < 0.5 ? outer : sh), enabled: () => !!G.flag('sealed'), use() { G.audio.play('rattle', { pos: at, vol: 0.7 }); G.noise(at.x, 0, at.z, 8, 'rattle'); } };
+  const at = new THREE.Vector3(T.X(wx - 0.12), 1.05, T.Z(zc)), it = { pos: at, radius: 0.4, reach: 1.6, anyZone: true, framed: true, hlObj: () => (G.player.pos.x < 0.5 ? outer : sh), enabled: () => !!G.flag('sealed'), use() { G.audio.play('rattle', { pos: at, vol: 0.7 }); G.noise(at.x, 0, at.z, 8, 'rattle'); shuttered(); } };
   G.interact.add(it);
 }

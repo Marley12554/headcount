@@ -10,6 +10,7 @@ import { Builder } from '../world/builder.js';
 import { canvasTex, label } from '../render/textures.js';
 import { G } from '../game/state.js';
 import { keep } from '../game/save.js';
+import { met, tryLine } from '../game/met.js';
 import { note, plate, sign, tween, wait } from '../game/things.js';
 import { emergency, camPath } from './common.js';
 import { mulberry32, clamp, damp, lerp, smooth } from '../util.js';
@@ -450,7 +451,7 @@ function buildBMU(floor, B, g) {
       const at = { x: px - 0.2, y: Y + 1.1, z: BZ + 0.12 };
       if (!G.has('bmukey')) {
         G.audio.play('rattle', { pos: at, vol: 0.25 });
-        jig = 0.35; G.setFlag('bmuTried');
+        jig = 0.35; G.setFlag('bmuTried'); met('platform'); tryLine('bmu', ['It needs a key.']);
         return;
       }
       ST.on = true;

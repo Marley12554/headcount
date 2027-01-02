@@ -15,7 +15,8 @@ const r = await ev(() => {
   step('shut in', () => { at(B, 40, 31); G.setFlag('sealed'); }, 'locked in');
   step('no fuel', () => G.setFlag('noFuel'), 'not getting any fuel');
   step('not primed', () => { G.setFlag('fuelValve'); G.setFlag('noPrime'); }, 'have fuel now' /* (the card on the panel says how) */);
-  step('power', () => G.game.powerOn(), 'sessions were up on floor 2');
+  step('power', () => G.game.powerOn(), null);
+  step('which floor', () => { G.readNote('g_memo'); G.ui.closeNote(); }, 'Floor 2');
   step('lift', () => G.setFlag('liftReset'), 'The elevator works');
   step('people floor', () => at(P, 24, 10.5), null, 8);
   step('the walled rooms', () => at(P, 14.5, 25), null, 6);

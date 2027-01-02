@@ -3,6 +3,7 @@
 // never what to fetch or where to go. (The key's colour is on the door itself: see keycolors.js.)
 import { G } from './state.js';
 import { youSay } from './earshot.js';
+import { metDoor } from './met.js';
 
 export const DOOR_LINES = {
   key: ['I think it\'s locked.', 'Must be locked.', 'Locked.', 'Yeah, that\'s locked.'],
@@ -30,7 +31,7 @@ export function shutKind(lock, side) {
 }
 const last = {};
 export function sayShut(door, lock, side) {
-  const kind = shutKind(lock, side), list = DOOR_LINES[kind]; if (!list || G.state !== 'play') return;
+  const kind = shutKind(lock, side), list = DOOR_LINES[kind]; if (!list || G.state !== 'play') return; metDoor(lock, kind);
   if (door.saidT !== undefined && G.t - door.saidT < 2.2) return; // (still on screen: rattling it again doesn't start another)
   let i = Math.floor(Math.random() * list.length); if (i === last[kind]) i = (i + 1) % list.length;
   last[kind] = i; door.saidT = G.t; youSay(list[i], 2.8);

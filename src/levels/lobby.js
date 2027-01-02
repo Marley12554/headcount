@@ -10,6 +10,7 @@ import { M, defineMat } from '../render/materials.js';
 import { canvasTex, label } from '../render/textures.js';
 import { G } from '../game/state.js';
 import { keep } from '../game/save.js';
+import { noPower, shuttered } from '../game/met.js';
 import { note, pickup, sign, tween, wait } from '../game/things.js';
 import { coreDressing, emergency, powerTroffers, exitFixture, screen } from './common.js';
 import { pushBox } from '../world/stair.js';
@@ -200,7 +201,7 @@ export const lobby = {
       for (let k = 0; k < 9; k++) { B.push(xc - 0.12 + k * 0.03, 1.0 - Math.sin(Math.PI * k / 8) * 0.05, 0.62, 0, (k % 2) * Math.PI / 2, 0); B.box('steel_dark', 0, -0.006, 0, 0.04, 0.012, 0.02); B.pop(); }
       B.box('yellow_metal', xc, 0.874, 0.62, 0.06, 0.07, 0.025);
       // (the pair of doors, chain and all. Once the grille's down in front of them, still them: you see them through it)
-      floor.interact({ hlObj: outlineOn(floor.group, [[xc, 0, 0.55, 2.0, 2.43, 0.24]]), hlBias: 0.6, pos: new THREE.Vector3(xc, 1.0, 0.65), radius: 0.4, reach: 1.8, use() { G.audio.play('chain', { pos: { x: xc, y: 1, z: 0.6 } }); G.audio.play('rattle', { pos: { x: xc, y: 1, z: 0.6 }, vol: 0.4 }); if (G.game && G.game.frontLine) G.game.frontLine(); } });
+      floor.interact({ hlObj: outlineOn(floor.group, [[xc, 0, 0.55, 2.0, 2.43, 0.24]]), hlBias: 0.6, pos: new THREE.Vector3(xc, 1.0, 0.65), radius: 0.4, reach: 1.8, use() { G.audio.play('chain', { pos: { x: xc, y: 1, z: 0.6 } }); G.audio.play('rattle', { pos: { x: xc, y: 1, z: 0.6 }, vol: 0.4 }); if (G.flag('sealed')) shuttered(); else if (G.game && G.game.frontLine) G.game.frontLine(); } });
     }
     // ---------------- security office (x1..9, z13..19) ----------------
     // (drawers either side of a knee hole, a panel along the back of it)
@@ -227,7 +228,7 @@ export const lobby = {
       hlObj: outlineOn(floor.group, [[10.36, 1.1, 15.4, 0.1, 0.7, 1.0]]), pos: new THREE.Vector3(10.3, 1.45, 15.4), radius: 0.4, reach: 1.8,
       use() {
         G.audio.play(G.flag('power') ? 'beep' : 'clack', { pos: { x: 10.3, y: 1.4, z: 15.4 }, vol: 0.5 });
-        if (G.flag('power')) floor.drawLock(true);
+        if (G.flag('power')) floor.drawLock(true); else noPower();
       },
     });
     B.box('plastic_dark', 10.375, 2.04, 15.4, 0.05, 0.22, 0.54);

@@ -4,6 +4,7 @@
 // They wait until you've closed what you're reading, until nobody's just spoken, and until nothing's after you.
 import { G } from './state.js';
 import { youSay, youLast } from './earshot.js';
+import { knowsFloor } from './met.js';
 import { PEOPLE, EXEC, ROOF, floorName } from '../world/tower.js';
 
 
@@ -15,7 +16,7 @@ const GOALS = [
   ['shut', () => flag('sealed'), 'Great. Now we\'re locked in.', 2.2, () => flag('power')],
   ['fuel', () => flag('noFuel'), 'It\'s not getting any fuel.', 0.8, () => flag('fuelValve')],
   ['open', () => flag('fuelValve') && !flag('power'), 'Okay, it should have fuel now.', 0.9, () => flag('power')],
-  ['power', () => flag('power'), `Those wellbeing sessions were up on floor ${floorName(PEOPLE)}, right?`, 3.5, () => on(PEOPLE)],
+  ['floor', () => knowsFloor(), `Floor ${floorName(PEOPLE)}. That's where they did those sessions.`, 0.7, () => on(PEOPLE) || on(EXEC)],
   ['lift', () => flag('liftReset'), 'Oh, nice. The elevator works.', 1.4, () => on(PEOPLE)],
   ['card', () => has('card2') && !flag('proof'), 'Somebody left their badge in here.', 1.4, () => flag('proof')],
   ['proof', () => flag('proof'), 'Oh my god. This is it. This is the proof.', 0.7],

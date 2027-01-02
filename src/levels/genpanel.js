@@ -18,6 +18,7 @@ import { G } from '../game/state.js';
 import { M } from '../render/materials.js';
 import { canvasTex } from '../render/textures.js';
 import { keep } from '../game/save.js';
+import { met, when, tryLine } from '../game/met.js';
 import { sign, plate as plaque, wait } from '../game/things.js';
 import { jotter } from '../game/jotter.js';
 import { handsOn } from '../game/handson.js';
@@ -259,7 +260,7 @@ export function controlCabinet(floor, B, g, needle, set) {
     done: () => gen.st >= 4 && gen.doneT > 1.7,
   });
   // (the generator: the machine and the cabinet you work it from)
-  floor.interact({ hlObj: [outlineOn(floor.group, [[32.45, 0, 5, 0.64, 1.7, 0.97]]), set], pos: new THREE.Vector3(FX - 0.02, floor.y + 1.25, 5), radius: 0.42, reach: 1.9, verb: 'Start the generator', enabled: () => !G.flag('power') && gen.st < 4 && !panel.open, use: panel.enter });
+  floor.interact({ hlObj: [outlineOn(floor.group, [[32.45, 0, 5, 0.64, 1.7, 0.97]]), set], pos: new THREE.Vector3(FX - 0.02, floor.y + 1.25, 5), radius: 0.42, reach: 1.9, verb: 'Start the generator', enabled: () => !G.flag('power') && gen.st < 4 && !panel.open, use() { if (!when('power')) tryLine('gen', ['If we get this running, we\'ll have power.'], 3.2); met('power'); met('gen'); panel.enter(); } });
   floor.updaters.push((dt) => {
     if (!panel.tick(dt)) {
       work(dt, true);

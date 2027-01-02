@@ -56,7 +56,7 @@ export const NOTES = {
 <table>
 <tr><td>R</td><td>Roof</td></tr>
 <tr><td>${X}</td><td>Executive Offices</td></tr>
-<tr><td>${P}</td><td>People &amp; Culture <i>(renovation)</i></td></tr>
+<tr><td>${P}</td><td>People &amp; Culture · Wellbeing <i>(renovation)</i></td></tr>
 <tr><td>L</td><td>Lobby · Security</td></tr>
 <tr><td>${B}</td><td>Mechanical · Emergency Generator</td></tr>
 </table>

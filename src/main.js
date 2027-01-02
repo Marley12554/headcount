@@ -25,6 +25,7 @@ import { updateTweens, wait, tween } from './game/things.js';
 import { clamp, damp, lerp } from './util.js';
 import { Game } from './game/game.js';
 import * as Save from './game/save.js';
+import { readNote } from './game/things.js';
 import { on, emit } from './game/events.js';
 import { Monster } from './monster/monster.js';
 import { planRoute } from './game/route.js';
@@ -152,7 +153,7 @@ async function boot() {
   // installed on a phone: it updates itself from the site; say so once when it just did
   const pwa = setupPWA();
   if (pwa.updated && $('updNote')) $('updNote').classList.add('show');
-  Save.firstLook(); if (G.debug) G.Save = Save;
+  Save.firstLook(); if (G.debug) { G.Save = Save; G.readNote = readNote; }
   game.showTitle();
   let last = performance.now();
   const loop = (now) => {
