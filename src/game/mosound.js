@@ -22,7 +22,7 @@ const NEAR = 2.5; export const fall = (d) => (NEAR / Math.max(NEAR, d)) ** 1.15;
 const small = (d) => (2 / Math.max(2, d)) ** 1.8;
 // the air, the carpet and the ceiling take the top off it on the way: near, every crack and wet edge; far, a dull thud
 const top = (d) => 18000 / (1 + (d / 8) ** 1.35);
-const BPM = 150, WELL = 3.6, SPILL = 1;
+const BPM = 150, WELL = 3.6;
 
 if (typeof window !== 'undefined') { G.emit = emit; G.carry = { carry, placeAt, STAIRS }; } // (for the tools)
 // how loud a recording is at its loudest (dB, over 50 ms), and its shape: a figure 0 to 9 every 50 ms (as in loudness.js)
@@ -42,8 +42,8 @@ export class MoSound {
       return { inp, lp, g, p, rv, send, x: 0, y: 0, z: 0, set: false };
     };
     this.feet = way(0.3); this.mouth = way(0.32); this.space = A.space = new Space(A, A.mbox);
-    // the other ways a footfall comes: through the slab over you, or the one you're standing on. And out of a stairwell with the shaft's echo on it
-    for (const W of [this.feet, this.mouth]) { W.sp = A.gain(0); W.sp.connect(this.space.spill); W.on = {}; }
+    // the other ways a footfall comes: through the slab over you, or the one you're standing on. And into a stairwell, which answers (sp: as it's made in there. sl: as it gets in there)
+    for (const W of [this.feet, this.mouth]) { W.sp = A.gain(0); W.sl = A.gain(0); W.sp.connect(this.space.well); W.sl.connect(this.space.well); W.on = {}; }
     { const W = this.feet; W.up = A.gain(0); W.upLp = A.filt('lowpass', 240, 0.5); W.lean = ctx.createStereoPanner(); W.upLp.connect(W.up); W.up.connect(W.lean); W.lean.connect(this.space.over); W.dn = A.gain(0); W.dn.connect(this.space.under); } this.lips = A.gain(1); this.lips.connect(this.mouth.inp); // (lips: its small noises, in at its mouth)
     // the music, and the bed it leaves behind. Held down a little under each of its steps
     this.give = A.gain(1); this.music = A.gain(1); this.music.connect(this.give); this.give.connect(A.duck);
@@ -66,17 +66,20 @@ export class MoSound {
       this.accT = this.scene === 'chase' ? 0.07 : 0.12;
       const ear = cam ? cam.position : p.pos, E = placeOf(p.pos, p.zone), where = mo.brain && mo.brain.where, src = { x: mo.pos.x, y: mo.pos.y + 0.9, z: mo.pos.z };
       this.far = mo.active ? carry(ear, E, src, placeAt(mo.pos, where, mo.level), E.floor && E.k !== 'stair' ? field(E.floor, ear.x, ear.z) : null, STEPS) : { g: 0, d: 99, fc: 300, how: 'none', echo: 0, x: src.x, y: src.y, z: src.z, voice: { g: 0, fc: 300, d: 99, ...src } };
-      this.space.follow(ear); if (this.far.shaft) this.space.at(this.far.shaft, ear); this.aim(this.feet, this.far, this.far); this.aim(this.mouth, this.far.voice, this.far.voice);
+      this.space.follow(ear); this.inWell = mo.active ? this.space.into(src) : null; this.aim(this.feet, this.far, this.far); this.aim(this.mouth, this.far.voice, this.far.voice);
     }
   }
   aim(W, c, at) {
     if (!(at.x + at.y + at.z + c.g + c.fc < 1e9)) return;
     const t = this.ctx.currentTime, tc = W.set ? 0.06 : 0.001, y = at.y;
-    const d = at.d ?? 99, f = fall(d); W.lp.frequency.setTargetAtTime(Math.max(120, Math.min(c.fc, top(d))), t, tc); const sl = at.slab || 0, L = c.g * f; this.plug(W, 'sp', W.lp, W.sp, !!at.shaft); if (W.up) { this.plug(W, 'up', W.inp, W.upLp, sl > 0); this.plug(W, 'dn', W.inp, W.dn, sl < 0); } W.g.gain.setTargetAtTime(sl && W.up ? 0 : L, t, tc);
+    const d = at.d ?? 99, f = fall(d); W.lp.frequency.setTargetAtTime(Math.max(120, Math.min(c.fc, top(d))), t, tc); const sl = at.slab || 0, L = c.g * f; if (W.up) { this.plug(W, 'up', W.inp, W.upLp, sl > 0); this.plug(W, 'dn', W.inp, W.dn, sl < 0); } W.g.gain.setTargetAtTime(sl && W.up ? 0 : L, t, tc);
     if (W.up) { W.up.gain.setTargetAtTime(sl > 0 ? L : 0, t, tc); W.dn.gain.setTargetAtTime(sl < 0 ? L : 0, t, tc); if (sl > 0) { W.upLp.frequency.setTargetAtTime(c.fc, t, tc); W.lean.pan.setTargetAtTime(this.space.lean(at.x, at.z), t, tc); } }
-    // the answer: none of your room's from the other side of a slab. In a stairwell with it, the shaft's, which hardly weakens however far up it is.
-    // From outside, the shaft's comes out of the door with it, and your own room adds little
-    W.rv.gain.setTargetAtTime(sl ? 0 : at.well ? W.send * WELL * Math.sqrt(c.g) * f ** 0.4 : W.send * c.g * f ** 0.65 * (0.5 + (at.shaft ? 0 : 1.2) * (at.echo || 0)), t, tc); W.sp.gain.setTargetAtTime(at.shaft ? L * SPILL : 0, t, tc);
+    // the answer: none of your room's from the other side of a slab, or from in the stairwell. The stairwell's (space.js): by how much of it goes in
+    // there, and in there it hardly weakens however far up it is; or, from out on a floor, as much of what reaches you as there's stairwell round you
+    const Q = this.space, q = sl ? null : this.inWell, room = W.send * c.g * f ** 0.65 * (0.5 + (at.shaft ? 0 : 1.2) * (at.echo || 0)), a = q ? W.send * WELL * 0.85 * q.s * Math.sqrt(10 ** (-q.n * (W === this.feet ? 1.1 : 1.4) / 20)) * fall(q.d) ** 0.4 : 0;
+    const b = sl || at.well ? 0 : at.shaft && !(q && q.in) ? L / (0.55 * Math.max(0.15, Q.ear)) : room * Math.sqrt(Q.share), up = a >= b, heard = Math.max(a, b) * Q.ear > 0.002; if (heard) Q.stir();
+    this.plug(W, 'sp', W.inp, W.sp, heard && up); this.plug(W, 'sl', W.lp, W.sl, heard && !up); W.sp.gain.setTargetAtTime(up ? a : 0, t, tc); W.sl.gain.setTargetAtTime(up ? 0 : b, t, tc);
+    W.rv.gain.setTargetAtTime(sl || at.well || Q.room < 0.03 ? 0 : room * (q && q.in ? Math.min(1, Q.way / 1.5) : 1), t, tc);
     if (W === this.mouth) { this.hush = small(d) / f * (/clear|round|stair/.test(at.how || 'clear') ? 1 : 0.4); this.lips.gain.setTargetAtTime(this.hush, t, tc); }
     for (const [k, v] of [['positionX', at.x], ['positionY', y], ['positionZ', at.z]]) if (W.p[k]) W.p[k].setTargetAtTime(v, t, tc); else W.p.setPosition(at.x, y, at.z);
     W.set = true; W.x = at.x; W.y = y; W.z = at.z; W.level = c.g * f;
@@ -192,7 +195,7 @@ export class MoSound {
   // ---------- every frame ----------
   update(dt) {
     if (!this.A.ok || !(dt > 0)) return; this.t += dt; this.sceneT += dt; const mo = G.monster, p = G.player; if (!mo || !p) return;
-    this.hear(dt); this.surfaces();
+    this.space.update(dt, p, G.cam ? G.cam.position : p.pos); this.hear(dt); this.surfaces();
     const active = mo.active, mode = mo.mode || 'patrol', d = this.far.d, same = this.far.how === 'clear' || this.far.how === 'round' || this.far.how === 'door';
     this.close = clamp(1 - (d - 2) / 20) * (same ? 1 : 0.35);
     if (!active && this.scene !== 'calm' && this.scene !== 'hush') this.go('after');

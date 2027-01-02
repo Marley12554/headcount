@@ -512,7 +512,9 @@ export class Game {
     } else v.crickets = 0;
     const lightningDuck = 1;
     for (const key in v) A.setLoop(key, v[key] * lightningDuck, 0.6);
-    if (z && z.reverb && z.reverb !== this.lastReverb) { this.lastReverb = z.reverb; A.setReverb(z.reverb, z.wet ?? 0.3); }
+    // the room's answer. A stairwell has its own (space.js): well inside one, where you hear none of any room, the next floor's is put ready
+    const rz = z && z.kind === 'stair' ? (A.space && A.space.share > 0.95 || !this.lastReverb) && G.world.zones.get(z.level) : z;
+    if (rz && rz.reverb && rz.reverb !== this.lastReverb) { this.lastReverb = rz.reverb; A.setReverb(rz.reverb, rz.wet ?? 0.3); }
     // occasional building sounds: settling, distant knocks. Not tied to the monster. (There were drips here too,
     // from a random spot round you on the basement floors: a drip with nothing dripping. The drip on B2 now comes
     // from its leak; see b2.js)

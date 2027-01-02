@@ -6,9 +6,9 @@
 // Neither has your own room's echo on it, which is what a thing on your own floor has.
 //
 // The stairwells are bare concrete shafts, five storeys of them, and everything in one rings: a few hard returns off the walls and the
-// landings, then a long tail. That goes with whatever is IN the shaft. In there with it, you're in the middle of it (the 'stair' reverb,
-// audio.js); out on a floor, it comes to you out of the stair door, as much as the door lets by (spill).
+// landings, then a long tail. In there you're in the middle of it; out on a floor it comes to you out of the stair door, as much as the door lets by.
 import { STAIRS } from '../world/mapdraw.js';
+import { wayToStair } from './carry.js';
 import { G } from './state.js';
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), rr = (a, b) => a + Math.random() * (b - a);
@@ -31,12 +31,23 @@ export function shaftIR(ctx, sec = 3) {
   }
   return b;
 }
-// how much of the shaft's echo your own noises raise: all of it in there, a little at its open door. (in: standing in it)
-export function shaftNear(pos, zone) {
-  if (zone && zone.kind === 'stair') return { in: true, k: 1 };
-  if (!zone || zone.kind !== 'floor') return { in: false, k: 0 };
-  let k = 0, st = null; for (const s of STAIRS) { const d = s.toDoor(pos.x, pos.z); if (d > 4 || !s.has(zone.level)) continue; const q = s.door(zone.level), v = (q ? clamp((q.openAmt - 0.1) / 0.5) : 1) * clamp(1 - (d - 0.5) / 3.5); if (v > k) { k = v; st = s; } }
-  return { in: false, k, st };
+// ---------- the stairwell's echo ----------
+// It belongs to the shaft, not to you: one echo, always the same one, with two things to settle it. How much of a sound gets into the shaft goes
+// by where the sound is made, and how much of the shaft's ringing gets to you goes by where you are. Both change a little with every step: at the
+// open door half of all you can point at is stairwell, a couple of paces off it's a small window, and with the door shut it's a dull murmur. So there
+// is no line at the door. And what's already ringing goes on ringing when you walk out, from behind you, out of the doorway.
+const WET = 0.55, OUT = 1.5, REACH = 1, LEAK = 0.4; // (REACH: m, how far off the open door the shaft has shrunk to a third of itself. LEAK: through the shut steel door. OUT: one doorway has to make up for what comes from all round)
+const ease = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
+const ajar = (st, L) => { const q = st.door(L); return q ? ease((q.openAmt - 0.04) / 0.5) : 1; };
+// where a point is to a stairwell's door: n: m in through it (less than nought: out on the floor), d: m to the opening itself, in: in the shaft
+function atDoor(st, x, y, z) {
+  const n = st.X(x) - 18.5, off = Math.abs(st.Z(z) - 20.5), lat = Math.max(0, off - 0.45), L = Math.round((y - 0.8) / 4), dy = Math.max(0, Math.abs(y - L * 4 - 1.05) - 1.05);
+  return { n, lat, L, d: Math.hypot(n, lat, dy), in: n >= 0 && st.inside(x, z, 0.3), o: st.has(L) ? ajar(st, L) : 0 };
+}
+// how much of everything round a point is stairwell, 0..1 (as an opening 1 m about is seen from there; half of it, right in the doorway)
+function share(q) {
+  const w = 0.5 * (1 - q.d / Math.hypot(q.d, REACH)) * q.o; if (q.in) return 1 - w;
+  return q.n >= 0 ? 0 : w * (q.lat ? -q.n / Math.hypot(q.n, q.lat) : 1);
 }
 export class Space {
   constructor(A, dest) {
@@ -46,8 +57,10 @@ export class Space {
     this.over = g(1); const bloom = ctx.createConvolver(); bloom.buffer = bloomIR(ctx); const w = g(1.4), dry = g(0.25), body = pk(105, 0.9, 5); this.over.connect(body); body.connect(bloom); bloom.connect(w); w.connect(dest); body.connect(dry); dry.connect(dest);
     // under: the thud and the knock, both at your feet
     this.under = g(1); const lo = A.filt('lowpass', 120, 0.6), kn = A.filt('bandpass', 235, 7), kg = g(3.2), p = this.feetP = hrtf(); this.under.connect(lo); lo.connect(p); this.under.connect(kn); kn.connect(kg); kg.connect(p); { const k2 = A.filt('bandpass', 470, 4), g2 = g(1.6); this.under.connect(k2); k2.connect(g2); g2.connect(p); } p.connect(dest); // (the slab's second note, which a phone can play)
-    // the shaft, heard from outside it
-    this.spill = g(1); const conv = ctx.createConvolver(); conv.normalize = true; conv.buffer = A.irs.stair; const sp = this.doorP = hrtf(), sg = g(1); this.spill.connect(conv); conv.connect(sg); sg.connect(sp); sp.connect(dest);
+    // the shaft: one echo, heard all round you (round) and out of its doorway (door), as much of each as where you stand has it
+    this.well = g(1); const conv = this.conv = ctx.createConvolver(); conv.normalize = true; conv.buffer = A.irs.stair; this.round = g(0); this.doorLp = A.filt('lowpass', 12000, 0.5); this.door = g(0); this.doorP = hrtf();
+    conv.connect(this.round); this.round.connect(A.box); conv.connect(this.doorLp); this.doorLp.connect(this.door); this.door.connect(this.doorP); this.doorP.connect(dest);
+    this.st = STAIRS[0]; this.share = 0; this.ear = 0; this.room = 1; this.way = 99; this.wayT = 0; this.rang = -9; this.on = false;
     this.pool = {};
   }
   set(p, x, y, z, tc = 0.05) { const t = this.A.ctx.currentTime; if (p.positionX) { p.positionX.setTargetAtTime(x, t, tc); p.positionY.setTargetAtTime(y, t, tc); p.positionZ.setTargetAtTime(z, t, tc); } else p.setPosition(x, y, z); }
@@ -57,7 +70,38 @@ export class Space {
     return clamp((dx * rx + dz * rz) / (h * r) * Math.min(1, h / 7) * 0.75, -0.75, 0.75);
   }
   follow(ear) { this.set(this.feetP, ear.x, ear.y - 1.6, ear.z); }
-  at(st, ear) { this.set(this.doorP, st.doorX, ear.y - 0.2, st.doorZ); }
+  // ---------- the shaft's echo ----------
+  get t() { return this.A.ctx.currentTime; }
+  // something has gone into it. It's only worked out while there's something in it (an echo nobody hears still costs a phone its battery)
+  stir() { this.rang = this.t; if (!this.on) { this.on = true; this.well.connect(this.conv); } }
+  // every frame: how much of the shaft you have round you, and how much comes to you out of its door
+  update(dt, p, e) {
+    const t = this.t, ringing = t - this.rang < this.conv.buffer.duration + 0.5; if (this.on && !ringing) { this.on = false; this.well.disconnect(this.conv); }
+    const k = p.zone ? p.zone.kind : '', was = this.st, mine = k === 'stair' ? p.zone.stair : null; let st = mine || this.st;
+    if (!mine && !ringing) { let b = 1e9; for (const q of STAIRS) { const d = q.toDoor(e.x, e.z); if (d < b) { b = d; st = q; } } }
+    this.st = st; if (k !== 'stair' && k !== 'floor') { this.share = 0; this.ear = 0; this.q = null; } else {
+      const q = this.q = atDoor(st, e.x, e.y, e.z), v = this.share = share(q);
+      if (q.in) { this.way = 0; this.ear = Math.sqrt(v); } else {
+        if ((this.wayT -= dt) <= 0 || was !== st || this.wayL !== q.L) { this.wayT = ringing ? 0.2 : 0.5; this.wayL = q.L; this.far = st.has(q.L) ? (q.d < 1.2 && q.n < 0 ? 0 : wayToStair(e, q.L, st) - q.d) : 1e3; }
+        const far = Math.max(0, this.far), w = this.way = q.d + far;
+        this.ear = Math.SQRT1_2 * (1 + (w / REACH) ** 2) ** -0.25 * 10 ** (-Math.min(14, far * 0.6) / 20) * (LEAK + (1 - LEAK) * q.o) * (far > 90 ? 0 : 1);
+      }
+    }
+    this.room = Math.sqrt(clamp((0.96 - this.share) / 0.96)); const o = this.q ? this.q.o : 0, to = (a, v) => a.setTargetAtTime(v, t, 0.05);
+    to(this.A.roomG.gain, this.room); if (!this.on) return;
+    to(this.round.gain, WET * this.share); to(this.door.gain, WET * OUT * Math.sqrt(Math.max(0, this.ear ** 2 - this.share ** 2))); to(this.doorLp.frequency, 650 * (11000 / 650) ** o / (1 + (this.way / 12) ** 1.35));
+    this.set(this.doorP, st.X(20.1), e.y - 0.2, st.Z(20.5)); // (a little way in from the door, so that you don't walk through it in the doorway)
+  }
+  // a sound made at p: how much of it goes into the shaft (s), and how loud it is in there by the time it's where you'd hear it from: d, the way to
+  // you, or to the door that's nearest you; n: storeys' height between. inWall: it's the shaft's own door that makes it
+  into(p, inWall = false) {
+    const e = this.A.lis && this.A.lis.p; if (!e) return null; let st = null, b = 1e9; for (const q of STAIRS) { const d = q.inside(p.x, p.z, 0.3) ? 0 : q.toDoor(p.x, p.z); if (d < b) { b = d; st = q; } } if (b > 9) return null;
+    const q = atDoor(st, p.x, p.y, p.z); if (!st.has(q.L)) return null; let v = inWall && q.d < 0.6 ? 1 : share(q); if (v < 0.004) return null;
+    if (!q.in && q.d > 1.2 && wayToStair(p, q.L, st, true) > q.d + 1) return null; // (there's a wall between)
+    if (st !== this.st) { if (this.q && this.q.in || this.t - this.rang < 3 && this.ear > 0.1) return null; this.st = st; this.wayT = 0; this.round.gain.value = this.door.gain.value = 0; }
+    const m = this.q && this.q.in ? [e.x, e.z] : [st.X(18.6), st.Z(20.5 + clamp(st.Z(e.z) - 20.5, -0.45, 0.45))], dy = p.y - e.y;
+    const own = q.in || v === 1; return { s: Math.sqrt(v), in: own, n: Math.abs(dy + 1.6), d: own ? Math.hypot(p.x - m[0], p.z - m[1], dy * 1.15) : Math.hypot(1.6, (this.q && this.q.in ? this.q.n : 0) + q.d * 0.5) }; // (from out on the floor, most of the way to the door is in s already)
+  }
   // ---------- what hangs from the ceiling ----------
   // tile: lay-in panels and light lenses in a steel grid. pipe: conduit and pipes in their straps under bare concrete. wood: boards
   tick(kind) {

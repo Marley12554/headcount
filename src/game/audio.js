@@ -197,7 +197,8 @@ export class Audio {
     this.revSend = ctx.createGain(); this.revSend.gain.value = 1;
     this.revSend.connect(this.revA); this.revSend.connect(this.revB);
     this.revA.connect(this.revAg); this.revB.connect(this.revBg);
-    this.revAg.connect(this.box); this.revBg.connect(this.box);
+    this.roomG = ctx.createGain(); this.roomG.connect(this.box); // (the room you're in gives way to the stairwell as you go into one: space.js)
+    this.revAg.connect(this.roomG); this.revBg.connect(this.roomG);
     this.irs = {
       outside: makeIR(ctx, 0.6, 6, 0.4), office: makeIR(ctx, 0.9, 4, 0.35), small: makeIR(ctx, 0.45, 5, 0.4),
       stair: shaftIR(ctx), garage: makeIR(ctx, 2.6, 2.6, 0.45), hall: makeIR(ctx, 1.6, 3, 0.4), server: makeIR(ctx, 1.0, 4, 0.3),
@@ -258,7 +259,7 @@ export class Audio {
       if (p.positionX) { p.positionX.value = pos.x; p.positionY.value = pos.y; p.positionZ.value = pos.z; } else p.setPosition(pos.x, pos.y, pos.z);
       // (the rest makes room for it: the chase starting up again on top of it was more than there's room for, and the sum of them crackled)
       const t = ctx.currentTime; this.setDuck(0.4, 0.04); this.duck.gain.setTargetAtTime(1, t + long - 0.3, 0.3);
-      d.connect(p); p.connect(this.loud); const c = ctx.createConvolver(); w.gain.value = rev * 0.6 * this.revWet; c.buffer = this.irs[this.curRev]; p.connect(c); c.connect(w); w.connect(this.master);
+      d.connect(p); p.connect(this.loud); const c = ctx.createConvolver(); const well = this.space && this.space.share > 0.5; w.gain.value = rev * 0.6 * (well ? 0.55 : this.revWet); c.buffer = this.irs[well ? 'stair' : this.curRev]; p.connect(c); c.connect(w); w.connect(this.master);
     }
     this.roarT = ctx.currentTime + long; s.start(0, buf.from); // (in at full height, not rising to it)
     this.blaring = { s, g, w, wet: w.gain.value, ring: pos ? 0.5 : 0 };
@@ -344,15 +345,14 @@ export class Audio {
   gain(v = 1) { const g = this.ctx.createGain(); g.gain.value = v; return g; }
   osc(type, f) { const o = this.ctx.createOscillator(); o.type = type; o.frequency.value = f; return o; }
   // destination for a sound: positional or not
-  out({ pos = null, vol = 1, occl = 0, rev = 1, bus = null, ref = 1.2, roll = 1.1, by = null, spill = 0, st = null } = {}) {
-    const ctx = this.ctx; if (by && by.well) rev = Math.max(rev, 2); // (in a stairwell with you: it rings)
+  out({ pos = null, vol = 1, occl = 0, rev = 1, bus = null, ref = 1.2, roll = 1.1, by = null, at = pos, well = by ? Math.max(rev, 2) : rev, inWall = false } = {}) {
+    const ctx = this.ctx;
     const g = this.gain(by ? vol * by.g : vol);
     let node = g;
     if (by && by.fc < 15000) { const f = this.filt('lowpass', by.fc, 0.6); g.connect(f); node = f; }
     if (occl > 0) { const f = this.filt('lowpass', 2400 - occl * 1900, 0.7); g.connect(f); node = f; g.gain.value = vol * (1 - occl * 0.45); }
     let last = node;
     const S0 = this.lis && this.space, S = by && S0; if (S && by.slab) { const q = ctx.createStereoPanner(); q.pan.value = S.lean(by.x, by.z); node.connect(q); q.connect(by.slab > 0 ? S.over : S.under); return g; } // (through a slab: space.js)
-    if (S && by.shaft) { S.at(by.shaft, this.lis.p); const q = this.gain(1.2 / Math.max(1.2, by.d)); node.connect(q); q.connect(S.spill); }
     if (pos) {
       const p = ctx.createPanner();
       p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = ref; p.rolloffFactor = roll; p.maxDistance = 80;
@@ -360,8 +360,14 @@ export class Audio {
       node.connect(p); last = p;
     }
     last.connect(bus || this.sfx);
-    if (S0 && spill > 0) { S0.at(st, this.lis.p); const q = this.gain(spill * 0.3); node.connect(q); q.connect(S0.spill); } // (at the open door of a stairwell: some of it goes in and comes back)
-    if (rev > 0) { const s = this.gain(rev * 0.6); last.connect(s); s.connect(this.revSend); }
+    // the stairwell's answer. Made in there, or by its open door: as much as goes in. Made anywhere else: as much of it as there is stairwell round you
+    if (S0 && rev > 0) {
+      const q = at && S0.into(at, inWall), fall = (d) => ref / (ref + roll * Math.max(0, d - ref)), bg = by ? by.g : 1, e = this.lis.p, here = pos ? fall(Math.hypot(pos.x - e.x, pos.y - e.y, pos.z - e.z)) : 1;
+      const a = q ? well * 0.42 * q.s * fall(q.d) * (by ? 10 ** (-1.1 * q.n / 20) : 1) : 0;
+      let b = rev * 0.6 * Math.sqrt(S0.share), c = b * bg * here; if (by && by.shaft && !(q && q.in)) { b = 1.2 / Math.max(1.2, by.d) / (0.55 * Math.max(0.15, S0.ear)) / here; c = b * bg * here; }
+      if (Math.max(a, c) * vol * S0.ear > 0.006) { const s = this.gain(a > c ? a / bg : b); (a > c ? (by ? g : node) : last).connect(s); s.connect(S0.well); S0.stir(); }
+    }
+    if (rev > 0 && !(by && by.well) && !(S0 && S0.room < 0.03)) { const s = this.gain(rev * 0.6); last.connect(s); s.connect(this.revSend); }
     return g;
   }
   // one sound of the heartbeat, already rendered (heartbeat.js), at time t
@@ -435,7 +441,7 @@ export class Audio {
     const t = ctx.currentTime + (o.delay || 0);
     // through: it comes to you the way sound does, round corners and through walls, or not at all (carry.js)
     const by = o.through && o.pos ? toYou(o.pos, o.through === true ? null : o.through) : null; if (o.through && o.pos && !by) return; if (this.ring) this.ring.play(name, o, by); // (deaf mode: ring.js)
-    const d = this.out({ by, pos: by || o.pos, vol: o.vol ?? 1, occl: o.occl || 0, rev: o.rev ?? 1, ref: o.ref ?? 1.2, roll: o.roll ?? 1.1, bus: o.bus ? this[o.bus] : null, spill: o.spill, st: o.st });
+    const d = this.out({ by, pos: by || o.pos, vol: o.vol ?? 1, occl: o.occl || 0, rev: o.rev ?? 1, ref: o.ref ?? 1.2, roll: o.roll ?? 1.1, bus: o.bus ? this[o.bus] : null, at: o.pos, well: o.well, inWall: Array.isArray(o.through) });
     const fn = this.sounds[name];
     if (fn) fn.call(this, d, t, o);
   }

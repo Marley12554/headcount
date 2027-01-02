@@ -98,6 +98,14 @@ function bends(A, ex, ez, i, sx, sz) {
   return { x, z, turn };
 }
 
+// how far it is along the floor to just outside a stairwell's door, round the corners (straight: only whether you could see it from there)
+export function wayToStair(p, L, st, straight = false) {
+  const f = G.world.floors.get(L); if (!f || !f.grid) return 1e3; const [x, z] = st.floorPt, d = Math.hypot(p.x - x, p.z - z), A = airOf(f); if (d < 1) return st.toDoor(p.x, p.z); if (d > 40) return 1e3;
+  A.shut.fill(0); for (const [i, q] of A.doors) if (q.openAmt < 0.25) A.shut[i] = 1;
+  if (!walls(A, p.x, p.z, x, z)) return st.toDoor(p.x, p.z); if (straight || !field(f, p.x, p.z, 45)) return 1e3;
+  const i = cellOf(A, x, z); return i >= 0 && A.dist[i] < 1e8 ? A.dist[i] + 1 : 1e3;
+}
+
 const NONE = { g: 0, d: 99, fc: 300, x: 0, y: 0, z: 0, echo: 0, how: 'none', voice: { g: 0, fc: 300 } };
 // What of a sound made at `src` (its place S) gets to `ear` (E).
 // g: what's lost on the way besides the distance (1: nothing), d: how far it has come, fc: what's left of the top (Hz),
@@ -151,7 +159,9 @@ export function carry(ear, E, src, S, A = null, T = EAR) {
     const up = Math.abs(inP.y - F.L * 4 - (E.k === 'stair' ? 1.6 : 0)), len = Math.hypot(fP.x - st.floorPt[0], fP.z - st.floorPt[1]) * 1.15 + Math.hypot(inP.x - st.landPt[0], inP.z - st.landPt[1], up) + 1;
     let extra = 0; if (E.k !== 'stair' && A) { const i = cellOf(A, st.floorPt[0], st.floorPt[1]); if (i >= 0 && A.dist[i] < 1e8) extra = Math.max(0, A.dist[i] - Math.hypot(ear.x - st.floorPt[0], ear.z - st.floorPt[1])); }
     const d = len + extra, up2 = up > 2.5;
-    cands.push({ shaft: E.k === 'stair' ? null : st, g: DB(-2 + shut * (SD[0] - 2) - Math.min(T !== WITS ? 12 : 6, extra * 0.4)), d, fc: shut ? SD[1] - 50 : up2 ? 3500 : 9000, ...from(st.doorX, E.k === 'stair' ? F.L * 4 + 1.2 : ear.y - 0.4, st.doorZ, d), echo: up2 ? 0.9 : 0.5, how: shut ? 'door' : 'stair', voice: { g: DB(-3 + shut * (T.door[1] - 2) - Math.min(T !== WITS ? 14 : 7, extra * 0.45)), fc: shut ? T.door[3] - 50 : up2 ? 3000 : 8000 } });
+    // (with either of you in the open doorway it's hardly been through anything yet: what the door does to it comes on over the next couple of paces)
+    const by = (p) => Math.hypot(st.X(p.x) - 18.5, Math.max(0, Math.abs(st.Z(p.z) - 20.5) - 0.45)), thru = shut || T === WITS ? 1 : Math.min(1, Math.min(by(ear), up2 && E.k !== 'stair' ? 9 : by(src)) / 1.5), fy = E.k === 'stair' ? F.L * 4 + 1.2 : ear.y - 0.4, see = thru < 1 && by(ear) < 1.5 ? thru : 1, mix = (a, b) => a + (b - a) * see;
+    cands.push({ shaft: E.k === 'stair' ? null : st, g: DB(-2 * thru + shut * (SD[0] - 2) - Math.min(T !== WITS ? 12 : 6, extra * 0.4)), d, fc: shut ? SD[1] - 50 : (up2 ? 3500 : 9000) * 2.2 ** (1 - thru), ...from(mix(src.x, st.doorX), mix(src.y, fy), mix(src.z, st.doorZ), d), echo: up2 ? 0.9 : 0.5, how: shut ? 'door' : 'stair', voice: { g: DB(-3 * thru + shut * (T.door[1] - 2) - Math.min(T !== WITS ? 14 : 7, extra * 0.45)), fc: shut ? T.door[3] - 50 : (up2 ? 3000 : 8000) * 2.2 ** (1 - thru) } });
     cands.push({ g: DB(T.side[0]), d: D, fc: 380, x: src.x, y: src.y, z: src.z, echo: 0, how: up > 2.5 ? (dy > 0 ? 'above' : 'below') : 'wall', voice: { g: DB(T.side[1]), fc: 500 } });
   }
   let b = null, v = null; const w = (q, k) => k.g / Math.max(1, q.d) ** T.far * (0.4 + 0.6 * Math.min(1, k.fc / 1500));
