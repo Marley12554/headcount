@@ -4,8 +4,9 @@
 //
 // What makes one: something broad and soft slapping down; the weight going in behind it, a deep push driven till it has
 // overtones, because a phone's speaker plays nothing under about 150 Hz and it has to be frightening there too; the floor
-// taking it; then, on the bad side, the joint working as it straightens. Nothing in it rings (a ringing mode is what
-// made earlier steps read as hollow, or as a drum).
+// taking it, and going on giving for a moment after; then, on the bad side, the joint working as it straightens. Nothing in it rings (a ringing
+// mode is what made earlier steps read as hollow, or as a drum), so the weight is mostly noise, low and thick, with only the start of it pushed: a
+// falling note by itself is a kick drum. How heavy it seems is how much there is at 90 to 350 Hz and how slowly that goes, against how little click.
 // Pure sample math, whole in itself (its text is run in a worker), so nothing stutters while they're made.
 const TABLE = {
   tile:     { crack: [2300, 0.9, 2.2, 1.0], body: [950, 6, 0.7], weight: [120, 1.0], grit: 0.002, air: 9000 },
@@ -63,17 +64,20 @@ export function heavyKit(sr, MS) {
     const S = MS[surface] || MS.conc, run = gait === 'run', soft = gait === 'stalk', fist = limb === 'fist', len = Math.ceil(sr * (run ? 0.6 : soft ? 0.7 : 0.95)), out = new Float32Array(len), i0 = Math.ceil(0.003 * sr), at = (s) => i0 + Math.ceil(s * sr);
     const [bf, bms, bl] = S.body, W = S.weight[1], j = () => rnd(0.88, 1.13), hard = S.crack ? S.crack[3] : 0;
     // the slap of it, and the floor under it
-    burst(out, i0, bf * 0.45 * j(), bf * 1.9 * j(), (bms / 1000) * (run ? 2.0 : 1.6), bl * (soft ? 0.62 : run ? 1.45 : 1.2), 0.002);
-    if (hard) burst(out, i0, S.crack[0] * 0.45, S.crack[0] * 1.15 * j(), S.crack[2] / 1000 * (fist ? 1.6 : 1.1), hard * (soft ? 0.24 : fist ? 1.15 : run ? 0.95 : 0.75), 0.0008);
+    burst(out, i0, bf * 0.45 * j(), bf * 1.9 * j(), (bms / 1000) * (run ? 2.0 : 1.6), bl * (soft ? 0.5 : run ? 1.05 : 0.8), 0.002);
+    if (hard) burst(out, i0, S.crack[0] * 0.45, S.crack[0] * 1.15 * j(), S.crack[2] / 1000 * (fist ? 1.6 : 1.1), hard * (soft ? 0.16 : fist ? 0.8 : run ? 0.62 : 0.42), 0.001);
     // the weight
-    if (soft) push(out, i0, 92 * j(), 47, 0.05, 0.085, 1.7, 0.5 * W);
-    else if (run) push(out, i0, (fist ? 158 : 132) * j(), fist ? 58 : 49, 0.028, fist ? 0.085 : 0.115, 3.2, 1.0 * W);
-    else push(out, i0, 118 * j(), bad ? 45 : 41, 0.045, bad ? 0.13 : 0.17, 2.8, (bad ? 0.88 : 1.05) * W);
-    // the part of it a phone can play: a broad knock through the floor and whatever stands on it
-    burst(out, i0, 130, 520 * j(), soft ? 0.03 : run ? 0.045 : 0.06, (soft ? 0.42 : run ? 0.95 : 0.92) * Math.max(0.8, W), 0.002);
-    if (!soft) burst(out, at(0.012), 45, 150, run ? 0.05 : 0.09, 0.5 * W, 0.006);
+    if (soft) push(out, i0, 84 * j(), 42, 0.045, 0.075, 1.9, 0.5 * W);
+    else if (run) push(out, i0, (fist ? 140 : 118) * j(), fist ? 50 : 43, 0.026, fist ? 0.075 : 0.095, 3.4, 1.0 * W);
+    else push(out, i0, 104 * j(), bad ? 42 : 38, 0.04, bad ? 0.10 : 0.12, 3.2, (bad ? 0.95 : 1.1) * W);
+    burst(out, i0, 34, 120, soft ? 0.07 : run ? 0.085 : 0.13, (soft ? 0.55 : run ? 0.9 : 1.15) * W, 0.004);
+    // the part of it a phone can play: the whole floor knocked, thick and broad, and what stands on it
+    burst(out, i0, 95, 300 * j(), soft ? 0.055 : run ? 0.07 : 0.095, (soft ? 0.6 : run ? 1.35 : 1.4) * Math.max(0.85, W), 0.0025);
+    burst(out, i0, 190, 620 * j(), soft ? 0.03 : run ? 0.042 : 0.05, (soft ? 0.36 : run ? 0.95 : 0.85) * Math.max(0.8, W), 0.002);
+    // and giving under it after the blow: no edge to it at all, it only swells and goes
+    if (!soft) burst(out, at(run ? 0.03 : 0.045), 55, 230, run ? 0.07 : 0.12, (run ? 0.5 : 0.62) * W, 0.022);
     // walking, it rolls down onto the front of the foot: a second, smaller landing behind the first
-    if (!run && !fist) { const d = rnd(0.085, 0.12) * (soft ? 1.5 : 1); burst(out, at(d), 110, 420, 0.028, soft ? 0.14 : 0.32, 0.004); if (!soft) push(out, at(d), 84, 50, 0.03, 0.05, 1.8, 0.34 * W); burst(out, at(d), bf * 0.5, bf * 1.6, bms / 1000, bl * (soft ? 0.2 : 0.42), 0.003); }
+    if (!run && !fist) { const d = rnd(0.085, 0.12) * (soft ? 1.5 : 1); burst(out, at(d), 90, 360, 0.045, soft ? 0.18 : 0.5, 0.005); if (!soft) burst(out, at(d), 38, 130, 0.07, 0.5 * W, 0.006); burst(out, at(d), bf * 0.5, bf * 1.6, bms / 1000, bl * (soft ? 0.14 : 0.26), 0.003); }
     // the knuckles, one after another
     if (fist) for (let k = 0; k < 3; k++) burst(out, at(rnd(0.004, 0.026)), 420, 1900, 0.005, rnd(0.2, 0.5) * (soft ? 0.4 : 1), 0.0008);
     // the bad leg takes the weight: the joint, grinding as it straightens. A handful of dull, uneven cracks, never a run of ticks
@@ -85,8 +89,8 @@ export function heavyKit(sr, MS) {
     if (S.wet) burst(out, at(0.05), 2400, 5200, 0.012, S.wet * 0.3, 0.006);
     if (S.water) burst(out, i0, 380, 1700, 0.09, S.water * 0.6, 0.012);
     // everything together: rounded over rather than cut off, and the top rolled away
-    const air = soft ? Math.min(2600, S.air) : Math.min(run ? 6500 : 5200, S.air), l1 = BQ('lp', air, 0.65), h1 = BQ('hp', 30, 0.7), fade = Math.floor(0.03 * sr), jv = rnd(0.9, 1.06) * (soft ? 0.8 : 1);
-    for (let k = 0; k < len; k++) out[k] = h1(l1(Math.tanh(out[k] * 0.55 * jv) * 0.98)) * (k > len - fade ? (len - k) / fade : 1);
+    const air = soft ? Math.min(2200, S.air) : Math.min(run ? 5200 : 3800, S.air), l1 = BQ('lp', air, 0.65), h1 = BQ('hp', 30, 0.7), fade = Math.floor(0.03 * sr), jv = rnd(0.9, 1.06) * (soft ? 0.68 : 1);
+    for (let k = 0; k < len; k++) out[k] = h1(l1(Math.tanh(out[k] * 0.62 * jv) * 0.92)) * (k > len - fade ? (len - k) / fade : 1);
     return out;
   };
 }

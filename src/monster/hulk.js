@@ -11,6 +11,7 @@ import { stairSolid } from './nav.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clamp, damp, lerp, angDiff } from '../util.js';
 import { nearLow } from '../world/shutter.js';
+import { around, clip, shove, solidAt, treadAt, onStep } from './solid.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), A3 = (a) => V(a[0], a[1], a[2]);
 const X1 = V(1, 0, 0), Y1 = V(0, 1, 0), Z1 = V(0, 0, 1), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), m4 = new THREE.Matrix4(), tv = V(), tv2 = V(), tv3 = V();
@@ -19,7 +20,8 @@ const D = (a, b) => A3(J[b]).sub(A3(J[a]));
 const L_UP = D('shL', 'elL').length(), L_FO = D('elL', 'wrL').length(), L_TH = D('hipL', 'kneeL').length(), L_SI = D('kneeL', 'ankL').length();
 const FACE = V(0, -0.012 * K, 0.205 * K); // the middle of its face, from the head's joint
 export const FACE_H = J.head[1] + FACE.y;  // how high it carries it, standing
-const ANK = J.ankL[1], NECK = 0.47 * K;
+const NECK = 0.47 * K, SOLE = 0.111, HEEL = 0.115, BALL = 0.235; // (its foot, from the ankle: down to the sole, back to the heel, ahead to the toes)
+const FIST = 0.27 * K;       // from its wrist down to its knuckles, shut
 
 // the stairwell, for what a ray through it meets: there's no floor grid there, so it's marched through the concrete
 const STAIR_GRID = { raycast(ox, oy, oz, dx, dy, dz, maxT = 3) { for (let t = 0.06; t < maxT; t += 0.06) if (stairSolid(ox + dx * t, oy + dy * t, oz + dz * t)) return { t, nx: -dx, ny: -dy, nz: -dz }; return null; } };
@@ -96,12 +98,12 @@ function kf(K, u) { // through each of them, without stopping at any it's only o
 }
 // two posts, o + e·s and a + f·t: how near they come (d), where along the first (s), and which way is off the second (n)
 function nearest(o, e, a, f) {
-  const r = V().subVectors(o, a), E = e.dot(e), F = f.dot(f) || 1e-9, b = e.dot(f), c = e.dot(r), g = f.dot(r), D = E * F - b * b; let s = D > 1e-9 ? clamp((b * g - c * F) / D, 0, 1) : 0.5, t = clamp((b * s + g) / F, 0, 1); s = clamp((b * t - c) / E, 0, 1);
+  const r = V().subVectors(o, a), E = e.dot(e) || 1e-9, F = f.dot(f) || 1e-9, b = e.dot(f), c = e.dot(r), g = f.dot(r), D = E * F - b * b; let s = D > 1e-9 ? clamp((b * g - c * F) / D, 0, 1) : 0.5, t = clamp((b * s + g) / F, 0, 1); s = clamp((b * t - c) / E, 0, 1);
   const n = V().copy(o).addScaledVector(e, s).sub(a).addScaledVector(f, -t), d = n.length(); return { s, t, d, n: d > 1e-4 ? n.multiplyScalar(1 / d) : n.set(1, 0, 0) };
 }
 const LIMB = { footL: { s: 1, foot: true }, footR: { s: -1, foot: true }, fistL: { s: 1 }, fistR: { s: -1 } };
 // when each comes down, as a part of the whole stride, and how long it stays. Walking, it leans on its good leg: the two aren't even
-const WALK = { footR: 0, footL: 0.55, duty: 0.62 }, RUN = { fistR: 0, fistL: 0.13, footR: 0.5, footL: 0.62, duty: 0.3 };
+const WALK = { footR: 0, footL: 0.54, duty: 0.6 }, RUN = { fistR: 0, fistL: 0.13, footR: 0.5, footL: 0.62, duty: 0.27 };
 
 export class Hulk {
   constructor(scene) {
@@ -121,7 +123,7 @@ export class Hulk {
     this.arms = [{ sx: 1, n: 'R', s: -1, mode: 'hang', grip: 0, target: V(), pole: V(), elbow: null }, { sx: -1, n: 'L', s: 1, mode: 'hang', grip: 0, target: V(), pole: V(), elbow: null }];
     for (const a of this.arms) { a.wr = A3(J['wr' + a.n]); a.hd = V(0, -1, 0); a.cl = 0.35; }
     this.limbs = {}; for (const k in LIMB) this.limbs[k] = { ...LIMB[k], name: k, at: V(), from: V(), down: true, u: 0, step: 0 };
-    this.k = { run: 0, lean: 0.1, hy: J.hips[1], roll: 0, sq: 0, shift: 0, roar: 0, sniff: 0, dip: 0, dipV: 0, jaw: 0, reach: 0, rip: 0, push: 0, den: 0, din: -0.5, dhx: 0 };
+    this.k = { run: 0, lean: 0.1, hy: J.hips[1], roll: 0, sq: 0, shift: 0, roar: 0, sniff: 0, dip: 0, dipV: 0, jaw: 0, reach: 0, rip: 0, push: 0, den: 0, din: -0.5, dhx: 0, cback: 0, ctw: 0, ctl: 0, walk: 0, drop: 0 };
     this.head = V(); this.faceP = V(); this.fresh = true; this.twitch = { t: 3, y: 0, r: 0 }; this.prev = V();
     this.s = { face: { position: this.faceP } }; // (where its face is, for whoever looks for it there)
   }
@@ -185,12 +187,15 @@ export class Hulk {
   ground(x, y, z) { // how high the floor is under there (the stairs: the step nearest where it's going)
     const mo = G.monster; if (mo && mo.brain && mo.brain.where === 'floor' && mo.floor) return mo.pos.y + mo.floor.grid.topAt(x, z, 0.1);
     if (!mo || !mo.brain || mo.brain.where !== 'stair') return this.root.position.y;
-    for (let h = 0.5; h > -0.7; h -= 0.05) if (stairSolid(x, y + h - 0.05, z) && !stairSolid(x, y + h, z)) return y + h; return y;
+    return treadAt(x, z, y);
   }
-  land(L, gait, sp, force) {
-    L.down = true; L.at.copy(L.pos); const y = L.at.y, mo = G.monster, B = mo && mo.brain, k = this.k;
-    k.dipV -= (L.foot ? 0.5 : 0.35) * force; if (!mo || !mo.active || this.fresh || this.quiet) return;
-    emit('mon:step', { x: L.at.x, y, z: L.at.z, n: { x: 0, y: 1, z: 0 }, limb: L.foot ? 'foot' : 'fist', side: -L.s, drag: gait === 'walk' && L.name === 'footL' ? 1 : 0, gait: this.lunge > 0.5 ? 'lunge' : gait === 'run' ? 'run' : this.mode === 'patrol' ? 'walk' : 'stalk', speed: sp, force, where: (B && B.where) || 'floor', level: mo.level ?? Math.round(y / 4), surface: B && B.where !== 'floor' ? (B.where === 'shaft' ? 'metal' : 'conc') : (mo.floor && ((mo.floor.def.surface && mo.floor.def.surface(L.at.x, L.at.z)) || mo.floor.surfaceAt(L.at.x, L.at.z))) || 'conc' });
+  // a limb has come down: it's there until it's lifted, and the weight goes in on it
+  land(L, gait, sp, force) { L.down = true; L.at.copy(L.pos); this.k.dipV -= (L.foot ? (gait === 'run' ? 0.5 : 0.95) : 0.35) * force; if (!L.told) this.tell(L, L.at, 0, gait, sp, force); }
+  // the sound of it: told a moment before it lands (when: in how many seconds), as long as it takes to get from here to your ears (lead), so that
+  // it's heard on the frame it's seen to land
+  tell(L, at, when, gait, sp, force) {
+    L.told = true; const y = at.y, mo = G.monster, B = mo && mo.brain; if (!mo || !mo.active || this.fresh || this.quiet || !L.foot && this.k.run < 0.45) return;
+    emit('mon:step', { x: at.x, y, z: at.z, in: when, n: { x: 0, y: 1, z: 0 }, limb: L.foot ? 'foot' : 'fist', side: -L.s, drag: gait === 'walk' && L.name === 'footL' ? 1 : 0, gait: this.lunge > 0.5 ? 'lunge' : gait === 'run' ? 'run' : this.mode === 'patrol' ? 'walk' : 'stalk', speed: sp, force, where: (B && B.where) || 'floor', level: mo.level ?? Math.round(y / 4), surface: B && B.where !== 'floor' ? (B.where === 'shaft' ? 'metal' : 'conc') : (mo.floor && ((mo.floor.def.surface && mo.floor.def.surface(at.x, at.z)) || mo.floor.surfaceAt(at.x, at.z))) || 'conc' });
   }
   update(dt, still = false) {
     const R = this.root, k = this.k, mo = G.monster, fresh = this.fresh, sp = this.speed, yaw = R.rotation.y; this.t += dt; const t = this.t;
@@ -204,44 +209,71 @@ export class Hulk {
     const dn = D1('den', this.den, this.den > k.den ? 7 : 11), O = this.low, din = D1('din', O.in, 9), dhx = D1('dhx', O.hx, O.claw ? 11 : 5); // (all the way down on its hands: its trunk level, its head out ahead)
     // how much room there is either side of it: it turns a shoulder into a narrow place, and keeps off the wall
     this.roomT = (this.roomT || 0) - dt; if (this.roomT <= 0) {
-      this.roomT = 0.08; this.roomL = this.roomR = 1.2; if (S) for (const [n, s] of [['roomL', 1], ['roomR', -1]]) for (const f of [-0.15, 0.3]) { const h = S.grid.raycast(R.position.x + sy * f, R.position.y + 1.3 - S.fy, R.position.z + cy * f, cy * s, 0, -sy * s, 1.2); if (h) this[n] = Math.min(this[n], h.t); }
+      this.roomT = 0.08; this.roomL = this.roomR = 1.2; if (S) for (const [n, s] of [['roomL', 1], ['roomR', -1]]) for (const f of [-0.2, 0.2, 0.6 + sp * 0.08]) { const h = S.grid.raycast(R.position.x + sy * f, R.position.y + 1.3 - S.fy, R.position.z + cy * f, cy * s, 0, -sy * s, 1.2); if (h) this[n] = Math.min(this[n], h.t); }
     }
-    const wide = this.roomL + this.roomR, sq = D1('sq', caught ? 0 : clamp((1.55 - wide) / 0.6, 0, 1) * (1 - roar * 0.7), 6), shift = D1('shift', caught ? 0 : clamp((Math.min(this.roomL, 0.75) - Math.min(this.roomR, 0.75)) * 0.5, -0.16, 0.16), 7);
+    const wide = this.roomL + this.roomR, sq = D1('sq', caught ? 0 : clamp((1.55 - wide) / 0.6, 0, 1) * (1 - roar * 0.7), 9), shift = D1('shift', caught ? 0 : clamp((Math.min(this.roomL, 0.75) - Math.min(this.roomR, 0.75)) * 0.5, -0.16, 0.16), 7);
 
-    // ---- the stride
+    // ---- the stride. A foot swings from where it was to where it'll be under it half way through its next stand, and comes down on the floor
+    // there, neither before nor after: the lowest of it touches as the swing ends, which is what the sound goes by
+    const near = dn < 0.02 && !caught && !(mo && mo.finale) && around(mo);
     const goX = dt > 0 && !fresh ? (R.position.x - this.prev.x) / dt : 0, goZ = dt > 0 && !fresh ? (R.position.z - this.prev.z) / dt : 0; this.prev.copy(R.position);
-    const vx = Math.abs(goX) < 14 ? goX : 0, vz = Math.abs(goZ) < 14 ? goZ : 0, gait = running ? 'run' : 'walk', P = running ? RUN : WALK, len = running ? lerp(2.1, 3.5, ss(2.5, 6.7, sp)) : lerp(1.45, 2.15, ss(0.6, 1.9, sp)), moving = sp > 0.12;
-    if (this.gaitWas !== gait) { this.gaitWas = gait; if (running) { this.cyc = 0.9; for (const n of ['fistL', 'fistR']) { const L = this.limbs[n], a = this.arms.find((q) => q.s === L.s); toW(a.wr, L.at); L.at.y = this.ground(L.at.x, R.position.y, L.at.z); L.from.copy(L.at); L.from.y += 0.3; L.down = false; } } else this.cyc = 0; }
-    const anyUp = Object.values(this.limbs).some((L) => (L.foot || running) && !L.down && !L.step); if (moving || anyUp) this.cyc += Math.max(moving ? sp : 0, anyUp ? 0.9 : 0) / len * dt;
-    let up = 0, sup = 0;
+    const gv = this.gv || (this.gv = V()), okv = Math.hypot(goX, goZ) < 14; if (fresh) gv.set(0, 0, 0); else if (okv) { gv.x = damp(gv.x, goX, 16, dt); gv.z = damp(gv.z, goZ, 16, dt); }
+    const vx = gv.x, vz = gv.z, gait = running ? 'run' : 'walk', P = running ? RUN : WALK, len = running ? lerp(2.1, 3.5, ss(2.5, 6.7, sp)) : lerp(1.15, 1.85, ss(0.5, 1.9, sp)), moving = sp > 0.12, aloft = () => Object.values(this.limbs).some((L) => (L.foot || running) && !L.down && !L.step);
+    if (this.gaitWas !== gait) { this.gaitWas = gait; if (running) { this.cyc = 0.5; // (off both feet, and down onto its hands)
+      for (const n of ['fistL', 'fistR']) { const L = this.limbs[n], a = this.arms.find((q) => q.s === L.s); toW(a.wr, L.at); L.at.y = this.ground(L.at.x, R.position.y, L.at.z); L.from.copy(L.at); L.from.y += 0.3; L.down = false; L.u = 0; L.u0 = 0.31; L.told = false; L.yaw0 = L.yaw = yaw; L.over = 0; } } else this.cyc = 0; }
+    else if (moving && !this.going && !running && !aloft()) this.cyc = P.duty - P.footR; // (off on its good foot)
+    this.going = moving; const anyUp = aloft(), rate = Math.max(moving ? sp : 0, anyUp ? 0.9 : 0) / len, rt = Math.max(rate, 0.3); this.cyc += rate * dt;
+    const walk = D1('walk', moving && !running ? ss(0.15, 1.2, sp) : 0, 6); let sup = 0;
     for (const n in this.limbs) {
-      const L = this.limbs[n], off = P[n]; if (!L.pos) L.pos = V(); if (off === undefined) { L.down = true; continue; }
-      const nar = 1 - sq * 0.45, hx = (L.foot ? lerp(lerp(0.19, 0.22, run), 0.33, dn) : 0.36) * L.s * K * nar + shift, hz = (L.foot ? lerp(running ? 0.12 : 0, -0.42, dn) : 0.72) * K, stay = P.duty * len / Math.max(0.7, sp), home = toW(tv.set(hx, 0, hz), V());
-      if (fresh) { L.at.copy(home); L.at.y = this.ground(home.x, R.position.y, home.z); L.pos.copy(L.at); L.down = true; L.step = 0; }
-      const f = (((this.cyc + off) % 1) + 1) % 1, stance = f < P.duty;
+      const L = this.limbs[n], off = P[n], bad = n === 'footL' && !running; if (!L.pos) { L.pos = V(); L.to = V(); L.p = 0; } if (off === undefined) { L.down = true; continue; }
+      const nar = 1 - sq * 0.45, hx = (L.foot ? lerp(lerp(0.17, 0.22, run), 0.33, dn) : 0.36) * L.s * K * nar + shift, hz = (L.foot ? lerp(running ? -0.35 : 0.02, -0.42, dn) : 0.27) * K, home = toW(tv.set(hx, 0, hz), V()), out = yaw + L.s * (L.foot ? (bad ? 0.2 : 0.08) : 0);
+      if (fresh) { L.at.copy(home); L.at.y = this.ground(home.x, R.position.y, home.z); L.pos.copy(L.at); L.down = true; L.step = 0; L.yaw = out; L.p = 0; L.told = true; }
+      const f = (((this.cyc + off) % 1) + 1) % 1, stance = f < P.duty, u = stance ? 1 : (f - P.duty) / (1 - P.duty), left = (1 - u) * (1 - P.duty) / rt, force = running ? clamp(0.55 + sp * 0.075, 0.5, 1.15) : clamp(0.32 + sp * 0.16, 0.3, 0.7) * (this.mode === 'patrol' ? 1 : 0.75);
+      // where it's going: clear of whatever's standing there
+      const aim = (lead) => { L.left = lead - P.duty * 0.5 / rt; const T = L.to.set(home.x + vx * lead, 0, home.z + vz * lead); if (near) { T.y = R.position.y + 0.14; clip(tv.set(R.position.x, T.y, R.position.z), T, 0.14); shove(T, 0.14, true); } if (near && mo.brain.where === 'stair') return onStep(T, out, L.foot, R.position.y); T.y = this.ground(T.x, R.position.y, T.z); return T; };
+      const lift = (u0) => { L.down = false; L.from.copy(L.at); L.u = 0; L.u0 = u0; L.p0 = L.p; L.yaw0 = L.yaw; L.told = false; const T = aim(left + P.duty * 0.5 / rt), y = Math.max(L.at.y, T.y); L.over = 0; for (const q of [0.2, 0.4, 0.6, 0.8]) L.over = Math.max(L.over, this.ground(lerp(L.at.x, T.x, q), R.position.y, lerp(L.at.z, T.z, q)) - y); };
+      // u: how much of the swing is done. Up easily, along, and down hard at the end of it. (Its bad one comes up late, toes hanging: they scrape as it goes)
+      const swing = (T, u, hgt) => { const e = u * u * (3 - 2 * u), rise = T.y - L.from.y; L.pos.set(lerp(L.from.x, T.x, e), L.from.y + rise * (rise > 0.04 ? ss(0, 0.45, u) : rise < -0.04 ? ss(0.5, 1, u) : e) + (Math.max(hgt, rise ? 0.06 : 0) + Math.max(0, L.over)) * 5.376 * Math.pow(u, 1.5) * (1 - u), lerp(L.from.z, T.z, e)); L.u = u; L.yaw = L.yaw0 + angDiff(L.yaw0, out) * e; if (near) { const c = tv.copy(L.pos); c.y += 0.12; if (shove(c, 0.14, true) > 0) { L.pos.x = c.x; L.pos.z = c.z; } } };
       if (moving || !L.down && !L.step) {
-        L.step = 0; if (stance && !L.down) this.land(L, gait, sp, running ? clamp(0.55 + sp * 0.075, 0.5, 1.15) : clamp(0.32 + sp * 0.16, 0.3, 0.7) * (this.mode === 'patrol' ? 1 : 0.75)); else if (!stance && L.down) { L.down = false; L.from.copy(L.at); if (!running && n === 'footL' && !this.fresh && mo && mo.active && !this.quiet) emit('mon:scuff', { x: L.at.x, y: L.at.y, z: L.at.z, dur: (1 - P.duty) * len / Math.max(0.5, sp), speed: sp }); }
-        if (!L.down) { const u = clamp((f - P.duty) / (1 - P.duty), 0, 1), e = u * u * (3 - 2 * u), left = (1 - u) * (1 - P.duty) * len / Math.max(0.7, sp), lead = left + stay * 0.5, tx = home.x + vx * lead, tz = home.z + vz * lead, gy = this.ground(tx, R.position.y, tz), hgt = running ? 0.30 : n === 'footL' ? 0.035 : 0.17; L.pos.set(lerp(L.from.x, tx, e), lerp(L.from.y, gy, e) + Math.sin(Math.PI * u) * hgt, lerp(L.from.z, tz, e)); L.u = u; up++; } else L.pos.copy(L.at);
+        L.step = 0; if (!stance && L.down) { lift(u); if (bad && !this.fresh && mo && mo.active && !this.quiet) emit('mon:scuff', { x: L.at.x, y: L.at.y, z: L.at.z, dur: left * 0.55, speed: sp }); }
+        if (!L.down) {
+          // (caught half way by a change of pace, it's put down quickly, not dropped)
+          const w = Math.min(L.u + dt / 0.12, stance ? 1 : Math.max(L.u, clamp((u - L.u0) / Math.max(0.01, 1 - L.u0), 0, 1))), T = aim((stance ? 0 : left) + P.duty * 0.5 / rt); swing(T, w, running ? 0.28 : bad ? 0.07 : 0.15);
+          if (!stance && !L.told && left <= (this.lead || 0) + dt * 1.01) this.tell(L, T, left, gait, sp, force); if (w >= 1 || stance && w > 0.85) { L.pos.copy(T); this.land(L, gait, sp, force); }
+        } else L.pos.copy(L.at);
       } else {
-        // stood still: a foot that's been left somewhere awkward is brought in, one at a time
-        if (!L.step && Math.hypot(L.at.x - home.x, L.at.z - home.z) > 0.24 && !Object.values(this.limbs).some((q) => q !== L && q.step)) { L.step = 1e-3; L.from.copy(L.at); L.down = false; }
-        if (L.step) { L.step = Math.min(1, L.step + dt / 0.42); const u = L.step, e = u * u * (3 - 2 * u); L.pos.set(lerp(L.from.x, home.x, e), lerp(L.from.y, this.ground(home.x, R.position.y, home.z), e) + Math.sin(Math.PI * u) * 0.09, lerp(L.from.z, home.z, e)); L.u = u; if (u >= 1) { L.step = 0; this.land(L, 'walk', 0.6, 0.3); } } else L.pos.copy(L.at);
+        // stood still: a foot that's been left somewhere awkward, or pointing another way, is brought in, one at a time
+        if (!L.step && (Math.hypot(L.at.x - home.x, L.at.z - home.z) > 0.24 || Math.abs(angDiff(L.yaw, out)) > 0.6) && !Object.values(this.limbs).some((q) => q !== L && q.step)) { lift(0); L.step = 1e-3; }
+        if (L.step) { L.step = Math.min(1, L.step + dt / 0.46); const T = aim(0), w = (1 - L.step) * 0.46; swing(T, L.step, 0.08); if (!L.told && w <= (this.lead || 0) + dt * 1.01) this.tell(L, T, w, 'walk', 0.6, 0.3); if (L.step >= 1) { L.step = 0; L.pos.copy(T); this.land(L, 'walk', 0.6, 0.3); } } else L.pos.copy(L.at);
       }
+      // how the foot's held: down on its heel, over flat, and up off its toes. (toes up: more than 0)
+      if (L.foot) { const go = moving || !L.down ? 1 : 0, hit = running ? -0.25 : (bad ? 0.04 : 0.24 * ss(0.5, 1.4, sp)) * (L.step ? 0 : 1), q = f / P.duty; L.p = damp(L.p, L.down ? (go ? (running ? lerp(hit, -0.75, ss(0.3, 1, q)) : hit * (1 - ss(0, 0.16, q)) - (bad ? 0.38 : 0.55) * walk * ss(0.6, 1, q)) : 0) : L.u < 0.5 ? lerp(L.p0, bad ? -0.3 : 0, ss(0, 0.5, L.u)) : lerp(bad ? -0.3 : 0, hit, ss(0.5, 0.92, L.u)), 40, dt); }
       if (L.foot && L.down) sup += L.s;
     }
+    // (a foot, from the point on the floor it stands on: its ankle, in its own frame)
+    const ankle = (L, at, p, o) => { const q = Math.abs(p), c = Math.cos(q), n = Math.sin(q), y = SOLE * c + (p > 0 ? HEEL : BALL) * n, z = p > 0 ? HEEL * (c - 1) - SOLE * n : BALL * (1 - c) + SOLE * n, a = L.yaw - yaw; toL(at, o); o.x += Math.sin(a) * z; o.z += Math.cos(a) * z; o.y += y; return o; };
 
     // ---- the trunk, hung off that. Every footfall goes up through it
     k.dipV += (-k.dip * 160 - k.dipV * 16) * dt; k.dip = clamp(k.dip + k.dipV * dt, -0.16, 0.08); const ph = this.cyc * Math.PI * 2, gal = run * ss(2, 5, sp);
-    const br = Math.sin(t * (run > 0.4 ? 7 : 1.55)) * (0.5 + 0.5 * (this.voice || 0)), roll = D1('roll', moving && !running ? sup * 0.085 : 0, 6);
+    const br = Math.sin(t * (run > 0.4 ? 7 : 1.55)) * (0.5 + 0.5 * (this.voice || 0)), roll = D1('roll', moving && !running ? sup * 0.085 : 0, 6), sw = Math.cos(ph) * walk;
     let lean = lerp(0.36, 1.02, run) - roar * 0.55 + sn * 0.30 + (this.stoop * 0.30 + low * 0.75) * (1 - run * 0.7) + reach * 0.25 + rip * 0.2 + (caught ? 0.04 - (this.closeIn || 0) * 0.5 : 0); lean = lerp(D1('lean', lean, roar > 0.1 ? 16 : 8) + gal * 0.13 * Math.sin(ph + 0.6), 1.36 + (O.scream > 0 ? Math.sin(t * 37) * 0.012 * O.scream : 0), dn);
-    let hy = D1('hy', J.hips[1] * lerp(0.955, 0.80, run) + roar * 0.05 - sn * 0.10 - low * 0.42 - this.stoop * 0.10 * (1 - run), 9) + k.dip + gal * 0.07 * Math.sin(ph + 2.2) + br * 0.006; hy = lerp(hy, 0.47 + br * 0.008, dn);
+    let hy = D1('hy', J.hips[1] * lerp(0.94, 0.80, run) + roar * 0.05 - sn * 0.10 - low * 0.42 - this.stoop * 0.10 * (1 - run), 9) + gal * 0.07 * Math.sin(ph + 2.2) + br * 0.006; const hz0 = lerp(lerp(-0.02, -0.42, run) - sn * 0.12 - roar * 0.04, -0.22 + O.scream * 0.05 - k.cback, dn);
+    // (no higher than its legs will let it: it sinks as they part and comes up over the one it's stood on)
+    { let need = 0; for (const s of [1, -1]) { const L = this.limbs[s > 0 ? 'footL' : 'footR'], sw = L.down ? 1 : ss(0.4, 1, L.u), a = ankle(L, L.down ? L.at : L.to, L.down ? L.p : 0.1, tv3), go = L.down ? 0 : Math.max(0, L.left), x = a.x - (cy * vx - sy * vz) * go - (shift + s * 0.165), z = a.z - (sy * vx + cy * vz) * go - hz0, back = L.down && z < 0, d = Math.max(0, Math.hypot(x, z) - (back ? 0.08 : 0)), r = (L_TH + L_SI) * 0.985; need = Math.max(need, sw * (hy - (a.y + (back ? 0.07 : 0) + Math.sqrt(r * r - Math.min(d, r * 0.9) ** 2) + 0.044))); } hy -= D1('drop', clamp(need, 0, 0.34), need > k.drop ? 26 : 9) * (1 - dn); } hy += k.dip; hy = lerp(hy, 0.47 + br * 0.008, dn);
     const cs = dn > 0.5 ? O.claw : 0, cu = O.u, CL = (n, u = cu) => kf(CLAW[n], clamp(u, 0, 1)); D1('cback', cs ? CL('back') : 0, 24); D1('ctw', cs ? -cs * CL('tw') : 0, 24); D1('ctl', cs ? cs * ss(0.05, 0.3, cu) * (1 - ss(0.75, 1, cu)) : 0, 9);
-    const tw = k.ctw * dn + sq * 0.95 + (running ? 0 : -(this.limbs.footL.down ? 0 : 0.10) + (this.limbs.footR.down ? 0 : 0.10)) + gal * 0.10 * Math.sin(ph), Qh = this.Qh || (this.Qh = q1.clone()), Qc = this.Qc || (this.Qc = q1.clone()), Qs = this.Qs || (this.Qs = q1.clone());
+    const tw = k.ctw * dn + sq * 0.95 - sw * 0.10 + gal * 0.10 * Math.sin(ph), // (its hips go round with the leg that's ahead, its shoulders against them)
+       Qh = this.Qh || (this.Qh = q1.clone()), Qc = this.Qc || (this.Qc = q1.clone()), Qs = this.Qs || (this.Qs = q1.clone());
     const Q = (o, y, x, z) => o.setFromAxisAngle(Y1, y).multiply(q1.setFromAxisAngle(X1, x)).multiply(q1.setFromAxisAngle(Z1, z));
-    Q(Qh, tw * 0.5, lean * 0.45, -roll * 0.8); Q(Qs, tw * 0.75, lean * 0.75, roll * 0.3); Q(Qc, tw, lean, roll);
+    Q(Qh, tw * 0.5 + sw * 0.17, lean * 0.45, -roll * 0.8); Q(Qs, tw * 0.75 + sw * 0.06, lean * 0.75, roll * 0.3); Q(Qc, tw, lean, roll);
     const at = (Qx, from, to, o) => o.copy(tv.fromArray(J[to]).sub(tv2.fromArray(J[from]))).applyQuaternion(Qx), pt = this.pt || (this.pt = {}), g = (n) => pt[n] || (pt[n] = V());
-    g('hips').set(shift + roll * 0.25 - k.ctl * 0.06, hy, lerp(lerp(-0.02, -0.42, run) - sn * 0.12 - roar * 0.04, -0.22 + O.scream * 0.05 - k.cback, dn));
+    g('hips').set(shift + roll * 0.5 - k.ctl * 0.06, hy, hz0);
     at(Qh, 'hips', 'spine', g('spine')).add(pt.hips); at(Qs, 'spine', 'chest', g('chest')).add(pt.spine); at(Qc, 'chest', 'neck', g('neck')).add(pt.chest);
+    // all of it leans away from a wall its shoulder or its back would be in
+    // (its hips by themselves, so it can be over a desk with the one and off the wall with the other)
+    { const C = (x, y, z, r) => [toW(V(x, y, z).applyQuaternion(Qc).add(pt.chest), V()), r], H = (x, y, z, r) => [toW(V(x, y, z).applyQuaternion(Qh).add(pt.hips), V()), r], w = fresh ? 1 : 1 - Math.exp(-(16 + run * 18) * dt);
+      const off = (B, o) => { for (let n = 0; n < 4; n++) for (const [p, r] of B) { const q = V().copy(p).add(o); if (shove(q, r, true) > 0) o.add(q.sub(p).sub(o).multiplyScalar(0.7)); } o.y = 0; return o.clampLength(0, 0.34); };
+      const a = V(), b = V(); if (near) { off([C(0.345, 0.30, 0, 0.24), C(-0.345, 0.30, 0, 0.24), C(0, 0.28, -0.24, 0.24)], a); off([H(0, 0, 0, 0.2), H(0.17, -0.16, 0.03, 0.18), H(-0.17, -0.16, 0.03, 0.18)], b); a.addScaledVector(b, a.lengthSq() ? 0 : 0.6); b.sub(a).clampLength(0, 0.2).add(a); }
+      const A = this.leanC || (this.leanC = V()), E = this.leanH || (this.leanH = V()); A.lerp(a, w); E.lerp(b, w); for (const [n, k] of [['hips', 0], ['spine', 0.4], ['chest', 0.9], ['neck', 1]]) { const x = lerp(E.x, A.x, k), z = lerp(E.z, A.z, k); pt[n].x += cy * x - sy * z; pt[n].z += sy * x + cy * z; } }
     for (const [n, q, p] of [['hips', Qh, pt.hips], ['spine', Qs, pt.spine], ['chest', Qc, pt.chest]]) { const b = this.bones[IX[n]]; b.position.copy(p); b.quaternion.copy(q); b.scale.setScalar(1); } this.bones[IX.chest].scale.set(1 + br * 0.018, 1, 1 + br * 0.03 + (this.voice || 0) * 0.03);
 
     // ---- the head. It turns to what it's after before the rest of it does, and it's never quite still
@@ -253,7 +285,7 @@ export class Hulk {
     if (dn > 0.02) def.lerp(tv.set(dhx, O.hy + Math.sin(t * 1.3) * 0.012, O.w + din), ss(0, 0.75, dn)); // (down first, and only then in under it)
     if (this.headGoal) def.copy(this.headGoal).sub(tv.copy(FACE).applyQuaternion(Qf)); if (fresh || this.headGoal && caught) hp.copy(def); else { const w = 1 - Math.exp(-(this.headGoal ? 12 : run > 0.3 || dn > 0.5 ? 20 : 9) * dt); hp.lerp(def, w); }
     // (not in a wall, unless it's been told to put it there)
-    if (S && !this.headGoal) this.keep(S, pt.chest, hp, 0.2, toW);
+    if (near && !this.headGoal) { const a = toW(pt.neck, V()), b = toW(hp, V()), c = V(0, -0.03, 0.10).applyQuaternion(Qf), d = V(cy * c.x + sy * c.z, c.y, -sy * c.x + cy * c.z); let m = clip(a, b, 0.2); b.add(d); m = shove(b, 0.19) > 0 || m; if (m) toL(b.sub(d), hp); } else if (S && !this.headGoal) this.keep(S, pt.chest, hp, 0.2, toW);
     // the neck, however far it has to go: it stretches a bit, and hangs between
     { const n2 = g('neck2'), d = tv.subVectors(hp, pt.neck), l = d.length() || 1e-3; n2.copy(pt.neck).addScaledVector(d, 0.52); const sag = Math.max(0, NECK * 0.98 - l) * 0.75; n2.y += sag * (roar > 0.3 ? -0.2 : 0.8) + 0.02; const s1 = V().subVectors(n2, pt.neck), s2 = V().subVectors(hp, n2), l1 = s1.length(), l2 = s2.length(); const side = tv.copy(X1).applyQuaternion(Qc).clone();
       this.put('neck', pt.neck, s1.normalize(), side).scale.set(1, 1, 1); this.put('neck2', n2, s2.normalize(), side); this.stretch('neck', l1 / (0.2418 * K)); this.stretch('neck2', l2 / (0.2283 * K)); }
@@ -265,11 +297,12 @@ export class Hulk {
 
     // ---- legs
     for (const s of [1, -1]) {
-      const n = s > 0 ? 'L' : 'R', L = this.limbs['foot' + n], hip = at(Qh, 'hips', 'hip' + n, g('hip' + n)).add(pt.hips), f = toL(L.pos, V()), air = L.down ? 0 : Math.sin(Math.PI * L.u), an = tv3.copy(f).clone(); an.y += ANK + air * 0.05; an.z -= 0.03;
-      const far = an.distanceTo(hip), mx = (L_TH + L_SI) * 0.985; let heel = 0; if (far > mx && L.down) { heel = Math.min(0.24, (far - mx) * 1.5); an.y += heel; an.z += heel * 0.4; }
-      const kn = g('kn' + n), en = g('an' + n); this.ik(hip, an, L_TH, L_SI, V(lerp(s * 0.28, s * 0.95, dn), lerp(0.1, 0.3, dn), lerp(1, 0.45, dn)), kn, en); const side = V(1, 0, -s * 0.25);
-      this.put('th' + n, hip, V().subVectors(kn, hip).normalize(), side); this.put('si' + n, kn, V().subVectors(en, kn).normalize(), side);
-      const dr = tv.set(s * 0.10, -0.26 - (heel * 2.4 + (L.down ? 0 : (0.5 - L.u) * 1.0 + 0.15)), 1).normalize().clone(); this.put('ft' + n, en, dr, X1);
+      const n = s > 0 ? 'L' : 'R', L = this.limbs['foot' + n], hip = at(Qh, 'hips', 'hip' + n, g('hip' + n)).add(pt.hips), mx = (L_TH + L_SI) * 0.99, an = V(); let p = L.p; ankle(L, L.pos, p, an);
+      if (L.down) for (let i = 0; i < 9 && an.distanceTo(hip) > mx && p > -1.0; i++) ankle(L, L.pos, p -= 0.1, an); // (further back than it reaches flat: up on its toes)
+      const kn = g('kn' + n), en = g('an' + n), ya = L.yaw - yaw; this.ik(hip, an, L_TH, L_SI, V(lerp(s * 0.28 + Math.sin(ya) * 0.5, s * 0.95, dn), lerp(0.1, 0.3, dn), lerp(1, 0.45, dn)), kn, en); const side = V(1, 0, -s * 0.25);
+      if (near) { const a = toW(kn, V()), c = toW(en, V()).add(a).multiplyScalar(0.5), m = V().copy(c), h = toW(hip, V()).add(a).multiplyScalar(0.5), q = V().copy(h); let w = shove(c, 0.1, true); if (w) a.add(c.sub(m).multiplyScalar(1.6)); if (shove(h, 0.13, true) > 0) { a.add(h.sub(q).multiplyScalar(1.6)); w = 1; } if (shove(a, 0.12, true) + w > 0.003) toL(a, kn); }
+      this.put('th' + n, hip, V().subVectors(kn, hip).normalize(), side); this.put('si' + n, kn, V().subVectors(en, kn).normalize(), side); this.stretch('th' + n, kn.distanceTo(hip) / L_TH); this.stretch('si' + n, en.distanceTo(kn) / L_SI);
+      { const b = this.bones[IX['ft' + n]]; b.position.copy(en); b.quaternion.setFromAxisAngle(Y1, ya).multiply(q1.setFromAxisAngle(X1, -p)); }
     }
     // ---- arms
     for (const a of this.arms) {
@@ -279,10 +312,10 @@ export class Hulk {
         // hands on somebody, or flat to something: exactly there
         toL(a.target, w); hd.subVectors(w, a.elbow ? toL(a.elbow, V()) : sh).normalize(); w.addScaledVector(hd, -0.17 * K); cl = lerp(0.1, 0.75, a.grip); snap = 30; if (a.elbow) pole.subVectors(toL(a.elbow, V()), sh); else pole.set(s, -0.2, -0.1);
       } else {
-        const sw = moving && !running ? (this.limbs['foot' + (s > 0 ? 'R' : 'L')].down ? -1 : 1) * 0.17 : 0;
-        w.set(sh.x * 0.55 + s * 0.40 * (1 - sq * 0.4), sh.y - 1.17 * K + Math.sin(t * 0.8 + s) * 0.012, sh.z + 0.10 + sw + sn * 0.12); w.y = Math.max(w.y, 0.36);
+        const sw = Math.cos(ph - 0.45) * s * walk * 0.17; // (against the legs, and a little behind them: they're heavy)
+        w.set(sh.x * 0.55 + s * 0.40 * (1 - sq * 0.6), sh.y - 1.17 * K + Math.sin(t * 0.8 + s) * 0.012, sh.z + 0.10 + sw + sn * 0.12); w.y = Math.max(w.y, 0.36); if (mo && mo.brain && mo.brain.where === 'stair') { const q = toW(w, V()); w.y = Math.max(w.y, this.ground(q.x, R.position.y, q.z) - R.position.y + 0.48); } // (and up off the steps)
         if (sn > 0.02 && s < 0) { w.lerp(tv.set(s * 0.34, 0.40, 0.62), sn); hd.set(0, -1, 0.05); cl = lerp(cl, 0.95, sn); }             // leant on a fist, its face down
-        if (run > 0.02 && running && L.pos) { const f = toL(L.pos, tv2).clone(), air = L.down ? 0 : Math.sin(Math.PI * L.u); f.y += 0.27 * K + air * 0.10; f.z -= air * 0.05; w.copy(f); hd.set(0, -1, L.down ? 0.12 : -0.35 * air); cl = 1; snap = L.down ? 60 : 24; pole.set(s * 0.9, 0.25, -0.55); }
+        if (run > 0.02 && running && L.pos) { const f = toL(L.pos, tv2).clone(), air = L.down ? 0 : Math.sin(Math.PI * L.u); f.addScaledVector(a.hd, -FIST); f.y += air * 0.10; f.z -= air * 0.05; w.copy(f); hd.set(0, -1, L.down ? 0.12 : -0.35 * air); cl = 1; snap = lerp(24, 600, run * run); pole.set(s * 0.9, 0.25, -0.55); }
         if (roar > 0.02) { w.lerp(tv.set(s * lerp(0.98, 0.62, sq), sh.y - 0.42 + (Math.random() - 0.5) * 0.03, 0.52 + (s > 0 ? 0.05 : -0.04)), two(roar)); hd.lerp(tv.set(s * 0.35, 0.55, 0.65), two(roar)); cl = lerp(cl, 0.12, two(roar)); snap = 16; pole.set(s * 0.6, -0.6, -0.5); }
         if (push > 0.02 && s < 0) { w.lerp(tv.set(s * 0.44, 1.35, 0.78), push); hd.lerp(tv.set(0, 0.9, 0.5), push); cl = lerp(cl, 0.05, push); snap = 26; }
         if (rip > 0.02) { const p = ss(0.75, 1, rip); w.lerp(tv.set(s * lerp(0.20, 0.55, p), lerp(1.45, 1.3, p) + (s > 0 ? 0.07 : -0.08), lerp(0.72, 0.60, p)), two(rip)); hd.lerp(tv.set(0, 0.35, 0.9), rip); cl = lerp(0.2, 0.7, rip); snap = 24; }
@@ -301,16 +334,16 @@ export class Hulk {
       { const wv = a.wv || (a.wv = V()), pw = a.pw || (a.pw = V().copy(a.wr)); if (fresh || dt <= 0) { wv.set(0, 0, 0); } else wv.lerp(tv.subVectors(a.wr, pw).multiplyScalar(1 / dt).clampLength(0, 9), 1 - Math.exp(-22 * dt)); pw.copy(a.wr);
         if (a.mode === 'ik') a.give.multiplyScalar(Math.exp(-14 * dt)); else { const gv = mine ? tv.set(0, CL('sy', cu + 0.03), CL('sz', cu + 0.03)) : tv.subVectors(w, a.wr).multiplyScalar(0.22 * (1 - run)).clampLength(0, 0.09); a.give.lerp(gv, fresh ? 1 : 1 - Math.exp(-(mine ? 40 : 16) * dt)); if (!running) hd.normalize().addScaledVector(wv, mine ? -0.035 : -0.085); } }
       if (fresh) a.wr.copy(w); else a.wr.lerp(w, 1 - Math.exp(-snap * dt)); a.hd.lerp(hd.normalize(), fresh ? 1 : 1 - Math.exp(-(mine ? 34 : Math.min(snap, 18)) * dt)).normalize(); a.cl = fresh ? cl : damp(a.cl, cl, 14, dt);
-      if (S && a.mode !== 'ik') this.keep(S, pt.chest, a.wr, 0.12, toW);
+      if (S && !near && a.mode !== 'ik') this.keep(S, pt.chest, a.wr, 0.12, toW);
       if (dn > 0.5) { const m = 0.34 + Math.max(0, O.w - 0.18 - a.wr.z) * 1.6; a.wr.x = clamp(a.wr.x, -m, m); } // (through the opening, not through its frame)
-      const el = g('el' + n), wr = g('wr' + n); this.ik(sh, a.wr, L_UP, L_FO, pole.normalize(), el, wr); if (S && a.mode !== 'ik') { const e0 = V().copy(el); this.keep(S, pt.chest, el, 0.1, toW); if (e0.distanceTo(el) > 0.01) { wr.copy(a.wr); } }
+      const el = g('el' + n), wr = g('wr' + n); this.ik(sh, a.wr, L_UP, L_FO, pole.normalize(), el, wr); let hdn = a.hd; if (near && a.mode !== 'ik') { hdn = this.fit(sh, el, wr, a, toW, toL); a.wr.copy(wr); } else if (S && a.mode !== 'ik') { const e0 = V().copy(el); this.keep(S, pt.chest, el, 0.1, toW); if (e0.distanceTo(el) > 0.01) { wr.copy(a.wr); } }
       if (mine && el.z > O.w - 0.28) { const m = lerp(0.62, 0.41, ss(O.w - 0.28, O.w - 0.12, el.z)); if (el.x * s > m) { el.x = s * m; wr.copy(a.wr); } el.y = Math.min(el.y, 0.98); }
       // (never through its own head: out past it, on that arm's own side)
       if (a.mode !== 'ik' && !caught) { const hb = this.bones[IX.head], hq = hb.quaternion, h0 = V(0, -0.03 * K, -0.02 * K).applyQuaternion(hq).add(hp), h1 = V(0, -0.07 * K, 0.11 * K).applyQuaternion(hq); for (let n = 0; n < 2; n++) { const q = nearest(el, V().subVectors(wr, el), h0, h1), m = 0.205 * K; if (q.d >= m) break; const k = (m - q.d) + 0.004; q.n.x = Math.abs(q.n.x) * s + s * 0.5; q.n.normalize(); el.addScaledVector(q.n, k * lerp(1, 0.4, q.s)); wr.addScaledVector(q.n, k * lerp(0.4, 1, q.s)); a.wr.copy(wr); } }
       const ud = V().subVectors(el, sh), fd = V().subVectors(wr, el), lu = ud.length(), lf = fd.length(); ud.normalize(); fd.normalize(); const side = V().crossVectors(ud, fd); if (side.lengthSq() < 1e-4) side.set(1, 0, 0); side.normalize(); if (side.x < 0) side.negate();
       this.put('up' + n, sh, ud, side); this.put('fo' + n, el, fd, side); this.stretch('up' + n, lu / L_UP); this.stretch('fo' + n, lf / L_FO);
       // the palm faces in, or to whatever it's holding
-      const hs = a.mode === 'ik' || reach > 0.4 || push > 0.4 ? V(s * 0.45, 0.15, -0.9) : roar > 0.4 ? V(s * 0.2, 0.3, -1) : X1.clone(); const hb = this.put('ha' + n, wr, a.hd, hs);
+      const hs = a.mode === 'ik' || reach > 0.4 || push > 0.4 ? V(s * 0.45, 0.15, -0.9) : roar > 0.4 ? V(s * 0.2, 0.3, -1) : X1.clone(); const hb = this.put('ha' + n, wr, hdn, hs);
       const C = a.cl, ax = V(0, 0, s);
       const fc = a.fc || (a.fc = [a.cl, a.cl, a.cl, a.cl]);
       for (let i = 0; i < 4; i++) { fc[i] = fresh ? a.cl : damp(fc[i], a.cl, mine ? 30 - i * 5 : 22 - i * 3, dt); const C = fc[i], A = this.bones[IX[`f${i}a${n}`]], Bn = this.bones[IX[`f${i}b${n}`]], j = BONES[IX[`f${i}a${n}`]][1], j2 = BONES[IX[`f${i}b${n}`]][1], fan = (1.5 - i) * 0.13 * (1 - C); A.position.copy(tv.fromArray(j).sub(tv2.fromArray(J['wr' + n]))).applyQuaternion(hb.quaternion).add(wr); A.quaternion.copy(hb.quaternion).multiply(q1.setFromAxisAngle(ax, -C * 1.55 + 0.12)).multiply(q2.setFromAxisAngle(X1, -fan)); Bn.position.copy(tv.fromArray(j2).sub(tv2.fromArray(j))).applyQuaternion(A.quaternion).add(A.position); Bn.quaternion.copy(A.quaternion).multiply(q1.setFromAxisAngle(ax, -C * 1.6 - 0.12)); }
@@ -325,6 +358,16 @@ export class Hulk {
   keep(S, c, p, m, toW) {
     const a = toW(c, V()), b = toW(p, V()), d = V().subVectors(b, a), l = d.length(); if (l < 1e-3) return; d.multiplyScalar(1 / l);
     const h = S.grid.raycast(a.x, a.y - S.fy, a.z, d.x, d.y, d.z, l + m); if (h && h.t < l + m) p.lerpVectors(c, p, clamp((h.t - m) / l, 0.05, 1));
+  }
+  // an arm in the room there is for it: shoulder, elbow, wrist and fingertips, each out of whatever it would be in, and all of it as long as it
+  // was. Which way the hand ends up pointing
+  fit(sh, el, wr, a, toW, toL) {
+    const A = toW(sh, V()); if (solidAt(A.x, A.y, A.z)) return a.hd; const lt = lerp(0.40, 0.25, a.cl), B = toW(el, V()), C = toW(wr, V()), T = toW(V().copy(a.hd).multiplyScalar(lt).add(wr), V()), M = V(), d = V(); let any = false;
+    const len = (p, q, l) => { d.subVectors(q, p); const n = d.length(); if (n > 1e-4) q.copy(p).addScaledVector(d, l / n); }, mid = (p, q, r, k) => { M.addVectors(p, q).multiplyScalar(0.5); d.copy(M); const m = shove(M, r); if (m > 0) { M.sub(d); q.addScaledVector(M, 1.5); if (k) p.addScaledVector(M, k); } return m; };
+    for (let n = 0; n < 5; n++) {
+      let m = clip(A, B, 0.10) ? 1 : 0; m += shove(B, 0.11) + mid(A, B, 0.10, 0); len(A, B, L_UP); m += clip(B, C, 0.09) ? 1 : 0; m += shove(C, 0.125) + mid(B, C, 0.10, 0.5); len(B, C, L_FO); m += clip(C, T, 0.07) ? 1 : 0; m += shove(T, 0.13) + mid(C, T, 0.13, 0.3); len(C, T, lt); if (m < 0.003) break; any = true;
+    }
+    if (!any) return a.hd; clip(A, B, 0.06, 0.4); clip(B, C, 0.06, 0.4); toL(B, el); toL(C, wr); const o = a.hn || (a.hn = V()); toL(T, o).sub(wr).normalize(); return o;
   }
   // what the badges hang against: its arms, its jaw and the front of it, as posts between its bones (in its own frame)
   solids() {

@@ -319,7 +319,7 @@ export class Nav {
       if (!this.legPath || !mo.path || this.legPath.w !== w || (o.repath && (this.repT -= dt) <= 0)) {
         this.repT = o.repath || 99;
         const ex0 = this.wayCost(), bad = this.stuck ? this.stuck.bad.filter((q) => G.t - q[2] < 30) : [];
-        const ex = bad.length ? (sx, sz) => { const x = (sx + 0.5) * SS, z = (sz + 0.5) * SS; let c = ex0 ? ex0(sx, sz) : 0; for (const q of bad) if (Math.hypot(x - q[0], z - q[1]) < 0.8) c += 25; return c; } : ex0;
+        const ex = bad.length ? (sx, sz) => { const x = (sx + 0.5) * SS, z = (sz + 0.5) * SS; let c = ex0 ? ex0(sx, sz) : 0; for (const q of bad) if (Math.hypot(x - q[0], z - q[1]) < 0.8) c += 25; return c; } : ex0; if (bad.length && ex0) ex.fair = ex0.fair;
         const pth = f.grid.findPath(mo.pos.x, mo.pos.z, w.x, w.z, 30000, ex) || f.grid.findPath(mo.pos.x, mo.pos.z, w.x, w.z, 30000);
         if (!pth) { this.legs = null; this.note('no way to ' + w.level + ' ' + w.x.toFixed(1) + ',' + w.z.toFixed(1)); return false; }
         this.legPath = { w, seen: this.reseen || new Set() }; this.reseen = null; mo.path = pth;
@@ -352,7 +352,9 @@ export class Nav {
         const dr = nearestStair(w.x, w.z).door(mo.level);
         if (dr && !dr.isOpen) { this.stairDoor(o.speed > 3); b.speed = damp(b.speed, 0, 8, dt); return this.wontOpen(dt); }
         if (dr && dr.openAmt < 0.5) { b.speed = damp(b.speed, 0, 8, dt); return this.wontOpen(dt); }
-        this.where = 'stair'; mo.level = null;
+        // (in by the middle of the doorway, not across the frame of it)
+        { const st = nearestStair(w.x, w.z), [mx, mz] = st.mouth, lx = st.X(mo.pos.x); if (lx < 18.0 && Math.abs(mo.pos.z - mz) > 0.08) this.legs.splice(this.li, 0, { kind: 'stair', level: mo.level, x: st.X(18.0), z: mz, y: mo.level * 4 }); }
+        this.where = 'stair'; mo.level = null; return true;
       }
       // up or down the flights it can't take at full stretch
       const T = G.tune || {}, cap = T.stairCap === undefined ? 4.9 : T.stairCap;
@@ -468,6 +470,6 @@ export class Nav {
   // keeps off the walls where there's room to (it's wide), as well as round the open doors
   wayCost() {
     const g = this.mo.floor && this.mo.floor.grid, leaf = this.avoidCost(); if (!g) return leaf;
-    return (sx, sz) => { const l = leaf ? leaf(sx, sz) : 0; if (l >= 1e6) return l; const c = g.clear[g.si(sx, sz)]; return l + (c < 2.4 ? 1.2 : c < 3.2 ? 0.5 : 0); };
+    const f = (sx, sz) => { const l = leaf ? leaf(sx, sz) : 0; if (l >= 1e6) return l; const c = g.clear[g.si(sx, sz)]; return l + (c < 2.4 ? 1.8 : c < 3.2 ? 0.8 : c < 4.2 ? 0.3 : 0); }; f.fair = true; return f;
   }
 }

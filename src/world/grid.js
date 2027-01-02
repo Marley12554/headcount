@@ -544,10 +544,12 @@ export class FloorGrid {
     if (pts.length < 3) return pts;
     const out = [pts[0]];
     const lineCost = (ax, az, bx, bz) => { const n = Math.ceil(Math.hypot(bx - ax, bz - az) / SS); let c = 0; for (let k = 1; k <= n; k++) { const t = k / n; c += extra(Math.floor((ax + (bx - ax) * t) * SUB), Math.floor((az + (bz - az) * t) * SUB)); } return c; };
+    // (extra.fair: a cost it pays nearly everywhere, like keeping off the walls. Then a shortcut needn't be free, only no dearer than the way it skips)
+    let sum = null; if (extra && extra.fair) { sum = [0]; for (let i = 1; i < pts.length; i++) sum.push(sum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]) / SS * extra(Math.floor(pts[i][0] * SUB), Math.floor(pts[i][1] * SUB))); }
     let a = 0;
     while (a < pts.length - 1) {
       let b = pts.length - 1;
-      while (b > a + 1 && (!this.walkLine(pts[a][0], pts[a][1], pts[b][0], pts[b][1]) || (extra && lineCost(pts[a][0], pts[a][1], pts[b][0], pts[b][1]) > 0.5))) b--;
+      while (b > a + 1 && (!this.walkLine(pts[a][0], pts[a][1], pts[b][0], pts[b][1]) || (extra && lineCost(pts[a][0], pts[a][1], pts[b][0], pts[b][1]) > 0.5 + (sum ? (sum[b] - sum[a]) * 1.05 : 0)))) b--;
       out.push(pts[b]); a = b;
     }
     return out;

@@ -29,7 +29,7 @@ if (typeof window !== 'undefined') { G.emit = emit; G.carry = { carry, placeAt, 
 const shapes = new WeakMap(), shapeOf = (b) => { let e = shapes.get(b); if (!e) { const x = b.getChannelData(0), w = Math.floor(b.sampleRate * 0.05), v = []; for (let i = 0; i + w <= x.length; i += w) { let s = 0; for (let j = i; j < i + w; j += 3) s += x[j] * x[j]; v.push(Math.sqrt(s * 3 / w)); } const m = Math.max(1e-6, ...v); shapes.set(b, e = { lv: 20 * Math.log10(m), env: v.map((q) => Math.round(9 * Math.sqrt(q / m))).join('') || '9' }); } return e; };
 export class MoSound {
   constructor(audio) {
-    this.hush = 1;
+    this.hush = 1; this.late = 0;
     const A = this.A = audio, ctx = this.ctx = A.ctx;
     this.buf = {}; this.steps = new HeavySteps(ctx); this.floorsMade = new Set();
     this.load();
@@ -154,8 +154,8 @@ export class MoSound {
   step(e) {
     const gait = e.gait === 'lunge' ? 'run' : e.gait || 'walk', lv = this.thud; if (lv < 0.003) return;
     const b = this.steps.get(e.surface || 'conc', gait, e.limb || 'foot', (e.side || 1) < 0), f = clamp(e.force ?? 0.7, 0, 1.2);
-    const vol = (gait === 'run' ? lerp(0.85, 1.1, f) : gait === 'stalk' ? lerp(0.75, 1.15, f) : lerp(0.72, 1.05, f)) * rr(0.93, 1.03), s = this.A.src(b, false, rr(0.96, 1.04)), g = this.A.gain(vol);
-    s.connect(g); g.connect(this.feet.inp); s.start(); this.show('step', this.feet.inp, b, vol, 1); this.lastStep = { t: G.t, vol, lv }; if (G.debug) { this.log.push([G.t, e.t ?? G.t, gait]); if (this.log.length > 400) this.log.shift(); }
+    const vol = (gait === 'run' ? lerp(0.85, 1.1, f) : gait === 'stalk' ? lerp(0.75, 1.15, f) : lerp(0.8, 1.12, f)) * rr(0.93, 1.03), s = this.A.src(b, false, rr(0.96, 1.04)), g = this.A.gain(vol);
+    s.connect(g); g.connect(this.feet.inp); s.start(this.ctx.currentTime + Math.max(0, (e.in || 0) - this.late)); this.show('step', this.feet.inp, b, vol, 1); this.lastStep = { t: G.t, vol, lv }; if (G.debug) { this.log.push([G.t, e.t ?? G.t, gait]); if (this.log.length > 400) this.log.shift(); }
     // right over your head: what's up there shifts
     if (this.far.slab > 0 && G.monster.level === (G.player.zone && G.player.zone.level) + 1) this.space.overhead(e.x, e.z, f * (gait === 'run' ? 1.4 : gait === 'stalk' ? 0.6 : 1));
     // the music gives way to it
@@ -196,6 +196,8 @@ export class MoSound {
   update(dt) {
     if (!this.A.ok || !(dt > 0)) return; this.t += dt; this.sceneT += dt; const mo = G.monster, p = G.player; if (!mo || !p) return;
     this.space.update(dt, p, G.cam ? G.cam.position : p.pos); this.hear(dt); this.surfaces();
+    // how long a sound takes from here to the speaker, less the frame the picture takes to get to the screen: its feet are told that long ahead
+    this.late = clamp((this.ctx.outputLatency || 0) + (this.ctx.baseLatency || 0) - 0.016, 0, 0.09); if (mo.body) mo.body.lead = this.late;
     const active = mo.active, mode = mo.mode || 'patrol', d = this.far.d, same = this.far.how === 'clear' || this.far.how === 'round' || this.far.how === 'door';
     this.close = clamp(1 - (d - 2) / 20) * (same ? 1 : 0.35);
     if (!active && this.scene !== 'calm' && this.scene !== 'hush') this.go('after');

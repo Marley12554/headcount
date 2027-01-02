@@ -384,6 +384,7 @@ export class Monster {
         this.doorWaitT = (this.doorWaitT || 0) + dt;
         if (this.doorWaitT < 3) return;
       }
+      if (!quietDoors && dw.isOpen) dw.speed = Math.max(dw.speed || 0, 4.5); // (and as it goes through, its shoulder throws it the rest of the way)
       this.doorWait = null; this.doorWaitT = 0;
     }
     const nd = this.nearDoorway(); b.stoop = damp(b.stoop, nd ? 1 : 0, 7, dt); // (down and in, to fit through a door)
@@ -395,7 +396,7 @@ export class Monster {
       const turn = Math.abs(angDiff(this.yaw, Math.atan2(dx, dz)));
       cap = speed * (1 - clamp((turn - 0.25) / 1.2, 0, 0.62));
       if (nd) cap = Math.min(cap, speed * 0.72);
-    }
+    } else if (speed <= 3) cap = speed * (1 - clamp((Math.abs(angDiff(this.yaw, Math.atan2(dx, dz))) - 0.4) / 1.2, 0, 0.75)); // (and walking it turns first, and then goes: never along sideways)
     // folding itself down under a jammed shutter costs it about what ducking costs you
     if (b.duck > 0.3) cap = Math.min(cap, 2.2);
     const v = b.speed > cap ? damp(b.speed, cap, 7, dt) : Math.min(cap, b.speed + (speed > 3 ? 5.6 - 0.36 * b.speed : 2.4) * dt); // (all that weight takes about a second to get going)
