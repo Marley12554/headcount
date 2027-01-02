@@ -22,7 +22,7 @@ const NEAR = 2.5; export const fall = (d) => (NEAR / Math.max(NEAR, d)) ** 1.15;
 const small = (d) => (2 / Math.max(2, d)) ** 1.8;
 // the air, the carpet and the ceiling take the top off it on the way: near, every crack and wet edge; far, a dull thud
 const top = (d) => 18000 / (1 + (d / 8) ** 1.35);
-const BPM = 150, WELL = 4.6, SPILL = 1;
+const BPM = 150, WELL = 3.6, SPILL = 1;
 
 if (typeof window !== 'undefined') { G.emit = emit; G.carry = { carry, placeAt, STAIRS }; } // (for the tools)
 // how loud a recording is at its loudest (dB, over 50 ms), and its shape: a figure 0 to 9 every 50 ms (as in loudness.js)

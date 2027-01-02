@@ -75,7 +75,7 @@ export class World {
       collide: (x, z, r, y) => stair.collide(x, z, r, y),
       ground: (x, z, y) => stair.ground(x, z, y),
       crouchAt: (p) => stair.crouchAt(p),
-      surface: () => 'conc', reverb: 'stair', wet: 0.75,
+      surface: () => 'conc', reverb: 'stair', wet: 0.55,
     };
     if (place.id === 'A') this.stairZone = stair.zone;
     // stair doors also live in each built floor's collision / sight
