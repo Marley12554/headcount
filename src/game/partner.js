@@ -22,7 +22,7 @@ import { ClydeMap } from './clydemap.js';
 import { told, whereYouAre, noticeYou, heardYouSpeak, withYou, youAsKnown, findYou, lookAgain, offDoorway } from './clydefind.js';
 import { stairLeadWanted, startStairLead, doStairLead } from './clydestairs.js';
 import { shutKind } from './doorlines.js';
-import { youReach, clydeReach, youSay, styleCaption, garble } from './earshot.js';
+import { earshot, youReach, clydeReach, youSay, styleCaption, garble } from './earshot.js';
 
 // The AI partner: an optional second body for a single player. It is you, but an AI: it walks, sprints,
 // crouches and tires with exactly your numbers (the same stepBody), bumps into the same walls, opens the same
@@ -548,7 +548,8 @@ export class Partner {
       { const at = this.headPos(tv); G.noiseSrc = 'partner'; G.noise(at.x, this.pos.y, at.z, this.cur.whisper ? 2.5 : this.cur.shout ? 14 : 8, 'voice'); G.noiseSrc = null; }
       el.classList.toggle('whisper', !!this.cur.whisper); el.classList.toggle('shout', !!this.cur.shout);
       // a hard, rising two-note bark before the words, so you look up even with the engine going
-      if (this.cur.shout && G.audio) { const at = this.headPos(tv), pos = { x: at.x, y: at.y, z: at.z }; for (const [i, f] of [[0, 620], [1, 930], [2, 620], [3, 930]]) G.audio.play('pshout', { pos, f, vol: 1, delay: i * 0.105, rev: 0.35, ref: 5, roll: 0.6 }); }
+      const h0 = this.cur.reach = clydeReach(this, this.cur.whisper);
+      if (this.cur.shout && G.audio && h0.a > 0) { const at = this.headPos(tv), pos = { x: at.x, y: at.y, z: at.z }; for (const [i, f] of [[0, 620], [1, 930], [2, 620], [3, 930]]) G.audio.play('pshout', { pos, f, vol: 1, delay: i * 0.105, rev: 0.35, ref: 5, roll: 0.6 }); }
       this.ui.text.textContent = '';
       el.classList.add('show');
     }
@@ -558,7 +559,7 @@ export class Partner {
     c.audT -= dt;
     if (c.audT <= 0) {
       c.audT = 0.25;
-      const h = clydeReach(this, c.whisper);
+      const h = c.reach = clydeReach(this, c.whisper);
       c.lost = styleCaption(el, h);
       el.classList.toggle('gone', h.a <= 0);
     }
@@ -569,11 +570,12 @@ export class Partner {
       while (c.acc >= 1 && c.n < c.text.length) {
         c.acc -= 1; c.n++;
         const ch = c.text[c.n - 1];
-        if (c.n % 2 === 1 && /[a-z0-9]/i.test(ch) && G.audio) {
+        // (the sound of it goes by the same reckoning as the caption: no beeps without the words, and the other way round)
+        const h = c.reach; if (c.n % 2 === 1 && /[a-z0-9]/i.test(ch) && G.audio && h && h.a > 0) {
           const at = this.headPos(tv);
-          const pos = { x: at.x, y: at.y, z: at.z };
-          if (c.whisper) G.audio.play('pwhisper', { pos, vol: 0.9, f: 2600 + Math.random() * 1400, dur: 0.04 + Math.random() * 0.03, rev: 0.3, ref: 2, roll: 0.8 });
-          else G.audio.play(c.shout ? 'pshout' : 'pchirp', { pos, vol: c.shout ? 0.6 : 0.9, f: (c.shout ? 760 : c.fast ? 640 : 470) * (0.92 + Math.random() * 0.22), dur: 0.035 + Math.random() * 0.02, rev: 0.3, ref: 3, roll: 0.8 });
+          const pos = { x: at.x, y: at.y, z: at.z }, v = Math.min(1, 0.25 + h.a * 2), occl = h.muffled ? 0.55 : 0;
+          if (c.whisper) G.audio.play('pwhisper', { pos, occl, vol: 0.9 * v, f: 2600 + Math.random() * 1400, dur: 0.04 + Math.random() * 0.03, rev: 0.3, ref: 2, roll: 0.8 });
+          else G.audio.play(c.shout ? 'pshout' : 'pchirp', { pos, occl, vol: (c.shout ? 0.6 : 0.9) * v, f: (c.shout ? 760 : c.fast ? 640 : 470) * (0.92 + Math.random() * 0.22), dur: 0.035 + Math.random() * 0.02, rev: 0.3, ref: 3, roll: 0.8 });
         }
       }
       this.ui.text.textContent = c.lost ? garble(c.text.slice(0, c.n), c.lost) : c.text.slice(0, c.n);
@@ -1101,6 +1103,7 @@ export class Partner {
     this.updateMarks(dt);
   }
   // ---- you and him in the same bit of floor ----
+  hears(...a) { return earshot(...a); } // (tests: how anything carries to anywhere)
   freeAt(x, z) { G.probing = true; const c = this.zone.collide(x, z, this.r, this.pos.y); G.probing = false; return Math.hypot(c[0] - x, c[1] - z) < 0.04; }
   // you're walking and he's in the way, a step or two ahead: a step to one side, whichever is nearer and clear; no room to
   // either side, he goes on ahead of you to where there is
