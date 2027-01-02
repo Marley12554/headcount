@@ -21,7 +21,7 @@ const shutIn = (s) => !s.broken && !s.tearing && !s.taken && HIDING.inside !== s
 
 // what he has to go by about where it is: seen or heard, the last half minute. null: nothing
 export function knownOf(pa) {
-  if (pa.seeing && G.monster) return { x: G.monster.pos.x, z: G.monster.pos.z, seen: true, bad: 1, age: 0 };
+  if (pa.seeing && G.monster) return { x: G.monster.pos.x, z: G.monster.pos.z, seen: true, bad: pa.mem && G.t - pa.mem.t < 1 ? pa.mem.threat ?? 1 : 1, age: 0 };
   const m = pa.mem && pa.mem.level === pa.level && G.t - pa.mem.t < 30 ? pa.mem : null, l = pa.danger.last, h = l && l.level === pa.level && G.t - l.t < 30 && (!m || l.t > m.t) ? l : null, q = h || m;
   return q ? { x: q.x, z: q.z, seen: q.kind === 'seen' && G.t - q.t < 4, bad: q.threat ?? 0.5, age: G.t - q.t } : null;
 }
@@ -46,7 +46,7 @@ export function pickHide(pa, o = {}) {
   // is that on the way to it? With walls between and him staying in the room he's in, only if it could be there first
   const towards = (x, z, w, same) => {
     if (!T) return false; if (o.clear && away(x, z) < o.clear && !(same && !itsWith && its(x, z) > o.clear + 3)) return true;
-    const i = its(x, z); if (same && !itsWith) return i < 1e9 && i / pace < w / 2.6 + 2.2 && i < w0 + 0.5;
+    const i = its(x, z); if (same && !itsWith && T.age > 5) return false; /* (it would have been in here by now) */ if (same && !itsWith) return i < 1e9 && i / pace < w / 2.6 + 2.2 && i < w0 + 0.5;
     return away(x, z) < d0 - 0.8 || w0 < 1e9 && i < w0 - 0.8;
   };
   const failed = (q) => pa.coverFailed && pa.coverFailed.some((c) => dist(c, q) < 1);
@@ -54,7 +54,7 @@ export function pickHide(pa, o = {}) {
 
   // ---- a real one
   const near = p && p.zone === pa.zone && HIDING.state === 'out' ? p : null, all = [];
-  if (!(T && T.seen && d0 < 9)) for (const s of HIDING.spots) { // (it's right there, looking: it would only see him get in)
+  if (!(T && T.seen && d0 < 9 && itsWith)) for (const s of HIDING.spots) { // (it's in here with him: it would only see him get in. Out in the hall, what counts is whether it sees the place from there: below)
     if (s.level !== L || !fits(s) || !shutIn(s) || s === o.not || !pa.map.knows(L, s.front.x, s.front.z)) continue;
     const w = way(s.front.x, s.front.z); if (w > 16) continue; all.push({ s, w, same: inRoom(s.front.x, s.front.z), you: near ? dist(near.pos, s.front) : 99 });
   }
@@ -63,8 +63,10 @@ export function pickHide(pa, o = {}) {
   const yours = near && (o.own || T && T.bad >= 0.8 && T.age < 8) ? all.reduce((b, c) => (c.you < 12 && (!b || c.you < b.you) ? c : b), null) : null;
   const real = all.filter((c) => c !== yours && !(near && making(c)) && !failed(c.s.front) && !kept(c.s.front.x, c.s.front.z) && !towards(c.s.front.x, c.s.front.z, c.w, c.same) && !pa.memory.hideVerdict(L, c.s.front.x, c.s.front.z).bad && !(T && T.seen && !f.grid.losBlocked(T.x, 1.7, T.z, c.s.front.x, 1.2, c.s.front.z)))
     .map((c) => ({ ...c, c: c.w + (c.s.kind === 'desk' ? 3 : c.s.kind === 'stall' ? 1.5 : 0) + (o.own && T ? -0.3 * Math.min(10, away(c.s.front.x, c.s.front.z)) : 0), ok: pa.memory.hideVerdict(L, c.s.front.x, c.s.front.z).ok })).sort((a, b) => a.c - a.ok * 3 - (b.c - b.ok * 3));
-  const take = (same) => { let n = 0; for (const c of real) { if (c.same !== same || c.w > (same ? 14 : 16)) continue; if (++n > 4) break; if (g.findPath(me.x, me.z, c.s.front.x, c.s.front.z, 40000)) return { x: c.s.front.x, z: c.s.front.z, spot: c.s, ok: c.ok }; } return null; };
-  const a = take(true); if (a) return a;
+  // (out of the room: nor by it on the way there)
+  const goes = (x, z, same) => { const P = g.findPath(me.x, me.z, x, z, 40000); return !!P && (same || !T || o.clear || P.every((q) => away(q[0], q[1]) > Math.min(d0 - 1, 12))); };
+  const take = (same) => { let n = 0; for (const c of real) { if (c.same !== same || c.w > (same ? 14 : 16)) continue; if (++n > 4) break; if (goes(c.s.front.x, c.s.front.z, same)) return { x: c.s.front.x, z: c.s.front.z, spot: c.s, ok: c.ok }; } return null; };
+  const a = take(true); if (a) return a; pa.hideLater = all.some((c) => c.same && c !== yours); // (one in here, when it's safe to go to it)
 
   // ---- or low behind something
   const cands = [], R = 70, sx0 = Math.floor(me.x / SS), sz0 = Math.floor(me.z / SS);
@@ -85,17 +87,27 @@ export function pickHide(pa, o = {}) {
       const sees = (x, z) => !f.grid.losBlocked(x, 1.6, z, c.x, 0.95, c.z, { ignoreDyn: true }) || !f.grid.losBlocked(x, 1.6, z, c.x, 0.5, c.z, { ignoreDyn: true }); let n = 0, k = 0; c.sees = sees;
       for (let v = -7; v <= 7; v++) for (let u = -7; u <= 7; u++) { const x = c.x + u * 1.25, z = c.z + v * 1.25, r = Math.hypot(x - c.x, z - c.z); if (r > 9 || r < 1 || !g.navOk(Math.floor(x / SS), Math.floor(z / SS)) || (same ? room(x, z) : way(x, z)) > 1e8) continue; n++; if (sees(x, z)) k++; }
       c.door = 0; for (const d of doors) if (dist(d.mid, c) < 13) for (const s of [-0.5, 0.5]) { const x = d.mid.x + (d.axis === 'x' ? 0 : s), z = d.mid.z + (d.axis === 'x' ? s : 0); if (sees(x, z)) { c.door = 1; break; } }
-      c.show = n ? k / n : 1; c.v = -c.show * 11 - c.door * 2.5 - c.w * 0.22 + c.ok * 2 + (T ? Math.min(12, away(c.x, c.z)) * 0.15 : 0);
+      c.show = n ? k / n : 1; c.v = -c.show * 11 - c.door * 2.5 - c.w * 0.22 + c.ok * 2 + (T ? Math.min(12, away(c.x, c.z)) * 0.15 - (sees(T.x, T.z) ? 5 : 0) : 0);
     }
     list.sort((b, c) => c.v - b.v); let n = 0;
     for (const c of list) {
       if (c.show > most || ++n > 5) continue;
       // (somewhere else: by that room, not by this one)
       if (!same) { const R = walkFrom(pa, g, c, 9, doors); let q = 0, k = 0; for (let v = -7; v <= 7; v++) for (let u = -7; u <= 7; u++) { const x = c.x + u * 1.25, z = c.z + v * 1.25, l = Math.hypot(x - c.x, z - c.z); if (l > 9 || l < 1 || !g.navOk(Math.floor(x / SS), Math.floor(z / SS)) || R(x, z) > 1e8) continue; q++; if (c.sees(x, z)) k++; } if (q && k / q > most) continue; }
-      if (g.findPath(me.x, me.z, c.x, c.z, 40000)) return { x: c.x, z: c.z, ok: c.ok, show: c.show }; }
+      if (goes(c.x, c.z, same)) return { x: c.x, z: c.z, ok: c.ok, show: c.show }; }
     return null;
   };
   return best(true, 0.5) || take(false) || best(false, 0.5) || best(true, 0.7);
+}
+
+// nowhere to hide: then at least out of the doorway, and out of its sight if he knows where it is, in the room he's in. { x, z } or null: here will do
+export function asideOf(pa) {
+  const f = pa.zone && pa.zone.floor; if (!f) return null; const g = pa.kg, me = pa.pos, doors = pa.doors(), T = knownOf(pa), room = walkFrom(pa, g, me, 7, doors.filter((d) => dist(d.mid, me) > 0.7)), its = T ? dist(T, me) : 0;
+  const bad = (x, z) => doors.some((d) => Math.hypot(d.mid.x - x, d.mid.z - z) < 1.4) * 3 + atLifts(x, z) * 3 + (T && [[0, 0], [0.35, 0], [-0.35, 0], [0, 0.35], [0, -0.35]].some(([a, b]) => !f.grid.losBlocked(T.x, 1.8, T.z, x + a, 0.8, z + b)) ? 4 : 0), b0 = bad(me.x, me.z); if (!b0) return null;
+  let best = null, v = b0 - 0.5; for (let dz = -30; dz <= 30; dz += 2) for (let dx = -30; dx <= 30; dx += 2) {
+    const sx = Math.floor(me.x / SS) + dx, sz = Math.floor(me.z / SS) + dz; if (!g.navOk(sx, sz)) continue; const x = (sx + 0.5) * SS, z = (sz + 0.5) * SS, w = room(x, z); if (w > 6 || T && Math.hypot(T.x - x, T.z - z) < its - 0.8) continue;
+    const c = g.clear[g.si(sx, sz)], q = bad(x, z) + w * 0.3 + (c > 3 ? 0.6 : 0); if (q < v) { v = q; best = { x, z }; } }
+  return best && g.findPath(me.x, me.z, best.x, best.z, 20000) ? best : null;
 }
 
 // ---------------- in, and out ----------------

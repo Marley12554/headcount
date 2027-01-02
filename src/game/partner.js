@@ -18,7 +18,7 @@ import { sheetAt } from '../world/drape.js';
 import { followYou, wayOpts, stepOff } from './clydefollow.js';
 import { liftStep, takeLift, offSill, rideLook } from './clydelift.js';
 import { Danger, wireDanger } from './clydedanger.js';
-import { pickHide, getIn, putIn, nookStep, nookLift, posed, dropNook, knownOf } from './clydehide.js';
+import { pickHide, getIn, putIn, nookStep, nookLift, posed, dropNook, knownOf, asideOf } from './clydehide.js';
 import { ClydeMap } from './clydemap.js';
 import { told, whereYouAre, noticeYou, heardYouSpeak, withYou, youAsKnown, findYou, lookAgain, offDoorway } from './clydefind.js';
 import { stairLeadWanted, startStairLead, doStairLead } from './clydestairs.js';
@@ -731,7 +731,7 @@ export class Partner {
       this.hideAvoided = false;
       if (this.nook && this.nook.st !== 'out going') { this.hideTold = G.t; this.setMode('wait'); this.hideHere = true; this.danger.lie(true); return; } // (he's in one already)
       const spot = this.onFloor ? this.findCover() : null; this.hideTold = G.t;
-      if (!spot) { this.say('hideNo', { now: true }); this.lowByYou(); return; }
+      if (!spot) { this.say(this.hideLater && knownOf(this) ? 'hide' : 'hideNo', { now: true }); this.lowByYou(); return; }
       this.setMode('hide'); this.goal = spot; this.path = null;
       this.say(spot.ok ? 'hideSame' : this.hideAvoided ? 'hideNotThere' : 'hide', { now: true });
       return;
@@ -1718,6 +1718,7 @@ export class Partner {
   // doesn't appear behind you, it makes its own way to where you are, on foot, by the stairs if it has to. It
   // knows where you went because it was following you
   doWait(dt) {
+    if (this.hideHere && this.better(dt)) return this.doHide(dt);
     // waiting because it lost you (not because you told it to): you turn up, it comes
     if (this.waitingForYou) {
       if (!withYou(this)) { if (lookAgain(this, dt)) return this.idle(dt, false); }
@@ -1859,10 +1860,16 @@ export class Partner {
   // nowhere worth the name: down low, by you if you're there, and the thing isn't
   lowByYou() {
     const p = G.player, d = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z), w = this.onFloor && p.zone === this.zone && withYou(this) && d > 1.8 && d < 12 && !knownOf(this) ? this.kg.nearestWalkable(p.pos.x + (this.pos.x - p.pos.x) / d * 1.1, p.pos.z + (this.pos.z - p.pos.z) / d * 1.1, 0.8) : null;
-    if (w) { this.setMode('hide'); this.goal = { x: (w[0] + 0.5) * SS, z: (w[1] + 0.5) * SS, last: true }; } else this.hidden();
+    const q = w ? { x: (w[0] + 0.5) * SS, z: (w[1] + 0.5) * SS } : this.onFloor ? asideOf(this) : null;
+    if (q) { this.setMode('hide'); this.goal = { ...q, last: true }; } else this.hidden(true);
   }
   // he's where he's going to be, down and quiet, till it's quiet out there or you say so
-  hidden() { this.setMode('wait'); this.hideHere = true; this.goal = null; this.danger.lie(true); }
+  // (poor: only because there was nothing better. It may have gone by since, or you've got what was yours: he tries again)
+  hidden(poor = false) { this.setMode('wait'); this.hideHere = true; this.goal = null; this.danger.lie(true); this.betterT = poor ? 1.5 : 0; }
+  better(dt) {
+    if (!(this.betterT > 0) || this.nook || !this.onFloor || (this.betterT -= dt) > 0) return false; this.betterT = 1.5; if (this.seeing) return false;
+    this.coverFailed = []; const c = this.findCover(); if (!c || !c.spot) return false; this.hideTries = 2; this.setMode('hide'); this.goal = c; this.betterT = 0; return true;
+  }
   doHide(dt) {
     const g = this.goal;
     if (!this.onFloor) { this.mode = 'wait'; this.hideHere = true; return this.idle(dt, true); }
@@ -1872,13 +1879,13 @@ export class Partner {
     if (g.spot && (g.spot.taken || g.spot.broken || G.hiding.inside === g.spot)) return this.hideElse(g, dt);
     if (!g.was || dg < g.was - 0.12) { g.was = dg; g.wasT = G.t; }
     // (getting nowhere: as good as there will do, down behind something; else another)
-    if (G.t - g.wasT > (g.spot && Math.hypot(p.pos.x - g.x, p.pos.z - g.z) < 0.7 ? 2.2 : 1.6) && !(this.doorWaitT > 0) && !this.peek) { if (!g.spot && dg < 0.7) { this.hidden(); return this.idle(dt, true); } if (g.spot && dg < 0.45 && getIn(this, g.spot)) return this.slipIn(dt); return this.hideElse(g, dt); }
+    if (G.t - g.wasT > (g.spot && Math.hypot(p.pos.x - g.x, p.pos.z - g.z) < 0.7 ? 2.2 : 1.6) && !(this.doorWaitT > 0) && !this.peek) { if (!g.spot && dg < 0.7) { this.hidden(!!g.last); return this.idle(dt, true); } if (g.spot && dg < 0.45 && getIn(this, g.spot)) return this.slipIn(dt); return this.hideElse(g, dt); }
     const near = knownOf(this), loud = near && Math.hypot(near.x - this.pos.x, near.z - this.pos.z) < 14; // (not at a run with it in earshot)
     // it goes low for the last couple of metres
     return this.pathTo(g.x, g.z, dt, { crouch: !g.spot && dg < 2, stop: g.spot ? 0.2 : 0.3, exact: true, run: !loud && this.tense < 0.6 && dg > 3, onArrive: (ok) => {
       if (ok === false) { this.hideElse(g, dt); return; }
       if (g.spot) { if (getIn(this, g.spot)) this.slipIn(dt); else this.hideElse(g, dt); return; }
-      this.hidden();
+      this.hidden(!!g.last);
     } });
   }
   // in one already, as he was when the game was saved
@@ -1891,7 +1898,7 @@ export class Partner {
   hideElse(g, dt) {
     (this.coverFailed = this.coverFailed || []).push(g); this.hideTries = (this.hideTries || 0) + 1; this.path = null;
     const next = this.hideTries < 4 && !g.last ? this.findCover() : null;
-    if (next) this.goal = next; else { if (!g.last) this.say('hideNo'); this.hidden(); }
+    if (next) this.goal = next; else if (!g.last) { this.say('hideNo'); this.lowByYou(); } else this.hidden(true);
     return this.idle(dt, true);
   }
   // what you're looking at: a door your view is on (the nearest to the middle of your view, as far as the view
