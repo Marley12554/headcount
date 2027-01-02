@@ -17,7 +17,7 @@ const is = (k, s) => s.split(' ').forEach((n) => { KIND[n] = k; });
 is('steps', 'step climb mstep mdrag');
 is('door', 'door hideOpen hideShut locked blocked chain unlock elevDoor elevShut shutter maglock drawer');
 is('voice', 'pchirp pshout pwhisper operator gasp pdown mjaw mclick mbreath');
-is('machine', 'beep deny accept ding tubeOn fanDown fanUp contactor crank sputter pump upsBeep alarmBeep buzz leverClunk leverTick limit clack valve keyturn keyclick turnstile unplug swing');
+is('machine', 'beep deny accept ding tubeOn fanDown fanUp contactor crank sputter pump upsBeep alarmBeep buzz leverClunk leverTick limit clack valve keyturn keyclick turnstile unplug swing brkOn brkTrip brkBack brkLoad brkArc vent');
 is('water', 'drip gurgle');
 const BEAST = /^(mstep|mdrag|mjaw|mclick|mbreath)$/;
 const WHITE = [232, 243, 246], HOT = [255, 158, 104]; // (HOT: only for what means you harm this moment, a cry at you or a door coming in. Never for footsteps)

@@ -1,12 +1,15 @@
 // Starting the generator, by hand, at its control cabinet. Use steps you up to it; from there you take hold of each control
 // yourself, with a finger or the mouse, and it goes where you take it (handson.js). Any of them, any time; the machine does what
 // a real one would, and nothing on the screen says which is next (the user): the notepad, the labels, lamps and gauges do.
-//   PRIME    pull the lever all the way down, let it spring back, again, till the fuel pressure is in the green and stays there
+//   PRIME    pull the lever all the way down, let it spring back, again, till the fuel pressure is in the green and stays there.
+//            Go on pulling and it goes on up, stiffer all the time, through the green and out of it, till the relief valve lets go and
+//            blows it back down into the green. No harm in it, and nothing lost
 //   START    push it in and keep it in: it turns over, coughs, and catches. Not primed, it only ever turns over
 //   SPEED    it runs rough, and wants less as it warms: slide it up and down to keep the needle in the green till it settles.
 //            It stays where you leave it. Too slow and the engine dies, too fast and it trips
-//   BREAKER  shove it up. It won't stay up till she's running steady: with nothing running it only clunks; on a rough engine
-//            the load drags her down and it trips
+//   BREAKER  heave the lever up against its spring till it goes over and throws itself on (breaker.js). It won't stay on till she's
+//            running steady: with nothing running it throws itself straight off again; on a rough engine the load drags her down and
+//            it trips
 //   STOP     stops her
 // None of it can be got wrong for good: the worst is cranking her again. The building goes on round you the whole time.
 import { outlineOn } from '../game/outline.js';
@@ -20,9 +23,11 @@ import { jotter } from '../game/jotter.js';
 import { handsOn } from '../game/handson.js';
 import { pipeRun, pipeCollar } from './common.js';
 import { GX } from './genset.js';
+import { breaker, SWING, REACH } from './breaker.js';
 import { clamp, damp, lerp } from '../util.js';
 
 const HZ = [57, 63], NEED = 6, PULLS = 6; // the green, how long it has to be held there (s), and full pulls to prime it
+const PSI = 38, BLOW = 60 / PSI, SEAT = 45 / PSI; // the gauge's figure when it's primed (gen.p = 1), and where the relief valve opens and shuts
 
 export function controlCabinet(floor, B, g, needle, set) {
   const FX = 32.15; // its face; you stand to the west of it
@@ -43,10 +48,11 @@ export function controlCabinet(floor, B, g, needle, set) {
     sign(B, { fuel: 'LOW FUEL', primed: 'PRIMED', run: 'RUN' }[k], FX - 0.002, 1.588, z, -Math.PI / 2, 0.17, 0.04, { bg: '#25282a', font: 'bold 40px Arial', grime: 0 });
   });
   // the gauges, each lit faintly from behind; a green arc where the needle ought to be. A sweep of 4.4 radians
-  const A0 = -2.2, SW = 4.4, dial = (name, lo, hi, green, ticks, mul) => canvasTex(256, 256, (c, w, h) => {
+  const A0 = -2.2, SW = 4.4, dial = (name, lo, hi, green, ticks, mul, red) => canvasTex(256, 256, (c, w, h) => {
     c.fillStyle = '#e8e5da'; c.fillRect(0, 0, w, h); c.translate(w / 2, h / 2);
     const an = (v) => A0 + SW * (v - lo) / (hi - lo);
     if (green) { c.strokeStyle = '#1f8a30'; c.lineWidth = 26; c.beginPath(); c.arc(0, 0, 106, an(green[0]) - Math.PI / 2, an(green[1]) - Math.PI / 2); c.stroke(); }
+    if (red) { c.strokeStyle = '#b3261e'; c.lineWidth = 9; c.beginPath(); c.moveTo(Math.sin(an(red)) * 84, -Math.cos(an(red)) * 84); c.lineTo(Math.sin(an(red)) * 122, -Math.cos(an(red)) * 122); c.stroke(); } // (where its relief valve opens)
     c.strokeStyle = '#141414'; c.fillStyle = '#141414'; c.textAlign = 'center'; c.textBaseline = 'middle';
     for (let k = 0; k <= ticks; k++) {
       const v = lo + (hi - lo) * k / ticks, a = an(v), big = !(k % mul); c.lineWidth = big ? 7 : 3;
@@ -55,9 +61,9 @@ export function controlCabinet(floor, B, g, needle, set) {
     }
     c.font = 'bold 27px Arial'; c.fillText(name, 0, 92);
   });
-  const G4 = [['FUEL', 0, 50, [30, 50], 10, 2], ['HERTZ', 45, 75, HZ, 6, 2], ['VOLTS', 0, 600, null, 12, 4], ['OIL', 0, 100, null, 10, 2]], needles = [], faces = []; // (all lit a little more while you're at it)
-  G4.forEach(([name, lo, hi, green, ticks, mul], i) => {
-    const z = 4.665 + i * 0.2235, t = dial(name, lo, hi, green, ticks, mul);
+  const G4 = [['FUEL', 0, 80, [30, 50], 8, 2, 60], ['HERTZ', 45, 75, HZ, 6, 2], ['VOLTS', 0, 600, null, 12, 4], ['OIL', 0, 100, null, 10, 2]], needles = [], faces = []; // (all lit a little more while you're at it)
+  G4.forEach(([name, lo, hi, green, ticks, mul, red], i) => {
+    const z = 4.665 + i * 0.2235, t = dial(name, lo, hi, green, ticks, mul, red);
     B.cyl('steel', FX - 0.01, 1.43, z, 0.088, 0.088, 0.02, 32, 0, 0, Math.PI / 2); // bezel
     const face = new THREE.Mesh(new THREE.CircleGeometry(0.081, 40), new THREE.MeshStandardMaterial({ map: t, roughness: 0.75, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.05 })); face.rotation.y = -Math.PI / 2; face.position.set(FX - 0.024, 1.43, z); floor.group.add(face); faces.push(face.material);
     const nd = new THREE.Group(); nd.position.set(FX - 0.0285, 1.43, z);
@@ -94,16 +100,22 @@ export function controlCabinet(floor, B, g, needle, set) {
   };
   const green = M('door_fire').clone(); green.color = new THREE.Color(0x2c7a35); green.map = null;
   const start = button(5.1, 'START', green, '#7fd06a'), stop = button(5.35, 'STOP', M('door_fire'), '#e08a7c'), IN = 0.017;
-  // SPEED and BREAKER: a bar in an upright slot each, side by side. SPEED stays where it's put; the breaker is sprung down till it holds
-  const TZ = 5.09, BZ = 5.35, SY = 0.975, SH = 0.31, LOW = SY - 0.105, TRAVEL = 0.19, slot = (z, name, up, dn, marks) => plate(SY, z, 0.17, SH, (c, w, q) => {
+  // SPEED: a bar in an upright slot, and it stays where it's put. Beside it the breaker, in a case of its own
+  const TZ = 5.09, BZ = 5.335, SY = 0.975, SH = 0.31, LOW = SY - 0.105, TRAVEL = 0.19, slot = (z, name, up, dn, marks) => plate(SY, z, 0.17, SH, (c, w, q) => {
     c.fillStyle = '#25282a'; c.fillRect(0, 0, w, q); const Y = (k) => q * (0.5 + (SY - LOW - TRAVEL * k) / SH); c.fillStyle = '#0a0a0a'; c.fillRect(w * 0.5 - 8, Y(1) - 16, 16, Y(0) - Y(1) + 32); c.fillStyle = '#e4e0d0'; c.textAlign = 'center'; c.font = 'bold 24px Arial'; c.fillText(name, w / 2, q * 0.085); c.font = 'bold 21px Arial'; c.fillText(up, w * 0.2, Y(1) + 7); c.fillText(dn, w * 0.2, Y(0) + 7);
     c.strokeStyle = '#8f8b7e'; c.lineWidth = 2; if (marks) for (let k = 0; k <= 1.001; k += 0.125) { c.beginPath(); c.moveTo(w * 0.68, Y(k)); c.lineTo(w * (Math.round(k * 8) % 4 ? 0.76 : 0.84), Y(k)); c.stroke(); }
   });
-  slot(TZ, 'SPEED', 'FAST', 'SLOW', true); slot(BZ, 'BREAKER', 'ON', 'OFF');
+  slot(TZ, 'SPEED', 'FAST', 'SLOW', true);
   const stick = new THREE.Group(); stick.position.set(FX, LOW, TZ); floor.group.add(stick);
   { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.03, 12), M('steel')); c.rotation.z = Math.PI / 2; c.position.x = -0.012; stick.add(c); bar(stick, 0, 0, 0.09); }
-  const brk = new THREE.Group(); brk.position.set(FX, LOW, BZ); floor.group.add(brk);
-  { const c = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.022, 0.05), M('steel')); c.position.x = -0.014; brk.add(c); bar(brk, 0, 0, 0.1, 'door_fire'); }
+  const brk = breaker(floor, B, FX, SY, BZ);
+  // the fuel line's relief valve, between the lever and START: a brass body with its waste pipe going back in to the tank, and a stem
+  // that jumps out as it blows
+  const RV = { x: FX - 0.034, y: 1.232, z: 4.946 };
+  B.cyl('steel_dark', FX - 0.004, RV.y, RV.z, 0.024, 0.024, 0.008, 20, 0, 0, Math.PI / 2); B.cyl('brass', FX - 0.018, RV.y, RV.z, 0.0135, 0.0135, 0.036, 16, 0, 0, Math.PI / 2); B.cyl('brass', FX - 0.03, RV.y, RV.z, 0.02, 0.02, 0.016, 6, 0, 0, Math.PI / 2); B.cyl('brass', FX - 0.046, RV.y, RV.z, 0.0125, 0.015, 0.018, 16, 0, 0, Math.PI / 2);
+  pipeRun(B, 'copper', [[FX - 0.02, RV.y, RV.z], [FX - 0.02, RV.y - 0.062, RV.z], [FX + 0.01, RV.y - 0.062, RV.z]], 0.0065);
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.03, 12), M('steel')); stem.rotation.z = Math.PI / 2; floor.group.add(stem);
+  plate(RV.y - 0.094, RV.z, 0.1, 0.032, (c, w, h) => { c.fillStyle = '#25282a'; c.fillRect(0, 0, w, h); c.fillStyle = '#e4e0d0'; c.font = 'bold 24px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('RELIEF', w / 2, h / 2 + 1); });
   // how whoever looks after it does it, on a pad hung under the lever; and the warning, on the side you see as you come in
   const pad = jotter(floor, 'b2_panel', FX - 0.004, 0.897, 4.655, { ry: -Math.PI / 2, w: 0.2, h: 0.142 });
   plaque(B, ['WARNING', 'THIS SET MAY START', 'BY ITSELF'], 32.45, 1.36, 5.477, 0, 0.42, 0.2, { bg: '#c9a227', fg: '#141414', cap: 0.032 });
@@ -114,11 +126,11 @@ export function controlCabinet(floor, B, g, needle, set) {
   const W = (v, x, y, z) => v.set(x, floor.y + y, z), handleY = () => LP.y - Math.sin(lever.rotation.x) * ARM;
   const cLever = { id: 'lever', r: 0.05, at: (v) => W(v, LP.x - 0.09, handleY(), LP.z + Math.cos(lever.rotation.x) * ARM), to: (v) => W(v, LP.x - 0.03, lerp(LP.y, handleY(), 0.45), LP.z + Math.cos(lever.rotation.x) * ARM * 0.45) };
   const cStart = { id: 'start', r: 0.05, press: true, at: (v) => W(v, FX - 0.05, PY - 0.018, 5.1) }, cStop = { id: 'stop', r: 0.045, press: true, at: (v) => W(v, FX - 0.05, PY - 0.018, 5.35) };
-  const cSpeed = { id: 'speed', r: 0.05, at: (v) => W(v, FX - 0.08, stick.position.y, TZ) }, cBrk = { id: 'breaker', r: 0.05, at: (v) => W(v, FX - 0.085, brk.position.y, BZ) };
+  const cSpeed = { id: 'speed', r: 0.05, at: (v) => W(v, FX - 0.08, stick.position.y, TZ) }, cBrk = { id: 'breaker', r: 0.06, at: (v) => { const [x, y] = brk.tip; return W(v, x, y, BZ); } };
 
   // ---------------- how it runs ----------------
   const eng = { x: GX, y: floor.y + 1, z: 5 }, at = { x: FX, y: floor.y + 1.15, z: 4.85 };
-  let blink = 0, leverV = 0, armed = true, tick = 0, crankT = 0, catchAt = 3.2, coughed = false, sndT = 0, bk = 0, bkV = 0, bk0 = 0, noiseT = 0, thr0 = 0, thrT = 0, y0 = 0, wob = 0, ran = 0, shake = 0;
+  let blink = 0, leverV = 0, armed = true, tick = 0, crankT = 0, catchAt = 3.2, coughed = false, sndT = 0, bk0 = 0, bkN = 0, offT = 0, vent = 0, idle = 0, jump = 0, mistT = 0, noiseT = 0, thr0 = 0, thrT = 0, y0 = 0, wob = 0, ran = 0, shake = 0;
   const loud = (r, dt) => { noiseT -= dt; if (noiseT <= 0) { noiseT = 1.1; G.noise(GX, floor.y, 5, r, 'generator'); } };
   const loopOn = (v) => { if (!floor.genLoop) floor.genLoop = G.audio.loop('generator', { x: GX, y: floor.y + 1.2, z: 5 }, v); };
   const loopOff = () => { if (floor.genLoop) { floor.genLoop.stop(0.25); floor.genLoop = null; } };
@@ -126,12 +138,11 @@ export function controlCabinet(floor, B, g, needle, set) {
   // away: you're reading the pad, or not at it
   function work(dt, away) {
     const primed = gen.st >= 1;
-    // --- the lever goes where you take it, against the pressure it has built up already; let go, it springs back. Once the line's
-    // full there's nothing to push: it's stiff, and does no more
+    // --- the lever goes where you take it, against the pressure it has built up already, stiffer with every pull; let go, it springs back
     const a = lever.rotation.x; let na;
     if (cLever.held) {
       if (cLever.fresh) { y0 = handleY(); G.audio.play('leverTick', { pos: at, vol: 0.25 }); }
-      const want = clamp(Math.asin(clamp((LP.y - y0 - cLever.dy) / ARM, -0.95, 0.95)), REST, DOWN), step = (want - a) * (1 - Math.exp(-30 * dt)), most = (primed ? 2.6 : gen.fuel < 0.5 ? 11 : 7.5 - 3.5 * gen.p) * dt;
+      const want = clamp(Math.asin(clamp((LP.y - y0 - cLever.dy) / ARM, -0.95, 0.95)), REST, DOWN), step = (want - a) * (1 - Math.exp(-30 * dt)), most = (primed ? 4 - 1.6 * clamp(gen.p - 1, 0, 0.65) : gen.fuel < 0.5 ? 11 : 7.5 - 3.5 * gen.p) * dt;
       na = a + clamp(step, -12 * dt, most); if (want >= DOWN - 0.01 && na > DOWN - 0.03) na = DOWN; if (want <= REST + 0.01 && na < REST + 0.03) na = REST; leverV = 0;
       tick += Math.max(0, na - a); if (tick > 0.3) { tick = 0; G.audio.play('leverTick', { pos: at, vol: 0.45 }); }
     } else { leverV = Math.max(-7, Math.min(leverV, 0) - dt * 26); na = a + leverV * dt; }
@@ -141,6 +152,10 @@ export function controlCabinet(floor, B, g, needle, set) {
     lever.rotation.x = na;
     // the pressure leaks away slowly till the line's full and its check valve shuts
     if (gen.st === 0) gen.p = Math.max(0, gen.p - dt * (away ? 0.02 : 0.012));
+    else { // over what it's set to, it blows, and shuts again in the green; short of that, what's over the green weeps off by itself
+      if (vent) { gen.p -= (0.25 + 1.5 * (gen.p - SEAT)) * dt; if (gen.p <= SEAT) { vent = 0; G.audio.play('leverTick', { pos: at, vol: 0.7 }); } }
+      else if (gen.p > 1 && (idle += dt) > 1.2) gen.p = Math.max(1, gen.p - dt * (gen.p * PSI > 47 ? 0.14 : gen.running ? 0.03 : 0.004));
+    }
     // --- START
     const on = cStart.held && !away, crank = on && !gen.running && gen.st < 4; if (on && cStart.fresh) G.audio.play('clack', { pos: at, vol: 0.35 });
     start.position.x = damp(start.position.x, FX - 0.016 + (on ? IN : 0), 30, dt); gen.cranking = crank;
@@ -179,21 +194,35 @@ export function controlCabinet(floor, B, g, needle, set) {
       else if (gen.good >= NEED) { gen.st = 3; G.audio.play('clack', { pos: at, vol: 0.6 }); }
     }
     if (gen.st === 3) { gen.hz = damp(gen.hz, 58.5 + 3 * gen.thr, 3, dt); loud(26, dt); shake = Math.max(shake, 0.0008); } // (warm, it looks after itself)
-    // --- the breaker: heavy, and sprung down till it's thrown on to an engine that can carry the load
+    // --- the breaker: it fights you, then it goes over and throws itself on. It only stays on an engine that can carry the load
+    const box = { x: FX - 0.05, y: floor.y + SY, z: BZ };
     if (gen.st < 4) {
-      const q = bk;
-      if (cBrk.held) { if (cBrk.fresh) { bk0 = bk; G.audio.play('leverTick', { pos: at, vol: 0.35 }); } bkV = 0; bk += clamp((clamp(bk0 + cBrk.dy / TRAVEL, 0, 1) - bk) * (1 - Math.exp(-24 * dt)), -8 * dt, 5 * dt); if (bk > 0.97) bk = 1; }
-      else { bkV = Math.min(9, bkV + dt * 40); bk = Math.max(0, bk - bkV * dt); if (!bk && q > 0) G.audio.play('leverClunk', { pos: at, vol: 0.3 + 0.4 * Math.min(1, bkV / 9), light: true }); }
-      if (bk >= 1) {
-        G.audio.play('leverClunk', { pos: at, vol: 0.8 }); const p = gen.panel;
-        if (gen.st === 3) { gen.st = 4; G.audio.play('clack', { pos: { x: 31, y: floor.y + 2, z: 0.9 }, vol: 0.8, delay: 0.16 }); G.noise(GX, floor.y, 5, 40, 'generator'); gen.doneT = 0; wait(0.42, () => G.game.powerOn()); }
-        else { // it won't stay: out of your grip, and back down
-          p.letGo(cBrk); bk = 0.99; bkV = 3; if (gen.st === 2) { gen.hz -= 6; gen.good *= 0.5; shake = 0.012; G.audio.play('sputter', { pos: eng, vol: 0.9 }); G.noise(GX, floor.y, 5, 30, 'generator'); } }
+      if (cBrk.held && brk.busy) panel.letGo(cBrk);
+      if (cBrk.held) {
+        if (cBrk.fresh) { bk0 = brk.tip[1]; bkN = 0; G.audio.play('brkLoad', { pos: box, vol: 0.5 }); }
+        brk.push = Math.asin(clamp((bk0 + cBrk.dy - SY) / REACH, -Math.sin(SWING), 0.95));
+        const n = [0.3, 0.55, 0.75, 0.9].filter((q) => brk.load > q).length; if (n > bkN) G.audio.play('brkLoad', { pos: box, vol: 0.55 + 0.15 * n }); bkN = n; shake = Math.max(shake, 0.0016 * brk.load ** 3); // (you can feel it building)
+      } else brk.push = null;
+    } else brk.push = null;
+    brk.tick(dt);
+    if (brk.over) { panel.letGo(cBrk); G.audio.play('brkOn', { pos: box, vol: gen.st === 3 ? 1.2 : 1, hit: 0.055, bus: 'loud' }); }
+    if (brk.landed > 0) {
+      const live = gen.st >= 2; shake = live ? 0.022 : 0.015; G.player.flinch = live ? 0.9 : 0.6; brk.dust(live ? 1 : 0.7); if (live) { brk.arc(1); G.audio.play('brkArc', { pos: box, vol: 0.8 }); }
+      if (gen.st === 3) { gen.st = 4; gen.sag = 5; G.audio.play('clack', { pos: { x: 31, y: floor.y + 2, z: 0.9 }, vol: 0.8, delay: 0.16 }); G.noise(GX, floor.y, 5, 40, 'generator'); gen.doneT = 0; wait(0.42, () => G.game.powerOn()); }
+      else { // it won't stay: whatever you do, it throws itself off again
+        offT = gen.st === 2 ? 0.1 : 0.16; if (gen.st === 2) { gen.hz -= 6; gen.good *= 0.5; G.audio.play('sputter', { pos: eng, vol: 0.9 }); G.noise(GX, floor.y, 5, 30, 'generator'); } else G.noise(at.x, floor.y, at.z, 6, 'generator');
       }
     }
+    if (offT > 0 && (offT -= dt) <= 0) { brk.trip(); G.audio.play('brkTrip', { pos: box, vol: 1.1, bus: 'loud' }); shake = Math.max(shake, 0.014); }
+    if (brk.landed < 0) { G.audio.play('brkBack', { pos: box, vol: clamp(brk.hit / 9, 0.2, 1) }); shake = Math.max(shake, 0.0006 * brk.hit); }
+    if (gen.st === 4) { gen.sag = damp(gen.sag || 0, 0, 2.2, dt); gen.hz = 60 - gen.sag; } // (the load comes on to her: she dips, and picks it up)
   }
   function stroke() { // all the way down
-    if (gen.st >= 1) { G.noise(at.x, floor.y, at.z, 4, 'generator'); return; }
+    if (gen.st >= 1) { // more than it needs: it goes up all the same, till the relief valve's had enough
+      G.audio.play('pump', { pos: at, vol: 1 }); G.noise(at.x, floor.y, at.z, 4, 'generator'); gen.p += 1.06 / PULLS; idle = 0;
+      if (gen.p >= BLOW && !vent) { vent = 1; mistT = 0; G.audio.play('leverTick', { pos: at, vol: 0.9 }); G.audio.play('vent', { pos: { x: RV.x, y: floor.y + RV.y, z: RV.z } }); }
+      return;
+    }
     G.audio.play('pump', { pos: at, vol: gen.fuel > 0.5 ? 0.9 : 0.5 }); G.noise(at.x, floor.y, at.z, 5, 'generator');
     if (gen.fuel > 0.5) {
       gen.primes++; gen.p = Math.min(1, gen.p + 1.06 / PULLS);
@@ -208,9 +237,11 @@ export function controlCabinet(floor, B, g, needle, set) {
     lamps.fuel.material.emissiveIntensity = gen.fuel < 0.6 ? 2.0 * (G.t % 1.2 < 0.6 ? 1 : 0.2) : 0;
     lamps.primed.material.emissiveIntensity = gen.st >= 1 ? 2.0 : 0;
     lamps.run.material.emissiveIntensity = pw || gen.st >= 3 ? 2.2 : gen.st === 2 ? (blink < 0.5 ? 1.9 : 0.15) : gen.cranking ? (Math.random() < 0.5 ? 1 : 0.2) : 0;
-    stick.position.y = LOW + TRAVEL * gen.thr; brk.position.y = LOW + TRAVEL * bk;
+    stick.position.y = LOW + TRAVEL * gen.thr;
+    jump = damp(jump, vent ? 1 : 0, vent ? 40 : 14, dt); stem.position.set(FX - 0.05 - 0.013 * jump - (vent ? Math.random() * 0.002 : 0), RV.y, RV.z);
+    if (vent && (mistT -= dt) <= 0) { mistT = 0.045; brk.mist(FX - 0.07, RV.y, RV.z); } brk.fx(dt);
     const jig = gen.running ? 1 : 0; gen.gk = damp(gen.gk || 0, jig, 1.6, dt); gen.pk = damp(gen.pk || 0, gen.p, 9, dt);
-    setNeedle(0, gen.pk * 38 + (jig ? Math.sin(G.t * 23) * 0.3 : 0)); setNeedle(1, gen.running || gen.cranking ? gen.hz + Math.sin(G.t * 31) * 0.12 : damp(45 + 30 * needles[1].k, 44, 5, dt));
+    setNeedle(0, gen.pk * PSI + (vent ? Math.sin(G.t * 47) * 0.5 : 0) + (jig ? Math.sin(G.t * 23) * 0.3 : 0)); setNeedle(1, gen.running || gen.cranking ? gen.hz + Math.sin(G.t * 31) * 0.12 : damp(45 + 30 * needles[1].k, 44, 5, dt));
     setNeedle(2, 480 * gen.gk * (gen.running ? gen.hz / 60 : 1)); setNeedle(3, 58 * gen.gk + jig * Math.sin(G.t * 9) * 0.6);
     faces.forEach((m) => { m.emissiveIntensity = damp(m.emissiveIntensity, panel.open ? 0.2 : 0.05, 6, dt); });
     if (floor.genLoop && floor.genLoop.param && !pw) floor.genLoop.param('hz', gen.hz);
@@ -240,7 +271,7 @@ export function controlCabinet(floor, B, g, needle, set) {
   keep('b2.gen', {
     save: () => ({ fuel: gen.fuel, st: gen.st === 2 ? 1 : gen.st, p: Math.round(gen.p * 100) / 100, thr: Math.round(gen.thr * 100) / 100 }), busy: () => gen.st === 4 && !G.flag('power'),
     load: (v) => { gen.fuel = v.fuel || 0; gen.st = Math.min(3, v.st || 0); gen.p = v.p || 0; gen.thr = v.thr || 0; if (gen.st === 3) { gen.running = true; gen.hz = 60; } if (gen.st >= 1) { crankT = 0; } },
-    after: () => { if (G.flag('power')) { gen.st = 4; gen.p = 1; bk = 1; gen.running = true; gen.hz = 60; gen.gk = 1; floor.genLoop = G.audio.loop('generator', { x: GX, y: floor.y + 1.2, z: 5 }, 0); } },
+    after: () => { if (G.flag('power')) { gen.st = 4; gen.p = 1; brk.set(true); gen.running = true; gen.hz = 60; gen.gk = 1; floor.genLoop = G.audio.loop('generator', { x: GX, y: floor.y + 1.2, z: 5 }, 0); } },
   });
   return gen;
 }

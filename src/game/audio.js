@@ -5,6 +5,7 @@ import { HUSH, hush, thump } from './tapesound.js';
 import { clamp, rr } from '../util.js';
 import { renderStep } from './steps.js';
 import { TURNSTILE_CLIPS } from './turnstileClips.js';
+import { PANEL_CLIPS } from './panelClips.js';
 import SCREAM from '../sounds/scream.wav';
 import { renderBreath } from './breath.js';
 import { cricketPatch } from './crickets.js';
@@ -143,7 +144,7 @@ export class Audio {
     for (const e of ['touchend', 'click', 'keydown']) window.addEventListener(e, () => this.back(), { capture: true, passive: true });
     // the turnstile's recorded pieces and the kill's blare, decoded once
     this.tsBufs = {};
-    for (const [k, url] of Object.entries({ ...TURNSTILE_CLIPS, blare: SCREAM })) {
+    for (const [k, url] of Object.entries({ ...TURNSTILE_CLIPS, ...PANEL_CLIPS, blare: SCREAM })) {
       const bin = atob(url.split(',')[1]), arr = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
       ctx.decodeAudioData(arr.buffer).then((b) => { this.tsBufs[k] = b; }, () => {});
@@ -431,6 +432,14 @@ export class Audio {
   thump(dest, t, { f = 70, vol = 0.8, dur = 0.25 } = {}) {
     this.tone(dest, t, { f, f2: f * 0.5, dur, vol, a: 0.003 });
     this.noiseBurst(dest, t, { dur: dur * 0.5, f: 300, type: 'lowpass', q: 0.7, vol: vol * 0.6 });
+  }
+
+  // a recording, from where its sound begins (a packed one has a little nothing in front, and how much is the browser's business). hit: or
+  // so that the blow in it falls that many seconds from t
+  clip(d, t, k, vol = 1, rate = 1, hit = null) {
+    const b = this.tsBufs && this.tsBufs[k]; if (!b) return;
+    if (b.from === undefined) { const x = b.getChannelData(0); let top = 0, i = 0, j = 0; for (const v of x) top = Math.max(top, Math.abs(v)); while (i < x.length - 1 && Math.abs(x[i]) < top * 0.012) i++; while (j < x.length - 1 && Math.abs(x[j]) < top * 0.45) j++; b.from = Math.max(0, i / b.sampleRate - 0.002); b.blow = j / b.sampleRate; }
+    const s = this.src(b, false, rate), g = this.gain(vol); s.connect(g); g.connect(d); s.start(t, hit === null ? b.from : Math.max(0, b.blow - hit * rate));
   }
 
   // ---------- one-shots ----------
@@ -898,6 +907,14 @@ const SOUNDS = {
     s.connect(g); g.connect(d); s.start(t);
     o.node = { s, g };
   },
+  // the generator's breaker and its relief valve, recorded (panelClips.js). Under the breaker, the cabinet it's bolted to: a low knock you
+  // feel, and its sheet steel, which is the part of it a phone can play
+  brkOn(d, t, o) { const k = o.hit ?? 0.05; this.clip(d, t, 'brkOn', 1.7, rr(0.98, 1.02), k); this.thump(d, t + k, { f: 62, vol: 0.62, dur: 0.34 }); this.thump(d, t + k, { f: 150, vol: 0.4, dur: 0.2 }); this.noiseBurst(d, t + k + 0.004, { dur: 0.26, f: 520, q: 1.6, vol: 0.5 }); },
+  brkTrip(d, t) { this.clip(d, t, 'brkTrip', 1, rr(0.98, 1.02)); this.thump(d, t + 0.03, { f: 78, vol: 0.6, dur: 0.2 }); },
+  brkBack(d, t) { this.clip(d, t, 'brkBack', 0.9, rr(0.96, 1.04)); },
+  brkLoad(d, t) { this.clip(d, t, 'brkLoad' + (1 + Math.floor(Math.random() * 3)), 0.8, rr(0.94, 1.06)); },
+  brkArc(d, t) { this.clip(d, t, 'brkArc', 1, rr(0.95, 1.05)); },
+  vent(d, t) { this.clip(d, t, 'vent', 1, rr(0.97, 1.03)); },
   tear(d, t) { for (let i = 0; i < 14; i++) this.noiseBurst(d, t + i * 0.025, { dur: 0.03, f: 2500 + Math.random() * 2500, q: 1, vol: 0.18 }); },
   climb(d, t) { this.thump(d, t, { f: 90, vol: 0.4, dur: 0.12 }); this.noiseBurst(d, t + 0.1, { dur: 0.3, f: 1800, q: 0.6, vol: 0.2 }); this.thump(d, t + 0.4, { f: 70, vol: 0.5, dur: 0.15 }); },
   tile(d, t) { this.noiseBurst(d, t, { dur: 0.2, f: 1500, q: 0.6, vol: 0.25 }); this.clicks(d, t, 3, { f: 2500, vol: 0.2 }); },
