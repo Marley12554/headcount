@@ -24,13 +24,13 @@ const r = await ev(() => {
     const ev0 = []; if (!H.enter(s)) { bad(s, 'would not let you in'); continue; }
     // on the way in and out your head never goes through anything but the place itself, and nothing jumps: not the view, not the light
     const watch = () => { const c = G.cam.position, l = H.k; if (watch.c) { const d = c.clone().sub(watch.c), L = d.length(), h = s.hit, in_ = c.x > h[0] - 0.1 && c.x < h[3] + 0.1 && c.z > h[2] - 0.1 && c.z < h[5] + 0.1; if (L > 0.19) watch.bad = `head jumps ${L.toFixed(2)} m`; if (Math.abs(l - watch.l) > 0.09) watch.bad = `light jumps ${Math.abs(l - watch.l).toFixed(2)}`; if (s.kind === 'boards') { if (c.z < h[2] + 0.22 && c.x > h[0] + 0.71 - (c.y - s.y) * 0.277) watch.bad = 'head goes through the boards'; } else if (L > 1e-4 && !in_) { const q = G.world.raycast(watch.c, d.divideScalar(L), L); if (q) watch.bad = 'head goes through something'; } } watch.c = c.clone(); watch.l = l; };
-    step(0.3, watch); if (H.state !== 'entering') bad(s, 'state ' + H.state + ' half way in'); step(1.4, watch); if (H.state !== 'in') bad(s, 'state ' + H.state + ' when in');
+    step(0.3, watch); if (H.state !== 'entering') bad(s, 'state ' + H.state + ' half way in'); step(2, watch); if (H.state !== 'in') bad(s, 'state ' + H.state + ' when in');
     if (G.flashlight.on) bad(s, 'light still on inside');
     if (Math.hypot(P.pos.x - s.at.x, P.pos.z - s.at.z) > 0.2 || Math.abs(P.eye - s.eye) > 0.03) bad(s, 'not where it should be');
     // look as far as it goes both ways: never through its own walls
     const cam = G.cam.position; step(0.6);
     const sv = G.Save.now(); if (!sv.parts.hiding || sv.parts.hiding.i !== s.id) bad(s, 'not in the save');
-    step(0.02, () => { key('KeyE'); }); up('KeyE'); if (H.state !== 'leaving') { bad(s, 'E does not get you out: ' + H.state); H.leave(); } step(1.2, watch); if (watch.bad) bad(s, watch.bad);
+    step(0.02, () => { key('KeyE'); }); up('KeyE'); if (H.state !== 'leaving') { bad(s, 'E does not get you out: ' + H.state); H.leave(); } step(1.7, watch); if (watch.bad) bad(s, watch.bad);
     if (H.state !== 'out' || P.lockMove || P.tucked || !G.flashlight.on || P.forced !== null) bad(s, `after: ${H.state} ${P.lockMove} ${P.tucked} light ${G.flashlight.on}`);
     if (Math.hypot(P.pos.x - s.front.x, P.pos.z - s.front.z) > 0.15) bad(s, `came out ${Math.hypot(P.pos.x - s.front.x, P.pos.z - s.front.z).toFixed(2)} m off`);
     P.lockMove = false;

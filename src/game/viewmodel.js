@@ -166,14 +166,16 @@ export class Viewmodel {
   update(dt) {
     const p = G.player, ui = G.ui;
     if (!p) return;
-    const at = p.camAnim && p.camAnim.hands && !(G.atWork && G.atWork.reading); // at the generator: the right hand's on the controls, out in the world; the left has the light
-    const playing = G.state === 'play' && (!p.camAnim || at) && !(ui && (ui.reading || ui.invOpen)) && !(G.game && G.game.paused);
+    // 'left': the right hand's on something out in the world, and the left has the light. 'keep': getting in somewhere to hide or out (or
+    // being in there): the light stays in the hand it's in, and the other one, out in the world (arms.js), has nothing in it
+    const how = p.hiding ? 'keep' : p.camAnim && p.camAnim.hands && !(G.atWork && G.atWork.reading) ? p.camAnim.hands : null, at = how === 'left', keep = how === 'keep', item = !!G.held && G.held !== '_flashlight';
+    const playing = G.state === 'play' && (!p.camAnim || how) && !(ui && (ui.reading || ui.invOpen)) && !(G.game && G.game.paused);
     this.hideK = damp(this.hideK, playing ? 1 : 0, playing ? 7 : 12, dt);
     const lightOK = !p.noLight;
     let want = G.held || '_flashlight';
     if (want === '_flashlight' && !lightOK) want = null;
-    if (at) want = null;
-    const two = at || (want && want !== '_flashlight');
+    if (at || (keep && item)) want = null;
+    const two = at || (keep && item) || (want && want !== '_flashlight');
     // switching: the hand drops out of view, changes what it holds, and comes back up
     if (want !== this.shownR) {
       this.raiseR = Math.max(0, this.raiseR - dt / 0.11);

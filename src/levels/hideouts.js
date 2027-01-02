@@ -7,8 +7,9 @@ import { Builder } from '../world/builder.js';
 import { HIDING, hide } from '../game/hiding.js';
 import { outline } from '../game/outline.js';
 import { foot, wallReg } from '../world/props.js';
-import { gripOn } from '../game/hidemoves.js';
+import { gripOn, WIDE } from '../game/hidemoves.js';
 import { Floor } from '../world/floor.js';
+import { clamp, lerp, smooth } from '../util.js';
 import { M, defineMat } from '../render/materials.js';
 
 const place = (x, z, rot) => { const c = Math.cos(rot), s = Math.sin(rot); return (lx, lz) => ({ x: x + lx * c + lz * s, z: z - lx * s + lz * c }); };
@@ -58,6 +59,8 @@ export function boxHide(floor, B, g, o) {
   for (const q of two ? [1, -1] : [hinge]) {
     const pv = new THREE.Group(); pv.position.set(-q * (w / 2 - 0.006), base + 0.004, -H2 - t / 2 + front); const LB = new Builder();
     leaf(LB, { w: lw, h: dh, t, dir: q, mat, vent: vent && { ...vent, v0: vent.y0 - base, v1: vent.y1 - base }, slots: slots.map((k) => ({ ...k, v0: k.y0 - base, v1: k.y1 - base })), handle, trim });
+    // (a wide one has a pull on its back, as far along it as an arm goes)
+    if (lw - 0.012 > WIDE + 0.25) { LB.box('steel', q * WIDE, 0.94, t / 2 + 0.03, 0.02, 0.16, 0.014); for (const e of [0.006, 0.142]) LB.box('steel', q * WIDE, 0.94 + e, t / 2 + 0.012, 0.014, 0.012, 0.026); }
     if (o.leafExtra) o.leafExtra(LB, q, lw, dh);
     LB.finish(pv); outline([[q * lw / 2, 0, 0, lw, dh, t]], pv); root.add(pv); leaves.push([pv, q]); // (the outline takes the leaf whole, not the gaps in its vents)
   }
@@ -71,7 +74,8 @@ export function boxHide(floor, B, g, o) {
     grips: leaves.map(([pv, q]) => gripOn(pv, { out: handle ? [q * (lw - 0.055), 0.945, -t / 2 - 0.022] : [q * (lw - 0.006), 1.0, -t / 2], hold: [q * (lw - 0.012), 1.02, t / 2 + 0.008], push: [q * lw * 0.6, 1.12, t / 2] })), small, reach: o.reach || 1.95,
     look: { range: 0.75, up: 0.45, down: 0.5, lean: 0.07, ...(o.look || {}) },
     hit: boxOf(at, -w / 2, -H2 - 0.09, w / 2, H2, 0.05, h),
-    set(k) { leaves.forEach(([pv, q], i) => { pv.rotation.y = q * swing * (two && k < 0.12 ? k * (i ? 0.35 : 1) : k); }); },
+    // (solo { i, w }: only door i of the pair is being opened, and the other stays as it is)
+    set(k) { const one = two && this.solo; leaves.forEach(([pv, q], i) => { const j = one && one.i !== i ? lerp(k, Math.min(k, this.rest), one.w) : k; pv.rotation.y = q * swing * (two && i ? j * lerp(0.35, 1, smooth(clamp((j - 0.09) / 0.25, 0, 1))) : j); }); },
     tilt(k) { const [pv, q] = leaves[0]; pv.rotation.z = -q * 0.09 * k; pv.position.y = base + 0.004 - 0.02 * k; },
   });
 }

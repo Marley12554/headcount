@@ -208,6 +208,8 @@ function mats() {
 function* shape(how) { const b = how === 'pinch' ? PINCH : how === 'hook' ? HOOK() : how === 'flat' ? FLAT : gripBones(how), g = yield* mesh(skin(b)); made.set(how, [g, sleeve(b.wrist, b.elbow)]); }
 // make the shapes ahead of time, a few milliseconds at a go
 export async function warmHands(breathe) { for (const how of [GRIP.torch, GRIP.bar, GRIP.pinch, GRIP.hook, GRIP.flat]) for (const _ of shape(how)) await breathe(); }
+// where a hand's wrist is, and which way its cuff leads off it (arms.js)
+export const WRIST = Object.fromEntries([['hook', HOOK()], ['flat', FLAT]].map(([k, b]) => [k, { at: new THREE.Vector3(...b.wrist), dir: new THREE.Vector3(...b.elbow).sub(new THREE.Vector3(...b.wrist)).normalize() }]));
 export const GRIP = { torch: 0.016, bar: 0.0125, pinch: 'pinch', hook: 'hook', flat: 'flat' };
 // a hand, by what it's doing: 'pinch', or a bar's radius to close round
 export function buildHand(how) {

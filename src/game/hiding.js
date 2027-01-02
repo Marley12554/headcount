@@ -13,10 +13,11 @@ import { emit } from './events.js';
 import { outline } from './outline.js';
 import { keep } from './save.js';
 import { wayIn, wayOut, stow } from './hidemoves.js';
+import { arms } from './arms.js';
 import { giveUp } from './clydehide.js';
 import { clamp, lerp, damp, smooth, angDiff } from '../util.js';
 
-export const HIDING = { spots: [], inside: null, state: 'out', t: 0, dur: 0, k: 0, release, enter, leave, update, can }; // state: 'out' | 'entering' | 'in' | 'leaving'
+export const HIDING = { spots: [], inside: null, state: 'out', t: 0, dur: 0, k: 0, release, enter, leave, update, can, arms, now: null }; // state: 'out' | 'entering' | 'in' | 'leaving'
 G.hiding = HIDING;
 export const spotsOn = (level) => HIDING.spots.filter((s) => s.level === level);
 // out of sight altogether: shut in, and not on the way in or out
@@ -74,6 +75,9 @@ const sound = (s, what, hard) => {
   A.play('door', { what: what === 'Open' ? 'open' : 'shut', kind: 'wood', pos, vol: hard ? 0.7 : 0.35, dur: 0.35, quiet: !hard });
 };
 
+// the flashlight stays in the hand it's in: the right, or the left when there's something in the right (that goes away while you're at it).
+// The other one sees to the door
+const HANDS = { hands: 'keep', dim: 0.6, dimTo: 1.4 }, freeHand = () => (G.held && G.held !== '_flashlight' ? 1 : -1);
 export function enter(s) {
   if (!can(s)) return false;
   // (Clyde's in it: he gets out of it for you, and in you go)
@@ -82,8 +86,8 @@ export function enter(s) {
   const p = G.player, slow = p.crouching, hurry = p.speed > 3;
   Object.assign(HIDING, { inside: s, state: 'entering', t: 0 });
   s.uses = (s.uses || 0) + 1; HIDING.n = (HIDING.n || 0) + 1;
-  p.lockMove = true; p.tucked = true; p.vel.set(0, 0); p.speed = 0; HIDING.light = !!(G.flashlight && G.flashlight.on);
-  const mv = wayIn(s, p, slow ? 1.12 : hurry ? 0.84 : 1), snd = [...mv.sounds]; HIDING.dur = mv.dur; HIDING.move = null;
+  const vel = p.vel.clone(); p.lockMove = true; p.tucked = true; p.vel.set(0, 0); p.speed = 0; HIDING.light = !!(G.flashlight && G.flashlight.on);
+  const mv = wayIn(s, p, slow ? 1.12 : hurry ? 0.84 : 1, freeHand(), vel), snd = [...mv.sounds]; HIDING.dur = mv.dur; HIDING.move = null;
   G.noise(s.mid.x, s.y, s.mid.z, slow ? 3 : hurry ? (s.door ? 16 : 7) : 4.5, 'hide');
   emit('hide:enter', { spot: s, dur: mv.dur });
   p.camAnim = (dt) => {
@@ -92,7 +96,7 @@ export function enter(s) {
     settle(s); dousing(s, 1); HIDING.move = mv; HIDING.moveT = t; emit('hide:in', { spot: s });
     return false;
   };
-  Object.assign(p.camAnim, { hands: 'left', dim: 0.6, dimTo: 1.4 });
+  Object.assign(p.camAnim, HANDS);
   return true;
 }
 // light to dark and back, in step with you getting in (u: how far along that is) or out, never all at once: your own light goes under
@@ -104,9 +108,9 @@ function dousing(s, inn) {
 }
 // a moment of a move: where your head is, the door, your hands, what it sounds like
 function play(s, mv, t, snd, hard) {
-  const p = G.player, q = mv.at(t), u = t / mv.dur; dousing(s, HIDING.state === 'entering' ? 0.999 * smooth(clamp((u - 0.22) / 0.78, 0, 1)) : 1 - smooth(clamp((u - 0.06) / 0.94, 0, 1))); while (snd.length && t >= snd[0][0]) sound(s, snd.shift()[1], hard);
+  const p = G.player, q = mv.at(t), u = t / mv.dur; dousing(s, HIDING.state === 'entering' ? 0.999 * smooth(clamp((t / mv.dark - 0.45) / 0.55, 0, 1)) : 1 - smooth(clamp((u - 0.06) / 0.94, 0, 1))); while (snd.length && t >= snd[0][0]) sound(s, snd.shift()[1], hard);
   if (q.k !== null && s.set) s.set(s.k = q.k);
-  p.pos.set(q.x, s.y, q.z); p.yaw = wrap(q.yaw); p.pitch = q.pitch; p.eye = q.y - s.y; aimCam(q.x, q.y, q.z, p.yaw, q.pitch, q.roll); mv.hands(t, G.cam);
+  mv.lean(t, q); HIDING.now = { mv, q }; p.pos.set(q.x, s.y, q.z); p.yaw = wrap(q.yaw); p.pitch = q.pitch; p.eye = q.y - s.y; aimCam(q.x, q.y, q.z, p.yaw, q.pitch, q.roll); mv.hands(t, q);
 }
 // shut in, and still
 function settle(s) {
@@ -130,15 +134,18 @@ export function leave(o = {}) {
   const end = s.outYaw ?? (s.inYaw === undefined ? s.yaw : wrap(s.inYaw + Math.PI)), low = !!(p.zone && p.zone.crouchAt && p.zone.crouchAt(s.front, p));
   p.hiding = null; p.lookLimit = null; p.forced = null; document.body.classList.remove('hid');
   G.noise(s.mid.x, s.y, s.mid.z, slow ? 3 : 7, 'hide');
-  const mv = wayOut(s, p, slow ? 1.3 : 1, low ? 0.98 : STAND, Math.abs(angDiff(p.yaw, end)) > 1.3 ? end : p.yaw), snd = [...mv.sounds]; HIDING.dur = mv.dur; HIDING.move = null;
+  // (a chair or a wall can keep you a little off it)
+  const c = p.zone && p.zone.collide ? p.zone.collide(s.front.x, s.front.z, p.r, s.y) : null, back = c ? { x: c[0], z: c[1] } : s.front;
+  const mv = wayOut(s, p, slow ? 1.3 : 1, low ? 0.98 : STAND, Math.abs(angDiff(p.yaw, end)) > 1.3 ? end : p.yaw, freeHand(), back), snd = [...mv.sounds]; HIDING.dur = mv.dur; HIDING.move = null;
   emit('hide:leave', { spot: s, dur: mv.dur });
   p.camAnim = (dt) => {
     const t = HIDING.t += dt; play(s, mv, t, snd, !slow);
     if (t < mv.dur) return true;
-    free();
+    free(); p.crouching = low; p.crouchT = low ? 1 : 0;
     s.want = s.rest; emit('hide:out', { spot: s });
     return false;
   };
+  Object.assign(p.camAnim, HANDS);
   return true;
 }
 function free() {
@@ -168,6 +175,8 @@ export function update(dt) {
   // (waiting for Clyde to be out of the one you want. You've walked off, or something else has happened: never mind)
   if (N) { if ((N.t += dt) > 2.5 || !p || Math.hypot(p.pos.x - N.s.front.x, p.pos.z - N.s.front.z) > 1.9 || !can(N.s)) HIDING.next = null; else if (!N.s.taken) enter(N.s); }
   for (const q of HIDING.spots) {
+    // (you only ever open one of a pair: torn open, or opened by somebody else, they both go)
+    if (q.solo && HIDING.inside !== q && q.k <= q.rest + 1e-3) q.solo = null; else if (q.solo && (q.tearing || q.taken)) q.solo.w = Math.max(0, q.solo.w - 6 * dt);
     if (q.small && p) { const near = Math.abs(p.pos.y - q.y) < 3 && Math.hypot(p.pos.x - q.mid.x, p.pos.z - q.mid.z) < 9; if (near !== q.near) { q.near = near; for (const m of q.small) m.visible = near; } }
     if (q.tearing) {
       q.tearing += dt; const u = clamp(q.tearing / 0.33, 0, 1);
@@ -179,7 +188,7 @@ export function update(dt) {
   }
   if (HIDING.state === 'in') {
     HIDING.t += dt;
-    if (HIDING.move) { HIDING.moveT += dt; HIDING.move.hands(HIDING.moveT, G.cam); if (HIDING.moveT > HIDING.move.last) { HIDING.move = null; stow(); } } // (your hand coming down off the door)
+    if (HIDING.move) { HIDING.moveT += dt; HIDING.move.hands(HIDING.moveT, { x: G.cam.position.x, y: G.cam.position.y, z: G.cam.position.z, yaw: p.yaw, bend: 0 }); if (HIDING.moveT > HIDING.move.last) { HIDING.move = null; stow(); } } // (your hand coming down off the door)
     // your head moves a little with where you look, the way you'd find the gap to see through
     const off = angDiff(s.yaw, p.yaw), q = -Math.sin(clamp(off, -1.4, 1.4)) * s.look.lean;
     _r.set(Math.cos(s.yaw), 0, -Math.sin(s.yaw)); p.pos.set(s.at.x + _r.x * q, s.y, s.at.z + _r.z * q);
