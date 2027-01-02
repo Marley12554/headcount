@@ -32,7 +32,9 @@ export function treadAt(x, z, y) {
 }
 // a foot that's to come down at p, pointing along yaw: where on the step it fits. Going up, the toes against the riser; going down, the heel. A fist: in the middle
 export function onStep(p, yaw, foot, y) {
-  const st = stairAt(p.x, p.z); if (st) { const X = st.X(p.x), Z = st.Z(p.z), f = flight(X, Z); if (f) { const east = f[1] === 0, up = Math.cos(yaw) * st.s * (east ? -1 : 1) >= 0, off = foot ? (up ? 0.30 : 0.13) : TR / 2, k = clamp(Math.round((f[0] + off) / TR), 0, NST), u = k * TR - off; if (!(k === NST && f[0] > u)) p.z = st.Z(east ? S.land - u : S.mid + u); p.x = st.X(east ? Math.max(X, S.wx1 + 0.12) : Math.min(X, S.wx0 - 0.12)); const h = f[1] + k * 2 / NST; p.y = 4 * Math.round((y - h) / 4) + h; return p; } }
+  const st = stairAt(p.x, p.z); if (st) { const X = st.X(p.x), Z = st.Z(p.z), f = flight(X, Z); if (f) { const east = f[1] === 0, up = Math.cos(yaw) * st.s * (east ? -1 : 1) >= 0, off = foot ? (up ? 0.30 : 0.13) : TR / 2, k = clamp(Math.round((f[0] + off) / TR), 0, NST), u = k * TR - off; if (!(k === NST && f[0] > u)) p.z = st.Z(east ? S.land - u : S.mid + u); p.x = st.X(east ? Math.max(X, S.wx1 + 0.12) : Math.min(X, S.wx0 - 0.12)); const h = f[1] + k * 2 / NST; p.y = 4 * Math.round((y - h) / 4) + h; return p; }
+    // on the level, at the foot of a flight: as far off its first riser as on any other step
+    if (foot) { const c = Math.cos(yaw) * st.s; if (X > S.wx1 && Z >= S.land && Math.abs(c) > 0.3) p.z = st.Z(Math.max(Z, S.land + (c < 0 ? 0.30 : 0.13))); else if (X < S.wx0 && Z <= S.mid && Math.abs(c) > 0.3) p.z = st.Z(Math.min(Z, S.mid - (c > 0 ? 0.30 : 0.13))); } }
   p.y = treadAt(p.x, p.z, y); return p;
 }
 // is there something at this point
