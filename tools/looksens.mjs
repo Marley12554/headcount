@@ -11,5 +11,5 @@ const out = {}; for (const v of [6, 10, 20]) { const s = await set(v); out[v] = 
 say(Math.abs(out[6].s[2] - 2.4) < 1e-6 && Math.abs(out[10].s[2] - 4) < 1e-6 && Math.abs(out[10].m - 2160 * 0.0088) < 0.01, '6 and 10 are what they were', JSON.stringify([out[6].s, out[10].s]));
 say(Math.abs(out[20].m / out[10].m - 2) < 0.01, 'mouse at 20: twice 10, none of a fast flick lost', out[20].m.toFixed(2) + ' rad');
 say(Math.abs(out[20].t[0] / out[10].t[0] - 2) < 0.02 && new Set(out[20].t[1]).size <= 2, 'finger at 20: twice 10, the same with every step of the swipe', JSON.stringify(out[20].t));
-say(await ev(() => { const I = __G.input; I.sens = 8; const a = I.curSens(); I.sens = 4; return a === I.curSens() && a === 4; }), 'the job cursor stays at what 10 gives');
+say(await ev(() => { const I = __G.input, U = __G.ui, go = (s) => { I.sens = s; U.vcx = 0.3; I.mdx = 100; I.locked = true; U.moveCursor(); I.mdx = 0; return (U.vcx - 0.3) * innerWidth; }, a = go(0.4), b = go(8); return Math.abs(a - b) < 0.01 && Math.abs(a - 100 * I.curPx()) < 0.01; }), 'the job cursor has nothing to do with the look setting');
 await close(); process.exit();

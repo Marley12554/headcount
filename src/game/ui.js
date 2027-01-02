@@ -117,7 +117,7 @@ export class UI {
     else { const k = 1 - Math.exp(-9 * dt); q.x += (x - q.x) * k; q.y += (y - q.y) * k; }
     el.style.transform = `translate(${(q.x - h).toFixed(1)}px, ${(q.y - h).toFixed(1)}px)`;
     if (input.touchMode) return false;
-    this.moveCursor(1 / 2.4); const over = this.onX(this.vcx * W, this.vcy * H); if (over !== q.over) { q.over = over; el.classList.toggle('on', over); } return over;
+    this.moveCursor(); const over = this.onX(this.vcx * W, this.vcy * H); if (over !== q.over) { q.over = over; el.classList.toggle('on', over); } return over;
   }
   onX(x, y) { const q = this.xs; return !!q && q.x !== undefined && Math.abs(x - q.x) < q.s / 2 + 8 && Math.abs(y - q.y) < q.s / 2 + 8; }
   // the parts of the screen a page held up can have [left, top, right, bottom], px: beside or under the red X and the task
@@ -263,15 +263,15 @@ export class UI {
   }
   // where the work cursor is this instant (px): where it's drawn, and what the mouse has moved since
   cursorAt() {
-    const W = view.w, H = view.h, k = input.curSens() / 2.4, on = (v) => Math.min(1, Math.max(0, v)); if (!input.locked && input.cx !== undefined) return [input.cx, input.cy];
+    const W = view.w, H = view.h, k = input.curPx(), on = (v) => Math.min(1, Math.max(0, v)); if (!input.locked && input.cx !== undefined) return [input.cx, input.cy];
     return [on(this.vcx + input.mdx / W * k) * W, on(this.vcy + input.mdy / H * k) * H];
   }
   showCursor(on) { this.vc.style.display = on ? 'block' : 'none'; if (on) { this.vcx = 0.5; this.vcy = 0.55; } }
-  moveCursor(k = 1) {
+  moveCursor(k = input.curPx()) {
     if (input.wheelUp) return; // (the mouse is picking in there)
     if (!input.locked && input.cx !== undefined) { this.vcx = input.cx / view.w; this.vcy = input.cy / view.h; } // (the page couldn't take the mouse)
-    else this.vcx = Math.min(1, Math.max(0, this.vcx + input.mdx / view.w * input.curSens() * k));
-    if (input.locked || input.cx === undefined) this.vcy = Math.min(1, Math.max(0, this.vcy + input.mdy / view.h * input.curSens() * k));
+    else this.vcx = Math.min(1, Math.max(0, this.vcx + input.mdx / view.w * k));
+    if (input.locked || input.cx === undefined) this.vcy = Math.min(1, Math.max(0, this.vcy + input.mdy / view.h * k));
     this.vc.style.left = this.vcx * 100 + '%'; this.vc.style.top = this.vcy * 100 + '%';
   }
   fadeBlack(v, ms = 200) { this.black.style.transition = `opacity ${ms}ms`; this.black.style.opacity = v; }

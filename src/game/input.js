@@ -53,6 +53,7 @@ export const input = {
       if (this.onLeaveAsked) this.onLeaveAsked();
     });
     window.addEventListener('mousemove', (e) => {
+      if (!this.locked && !this.touchMode) this.learnPx(e);
       this.cx = e.clientX; this.cy = e.clientY;
       if (e.isTrusted) { if (!(e.buttons & 1)) this.mouseDown = false; heal(e); }
       if (!this.locked) return;
@@ -115,8 +116,27 @@ export const input = {
   lockKeys() {
     try { const k = navigator.keyboard; if (k && k.lock) k.lock(['KeyW', 'KeyT', 'KeyN', 'KeyR', 'KeyQ']).catch(() => {}); } catch (e) { /* not in this browser */ }
   },
-  // the cursor over the hands-on jobs goes by the look setting too, but no faster than 10 did: past that you can't stop on anything
-  curSens() { return Math.min(4, this.sens || 1); },
+  // The cursor over the hands-on jobs is your own pointer, as far as you can tell: the same hand movement takes it as far, whatever the
+  // look setting says (the user). What the browser says of a mouse it's holding (movementX) is already your system's pointer speed, its
+  // acceleration and all, but in units that differ: real pixels in Chrome, Edge and Opera on Windows, points in Safari, page pixels in
+  // Firefox (github.com/w3c/pointerlock/issues/42), so with the screen scaled to 150% or the page zoomed it's out by that much. So it's
+  // measured, not guessed: whenever the real pointer's loose, over the menus, how far it went on the page against what the browser said
+  pxGot: 0, pxSaid: 0, pxAt: null, pxDpr: 0, pxLast: 0,
+  learnPx(e) {
+    const t = e.timeStamp, a = this.pxAt, d = devicePixelRatio || 1; this.pxAt = [e.clientX, e.clientY, t];
+    if (d !== this.pxDpr) { this.pxGot = this.pxSaid = 0; this.pxDpr = d; this.pxLast = 0; return; }
+    if (!a || t - a[2] > 120) return;
+    for (const [got, said] of [[e.clientX - a[0], e.movementX || 0], [e.clientY - a[1], e.movementY || 0]]) {
+      if (got * said <= 0 || Math.abs(got) > 6 * Math.abs(said) + 2 || Math.abs(said) > 6 * Math.abs(got) + 2) continue; // (it came back in from somewhere else)
+      this.pxGot = this.pxGot * 0.995 + Math.abs(got); this.pxSaid = this.pxSaid * 0.995 + Math.abs(said);
+    }
+    if (this.pxSaid > 60) this.pxLast = this.pxGot / this.pxSaid;
+  },
+  // page pixels for one of the browser's. Not seen yet: what that browser is known to do
+  curPx() {
+    const d = devicePixelRatio || 1; if (this.pxLast && d === this.pxDpr) return this.pxLast;
+    const mac = /Mac/.test(navigator.platform || ''), chrome = /Chrom(e|ium)\//.test(navigator.userAgent); return chrome && !mac ? 1 / d : 1;
+  },
   down(c) { return !!this.keys[c]; },
   hit(c) { return !!this.pressed[c]; },
   setTouchMode() {
