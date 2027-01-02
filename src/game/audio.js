@@ -635,10 +635,11 @@ const LOOPS = {
     // how fast it's turning, by the current it makes: 60 hertz is its working speed
     nodes.push({ key: 'hz', apply: (hz) => { const k = Math.max(0.5, hz / 60), t = this.ctx.currentTime; o.frequency.setTargetAtTime(29.5 * k, t, 0.05); o2.frequency.setTargetAtTime(59 * k, t, 0.05); lfo.frequency.setTargetAtTime(14.7 * k, t, 0.05); lg.gain.setTargetAtTime(0.25 + Math.min(0.2, Math.abs(1 - k) * 1.2), t, 0.1); } });
   },
-  // the lift's doors going along: weight on hard rollers, a low drone of the operator, and the joins in the track ticking by
+  // the lift's doors going along: dry rollers rattling over a pitted track, the operator's hum behind them. (Catching, letting go and
+  // dragging are sounds of their own, each as it happens: liftStick, liftFree, liftDrag)
   liftDoors(g, nodes) {
-    const n = this.src(this.brown, true), lp = this.filt('lowpass', 260, 0.8), ng = this.gain(1.5); n.connect(lp); lp.connect(ng); ng.connect(g);
-    const r = this.src(this.pink, true), bp = this.filt('bandpass', 1150, 1.6), rg = this.gain(0.13), lfo = this.osc('triangle', 6.3), lg = this.gain(0.08); r.connect(bp); bp.connect(rg); rg.connect(g); lfo.connect(lg); lg.connect(rg.gain);
+    const n = this.src(this.brown, true), lp = this.filt('lowpass', 190, 0.7), ng = this.gain(0.45); n.connect(lp); lp.connect(ng); ng.connect(g);
+    const r = this.src(this.pink, true), bp = this.filt('bandpass', 1900, 1.8), rg = this.gain(0.6), lfo = this.osc('sawtooth', 17), lg = this.gain(0.6); r.connect(bp); bp.connect(rg); rg.connect(g); lfo.connect(lg); lg.connect(rg.gain);
     const o = this.osc('triangle', 74), og = this.gain(0.12); o.connect(og); og.connect(g);
     for (const q of [n, r, lfo, o]) { q.start(); nodes.push(q); }
   },
@@ -793,6 +794,13 @@ const SOUNDS = {
   // the lift's doors: the operator taking up, and the two leaves let go of each other (or turned back). Their running along the track is
   // a loop (liftDoors) as loud as they're quick; and home, the two rubber edges meeting and the lock dropping in behind them
   elevDoor(d, t) { this.thump(d, t, { f: 150, vol: 0.16, dur: 0.07 }); this.tone(d, t, { f: 62 * rr(0.97, 1.03), f2: 96, dur: 0.5, vol: 0.1, type: 'triangle', a: 0.08, curve: 'lin' }); this.thump(d, t + 0.06, { f: 420, vol: 0.05, dur: 0.03 }); }
+  // rust catching: a knock as it stops dead, metal crying out under the pull, and the leaf chattering in its track till it lets go
+  ,liftStick(d, t, o) {
+    const T = o.dur || 0.4; this.thump(d, t, { f: 165, vol: 0.3, dur: 0.06 }); this.tone(d, t, { f: 410 * rr(0.95, 1.05), f2: 395, dur: 0.16, vol: 0.05, type: 'triangle' });
+    this.hinges.play(d, t + 0.02, 'gate', T * 1.5, 1.5); for (let q = 0.04, i = 0; q < T; q += 1 / 13.2, i++) this.noiseBurst(d, t + q * rr(0.97, 1.03), { dur: 0.018, f: 900 * rr(0.8, 1.3), q: 1.6, vol: 0.5 + 0.7 * q / T });
+  }
+  ,liftFree(d, t) { this.thump(d, t, { f: 118, vol: 0.5, dur: 0.1 }); this.noiseBurst(d, t, { dur: 0.03, f: 1700, q: 0.8, vol: 0.45 }); for (const [f, v, q] of [[532, 0.07, 0.22], [1287, 0.04, 0.14], [2110, 0.02, 0.09]]) this.tone(d, t, { f: f * rr(0.97, 1.03), dur: q, vol: v, type: 'triangle' }); }
+  ,liftDrag(d, t, o) { this.hinges.play(d, t, Math.random() < 0.5 ? 'fire' : 'steel', o.dur || 0.3, 0.9); }
   ,elevShut(d, t) { this.thump(d, t, { f: 84, vol: 0.5, dur: 0.14 }); this.thump(d, t + 0.015, { f: 240, vol: 0.16, dur: 0.05 }); this.thump(d, t + 0.19, { f: 620, vol: 0.09, dur: 0.025 }); this.thump(d, t + 0.215, { f: 310, vol: 0.12, dur: 0.04 }); },
   shutter(d, t, o) {
     const dur = o.dur || 3;

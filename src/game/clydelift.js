@@ -140,7 +140,7 @@ export function liftStep(pa, dt) {
       if (!working() || !serves(T.to)) { T.to = null; return still; }
       // (over to the buttons first)
       const bx = E.x1 - 0.62, bz = E.z0 + 0.62; if (Math.hypot(pa.pos.x - bx, pa.pos.z - bz) > 0.3 && T.t < 6) return to(pa, bx, bz, dt, 0.28);
-      const b = e.buttons.find((q) => q.L === T.to); press(() => { b.lit = 1; G.audio && G.audio.play('beep', { pos: { x: E.x1 - 0.42, y: pa.pos.y + 1.2, z: E.z0 + 0.1 }, vol: 0.5 }); e.goTo(T.to); }); T.t = 0;
+      const b = e.buttons.find((q) => q.L === T.to); press(() => { b.lit = 1; b.in = 0.22; G.audio && G.audio.play('beep', { pos: { x: E.x1 - 0.42, y: pa.pos.y + 1.2, z: E.z0 + 0.1 }, vol: 0.5 }); e.goTo(T.to); }); T.t = 0;
     }
     const [cx, cz] = corner(pa); return settle(pa, cx, cz, dt);
   }

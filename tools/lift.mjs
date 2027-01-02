@@ -31,16 +31,16 @@ if (want('doors')) { console.log('the doors:');
     // stood in the car, nothing pressed
     e.call(0, e.landing.get(0)); until(() => e.state === 'open'); until(() => p.pos.z > 15.4, 6, [24.5, 15.6]); o.inside = until(() => e.state === 'idle', 30); o.inShut = e.doorT; o.zone = p.zone.kind;
     // open from inside; stood in the way; then not
-    e.pressDoor(e.dbtns[0]); o.again = until(() => e.state === 'open'); until(() => e.state === 'closing'); until(() => e.doorT < 0.75); let back = 0, was = e.state; const t0 = __G.t; for (let k = 0; k < 60 * 12; k++) { step([24.5, 13.7]); if (e.state === 'opening' && was === 'closing') back++; was = e.state; } o.back = back; o.heldOpen = e.doorT; o.at = [p.pos.x, p.pos.z].map((v) => +v.toFixed(2));
+    e.pressDoor(e.dbtns[0]); o.again = until(() => e.state === 'open'); until(() => e.state === 'closing', 20, [24.5, 14.5]); until(() => e.doorT < 0.85); let back = 0, was = e.state; const t0 = __G.t; for (let k = 0; k < 60 * 12; k++) { step([24.5, 13.7]); if (e.state === 'opening' && was === 'closing') back++; was = e.state; } o.back = back; o.heldOpen = e.doorT; o.at = [p.pos.x, p.pos.z].map((v) => +v.toFixed(2));
     o.afterwards = until(() => e.state === 'idle', 30, [24.5, 15.5]);
-    // shut, pressed early: it waits less, and goes no faster
+    // shut, pressed early: no more waiting, and no faster
     e.pressDoor(e.dbtns[0]); until(() => e.state === 'open'); e.pressDoor(e.dbtns[1]); o.sooner = until(() => e.state === 'closing'); o.sooner2 = until(() => e.state === 'idle');
     // a floor asked for with the doors open: they stand as long as ever
     e.pressDoor(e.dbtns[0]); until(() => e.state === 'open'); press(1); o.withFloor = until(() => e.state === 'closing'); until(() => e.state === 'moving'); o.goes = e.target; until(() => e.state === 'open', 30); o.level = e.level; return o; });
   console.log('   ', JSON.stringify(r));
-  must(r.opens > 1.4 && r.opens < 3, `open in ${r.opens} s`); must(r.gap > 0.895, 'and all the way', r.gap); must(r.stands > 4 && r.stands < 6.5, `stand open ${r.stands} s`); must(r.shuts > 3.2 && r.shuts < 5.5 && r.shut === 0, `shut in ${r.shuts} s, all the way`);
+  must(r.opens > 1.4 && r.opens < 3, `open in ${r.opens} s`); must(r.gap > 0.895, 'and all the way', r.gap); must(r.stands > 4 && r.stands < 6.5, `stand open ${r.stands} s`); must(r.shuts > 3.6 && r.shuts < 4.4 && r.shut === 0, `shut in ${r.shuts} s, all the way`);
   must(r.inside !== null && r.inShut === 0 && r.zone === 'elev', `with you stood in the car they shut too (${r.inside} s)`); must(r.again !== null, 'the open button opens them'); must(r.back >= 1 && r.heldOpen > 0.9, 'stood in them, they come back and stay', r); must(r.afterwards !== null, 'and shut once you\'re out of them');
-  must(r.sooner < 0.8 && r.sooner2 > 3.2, `the shut button: after ${r.sooner} s, and then as slowly as ever (${r.sooner2} s)`); must(r.withFloor > 4 && r.goes === 1 && r.level === 1, 'pressing a floor doesn\'t hurry them', r.withFloor); await clean('all that'); }
+  must(r.sooner < 0.8 && r.sooner2 > 3.6, `the shut button: after ${r.sooner} s, and then as slowly as ever (${r.sooner2} s)`); must(r.withFloor > 4 && r.goes === 1 && r.level === 1, 'pressing a floor doesn\'t hurry them', r.withFloor); await clean('all that'); }
 if (want('ride')) { console.log('the ride:');
   const r = await ev(() => { const o = { eye: 0, feet: 0, v: 0, max: 0, sp: [], floor: [] }; rest(-1); put(-1, 24.5, 15.5);
     // pace on a floor first, and in the car stood still

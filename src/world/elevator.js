@@ -4,14 +4,45 @@ import * as THREE from 'three';
 import { KEYS, plateMat } from '../game/keycolors.js';
 import { Builder } from './builder.js';
 import { ELEV as E } from './mapdraw.js';
-import { M } from '../render/materials.js';
+import { M, defineMat } from '../render/materials.js';
 import { canvasTex } from '../render/textures.js';
 import { G, floorName } from '../game/state.js';
 import { plate } from '../game/things.js';
-import { clamp } from '../util.js';
+import { clamp, mulberry32 } from '../util.js';
 import { pushBox } from './stair.js';
 import { K, SUB } from './grid.js';
 
+
+// the leaves: brushed steel gone dull, rust eating in from the edges and up from the track, run down from the top, and long scores where
+// they've rubbed along. One sheet to a leaf
+const rustAt = (c, r, x, y, s, a) => { for (let i = 0; i < 16; i++) { const d = Math.pow(r(), 1.7) * s, t = r() * 6.3; c.fillStyle = `rgba(${84 + r() * 42 | 0},${56 + r() * 26 | 0},${30 + r() * 14 | 0},${a * (0.25 + r() * 0.6)})`; c.beginPath(); c.ellipse(x + Math.cos(t) * d, y + Math.sin(t) * d, 0.8 + r() * s * 0.16, 0.8 + r() * s * 0.13, r() * 3, 0, 7); c.fill(); } };
+defineMat('lift_leaf', () => {
+  const t = canvasTex(512, 1024, (c, w, h) => {
+    const r = mulberry32(411); c.fillStyle = '#6f7270'; c.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y++) { c.fillStyle = `rgba(${r() < 0.5 ? '40,42,44' : '190,194,196'},${0.03 + r() * 0.07})`; c.fillRect(0, y, w, 1); }
+    for (let i = 0; i < 130; i++) { c.fillStyle = `rgba(${r() < 0.7 ? '50,44,36' : '170,172,168'},${0.02 + r() * 0.05})`; c.beginPath(); c.ellipse(r() * w, r() * h, 20 + r() * 90, 14 + r() * 60, r() * 3, 0, 7); c.fill(); }
+    for (let i = 0; i < 46; i++) { const x = r() * w, l = 60 + r() * 420, g = c.createLinearGradient(0, 0, 0, l); g.addColorStop(0, `rgba(98,68,38,${0.12 + r() * 0.3})`); g.addColorStop(1, 'rgba(98,68,38,0)'); c.fillStyle = g; c.fillRect(x, 0, 1.5 + r() * 7, l); }
+    // up from the track
+    { const g = c.createLinearGradient(0, h, 0, h - 210); g.addColorStop(0, 'rgba(70,50,31,0.85)'); g.addColorStop(0.35, 'rgba(88,64,38,0.45)'); g.addColorStop(1, 'rgba(88,64,38,0)'); c.fillStyle = g; c.fillRect(0, h - 210, w, 210); }
+    for (let i = 0; i < 90; i++) rustAt(c, r, r() * w, h - Math.pow(r(), 2.2) * 260, 10 + r() * 34, 0.8);
+    for (let i = 0; i < 120; i++) { const e = Math.pow(r(), 2.6) * 46; rustAt(c, r, r() < 0.5 ? e : w - e, r() * h, 6 + r() * 20, 0.75); }
+    for (let i = 0; i < 26; i++) rustAt(c, r, r() * w, r() * h, 5 + r() * 22, 0.5);
+    for (let i = 0; i < 34; i++) rustAt(c, r, r() * w, r() * 40, 8 + r() * 18, 0.7);
+    // scored, the way they go
+    for (let i = 0; i < 44; i++) { const y = (r() < 0.6 ? 0.72 + r() * 0.26 : r()) * h, x = r() * w, l = 40 + r() * 340; c.strokeStyle = r() < 0.55 ? `rgba(200,204,206,${0.15 + r() * 0.3})` : `rgba(28,22,18,${0.2 + r() * 0.35})`; c.lineWidth = 0.7 + r() * 1.8; c.beginPath(); c.moveTo(x, y); c.lineTo(x + l, y + (r() - 0.5) * 5); c.stroke(); }
+  });
+  return new THREE.MeshStandardMaterial({ map: t, color: 0xd2d2d2, roughness: 0.55, metalness: 0.45 });
+});
+// the track they run in: a plate brown with it, worn bright where feet go
+defineMat('lift_sill', () => {
+  const t = canvasTex(512, 128, (c, w, h) => {
+    const r = mulberry32(97); c.fillStyle = '#5c5148'; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 90; i++) rustAt(c, r, r() * w, r() * h, 8 + r() * 30, 0.8);
+    for (let i = 0; i < 40; i++) { c.fillStyle = `rgba(168,170,168,${0.05 + r() * 0.12})`; c.beginPath(); c.ellipse(w * (0.25 + r() * 0.5), r() * h, 10 + r() * 60, 3 + r() * 9, 0, 0, 7); c.fill(); }
+    for (const y of [20, 42, 64, 86, 108]) { c.fillStyle = 'rgba(14,11,9,0.75)'; c.fillRect(0, y, w, 3); c.fillStyle = 'rgba(190,176,160,0.16)'; c.fillRect(0, y + 3, w, 1.5); }
+  });
+  return new THREE.MeshStandardMaterial({ map: t, roughness: 0.7, metalness: 0.35 });
+});
 
 const ROWS = Math.ceil(LEVELS.length / 2); // of buttons
 
@@ -25,7 +56,14 @@ const X = E.doorX, HW = E.half, DH = E.H, LAP = 0.02, LEAF = HW + LAP, TRAVEL = 
 const CALL = X + HW + 0.32; // the call button
 const Z_LAND = 13.635, Z_CAR = 13.72, Z_FRONT = 13.76;
 // ---------- how it moves ----------
-const OPEN_V = 0.62, SHUT_V = 0.26, DOOR_A = 0.9; // the doors, in shares of their way a second: about two seconds open, four shut
+const DOOR_A = 0.9;
+// The doors, old and rusted on their tracks: they don't glide. Shutting, they set off, catch on the rust and strain at it, shaking, tear
+// loose, catch again, then drag themselves the last third, and drop home. Opening, they're stuck shut for a moment first. Two seconds to open
+// and four to shut, all told, whatever they do on the way. (all in shares of their way, or of it a second)
+// where they catch, for how long (s); and how fast they go, from there on down
+const TUG = 0.07; // (the last third goes in tugs, each so long)
+const SHUTS = { catches: [[0.72, 0.34], [0.38, 0.5]], speed: (d) => (d > 0.72 ? 0.62 : d > 0.38 ? 0.5 : d > 0.1 ? 0.075 + 0.21 * Math.abs(Math.sin((0.38 - d) / TUG * Math.PI)) : 0.36) };
+const OPENS = { catches: [[0.05, 0.26]], speed: (d) => (d < 0.05 ? 0.3 : 0.84) };
 const DWELL = 5, AGAIN = 2.5, SOON = 0.5;         // s stood open: as it gets there or is called, after something was in the way, once it's told to shut
 const PRISED = 0.62;                                // how far it forces the landing's doors (a share of their way)
 const SPEED = 1.5, GETGO = 1.7, REST = 0.45;      // the car: m/s, s to get up to it (and to stop), and a moment with the doors shut before it goes
@@ -70,7 +108,7 @@ export class Elevator {
     B.box('steel', (x0 - 0.06 + l) / 2, 0, fz, l - x0 + 0.06, H, ft);
     B.box('steel', (r + x1 + 0.06) / 2, 0, fz, x1 + 0.06 - r, H, ft);
     B.box('steel', X, DH, fz, HW * 2, H - DH, ft);
-    B.box('steel', X, -0.1, (13.68 + z0) / 2, HW * 2 + 0.1, 0.1, z0 - 13.68); B.box('black', X, 0.0002, Z_CAR, HW * 2, 0.003, 0.012);
+    B.box('lift_sill', X, -0.1, (13.68 + z0) / 2, HW * 2 + 0.1, 0.1, z0 - 13.68); B.box('black', X, 0.0002, Z_CAR, HW * 2, 0.003, 0.012);
     // the far ends and the top of the slot they run in: dark, like the hoistway
     for (const x of [x0 - 0.055, x1 + 0.055]) B.box('black', x, 0, 13.72, 0.01, H, 0.08);
     B.box('black', X, DH + 0.06, 13.72, x1 - x0 + 0.1, 0.01, 0.08);
@@ -91,17 +129,17 @@ export class Elevator {
       B.box('steel', xx, 0.91, z1 - 0.025, 0.02, 0.02, 0.05);
     }
     // panel on front-right inner wall
-    const DY = 64 + ROWS * 36 + 26; // (the two door buttons' row)
-    const pnl = canvasTex(128, 320, (c, w, h) => {
+    const DY = 64 + ROWS * 36 + 26, DX = 34, DR = 0.032; // (the two door buttons' row; the first column; how big a button is)
+    const pnl = canvasTex(512, 1280, (c, w, h) => { c.scale(4, 4); w = 128; h = 320;
       c.fillStyle = '#2a2c2e'; c.fillRect(0, 0, w, h);
       c.strokeStyle = '#777'; c.lineWidth = 2; c.strokeRect(4, 4, w - 8, h - 8);
       c.fillStyle = '#ddd'; c.font = 'bold 15px Arial'; c.textAlign = 'center';
-      LEVELS.forEach((L, i) => { const col = i % 2, row = ROWS - 1 - Math.floor(i / 2); if (CARD.includes(L)) { c.fillStyle = KEYS.card2.css; c.fillRect(34 + col * 60 - 27, 64 + row * 36 - 22, 57, 33); } c.fillStyle = '#fff'; c.fillText(floorName(L), 34 + col * 60, 64 + row * 36); });
+      // a dark ring round each button (which floor it is, or what it does, is on its own face), on blue where it wants the card
+      const ring = (x, y) => { c.fillStyle = '#0c0d0e'; c.beginPath(); c.arc(x, y, DR / 0.0025 + 2, 0, 7); c.fill(); };
+      LEVELS.forEach((L, i) => { const x = DX + (i % 2) * 60, y = 64 + (ROWS - 1 - Math.floor(i / 2)) * 36 - 5; if (CARD.includes(L)) { c.fillStyle = KEYS.card2.css; c.fillRect(x - 22, y - 17.5, 44, 35); } ring(x, y); });
+      for (let i = 0; i < 2; i++) ring(DX + i * 60, DY - 5); c.fillStyle = '#fff';
       c.font = '9px Arial'; c.fillText('HAVERLY MUTUAL', w / 2, 20); c.fillText(LIFT_SIGN, w / 2, 32);
       c.fillStyle = '#111'; c.fillRect(30, 296, 68, 12);
-      // doors open, doors shut
-      c.fillStyle = '#fff'; c.strokeStyle = '#fff';
-      [1, -1].forEach((o, i) => { const gx = 34 + i * 60, gy = DY - 5; c.fillRect(gx - 1, gy - 9, 2, 18); for (const k of [-1, 1]) { const tip = o > 0 ? 13 : 4, base = o > 0 ? 4 : 13; c.beginPath(); c.moveTo(gx + k * tip, gy); c.lineTo(gx + k * base, gy - 7); c.lineTo(gx + k * base, gy + 7); c.fill(); } });
     });
     const pm = new THREE.MeshStandardMaterial({ map: pnl, roughness: 0.4, metalness: 0.4 });
     const px = x1 - 0.42, pz = z0 + 0.0;
@@ -109,11 +147,13 @@ export class Elevator {
     // the card's plate under its slot: the two floors that need it are on the same blue
     B.plane(plateMat('card2', 0.16, 0.15, CARD_SIGN), px, 0.755, pz + 0.004, 0.17, 0.16, 0);
     B.finish(this.car);
-    // buttons
-    const knob = (col, cy) => {
-      const bx = px - 0.16 + (34 + col * 60) / 128 * 0.32 + 0.045, by = 1.25 + 0.4 - (cy - 5) / 320 * 0.8;
-      const mat = new THREE.MeshStandardMaterial({ color: 0x8a8c8e, roughness: 0.3, metalness: 0.7, emissive: 0xffb050, emissiveIntensity: 0 });
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.012, 14), mat);
+    // buttons, with what each is for cut dark into its face, so it goes in with it. Lit, the face glows round it
+    const knob = (col, cy, draw) => {
+      const bx = px - 0.16 + (DX + col * 60) / 128 * 0.32, by = 1.25 + 0.4 - (cy - 5) / 320 * 0.8;
+      const face = canvasTex(256, 256, (c, w) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, w); c.fillStyle = '#08080a'; c.translate(128, 128); draw(c); });
+      const mat = new THREE.MeshLambertMaterial({ color: 0x77797b, map: face, emissive: 0xffb050, emissiveMap: face, emissiveIntensity: 0 });
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(DR, DR, 0.012, 28, 1, true), mat), cap = new THREE.Mesh(new THREE.CircleGeometry(DR, 28), mat);
+      cap.rotation.x = -Math.PI / 2; cap.position.y = 0.006; m.add(cap);
       m.rotation.x = Math.PI / 2;
       m.position.set(bx, by, pz + 0.008);
       this.car.add(m);
@@ -121,7 +161,7 @@ export class Elevator {
     };
     const inCar = (z) => z && z.kind === 'elev';
     LEVELS.forEach((L, i) => {
-      const { m, mat } = knob(i % 2, 64 + (ROWS - 1 - Math.floor(i / 2)) * 36), btn = { L, mesh: m, mat, lit: 0 };
+      const { m, mat } = knob(i % 2, 64 + (ROWS - 1 - Math.floor(i / 2)) * 36, (c) => { c.font = 'bold 136px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(floorName(L), 0, 8); }), btn = { L, mesh: m, mat, lit: 0 };
       this.buttons.push(btn);
       this.items.push({
         pos: () => m.getWorldPosition(new THREE.Vector3()), radius: 0.075, reach: 1.5, noOcclusion: true, verb: () => `Press ${floorName(btn.L)}`, // (the nearest to the crosshair wins: a thumb needn't be dead on)
@@ -132,7 +172,12 @@ export class Elevator {
     });
     // doors open, doors shut
     this.dbtns = [true, false].map((open, i) => {
-      const { m, mat } = knob(i, DY), b = { open, mesh: m, mat, lit: 0 };
+      // a bar down the middle and an arrowhead either side, pointing out (open) or in (shut)
+      const sign = (c) => {
+        c.fillRect(-7, -72, 14, 144);
+        for (const k of [-1, 1]) { const tip = k * (open ? 100 : 22), base = k * (open ? 26 : 92); c.beginPath(); c.moveTo(tip, 0); c.lineTo(base, -52); c.lineTo(base, 52); c.fill(); }
+      };
+      const { m, mat } = knob(i, DY, sign), b = { open, mesh: m, mat, lit: 0 };
       this.items.push({ pos: () => m.getWorldPosition(new THREE.Vector3()), radius: 0.075, reach: 1.5, noOcclusion: true, verb: open ? 'Open doors' : 'Close doors', zoneTest: inCar, hlObj: m, use: () => this.pressDoor(b) });
       return b;
     });
@@ -148,7 +193,7 @@ export class Elevator {
   }
   // one leaf of a pair, k: -1 the west one, 1 the east one. The two meet in a strip of dark rubber
   leaf(k, y, z, into) {
-    const m = new THREE.Group(), h = DH + LAP * 2, p = new THREE.Mesh(new THREE.BoxGeometry(LEAF - 0.003, h, 0.04), M('steel'));
+    const m = new THREE.Group(), h = DH + LAP * 2, p = new THREE.Mesh(new THREE.BoxGeometry(LEAF - 0.003, h, 0.04), M('lift_leaf'));
     p.position.y = h / 2 + 0.004; p.castShadow = p.receiveShadow = true; m.add(p);
     const e = new THREE.Mesh(new THREE.BoxGeometry(0.008, h, 0.042), M('rubber')); e.position.set(-k * (LEAF / 2 - 0.004), h / 2 + 0.004, 0); m.add(e);
     m.position.set(X + k * LEAF / 2, y, z); into.add(m); return { m, s: k };
@@ -176,7 +221,7 @@ export class Elevator {
     B.box('steel_dark', X - HW + 0.006, y, 13.485, 0.012, DH, 0.232); B.box('steel_dark', X + HW - 0.006, y, 13.485, 0.012, DH, 0.232);
     B.box('steel_dark', X, y + DH - 0.012, 13.485, HW * 2, 0.012, 0.232);
     // sill at the floor: a brushed plate with the leaves' guide groove
-    B.box('steel', X, y, 13.52, HW * 2, 0.005, 0.31); B.box('black', X, y + 0.0005, Z_LAND, HW * 2, 0.006, 0.008);
+    B.box('lift_sill', X, y, 13.52, HW * 2, 0.005, 0.31); B.box('black', X, y + 0.0005, Z_LAND, HW * 2, 0.006, 0.008);
     // the slot behind the wall that the leaves go into: dark at its ends and over the top
     for (const q of [X - 1.885, X + 1.885]) B.box('black', q, y, 13.64, 0.01, DH + 0.2, 0.08);
     B.box('black', X, y + DH + 0.07, 13.64, 3.76, 0.01, 0.08);
@@ -245,7 +290,7 @@ export class Elevator {
     this.goTo(L);
   }
   press(btn) {
-    const A = G.audio, pos = { x: E.x1 - 0.42, y: this.y + 1.2, z: E.z0 + 0.1 };
+    const A = G.audio, pos = { x: E.x1 - 0.42, y: this.y + 1.2, z: E.z0 + 0.1 }; btn.in = 0.22;
     A && A.play('beep', { pos, vol: 0.5 });
     if (!G.flag('power')) return;
     if (!this.allowed(btn.L)) {
@@ -261,7 +306,7 @@ export class Elevator {
   pressDoor(b) {
     G.audio && G.audio.play('beep', { pos: { x: E.x1 - 0.42, y: this.y + 1, z: E.z0 + 0.1 }, vol: 0.4 });
     if (!G.flag('power')) return;
-    b.lit = 0.4; if (this.moving) return;
+    b.lit = 0.4; b.in = 0.22; if (this.moving) return;
     if (b.open) this.openDoors(); else if (!held()) { this.soon = true; this.openTimer = Math.min(this.openTimer, SOON); }
   }
   // wanted at L. Anything it has already been asked for it does too, on the way or afterwards, as they all do
@@ -315,11 +360,24 @@ export class Elevator {
       ld.pried = to > (ld.pried || 0) ? Math.min(to, (ld.pried || 0) + dt / 0.9) : Math.max(to, ld.pried - dt / 1.1);
     }
   }
-  // the leaves, pushed along towards where they're going: no jump in how fast they go, either way
-  drive(to, vmax, dt) {
-    const d = to - this.doorT, v = Math.sign(d) * Math.min(vmax, Math.sqrt(2 * DOOR_A * 0.55 * Math.abs(d)) + 0.03), a = DOOR_A * 2 * dt;
+  // the leaves, pushed along towards where they're going (see SHUTS, OPENS)
+  drive(to, dt) {
+    const S = to ? OPENS : SHUTS, dir = to ? 1 : -1, sound = (n, o) => G.audio && G.audio.play(n, { pos: { x: X, y: this.y + (n === 'liftDrag' ? 0.3 : 1.9), z: 13.65 }, ref: 2.6, ...o });
+    if (this.way !== dir) { // (just set off this way: what's still ahead of them to catch on, never in quite the same place twice)
+      this.way = dir; this.stuck = 0; const j = (Math.random() - 0.5) * 0.12; this.ahead = S.catches.map(([at, t], i) => [at + (i ? 1 : -1) * (to ? 0 : j * 0.4), t + (i ? j : -j)]).filter(([at]) => (at - this.doorT) * dir > 0.02);
+    }
+    if (this.stuck > 0) {
+      // held, and the motor pulling: it shakes harder till it lets go
+      this.stuck -= dt; this.doorV = 0; this.shake = 0.0025 + 0.0065 * (1 - Math.max(0, this.stuck) / this.hold);
+      if (this.stuck <= 0) { this.doorV = dir * (to ? 0.3 : 0.24); this.shake = 0.009; sound('liftFree', { vol: 1.3 }); }
+      return false;
+    }
+    const d = to - this.doorT, v = dir * Math.min(S.speed(this.doorT), Math.sqrt(2 * DOOR_A * 0.75 * Math.abs(d)) + 0.04), a = DOOR_A * 2.6 * dt;
     this.doorV += clamp(v - this.doorV, -a, a); this.doorT = clamp(this.doorT + this.doorV * dt, 0, 1);
-    if (Math.abs(to - this.doorT) < 0.002) { this.doorT = to; this.doorV = 0; return true; }
+    const n = this.ahead[0]; if (n && (this.doorT - n[0]) * dir >= 0) { this.ahead.shift(); this.doorT = n[0]; this.doorV = 0; this.stuck = this.hold = n[1]; this.shake = 0.007; sound('liftStick', { vol: 1.7, dur: n[1] }); return false; }
+    // (dragging: a tremble all the way, and a groan to each tug)
+    const slow = !to && this.doorT < 0.38 && this.doorT > 0.1; if (slow) { const q = Math.floor((0.38 - this.doorT) / TUG + 0.25); if (q !== this.tug) { this.tug = q; sound('liftDrag', { vol: 1.5 - q * 0.15, dur: 0.34 }); } } else this.tug = -1; this.shake = Math.max(slow ? 0.0022 : 0.0006, (this.shake || 0) - dt * 0.05);
+    if (Math.abs(to - this.doorT) < 0.002) { this.doorT = to; this.doorV = 0; this.shake = to ? 0.003 : 0.0045; return true; }
     return false;
   }
   update(dt) {
@@ -328,7 +386,7 @@ export class Elevator {
     if (this.target === undefined) this.target = null;
     if (held() && this.state === 'idle' && !this.moving && this.level === 0) this.openDoors();
     if (this.state === 'opening') {
-      if (this.drive(1, OPEN_V, dt)) { this.state = 'open'; this.openTimer = this.soon ? SOON : this.dwell; }
+      if (this.drive(1, dt)) { this.state = 'open'; this.openTimer = this.soon ? SOON : this.dwell; }
     } else if (this.state === 'open') {
       if (held()) this.openTimer = DWELL;
       else if (this.blocked()) this.openTimer = Math.max(this.openTimer, this.soon ? SOON : 1.5);
@@ -336,7 +394,7 @@ export class Elevator {
       if (this.openTimer <= 0) { this.state = 'closing'; this.soon = false; A && A.play('elevDoor', { pos: at, vol: 0.8 }); }
     } else if (this.state === 'closing') {
       if (held() || this.blocked()) this.openDoors(AGAIN);
-      else if (this.drive(0, SHUT_V, dt)) { this.state = 'idle'; this.rest = REST; A && A.play('elevShut', { pos: at, vol: 0.9 }); }
+      else if (this.drive(0, dt)) { this.state = 'idle'; this.rest = REST; A && A.play('elevShut', { pos: at, vol: 1, ref: 2.2 }); }
     } else if (this.state === 'moving') {
       this.mt += dt;
       const D = Math.abs(this.to - this.from), t = this.mt * tripT(D) / (this.dur || 1); // (dur: a run saved on the old, quicker lift finishes its trip)
@@ -357,7 +415,9 @@ export class Elevator {
     // the motor as hard as it's working, and the rollers as fast as the doors go
     const v = this.moving ? Math.abs(this.y - (this.y0 ?? this.y)) / Math.max(dt, 1e-3) / SPEED : 0; this.y0 = this.y;
     if (this.motor) { this.motor.move({ x: X, y: this.y + 1, z: 15.5 }); const w = this.moving ? 0.1 + 0.15 * Math.min(1, v) : 0; if (w !== this.motorW) { this.motorW = w; this.motor.set(w, 0.15); } }
-    const dv = Math.round(Math.abs(this.doorV) / 0.3 * 20) / 20;
+    if (this.state !== 'opening' && this.state !== 'closing') { this.way = 0; this.stuck = 0; if (this.shake) this.shake = Math.max(0, this.shake - dt * 0.03); }
+    this.shakeT = (this.shakeT || 0) + dt; { const k = this.stuck > 0 ? 0.0065 : this.shake > 0.002 ? 0.003 : 0; this.rack = (this.rack || 0) + (k * (this.way || 1) - (this.rack || 0)) * Math.min(1, dt * (this.stuck > 0 ? 14 : 7)); }
+    const dv = Math.round(Math.abs(this.doorV) / 0.5 * 20) / 20;
     if (dv && !this.rollers && A) this.rollers = A.loop('liftDoors', at, 0);
     if (this.rollers) { this.rollers.move(at); if (dv !== this.rollV) { this.rollV = dv; this.rollers.set(Math.min(1, dv) * 0.5, 0.06); } }
     this.pose();
@@ -366,16 +426,21 @@ export class Elevator {
       else b.mat.emissiveIntensity = b.lit ? 1.4 : 0;
     }
     for (const b of this.dbtns) b.lit = Math.max(0, b.lit - dt);
+    // in under the thumb, and out again
+    for (const b of [...this.buttons, ...this.dbtns]) { b.in = Math.max(0, (b.in || 0) - dt); b.mesh.position.z = E.z0 + 0.008 - 0.005 * clamp(b.in / 0.06, 0, 1); }
   }
   // everything where it is
   pose() {
-    for (const d of this.cdoors) d.m.position.x = X + d.s * (LEAF / 2 + this.doorT * TRAVEL);
+    // (k: the two never quite in step, and always a hair further open than shut, so they don't shake into each other. They lean as they bind)
+    const sh = this.shake || 0, st = this.shakeT || 0, lag = this.doorV < 0 ? -this.doorV * 0.022 : 0;
+    const put = (d, op, on) => { const k = on ? sh * (0.5 + 0.5 * Math.sin(st * 83 + d.s * 1.9) * Math.sin(st * 29 + d.s)) + (d.s > 0 ? lag : 0) : 0; d.m.position.x = X + d.s * (LEAF / 2 + Math.min(1, op + k) * TRAVEL); d.m.rotation.z = on && op > 0.004 ? d.s * (this.rack || 0) * (1 + 0.25 * Math.sin(st * 71 + d.s)) : 0; };
+    for (const d of this.cdoors) put(d, this.doorT, true);
     for (const [lv, ld] of this.landing) {
       const op = lv === this.level && !this.moving ? this.doorT : 0;
       ld.open = op;
       // prised a little way apart from inside the shaft (or the hall) by something that came through
       const pr = Math.max(op, (ld.pried || 0) * PRISED);
-      for (const d of ld.panels) d.m.position.x = X + d.s * (LEAF / 2 + pr * TRAVEL);
+      for (const d of ld.panels) put(d, pr, lv === this.level && !this.moving);
     }
     this.car.position.y = this.y;
     this.fixture.pos.set(X, this.y + 2.2, 15.5);
