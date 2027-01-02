@@ -21,17 +21,17 @@ defineMat('lift_leaf', () => {
     const r = mulberry32(411); c.fillStyle = '#6f7270'; c.fillRect(0, 0, w, h);
     for (let y = 0; y < h; y++) { c.fillStyle = `rgba(${r() < 0.5 ? '40,42,44' : '190,194,196'},${0.03 + r() * 0.07})`; c.fillRect(0, y, w, 1); }
     for (let i = 0; i < 130; i++) { c.fillStyle = `rgba(${r() < 0.7 ? '50,44,36' : '170,172,168'},${0.02 + r() * 0.05})`; c.beginPath(); c.ellipse(r() * w, r() * h, 20 + r() * 90, 14 + r() * 60, r() * 3, 0, 7); c.fill(); }
-    for (let i = 0; i < 46; i++) { const x = r() * w, l = 60 + r() * 420, g = c.createLinearGradient(0, 0, 0, l); g.addColorStop(0, `rgba(98,68,38,${0.12 + r() * 0.3})`); g.addColorStop(1, 'rgba(98,68,38,0)'); c.fillStyle = g; c.fillRect(x, 0, 1.5 + r() * 7, l); }
+    for (let i = 0; i < 90; i++) { const x = r() * w, l = 80 + Math.pow(r(), 1.5) * 760, g = c.createLinearGradient(0, 0, 0, l); g.addColorStop(0, `rgba(104,62,32,${0.2 + r() * 0.42})`); g.addColorStop(1, 'rgba(104,62,32,0)'); c.fillStyle = g; c.fillRect(x, 0, 1.5 + r() * 7, l); }
     // up from the track
     { const g = c.createLinearGradient(0, h, 0, h - 210); g.addColorStop(0, 'rgba(70,50,31,0.85)'); g.addColorStop(0.35, 'rgba(88,64,38,0.45)'); g.addColorStop(1, 'rgba(88,64,38,0)'); c.fillStyle = g; c.fillRect(0, h - 210, w, 210); }
-    for (let i = 0; i < 90; i++) rustAt(c, r, r() * w, h - Math.pow(r(), 2.2) * 260, 10 + r() * 34, 0.8);
-    for (let i = 0; i < 120; i++) { const e = Math.pow(r(), 2.6) * 46; rustAt(c, r, r() < 0.5 ? e : w - e, r() * h, 6 + r() * 20, 0.75); }
-    for (let i = 0; i < 26; i++) rustAt(c, r, r() * w, r() * h, 5 + r() * 22, 0.5);
+    for (let i = 0; i < 170; i++) rustAt(c, r, r() * w, h - Math.pow(r(), 1.9) * 380, 12 + r() * 40, 0.85);
+    for (let i = 0; i < 260; i++) { const e = Math.pow(r(), 2.4) * 80; rustAt(c, r, r() < 0.5 ? e : w - e, r() * h, 6 + r() * 20, 0.75); }
+    for (let i = 0; i < 60; i++) rustAt(c, r, r() * w, r() * h, 8 + r() * 34, 0.65);
     for (let i = 0; i < 34; i++) rustAt(c, r, r() * w, r() * 40, 8 + r() * 18, 0.7);
     // scored, the way they go
     for (let i = 0; i < 44; i++) { const y = (r() < 0.6 ? 0.72 + r() * 0.26 : r()) * h, x = r() * w, l = 40 + r() * 340; c.strokeStyle = r() < 0.55 ? `rgba(200,204,206,${0.15 + r() * 0.3})` : `rgba(28,22,18,${0.2 + r() * 0.35})`; c.lineWidth = 0.7 + r() * 1.8; c.beginPath(); c.moveTo(x, y); c.lineTo(x + l, y + (r() - 0.5) * 5); c.stroke(); }
   });
-  return new THREE.MeshStandardMaterial({ map: t, color: 0xd2d2d2, roughness: 0.55, metalness: 0.45 });
+  return new THREE.MeshStandardMaterial({ map: t, color: 0xbcb8b2, roughness: 0.66, metalness: 0.4 });
 });
 // the track they run in: a plate brown with it, worn bright where feet go
 defineMat('lift_sill', () => {
@@ -74,6 +74,9 @@ function tripAt(d, t) {
   if (t <= 0) return 0; if (t >= T) return d;
   return t < ta ? ramp(t / ta) : t > T - ta ? d - ramp((T - t) / ta) : v * ta / 2 + v * (t - ta);
 }
+
+// with no power a button is a bit of plastic on a spring: it clicks, and that's all it does
+const dead = (pos) => { if (G.flag('power')) return false; G.audio && G.audio.play('keyclick', { pos, vol: 0.7 }); return true; };
 
 export class Elevator {
   constructor(scene, servedFloors) {
@@ -282,8 +285,8 @@ export class Elevator {
   }
   call(L, land) {
     const A = G.audio, pos = { x: CALL, y: L * 4 + 1.1, z: 13.3 };
+    if (dead(pos)) { if (this.onDead) this.onDead(); return; }
     A && A.play('beep', { pos, vol: 0.6 });
-    if (!G.flag('power')) { A && A.play('buzz', { pos, dur: 0.05, vol: 0.2 }); if (this.onDead) this.onDead(); return; }
     if (held()) { A && A.play('deny', { pos, vol: 0.6 }); if (this.onHeld) this.onHeld(L); return; }
     if (this.level === L && !this.moving) { this.openDoors(); return; }
     land.cmat.emissiveIntensity = 1.5;
@@ -291,8 +294,8 @@ export class Elevator {
   }
   press(btn) {
     const A = G.audio, pos = { x: E.x1 - 0.42, y: this.y + 1.2, z: E.z0 + 0.1 }; btn.in = 0.22;
+    if (dead(pos)) return;
     A && A.play('beep', { pos, vol: 0.5 });
-    if (!G.flag('power')) return;
     if (!this.allowed(btn.L)) {
       btn.flash = 0.6; if (held()) { if (this.onHeld) this.onHeld(this.level); } else if (this.onBadge) this.onBadge();
       A && A.play('deny', { pos, vol: 0.7 });
@@ -304,9 +307,9 @@ export class Elevator {
   }
   // the two door buttons. Open: back they come, or they stand open a while longer. Shut: it stops waiting, that's all. They go no faster for it
   pressDoor(b) {
-    G.audio && G.audio.play('beep', { pos: { x: E.x1 - 0.42, y: this.y + 1, z: E.z0 + 0.1 }, vol: 0.4 });
-    if (!G.flag('power')) return;
-    b.lit = 0.4; b.in = 0.22; if (this.moving) return;
+    const pos = { x: E.x1 - 0.42, y: this.y + 1, z: E.z0 + 0.1 }; b.in = 0.22; if (dead(pos)) return;
+    G.audio && G.audio.play('beep', { pos, vol: 0.4 });
+    b.lit = 0.4; if (this.moving) return;
     if (b.open) this.openDoors(); else if (!held()) { this.soon = true; this.openTimer = Math.min(this.openTimer, SOON); }
   }
   // wanted at L. Anything it has already been asked for it does too, on the way or afterwards, as they all do

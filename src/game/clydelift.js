@@ -193,7 +193,7 @@ export function afterYou(pa, dt, crouch) {
   if (here(pa)) { startTrip(pa, null); return liftStep(pa, dt); }
   if (pa.pos.y === undefined) return null;
   // gone up or down with you. If he's by it he can see on the sign over the doors where it stops; otherwise he goes there and looks
-  if (Math.hypot(pa.pos.x - X, pa.pos.z - HALL) > 4) return knows(pa, z.level) ? pa.pathTo(X + 1.2, HALL, dt, { crouch, stop: 0.6, run: pa.tense < 0.3 }) : null;
+  if (Math.hypot(pa.pos.x - X, pa.pos.z - HALL) > 4) return knows(pa, z.level) ? pa.pathTo(X + 1.2, HALL, dt, { crouch, stop: 0.6, run: pa.tense < 0.3 }) : pa.explore(X, HALL, dt, { crouch, run: pa.tense < 0.3 }); // (never seen it: to where the noise came from)
   // (stood watching the sign, not off looking for you round the corner)
   if (e.moving || e.state === 'closing' && e.calls.size) return { mx: 0, mz: 0, crouch, run: false };
   const L = e.level; if (L === z.level) return null;

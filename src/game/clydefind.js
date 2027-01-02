@@ -9,6 +9,7 @@ import { earshot, youReach } from './earshot.js';
 import { stairWalk, along, followYou, zkey } from './clydefollow.js';
 import { outRoute, wayIn } from './clydeoutside.js';
 import { canPass } from './route.js';
+import { held } from '../levels/recall.js';
 
 const ev = new THREE.Vector3(), dv = new THREE.Vector3(), hv = new THREE.Vector3();
 const ang = (a, b) => Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a)));
@@ -41,9 +42,21 @@ function put(pa, how, err = 0) {
   u.x = at.x + (err ? u.ex * err : 0); u.z = at.z + (err ? u.ez * err : 0); u.y = p.pos.y; u.zone = p.zone; u.vx = p.vel.x; u.vz = p.vel.y; u.speed = p.speed; u.t = G.t; u.how = how;
   if (how === 'seen') u.seenT = G.t;
 }
+// The lift setting off from his floor, and he isn't in it and hasn't seen or heard you for a bit: that's you gone in it, or sent for it. It's an
+// old winch and a pair of steel doors, you hear it several rooms off. So he goes to it, and sees over its doors where it stopped
+// (clydelift.js). He used to look all over the floor you'd left for a minute and more
+function heardLift(pa) {
+  const e = G.world.elev, on = !!(e && e.moving), was = pa.liftOn, z = pa.zone; pa.liftOn = on;
+  if (!on || was !== false || held() || z.kind !== 'floor' || Math.abs(e.y - z.level * 4) > 1.5 || pa.u && G.t - pa.u.t < 2) return;
+  if (pa.mode !== 'follow' && !(pa.mode === 'wait' && pa.waitingForYou)) return;
+  const at = { x: 24.5, y: z.level * 4 + 1.2, z: 12.6 }; if (earshot(at, z, pa.headPos(hv), z, 85).a < 0.04) return;
+  pa.u = { ...(pa.u || {}), x: at.x, y: z.level * 4, z: 15, zone: G.world.elevZone, vx: 0, vz: 0, speed: 0, t: G.t - 2, how: 'guess' }; pa.find = null; pa.path = null;
+  if (pa.mode === 'wait') { pa.waitingForYou = false; pa.hideHere = false; pa.setMode('follow'); }
+}
 // a few times a second
 export function noticeYou(pa) {
   const p = G.player; if (!p.zone || !pa.zone) return;
+  heardLift(pa);
   if (sees(pa)) { put(pa, 'seen'); return; }
   // your steps: a walk carries round a corner, a run further, creeping hardly at all, standing still not
   const r = p.speed < 0.4 ? 0 : p.crouching ? 4 : p.speed > 2.6 ? 26 : 14; if (!r) return;
