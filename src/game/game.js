@@ -21,6 +21,7 @@ import { keep } from './save.js';
 import { goals } from './goals.js';
 import { objectives } from './objectives.js';
 import { makeWay, SAFE } from '../levels/bay.js';
+import { recallPowered } from '../levels/recall.js';
 
 const $ = (id) => document.getElementById(id);
 const _up = new THREE.Vector3();
@@ -412,7 +413,7 @@ export class Game {
   // ---------------- power ----------------
   powerOn() {
     if (G.flag('power')) return;
-    G.setFlag('power');
+    G.setFlag('power'); recallPowered();
     this.powerT = 0;
     for (const f of G.world.floors.values()) { if (f.def.onPower) f.def.onPower(f); if (f.onPower) f.onPower(); }
     if (G.world.elev && G.world.elev.drawInd) { G.world.elev.drawInd(floorName(G.world.elev.level)); G.world.elev.recall(); }
