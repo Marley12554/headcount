@@ -204,7 +204,8 @@ export class Talk {
     if (youLast() !== this.youT) { this.youT = youLast(); const el = document.querySelector('#youtalk span'), s = el ? el.textContent : ''; if (this.now) { this.now.beat = []; if (!pa.cur) this.now = null; } if (ANSWER[s] && near) this.soon('re.' + s, ANSWER[s], 1.1 + s.length * 0.05, 6); }
     // what you're reading, and what you have
     const r = G.ui.reading; if (r) { if (!this.note || this.note.n !== r) this.note = { n: r, t: G.t }; } else if (this.note) { const k = G.t - this.note.t > 1.2 && near && noteOf(this.note.n); if (k && READ[k]) this.soon('read.' + k, READ[k], 0.5, 8); this.note = null; }
-    const c = this.ctx(); for (const e of EVENTS) if (!e.was && !used(e[0]) && e[1](c)) { e.was = true; this.soon(e[0], e[2], e[3], e[0] === 'met' ? 90 : 20); }
+    const c = this.ctx(); if (!this.begun) { this.begun = true; for (const e of EVENTS) if (e[1](c)) e.was = true; } // (a run picked up again: what had already happened is no news)
+    for (const e of EVENTS) if (!e.was && !used(e[0]) && e[1](c)) { e.was = true; this.soon(e[0], e[2], e[3], e[0] === 'met' ? 90 : 20); }
     // in the middle of something
     const n = this.now;
     if (n) {

@@ -18,7 +18,7 @@ const r = await ev(() => {
   for (const [k, v] of Object.entries(said)) out.push([true, `${k}: ${[...v].join(' | ')}`]);
   say(!silent.length, 'a line at every shut door' + (silent.length ? ': ' + silent.join(', ') : '')); say(!twice, 'never the same one twice running'); say(!wrong.length, 'each fits its kind of lock' + (wrong.length ? ': ' + [...new Set(wrong)].join('; ') : ''));
   // 2. Clyde: which lines he can say, where
-  P.enable(true); const kinds = (k) => { const s = new Set(); for (let i = 0; i < 60; i++) { P.talkQ = []; P.cur = null; P.say(k); if (P.talkQ[0]) s.add(P.talkQ[0].text); } P.talkQ = []; return s; };
+  P.enable(true); const kinds = (k) => { const s = new Set(); for (let i = 0; i < 60; i++) { P.saidT.clear(); P.talkQ = []; P.cur = null; P.say(k); if (P.talkQ[0]) s.add(P.talkQ[0].text); } P.talkQ = []; return s; };
   const at = (x, L, z, yaw = 0) => { G.game.tp(x, L * 4, z, yaw, 0); P.pos.set(x + .8, L * 4, z + .8); G.game.sim(.3); P.mem = null; P.tense = 0; G.monster.active = false; };
   const has = (s, re) => [...s].some((t) => re.test(t)), F = G.world.floors.get(-1), b = F.signs.at[1];
   G.flags.seenMap = false; at(45, -1, -7); say(has(kinds('chat'), /map/), 'far from any map, none seen yet: he may ask for one');
