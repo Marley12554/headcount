@@ -49,11 +49,57 @@ function corner(pa) {
   if (pa.trip) pa.trip.side = s;
   return [X + s * 1.15, E.z1 - 0.7];
 }
+// Stood in it the way anybody rides one with a friend: back to the wall, turned partly to the doors and partly to you, and square to the
+// doors when they're about to open. The last yard to his place he does sideways or backwards, turning as he goes: never nose to the wall
+const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+function settle(pa, x, z, dt) {
+  const e = lift(), p = G.player, d = Math.hypot(x - pa.pos.x, z - pa.pos.z); if (d > 1.1) return pa.steer(x, z, dt, { slow: d < 1.6 });
+  let fx = (X - pa.pos.x) * 0.5, fz = -1; const n = Math.hypot(fx, fz); fx /= n; fz /= n;
+  if (inCar(p) && Math.abs(p.pos.y - pa.pos.y) < 1 && !(e.state === 'opening' || e.state === 'open')) { const dx = p.pos.x - pa.pos.x, dz = p.pos.z - pa.pos.z, m = Math.hypot(dx, dz) || 1; fx += dx / m * 0.9; fz += dz / m * 0.9; }
+  const s = Math.sign(x - X); if (fx * s > 0) fx = 0; if (fz > 0) fz = 0; // (into the car, whatever's what)
+  if (Math.hypot(fx, fz) < 0.05) fz = -1;
+  pa.yaw += Math.max(-3.2 * dt, Math.min(3.2 * dt, turn(pa.yaw, Math.atan2(-fx, -fz)) * Math.min(1, 7 * dt)));
+  if (d < 0.14 || d < 0.3 && pa.speed < 0.05) return { mx: 0, mz: 0, crouch: false, run: false };
+  const dx = x - pa.pos.x, dz = z - pa.pos.z, k = Math.min(0.55, d * 1.6) / d, cs = Math.cos(pa.yaw), sn = Math.sin(pa.yaw); return { mx: k * (dx * cs - dz * sn), mz: k * (dx * sn + dz * cs), crouch: false, run: false };
+}
+// and where his eyes go meanwhile: the doors, mostly, and you now and then. They open: whatever's out there. [x, y, z]
+export function rideLook(pa) {
+  const e = lift(), p = G.player; if (!e || !pa.zone || pa.zone.kind !== 'elev' || !pa.trip || pa.trip.how !== 'ride') return null;
+  if (e.state === 'opening' || e.state === 'open' || !inCar(p) || Math.abs(p.pos.y - pa.pos.y) > 1) return [X, pa.pos.y + 1.5, E.z0 - 1];
+  const T = pa.trip; if (!(T.eyeT > G.t)) { T.eye = !T.eye; T.eyeT = G.t + (T.eye ? 1.5 + Math.random() * 1.5 : 2.5 + Math.random() * 3); }
+  return T.eye ? [p.pos.x, p.pos.y + 1.55, p.pos.z] : [X, pa.pos.y + 1.9, E.z0]; // (the number over the doors)
+}
 // through the doorway, in or out, down the middle third of it
 function through(pa, z, dt, crouch) {
   const out = z < 13.5, before = out ? pa.pos.z > E.z0 + 0.2 : pa.pos.z < 13.2, off = pa.pos.x - X;
   if (before && Math.abs(off) > 0.5) return pa.steer(X + Math.sign(off) * 0.3, out ? E.z0 + 0.75 : 12.7, dt, { crouch });
   return pa.steer(X + Math.max(-0.35, Math.min(0.35, off)), z, dt, { crouch });
+}
+
+// Never stood in its doorway, whatever he's been told and however he feels: the doors wait for him, and so does everybody else. Told to
+// wait there, or to hide, or stopped by a scare half way in, he used to stay put, and the lift never left. Stood still on the sill, or
+// that long getting over it: all the way in if you're in there and he's with you, else all the way out and to one side; and if
+// somebody's in his way, the other way. (what he means to do this frame, or null: that's fine)
+const SILL = [13.05, E.z0 + 0.4], onSill = (q) => Math.abs(q.pos.x - X) < E.half + 0.2 && q.pos.z > SILL[0] && q.pos.z < SILL[1];
+export function offSill(pa, dt, want) {
+  const e = lift(), k = pa.zone && pa.zone.kind, S = pa.sill, lv = Math.round(pa.pos.y / 4); if (!e || k !== 'floor' && k !== 'elev' || !LIFT.includes(lv)) { pa.sill = null; return null; }
+  const on = onSill(pa), stays = ['wait', 'hide', 'flee'].includes(pa.mode) || pa.hideHere;
+  if (!on && !(S && S.way === 'out' && stays && S.t - S.at < 7)) { pa.sill = null; return null; }
+  const s = S || (pa.sill = { t: 0, still: 0, way: null, n: 0 }); s.t += dt; s.still = Math.hypot(want.mx, want.mz) < 0.1 || pa.speed < 0.15 ? s.still + dt : 0;
+  if (!s.way) {
+    if (s.still < 0.3 && s.t < 1.5) return null;
+    s.z = pa.pos.z; s.way = here(pa) && inCar(G.player) && Math.abs(G.player.pos.y - pa.pos.y) < 1 && !stays && e.gap() > 0.45 || k === 'elev' && !stays ? 'in' : 'out'; s.at = s.t;
+  }
+  // not getting anywhere that way
+  if (on && s.t - s.at > 1.2) { const got = Math.abs(pa.pos.z - s.z) > 0.15; s.at = s.t; s.z = pa.pos.z; if (!got && s.n++ < 9) s.way = s.way === 'in' ? 'out' : 'in'; if (s.way === 'in' && e.gap() < 0.45 && k !== 'elev') s.way = 'out'; }
+  const crouch = !!want.crouch && pa.tense > 0.75; pa.path = null;
+  // (straight there, forwards or backwards as he stands: no turning round in it)
+  const go = (x, z) => { const dx = x - pa.pos.x, dz = z - pa.pos.z, k = 0.75 / (Math.hypot(dx, dz) || 1), cs = Math.cos(pa.yaw), sn = Math.sin(pa.yaw); return { mx: k * (dx * cs - dz * sn), mz: k * (dx * sn + dz * cs), crouch, run: false }; }, mid = X + Math.max(-0.45, Math.min(0.45, pa.pos.x - X));
+  if (s.way === 'in') return go(mid, IN + 0.3);
+  // (out of it, and then not in front of it either, if that's where he's to stay)
+  if (on) { if (pa.trip) pa.trip = null; return go(mid, HALL - 0.2); }
+  const x = X + (s.side || (s.side = pa.pos.x < X ? -1 : 1)) * 1.45; if (Math.hypot(x - pa.pos.x, HALL - pa.pos.z) < 0.3) { pa.sill = null; return null; }
+  return to(pa, x, HALL, dt, 0.25, { crouch });
 }
 
 // one frame of it. null: nothing to do with the lift just now
@@ -70,8 +116,14 @@ export function liftStep(pa, dt) {
     // is this where he gets off? you've got off here (or were never on), or it's the floor he was after, or you want him out there
     const order = !['follow', 'seek', 'wait'].includes(pa.mode), yours = withYou(pa) && yz && yz.kind === 'floor' ? yz.level : null;
     let off = false;
-    if (!you) off = T.to !== null ? lv === T.to && !(yours !== null && yours !== lv) : pa.mode !== 'wait' && (yours === lv || order || yours === null && T.t > 1);
-    else if (order) off = true;
+    // (in it together: wherever you take it. A floor he was after before that is old news: he used to stay in for it when you got off)
+    if (you) { T.to = null; T.gone = 0; off = order; }
+    else {
+      T.gone = (T.gone || 0) + dt; const told = pa.mode === 'wait' && !pa.waitingForYou;
+      off = T.to !== null && lv === T.to && (yours === null || yours === lv) || !told && (yours === lv || order || yours === null && (T.to === null || here(pa) && T.shared === lv) && T.gone > 0.4);
+      if (off && yours === lv) T.to = null;
+    }
+    if (you && here(pa)) T.shared = lv; // (the floor you were both last at the door of)
     if (T.how === 'in' && pa.pos.z > IN - 0.25) { T.how = 'ride'; T.t = 0; }
     if (off && !e.moving && T.how !== 'in') {
       if (!here(pa)) return still;
@@ -90,7 +142,7 @@ export function liftStep(pa, dt) {
       const bx = E.x1 - 0.62, bz = E.z0 + 0.62; if (Math.hypot(pa.pos.x - bx, pa.pos.z - bz) > 0.3 && T.t < 6) return to(pa, bx, bz, dt, 0.28);
       const b = e.buttons.find((q) => q.L === T.to); press(() => { b.lit = 1; G.audio && G.audio.play('beep', { pos: { x: E.x1 - 0.42, y: pa.pos.y + 1.2, z: E.z0 + 0.1 }, vol: 0.5 }); e.goTo(T.to); }); T.t = 0;
     }
-    const [cx, cz] = corner(pa); return to(pa, cx, cz, dt, 0.22);
+    const [cx, cz] = corner(pa); return settle(pa, cx, cz, dt);
   }
   if (z.kind !== 'floor') { pa.trip = null; return null; }
   if (!T) return null;

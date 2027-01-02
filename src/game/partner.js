@@ -16,7 +16,7 @@ import { STAIRS, nearestStair } from '../world/mapdraw.js';
 import { startOutsideLook, doOutsideLook } from './clydeoutside.js';
 import { sheetAt } from '../world/drape.js';
 import { followYou, wayOpts, stepOff } from './clydefollow.js';
-import { liftStep, takeLift } from './clydelift.js';
+import { liftStep, takeLift, offSill, rideLook } from './clydelift.js';
 import { Danger, wireDanger } from './clydedanger.js';
 import { ClydeMap } from './clydemap.js';
 import { told, whereYouAre, noticeYou, heardYouSpeak, withYou, youAsKnown, findYou, lookAgain, offDoorway } from './clydefind.js';
@@ -765,7 +765,7 @@ export class Partner {
   }
   setMode(m) {
     if (this.jobMark && m !== this.jobMark.mode) this.dropMark(this.jobMark);
-    this.peek = null; if (m !== 'wait') this.waitingForYou = false;
+    this.peek = null; this.aside = null; if (m !== 'wait') this.waitingForYou = false;
     this.mode = m; this.path = null; this.pi = 0; this.stuckT = 0; this.hideHere = false; this.moving = false;
     if (m !== 'check' && m !== 'return') this.careful = false;
     if (m === 'follow') { this.way = null; this.outR = null; this.outStand = null; }
@@ -1051,6 +1051,7 @@ export class Partner {
       else if ((this.mode === 'check' || this.mode === 'return') && !(this.pauseT > 0)) intent = this.doCheck(dt);
       else if (this.mode === 'outlook') intent = doOutsideLook(this, dt);
       else if (this.mode === 'stairlead') intent = doStairLead(this, dt);
+      const off = offSill(this, dt, intent); if (off) { intent = off; this.moving = true; } // (never left stood in the lift's doorway)
     }
     // never into it: a step that would take it within reach of the thing in the building isn't taken
     const mo = G.monster;
@@ -1701,6 +1702,11 @@ export class Partner {
       else { this.waitingForYou = false; this.hideHere = false; this.setMode('follow'); this.sayReunion(); }
     }
     const crouch = this.hideHere || this.tense > 0.75 || G.player.crouching && Math.hypot(G.player.pos.x - this.pos.x, G.player.pos.z - this.pos.z) < 6;
+    // not in a doorway: a step clear of it first, then he waits there
+    if (this.onFloor && !this.inGap()) {
+      const A = this.aside; if (!A || A.for !== this.mode + this.level) this.aside = { for: this.mode + this.level, q: this.doorAt(this.pos.x, this.pos.z, 0.9) ? offDoorway(this) : null };
+      const q = this.aside.q; if (q) { const o = this.pathTo(q.x, q.z, dt, { crouch, stop: 0.35, onArrive: () => { this.aside.q = null; } }); if (this.aside.q && o) return o; }
+    }
     // it keeps an eye on you while it waits, and on the doorway when it can't see you
     return this.idle(dt, crouch);
   }
@@ -2498,7 +2504,7 @@ export class Partner {
   // the thing you've been looking at for a while, where it's walking, and little glances round a room.
   updateLook(dt) {
     const p = G.player, h = this.headPos(tv2);
-    let want = null, pitch = 0, strong = false;
+    let want = null, pitch = 0, strong = false, ride = null;
     const at = (x, y, z) => { want = Math.atan2(-(x - h.x), -(z - h.z)); pitch = clamp(Math.atan2(y - h.y, Math.hypot(x - h.x, z - h.z)), -0.5, 0.4); };
     // are you looking at it: your view on it, close enough, nothing between
     const e = p.eyePos(tv), dx = h.x - e.x, dy = h.y - e.y, dz = h.z - e.z, dl = Math.hypot(dx, dy, dz) || 1;
@@ -2537,6 +2543,7 @@ export class Partner {
     else if (this.gagT > 0 && this.gag === 'behind') { want = this.yaw + Math.PI * 0.6 * (this.side || 1); pitch = 0; }
     else if (this.cur && dl < 10) { at(e.x, e.y, e.z); strong = true; if (this.cur) pitch += Math.sin(G.t * 9) * 0.015; }
     else if (this.stareT > this.stareDelay) { at(e.x, e.y, e.z); strong = true; }
+    else if (this.zone && this.zone.kind === 'elev' && (ride = rideLook(this))) at(...ride);
     else if (this.peek) { const dm = this.peek.d.mid; at(dm.x + (dm.x - h.x) * 1.5, h.y, dm.z + (dm.z - h.z) * 1.5); strong = true; }
     else if (this.mode === 'check' && this.at) { want = this.yaw + (this.lookSweep || 0); }
     else if ((this.mode === 'seek' || this.find) && this.lookSweep) { want = this.yaw + this.lookSweep; }
