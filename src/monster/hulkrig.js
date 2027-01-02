@@ -25,7 +25,7 @@ for (const [s, n] of [[1, 'L'], [-1, 'R']]) {
   BONES.push(['th' + n, J['hip' + n], J['knee' + n], 'hips'], ['si' + n, J['knee' + n], J['ank' + n], 'th' + n], ['ft' + n, J['ank' + n], J['toe' + n], 'si' + n]);
 }
 export const IX = Object.fromEntries(BONES.map((b, i) => [b[0], i]));
-// the face, about the head's own joint (so it can be found without the mesh): eyes, the row of its teeth
-export const EYES = [[0.0445 * K, 0.031 * K, 0.128 * K], [-0.0445 * K, 0.028 * K, 0.128 * K]], EYE_R = 0.0150 * K;
-// its teeth: how high they run at each distance from the middle, and how far out the row stands there
-export const grinY = (x) => (-0.092 + 1.6 * x * x), grinZ = (x) => 0.207 - 9 * x * x, GRIN_W = 0.060;
+// the face, about the head's own joint (so it can be found without the mesh): the middle of each socket (empty: there are no eyes in it), and the row of its teeth
+export const EYES = [[0.0445 * K, 0.0295 * K, 0.166 * K], [-0.0445 * K, 0.0295 * K, 0.166 * K]];
+// how far out its teeth stand at each distance from the middle, and how far round they go
+export const grinZ = (x) => 0.199 - 15 * x * x, GRIN_W = 0.050;

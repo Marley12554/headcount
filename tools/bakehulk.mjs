@@ -2,7 +2,7 @@
 // It's bone, as heavy as the man it was: every bone is a shape of its own that goes with its own joint, and what's left of the meat, dried
 // on or still wet, is caught between them. Each is turned into triangles. After changing the rig or anything here:  node tools/bakehulk.mjs
 import fs from 'fs';
-import { J, K, BONES, IX, FING, THUMB, EYES, EYE_R, grinY, grinZ, GRIN_W } from '../src/monster/hulkrig.js';
+import { J, K, BONES, IX, FING, THUMB, EYES, grinZ, GRIN_W } from '../src/monster/hulkrig.js';
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lerp = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const s3 = (x, y, z) => [x * K, y * K, z * K];
 // ---- noise
@@ -118,27 +118,41 @@ const rag = (x, y, z) => { x = X(x); y = X(y); z = X(z); const n = fbm(x * 15 + 
 
 // ================= the head =================
 const H = J.head, h3 = (x, y, z) => [H[0] + x * K, H[1] + y * K, H[2] + z * K], arch = (x) => grinZ(x) - 0.013, TY = -0.050;
-const SK = [ell('head', h3(0.003, 0.090, 0.022), [0.103, 0.100, 0.150], 0.03), ell('head', h3(0, 0.074, 0.096), [0.082, 0.056, 0.074], 0.04), ell('head', h3(0, -0.004, 0.050), [0.060, 0.050, 0.080], 0.04), ell('head', h3(0, -0.022, 0.138), [0.043, 0.052, 0.046], 0.03), cap('head', h3(0, 0.054, 0.176), h3(0, 0.018, 0.196), 0.0110, 0.0095, 0.018)];
-for (const s of [1, -1]) SK.push(cap('head', h3(s * 0.076, 0.080, 0.138), h3(s * 0.013, 0.054, 0.184), 0.0200, 0.0200, 0.022), cap('head', h3(s * 0.085, 0.076, 0.128), h3(s * 0.089, 0.018, 0.128), 0.0120, 0.0130, 0.016), ell('head', h3(s * 0.072, -0.006, 0.144), [0.025, 0.0155, 0.025], 0.018), cap('head', h3(s * 0.082, -0.004, 0.134), h3(s * 0.110, 0.008, 0.050), 0.0125, 0.0100, 0.012), cap('head', h3(s * 0.110, 0.008, 0.050), h3(s * 0.090, 0.014, 0.006), 0.0110, 0.018, 0.02), cap('head', h3(s * 0.062, -0.012, 0.146), h3(s * 0.045, TY + 0.006, 0.150), 0.0125, 0.0115, 0.018));
-for (let i = -5; i < 5; i++) { const a = i / 5 * GRIN_W * 1.04, b = (i + 1) / 5 * GRIN_W * 1.04; SK.push(cap('head', h3(a, TY - 0.004, arch(a) - 0.007), h3(b, TY - 0.004, arch(b) - 0.007), 0.0125, 0.0125, 0.016)); }
+// A man's skull and nothing else, half as big again as it should be. What keeps it a man's (left alone, all of these drift toward an ape's):
+// the forehead goes straight up off the eyes and is round, with no shelf of bone over them; from the forehead to the teeth it's one flat
+// wall, the mouth no further out than the brow; the nose is a narrow hole with a point at the top; the cheekbones are thin and stand well clear of the temples; and it ends in a chin
+const SK = [ell('head', h3(0, 0.094, 0.040), [0.0985, 0.098, 0.124], 0.03), ell('head', h3(0, 0.034, -0.008), [0.066, 0.052, 0.060], 0.05), ell('head', h3(0, 0.100, 0.104), [0.0790, 0.0800, 0.0905], 0.05), ell('head', h3(0, 0.000, 0.060), [0.056, 0.050, 0.080], 0.04), ell('head', h3(0, -0.018, 0.140), [0.040, 0.050, 0.046], 0.03), cap('head', h3(0, 0.050, 0.180), h3(0, 0.016, 0.199), 0.0090, 0.0068, 0.014), ell('head', h3(0, -0.036, 0.192), [0.0050, 0.0045, 0.0110], 0.006)];
+for (const s of [1, -1]) SK.push(
+  cap('head', h3(s * 0.070, 0.056, 0.160), h3(s * 0.044, 0.063, 0.177), 0.0085, 0.0090, 0.014), cap('head', h3(s * 0.044, 0.063, 0.177), h3(s * 0.012, 0.052, 0.184), 0.0090, 0.0095, 0.014), // (over the eye: an edge, no more)
+  cap('head', h3(s * 0.0745, 0.056, 0.155), h3(s * 0.0745, 0.006, 0.152), 0.0078, 0.0088, 0.012), // (the outside of it)
+  cap('head', h3(s * 0.0715, 0.000, 0.157), h3(s * 0.044, -0.0035, 0.172), 0.0095, 0.0080, 0.012), cap('head', h3(s * 0.044, -0.0035, 0.172), h3(s * 0.0195, 0.014, 0.181), 0.0080, 0.0075, 0.012), // (under it)
+  cap('head', h3(s * 0.0165, 0.030, 0.180), h3(s * 0.0235, -0.022, 0.1845), 0.0070, 0.0085, 0.012), // (down beside the nose)
+  ell('head', h3(s * 0.0680, -0.006, 0.156), [0.0185, 0.0135, 0.0165], 0.012), cap('head', h3(s * 0.0780, -0.004, 0.145), h3(s * 0.1010, 0.003, 0.085), 0.0095, 0.0086, 0.010), ell('head', h3(s * 0.0660, 0.030, 0.126), [0.0110, 0.0400, 0.0330], 0.014), cap('head', h3(s * 0.1010, 0.003, 0.085), h3(s * 0.0900, 0.010, 0.026), 0.0086, 0.0120, 0.014), // (the cheekbone, and the thin bar back from it)
+  cap('head', h3(s * 0.0580, -0.012, 0.156), h3(s * 0.0410, TY + 0.010, 0.153), 0.0095, 0.0085, 0.014), ell('head', h3(s * 0.083, -0.022, 0.018), [0.014, 0.026, 0.016], 0.012));
+for (let i = -5; i < 5; i++) { const a = i / 5 * GRIN_W, b = (i + 1) / 5 * GRIN_W; SK.push(cap('head', h3(a, TY + 0.001, arch(a) - 0.004), h3(b, TY + 0.001, arch(b) - 0.004), 0.0098, 0.0098, 0.014)); }
 const skullB = blend(SK), rot = (c, r, az, ax = 0) => { const e = ell('head', [0, 0, 0], r, 0), ca = Math.cos(az), sa = Math.sin(az), cx = Math.cos(ax), sx = Math.sin(ax); return (x, y, z) => { let u = x - c[0], v = y - c[1], w = z - c[2]; const u1 = ca * u + sa * v, v1 = -sa * u + ca * v; const v2 = cx * v1 + sx * w, w2 = -sx * v1 + cx * w; return e.d(u1, v2, w2); }; };
-const CUT = []; for (const s of [1, -1]) CUT.push([rot(h3(s * 0.0465, 0.030, 0.172), [0.0355, 0.0300, 0.085], s * 0.42), 0.007], [rot(h3(s * 0.0095, -0.008, 0.206), [0.0100, 0.0230, 0.060], s * 0.30), 0.004], [rot(h3(s * 0.124, 0.046, 0.100), [0.036, 0.048, 0.050], 0), 0.016], [rot(h3(s * 0.088, -0.048, 0.118), [0.030, 0.036, 0.046], 0), 0.012]);
-CUT.push([rot(h3(0, 0.014, 0.208), [0.0070, 0.017, 0.050], 0), 0.004], [rot(h3(0, -0.090, 0.090), [0.045, 0.046, 0.088], 0), 0.008]);
-// (stove in above the left eye, a long time ago)
-CUT.push([(x, y, z) => rot(h3(0.070, 0.136, 0.100), [0.026, 0.020, 0.040], 0.5)(x, y, z) + (fbm(x * 55, y * 55, z * 55, 2) - 0.5) * 0.022, 0.003]);
-const gnaw = (x, y, z) => (fbm(x * 42, y * 42, z * 42, 3) - 0.5) * 0.0052;
-const skull = (x, y, z) => { let d = skullB(x, y, z); if (d > 0.06) return d; d += gnaw(x, y, z); for (const [f, k] of CUT) d = smax(d, -f(x, y, z), k * K);
+// (the sockets: big, a little square, hanging down at the outside, and nothing in them: they go in a hand's breadth and come to a point)
+// (and cut off along the top, a bit lower toward the nose: that's all the frown it has)
+const lid = (f) => (x, y, z) => smax(f(x, y, z), (y - H[1]) - (0.0455 + 0.26 * (Math.abs(x) / K - 0.016)) * K, 0.006), HOLES = [], hole = (f, k) => { HOLES.push(f); return [f, k]; };
+const CUT = []; for (const s of [1, -1]) CUT.push(hole(lid(rot(h3(s * 0.0420, 0.0330, 0.180), [0.0285, 0.0285, 0.066], -s * 0.10)), 0.004), hole(lid(rot(h3(s * 0.0500, 0.0235, 0.178), [0.0225, 0.0235, 0.046], -s * 0.5)), 0.005), hole(rot(h3(s * 0.0340, 0.0290, 0.140), [0.0200, 0.0200, 0.060], 0), 0.006), hole(rot(h3(s * 0.0095, -0.0215, 0.206), [0.0088, 0.0125, 0.060], s * 0.35), 0.003),
+  [rot(h3(s * 0.118, 0.046, 0.112), [0.0320, 0.054, 0.046], 0), 0.014], [rot(h3(s * 0.079, -0.047, 0.126), [0.0265, 0.0335, 0.042], 0), 0.010]);
+CUT.push(hole(rot(h3(0, -0.0080, 0.206), [0.0088, 0.0215, 0.056], 0), 0.005), [rot(h3(0, -0.086, 0.100), [0.040, 0.046, 0.078], 0), 0.008]);
+// (stove in above the left eye, a long time ago, and the crack that ran from it)
+CUT.push([(x, y, z) => rot(h3(0.050, 0.140, 0.140), [0.024, 0.019, 0.040], 0.5)(x, y, z) + (fbm(x * 55, y * 55, z * 55, 2) - 0.5) * 0.022, 0.003]);
+const CRACK = [[0.034, 0.128], [0.024, 0.116], [0.027, 0.104], [0.013, 0.092], [0.016, 0.079], [0.006, 0.068]], crack = (x, y, z) => { const u = (x - H[0]) / K, v = (y - H[1]) / K; if ((z - H[2]) / K < 0.10) return 1; let d = 9; for (let i = 1; i < CRACK.length; i++) { const [a, b] = CRACK[i - 1], [c, e] = CRACK[i], t = clamp(((u - a) * (c - a) + (v - b) * (e - b)) / ((c - a) ** 2 + (e - b) ** 2), 0, 1); d = Math.min(d, Math.hypot(u - lerp(a, c, t), v - lerp(b, e, t)) - 0.0024 * (1 - 0.6 * (i - 1 + t) / 5)); } return d; };
+const gnaw = (x, y, z) => (fbm(x * 42, y * 42, z * 42, 3) - 0.5) * 0.0042;
+const skull = (x, y, z) => { let d = skullB(x, y, z); if (d > 0.06) return d; d += gnaw(x, y, z); for (const [f, k] of CUT) d = smax(d, -f(x, y, z), k * K); { const c = crack(x, y, z) * K; if (c < 0.01) d = smax(d, Math.min(-c, d + 0.008), 0.002); }
   // the roots of its teeth, showing through the bone over them
-  const u = (x - H[0]) / K, v = (y - H[1]) / K, w = (z - H[2]) / K; if (w > 0.10 && v < -0.02 && v > -0.075) d -= 0.0042 * K * Math.cos(u / (GRIN_W * 2 / 12) * 2 * Math.PI + Math.PI) * ss(-0.02, -0.04, v); return d; };
-part({ n: 'skull', f: skull, head: true, bones: SK, c: 0.0078, box: [h3(-0.14, -0.10, -0.13), h3(0.14, 0.235, 0.235)] });
-// the jaw: heavy, and not quite on straight
-const JW = []; for (const s of [1, -1]) JW.push(ell('jaw', h3(s * 0.090, -0.004, 0.046), [0.015, 0.013, 0.013], 0.012), cap('jaw', h3(s * 0.090, -0.008, 0.048), h3(s * 0.088, -0.104, 0.062), 0.0135, 0.0190, 0.016), cap('jaw', h3(s * 0.085, 0.0, 0.082), h3(s * 0.086, -0.070, 0.078), 0.0075, 0.0160, 0.018), cap('jaw', h3(s * 0.088, -0.106, 0.064), h3(s * 0.054, -0.150, 0.138), 0.0185, 0.0165, 0.02), cap('jaw', h3(s * 0.054, -0.150, 0.138), h3(s * 0.016, -0.163, 0.180), 0.0165, 0.0175, 0.02));
-JW.push(ell('jaw', h3(0, -0.168, 0.187), [0.030, 0.0155, 0.0135], 0.018)); for (let i = -4; i < 4; i++) { const g = GRIN_W * 0.90, a = i / 4 * g, b = (i + 1) / 4 * g; JW.push(cap('jaw', h3(a, -0.137, arch(a) - 0.014), h3(b, -0.137, arch(b) - 0.014), 0.0115, 0.0115, 0.016)); }
-const jawB = blend(JW), jawF = (x, y, z) => { const d = jawB(x, y, z); return d > 0.06 ? d : d + gnaw(x, y, z); };
-part({ n: 'jaw', f: jawF, head: true, bones: JW, c: 0.0078, box: [h3(-0.125, -0.205, 0.015), h3(0.125, 0.03, 0.235)] });
+  const u = (x - H[0]) / K, v = (y - H[1]) / K, w = (z - H[2]) / K; if (w > 0.11 && v < -0.024 && v > -0.07) d -= 0.0026 * K * Math.cos(u / 0.0105 * 2 * Math.PI + Math.PI) * ss(-0.026, -0.042, v); return d; };
+part({ n: 'skull', f: skull, head: true, bones: SK, c: 0.0074, box: [h3(-0.13, -0.10, -0.13), h3(0.13, 0.215, 0.225)] });
+// the jaw: a man's, narrow and a bit too long, down to a chin, and not quite on straight
+const JW = []; for (const s of [1, -1]) JW.push(ell('jaw', h3(s * 0.086, -0.003, 0.052), [0.013, 0.010, 0.0095], 0.010), cap('jaw', h3(s * 0.086, -0.006, 0.052), h3(s * 0.0775, -0.086, 0.066), 0.0090, 0.0115, 0.014), cap('jaw', h3(s * 0.080, 0.006, 0.090), h3(s * 0.0765, -0.066, 0.086), 0.0060, 0.0120, 0.018), cap('jaw', h3(s * 0.0775, -0.090, 0.068), h3(s * 0.051, -0.1230, 0.136), 0.0125, 0.0135, 0.016), cap('jaw', h3(s * 0.051, -0.1230, 0.136), h3(s * 0.018, -0.1420, 0.175), 0.0135, 0.0145, 0.018), ell('jaw', h3(s * 0.0135, -0.1530, 0.1830), [0.0150, 0.0115, 0.0110], 0.012));
+for (let i = -4; i < 4; i++) { const g = GRIN_W * 0.94, a = i / 4 * g, b = (i + 1) / 4 * g; JW.push(cap('jaw', h3(a * 0.55, -0.1330, arch(a * 0.55) - 0.013), h3(b * 0.55, -0.1330, arch(b * 0.55) - 0.013), 0.0125, 0.0125, 0.016), cap('jaw', h3(a, -0.1120, arch(a) - 0.008), h3(b, -0.1120, arch(b) - 0.008), 0.0092, 0.0092, 0.016)); }
+const jawB = blend(JW), jawF = (x, y, z) => { const d = jawB(x, y, z); if (d > 0.06) return d; const u = (x - H[0]) / K, v = (y - H[1]) / K, w = (z - H[2]) / K; return d + gnaw(x, y, z) - (w > 0.12 ? 0.0014 * K * Math.cos(u / 0.0098 * 2 * Math.PI) * ss(-0.124, -0.114, v) : 0); };
+part({ n: 'jaw', f: jawF, head: true, bones: JW, c: 0.0074, box: [h3(-0.115, -0.185, 0.015), h3(0.115, 0.03, 0.225)] });
 // what holds it on: meat at the corners, stretched, and some of his scalp
 const scrap = (bones, seed, keep, o) => part({ n: 'scrap', m: 1, seed, head: true, c: 0.0085, rough: 0.35, bones: bones.map((b) => ({ ...b, d: ((f) => function (x, y, z) { const q = f.call(this, x, y, z); if (q > 0.03) return q; const str = fbm(x * 60 + seed, y * 14, z * 60, 3); return smax(q, (keep - str) * 0.07, 0.005); })(b.d) })), ...o });
-for (const s of [1, -1]) { const p = h3(s * 0.088, 0.008, 0.088), q = h3(s * 0.074, -0.118, 0.108); scrap([cap('head', p, mid(p, q, 0.5), 0.016, 0.0135, 0.01), cap('jaw', mid(p, q, 0.5), q, 0.0135, 0.020, 0.01)], s > 0 ? 11 : 23, 0.40, { soft: ['head', 'jaw', p, q] }); }
+for (const s of [1, -1]) { const p = h3(s * 0.083, 0.004, 0.100), q = h3(s * 0.070, -0.098, 0.100); scrap([cap('head', p, mid(p, q, 0.5), 0.0125, 0.0100, 0.01), cap('jaw', mid(p, q, 0.5), q, 0.0100, 0.0150, 0.01)], s > 0 ? 11 : 23, 0.40, { soft: ['head', 'jaw', p, q] }); }
 part({ n: 'scalp', m: 1, seed: 33, head: true, c: 0.0105, rough: 0.35, box: [h3(-0.14, 0.0, -0.14), h3(0.14, 0.24, 0.12)], bones: [{ bone: 'head', k: 0.01, d: (x, y, z) => { const q = skullB(x, y, z); if (Math.abs(q) > 0.05) return Math.abs(q); const str = fbm(x * 15 + 33, y * 15, z * 15, 4) - ss(0.03, 0.12, (z - H[2]) / K) * 0.3; return smax(Math.abs(q - 0.002) - 0.0085, (0.545 - str) * 0.16, 0.005); } }] });
 
 // ================= surface nets =================
@@ -191,7 +205,7 @@ const all = { pos: [], nor: [], idx: [], col: [], si: [], sw: [] };
 const mix = (a, b, t) => a.map((q, i) => lerp(q, b[i], clamp(t, 0, 1)));
 const BONE = [0.40, 0.335, 0.235], OLD = [0.185, 0.130, 0.078], GRIME = [0.055, 0.040, 0.030], DRY = [0.070, 0.020, 0.014], WET = [0.105, 0.0055, 0.0045], MEAT = [0.135, 0.040, 0.030], JERK = [0.085, 0.034, 0.024], SLACK = [0.050, 0.050, 0.058], DEEP = [0.040, 0.010, 0.010];
 const tint = (P, x, y, z, N, ao) => {
-  const u = (x - H[0]) / K, v = (y - H[1]) / K, w = (z - H[2]) / K, b = fbm(x * 7, y * 7, z * 7, 4), f = fbm(x * 24 + 5, y * 24, z * 24, 3), run = fbm(x * 21 + 3, y * 3.2 + 1, z * 21, 3), up = N[1]; let c, g;
+  const u = (x - H[0]) / K, v = (y - H[1]) / K, w = (z - H[2]) / K, b = fbm(x * 7, y * 7, z * 7, 4), f = fbm(x * 24 + 5, y * 24, z * 24, 3), run = fbm(x * 21 + 3, y * 3.2 + 1, z * 21, 3), up = N[1]; let c, g, VOID = 0;
   if (P.m === 3) { c = mix(DEEP, GRIME, b); g = 0.34; return [...c.map((q) => q * lerp(0.35, 1, ao)), g]; }
   if (P.m === 2) { c = mix(SLACK, [0.085, 0.075, 0.062], f); c = mix(c, DRY, ss(0.48, 0.60, b) * 0.8); return [...c.map((q) => q * lerp(0.3, 1, ao)), 0.92]; }
   if (P.m === 1) { const wet = ss(0.50, 0.60, fbm(x * 11 + P.seed, y * 5, z * 11, 3)); c = mix(mix(JERK, MEAT, f), WET, wet * 0.7); c = mix(c, [0.24, 0.165, 0.11], ss(0.62, 0.74, run) * 0.5); g = lerp(0.62, 0.16, wet); return [...c.map((q) => q * lerp(0.35, 1, ao)), g]; }
@@ -202,13 +216,15 @@ const tint = (P, x, y, z, N, ao) => {
   if (P.n === 'collar') { bl = Math.max(bl, 0.45 + 0.9 * (f - 0.3)); c = mix(c, GRIME, 0.35); }
   if (P.n === 'rib' || P.n === 'breastbone') bl = Math.max(bl, ss(0.50, 0.60, fbm(x * 6 + 50, y * 4, z * 6, 3)) * 0.85);
   if (P.head) { // round the mouth and down the chin; out of its eyes; the crown cleaner, so that it catches the light
-    const drip = fbm(u * 95 + 7, v * 5, 0.5, 2), m = ss(0.0, 0.06, -v - 0.055) * ss(0.03, 0.12, w) * 0.55, e = Math.min(...EYES.map((q) => Math.hypot(u - q[0] / K, (v - q[1] / K) * 1.05, (w - 0.16) * 0.5))), tr = EYES.map((q) => ss(0.012, 0.004, Math.abs(u - q[0] / K * 1.12 - Math.sin(v * 90) * 0.003)) * ss(0.03, 0.005, v) * ss(-0.075, -0.03, v) * ss(0.08, 0.12, w)).reduce((a, q) => Math.max(a, q), 0);
-    bl = Math.max(bl * 0.55, ss(0.42, 0.62, m + (drip - 0.5) * 1.1), tr * 0.9 * ss(0.35, 0.5, drip + 0.1)); wt = Math.max(ss(0.68, 0.72, run), ss(0.64, 0.80, m + (drip - 0.5) * 1.1), tr * 0.35); c = mix(c, GRIME, 0.95 * ss(0.050, 0.030, e)); c = mix(c, OLD, 0.6 * ss(0.5, 0.62, fbm(u * 30, v * 30, w * 30 + 3, 3))); { const k = ss(0.046, 0.034, e) * ss(0.166, 0.146, w); c = mix(c, [0.010, 0.005, 0.005], k); g = lerp(g, 0.85, k); bl *= 1 - k; wt *= 1 - k; }
-    if (Math.hypot(u * 1.2, v - 0.002, (w - 0.185)) < 0.030 && Math.abs(u) < 0.021) c = mix(c, [0.022, 0.010, 0.008], 0.9); if (v < -0.045 && w < arch(Math.abs(u)) - 0.028 && Math.abs(u) < 0.06 && P.n === 'skull') { c = DEEP; g = 0.45; }
-    if (Math.hypot(u - 0.070, v - 0.138, w - 0.10) < 0.031 + (f - 0.5) * 0.01) { c = mix(c, DEEP, 0.9); g = 0.4; }
+    const drip = fbm(u * 95 + 7, v * 5, 0.5, 2), m = ss(0.0, 0.06, -v - 0.055) * ss(0.03, 0.12, w) * 0.55, tr = EYES.map((q) => ss(0.012, 0.004, Math.abs(u - q[0] / K * 1.12 - Math.sin(v * 90) * 0.003)) * ss(0.03, 0.005, v) * ss(-0.075, -0.03, v) * ss(0.08, 0.12, w)).reduce((a, q) => Math.max(a, q), 0);
+    bl = Math.max(bl * 0.75, ss(0.36, 0.56, m + (drip - 0.5) * 1.1), tr * 0.95 * ss(0.30, 0.45, drip + 0.1)); wt = Math.max(ss(0.66, 0.70, run), ss(0.64, 0.80, m + (drip - 0.5) * 1.1), tr * 0.35); const q = P.n === 'skull' ? Math.min(...HOLES.map((f) => Math.abs(f(x, y, z)))) / K : 9, deep = -skullB(x, y, z) / K, inn = ss(0.008, 0.004, q); c = mix(c, GRIME, 0.9 * ss(0.016, 0.002, q)); c = mix(c, OLD, 0.75 * ss(0.44, 0.60, fbm(u * 26, v * 26, w * 26 + 3, 4))); c = mix(c, GRIME, 0.55 * ss(0.54, 0.66, fbm(u * 60 + 9, v * 44, w * 60, 3))); { const W = 0.018 + 0.30 * Math.max(0, 0.140 - v) * 0.5, o = ss(W, W * 0.35, Math.abs(u - 0.044 - 0.010 * Math.sin(v * 40))) * ss(0.160, 0.145, v) * ss(0.07, 0.11, w), d2 = fbm(u * 120 + 31, v * 6 + 4, 0.5, 3); bl = Math.max(bl, ss(0.40, 0.56, o * 0.40 + d2 * 0.50)); wt = Math.max(wt, ss(0.56, 0.64, o * 0.40 + d2 * 0.50) * 0.8); }
+    // (inside its eyes and its nose: black, nothing. A dead zero, which the shader in hulk.js keeps from shining whatever light is on it)
+    { const rim = 0.187 - 5.5 * u * u, k = ss(0, 0.7, Math.max(inn * Math.max(ss(0.0025, 0.009, deep), ss(rim - 0.003, rim - 0.013, w)), ss(0.016, 0.009, q) * ss(rim - 0.010, rim - 0.018, w)) * ss(0.02, 0.05, w)); bl *= 1 - k; wt *= 1 - ss(0.1, 0.5, k); VOID = k; }
+    if (v < -0.045 && w < arch(Math.abs(u)) - 0.022 && Math.abs(u) < GRIN_W && P.n === 'skull') { c = DEEP; g = 0.45; }
+    if (crack(x, y, z) < 0.0012) { c = mix(c, DEEP, 0.9); } if (Math.hypot(u - 0.050, v - 0.140, w - 0.150) < 0.029 + (f - 0.5) * 0.01) { c = mix(c, DEEP, 0.9); g = 0.4; }
   }
   c = mix(c, DRY, bl); g = lerp(g, 0.50, bl); c = mix(c, WET, wt); g = lerp(g, 0.07, wt);
-  return [...c.map((q) => q * lerp(0.30, 1, ao)), g];
+  return [...c.map((q) => q * lerp(0.30, 1, ao) * (1 - VOID)), lerp(g, 1, VOID)];
 };
 // everything together, for how shut in a place is
 for (const P of PARTS) { if (!P.f) { const L = P.bones, g = blend(L), r = P.rough * (P.m ? 0 : 1); P.f = (x, y, z) => { const d = g(x, y, z); if (d > 0.05 || !r) return d; return d + ((fbm(x * 26, y * 26, z * 26, 3) - 0.5) * 0.0105 + (fbm(x * 60, y * 9, z * 60, 2) - 0.5) * 0.004) * r; }; }
