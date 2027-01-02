@@ -22,7 +22,7 @@ const r = await ev((src) => {
     const wide = []; for (let x = b[0] + 0.7; x < b[2] - 0.5; x += 0.6) for (let z = b[1] + 0.7; z < b[3] - 0.5; z += 0.6) { const w = g.nearestWalkable(x, z, 0.15), v = g.nearestWalkable(x + 1.1, z, 0.15); if (w && v && x + 1.1 < b[2] && g.walkLine(x, z, x + 1.1, z)) wide.push([x, z]); }
     if (!wide.length) { miss.push(id + ': nowhere to stand'); continue; }
     const [x, z] = wide[Math.floor(wide.length / 2)]; for (const q of D.ROOMS) D.S.used.add('room.' + q[0]); D.S.used.delete('room.' + id);
-    G.game.tp(x, f.y, z, 0, 0); pa.place(x + 1.1, f.y, z, 0); quiet(); pa.u = null; lines.length = 0; sim(5); const want = beat[0]; if (lines.includes(want)) n++; else miss.push(`${id}: "${lines.join(' / ')}"${when && !when() ? ' (not true now)' : ''}`);
+    G.game.tp(x, f.y, z, 0, 0); pa.place(x + 1.1, f.y, z, 0); quiet(); pa.u = null; lines.length = 0; sim(8); const want = beat[0]; if (lines.includes(want)) n++; else miss.push(`${id}: "${lines.join(' / ')}"${when && !when() ? ' (not true now)' : ''}`);
     if (L > 0) G.monster.active = false;
   }
   say(!miss.length, `${n} of ${D.ROOMS.length} rooms: he says his line there${miss.length ? '. Not: ' + miss.join('; ') : ''}`);

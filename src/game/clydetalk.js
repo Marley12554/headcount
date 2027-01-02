@@ -216,7 +216,7 @@ export class Talk {
     }
     this.todo = this.todo.filter((q) => G.t < q.end);
     if (pa.cur || pa.talkQ.length) { this.lastT = G.t; return; }
-    if (!calm || !near || !this.free || G.t - youLast() < 2.4 && !(this.todo[0] && this.todo[0].id.startsWith('re.'))) return;
+    if (!calm || !near || !this.free || G.t - youLast() < 3.6 && !(this.todo[0] && this.todo[0].id.startsWith('re.'))) return;
     const settled = G.t - this.badT > PACE.after;
     const q = this.todo.find((o) => G.t >= o.t && (settled || o.id !== 'met')); if (q) { this.start(q.id, q.beat); return; }
     if (!settled) return;
