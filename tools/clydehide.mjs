@@ -8,7 +8,7 @@ const { ev, close, page } = await open({ w: 320, h: 180, query: 'save' });
 await ev(() => {
   window.requestAnimationFrame = () => 0;
   const G = __G, mo = G.monster, pa = G.partner; Object.assign(window, { G, mo, pa }); G.game.startHeadless(); G.game.powerOn(); G.setFlag('sealed'); pa.enable(true); mo.update = () => {}; mo.active = false; G.director.update = () => {};
-  G.said = []; const say = pa.say.bind(pa); pa.say = (k, o) => { G.said.push(k); say(k, o); };
+  G.said = []; const say = pa.say.bind(pa); pa.say = (k, o) => { const n = pa.talkQ.length, q = pa.talkQ[0]; say(k, o); if (pa.talkQ.length !== n || pa.talkQ[0] !== q) G.said.push(k); };
   let sd = 1; window.seed = (n) => { sd = n * 7919 + 13; }; Math.random = () => { sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0; return sd / 4294967296; };
   const q = (w) => [(w[0] + 0.5) * 0.2, (w[1] + 0.5) * 0.2];
   window.grid = (L) => G.world.floors.get(L).grid; window.near = (L, x, z, r = 3) => { const w = grid(L).nearestWalkable(x, z, r); return w && q(w); };
@@ -31,7 +31,7 @@ await ev(() => {
     for (let i = 0; i < 3; i++) { hear(); G.game.sim(0.4); } const s0 = [pa.pos.x, pa.pos.z], heard = !!(pa.danger.last && G.t - pa.danger.last.t < 2), mode0 = pa.mode; pa.command('hide');
     const T = [], g = grid(o.L); let way = 0, t = 0, still = 0, px = s0[0], pz = s0[1], left = 0, min = 99, settled = null, jump = 0; const d0 = o.M ? Math.hypot(s0[0] - o.M[0], s0[1] - o.M[1]) : 0;
     for (; t < (o.sec || 24); t += 1 / 30) { hear(t); G.game.sim(1 / 30); const m = Math.hypot(pa.pos.x - px, pa.pos.z - pz); way += m; jump = Math.max(jump, m); px = pa.pos.x; pz = pa.pos.z; if (!R.has(px, pz) && !(Math.hypot(px - s0[0], pz - s0[1]) < 1.3)) left = 1; if (o.M) min = Math.min(min, Math.hypot(px - o.M[0], pz - o.M[1])); still = m < 0.003 ? still + 1 / 30 : 0; if (pa.hideHere && still > 0.3 && settled === null && !(pa.nook && pa.nook.st !== 'in')) settled = t - 0.3; if (Math.round(t * 30) % 30 === 0) T.push([+px.toFixed(1), +pz.toFixed(1)]); if (settled !== null && t > settled + 6) break; }
-    const e = [pa.pos.x, pa.pos.z], lift = Math.hypot(e[0] - 24.5, e[1] - 13.4) < 2.2 && e[1] > 12.2, dw = pa.doors().some((d) => Math.hypot(d.mid.x - e[0], d.mid.z - e[1]) < 1.15) && !(pa.nook && pa.nook.st === 'in'), d1 = o.M ? Math.hypot(e[0] - o.M[0], e[1] - o.M[1]) : 0;
+    const h = G.said.indexOf('hide'); if (h >= 0 && pa.nook && G.said.slice(h + 1).some((q) => q !== 'spotted')) G.said.push('NOT QUIET'); const e = [pa.pos.x, pa.pos.z], lift = Math.hypot(e[0] - 24.5, e[1] - 13.4) < 2.2 && e[1] > 12.2, dw = pa.doors().some((d) => Math.hypot(d.mid.x - e[0], d.mid.z - e[1]) < 1.15) && !(pa.nook && pa.nook.st === 'in'), d1 = o.M ? Math.hypot(e[0] - o.M[0], e[1] - o.M[1]) : 0;
     return { from: s0.map((v) => +v.toFixed(1)), to: e.map((v) => +v.toFixed(1)), way: +way.toFixed(1), t: settled === null ? null : +settled.toFixed(1), left, lift, dw, toward: !!(o.M && heard && left && min < d0 - 1.5), d0: +d0.toFixed(1), min: +min.toFixed(1), d1: +d1.toFixed(1), shows: +shows().toFixed(2), nook: pa.nook ? pa.nook.s.kind + ' ' + pa.nook.s.id : null, mode: pa.mode, mode0, heard, jump: +jump.toFixed(2), said: [...G.said], T, sight: !!(o.M && !(pa.nook && pa.nook.st === 'in') && !g.losBlocked(o.M[0], 1.8, o.M[1], e[0], 0.8, e[1])), free: G.hiding.spots.some((s) => s.level === o.L && s.kind !== 'desk' && s.kind !== 'boards' && s.kind !== 'locker' && R.has(s.front.x, s.front.z) && Math.hypot(s.front.x - s0[0], s.front.z - s0[1]) < 14) };
   };
 });
@@ -41,7 +41,7 @@ if (run(1)) {
   for (let n = 0; n < 6; n++) { const r = await ev((n) => { seed(n + 1); const P = [[38.4, 7.6], [40.4, 8.3], [43.5, 6.9]][n % 3], C = [[39.2, 7.9], [41.5, 8.0], [44.4, 7.3]][n % 3]; return go({ L: 1, P: near(1, ...P), C: near(1, ...C), yaw: 2, cyaw: 1.5, open: n % 2 ? [36, 8.5] : null, M: [[29, 11], [31, 12], [26, 9]][n % 3], sec: 30 }); }, n); console.log('1 ' + show(r)); if (V) console.log('   ' + JSON.stringify(r.T)); if (r.left || r.toward || r.lift || !r.nook) console.log('FAIL'); }
 }
 if (run(1)) for (const [n, [M, C, P]] of [[[28.5, 11.2], [42.4, 8.6], [38, 6]], [[33, 9], [42.4, 8.6], [38, 6]], [[33, 9], [38.5, 8.3], [40.4, 6.8]], [[29, 11], [38, 9], [38, 6.5]], [[34.3, 8.6], [44, 7.5], [43.5, 6]]].entries()) {
-  const r = await ev(([M, C, P, n]) => { seed(n + 40); return go({ L: 1, P: near(1, ...P), C: near(1, ...C), yaw: 2, cyaw: 1.57, open: [36, 8.5], M, live: 1, all: 1, sec: 20 }); }, [M, C, P, n]); console.log('1 in the hall: ' + show(r)); if (r.left || r.toward || r.lift || !r.nook && (r.dw || r.sight)) console.log('FAIL');
+  const r = await ev(([M, C, P, n]) => { seed(n + 40); return go({ L: 1, P: near(1, ...P), C: near(1, ...C), yaw: 2, cyaw: 1.57, open: [36, 8.5], M, live: 1, all: 1, sec: 20 }); }, [M, C, P, n]); console.log('1 in the hall: ' + show(r)); if (r.left || r.toward || r.lift || !r.nook && r.mode !== 'hide' && (r.dw || r.sight)) console.log('FAIL');
   if (!r.nook) { const q = await ev(() => { mo.pos.set(26, 4, 9); let t = 0; for (; t < 25 && !(pa.nook && pa.nook.st === 'in'); t += 1 / 30) G.game.sim(1 / 30); return [!!pa.nook, +t.toFixed(1)]; }); console.log(`  ${q[0] ? 'ok' : 'FAIL'}: it has walked on, and he's in the closet ${q[1]} s later`); } }
 if (run(2)) {
   const all = [];

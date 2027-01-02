@@ -492,7 +492,8 @@ export class Partner {
     // the small talk and the "this is where it found us" lines wait, and anything it does say comes as a whisper
     if (this.danger.mum(kind)) return;
     const live = this.threatNow();
-    if ((live || this.mode === 'hide') && CHATTER.has(kind)) return; // (nor on his way into hiding)
+    if (live && CHATTER.has(kind)) return;
+    if (this.mode === 'hide' && !now && !SHOUT.has(kind) && !kind.startsWith('hide') && kind !== 'spotted') return; // (off to hide: that's for later, and by then he's in there and quiet)
     // nothing talks over a warning he's shouting, but "run"
     if (SHOUT.has(kind)) this.shoutAt = G.t; else if (kind !== 'spotted' && G.t - (this.shoutAt ?? -99) < 2.6 && G.t >= (this.shoutAt ?? 0)) return;
     const all = LINES[kind]; if (!all) return;
