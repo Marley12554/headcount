@@ -23,6 +23,7 @@ import { told, whereYouAre, noticeYou, heardYouSpeak, withYou, youAsKnown, findY
 import { stairLeadWanted, startStairLead, doStairLead } from './clydestairs.js';
 import { shutKind } from './doorlines.js';
 import { earshot, youReach, clydeReach, youSay, styleCaption, garble } from './earshot.js';
+import { Talk, TALK } from './clydetalk.js';
 
 // The AI partner: an optional second body for a single player. It is you, but an AI: it walks, sprints,
 // crouches and tires with exactly your numbers (the same stepBody), bumps into the same walls, opens the same
@@ -58,7 +59,7 @@ const LINES = {
   careful: ['Okay. I\'ll be careful.', 'Fine, but I\'m going slow.', 'If I don\'t come back, that\'s on you.'],
   peek: ['I can kind of see from here.', 'I\'m just gonna look from the door.'],
   separated: ['Where\'d you go?', 'Hello?', 'Don\'t leave me back here.'],
-  reunion: ['There you are.', 'Oh good, it\'s you.', 'Lost you for a second.', 'Hey. I\'m back.'],
+  reunion: ['There you are.', 'Oh good, it\'s you.', 'Lost you for a second.', 'Hey. I\'m back.', 'Don\'t do that to me.', 'Okay. Good. You\'re still here.', 'I was looking all over for you.'],
   lost: ['I lost it.', 'I think it left.', 'It\'s gone quiet.'],
   calm: ['Okay.', 'Breathe.', 'We\'re fine. I think.'],
   wait: ['I\'ll stay here.', 'Fine, I\'ll wait.', 'I\'ll keep watch.', 'Okay. Don\'t be long.'],
@@ -92,7 +93,7 @@ const LINES = {
   chat: ['What do you think happened to everybody?', 'I keep thinking I hear the elevator.', 'Tell me if you see a map.', 'You\'re doing great, by the way.', 'I wonder how long the power\'s been out.', 'Let\'s stick together, okay?'],
   locked: ['Locked.', 'It\'s locked.', 'Nope, it\'s locked.'],
   stillLocked: ['Still locked.', 'That one\'s locked. We tried it.', 'Locked, remember?', 'Dude, it\'s still locked.'],
-  clearAuto: ['Nothing over there.', 'I looked. There\'s nothing.', 'Just desks.', 'Nothing useful back there.'],
+  clearAuto: ['Nothing over there.', 'I looked. There\'s nothing.', 'Just desks.', 'Nothing useful back there.', 'Never mind, it was nothing.', 'Nope. Nothing.'],
   item: ['Hey, I found something in there.', 'You might wanna go look in there.'],
   itemGone: ['Oh. You already got it.', 'Never mind, you found it.'],
   thing: ['Something\'s in there. Get back!', 'Don\'t go in there.'],
@@ -109,7 +110,7 @@ const LINES = {
   seekCareful: ['I\'m coming, but I\'m going slow.', 'I\'m taking the long way around.'],
   backAlive: ['I\'m back. That was horrible.', 'Okay. I\'m up. Where are you?', 'I had to reboot. I\'m coming to find you.'],
   stayHid: ['I\'m staying put. It\'s too close.', 'I\'m not moving. It\'s right here.'],
-  scoutGo: ['I\'ll check that side.', 'I\'m gonna look over there.', 'Let me see what\'s over there.'],
+  scoutGo: ['I\'ll check that side.', 'I\'m gonna look over there.', 'Let me see what\'s over there.', 'One sec, I wanna look at something.', 'I\'m gonna poke my head in over here.', 'Be right back.', 'I\'ll just be over here.', 'Hang on, what\'s that?'],
   watch: ['I\'ll keep an eye on it.', 'Watching it.', 'Got it. I\'ll tell you if anything moves.', 'I\'m watching it.'],
   watchSaw: ['Hey. It\'s right where you told me to look.', 'Uh, something just moved over there.', 'Okay, there\'s definitely something over there.'],
   watchHeard: ['I heard something over there.', 'Did you hear that? Over there.'],
@@ -216,7 +217,7 @@ export class Partner {
     this.stuckT = 0;
     this.lightOn = false; this.lightK = 0;
     this.tense = 0; this.lookAt = new THREE.Vector3(); this.headYaw = 0; this.headPitch = 0;
-    this.talkQ = []; this.lastLine = {}; this.lineT = 0;
+    this.talkQ = []; this.lastLine = {}; this.lineT = 0; this.saidT = new Map(); this.talk = new Talk(this); if (G.debug) G.clydeTalk = TALK;
     this.reactT = 20; this.stillSaidT = 0; this.behindT = 0;
     this.memory = new Memory(); this.map = new ClydeMap(this); this.u = null; this.find = null; this.danger = new Danger(this); wireDanger();
     this.buildRig();
@@ -479,7 +480,8 @@ export class Partner {
       this.tone(d, t, { f: 620, f2: 90, dur: 0.6, vol: 0.05, type: 'square', curve: 'lin' });
     };
   }
-  say(kind, { now = false } = {}) {
+  // fresh: only a line he hasn't said for that many seconds, or nothing
+  say(kind, { now = false, fresh = 0 } = {}) {
     if (!this.enabled || !this.alive) return;
     // with the thing right there (it can see it, or knows it's close on this floor), it doesn't chat or reminisce:
     // the small talk and the "this is where it found us" lines wait, and anything it does say comes as a whisper
@@ -489,13 +491,17 @@ export class Partner {
     // nothing talks over a warning he's shouting, but "run"
     if (SHOUT.has(kind)) this.shoutAt = G.t; else if (kind !== 'spotted' && G.t - (this.shoutAt ?? -99) < 2.6 && G.t >= (this.shoutAt ?? 0)) return;
     const all = LINES[kind]; if (!all) return;
-    const list = all.filter((t) => !FITS[t] || FITS[t](this)); if (!list.length) return;
-    let i = Math.floor(Math.random() * list.length);
-    if (list.length > 1 && list[i] === this.lastLine[kind]) i = (i + 1) % list.length;
-    this.lastLine[kind] = list[i];
-    const line = { text: list[i], whisper: this.tense > 0.5 || kind === 'allClear' || kind === 'aboveUs' || (live && !LOUD.has(kind)), fast: this.tense > 0.85, shout: SHOUT.has(kind) }; if (line.shout || kind === 'jobHeard') line.whisper = false;
+    const fits = all.filter((t) => !FITS[t] || FITS[t](this)), ago = (t) => G.t - (this.saidT.get(t) ?? -1e9); if (!fits.length) return;
+    // one he hasn't said for a while, if there is one; else the one he said longest ago
+    let list = fits.filter((t) => ago(t) > Math.max(fresh, 300) && t !== this.lastLine[kind]); if (!list.length) { if (fresh) return; list = [fits.reduce((a, b) => (ago(b) > ago(a) ? b : a))]; }
+    const text = list[Math.floor(Math.random() * list.length)]; this.lastLine[kind] = text; this.saidT.set(text, G.t);
+    // (small talk gives way to anything that isn't)
+    if (!CHATTER.has(kind)) this.talk.stop();
+    const line = { text, kind, whisper: this.tense > 0.5 || kind === 'allClear' || kind === 'aboveUs' || (live && !LOUD.has(kind)), fast: this.tense > 0.85, shout: SHOUT.has(kind) }; if (line.shout || kind === 'jobHeard') line.whisper = false;
     if (now) { this.talkQ = [line]; this.cur = null; } else if (this.talkQ.length < 2) this.talkQ.push(line);
   }
+  // he breaks off
+  hush() { this.cur = null; if (!this.talkQ.length) this.ui.talk.classList.remove('show'); }
   // the nearest map on the wall of the floor you're on, within r of you (at: looking at it, close enough to read)
   boardNear(r, at = false) {
     const p = G.player, z = p && p.zone, f = z && z.kind === 'floor' && G.world.floors.get(z.level), list = f && f.signs && f.signs.at; if (!list) return null;
@@ -545,7 +551,8 @@ export class Partner {
     if (!this.cur && this.talkQ.length && !(G.t < (this.replyAfter || 0))) {
       this.cur = this.talkQ.shift(); this.cur.n = 0; this.cur.acc = 0; this.cur.hold = 0; this.cur.audT = 0;
       // talking carries: a whisper hardly at all, an ordinary line well down a corridor or a stairwell
-      { const at = this.headPos(tv); G.noiseSrc = 'partner'; G.noise(at.x, this.pos.y, at.z, this.cur.whisper ? 2.5 : this.cur.shout ? 14 : 8, 'voice'); G.noiseSrc = null; }
+      // (what he says off his own bat he says under his breath: it's never what gives you away)
+      if (!this.cur.own) { const at = this.headPos(tv); G.noiseSrc = 'partner'; G.noise(at.x, this.pos.y, at.z, this.cur.whisper ? 2.5 : this.cur.shout ? 14 : 8, 'voice'); G.noiseSrc = null; }
       el.classList.toggle('whisper', !!this.cur.whisper); el.classList.toggle('shout', !!this.cur.shout);
       // a hard, rising two-note bark before the words, so you look up even with the engine going
       const h0 = this.cur.reach = clydeReach(this, this.cur.whisper);
@@ -585,6 +592,7 @@ export class Partner {
     }
   }
   smallTalk() {
+    if (this.talk.chat()) return;
     const t = (G.game && G.game.playT) || 0, L = G.player ? Math.round(G.player.pos.y / 4) : 0;
     // what it talks about depends on where it actually is: nothing about 'in here' while you're both outside
     const z = this.zone;
@@ -2441,7 +2449,7 @@ export class Partner {
     }
     // a friend, not a dog: it notices what you do. You picked something up
     const n = G.invOrder ? G.invOrder.length : 0;
-    if (this.invN !== undefined && n > this.invN && this.tense < 0.5 && Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) < 9) this.say('goodFind');
+    if (this.invN !== undefined && n > this.invN && this.tense < 0.5 && Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) < 9 && !(this.talk.near && this.talk.found(G.invOrder[n - 1]))) this.say('goodFind');
     this.invN = n;
     // you tried a door and it was locked
     this.hintT = (this.hintT || 0) - 0.15;
@@ -2492,9 +2500,8 @@ export class Partner {
         if (withYou && d < 5) { this.say('breath'); this.proT = 40; }
         else if (this.mode === 'follow' && d > 5 && d < 16 && this.speed > 1.5 && p.speed > 2.6 && this.zone && this.zone.kind === p.zone.kind && Math.abs(this.pos.y - p.pos.y) < 1.5) { this.say('slowUp'); this.proT = 40; }
       }
-      // and now and then, just talk
-      if (this.proT <= -40) { this.say(this.zone && this.zone.kind === 'outside' ? 'outside' : 'chat'); this.proT = 60 + Math.random() * 60; }
     }
+    this.talk.think(); // and what he has to say for himself (clydetalk.js)
     // you've stood still a long while
     this.stillSaidT -= 0.15;
     if (p.stillT > 75 && this.stillSaidT <= 0 && this.tense < 0.3 && !this.cur) { this.say('still'); this.stillSaidT = 200; }
