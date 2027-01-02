@@ -9,6 +9,7 @@
 //            the load drags her down and it trips
 //   STOP     stops her
 // None of it can be got wrong for good: the worst is cranking her again. The building goes on round you the whole time.
+import { outlineOn } from '../game/outline.js';
 import * as THREE from 'three';
 import { G } from '../game/state.js';
 import { M } from '../render/materials.js';
@@ -23,7 +24,7 @@ import { clamp, damp, lerp } from '../util.js';
 
 const HZ = [57, 63], NEED = 6, PULLS = 6; // the green, how long it has to be held there (s), and full pulls to prime it
 
-export function controlCabinet(floor, B, g, needle) {
+export function controlCabinet(floor, B, g, needle, set) {
   const FX = 32.15; // its face; you stand to the west of it
   const gen = floor.gen = { primes: 0, running: false, fuel: 0, st: 0, p: 0, hz: 0, good: 0, thr: 0 };
   B.box('steel_dark', 32.45, 0, 5, 0.64, 0.08, 0.99); // plinth
@@ -226,7 +227,8 @@ export function controlCabinet(floor, B, g, needle) {
     work(dt, press, away) { if (gen.st >= 4) gen.doneT = (gen.doneT || 0) + dt; work(dt, away); panel.shake = Math.max(panel.shake, shake); shake = 0; },
     done: () => gen.st >= 4 && gen.doneT > 1.7,
   });
-  floor.interact({ pos: new THREE.Vector3(FX - 0.02, floor.y + 1.25, 5), radius: 0.42, reach: 1.9, verb: 'Start the generator', enabled: () => !G.flag('power') && gen.st < 4 && !panel.open, use: panel.enter });
+  // (the generator: the machine and the cabinet you work it from)
+  floor.interact({ hlObj: [outlineOn(floor.group, [[32.45, 0, 5, 0.64, 1.7, 0.97]]), set], pos: new THREE.Vector3(FX - 0.02, floor.y + 1.25, 5), radius: 0.42, reach: 1.9, verb: 'Start the generator', enabled: () => !G.flag('power') && gen.st < 4 && !panel.open, use: panel.enter });
   floor.updaters.push((dt) => {
     if (!panel.tick(dt)) {
       work(dt, true);

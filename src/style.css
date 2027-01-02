@@ -75,12 +75,6 @@ body.touch #hotbar { pointer-events: auto; }
 #usePrompt .lbl { font-size: calc(16px * var(--ui)); color: #efe6cc; background: rgba(8,7,6,.55); padding: calc(4px * var(--ui)) calc(9px * var(--ui)); border-radius: calc(5px * var(--ui)); white-space: nowrap; text-shadow: 0 0 calc(3px * var(--ui)) #000; }
 #usePrompt.touchy .key { display: none; }
 /* things with no shape to outline get its corners marked instead */
-#useFrame { position: absolute; left: 0; top: 0; opacity: 0; will-change: transform, opacity; }
-#useFrame i { position: absolute; width: calc(12px * var(--ui)); height: calc(12px * var(--ui)); border: 0 solid #f3e5ab; filter: drop-shadow(0 0 calc(3px * var(--ui)) rgba(0,0,0,.9)); }
-#useFrame i:nth-child(1) { left: 0; top: 0; border-left-width: calc(2.5px * var(--ui)); border-top-width: calc(2.5px * var(--ui)); }
-#useFrame i:nth-child(2) { right: 0; top: 0; border-right-width: calc(2.5px * var(--ui)); border-top-width: calc(2.5px * var(--ui)); }
-#useFrame i:nth-child(3) { left: 0; bottom: 0; border-left-width: calc(2.5px * var(--ui)); border-bottom-width: calc(2.5px * var(--ui)); }
-#useFrame i:nth-child(4) { right: 0; bottom: 0; border-right-width: calc(2.5px * var(--ui)); border-bottom-width: calc(2.5px * var(--ui)); }
 /* the runner by the stamina bar: amber when sprint is running low, red and pulsing while it's spent */
 #stamIcon { position: absolute; left: calc(50% - min(22vw, calc(290px * var(--ui))) - calc(34px * var(--ui))); bottom: calc(calc(98px * var(--ui)) + env(safe-area-inset-bottom)); width: calc(26px * var(--ui)); height: calc(26px * var(--ui)); opacity: 0; transition: opacity .6s; }
 #stamIcon svg { width: 100%; height: 100%; fill: none; stroke: #f3e5ab; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; transition: stroke .3s; }
@@ -382,10 +376,10 @@ body.touch .pwheel.show { z-index: 9; touch-action: none; }
 body.touch #paper { width: min(calc(560px * var(--ui)), 86vw); padding: calc(26px * var(--ui)) calc(30px * var(--ui)); font-size: calc(13.5px * var(--ui)); max-height: 88vh; overflow-y: auto; }
 
 /* ---------- at work done by hand (handson.js) ---------- */
-body.working #hotbar, body.working #hotName, body.working #stam, body.working #stamIcon, body.working #usePrompt, body.working #useFrame, body.working #reticle, body.working #crouchInd { opacity: 0 !important; pointer-events: none !important; }
+body.working #hotbar, body.working #hotName, body.working #stam, body.working #stamIcon, body.working #usePrompt, body.working #reticle, body.working #crouchInd { opacity: 0 !important; pointer-events: none !important; }
 /* shut in a hiding place: nothing on the screen but what you can see through the gap (and the way out) */
 #task { transition: opacity .5s; }
-body.hid #task, body.hid #hotbar, body.hid #hotName, body.hid #stam, body.hid #stamIcon, body.hid #crouchInd, body.hid #reticle, body.hid #useFrame { opacity: 0 !important; }
+body.hid #task, body.hid #hotbar, body.hid #hotName, body.hid #stam, body.hid #stamIcon, body.hid #crouchInd, body.hid #reticle { opacity: 0 !important; }
 body.hid #joy, body.hid .tb:not(#tbPause):not(#tbUse) { display: none !important; }
 body.working #joy, body.working .tb:not(#tbPause) { display: none !important; }
 /* off it: a red X at its top right corner, like any window's (placed by ui.js, workX) */

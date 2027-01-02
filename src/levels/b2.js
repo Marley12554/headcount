@@ -295,7 +295,7 @@ export const b2 = {
 
     // ---------------- generator room ----------------
     // its door had no sign, so it read as one more plant-room door; a plate over it on the corridor side
-    generatorSet(B, g, H);
+    const genSet = generatorSet(B, g, H); floor.group.add(genSet);
     // day tank and gauge
     // (in the corner, on a pad, out of the way of the set and of anyone working on it; it used to stand out on the floor)
     const DX = 46.5, DZ = 11.5; B.box('curb', 46.5, 0, 11.5, 1.75, 0.1, 1.75); B.cyl('painted_metal', DX, 0.9, DZ, 0.7, 0.7, 1.6, 32); for (const y of [0.13, 1.67]) B.cyl('steel_dark', DX, y, DZ, 0.715, 0.715, 0.05, 32);
@@ -311,7 +311,7 @@ export const b2 = {
     pipeRun(B, 'pipe_yellow', [[46.7, 1.7, 11.7], [46.7, 2.95, 11.7], [32.2, 2.95, 11.7], [32.2, 2.95, 12.7]], 0.045); pipeHangers(B, [46.7, 2.95, 11.7], [32.2, 2.95, 11.7], 0.045, H, { step: 2.8, from: 1.5 });
     pipeLabel(B, 'FUEL SUPPLY ▶ DAY TANK', 38, 2.95, 11.7, Math.PI, { w: 0.9, r: 0.045 });
     // its control cabinet, and starting it (genpanel.js)
-    const gen = controlCabinet(floor, B, g, needle);
+    const gen = controlCabinet(floor, B, g, needle, genSet);
     // transfer switch cabinet and conduit
     B.box('painted_metal', 31, 0.4, 0.95, 1.6, 1.9, 0.7); g.rasterBox(30.2, 0.6, 31.8, 1.3, 2.3);
     sign(B, 'AUTOMATIC TRANSFER SWITCH', 31, 2.05, 1.31, 0, 1.0, 0.1, { bg: '#c9a227', fg: '#111' });
@@ -356,14 +356,15 @@ export const b2 = {
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.017, 10, 40), M('pipe_red')); wheel.add(rim);
     for (let k = 0; k < 3; k++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.3, 0.02), M('pipe_red')); sp.rotation.z = (k / 3) * Math.PI; wheel.add(sp); }
     floor.group.add(mount);
-    B.box('pipe_yellow', VX, VY - 0.1, VZ, 0.12, 0.2, 0.16);
+    const tapV = B.tap(); B.box('pipe_yellow', VX, VY - 0.1, VZ, 0.12, 0.2, 0.16);
     B.cyl('steel', VX - 0.125, VY, VZ, 0.015, 0.015, 0.15, 8, 0, 0, Math.PI / 2); // stem out to the wheel
+    const valveBody = tapV(floor.group);
     sign(B, 'FUEL SUPPLY VALVE · NORMALLY OPEN', TX - TR - 0.02, 1.0, TZ + 0.12, -Math.PI / 2, 0.55, 0.06, { bg: '#e6e0cc', fg: '#111', font: 'bold 18px Arial' });
     B.box('steel_dark', VX - 0.05, VY - 0.27, VZ + 0.115, 0.02, 0.18, 0.07); // tag, wired to the valve body
     let turnS = 0;
     keep('b2.valve', { save: () => null, load() {}, after: () => { if (G.flag('fuelValve')) wheel.rotation.z = Math.PI * 3; } });
     floor.interact({
-      pos: new THREE.Vector3(WX, floor.y + VY, VZ), radius: 0.3, reach: 1.9, verb: 'Turn the valve',
+      pos: new THREE.Vector3(WX, floor.y + VY, VZ), radius: 0.3, reach: 1.9, verb: 'Turn the valve', hlObj: [mount, valveBody],
       enabled: () => !G.flag('fuelValve'),
       hold: 2.4,
       onHoldStart() { turnS = 0; },

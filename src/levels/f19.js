@@ -1,6 +1,7 @@
 // 19: Executive. Carpet, walnut and glass. Every office looks onto the corridor and the corridor looks into
 // every office. Haverly's corner office is the only room with solid walls, and the only one with a light on when you first see the place from the road (world/litroom.js).
 import { chairPads, armPad, castor, lounger, thrownOver, heap, hungCoat } from '../world/soft.js';
+import { outlineOn } from '../game/outline.js';
 import { EXEC, floorName } from '../world/tower.js';
 import * as THREE from 'three';
 import { keyMat, plateMat } from '../game/keycolors.js';
@@ -579,7 +580,7 @@ function drawerSetup(floor, B, dx, dz) {
   const _w = new THREE.Vector3();
   floor.interact({
     pos: () => { front.getWorldPosition(_w); return _w.clone(); }, verb: () => (ST.drawerOpen ? 'Close' : 'Open'), radius: 0.2, reach: 1.7, looseAim: true,
-    enabled: () => !ST.busy,
+    hlObj: () => (grp.position.z < dz - 0.45 ? [front, pull, box] : [front, pull]), enabled: () => !ST.busy,
     use() {
       ST.busy = true;
       const open = !ST.drawerOpen;
@@ -639,7 +640,7 @@ function consoleSetup(floor, scr) {
   });
   const pos = new THREE.Vector3(42.35, y + 1.03, 2.5);
   floor.interact({
-    pos, radius: 0.28, reach: 1.7,
+    pos, radius: 0.28, reach: 1.7, hlObj: outlineOn(floor.group, [[42.35, 0.87, 2.565, 0.53, 0.32, 0.03], [42.35, 0.756, 2.6, 0.06, 0.13, 0.03], [42.35, 0.756, 2.62, 0.22, 0.016, 0.16], [42.3, 0.758, 2.32, 0.44, 0.02, 0.14]]),
     enabled: () => G.flag('power') && !ST.busy && ST.console !== 'offd',
     use() {
       const at = { x: pos.x, y: pos.y, z: pos.z };
@@ -694,7 +695,7 @@ function anteroom(floor, B, g, r) {
   const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.012, 12), new THREE.MeshStandardMaterial({ color: 0x8a1410, roughness: 0.5 }));
   btn.position.set(bx + 0.046, 0.68, bz); btn.rotation.z = Math.PI / 2; floor.group.add(btn);
   floor.interact({
-    pos: new THREE.Vector3(bx + 0.04, y + 0.64, bz), radius: 0.16, reach: 1.7, looseAim: true,
+    pos: new THREE.Vector3(bx + 0.04, y + 0.64, bz), radius: 0.16, reach: 1.7, looseAim: true, hlObj: [btn, outlineOn(floor.group, [[bx, 0.65, bz, 0.08, 0.06, 0.1]])],
     enabled: () => !ST.pressing,
     use() {
       ST.pressing = true;

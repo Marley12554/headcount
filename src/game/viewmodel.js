@@ -325,5 +325,6 @@ export class Viewmodel {
     r.clearDepth();
     r.render(this.scene, cam);
     r.autoClear = ac;
+    return true;
   }
 }

@@ -74,7 +74,7 @@ export function makeWay(ext) {
   let from = w.ajar, rattle = 0;
   const pos = () => new THREE.Vector3(47.72, w.y + 0.95, Math.max(w.z0 + 0.4, Math.min(w.z1 - 0.4, G.player.pos.z))); // (anywhere along it)
   G.interact.add({
-    pos, radius: 0.95, reach: 2.2, hold: 1.7, noOcclusion: true, verb: 'Lift',
+    pos, radius: 0.95, reach: 2.2, hold: 1.7, noOcclusion: true, verb: 'Lift', framed: true, hlObj: () => { const q = w.meshes.find((m) => m.x > 47.55); return q && [q.mesh, q.bar, q.grip]; }, // (all of it, this side's)
     zoneTest: (z) => !!z && z.kind === 'outside', enabled: () => !w.shut && !w.open && w.target < 1,
     onHoldStart() { from = w.k; rattle = 0; G.audio.play('clack', { pos: pos(), vol: 0.7 }); },
     onHold(k, dt) {

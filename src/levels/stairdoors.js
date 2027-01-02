@@ -1,4 +1,5 @@
 // The stair doors' rules per level, for each stairwell, and the chain on the roof's.
+import { outline } from '../game/outline.js';
 import { BASEMENT, PEOPLE, EXEC, ROOF } from '../world/tower.js';
 import * as THREE from 'three';
 import { Builder } from '../world/builder.js';
@@ -66,6 +67,7 @@ export function westExit(stair) {
   m.map.repeat.set(1.26 / 0.8, 2.3 / 0.8);
   const sh = stair.exitShutter = new THREE.Mesh(new THREE.PlaneGeometry(1.26, 2.3), m);
   sh.position.set(wx - 0.11, 1.15, zc); sh.rotation.y = -Math.PI / 2; sh.visible = false; stair.group.add(sh);
-  const at = new THREE.Vector3(T.X(wx - 0.12), 1.05, T.Z(zc)), it = { pos: at, radius: 0.4, reach: 1.6, anyZone: true, enabled: () => !!G.flag('sealed'), use() { G.audio.play('rattle', { pos: at, vol: 0.7 }); G.noise(at.x, 0, at.z, 8, 'rattle'); } };
+  const outer = outline([[0.37, 0, T.Z(zc), 0.07, 2.1, 1.04]]); stair.group.parent ? stair.group.parent.add(outer) : 0; // (the same door from the yard, where there's no shutter)
+  const at = new THREE.Vector3(T.X(wx - 0.12), 1.05, T.Z(zc)), it = { pos: at, radius: 0.4, reach: 1.6, anyZone: true, framed: true, hlObj: () => (G.player.pos.x < 0.5 ? outer : sh), enabled: () => !!G.flag('sealed'), use() { G.audio.play('rattle', { pos: at, vol: 0.7 }); G.noise(at.x, 0, at.z, 8, 'rattle'); } };
   G.interact.add(it);
 }

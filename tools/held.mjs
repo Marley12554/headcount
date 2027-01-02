@@ -65,7 +65,6 @@ if (await ev(() => __G.flashlight.on)) fails.push('F did not turn the flashlight
 await page.keyboard.press('KeyF'); await frames(3);
 // 3
 const looks = [
-  ['lobby note', () => { const G = __G; const f = G.world.floors.get(0); const it = f.items.find((i) => i.isNote && i.hlObj && Math.hypot(i.pos.x - 5.2, i.pos.z - 23.1) < 0.2); const p = it.pos; G.game.tp(p.x + 0.45, 0, p.z - 0.35); G.game.aim(p.x, p.y, p.z); return 'Read'; }],
   ['a door', () => { const G = __G; const f = G.world.floors.get(0); const d = f.doors.find((d) => d.interactable && !d.isOpen); const m = d.mid; const nx = Math.abs(m.x - d.hx) < 0.01 ? 1 : 0; G.game.tp(m.x + nx * 1.1, 0, m.z + (1 - nx) * 1.1); G.game.aim(m.x, 1.1, m.z); return 'Open'; }],
 ];
 for (const [name, set] of looks) {

@@ -21,7 +21,8 @@ import { mulberry32, clamp, easeInOut } from '../util.js';
 import { boarded, brokenOut } from './patch.js';
 import { STAIRS } from '../world/mapdraw.js';
 import { lockerHide, cupboardHide, wardrobeHide } from './hideouts.js';
-import { hide, outline } from '../game/hiding.js';
+import { hide } from '../game/hiding.js';
+import { outline } from '../game/outline.js';
 
 const FN = 0, FS = Math.PI, FE = -Math.PI / 2, FW = Math.PI / 2;
 const H = 3.2;

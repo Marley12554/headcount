@@ -103,7 +103,10 @@ export function jamDoor(floor, g, st) {
   };
   // (how far the door swings is worked out with this moved clear, before any run's put back: it's locked till then, and a door saved wide
   // open has to come back wide open)
-  const hook = () => { const d = door(); if (!d || hooked) return; hooked = true; g.clearBox(...SHUT); block(FREE); d.limitSwingSide(g, st.out); g.clearBox(...FREE); block(SHUT); d.onGive = () => jam.knock(); d.onPush = (side) => jam.push(side); };
+  const hook = () => { const d = door(); if (!d || hooked) return; hooked = true; g.clearBox(...SHUT); block(FREE); d.limitSwingSide(g, st.out); g.clearBox(...FREE); block(SHUT); d.onGive = () => jam.knock(); d.onPush = (side) => jam.push(side);
+    // from the floor it's the cabinet you've got your shoulder to, not the door behind it
+    const atIt = () => !jam.off && Math.sign(G.player.pos.x - st.doorX) === st.out;
+    if (d.interactable) { d.interactable.hlObj = () => (atIt() ? it : d.pivot); const was = d.verb; d.verb = () => (atIt() ? 'Push' : was ? was() : null); } };
   floor.updaters.push((dt) => { // (the stairwells are built after the floors)
     if (!hooked) hook(); if (jam.off) return;
     if (tip === want && !rock) return;

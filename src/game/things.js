@@ -47,7 +47,7 @@ export function note(floor, id, x, y, z, { ry = 0, flat = true, kind, w = 0.21, 
   // the sheet's shape again, never drawn in the world: what gets the outline when you look at it
   let proxy = null;
   if (mesh) {
-    proxy = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+    proxy = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.008), mat);
     proxy.rotation.order = 'YXZ';
     if (flat) { proxy.position.set(x, y + 0.004, z); proxy.rotation.set(-Math.PI / 2 + tilt, ry, 0); } else { proxy.position.set(x, y, z); proxy.rotation.set(0, ry, 0); }
     proxy.visible = false; proxy.userData.hlProxy = true;

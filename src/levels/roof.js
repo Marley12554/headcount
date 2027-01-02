@@ -1,5 +1,6 @@
 // Roof. Wind, rain, plant equipment and the drop. The building maintenance unit (BMU) is parked over
 // Haverly's corner: key switch, slew the jib out over the parapet, open the gate, ride the cradle down the face.
+import { outlineOn, standIn } from '../game/outline.js';
 import { ROOF, ROOF_Y } from '../world/tower.js';
 import * as THREE from 'three';
 import { keyMat, plateMat } from '../game/keycolors.js';
@@ -125,7 +126,7 @@ function buildParapet(floor, B, g) {
   const latch = new THREE.Vector3(40.0, floor.y + 0.95, 0.5);
   floor.interact({
     pos: () => { const a = gate.rotation.y; return latch.set(38.9 + Math.cos(a) * 0.75, floor.y + 0.8, 0.69 - Math.sin(a) * 0.75); },
-    radius: 0.36, noOcclusion: true, // (the whole of the gate, from right up against it too)
+    hlObj: gate, framed: true, radius: 0.36, noOcclusion: true, // (the whole of the gate, from right up against it too)
     reach: 1.9, looseAim: true,
     enabled: () => !ST.gateBusy && !ST.riding, verb: () => (ST.gateOpen ? 'Close' : 'Open'),
     use: () => {
@@ -281,7 +282,7 @@ function buildBulkhead(floor, B, g) {
   B.box('door_steel', 29.635, 0, 15.5, 0.05, 2.1, 0.95);
   B.box('steel', 29.68, 1.0, 15.85, 0.05, 0.04, 0.14);
   sign(B, 'ELEVATOR MACHINE ROOM', 29.662, 1.62, 15.5, FW, 0.5, 0.1, { bg: '#d8d3c2', fg: '#1a1a1a', font: 'bold 22px Arial', grime: 0.5 });
-  floor.interact({ pos: new THREE.Vector3(29.7, floor.y + 1.0, 15.85), radius: 0.18, reach: 1.8, use: () => { G.audio.play('locked', { pos: { x: 29.5, y: floor.y + 1, z: 15.8 }, vol: 0.8 }); G.audio.play('rattle', { pos: { x: 29.5, y: floor.y + 1, z: 15.8 }, vol: 0.3, delay: 0.05 }); } });
+  floor.interact({ hlObj: outlineOn(floor.group, [[29.635, 0, 15.5, 0.06, 2.1, 0.95]]), pos: new THREE.Vector3(29.7, floor.y + 1.0, 15.85), radius: 0.18, reach: 1.8, use: () => { G.audio.play('locked', { pos: { x: 29.5, y: floor.y + 1, z: 15.8 }, vol: 0.8 }); G.audio.play('rattle', { pos: { x: 29.5, y: floor.y + 1, z: 15.8 }, vol: 0.3, delay: 0.05 }); } });
   // cable tray on the north face
   B.box('tray', 24, 2.6, 13.24, 11, 0.06, 0.3);
   for (let x = 19; x < 30; x += 1.5) B.box('steel', x, 2.66, 13.38, 0.03, 0.4, 0.03);
@@ -443,7 +444,7 @@ function buildBMU(floor, B, g) {
   // ---- interactions on the panel ----
   let jig = 0;
   floor.interact({
-    pos: new THREE.Vector3(px - 0.19, Y + 1.1, BZ + 0.12), radius: 0.09, reach: 1.7, looseAim: true, keyFor: () => 'bmukey',
+    pos: new THREE.Vector3(px - 0.19, Y + 1.1, BZ + 0.12), radius: 0.09, reach: 1.7, looseAim: true, keyFor: () => 'bmukey', hlObj: [outlineOn(floor.group, [[px - 0.176, 1.04, BZ + 0.12, 0.012, 0.12, 0.12]]), ksw],
     enabled: () => !ST.on,
     use: () => {
       const at = { x: px - 0.2, y: Y + 1.1, z: BZ + 0.12 };
@@ -487,11 +488,12 @@ function buildBMU(floor, B, g) {
   floor.interact({
     pos: new THREE.Vector3(BX, Y + 0.7, -0.25), radius: 0.6, reach: 2.2, noOcclusion: true,
     enabled: () => ST.deployed && ST.gateOpen && !ST.riding && !ST.landed && !ST.slewing,
-    verb: 'Get on', use: () => board(floor),
+    verb: 'Get on', hlObj: plat, use: () => board(floor),
   });
   // pendant buttons
   const _w = new THREE.Vector3();
   const btn = (yy) => () => { pend.updateWorldMatrix(true, false); return _w.set(-0.03, yy, 0.031).applyMatrix4(pend.matrixWorld); };
+  const knob = (yy) => { const m = standIn(new THREE.CylinderGeometry(0.022, 0.022, 0.016, 20), pend); m.position.set(-0.05, yy, 0.033); m.rotation.x = Math.PI / 2; return m; }; // (the one button, not the box)
   let hoist = null;
   const hoistPos = () => { plat.updateWorldMatrix(true, false); return _w.set(0, 1.0, 0).applyMatrix4(plat.matrixWorld).clone(); };
   const top = () => (ST.away ? AWAY : ROOF_Y);
@@ -518,20 +520,20 @@ function buildBMU(floor, B, g) {
     },
     use: () => {},
   });
-  floor.interact({ ...press(-1), pos: btn(PEND_DOWN) });
-  floor.interact({ ...press(1), pos: btn(PEND_UP) });
+  floor.interact({ ...press(-1), pos: btn(PEND_DOWN), hlObj: knob(PEND_DOWN) });
+  floor.interact({ ...press(1), pos: btn(PEND_UP), hlObj: knob(PEND_UP) });
   // back onto the roof, if you lose your nerve at the top
   floor.interact({
     pos: new THREE.Vector3(BX, Y + 0.9, 0.55), radius: 0.5, reach: 1.6, anyLevel: true, noOcclusion: true,
     enabled: () => ST.riding && ST.py > ROOF_Y - 0.02 && !ST.dir && !ST.stepping,
-    verb: 'Step back', use: () => unboard(floor),
+    verb: 'Step back', hlObj: ST.gateMesh, use: () => unboard(floor),
   });
   // step off at the bottom: over the street-side rail
   floor.interact({
     pos: () => { plat.updateWorldMatrix(true, false); return _w.set(0, 0.95, 0.42).applyMatrix4(plat.matrixWorld); },
     radius: 0.55, reach: 1.6, anyLevel: true, noOcclusion: true,
     enabled: () => ST.riding && ST.landed && !ST.stepping,
-    verb: 'Get off', use: () => stepOff(floor),
+    verb: 'Get off', hlObj: outlineOn(plat, [[0, 0, 0.39, 2.4, 1.105, 0.05]]), use: () => stepOff(floor), // (the rail you go over)
   });
 
   // ---- the gondola zone: the player stands on the platform while it moves ----

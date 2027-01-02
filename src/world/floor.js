@@ -125,6 +125,8 @@ export class Floor {
     this.windows();
     this.sheets();
     yield;
+    // anything you can use that nobody gave a shape for the line round it: what's there
+    for (const it of this.items) if (!it.hlObj && !it.door && !it.group && typeof it.pos === 'object') it.hlObj = B.around(it.pos.x, it.pos.y - this.y, it.pos.z, it.radius || 0.3, this.group);
     B.finish(this.group);
     yield;
     g.buildNav(0.3);

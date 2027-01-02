@@ -2,6 +2,7 @@
 // Service corridor along the front, kitchen and staff cafe in the middle, a back hall behind them, lockers in the
 // corner by Stair B, and a cross hall at each end, so there's always a second way round.
 import { stackChair } from '../world/soft.js';
+import { outlineOn } from '../game/outline.js';
 import { floorDrain } from '../world/drain.js';
 import { FLOORS_WORD, ROOF as TOP_STOREYS } from '../world/tower.js';
 import * as THREE from 'three';
@@ -230,7 +231,7 @@ function backDoor(floor, B, g) {
   B.box('steel_dark', x - 0.11, 2.3, z, 0.2, 0.2, 1.36); // the shutter's housing
   P.exitSign(B, x - 0.025, 2.72, z, Math.PI / 2); exitFixture(floor, x - 0.4, 2.6, z);
   const at = { x: x - 0.12, y: 1.05, z };
-  floor.interact({ pos: new THREE.Vector3(at.x, at.y, at.z), radius: 0.4, reach: 1.6, use() { G.audio.play('rattle', { pos: at, vol: 0.7 }); G.noise(at.x, 0, at.z, 8, 'rattle'); } });
+  floor.backDoorItem = floor.interact({ framed: true, hlObj: outlineOn(floor.group, [[x + 0.115, 0, z, 0.3, 2.1, 1.04], [x - 0.07, 0.96, z, 0.05, 0.08, 0.84]]), pos: new THREE.Vector3(at.x, at.y, at.z), radius: 0.4, reach: 1.6, use() { G.audio.play('rattle', { pos: at, vol: 0.7 }); G.noise(at.x, 0, at.z, 8, 'rattle'); } });
 }
 
 // ---------- what hangs on the lobby's walls ----------

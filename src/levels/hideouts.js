@@ -4,7 +4,8 @@
 import { hungCoat } from '../world/soft.js';
 import * as THREE from 'three';
 import { Builder } from '../world/builder.js';
-import { HIDING, hide, outline } from '../game/hiding.js';
+import { HIDING, hide } from '../game/hiding.js';
+import { outline } from '../game/outline.js';
 import { foot, wallReg } from '../world/props.js';
 import { gripOn } from '../game/hidemoves.js';
 import { Floor } from '../world/floor.js';
@@ -58,7 +59,7 @@ export function boxHide(floor, B, g, o) {
     const pv = new THREE.Group(); pv.position.set(-q * (w / 2 - 0.006), base + 0.004, -H2 - t / 2 + front); const LB = new Builder();
     leaf(LB, { w: lw, h: dh, t, dir: q, mat, vent: vent && { ...vent, v0: vent.y0 - base, v1: vent.y1 - base }, slots: slots.map((k) => ({ ...k, v0: k.y0 - base, v1: k.y1 - base })), handle, trim });
     if (o.leafExtra) o.leafExtra(LB, q, lw, dh);
-    LB.finish(pv); root.add(pv); leaves.push([pv, q]);
+    LB.finish(pv); outline([[q * lw / 2, 0, 0, lw, dh, t]], pv); root.add(pv); leaves.push([pv, q]); // (the outline takes the leaf whole, not the gaps in its vents)
   }
   // the inside of a door, its handle: not drawn from across the building
   const small = []; for (const [pv] of leaves) pv.traverse((m) => { if (m.isMesh && m.material === M('hide_in')) { m.castShadow = false; small.push(m); } else if (m.isMesh && handle && m.material === M(handle) && handle !== mat) small.push(m); });

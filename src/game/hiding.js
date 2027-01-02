@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { G } from './state.js';
 import { input } from './input.js';
 import { emit } from './events.js';
+import { outline } from './outline.js';
 import { keep } from './save.js';
 import { wayIn, wayOut, stow } from './hidemoves.js';
 import { clamp, lerp, damp, smooth, angDiff } from '../util.js';
@@ -39,12 +40,6 @@ export function hide(floor, s) {
     use: () => enter(s),
   });
   return s;
-}
-// what gets the line round it: the whole piece, as plain boxes [x, y (its bottom), z, w, h, d, tilt], never drawn but for that
-const UNIT = new THREE.BoxGeometry(1, 1, 1), PM = new THREE.MeshBasicMaterial();
-export function outline(boxes, root = new THREE.Group()) {
-  for (const [x, y, z, w, h, d, rx = 0] of boxes) { const m = new THREE.Mesh(UNIT, PM); m.position.set(x, y + h / 2, z); m.scale.set(w, h, d); m.rotation.x = rx; m.visible = false; m.userData.hlProxy = true; root.add(m); }
-  return root;
 }
 // near enough, and on the side you get in from, with nothing between you and there (a partition you can see over is still in the way)
 function near(s) {

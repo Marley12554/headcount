@@ -52,6 +52,7 @@ export class Interact {
         const hit = G.world.raycast(eye, fwd, Math.max(0.05, tca - it.radius * 0.5));
         if (hit && hit.t < tca - it.radius - 0.05) continue;
         if (!it.throughGlass && G.world.glassBlocks(eye, pos)) continue;
+        if (G.world.wallBlocks(eye, pos)) continue; // (something hung on the other side of the wall you're looking at)
       }
       // what the crosshair is most nearly on wins, not whichever invisible sphere is nearest the eye
       const score = Math.sqrt(Math.max(0, d2)) + 0.15 * tHit;

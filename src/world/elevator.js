@@ -125,7 +125,7 @@ export class Elevator {
       this.buttons.push(btn);
       this.items.push({
         pos: () => m.getWorldPosition(new THREE.Vector3()), radius: 0.075, reach: 1.5, noOcclusion: true, verb: () => `Press ${floorName(btn.L)}`, // (the nearest to the crosshair wins: a thumb needn't be dead on)
-        zoneTest: inCar,
+        zoneTest: inCar, hlObj: m,
         use: () => this.press(btn),
         keyFor: () => (CARD.includes(L) && G.flag('power') ? 'card2' : null),
       });
@@ -133,7 +133,7 @@ export class Elevator {
     // doors open, doors shut
     this.dbtns = [true, false].map((open, i) => {
       const { m, mat } = knob(i, DY), b = { open, mesh: m, mat, lit: 0 };
-      this.items.push({ pos: () => m.getWorldPosition(new THREE.Vector3()), radius: 0.075, reach: 1.5, noOcclusion: true, verb: open ? 'Open doors' : 'Close doors', zoneTest: inCar, use: () => this.pressDoor(b) });
+      this.items.push({ pos: () => m.getWorldPosition(new THREE.Vector3()), radius: 0.075, reach: 1.5, noOcclusion: true, verb: open ? 'Open doors' : 'Close doors', zoneTest: inCar, hlObj: m, use: () => this.pressDoor(b) });
       return b;
     });
     // car indicator above door inside
@@ -220,7 +220,7 @@ export class Elevator {
     });
     floor.grid.shaftOpen = (sx, sz) => self.level === L && !self.moving && self.doorT > 0.1 && sx >= 23 * 5 && sx < 26 * 5;
     this.items.push({
-      pos: new THREE.Vector3(CALL, y + 1.1, 13.33), radius: 0.13, reach: 1.7, level: L,
+      pos: new THREE.Vector3(CALL, y + 1.1, 13.33), radius: 0.13, reach: 1.7, level: L, hlObj: cb,
       use: () => this.call(L, land),
     });
   }

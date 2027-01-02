@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { M } from '../render/materials.js';
+import { standIn } from '../game/outline.js';
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -23,6 +24,10 @@ function unitBox() { if (!boxCache.has('b')) boxCache.set('b', new THREE.BoxGeom
 // Outdoors, where you look from much further away and the depth buffer is coarser, the exterior's builders use
 // four steps of 1.2 mm (zstep, zsteps)
 let inflN = 0;
+function solid(list, group) {
+  const geo = mergeGeometries(list.map((g) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', (g.index ? g.toNonIndexed() : g).attributes.position.clone()); return q; }), false);
+  return standIn(geo, group);
+}
 
 export class Builder {
   static trace = (typeof location !== 'undefined' && /[?&]trace\b/.test(location.search)) ? [] : null;
@@ -48,6 +53,7 @@ export class Builder {
     // strip extra attributes to keep merge compatible
     for (const k of Object.keys(g2.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g2.deleteAttribute(k);
     arr.push(g2.index ? g2 : g2);
+    if (this.taps) for (const t of this.taps) t.push(g2);
     if (Builder.trace) {
       // debug (?trace): remember where every piece came from, so an audit hit can be traced to its source
       g2.computeBoundingBox(); const bb = g2.boundingBox;
@@ -64,6 +70,18 @@ export class Builder {
       pl.push(rec);
     }
     return this;
+  }
+  // the same pieces again as one plain shape, for the line round what you can use (game/outline.js): everything added between this and
+  // calling what it gives back, which puts the shape in a group
+  tap() {
+    const t = []; (this.taps || (this.taps = [])).push(t);
+    return (group) => { this.taps.splice(this.taps.indexOf(t), 1); return solid(t, group); };
+  }
+  // and for something nobody has said the shape of: the small pieces round where you aim at it
+  around(x, y, z, r, group) {
+    const b = new THREE.Box3(), c = new THREE.Vector3(), q = new THREE.Vector3(), L = [];
+    for (const [, arr] of this.parts) for (const g of arr) { g.computeBoundingBox(); b.copy(g.boundingBox); b.getCenter(c); b.getSize(q); if (c.distanceTo(q.clone().set(x, y, z)) < r * 1.15 && Math.max(q.x, q.y, q.z) < r * 3 + 0.3) L.push(g); }
+    return L.length ? solid(L, group) : null;
   }
   // box centered at x, bottom at y (y = bottom), size w(x), h(y), d(z)
   box(mat, x, y, z, w, h, d, ry = 0, rx = 0, rz = 0, uvScale = 0) {

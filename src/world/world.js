@@ -262,6 +262,10 @@ export class World {
     const f = zone.floor;
     return f.grid.glassSeg(a.x, a.y - f.y, a.z, b.x, b.y - f.y, b.z);
   }
+  wallBlocks(a, b) {
+    const zone = G.player && G.player.zone; if (!zone || zone.kind !== 'floor') return false;
+    const f = zone.floor; return f.grid.wallSeg(a.x, a.y - f.y, a.z, b.x, b.y - f.y, b.z);
+  }
   raycast(o, d, maxT = 30, skip = null) {
     const zone = G.player && G.player.zone;
     const k = zone ? zone.kind : 'outside';

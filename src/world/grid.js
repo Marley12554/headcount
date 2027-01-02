@@ -399,6 +399,17 @@ export class FloorGrid {
     return { t: best, nx, ny, nz };
   }
 
+  // is there a wall (or a thing as tall) standing between a and b? One b is set into, or hangs on, isn't between
+  wallSeg(ax, ay, az, bx, by, bz) {
+    const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / 0.04)); let run = false;
+    for (let i = 1; i <= n; i++) {
+      const u = i / n, sx = Math.floor((ax + (bx - ax) * u) * SUB), sz = Math.floor((az + (bz - az) * u) * SUB), y = ay + (by - ay) * u; if (!this.in(sx, sz)) { if (run) return true; continue; }
+      const j = this.si(sx, sz), lo = this.k[j] === K.LOW ? this.lo0[j] : this.ol0[j], on = this.oh0[j] - lo > 1.9 && y > lo && y < this.oh0[j];
+      if (run && !on) return true; run = on;
+    }
+    return false;
+  }
+
   // ---------- navigation ----------
   buildNav(radius = 0.3) {
     this.navN = (this.navN || 0) + 1;

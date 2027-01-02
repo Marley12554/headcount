@@ -1,5 +1,6 @@
 // Ground floor: atrium, security office, mail room, café, service hall, loading.
 import { recliner } from '../world/soft.js';
+import { outlineOn } from '../game/outline.js';
 import { BASEMENT, EXEC, floorName as numberOf } from '../world/tower.js';
 import * as THREE from 'three';
 import { keyMat, plateMat } from '../game/keycolors.js';
@@ -198,7 +199,8 @@ export const lobby = {
       // chain through both pull handles, sagging, links alternating flat and edge-on, padlock at the low point
       for (let k = 0; k < 9; k++) { B.push(xc - 0.12 + k * 0.03, 1.0 - Math.sin(Math.PI * k / 8) * 0.05, 0.62, 0, (k % 2) * Math.PI / 2, 0); B.box('steel_dark', 0, -0.006, 0, 0.04, 0.012, 0.02); B.pop(); }
       B.box('yellow_metal', xc, 0.874, 0.62, 0.06, 0.07, 0.025);
-      floor.interact({ pos: new THREE.Vector3(xc, 1.0, 0.65), radius: 0.4, reach: 1.8, use() { G.audio.play('chain', { pos: { x: xc, y: 1, z: 0.6 } }); G.audio.play('rattle', { pos: { x: xc, y: 1, z: 0.6 }, vol: 0.4 }); if (G.game && G.game.frontLine) G.game.frontLine(); } });
+      // (the pair of doors, chain and all. Once the grille's down in front of them, still them: you see them through it)
+      floor.interact({ hlObj: outlineOn(floor.group, [[xc, 0, 0.55, 2.0, 2.43, 0.24]]), hlBias: 0.6, pos: new THREE.Vector3(xc, 1.0, 0.65), radius: 0.4, reach: 1.8, use() { G.audio.play('chain', { pos: { x: xc, y: 1, z: 0.6 } }); G.audio.play('rattle', { pos: { x: xc, y: 1, z: 0.6 }, vol: 0.4 }); if (G.game && G.game.frontLine) G.game.frontLine(); } });
     }
     // ---------------- security office (x1..9, z13..19) ----------------
     // (drawers either side of a knee hole, a panel along the back of it)
@@ -222,7 +224,7 @@ export const lobby = {
     const panel = screen(B, 0.9, 0.55, 10.31, 1.48, 15.4, -Math.PI / 2, null);
     floor.lockPanel = panel;
     floor.interact({
-      pos: new THREE.Vector3(10.3, 1.45, 15.4), radius: 0.4, reach: 1.8,
+      hlObj: outlineOn(floor.group, [[10.36, 1.1, 15.4, 0.1, 0.7, 1.0]]), pos: new THREE.Vector3(10.3, 1.45, 15.4), radius: 0.4, reach: 1.8,
       use() {
         G.audio.play(G.flag('power') ? 'beep' : 'clack', { pos: { x: 10.3, y: 1.4, z: 15.4 }, vol: 0.5 });
         if (G.flag('power')) floor.drawLock(true);
@@ -532,7 +534,10 @@ function buildShutters(floor, B, g) {
     for (const [a, b] of merged) B.box('steel_dark', zx, 2.6, (a + b) / 2, 0.16, 0.2, b - a + 0.1);
   }
   door.door = true;
-  add(1.26, 2.3, 29.29, 2.3, BACK_DOOR, Math.PI / 2, false, false); // the back hall's door to the dock
+  const dock = add(1.26, 2.3, 29.29, 2.3, BACK_DOOR, Math.PI / 2, false, false); // the back hall's door to the dock
+  // what E is on at either, once its shutter's down, is the shutter
+  const behind = (it, sh) => { if (!it) return; const was = it.hlObj; it.hlObj = () => (sh.k > 0.5 ? sh.mesh : was || (it.door && it.door.pivot)); };
+  behind(floor.backDoorItem, dock); behind((floor.doors.find((d) => d.name === 'side') || {}).interactable, door);
   floor.shutters = sections;
   floor.shutterDoor = door;
   // collision once the door shutter is down

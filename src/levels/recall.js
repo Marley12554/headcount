@@ -1,6 +1,7 @@
 // The elevator's fire recall. In an alarm a building's elevators are called to the lobby and held there with their doors open
 // until somebody at the security desk sets them going again, and that's how this one comes back with the power. So the
 // lobby is somewhere you have to stop: the switch is in the security room.
+import { outlineOn } from '../game/outline.js';
 import * as THREE from 'three';
 import { G } from '../game/state.js';
 import { M } from '../render/materials.js';
@@ -23,7 +24,7 @@ export function recallSwitch(floor, B) {
   at(false);
   floor.updaters.push(() => { const on = G.flag('power'); red.emissiveIntensity = held() ? (Math.sin(G.t * 6) > 0 ? 4 : 0.3) : 0; green.emissiveIntensity = on && !held() ? 3 : 0; });
   const pos = new THREE.Vector3(X - 0.07, floor.y + Y + 0.13, Z);
-  floor.interact({ pos, radius: 0.16, reach: 1.8, verb: 'Turn', enabled: () => !G.flag('liftReset'),
+  floor.interact({ hlObj: [outlineOn(floor.group, [[X, Y, Z, 0.1, 0.44, 0.34]]), knob], pos, radius: 0.16, reach: 1.8, verb: 'Turn', enabled: () => !G.flag('liftReset'),
     use() {
       G.audio.play('clack', { pos, vol: 0.8 });
       if (!G.flag('power')) { tween(0.15, (u) => { knob.rotation.x = 0.75 - Math.sin(u * Math.PI) * 0.5; }); return; }

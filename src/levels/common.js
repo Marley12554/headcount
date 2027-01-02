@@ -13,7 +13,8 @@ import { canvasTex } from '../render/textures.js';
 import { K, SUB } from '../world/grid.js';
 import { HEAD } from '../game/doors.js';
 import { Builder } from '../world/builder.js';
-import { hide, outline } from '../game/hiding.js';
+import { hide } from '../game/hiding.js';
+import { outline } from '../game/outline.js';
 import { gripOn } from '../game/hidemoves.js';
 
 defineMat('mirror', () => new THREE.MeshStandardMaterial({ color: 0x9aa0a4, roughness: 0.04, metalness: 1.0 }));

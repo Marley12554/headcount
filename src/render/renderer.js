@@ -8,8 +8,8 @@ const VS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position
 const FINAL_FS = `
 precision highp float;
 varying vec2 vUv;
-uniform sampler2D tScene; uniform sampler2D tBloom; uniform sampler2D tMask;
-uniform float huddle, gasp; uniform float hlOn, hlPulse; uniform vec2 hlPx; uniform vec3 hlCol;
+uniform sampler2D tScene; uniform sampler2D tBloom; uniform sampler2D tMask; uniform sampler2D tDepth; uniform float hlHand, hlSeen;
+uniform float huddle, gasp; uniform float hlOn; uniform vec2 hlPx; uniform vec3 hlCol;
 uniform float time, exposure, grain, vignette, fade, flash, aberr, bloomAmt, gamma, desat, warp, redTint, frame, winded, tunnel, tpulse;
 uniform vec2 res;
 // integer hash (PCG): no visible structure at any scale, and a fresh value every pixel every frame. The old
@@ -71,17 +71,20 @@ void main(){
   float gAmt = grain * 1.37 * (0.6 + 0.9*(1.0-smoothstep(0.0,0.5,l)));
   col += n * gAmt;
   col.r += redTint * 0.08 * (1.0 - l);
-  // what you're looking at that E works on: a bright line round its outline, and a faint lift inside it
+  // what you're looking at that E works on: a plain white line all the way round it. The mask has the whole thing in red and what's in
+  // plain sight of it in green: the line follows the edge of the whole, and is there only where that part can be seen, so a wall in
+  // front of it neither shows a line nor gets one of its own. And your hands are in front of it, not under it
   if (hlOn > 0.0) {
-    float m0 = texture2D(tMask, uv).r, mx = 0.0;
+    vec2 m0 = texture2D(tMask, uv).rg; float mx = 0.0, vis = 0.0;
     for (int i = 0; i < 12; i++) {
       float a = float(i) * 0.5235988;
-      vec2 d = vec2(cos(a), sin(a)) * hlPx;
-      mx = max(mx, texture2D(tMask, uv + d).r);
-      mx = max(mx, texture2D(tMask, uv + d * 0.5).r);
+      vec2 d = vec2(cos(a), sin(a)) * hlPx, s = texture2D(tMask, uv + d).rg, t = texture2D(tMask, uv + d * 0.5).rg;
+      mx = max(mx, max(s.r, t.r)); vis = max(vis, max(s.g, t.g));
     }
-    float edge = clamp(mx - m0, 0.0, 1.0);
-    col = mix(col, hlCol, hlOn * (edge * (0.82 + 0.18 * hlPulse) + m0 * 0.07));
+    // (a door, sat back in its frame: round what shows of it, or from the side the frame would leave it with half a line)
+    float edge = hlSeen > 0.5 ? clamp(vis - m0.g, 0.0, 1.0) : clamp(mx - m0.r, 0.0, 1.0) * smoothstep(0.0, 0.5, vis);
+    if (hlHand > 0.5) edge *= step(0.9999999, texture2D(tDepth, uv).r);
+    col = mix(col, hlCol, hlOn * edge);
   }
   col = mix(col, vec3(1.0), flash);
   col *= 1.0 - fade;
@@ -119,9 +122,11 @@ export class Renderer {
     const canHalf = r.extensions.has('EXT_color_buffer_float') || r.extensions.has('EXT_color_buffer_half_float');
     const mk = (w, h, hdr = canHalf) => new THREE.WebGLRenderTarget(w, h, { type: hdr ? THREE.HalfFloatType : THREE.UnsignedByteType, depthBuffer: true, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     this.rt = mk(4, 4);
+    // (its depth is kept where the outline can read it: how far off each thing in the picture is)
+    this.rt.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
     this.bA = mk(2, 2); this.bA.depthBuffer = false;
     // the outline mask: what's under the crosshair, drawn white on black (see highlight.js)
-    this.mask = mk(4, 4, false);
+    this.mask = mk(4, 4, false); this.mask.depthBuffer = false;
     this.bB = mk(2, 2); this.bB.depthBuffer = false;
     const tri = new THREE.BufferGeometry();
     tri.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
@@ -131,8 +136,9 @@ export class Renderer {
       tScene: { value: this.rt.texture }, tBloom: { value: this.bA.texture }, time: { value: 0 }, exposure: { value: 1 },
       grain: { value: 0.06 }, vignette: { value: 0.22 }, fade: { value: 0 }, flash: { value: 0 }, aberr: { value: 0.012 },
       bloomAmt: { value: 0.55 }, gamma: { value: 1 }, desat: { value: 0.12 }, warp: { value: 0.03 }, res: { value: new THREE.Vector2() }, redTint: { value: 0 }, frame: { value: 0 }, winded: { value: 0 }, tunnel: { value: 0 }, tpulse: { value: 0 },
-      tMask: { value: null }, huddle: { value: 0 }, gasp: { value: 0 }, hlOn: { value: 0 }, hlPulse: { value: 0 }, hlPx: { value: new THREE.Vector2() }, hlCol: { value: new THREE.Color(1.0, 0.93, 0.7) },
+      tMask: { value: null }, huddle: { value: 0 }, gasp: { value: 0 }, hlOn: { value: 0 }, hlHand: { value: 0 }, hlSeen: { value: 0 }, tDepth: { value: null }, hlPx: { value: new THREE.Vector2() }, hlCol: { value: new THREE.Color(1.0, 0.93, 0.7) },
     };
+    this.uniforms.tDepth.value = this.rt.depthTexture;
     this.finalMat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FINAL_FS, uniforms: this.uniforms, depthTest: false, depthWrite: false });
     this.brightMat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: BRIGHT_FS, uniforms: { t: { value: this.rt.texture }, thr: { value: 0.9 } }, depthTest: false, depthWrite: false });
     this.blurMat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: BLUR_FS, uniforms: { t: { value: null }, dir: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false });
@@ -184,10 +190,10 @@ export class Renderer {
     look(); if (Math.abs(cv.clientWidth - view.w) > 1 || Math.abs(cv.clientHeight - view.h) > 1 || view.w !== this.lw || view.h !== this.lh) this.resize();
     r.setRenderTarget(this.rt);
     r.render(scene, cam);
-    // drawn over the world after it, into the same picture: the hands and what's in them (viewmodel.js),
-    // and the outline mask (highlight.js)
-    if (this.overlay) this.overlay(r, this.rt);
-    if (this.maskPass) this.maskPass(r, this.mask);
+    // the outline mask (highlight.js), by how far off everything is; then, drawn over the world into the same picture, the hands
+    // and what's in them (viewmodel.js), which clear that
+    if (this.maskPass) { this.maskPass(r, this.mask); r.setRenderTarget(this.rt); }
+    this.uniforms.hlHand.value = this.overlay && this.overlay(r, this.rt) ? 1 : 0;
     if (this.bloom) {
       this.pass(this.brightMat, this.bA);
       const bw = this.bA.width, bh = this.bA.height;

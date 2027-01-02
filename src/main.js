@@ -147,6 +147,7 @@ async function boot() {
   await warmUp(renderer, scene, cam, (k) => bar(BUILT + (1 - BUILT) * k));
   unready();
   await G.viewmodel.warmDraw(breathe);
+  await G.highlight.warm(breathe);
   $('loading').classList.add('hidden'); setTimeout(() => $('loading').classList.add('off'), 480);
   // installed on a phone: it updates itself from the site; say so once when it just did
   const pwa = setupPWA();

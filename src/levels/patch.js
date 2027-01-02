@@ -4,6 +4,7 @@
 //          heard: four good ones do it, or a lot of small ones
 //   pull   the claw's behind the edge: hold to lean on it till that side tears off, three times
 // What's broken stays broken if you stop. (levels/f11.js has the rooms)
+import { outlineOn } from '../game/outline.js';
 import * as THREE from 'three';
 import { G } from '../game/state.js';
 import { M } from '../render/materials.js';
@@ -171,7 +172,7 @@ export function boarded(floor, wc, X, zc, { opened, knock }) {
     if (arm) return; arm = new THREE.Group(); const fist = buildHand(GRIP.bar); fist.scale.setScalar(1.12);
     const bar = new THREE.Group(), src = G.viewmodel.model('crowbar'); if (src) { const c = src.clone(true); c.position.set(0, 0, 0); c.rotation.set(0, 0, 0); c.visible = true; bar.add(c); } // (without how it sits in your hand elsewhere)
     bar.position.set(0, 0, -0.16); bar.rotation.y = -Math.PI / 2; arm.add(fist, bar);
-    arm.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } }); rig.add(arm);
+    arm.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } }); fist.traverse((o) => { o.receiveShadow = false; }); rig.add(arm);
   }
   // (the arm, and the board's own stuff as it looks in bits: a lot of small pieces are drawn another way from one)
   ready(() => { hands(); const m = new THREE.InstancedMesh(new THREE.BoxGeometry(0.01, 0.01, 0.01), M('gypsum'), 1); m.castShadow = false; m.setMatrixAt(0, new THREE.Matrix4()); return m; });
@@ -236,8 +237,8 @@ export function boarded(floor, wc, X, zc, { opened, knock }) {
   floor.updaters.push((dt) => { const on = at.tick(dt); if (!pcs) return; if (!on && lean) lean = 0; if (!on && !pcs.some((c) => c.gone >= 0 && c.gone < 9) && !bits.v.length) return; place(dt, ease(lean)); flyBits(dt); });
 
   wc.it = floor.interact({
-    pos: new THREE.Vector3(X, y + 1.1, zc - 0.14), radius: 0.48, reach: 1.5, enabled: () => !wc.isOpen && !at.open, patch: wc.n,
-    verb: () => (G.has('crowbar') ? 'Break through' : undefined),
+    pos: new THREE.Vector3(X, y + 1.1, zc - 0.14), radius: 0.48, reach: 1.5, enabled: () => !wc.isOpen && !at.open, patch: wc.n, hlObj: outlineOn(floor.group, [[X, 0, zc, 1.0, dh, 0.2]]),
+    verb: () => (G.has('crowbar') ? 'Break through' : 'Knock'),
     use() { if (G.has('crowbar')) at.enter(); else knock(wp); },
   });
   // for the saved run

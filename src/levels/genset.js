@@ -11,6 +11,7 @@ const Z = 5, UP = Math.PI / 2;
 export function generatorSet(B, g, H) {
   const D = 'steel_dark', S = 'steel', E = 'gen_body', along = (mat, x0, x1, y, z, r, seg = 20) => B.cyl(mat, (x0 + x1) / 2, y, z, r, r, x1 - x0, seg, 0, 0, UP);
   g.rasterBox(X0, 3.95, X1, 6.5, 2.0); g.rasterBox(39.55, 4.0, X1, 6.0, H);
+  const tap = B.tap();
   // ---- the base, the feet, the frame: two I-beams, and what ties them together
   B.box('curb', (X0 + X1) / 2, 0, Z, X1 - X0, 0.1, 2.5);
   for (const z of [Z - 0.8, Z + 0.8]) {
@@ -61,6 +62,7 @@ export function generatorSet(B, g, H) {
   B.box(E, 39.18, 0.41, Z, 0.56, 0.16, 1.7); B.box(E, 39.18, 1.87, Z, 0.56, 0.2, 1.92); B.box('black', 39.2, 0.57, Z, 0.2, 1.3, 1.68); B.cyl(S, 39.18, 2.09, Z + 0.5, 0.045, 0.045, 0.05, 14);
   pipeRun(B, 'plastic_dark', [[37.95, 1.36, Z - 0.3], [38.35, 1.36, Z - 0.3], [38.35, 1.97, Z - 0.6], [38.92, 1.97, Z - 0.6]], 0.05); pipeRun(B, 'plastic_dark', [[37.95, 0.85, Z + 0.34], [38.3, 0.85, Z + 0.5], [38.3, 0.5, Z + 0.62], [38.92, 0.5, Z + 0.62]], 0.05);
   for (const p of [[38.88, 1.97, Z - 0.6], [38.88, 0.5, Z + 0.62]]) along(S, p[0] - 0.02, p[0], p[1], p[2], 0.056, 12);
+  const set = tap(); // (the machine itself, without the duct and the pipes that leave it)
   // its hot air: a canvas collar, and a sheet-metal duct up through the slab, flanged where the lengths meet
   B.box('plastic_dark', 39.52, 0.5, Z, 0.12, 1.5, 1.7); B.box(S, 39.95, 0.4, Z, 0.74, H - 0.4, 1.86); for (const y of [0.4, 1.35, 2.3, H - 0.045]) B.box(D, 39.95, y, Z, 0.8, 0.045, 1.92);
   sign(B, 'DANGER · AUTOMATIC START', 39.95, 1.7, Z + 0.937, 0, 0.66, 0.1, { bg: '#c9a227', fg: '#111', font: 'bold 26px Arial' });
@@ -74,6 +76,7 @@ export function generatorSet(B, g, H) {
 
   // ---- the power: out of the box on the alternator, up, along under the slab and down into the transfer switch
   const PY = H - 0.2; for (const x of [33.72, 33.9]) { const z = 0.86 + (x - 33.72) * 0.9, to = 31.35 - (x - 33.72); pipeRun(B, S, [[x, 2.1, Z - 0.2], [x, PY, Z - 0.2], [x, PY, z], [to, PY, z], [to, 2.3, z]], 0.045); pipeCollar(B, D, [x, 2.11, Z - 0.2], [x, PY, Z - 0.2], 0.045); pipeCollar(B, D, [to, 2.3, z], [to, PY, z], 0.045); pipeHangers(B, [x, PY, Z - 0.2], [x, PY, z], 0.045, H, { step: 1.6, from: 0.7 }); pipeHangers(B, [x, PY, z], [to, PY, z], 0.045, H, { step: 1.4, from: 0.6 }); }
+  return set;
 }
 
 // the yellow line from the day tank: along on hangers, down beside the engine, a valve, and in at the pump
