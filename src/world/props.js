@@ -4,6 +4,7 @@ import { chairPads, armPad, castor, lounger } from './soft.js';
 import { PEOPLE, floorName } from './tower.js';
 import * as THREE from 'three';
 import { mulberry32 } from '../util.js';
+import { lampGlass } from '../render/farlight.js';
 import { defineMat } from '../render/materials.js';
 import { canvasTex } from '../render/textures.js';
 
@@ -81,7 +82,7 @@ defineMat('em_troffer', () => new THREE.MeshStandardMaterial({ color: 0xc9c9c2, 
 defineMat('em_lamp', () => new THREE.MeshStandardMaterial({ color: 0xf5e6c0, emissive: 0xffc070, emissiveIntensity: 3, roughness: 0.6, side: THREE.DoubleSide }));
 defineMat('em_vend', () => new THREE.MeshStandardMaterial({ color: 0x222222, emissive: 0xd8e8ff, emissiveIntensity: 0, roughness: 0.3 }));
 defineMat('em_emerg', () => new THREE.MeshStandardMaterial({ color: 0x333333, emissive: 0xfff0d0, emissiveIntensity: 0, roughness: 0.4 }));
-defineMat('em_sodium', () => new THREE.MeshStandardMaterial({ color: 0x332211, emissive: 0xff9a40, emissiveIntensity: 4, roughness: 0.4 }));
+defineMat('em_sodium', () => lampGlass(new THREE.MeshStandardMaterial({ color: 0x332211, emissive: 0xff9a40, emissiveIntensity: 4, roughness: 0.4 }))); // (far off, a soft light stands in for it: render/farlight.js)
 defineMat('em_red', () => new THREE.MeshStandardMaterial({ color: 0x220000, emissive: 0xff2010, emissiveIntensity: 3, roughness: 0.4 }));
 defineMat('em_work', () => new THREE.MeshStandardMaterial({ color: 0x333333, emissive: 0xfff2dd, emissiveIntensity: 4, roughness: 0.4 }));
 

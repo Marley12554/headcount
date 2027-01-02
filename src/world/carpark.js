@@ -141,6 +141,7 @@ export function buildLot(ext, B) {
     for (const s of [-1, 1]) {
       const on = lit[0] === s;
       B.box('lamp_pole', x + s * 1.55, 7.2, z, 0.6, 0.12, 0.35); B.box(on ? M('em_sodium') : M('plastic_gray'), x + s * 1.55, 7.19, z, 0.5, 0.01, 0.3);
+      if (on) ext.lampHeads.push([x + s * 1.55, 7.19, z]);
       if (on) ext.fx({ x: x + s * 1.55, y: 6.7, z, color: 0xffbe85, intensity: 52, dist: 17, flicker: lit[1], on: true });
     }
     for (const ry of [0, Math.PI]) { B.push(x, 2.3, z, ry); B.box('plastic_gray', 0, -0.1, 0.105, 0.52, 0.2, 0.012); B.plane(ry ? board(['B      C'], 256, 96, { font: 'bold 64px Arial' }) : row, 0, 0, 0.112, 0.5, 0.185, 0); B.pop(); }

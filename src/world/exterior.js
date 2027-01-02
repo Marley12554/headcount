@@ -17,6 +17,7 @@ import { G } from '../game/state.js';
 import { clamp, mulberry32, rr, smooth } from '../util.js';
 import { pushBox } from './stair.js';
 import * as P from './props.js';
+import { farLights } from '../render/farlight.js';
 import { makePuddle } from './puddle.js';
 import { RAMP_X, RAMPS, buildLot, islandRects, ISLANDS, LOT_E, LOT_W, onIsland, onRampUp, rampY } from './carpark.js';
 import { YARD_W, buildService, canopy } from './service.js';
@@ -178,7 +179,7 @@ export class Exterior {
     this.shell = new THREE.Group(); this.shell.name = 'shell';
     scene.add(this.group); scene.add(this.shell);
     this.boxes = [];   // collision boxes {x0,z0,x1,z1,h}
-    this.circles = []; // {x,z,r}
+    this.circles = []; this.lampHeads = []; // {x,z,r}
     this.doors = [];   // Door objects that also block outside
     this.dyn = [];
     this.fixtures = [];
@@ -529,7 +530,7 @@ export class Exterior {
       B.box(m, 0, 6.79, face * 1.55, 0.3, 0.01, 0.5);
       B.pop();
       this.circles.push({ x, z, r: 0.15 });
-      const hx = axis === 'x' ? x + face * 1.55 : x, hz = axis === 'x' ? z : z + face * 1.55;
+      const hx = axis === 'x' ? x + face * 1.55 : x, hz = axis === 'x' ? z : z + face * 1.55; if (on) this.lampHeads.push([hx, gy + 6.79, hz]);
       // high-pressure sodium: warm, but its light falls off within a few metres of the pole
       if (on) this.fx({ x: hx, y: gy + 6.3, z: hz, color: 0xffbe85, intensity: 45, dist: 15, flicker: flick || 'steady', on: true });
     };
@@ -883,6 +884,7 @@ export class Exterior {
       B.add('asphalt', geo);
     }
     B.finish(this.group);
+    this.group.add(farLights(this.lampHeads, { w: 0.4, deep: 0.35, color: 0xff9a40, strength: 4 }));
     this.forest.buildFloor();
     this.grass.build();
     this.group.traverse((o) => { if (o.isMesh) o.castShadow = false; });

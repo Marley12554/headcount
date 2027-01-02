@@ -10,9 +10,11 @@ const r = await esbuild.build({
 });
 const js = r.outputFiles[0].text;
 const html = fs.readFileSync('src/index.html', 'utf8');
+// (the loading screen's band runs before the game itself is read, so it's a script of its own)
+const band = (await esbuild.transform(fs.readFileSync('src/loadband.js', 'utf8'), { minify: !dev, target: 'es2020' })).code.trim();
 const css = fs.readFileSync('src/style.css', 'utf8').replace(/url\((fonts\/[\w-]+\.woff2)\)/g, (_, f) => `url(data:font/woff2;base64,${fs.readFileSync('src/' + f).toString('base64')})`)
   .replace(/url\((img\/[\w-]+\.(jpg|webp))\)/g, (_, f, t) => `url(data:image/${t === 'jpg' ? 'jpeg' : t};base64,${fs.readFileSync('src/' + f).toString('base64')})`);
-let out = html.replace('/*OFL*/', () => fs.readdirSync('licenses').filter((f) => /-OFL\.txt$/.test(f)).sort().map((f) => fs.readFileSync('licenses/' + f, 'utf8').trim()).join('\n\n').replace(/-{2,}/g, '')).replace('/*CSS*/', () => css).replace('/*JS*/', () => js.replace(/<\/script/g, '<\\/script'));
+let out = html.replace('/*BAND*/', () => band).replace('/*OFL*/', () => fs.readdirSync('licenses').filter((f) => /-OFL\.txt$/.test(f)).sort().map((f) => fs.readFileSync('licenses/' + f, 'utf8').trim()).join('\n\n').replace(/-{2,}/g, '')).replace('/*CSS*/', () => css).replace('/*JS*/', () => js.replace(/<\/script/g, '<\\/script'));
 // the build's version: a hash of the game. It goes into the page and into sw.js, so every build that changes
 // anything makes a new offline copy that installed games pick up (see src/sw.js)
 const h = crypto.createHash('sha256').update(out);

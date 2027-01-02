@@ -2,6 +2,7 @@ import { view, look } from '../game/view.js';
 import * as THREE from 'three';
 import { softShadows, closeUp } from './shadows.js';
 import { Tape } from './tape.js';
+import { farPx } from './farlight.js';
 
 const VS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 
@@ -24,9 +25,12 @@ void main(){
   uv += cc * r2 * warp;
   vec2 off = cc * (0.0015 + r2 * aberr);
   vec3 col;
-  col.r = texture2D(tScene, uv + off).r;
-  col.g = texture2D(tScene, uv).g;
-  col.b = texture2D(tScene, uv - off).b;
+  // the lens's colour fringe: each colour drawn out towards its own side, as glass does it, and all of them still there in the middle. (It
+  // used to be three copies side by side, so near the edges a small light came apart into a red, a green and a blue one)
+  vec3 f0 = texture2D(tScene, uv).rgb, fr = texture2D(tScene, uv + off * 0.5).rgb, fb = texture2D(tScene, uv - off * 0.5).rgb;
+  col.r = f0.r * 0.4 + fr.r * 0.35 + texture2D(tScene, uv + off).r * 0.25;
+  col.g = f0.g * 0.5 + (fr.g + fb.g) * 0.25;
+  col.b = f0.b * 0.4 + fb.b * 0.35 + texture2D(tScene, uv - off).b * 0.25;
   // winded: the outer part of the view goes soft (a light blur that breathes), never darker
   float edgeW = winded * smoothstep(0.28, 0.62, length(cc*vec2(1.0, 0.8)));
   // tunnel vision (the monster onto you; tunnel is how scared you are, tpulse your heartbeat): the view closes
@@ -94,7 +98,11 @@ void main(){
 }`;
 
 const BRIGHT_FS = `precision highp float; varying vec2 vUv; uniform sampler2D t; uniform float thr;
-void main(){ vec3 c = texture2D(t, vUv).rgb; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(thr, thr*3.0, l), 1.0); }`;
+uniform vec2 px;
+// (this picture is a quarter the size: all sixteen pixels under each of its own count, four by four. It used to look at one spot, so a light
+// a pixel or two across was in the glow on one frame and not the next, and its halo blinked)
+vec3 b(vec2 uv){ vec3 c = texture2D(t, uv).rgb; float l = max(c.r, max(c.g, c.b)); return c * smoothstep(thr, thr*3.0, l); }
+void main(){ gl_FragColor = vec4((b(vUv + px) + b(vUv - px) + b(vUv + vec2(px.x, -px.y)) + b(vUv + vec2(-px.x, px.y))) * 0.25, 1.0); }`;
 const BLUR_FS = `precision highp float; varying vec2 vUv; uniform sampler2D t; uniform vec2 dir;
 void main(){ vec3 s = texture2D(t, vUv).rgb*0.227;
  s += texture2D(t, vUv+dir*1.384).rgb*0.316; s += texture2D(t, vUv-dir*1.384).rgb*0.316;
@@ -140,7 +148,7 @@ export class Renderer {
     };
     this.uniforms.tDepth.value = this.rt.depthTexture;
     this.finalMat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FINAL_FS, uniforms: this.uniforms, depthTest: false, depthWrite: false });
-    this.brightMat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: BRIGHT_FS, uniforms: { t: { value: this.rt.texture }, thr: { value: 0.9 } }, depthTest: false, depthWrite: false });
+    this.brightMat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: BRIGHT_FS, uniforms: { t: { value: this.rt.texture }, thr: { value: 0.9 }, px: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false });
     this.blurMat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: BLUR_FS, uniforms: { t: { value: null }, dir: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false });
     this.quad = new THREE.Mesh(tri, this.finalMat);
     this.quad.frustumCulled = false;
@@ -188,6 +196,7 @@ export class Renderer {
     // the drawn picture no longer matches the screen (see the constructor): fit it now
     const cv = r.domElement;
     look(); if (Math.abs(cv.clientWidth - view.w) > 1 || Math.abs(cv.clientHeight - view.h) > 1 || view.w !== this.lw || view.h !== this.lh) this.resize();
+    farPx.value = this.rt.height;
     r.setRenderTarget(this.rt);
     r.render(scene, cam);
     // the outline mask (highlight.js), by how far off everything is; then, drawn over the world into the same picture, the hands
@@ -195,7 +204,7 @@ export class Renderer {
     if (this.maskPass) { this.maskPass(r, this.mask); r.setRenderTarget(this.rt); }
     this.uniforms.hlHand.value = this.overlay && this.overlay(r, this.rt) ? 1 : 0;
     if (this.bloom) {
-      this.pass(this.brightMat, this.bA);
+      this.brightMat.uniforms.px.value.set(1 / this.rt.width, 1 / this.rt.height); this.pass(this.brightMat, this.bA);
       const bw = this.bA.width, bh = this.bA.height;
       this.blurMat.uniforms.t.value = this.bA.texture; this.blurMat.uniforms.dir.value.set(1 / bw, 0); this.pass(this.blurMat, this.bB);
       this.blurMat.uniforms.t.value = this.bB.texture; this.blurMat.uniforms.dir.value.set(0, 1 / bh); this.pass(this.blurMat, this.bA);
