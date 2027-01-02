@@ -15,14 +15,14 @@ const GOALS = [
   ['shut', () => flag('sealed'), 'Great. Now we\'re locked in.', 2.2, () => flag('power')],
   ['fuel', () => flag('noFuel'), 'It\'s not getting any fuel.', 0.8, () => flag('fuelValve')],
   ['open', () => flag('fuelValve') && !flag('power'), 'Okay, it should have fuel now.', 0.9, () => flag('power')],
-  ['power', () => flag('power'), `They did those wellbeing sessions up on floor ${floorName(PEOPLE)}.`, 3.5, () => on(PEOPLE)],
-  ['lift', () => flag('liftReset'), 'There, the elevator\'s working.', 1.4, () => on(PEOPLE)],
+  ['power', () => flag('power'), `Those wellbeing sessions were up on floor ${floorName(PEOPLE)}, right?`, 3.5, () => on(PEOPLE)],
+  ['lift', () => flag('liftReset'), 'Oh, nice. The elevator works.', 1.4, () => on(PEOPLE)],
   ['card', () => has('card2') && !flag('proof'), 'Somebody left their badge in here.', 1.4, () => flag('proof')],
-  ['proof', () => flag('proof'), 'This is it. This is the proof we came for.', 0.7],
-  ['up', () => said('proof'), 'The front\'s still shuttered. We need another way out.', 5, () => on(EXEC) || has('bmukey')],
+  ['proof', () => flag('proof'), 'Oh my god. This is it. This is the proof.', 0.7],
+  ['up', () => said('proof'), 'We can\'t get out the front. There\'s gotta be another way.', 5, () => on(EXEC) || has('bmukey')],
   ['knock', () => flag('execKnock'), 'He\'s not answering.', 1.8, () => has('bmukey')],
-  ['key', () => has('bmukey'), 'It says BMU. I don\'t think it\'s for a door.', 1.2],
-  ['left', () => on(ROOF) && has('bmukey') && !flag('proof'), 'We still don\'t have the session file we came for.', 1.5, () => flag('proof')],
+  ['key', () => has('bmukey'), 'BMU? That doesn\'t look like a door key.', 1.2],
+  ['left', () => on(ROOF) && has('bmukey') && !flag('proof'), 'Wait. We still don\'t have that session file.', 1.5, () => flag('proof')],
 ];
 
 const due = {};

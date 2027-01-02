@@ -56,9 +56,9 @@ function marks(seed) {
 const said = { n: 0, t: -99, lever: false };
 function sayHeavy() {
   if (G.state !== 'play' || G.t - said.t < (said.n === 1 ? 7 : 3)) return; said.t = G.t; const n = said.n++;
-  if (n === 0) { youSay('Somebody dragged this across the door. I guess to keep that thing on the stairs.', 4.2); wait(4.4, () => { if (G.state === 'play') youSay('It\'s full of files. I can\'t move it by hand.', 3.2); }); }
-  else if (n === 1) youSay('It\'s way too heavy. And if I did move it, that thing could come up this way too.', 4.6);
-  else youSay(['It won\'t move. It\'s too heavy.', 'I can\'t push this by hand.', 'It\'s too heavy.'][n % 3], 2.6);
+  if (n === 0) { youSay('Somebody shoved this in front of the door. Probably to keep that thing out.', 4.2); wait(4.4, () => { if (G.state === 'play') youSay('God, it\'s heavy. It\'s full of files.', 3.2); }); }
+  else if (n === 1) youSay('Do I even want to move it? That thing could get in this way too.', 4.6);
+  else youSay(['It won\'t budge.', 'I can\'t move this thing.', 'It\'s too heavy.'][n % 3], 2.6);
 }
 
 export function jamDoor(floor, g, st) {
@@ -89,7 +89,7 @@ export function jamDoor(floor, g, st) {
     knock() { if (!jam.off) rock = 0.5; },
     // the bar's under one end: k, how far along. Let go and it drops back
     lever(k) { want = k > 0 ? 0.012 + k * 0.05 : 0; if (k > 0) it.userData.k = k; },
-    start(side) { if (jam.off || said.lever || side !== st.out || G.state !== 'play') return; said.lever = true; youSay('If I lever this over, we can use the stairs. So can that thing.', 4.2); },
+    start(side) { if (jam.off || said.lever || side !== st.out || G.state !== 'play') return; said.lever = true; youSay('If I move this, we can take the stairs. But so can that thing.', 4.2); },
     free() {
       if (jam.off) return; jam.off = true; want = 0; const z0 = DOOR; clear();
       const thud = (dt, v) => { G.audio.play('bang', { pos: here(), vol: v, delay: dt }); G.audio.play('creak', { pos: here(), vol: 0.5, dur: 0.35, f: 90, delay: Math.max(0, dt - 0.3) }); };

@@ -6,13 +6,13 @@ import { youSay } from './earshot.js';
 
 export const DOOR_LINES = {
   key: ['I think it\'s locked.', 'Must be locked.', 'Locked.', 'Yeah, that\'s locked.'],
-  badge: ['It\'s locked. There\'s a badge reader.', 'The badge reader won\'t take it.', 'Locked.'],
-  released: ['That badge reader won\'t take anything.', 'It\'s locked, and the reader isn\'t working.'],
-  far: ['I think there\'s a deadbolt.', 'It\'s bolted from the other side.', 'Deadbolt.', 'Bolted from the inside.'],
-  pry: ['There\'s something heavy against it.', 'Something\'s blocking it on the other side.', 'It gives a little, then it hits something.'],
-  chain: ['It\'s chained.', 'That chain\'s not coming off by hand.'],
-  exit: ['No handle on this side.', 'Fire exit. No handle.'],
-  sealed: ['That\'s sealed for good.', 'That\'s never going to open.', 'Nope. We\'re not getting through there.', 'Sealed up.'],
+  badge: ['It\'s locked. There\'s a badge reader.', 'The badge reader doesn\'t like me.', 'Locked.'],
+  released: ['It\'s locked. I don\'t think the badge reader works.', 'The badge reader\'s not doing anything.'],
+  far: ['I think there\'s a deadbolt.', 'It\'s locked from the other side.', 'Nope. Locked from the other side.'],
+  pry: ['Something\'s blocking it.', 'Ugh. It\'s stuck on something.', 'There\'s something behind it.'],
+  chain: ['It\'s chained up.', 'I can\'t get this chain off.'],
+  exit: ['There\'s no handle on this side.', 'No handle. Great.'],
+  sealed: ['Yeah, that\'s not opening.', 'Nope. We\'re not getting through there.', 'It\'s sealed shut.'],
 };
 // which kind of shut it is, from the side you're on
 export function shutKind(lock, side) {

@@ -8,11 +8,11 @@ const r = await ev(() => {
   // 1. every shut door in the building, from every side it's shut from
   const all = []; for (const f of G.world.floors.values()) all.push(...f.doors); for (const s of G.world.stairs) all.push(...s.doors.values());
   const said = {}; let twice = 0, silent = [], wrong = [], prompts = new Set();
-  const words = { key: /lock|key/i, card: /lock|badge|reader|bolt|keyhole/i, oneway: /bolt|keyhole|other side/i, thumb: /bolt|keyhole|other side/i, jammed: /jam|stuck/i, chain: /chain/i, exit: /handle|out here|this side/i, never: /seal|never|Nope/i, blocked: /seal|never|Nope/i };
+  const words = { key: /lock|key/i, card: /lock|badge|reader|bolt|keyhole/i, oneway: /bolt|keyhole|other side/i, thumb: /bolt|keyhole|other side/i, jammed: /block|stuck|behind|in front of|heavy|budge|move (it|this)/i, chain: /chain/i, exit: /handle/i, never: /seal|not opening|Nope/i, blocked: /seal|not opening|Nope/i };
   P.enable(false);
   for (const d of all) if (d.lock) for (const s of [1, -1]) {
     const L0 = d.lock, x = d.axis === 'x' ? d.mid.x : d.c + s * .8, z = d.axis === 'x' ? d.c + s * .8 : d.mid.z; let prev = '';
-    for (let k = 0; k < 5; k++) { G.game.tp(x, d.y, z, 0, 0); G.t += 3; clear(); d.isOpen || d.interactable; const it = d.interactable || G.world.floors.get(d.level) && G.world.floors.get(d.level).items.find((i) => i.door === d); if (!it) { silent.push('no way to use ' + d.level); break; }
+    for (let k = 0; k < 5; k++) { G.game.tp(x, d.y, z, 0, 0); G.t += L0.type === 'jammed' ? 8 : 3; clear(); d.isOpen || d.interactable; const it = d.interactable || G.world.floors.get(d.level) && G.world.floors.get(d.level).items.find((i) => i.door === d); if (!it) { silent.push('no way to use ' + d.level); break; }
       it.use(); const t = you(); if (d.lock !== L0 || d.openAmt > 0 || Math.abs(d.target || 0) > .1) { d.lock = L0; d.close(9, true); for (let i = 0; i < 90; i++) d.update(1 / 30); d.everOpen = false; if (t) wrong.push(`${d.level} opened but you said "${t}"`); break; }
       if (!t) { silent.push(`${d.level} ${d.name || L0.type} side ${s}`); break; } if (t === prev) twice++; prev = t; (said[L0.type] = said[L0.type] || new Set()).add(t); if (!words[L0.type].test(t)) wrong.push(`${L0.type}: ${t}`); } }
   for (const [k, v] of Object.entries(said)) out.push([true, `${k}: ${[...v].join(' | ')}`]);
@@ -22,7 +22,7 @@ const r = await ev(() => {
   const at = (x, L, z, yaw = 0) => { G.game.tp(x, L * 4, z, yaw, 0); P.pos.set(x + .8, L * 4, z + .8); G.game.sim(.3); P.mem = null; P.tense = 0; G.monster.active = false; };
   const has = (s, re) => [...s].some((t) => re.test(t)), F = G.world.floors.get(-1), b = F.signs.at[1];
   G.flags.seenMap = false; at(45, -1, -7); say(has(kinds('chat'), /map/), 'far from any map, none seen yet: he may ask for one');
-  at(b.x + Math.sin(b.ry) * 1.2, -1, b.z + Math.cos(b.ry) * 1.2, b.ry); G.flags.seenMap = false; G.flags.clydeMap = false; say(!has(kinds('chat'), /find a map/), 'at a map: he doesn\'t');
+  at(b.x + Math.sin(b.ry) * 1.2, -1, b.z + Math.cos(b.ry) * 1.2, b.ry); G.flags.seenMap = false; G.flags.clydeMap = false; say(!has(kinds('chat'), /see a map/), 'at a map: he doesn\'t');
   P.talkQ = []; P.cur = null; let heard = []; const s0 = P.say; P.say = function (k, o) { heard.push(k); return s0.call(this, k, o); }; G.game.sim(1.5); say(heard.filter((k) => k === 'board').length === 1 && G.flag('seenMap'), `looking at the map with him there: ${heard.join(' ')}`); heard = []; P.talkQ = []; P.cur = null; G.game.sim(4); say(!heard.includes('board'), 'only the first time'); P.say = s0;
   at(3, -1, 5); say(!has(kinds('chat'), /map/), 'after you have seen one: never again');
   say(has(kinds('chat'), /power/), 'power off: he may wonder about it'); G.game.powerOn(); say(!has(kinds('chat'), /power/), 'power on: he does not');
